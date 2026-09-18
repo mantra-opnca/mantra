@@ -199,7 +199,15 @@ The three identity-control `rtr` fits in §3.2 are likewise identical, and the
 - **RQ3 — heavy_tail's inner problem** (§3.4): **open, research inside #190 first** —
   characterize the unconverged/non-PD subject counts across `nu` and candidate near-zero
   treatments before any grammar change (e.g. restricting `nu >= 1`, where the transform is C²).
-- **RQ4 — shape-parameter domains: open.** Shape parameters are declared `real`; `df` reached
-  `0.28` (default-metric `rtr`) and `4.9e34` (`natural-gradient` + conditional GN), and
-  `tukey_g_h`'s `h` went negative. Whether `df`/`delta`/`h` should carry positive (or bounded)
-  domains is a grammar question for the #110 transform declarations.
+- **RQ4 — shape-parameter domains: resolved (2026-09-18).** This spike's fixtures declared `nu`
+  and `h` `real` and `df` `positive`. `df` reached `0.28` (default-metric `rtr`, just above the
+  Cornish-Fisher polynomial's monotonicity threshold `df = 1/4`) and `4.9e34`
+  (`natural-gradient` + conditional GN), and `tukey_g_h`'s `h` went negative (non-monotone for
+  any `h < 0`). `compile()` now requires every shape parameter's domain to lie inside the set on
+  which its transform is monotone in `z`: `h >= 0`, `nu > -1`, `df > 1/4`. Two new grammar
+  pieces support this. `greater_than {lower}` is a shifted-log domain. Structural `nonnegative`
+  is now allowed, on a square chart, so the legitimate `h = 0` sits at a finite coordinate. On a
+  log chart, `rtr` falsely converged at `h ≈ 1e-160`. See `../README.md` §3.2 and
+  `docs/model-ir.md`. `df -> inf` is the Gaussian limit and stays reachable; it is an
+  identifiability boundary, not a validity violation. This report is left as recorded, with the
+  old domains.

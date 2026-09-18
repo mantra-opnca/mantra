@@ -15,7 +15,7 @@
       "representation": "analytical",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 15.058792,
+      "wall_time_ms": 15.487041999999999,
       "final_objective": 73.33033463420426,
       "telemetry": null
     },
@@ -23,7 +23,7 @@
       "representation": "generic_ode",
       "converged": false,
       "outer_iterations": 20,
-      "wall_time_ms": 156.23895800000003,
+      "wall_time_ms": 161.82733299999998,
       "final_objective": 73.33033490528038,
       "telemetry": {
         "schema_version": "mantra.solver-telemetry/v1alpha1",
@@ -44,8 +44,8 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.0469734513274336,
             "error_test_failure_rate": 0.0,
-            "construction_wall_time_ns": 18465056,
-            "mean_construction_wall_time_ns": 1614.6428821266177
+            "construction_wall_time_ns": 19702287,
+            "mean_construction_wall_time_ns": 1722.8302728226652
           },
           {
             "order": "first",
@@ -63,8 +63,8 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 3.178103007037748,
             "error_test_failure_rate": 0.026871401151631478,
-            "construction_wall_time_ns": 1011927,
-            "mean_construction_wall_time_ns": 6023.375
+            "construction_wall_time_ns": 1373872,
+            "mean_construction_wall_time_ns": 8177.809523809524
           },
           {
             "order": "second",
@@ -82,8 +82,8 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.076592485660604,
             "error_test_failure_rate": 0.0019008997592193638,
-            "construction_wall_time_ns": 13533417,
-            "mean_construction_wall_time_ns": 7868.265697674418
+            "construction_wall_time_ns": 14246467,
+            "mean_construction_wall_time_ns": 8282.82965116279
           },
           {
             "order": "higher",
@@ -101,8 +101,8 @@
             "mean_targets_per_solve": 4.0,
             "mean_newton_iterations_per_step": 1.1791077448447966,
             "error_test_failure_rate": 0.048947068867387596,
-            "construction_wall_time_ns": 3612466,
-            "mean_construction_wall_time_ns": 22577.9125
+            "construction_wall_time_ns": 3575713,
+            "mean_construction_wall_time_ns": 22348.20625
           },
           {
             "order": "directional",

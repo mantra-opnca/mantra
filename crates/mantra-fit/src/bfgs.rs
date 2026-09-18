@@ -254,7 +254,8 @@ pub(crate) fn run_quasi_newton(
         let mut accepted = None;
 
         for trial in 0..25 {
-            let candidate_x = axpy_add(&x_k, &p_k, alpha);
+            let mut candidate_x = axpy_add(&x_k, &p_k, alpha);
+            crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
             let candidate_coords = coordinates.with_vec(&candidate_x);
             // See the identical rationale in `run_descent`: `AcceptedStep` only predicts the
             // first (undamped) trial each outer iteration; `AcceptedStepAndLineSearch` predicts

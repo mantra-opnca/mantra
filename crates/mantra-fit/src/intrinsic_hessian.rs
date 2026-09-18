@@ -361,7 +361,8 @@ pub fn fit_rtr_intrinsic_experimental(
         let eta_h_eta: f64 = (0..d).map(|i| eta[i] * h_eta[i]).sum();
         let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
 
-        let candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
+        let mut candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
+        crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
         let candidate_coords = coordinates.with_vec(&candidate_x);
 
         let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {

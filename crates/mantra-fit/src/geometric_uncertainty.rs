@@ -35,6 +35,8 @@ pub enum NaturalParameterKind {
     FixedBounded,
     /// A `greater_than` fixed effect on its shifted-log chart (issue #190).
     FixedGreaterThan,
+    /// A `nonnegative` fixed effect on its square chart (issue #190).
+    FixedNonnegative,
     ResidualScale,
     OmegaVariance,
     OmegaCovariance,
@@ -456,12 +458,14 @@ impl<'a> PopulationMetricField<'a> {
                         None,
                         false,
                     ),
-                    ParameterDomain::Nonnegative => {
-                        return Err(MantraError::Unsupported(format!(
-                            "fixed parameter {} has no supported continuous chart",
-                            id.0
-                        )));
-                    }
+                    // `p = 0` is a legitimate value here, so a percent RSE is not meaningful.
+                    ParameterDomain::Nonnegative => (
+                        NaturalParameterKind::FixedNonnegative,
+                        "square_nonnegative".into(),
+                        Some(0.0),
+                        None,
+                        false,
+                    ),
                 };
             descriptors.push(NaturalParameterDescriptor {
                 parameter: id.0.clone(),
@@ -1426,6 +1430,15 @@ mod tests {
         assert_eq!(descriptors[1].chart, "shifted_log_greater_than");
         assert_eq!(descriptors[1].lower_bound, Some(5.0));
         assert_eq!(descriptors[1].upper_bound, None);
+        assert!(!descriptors[1].percent_rse_meaningful);
+
+        // ... and on the square (structural nonnegative) chart.
+        let mut squared = shifted;
+        squared.scientific_model.parameters[1].domain = mantra_model::ParameterDomain::Nonnegative;
+        let descriptors = assert_natural_map_round_trips(&squared.compile().unwrap());
+        assert_eq!(descriptors[1].kind, NaturalParameterKind::FixedNonnegative);
+        assert_eq!(descriptors[1].chart, "square_nonnegative");
+        assert_eq!(descriptors[1].lower_bound, Some(0.0));
         assert!(!descriptors[1].percent_rse_meaningful);
     }
 

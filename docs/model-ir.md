@@ -24,9 +24,12 @@ errors.
 Each parameter declares a domain, which also fixes the unconstrained chart its estimation
 coordinate lives in: `real` (identity), `positive` (`ln p`), `bounded` `{"bounded": {"lower": L,
 "upper": U}}` (scaled logit `ln((p-L)/(U-p))`), `greater_than` `{"greater_than": {"lower": L}}`
-(the open half-line `(L, inf)`, shifted log `ln(p-L)`; issue #190), and `nonnegative` (residual
-scales only; rejected for structural parameters). `greater_than` is rejected for residual
-parameters, whose gradients are taken on the log chart.
+(the open half-line `(L, inf)`, shifted log `ln(p-L)`; issue #190), and `nonnegative`
+(`[0, inf)`). A structural `nonnegative` parameter is charted by the square `p = theta^2`, so
+`p = 0` is the finite coordinate `0` rather than a boundary at infinity (issue #190); the chart is
+two-to-one and optimizers reflect onto the canonical `theta >= 0`. Residual scales are always
+log-charted (a residual `nonnegative` scale is therefore effectively positive), and
+`greater_than` is rejected for residual parameters.
 
 Every operator has an exact closed-form derivative, validated through fourth order
 against an independent finite-difference oracle (see
@@ -243,24 +246,22 @@ that computes the expected value independently of the production desugaring code
   delta)`, where `z` is the raw random effect. `epsilon`/`delta` are required; `mu`/`sigma` are
   optional and default to `0`/`1` (omitted from the desugared expression entirely, rather than
   literally added/multiplied, when not declared — the surrounding individual-parameter expression
-  already plays the location/scale role in the ordinary case). `delta` must reference a
-  `Positive`-domain, `Structural`-role parameter; `epsilon`/`mu` (if given) must reference
-  `Real`-domain, `Structural`-role parameters; `sigma` (if given) must reference a
-  `Positive`-domain, `Structural`-role parameter. Composes entirely from the pre-existing
+  already plays the location/scale role in the ordinary case). `delta` and `sigma` (if given)
+  must be positive; `epsilon`/`mu` are unrestricted. Composes entirely from the pre-existing
   `asinh`/`add`/`divide`/`sinh`/`multiply` operators — no new grammar operator, no new derivative
   code; every existing sensitivity/information/Laplace consumer differentiates through it exactly
   as it would any other nonlinear individual-parameter expression.
 - **`box_cox`** (Petersson et al. 2009 Eq. 2): `eta = (exp(lambda*z) - 1) / lambda`, with the
-  exact, numerically stable removable-singularity limit `eta = z` as `lambda -> 0`. `lambda` must
-  reference a `Real`-domain, `Structural`-role parameter. Unlike `shash`, this needs a genuinely
+  exact, numerically stable removable-singularity limit `eta = z` as `lambda -> 0`. `lambda` is
+  unrestricted. Unlike `shash`, this needs a genuinely
   new `Expression::BoxCox` primitive: the naive `(exp(lambda*z)-1)/lambda` composition suffers
   catastrophic 0/0 cancellation as `lambda -> 0`, so the primitive internally switches between the
   direct formula and a Taylor series in `lambda*z` (switch threshold `BOX_COX_SWITCH = 1e-2`,
   validated to agree with the direct formula to well under 1 ULP through 4th derivative order at
   the switch point).
 - **`heavy_tail`** (Petersson et al. 2009 Eq. 3, the paper's own "HTT"): `eta = z * |z|^nu`, `nu =
-  0` is the identity. `nu` must reference a `Real`-domain, `Structural`-role parameter; evaluation
-  additionally rejects `nu <= -1` (a genuine value-level discontinuity at `z = 0`, not merely
+  0` is the identity. `nu`'s domain must lie in `(-1, inf)` (e.g. `{"greater_than": {"lower":
+  -1}}`), and evaluation also rejects `nu <= -1` as a defense (a genuine value-level discontinuity at `z = 0`, not merely
   non-differentiability, the same category as `pow`'s `base<=0` check). This needs a new
   `Expression::HeavyTail` primitive for a subtler reason than `box_cox`: away from `z=0` it
   composes exactly from `abs`/existing primitives, but at `z=0` the *true* function has an
@@ -283,9 +284,14 @@ that computes the expected value independently of the production desugaring code
   `transform_etas_tdist` bit-for-bit, which implements the identical truncated expansion but
   carries no citation of its own:
   `eta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2) + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))`.
-  `df` (degrees of freedom; larger is closer to Gaussian, smaller is heavier-tailed) must reference
-  a `Positive`-domain, `Structural`-role parameter — Pharmpy's own practical fitting range is `df`
-  roughly in `[3, 100]`, a recommendation, not a structural restriction. A plain polynomial with no
+  `df` (degrees of freedom; larger is closer to Gaussian, smaller is heavier-tailed) must have a domain
+  inside `(1/4, inf)` — e.g. `{"greater_than": {"lower": 0.25}}`, or `bounded` over Pharmpy's
+  practical fitting range of roughly `[3, 100]` (a recommendation, not a structural restriction).
+  The bound is exact: the polynomial's slope at `z = 0`, `1 + 1/(4 df) + 1/(32 df^2) -
+  5/(128 df^3)`, is zero at `df = 1/4` and negative below, and every other term of the slope grows
+  with `z^2`, so `df > 1/4` is exactly the range where the transform is monotone. `df -> inf` is
+  the Gaussian limit and stays reachable on the `greater_than` chart; a fit that drifts there is
+  saying the data do not support heavier tails. A plain polynomial with no
   singularity or unbounded derivative anywhere for `df > 0`, so — unlike `heavy_tail` — this
   composes entirely from existing arithmetic primitives, no new grammar operator. This polynomial
   is itself a truncated asymptotic approximation to the true normal-to-t transform, accurate for
@@ -297,14 +303,24 @@ that computes the expected value independently of the production desugaring code
   general family): `eta = s * ((exp(g*z) - 1) / g) * exp(h*z^2 / 2)`. `g` (skewness) and `h`
   (tail-heaviness) are required — they are this transform's two defining shape parameters,
   matching `shash`'s `epsilon`/`delta`; `s` (overall scale) is optional and defaults to `1`,
-  matching `shash`'s `mu`/`sigma` convention. `g`/`h` must reference `Real`-domain,
-  `Structural`-role parameters; `s` (if given) must reference a `Positive`-domain,
-  `Structural`-role parameter. An alternative to `shash` covering the same two shape axes through
+  matching `shash`'s `mu`/`sigma` convention. `g` is unrestricted; `h` must lie in
+  `[0, inf)` and `s` (if given) must be positive — for any `h < 0` the `exp(h*z^2/2)` factor
+  eventually outweighs the skew factor and the transform turns back toward zero, so it is not
+  monotone (Tukey's family requires `h >= 0`; `h = 0` exactly is `box_cox` with `lambda = g`).
+  Declare `h` `nonnegative`: `positive` is accepted too, but its log chart puts the legitimate
+  `h = 0` at coordinate `-inf`, and a fit whose data favour light tails can run `log h` off to
+  `-inf` and report a spurious convergence there (observed in the #110 truth-recovery study). An alternative to `shash` covering the same two shape axes through
   a different functional family; no new grammar operator — the `(exp(g*z)-1)/g` factor reuses
   `Expression::BoxCox` directly (`g` plays `lambda`'s role exactly, same removable-singularity
   handling), and `exp(h*z^2/2)` has no singularity for any real `h`.
 
-**Restrictions, checked by `compile()`.** At most one declaration per effect. A declaration
+**Restrictions, checked by `compile()`.** Every shape parameter must be `Structural` and its
+declared domain must lie inside the shape's admissible set — the values for which the transform
+is strictly increasing in `z` (issue #190); the bounds are listed per kind above and exposed by
+`RandomEffectTransform::shape_parameters`, and `verify_random_effect_transforms_oracle.py`
+independently checks each bound is tight (increasing just above, not just below). A domain that
+only overlaps the set (e.g. `real` for `h`) is rejected rather than clamped. At most one
+declaration per effect. A declaration
 targeting an occasion-level (kappa) effect is rejected (`Unsupported`) — occasion-level
 marginalization hasn't been explored against a nonlinear reparametrization.
 

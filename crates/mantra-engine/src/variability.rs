@@ -293,7 +293,7 @@ pub fn compute_parameter_variability(
         ParameterDomain::Real => "identity_euclidean",
         ParameterDomain::Positive => "log_positive",
         ParameterDomain::Bounded { .. } => "scaled_logit",
-        ParameterDomain::Nonnegative => "nonnegative",
+        ParameterDomain::Nonnegative => "square_nonnegative",
         ParameterDomain::GreaterThan { .. } => "shifted_log_greater_than",
     };
 

@@ -126,20 +126,23 @@ impl ParameterDomain {
                 Ok((num / den).ln())
             }
             Self::GreaterThan { lower } => Ok((value - lower).ln()),
-            Self::Nonnegative => Err(MantraError::Unsupported(
-                "nonnegative domain is not supported as an unconstrained continuous chart".into(),
-            )),
+            // Square chart `p = theta^2` (issue #190): `p = 0` is the finite coordinate `0`, so a
+            // parameter whose boundary value is legitimate (e.g. `tukey_gh`'s `h = 0`) is not
+            // pushed to a coordinate at infinity. The chart is two-to-one; `theta >= 0` is the
+            // canonical representative (see `canonical_fixed_coordinate`).
+            Self::Nonnegative => Ok(value.sqrt()),
         }
     }
 
-    /// Name of the unconstrained chart this domain's coordinate lives in — the same vocabulary
-    /// `NaturalParameterDescriptor::chart` uses. `Nonnegative` has no fixed-effect chart
-    /// (`to_coordinate` rejects it) but residual scales with that domain are charted by `ln`, so it
-    /// names the log chart.
+    /// Name of the unconstrained chart a *fixed effect* in this domain lives in — the same
+    /// vocabulary `NaturalParameterDescriptor::chart` uses. Residual scales are always on the log
+    /// chart regardless of domain (`ExecutableModelPlan::residual_log_coordinates`), so residual
+    /// reporting maps `Nonnegative` to `Positive` before asking (`residual_chart_domain`).
     pub fn chart_name(&self) -> &'static str {
         match self {
             Self::Real => "identity_euclidean",
-            Self::Positive | Self::Nonnegative => "log_positive",
+            Self::Positive => "log_positive",
+            Self::Nonnegative => "square_nonnegative",
             Self::Bounded { .. } => "scaled_logit_bounded",
             Self::GreaterThan { .. } => "shifted_log_greater_than",
         }
@@ -147,12 +150,13 @@ impl ParameterDomain {
 
     /// Coordinate label for parameter `id` in this domain's chart: `id` itself on the identity
     /// chart, `log_<id>` on the log chart, `logit_<id>` on the scaled-logit chart,
-    /// `log_shifted_<id>` on the shifted-log chart (issue #190: a blanket `log_` prefix mislabeled
-    /// every real-domain and bounded coordinate).
+    /// `log_shifted_<id>` on the shifted-log chart, `sqrt_<id>` on the square chart (issue #190: a
+    /// blanket `log_` prefix mislabeled every real-domain and bounded coordinate).
     pub fn coordinate_label(&self, id: &str) -> String {
         match self {
             Self::Real => id.to_string(),
-            Self::Positive | Self::Nonnegative => format!("log_{id}"),
+            Self::Positive => format!("log_{id}"),
+            Self::Nonnegative => format!("sqrt_{id}"),
             Self::Bounded { .. } => format!("logit_{id}"),
             Self::GreaterThan { .. } => format!("log_shifted_{id}"),
         }
@@ -200,9 +204,19 @@ impl ParameterDomain {
                     lower + f64::EPSILON * lower.abs().max(f64::MIN_POSITIVE)
                 })
             }
-            Self::Nonnegative => Err(MantraError::Unsupported(
-                "nonnegative domain is not supported as an unconstrained continuous chart".into(),
-            )),
+            Self::Nonnegative => Ok(coordinate * coordinate),
+        }
+    }
+
+    /// The canonical representative of a fixed-effect coordinate: the identity for every chart
+    /// except `Nonnegative`'s two-to-one square chart, where `theta` and `-theta` are the same
+    /// point and `theta >= 0` is canonical. `coordinate_derivatives` only sees the natural value,
+    /// so it reports the chart derivatives at the canonical representative; an optimizer must
+    /// hold canonical coordinates for its gradient signs to match (issue #190).
+    pub fn canonical_fixed_coordinate(&self, coordinate: f64) -> f64 {
+        match self {
+            Self::Nonnegative => coordinate.abs(),
+            _ => coordinate,
         }
     }
 
@@ -228,7 +242,8 @@ impl ParameterDomain {
                 let shifted = value - lower;
                 (shifted, shifted, shifted, shifted)
             }
-            Self::Nonnegative => (value, value, value, value),
+            // p = theta^2 at the canonical theta = sqrt(p) >= 0.
+            Self::Nonnegative => (2.0 * value.max(0.0).sqrt(), 2.0, 0.0, 0.0),
         }
     }
 }
@@ -1145,8 +1160,10 @@ pub struct RandomEffectTransformDeclaration {
 /// The transform family and its shape-hyperparameter references (issue #110). Every shape
 /// hyperparameter names an existing `Fixed` `PopulationParameter` id — it is fit jointly with
 /// everything else via the ordinary `[fixed_log; ...]` coordinate block, exactly like a
-/// structural fixed effect. `compile()` checks each referenced parameter's declared
-/// `ParameterDomain` against the requirement noted per field.
+/// structural fixed effect. `compile()` checks that each referenced parameter's declared
+/// `ParameterDomain` lies inside that shape parameter's admissible set — the values for which the
+/// transform is strictly increasing in `z` (`RandomEffectTransform::shape_parameters`, issue
+/// #190). A domain that merely overlaps the set is rejected, never clamped.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RandomEffectTransform {
@@ -1154,9 +1171,8 @@ pub enum RandomEffectTransform {
     /// delta)`. `mu`/`sigma` default to `0`/`1` when omitted (the surrounding individual-parameter
     /// expression already plays the location/scale role in the ordinary case). Composes entirely
     /// from existing `Asinh`/`Add`/`Divide`/`Sinh`/`Multiply` primitives — no new grammar
-    /// operator. `delta` must reference a `Positive`-domain parameter; `epsilon`/`mu` must
-    /// reference `Real`-domain parameters; `sigma`, if given, must reference a `Positive`-domain
-    /// parameter.
+    /// operator. `delta` and `sigma` (if given) must be positive; `epsilon`/`mu` are
+    /// unrestricted.
     Shash {
         epsilon: SemanticId,
         delta: SemanticId,
@@ -1166,11 +1182,12 @@ pub enum RandomEffectTransform {
         sigma: Option<SemanticId>,
     },
     /// `eta = (exp(lambda*z) - 1) / lambda`, with the removable-singularity limit `eta = z` as
-    /// `lambda -> 0`. `lambda` must reference a `Real`-domain parameter.
+    /// `lambda -> 0`. `lambda` is unrestricted.
     BoxCox { lambda: SemanticId },
     /// Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`, `nu = 0` is the
-    /// identity. `nu` must reference a `Real`-domain parameter; evaluation additionally rejects
-    /// `nu <= -1` (structurally singular at `z = 0`, not merely non-differentiable there). See
+    /// identity. `nu`'s domain must lie in `(-1, inf)` (e.g. `greater_than` with `lower = -1`):
+    /// `nu <= -1` is structurally singular at `z = 0`, not merely non-differentiable there, and
+    /// evaluation also rejects it as a defense. See
     /// `Expression::HeavyTail`'s doc comment for the `z=0` derivative-boundedness caveat this
     /// transform has for practically-relevant `nu`, and the deliberate floor this crate's
     /// evaluators use there.
@@ -1193,7 +1210,10 @@ pub enum RandomEffectTransform {
     /// eta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2)
     ///             + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))
     /// ```
-    /// `df` must reference a `Positive`-domain parameter — a plain polynomial in `z` and `1/df`,
+    /// `df`'s domain must lie in `(1/4, inf)` (`HEAVY_TAIL_T_DIST_MIN_DF`; e.g. `greater_than`
+    /// with `lower = 0.25`, or `bounded` over Pharmpy's practical `[3, 100]`): the polynomial's
+    /// slope at `z = 0` vanishes at `df = 1/4` and is negative below, so smaller `df` is not a
+    /// monotone transform (issue #190). A plain polynomial in `z` and `1/df`,
     /// with no singularity or unbounded derivative anywhere for `df > 0`, so this composes
     /// entirely from existing arithmetic primitives exactly like `ShaSh`, with none of
     /// `HeavyTail`'s `z=0` derivative caveat. `df` is the degrees-of-freedom shape parameter
@@ -1216,8 +1236,10 @@ pub enum RandomEffectTransform {
     /// different functional family. `g`/`h` are required (they are this transform's two defining
     /// shape parameters, matching `ShaSh`'s `epsilon`/`delta`); `s` defaults to `1` when omitted,
     /// exactly like `ShaSh`'s `mu`/`sigma` (the surrounding individual-parameter expression
-    /// already plays the overall scale role in the ordinary case). `g`/`h` must reference
-    /// `Real`-domain parameters; `s`, if given, must reference a `Positive`-domain parameter. The
+    /// already plays the overall scale role in the ordinary case). `g` is unrestricted; `h` must
+    /// lie in `[0, inf)` (declare it `nonnegative`, whose square chart can reach `h = 0`) and `s`
+    /// (if given) must be positive — for `h < 0` the `exp(h*z^2/2)` factor makes the transform
+    /// turn back toward zero in the tails, so it is not monotone (issue #190). The
     /// `(exp(g*z)-1)/g` factor is *exactly* `Expression::BoxCox`'s own formula with `g` in
     /// `lambda`'s role — desugaring reuses that node directly as a sub-expression rather than
     /// re-deriving the same removable-singularity-at-`g=0` handling a second time. `h*z^2/2` has
@@ -1229,6 +1251,134 @@ pub enum RandomEffectTransform {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         s: Option<SemanticId>,
     },
+}
+
+/// One shape hyperparameter of a declared `RandomEffectTransform` and its admissible set (issue
+/// #190): every transform must be strictly increasing in the raw latent `z`, and
+/// `admissible_lower_bound` is the exact lower bound of the shape values for which it is (`None`
+/// = every real value), closed when `admissible_lower_inclusive` (only `tukey_gh`'s `h`, whose
+/// `h = 0` is the ordinary Gaussian-tail case) and open otherwise. `compile()` accepts a
+/// referenced parameter only if its declared `ParameterDomain` lies inside that set
+/// (`domain_lies_within`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShapeParameter<'a> {
+    pub name: &'static str,
+    pub id: &'a SemanticId,
+    pub admissible_lower_bound: Option<f64>,
+    pub admissible_lower_inclusive: bool,
+    /// Why the bound is what it is, quoted in `compile()`'s rejection message.
+    pub admissibility_reason: &'static str,
+}
+
+/// `heavy_tail_t_dist`'s truncated Cornish-Fisher polynomial has
+/// `T'(0) = 1 + 1/(4 df) + 1/(32 df^2) - 5/(128 df^3)`, which is exactly `0` at `df = 1/4` and
+/// negative below; every other term of `T'(z)` grows with `z^2`, so `z = 0` is where `T'` is
+/// smallest and `df > 1/4` is exactly the monotone range.
+pub const HEAVY_TAIL_T_DIST_MIN_DF: f64 = 0.25;
+
+impl RandomEffectTransform {
+    /// Every shape hyperparameter this declaration references, with its admissible set.
+    pub fn shape_parameters(&self) -> Vec<ShapeParameter<'_>> {
+        const UNRESTRICTED: &str = "the transform is increasing in z for every real value";
+        const POSITIVE_SCALE: &str =
+            "a non-positive value reverses (or collapses) the transform's direction in z";
+        let shape = |name, id, admissible_lower_bound, admissibility_reason| ShapeParameter {
+            name,
+            id,
+            admissible_lower_bound,
+            admissible_lower_inclusive: false,
+            admissibility_reason,
+        };
+        match self {
+            Self::Shash {
+                epsilon,
+                delta,
+                mu,
+                sigma,
+            } => {
+                let mut shapes = vec![
+                    shape("epsilon", epsilon, None, UNRESTRICTED),
+                    shape("delta", delta, Some(0.0), POSITIVE_SCALE),
+                ];
+                if let Some(mu) = mu {
+                    shapes.push(shape("mu", mu, None, UNRESTRICTED));
+                }
+                if let Some(sigma) = sigma {
+                    shapes.push(shape("sigma", sigma, Some(0.0), POSITIVE_SCALE));
+                }
+                shapes
+            }
+            Self::BoxCox { lambda } => vec![shape("lambda", lambda, None, UNRESTRICTED)],
+            Self::HeavyTail { nu } => vec![shape(
+                "nu",
+                nu,
+                Some(-1.0),
+                "z*|z|^nu is singular at z = 0 for nu <= -1",
+            )],
+            Self::HeavyTailTDist { df } => vec![shape(
+                "df",
+                df,
+                Some(HEAVY_TAIL_T_DIST_MIN_DF),
+                "the truncated Cornish-Fisher polynomial's slope at z = 0 is \
+1 + 1/(4 df) + 1/(32 df^2) - 5/(128 df^3), which is zero at df = 1/4 and negative below, so the \
+transform is not monotone there",
+            )],
+            Self::TukeyGH { g, h, s } => {
+                let mut shapes = vec![
+                    shape("g", g, None, UNRESTRICTED),
+                    ShapeParameter {
+                        admissible_lower_inclusive: true,
+                        ..shape(
+                            "h",
+                            h,
+                            Some(0.0),
+                            "for h < 0 the exp(h*z^2/2) factor eventually decays faster than the \
+skew factor grows, so the transform turns back toward zero and is not monotone (h = 0 is the \
+Gaussian-tail case and is admissible; declare nonnegative so the fit can reach it)",
+                        )
+                    },
+                ];
+                if let Some(s) = s {
+                    shapes.push(shape("s", s, Some(0.0), POSITIVE_SCALE));
+                }
+                shapes
+            }
+        }
+    }
+}
+
+/// The domain whose chart a residual scale declared with `domain` is actually carried on:
+/// residual scales are always log-charted (`residual_log_coordinates`), so `Nonnegative` reports
+/// as `Positive`'s log chart rather than the square chart it uses for a fixed effect.
+fn residual_chart_domain(domain: ParameterDomain) -> ParameterDomain {
+    match domain {
+        ParameterDomain::Nonnegative => ParameterDomain::Positive,
+        other => other,
+    }
+}
+
+/// Whether every value a parameter declared with `domain` can take lies in `(lower, inf)`, or
+/// `[lower, inf)` when `inclusive` (all of R when `lower` is `None`) — issue #190's
+/// shape-parameter admissibility rule.
+pub fn domain_lies_within(domain: &ParameterDomain, lower: Option<f64>, inclusive: bool) -> bool {
+    let Some(bound) = lower else {
+        return true;
+    };
+    match *domain {
+        ParameterDomain::Real => false,
+        // The only domain whose support contains its own lower end point (`0`).
+        ParameterDomain::Nonnegative => {
+            if inclusive {
+                0.0 >= bound
+            } else {
+                0.0 > bound
+            }
+        }
+        ParameterDomain::Positive => 0.0 >= bound,
+        ParameterDomain::Bounded { lower, .. } | ParameterDomain::GreaterThan { lower } => {
+            lower >= bound
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1930,7 +2080,9 @@ impl ExecutableModelPlan {
     pub fn residual_coordinate_labels(&self) -> Vec<String> {
         self.residual_parameter_ids()
             .iter()
-            .map(|id| self.compiled_parameter_domain(id).coordinate_label(&id.0))
+            .map(|id| {
+                residual_chart_domain(self.compiled_parameter_domain(id)).coordinate_label(&id.0)
+            })
             .collect()
     }
 
@@ -1943,13 +2095,21 @@ impl ExecutableModelPlan {
 
     /// [`Self::fixed_chart_description`] for `residual_log_coordinates()`.
     pub fn residual_chart_description(&self) -> String {
-        self.chart_description(&self.residual_parameter_ids())
+        self.chart_description_with(&self.residual_parameter_ids(), residual_chart_domain)
     }
 
     fn chart_description(&self, ids: &[SemanticId]) -> String {
+        self.chart_description_with(ids, |domain| domain)
+    }
+
+    fn chart_description_with(
+        &self,
+        ids: &[SemanticId],
+        chart_domain: fn(ParameterDomain) -> ParameterDomain,
+    ) -> String {
         let domains: Vec<ParameterDomain> = ids
             .iter()
-            .map(|id| self.compiled_parameter_domain(id))
+            .map(|id| chart_domain(self.compiled_parameter_domain(id)))
             .collect();
         if domains
             .iter()
@@ -8703,11 +8863,8 @@ transit_absorption_linear component"
                 ParameterDomain::Positive
                 | ParameterDomain::Real
                 | ParameterDomain::Bounded { .. }
-                | ParameterDomain::GreaterThan { .. } => Ok(p.id.clone()),
-                ParameterDomain::Nonnegative => Err(MantraError::Unsupported(format!(
-                    "structural parameter {} uses nonnegative domain which is not yet supported for continuous estimation; use bounded or positive domain instead",
-                    p.id.0
-                ))),
+                | ParameterDomain::GreaterThan { .. }
+                | ParameterDomain::Nonnegative => Ok(p.id.clone()),
             })
             .collect::<Result<Vec<_>>>()?;
         // Residual scales are differentiated on a hard-coded log chart (`d sigma / d log sigma =
@@ -8897,39 +9054,52 @@ random_effect_transforms entry, never authored directly",
             .occasion_block()?
             .map(|occasion| occasion.effects.iter().cloned().collect())
             .unwrap_or_default();
-        let require_shape_parameter = |id: &SemanticId,
-                                       name: &str,
-                                       required: ParameterDomain,
-                                       declaration_id: &SemanticId|
-         -> Result<()> {
-            let parameter = self
-                .parameters
-                .iter()
-                .find(|p| p.id == *id)
-                .ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "random-effect transform declaration {} references unresolved {name} \
+        let require_shape_parameter =
+            |shape: &ShapeParameter<'_>, declaration_id: &SemanticId| -> Result<()> {
+                let (id, name) = (shape.id, shape.name);
+                let parameter = self
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == *id)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "random-effect transform declaration {} references unresolved {name} \
 parameter {}",
-                        declaration_id.0, id.0
-                    ))
-                })?;
-            if parameter.role != ParameterRole::Structural {
-                return Err(MantraError::Validation(format!(
-                    "random-effect transform declaration {}'s {name} parameter {} must have \
+                            declaration_id.0, id.0
+                        ))
+                    })?;
+                if parameter.role != ParameterRole::Structural {
+                    return Err(MantraError::Validation(format!(
+                        "random-effect transform declaration {}'s {name} parameter {} must have \
 role 'structural' — a 'residual' parameter is not part of the fitted [fixed_log; ...] coordinate \
 block the same way",
-                    declaration_id.0, id.0
-                )));
-            }
-            if parameter.domain != required {
-                return Err(MantraError::Validation(format!(
-                    "random-effect transform declaration {}'s {name} parameter {} must \
-declare domain {required:?}, found {:?}",
-                    declaration_id.0, id.0, parameter.domain
-                )));
-            }
-            Ok(())
-        };
+                        declaration_id.0, id.0
+                    )));
+                }
+                if !domain_lies_within(
+                    &parameter.domain,
+                    shape.admissible_lower_bound,
+                    shape.admissible_lower_inclusive,
+                ) {
+                    let relation = if shape.admissible_lower_inclusive {
+                        ">="
+                    } else {
+                        ">"
+                    };
+                    let bound = shape
+                        .admissible_lower_bound
+                        .map_or("".to_string(), |lower| {
+                            format!(" ({name} {relation} {lower})")
+                        });
+                    return Err(MantraError::Validation(format!(
+                        "random-effect transform declaration {}'s {name} parameter {} declares \
+domain {:?}, which is not contained in {name}'s admissible set{bound}: {}. Declare a domain \
+inside it, e.g. greater_than or bounded with lower >= the bound",
+                        declaration_id.0, id.0, parameter.domain, shape.admissibility_reason
+                    )));
+                }
+                Ok(())
+            };
         let mut claimed_effects: BTreeSet<SemanticId> = BTreeSet::new();
         let mut substitutions: BTreeMap<SemanticId, Expression> = BTreeMap::new();
         for declaration in &self.random_effect_transforms {
@@ -8955,82 +9125,38 @@ random effect — random-effect transforms are not yet supported on occasion-lev
                     declaration.id.0, declaration.effect.0
                 )));
             }
+            for shape in declaration.transform.shape_parameters() {
+                require_shape_parameter(&shape, &declaration.id)?;
+            }
             let substitute = match &declaration.transform {
                 RandomEffectTransform::Shash {
                     epsilon,
                     delta,
                     mu,
                     sigma,
-                } => {
-                    require_shape_parameter(
-                        epsilon,
-                        "epsilon",
-                        ParameterDomain::Real,
-                        &declaration.id,
-                    )?;
-                    require_shape_parameter(
-                        delta,
-                        "delta",
-                        ParameterDomain::Positive,
-                        &declaration.id,
-                    )?;
-                    if let Some(mu) = mu {
-                        require_shape_parameter(mu, "mu", ParameterDomain::Real, &declaration.id)?;
-                    }
-                    if let Some(sigma) = sigma {
-                        require_shape_parameter(
-                            sigma,
-                            "sigma",
-                            ParameterDomain::Positive,
-                            &declaration.id,
-                        )?;
-                    }
-                    shash_substitute(
-                        &declaration.effect,
-                        epsilon,
-                        delta,
-                        mu.as_ref(),
-                        sigma.as_ref(),
-                    )
-                }
-                RandomEffectTransform::BoxCox { lambda } => {
-                    require_shape_parameter(
-                        lambda,
-                        "lambda",
-                        ParameterDomain::Real,
-                        &declaration.id,
-                    )?;
-                    Expression::BoxCox {
-                        lambda: Box::new(Expression::Fixed { id: lambda.clone() }),
-                        arg: Box::new(Expression::RandomEffect {
-                            id: declaration.effect.clone(),
-                        }),
-                    }
-                }
-                RandomEffectTransform::HeavyTail { nu } => {
-                    require_shape_parameter(nu, "nu", ParameterDomain::Real, &declaration.id)?;
-                    Expression::HeavyTail {
-                        nu: Box::new(Expression::Fixed { id: nu.clone() }),
-                        arg: Box::new(Expression::RandomEffect {
-                            id: declaration.effect.clone(),
-                        }),
-                    }
-                }
+                } => shash_substitute(
+                    &declaration.effect,
+                    epsilon,
+                    delta,
+                    mu.as_ref(),
+                    sigma.as_ref(),
+                ),
+                RandomEffectTransform::BoxCox { lambda } => Expression::BoxCox {
+                    lambda: Box::new(Expression::Fixed { id: lambda.clone() }),
+                    arg: Box::new(Expression::RandomEffect {
+                        id: declaration.effect.clone(),
+                    }),
+                },
+                RandomEffectTransform::HeavyTail { nu } => Expression::HeavyTail {
+                    nu: Box::new(Expression::Fixed { id: nu.clone() }),
+                    arg: Box::new(Expression::RandomEffect {
+                        id: declaration.effect.clone(),
+                    }),
+                },
                 RandomEffectTransform::HeavyTailTDist { df } => {
-                    require_shape_parameter(df, "df", ParameterDomain::Positive, &declaration.id)?;
                     heavy_tail_tdist_substitute(&declaration.effect, df)
                 }
                 RandomEffectTransform::TukeyGH { g, h, s } => {
-                    require_shape_parameter(g, "g", ParameterDomain::Real, &declaration.id)?;
-                    require_shape_parameter(h, "h", ParameterDomain::Real, &declaration.id)?;
-                    if let Some(s) = s {
-                        require_shape_parameter(
-                            s,
-                            "s",
-                            ParameterDomain::Positive,
-                            &declaration.id,
-                        )?;
-                    }
                     tukey_gh_substitute(&declaration.effect, g, h, s.as_ref())
                 }
             };
@@ -13853,6 +13979,13 @@ exactly zero",
         }
     }
 
+    fn greater_than_param(id: &str, value: f64, lower: f64) -> PopulationParameter {
+        PopulationParameter {
+            domain: ParameterDomain::GreaterThan { lower },
+            ..real_param(id, value)
+        }
+    }
+
     fn model_with_transform_on_eta_v(
         transform: RandomEffectTransform,
         extra_params: Vec<PopulationParameter>,
@@ -13971,7 +14104,7 @@ exactly zero",
             RandomEffectTransform::HeavyTail {
                 nu: SemanticId("NU".into()),
             },
-            vec![real_param("NU", nu)],
+            vec![greater_than_param("NU", nu, -1.0)],
         );
         let expected = z * z.abs().powf(nu);
         assert!(
@@ -13982,15 +14115,134 @@ exactly zero",
 
     #[test]
     fn heavy_tail_transform_rejects_nu_at_or_below_negative_one() {
-        let model = model_with_transform_on_eta_v(
-            RandomEffectTransform::HeavyTail {
-                nu: SemanticId("NU".into()),
-            },
-            vec![real_param("NU", -1.5)],
-        );
-        // compile()'s own eta=0 self-check reaches eval_heavy_tail(nu=-1.5, arg=0), which must
-        // reject before ever consulting the floor.
-        assert!(model.compile().is_err());
+        // The admissible domain keeps a fitted nu above -1 (see
+        // `transform_shape_domains_must_lie_inside_the_monotone_set`); the value-level check in
+        // `eval_heavy_tail`/`heavy_tail_value_f64` stays as defense for direct evaluation.
+        let transform = RandomEffectTransform::HeavyTail {
+            nu: SemanticId("NU".into()),
+        };
+        for nu in [-1.0, -1.5] {
+            let fixed = BTreeMap::from([(SemanticId("NU".into()), nu)]);
+            assert!(evaluate_random_effect_transform_value(&transform, &fixed, 0.3).is_err());
+        }
+    }
+
+    /// Issue #190: each shape parameter's declared domain must lie inside the set on which its
+    /// transform is monotone in z. Pairs of (transform, rejected domain, accepted domain) around
+    /// each tight bound: a check that still compared domains for exact equality, or that used
+    /// `df > 0` / real `h` / real `nu`, fails here.
+    #[test]
+    fn transform_shape_domains_must_lie_inside_the_monotone_set() {
+        let with_domain = |transform: RandomEffectTransform, id: &str, value, domain| {
+            let parameter = PopulationParameter {
+                domain,
+                ..real_param(id, value)
+            };
+            let mut others = Vec::new();
+            if let RandomEffectTransform::TukeyGH { .. } = transform {
+                if id != "G" {
+                    others.push(real_param("G", 0.3));
+                }
+                if id != "H" {
+                    others.push(positive_param("H", 0.2));
+                }
+            }
+            others.push(parameter);
+            model_with_transform_on_eta_v(transform, others).compile()
+        };
+        let tukey = || RandomEffectTransform::TukeyGH {
+            g: SemanticId("G".into()),
+            h: SemanticId("H".into()),
+            s: None,
+        };
+        let nu = || RandomEffectTransform::HeavyTail {
+            nu: SemanticId("NU".into()),
+        };
+        let df = || RandomEffectTransform::HeavyTailTDist {
+            df: SemanticId("DF".into()),
+        };
+        let rejected = [
+            (tukey(), "H", 0.2, ParameterDomain::Real),
+            (
+                tukey(),
+                "H",
+                0.2,
+                ParameterDomain::GreaterThan { lower: -0.1 },
+            ),
+            (nu(), "NU", 0.3, ParameterDomain::Real),
+            (
+                nu(),
+                "NU",
+                0.3,
+                ParameterDomain::GreaterThan { lower: -2.0 },
+            ),
+            (df(), "DF", 5.0, ParameterDomain::Positive),
+            (df(), "DF", 5.0, ParameterDomain::GreaterThan { lower: 0.1 }),
+            (
+                df(),
+                "DF",
+                5.0,
+                ParameterDomain::Bounded {
+                    lower: 0.2,
+                    upper: 100.0,
+                },
+            ),
+        ];
+        for (transform, id, value, domain) in rejected {
+            match with_domain(transform, id, value, domain) {
+                Err(MantraError::Validation(message)) => {
+                    assert!(message.contains("admissible set"), "{message}")
+                }
+                other => panic!("{id} with {domain:?} must be rejected, got {other:?}"),
+            }
+        }
+        let accepted = [
+            (tukey(), "H", 0.2, ParameterDomain::Positive),
+            (tukey(), "H", 0.0, ParameterDomain::Nonnegative),
+            (tukey(), "G", -0.3, ParameterDomain::Real),
+            (
+                nu(),
+                "NU",
+                0.0,
+                ParameterDomain::GreaterThan { lower: -1.0 },
+            ),
+            (nu(), "NU", 0.3, ParameterDomain::Positive),
+            (
+                df(),
+                "DF",
+                5.0,
+                ParameterDomain::GreaterThan { lower: 0.25 },
+            ),
+            (
+                df(),
+                "DF",
+                5.0,
+                ParameterDomain::Bounded {
+                    lower: 3.0,
+                    upper: 100.0,
+                },
+            ),
+        ];
+        for (transform, id, value, domain) in accepted {
+            with_domain(transform, id, value, domain)
+                .unwrap_or_else(|e| panic!("{id} with {domain:?} must compile: {e}"));
+        }
+        // `nonnegative` contains its end point, so it fits only a closed bound (h's), never an
+        // open one (delta's, s's).
+        let nonnegative = ParameterDomain::Nonnegative;
+        assert!(domain_lies_within(&nonnegative, Some(0.0), true));
+        assert!(!domain_lies_within(&nonnegative, Some(0.0), false));
+        assert!(domain_lies_within(
+            &ParameterDomain::Positive,
+            Some(0.0),
+            false
+        ));
+        assert!(!domain_lies_within(
+            &ParameterDomain::Real,
+            Some(-1.0),
+            false
+        ));
+        assert!(domain_lies_within(&ParameterDomain::Real, None, false));
     }
 
     #[test]
@@ -14000,7 +14252,7 @@ exactly zero",
             RandomEffectTransform::HeavyTailTDist {
                 df: SemanticId("DF".into()),
             },
-            vec![positive_param("DF", df)],
+            vec![greater_than_param("DF", df, 0.25)],
         );
         let expected = z
             * (1.0
@@ -14025,7 +14277,7 @@ exactly zero",
             },
             vec![
                 real_param("G", g),
-                real_param("H", h),
+                positive_param("H", h),
                 positive_param("S", s),
             ],
         );
@@ -14045,7 +14297,7 @@ exactly zero",
                 h: SemanticId("H".into()),
                 s: None,
             },
-            vec![real_param("G", g), real_param("H", h)],
+            vec![real_param("G", g), positive_param("H", h)],
         );
         let expected = ((g * z).exp() - 1.0) / g * (h * z * z / 2.0).exp();
         assert!(
@@ -14081,13 +14333,13 @@ exactly zero",
                 RandomEffectTransform::HeavyTail {
                     nu: SemanticId("P0".into()),
                 },
-                vec![real_param("P0", 0.5)],
+                vec![greater_than_param("P0", 0.5, -1.0)],
             ),
             (
                 RandomEffectTransform::HeavyTailTDist {
                     df: SemanticId("P0".into()),
                 },
-                vec![positive_param("P0", 50.0)],
+                vec![greater_than_param("P0", 50.0, 0.25)],
             ),
             (
                 RandomEffectTransform::TukeyGH {
@@ -14097,7 +14349,7 @@ exactly zero",
                 },
                 vec![
                     real_param("P0", 0.3),
-                    real_param("P1", 0.2),
+                    positive_param("P1", 0.2),
                     positive_param("P2", 1.5),
                 ],
             ),
@@ -14181,6 +14433,30 @@ exactly zero",
         assert!(greater_than.validate_value(deep).is_ok());
         assert_eq!(greater_than.chart_name(), "shifted_log_greater_than");
         assert_eq!(greater_than.coordinate_label("NU"), "log_shifted_NU");
+
+        // Square chart (issue #190): p = 0 is the finite coordinate 0; theta and -theta are the
+        // same point, with theta >= 0 canonical.
+        let nonnegative = ParameterDomain::Nonnegative;
+        assert!(nonnegative.validate_value(0.0).is_ok());
+        assert!(nonnegative.validate_value(-1e-12).is_err());
+        assert_eq!(nonnegative.to_coordinate(0.0).unwrap(), 0.0);
+        for &val in &[0.0, 1e-8, 0.075, 1.0, 25.0] {
+            let c = nonnegative.to_coordinate(val).unwrap();
+            assert!(c >= 0.0);
+            assert!((nonnegative.from_coordinate(c).unwrap() - val).abs() < 1e-12 * val.max(1.0));
+            assert_eq!(
+                nonnegative.from_coordinate(-c).unwrap(),
+                nonnegative.from_coordinate(c).unwrap()
+            );
+        }
+        assert_eq!(nonnegative.canonical_fixed_coordinate(-0.3), 0.3);
+        assert_eq!(ParameterDomain::Real.canonical_fixed_coordinate(-0.3), -0.3);
+        assert_eq!(
+            nonnegative.coordinate_derivatives(0.09),
+            (0.6, 2.0, 0.0, 0.0)
+        );
+        assert_eq!(nonnegative.chart_name(), "square_nonnegative");
+        assert_eq!(nonnegative.coordinate_label("H"), "sqrt_H");
     }
 
     #[test]
@@ -14318,6 +14594,60 @@ exactly zero",
         assert!((diff.clearance.fixed_log_derivatives[3] - clearance).abs() < 1e-10 * clearance);
         let higher = plan.joint_higher_order_individual_values(&eta).unwrap();
         assert_eq!(higher.clearance.d1.len(), 4 + plan.eta_dimension());
+    }
+
+    #[test]
+    fn nonnegative_structural_parameter_uses_the_square_chart_and_residuals_stay_log() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        // CL_i = CL * exp(eta) * (1 + H) with H >= 0: H = 0 must compile and be reachable.
+        package
+            .scientific_model
+            .parameters
+            .push(PopulationParameter {
+                id: SemanticId("H".into()),
+                value: 0.0,
+                unit: Unit { symbol: "1".into() },
+                domain: ParameterDomain::Nonnegative,
+                role: ParameterRole::Structural,
+            });
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                package.scientific_model.individual_parameters[0]
+                    .expression
+                    .clone(),
+                Expression::Add {
+                    args: vec![
+                        Expression::Constant { value: 1.0 },
+                        Expression::Fixed {
+                            id: SemanticId("H".into()),
+                        },
+                    ],
+                },
+            ],
+        };
+        let plan = package.compile().expect("structural nonnegative compiles");
+        assert_eq!(plan.fixed_coordinates()[3], 0.0);
+        assert_eq!(plan.fixed_coordinate_labels()[3], "sqrt_H");
+        let moved = plan.with_fixed_coordinates(&[
+            plan.fixed_coordinates()[0],
+            plan.fixed_coordinates()[1],
+            plan.fixed_coordinates()[2],
+            -0.5,
+        ]);
+        let moved = moved.unwrap();
+        assert!((moved.parameter_value(&SemanticId("H".into())).unwrap() - 0.25).abs() < 1e-15);
+        // d CL_i / d theta_H = CL_i / (1 + H) * 2 sqrt(H) at the canonical theta = 0.5.
+        let eta = vec![0.0; moved.eta_dimension()];
+        let diff = moved.differentiated_individual_values(&eta).unwrap();
+        let clearance = diff.clearance.value;
+        let expected = clearance / 1.25 * 1.0;
+        assert!((diff.clearance.fixed_log_derivatives[3] - expected).abs() < 1e-10 * clearance);
+        // The legacy fixture's residual scales are declared nonnegative: they stay log-charted.
+        assert!(plan
+            .residual_coordinate_labels()
+            .iter()
+            .all(|label| label.starts_with("log_")));
+        assert_eq!(plan.residual_chart_description(), "log-positive");
     }
 
     #[test]

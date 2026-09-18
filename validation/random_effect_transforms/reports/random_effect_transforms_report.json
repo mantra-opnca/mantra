@@ -2223,5 +2223,77 @@
       "transformed_value": 4.865343703856499,
       "z": 3.0
     }
+  ],
+  "shape_admissibility": [
+    {
+      "lower_bound": null,
+      "lower_bound_inclusive": false,
+      "reason": "the transform is increasing in z for every real value",
+      "shape": "epsilon",
+      "transform": "shash"
+    },
+    {
+      "lower_bound": 0.0,
+      "lower_bound_inclusive": false,
+      "reason": "a non-positive value reverses (or collapses) the transform's direction in z",
+      "shape": "delta",
+      "transform": "shash"
+    },
+    {
+      "lower_bound": null,
+      "lower_bound_inclusive": false,
+      "reason": "the transform is increasing in z for every real value",
+      "shape": "mu",
+      "transform": "shash"
+    },
+    {
+      "lower_bound": 0.0,
+      "lower_bound_inclusive": false,
+      "reason": "a non-positive value reverses (or collapses) the transform's direction in z",
+      "shape": "sigma",
+      "transform": "shash"
+    },
+    {
+      "lower_bound": null,
+      "lower_bound_inclusive": false,
+      "reason": "the transform is increasing in z for every real value",
+      "shape": "lambda",
+      "transform": "box_cox"
+    },
+    {
+      "lower_bound": -1.0,
+      "lower_bound_inclusive": false,
+      "reason": "z*|z|^nu is singular at z = 0 for nu <= -1",
+      "shape": "nu",
+      "transform": "heavy_tail"
+    },
+    {
+      "lower_bound": 0.25,
+      "lower_bound_inclusive": false,
+      "reason": "the truncated Cornish-Fisher polynomial's slope at z = 0 is 1 + 1/(4 df) + 1/(32 df^2) - 5/(128 df^3), which is zero at df = 1/4 and negative below, so the transform is not monotone there",
+      "shape": "df",
+      "transform": "heavy_tail_t_dist"
+    },
+    {
+      "lower_bound": null,
+      "lower_bound_inclusive": false,
+      "reason": "the transform is increasing in z for every real value",
+      "shape": "g",
+      "transform": "tukey_gh"
+    },
+    {
+      "lower_bound": 0.0,
+      "lower_bound_inclusive": true,
+      "reason": "for h < 0 the exp(h*z^2/2) factor eventually decays faster than the skew factor grows, so the transform turns back toward zero and is not monotone (h = 0 is the Gaussian-tail case and is admissible; declare nonnegative so the fit can reach it)",
+      "shape": "h",
+      "transform": "tukey_gh"
+    },
+    {
+      "lower_bound": 0.0,
+      "lower_bound_inclusive": false,
+      "reason": "a non-positive value reverses (or collapses) the transform's direction in z",
+      "shape": "s",
+      "transform": "tukey_gh"
+    }
   ]
 }

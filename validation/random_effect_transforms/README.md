@@ -124,7 +124,7 @@ different story:
 | `skew_and_kurtosis` / `shash` | 2.78 | −30.6% | — |
 | `skew_and_kurtosis` / `shash`, **median CL** (`CL*exp(sinh(epsilon/delta))`) | 6.94 | — | **−5.1%** (truth 7.31) |
 | `skew_and_kurtosis` / `tukey_g_h` | 6.84 | +70.9% | **−6.5%** (truth 7.31) |
-| `kurtosis_only` / `heavy_tail` | 4.73 | +18.3% | +18.3% (truth 4.00) |
+| `kurtosis_only` / `heavy_tail` | 4.55 | +13.8% | +13.8% (truth 4.00) |
 | `kurtosis_only` / `heavy_tail_t_dist` | 3.76 | −5.9% | −5.9% (truth 4.00) |
 | `skew_only` / `box_cox` | 6.85 | +71.1% | **+1.6%** (truth 6.74) |
 
@@ -136,7 +136,7 @@ other four kinds satisfy `T(0) = 0` and are monotone at their fitted shapes, so 
 `CL_i = CL·exp(T(z))` is `CL` itself: their fitted `CL` *is* their median-CL estimate and should be
 compared with the generator's median, not with `4`. Read that way (last column), the large
 `tukey_g_h`/`box_cox` "errors" are the cross-family fit correctly placing the median where the
-skewed generator put it (`−6.5%`, `+1.6%`); `heavy_tail` (`+18.3%`) is the outlier, consistent with
+skewed generator put it (`−6.5%`, `+1.6%`); `heavy_tail` (`+13.8%`) is the outlier, consistent with
 its separate inner-problem difficulty (§3.3). This comparison was derived while resolving issue
 #190 and is computed here from `reports/truth_recovery_summary.json`; the verify script asserts the
 `shash` median-CL check only.
@@ -152,10 +152,23 @@ collinearity with `CL` for `shash`). Issue #190's decision gate made `--fixed-ef
 the default (identical to the eta=0 block on every model whose eta=0 block has full rank); the
 fits above now use the default `rtr`, which converges on four kinds to the same optimum `lbfgs`
 reached (same objective to ~1e-6, same parameters) — so `shash`'s old `-627.97`/`-628.19` gap
-was `rtr` stalling, not two optima on a ridge. `heavy_tail` (not converged within 150 iterations,
-objective `-224.37` vs `lbfgs`'s `-219.00`) keeps a second, separate difficulty (§3.3). Full
-evidence and the remaining open questions:
+was `rtr` stalling, not two optima on a ridge. `heavy_tail` keeps a second, separate difficulty
+(§3.3): its fit is path-sensitive (the `real`-domain `nu` fit stopped unconverged at `-224.37`;
+the current `greater_than` fit reports convergence at `-218.81`, `nu = 0.368`) while 11 subjects
+fail outright during intermediate evaluations, so its objective is not a trustworthy basis for
+comparison until #190's RQ3 is resolved. Full evidence and the remaining open questions:
 [`metric_degeneracy/README.md`](metric_degeneracy/README.md).
+
+**Issue #190 RQ4: shape-parameter domains.** Every shape parameter's declared domain must now lie
+inside the set on which its transform is monotone in `z` (`docs/model-ir.md`), so the declared
+models above use `h` `nonnegative`, `nu` `greater_than -1`, and `df` `greater_than 0.25` (was:
+`h`/`nu` `real`, `df` `positive`). `df`'s fit is unchanged (`4.13`). `h` shows why the chart
+matters and not only the admissible set: with `h` `positive` (log chart), `rtr` ran `log h` to
+about `-368` and reported convergence at `h ≈ 1e-160`, objective `-627.92`. A probe along `h` at
+that point showed the objective still decreasing into the interior, so the "convergence" was the
+log chart's vanishing coordinate gradient (`h · ∂f/∂h -> 0`), not a boundary optimum. On the
+`nonnegative` square chart (`h = theta^2`, `h = 0` at a finite coordinate) the fit returns to
+the interior optimum `h = 0.0751`, objective `-628.07`, matching the earlier `real`-domain fit.
 
 **Open question, deliberately not resolved here**: whether these ridges are driven by the
 population size (`N=150`) or by the within-subject sampling richness (a single dose, 8
@@ -187,14 +200,15 @@ threads a `RuntimePolicy` through to `evaluate_population`. Fixed directly in
 
 With the flag added, `heavy_tail`'s `kurtosis_only` fitted model still cannot produce a diagnostics
 report: a **fresh** per-subject Laplace solve (as `diagnostics` performs, independent of `fit`'s
-own warm-started conditional modes) fails to reach a positive-definite Hessian for **9 of 150**
-subjects at that fitted point (10 of 150 at the earlier `lbfgs` fitted point) — not the single transient subject seen mid-optimization during
+own warm-started conditional modes) fails to reach a positive-definite Hessian for **14 of 150**
+subjects at that fitted point (9 at the earlier `real`-domain `rtr` point, 10 at the earlier
+`lbfgs` point) — not the single transient subject seen mid-optimization during
 `fit` (which used `--capture-failures` there too and completed with `failed_subjects: 0` in its own
 population evaluation). `compute_population_diagnostics` correctly refuses to produce a report
 with those subjects silently missing — a subject with no valid Laplace solve has no eta/shrinkage
 to report, and dropping it silently would violate this project's "failures stay in denominators and
 reports, never silently filtered out" convention. The truth-recovery script (§3.1's table) discloses
-this as `diagnostics_unavailable: {failed_subject_count: 9, ...}` rather than skipping it silently
+this as `diagnostics_unavailable: {failed_subject_count: 14, ...}` rather than skipping it silently
 or crashing the whole study, and skips only the one #80 cross-check assertion that specific
 kind/scenario cannot support. This is further, independent evidence for the near-`z=0`
 Hessian-conditioning concern `heavy_tail` already carries (`docs/model-ir.md`,

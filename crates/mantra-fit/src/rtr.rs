@@ -828,7 +828,8 @@ fn fit_rtr_with_hessian_action(
         let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
 
         // Retraction to product manifold
-        let candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
+        let mut candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(&xi, &ei)| xi + ei).collect();
+        crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
         let candidate_coords = coordinates.with_vec(&candidate_x);
 
         // Issue #142: RTR proposes exactly one trust-region candidate per outer iteration (no

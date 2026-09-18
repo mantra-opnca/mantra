@@ -512,6 +512,11 @@
           "const": "fixed_greater_than",
           "description": "A `greater_than` fixed effect on its shifted-log chart (issue #190).",
           "type": "string"
+        },
+        {
+          "const": "fixed_nonnegative",
+          "description": "A `nonnegative` fixed effect on its square chart (issue #190).",
+          "type": "string"
         }
       ]
     },

@@ -596,6 +596,22 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
     })
 }
 
+/// Replaces every fixed-effect coordinate in `fixed` (a `[fixed; ...]`-ordered vector — both
+/// `JointCoordinates::to_vec` and the theta order put the fixed block first) with its canonical
+/// representative (`ParameterDomain::canonical_fixed_coordinate`). Only `nonnegative`'s
+/// two-to-one square chart has a non-trivial one: an optimizer step can cross `theta = 0`, but
+/// the chain rule everywhere downstream sees only the natural value and so differentiates at
+/// `|theta|`. Reflecting the candidate keeps the optimizer's own coordinates and the gradients it
+/// is given consistent; the reflected point is the same natural point, so its objective is
+/// unchanged (issue #190).
+pub(crate) fn canonicalize_fixed_coordinates(model: &ExecutableModelPlan, fixed: &mut [f64]) {
+    for (coordinate, id) in fixed.iter_mut().zip(&model.fixed_parameter_ids) {
+        if let Some(parameter) = model.model.parameters.iter().find(|p| p.id == *id) {
+            *coordinate = parameter.domain.canonical_fixed_coordinate(*coordinate);
+        }
+    }
+}
+
 pub(crate) fn apply_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &JointCoordinates,
@@ -1843,7 +1859,8 @@ fn run_descent(
         let mut accepted = None;
 
         for trial in 0..20 {
-            let candidate_coordinates = step_joint(&coordinates, &direction, alpha);
+            let mut candidate_coordinates = step_joint(&coordinates, &direction, alpha);
+            canonicalize_fixed_coordinates(&model, &mut candidate_coordinates.fixed);
             // `AcceptedStep` only predicts the first (undamped) trial each outer iteration — the
             // one most likely to actually move the mode appreciably; backtracked trials fall back
             // to the plain last-accepted `eta_hat` seed, same as issue #118. `AcceptedStepAndLineSearch`

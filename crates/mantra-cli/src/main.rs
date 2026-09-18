@@ -615,6 +615,9 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                 &[
                     "fixtures/one_compartment_oral.model.json",
                     "fixtures/one_compartment_oral_iov_formulation.model.json",
+                    "fixtures/one_compartment_oral_shash.model.json",
+                    "fixtures/one_compartment_oral_tukey_gh.model.json",
+                    "fixtures/one_compartment_oral_heavy_tail_t_dist.model.json",
                     "validation/basic/fixtures/simple_initial.model.json",
                     "validation/basic/fixtures/simple_truth.model.json",
                 ],

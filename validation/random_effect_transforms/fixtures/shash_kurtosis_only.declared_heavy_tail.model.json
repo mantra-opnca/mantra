@@ -54,7 +54,11 @@
         "unit": {
           "symbol": "1"
         },
-        "domain": "real",
+        "domain": {
+          "greater_than": {
+            "lower": -1.0
+          }
+        },
         "role": "structural"
       }
     ],

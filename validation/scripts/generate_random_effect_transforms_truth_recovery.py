@@ -116,8 +116,19 @@ def transform_declaration_json(declared_fit):
     initial = declared_fit["initial"]
     param_ids = {name: f"ETA_CL_{name.upper()}" for name in initial}
     parameters = []
+    # Issue #190: each shape parameter's domain must lie inside the set that keeps its transform
+    # monotone (`compile()` rejects anything wider) -- `h >= 0`, `nu > -1`, `df > 1/4`. `h` is
+    # `nonnegative` (square chart) rather than `positive`: `h = 0` is legitimate, and a log chart
+    # lets the fit run log(h) -> -inf and stop there spuriously.
+    admissible_domains = {
+        "delta": "positive",
+        "s": "positive",
+        "h": "nonnegative",
+        "nu": {"greater_than": {"lower": -1.0}},
+        "df": {"greater_than": {"lower": 0.25}},
+    }
     for name, value in initial.items():
-        domain = "positive" if name in ("delta", "df", "s") else "real"
+        domain = admissible_domains.get(name, "real")
         parameters.append(
             {
                 "id": param_ids[name],
@@ -285,6 +296,7 @@ def generate_scenario(scenario):
     print(f"Wrote {name} fixtures ({len(scenario['declared_fits'])} declared-fit variant(s))")
 
 
-for scenario in SCENARIOS:
-    generate_scenario(scenario)
-print(f"All fixtures written to {FIXTURES}")
+if __name__ == "__main__":
+    for scenario in SCENARIOS:
+        generate_scenario(scenario)
+    print(f"All fixtures written to {FIXTURES}")

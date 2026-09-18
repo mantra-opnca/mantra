@@ -58,6 +58,24 @@ pub fn reference_greater_than_finite_difference_derivatives(
     central_difference_derivatives(|t| reference_greater_than_retract(lower, t), theta, h)
 }
 
+/// Retraction of the square chart `p = theta^2` onto `[0, inf)` (issue #190's structural
+/// `nonnegative` domain).
+pub fn reference_square_retract(theta: f64) -> f64 {
+    theta * theta
+}
+
+/// Canonical (`theta >= 0`) coordinate of `p >= 0` on the square chart.
+pub fn reference_square_coordinate(p: f64) -> f64 {
+    assert!(p >= 0.0, "p must be in [0, inf)");
+    p.sqrt()
+}
+
+/// 1st through 4th order derivatives of the square retraction, by the same independent central
+/// finite differences as [`reference_bounded_finite_difference_derivatives`].
+pub fn reference_square_finite_difference_derivatives(theta: f64, h: f64) -> (f64, f64, f64, f64) {
+    central_difference_derivatives(reference_square_retract, theta, h)
+}
+
 fn central_difference_derivatives<F: Fn(f64) -> f64>(
     f: F,
     theta: f64,
@@ -104,6 +122,35 @@ mod tests {
         assert!(d2.abs() < 1e-6);
         assert!((d3 - (-0.125)).abs() < 1e-4);
         assert!(d4.abs() < 1e-3);
+    }
+
+    /// Production `ParameterDomain::Nonnegative` (fixed-effect square chart) against this oracle,
+    /// including `p = 0`. A log chart (the residual-scale convention) fails at every point.
+    #[test]
+    fn production_nonnegative_chart_matches_reference() {
+        let domain = mantra_model::ParameterDomain::Nonnegative;
+        for p in [0.0, 1e-6, 0.075, 1.0, 12.0] {
+            let theta = domain.to_coordinate(p).unwrap();
+            assert!((theta - reference_square_coordinate(p)).abs() < 1e-12);
+            let back = domain.from_coordinate(theta).unwrap();
+            assert!((back - reference_square_retract(theta)).abs() < 1e-12 * p.max(1.0));
+            let exact = domain.coordinate_derivatives(p);
+            // The retraction is a quadratic, so the central stencils are exact up to rounding for
+            // any step; a large step keeps the fourth-order stencil's `1/h^4` rounding small.
+            let reference = reference_square_finite_difference_derivatives(theta, 0.05);
+            let scale = p.max(1.0);
+            for (order, (e, r), tolerance) in [
+                (1, (exact.0, reference.0), 1e-9),
+                (2, (exact.1, reference.1), 1e-9),
+                (3, (exact.2, reference.2), 1e-8),
+                (4, (exact.3, reference.3), 1e-6),
+            ] {
+                assert!(
+                    (e - r).abs() < tolerance * scale,
+                    "p {p} order {order}: exact {e} vs reference {r}"
+                );
+            }
+        }
     }
 
     /// Production `ParameterDomain::GreaterThan` against this oracle: the chart, its inverse, and

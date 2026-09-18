@@ -492,7 +492,8 @@ pub fn fit_trust_region_occasion_experimental(
         let eta_h_eta: f64 = eta.iter().zip(&h_eta).map(|(e, h)| e * h).sum();
         let pred_reduction = -g_dot_eta - 0.5 * eta_h_eta;
 
-        let candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(x, e)| x + e).collect();
+        let mut candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(x, e)| x + e).collect();
+        crate::canonicalize_fixed_coordinates(&model, &mut candidate_x);
         let candidate_coords = coordinates.with_vec(&candidate_x);
         let trial_cache = match config.inner {
             OccasionInnerTreatment::ColdStart => None,

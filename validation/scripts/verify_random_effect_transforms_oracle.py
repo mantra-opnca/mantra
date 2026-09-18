@@ -162,7 +162,68 @@ print(f"   heavy_tail d/dz (nu=0.5) across HEAVY_TAIL_FLOOR=1e-6: {heavy_tail_fd
 # derivative is finite (not exploding), but not required to match the true unbounded derivative.
 assert all(math.isfinite(v) for v in heavy_tail_fd), "heavy_tail derivative exploded near its floor"
 
-# 4. Write comparison summary.
+# 4. Issue #190: shape-parameter admissibility. The grid report carries, for every shape
+# parameter, the lower bound of the admissible set `compile()` enforces (`null` = unrestricted).
+# Each bound is checked here against the oracle formulas above, independently of the Rust
+# reasoning that chose it: the transform must be strictly increasing in z just above the bound,
+# and -- where the bound is a monotonicity threshold rather than a value-level singularity -- not
+# strictly increasing just below it. A bound set too loose (e.g. `df > 0`, `h` real) or too tight
+# fails one side or the other.
+Z_DENSE = [-6.0 + 12.0 * i / 24000 for i in range(24001)]
+# Representative values for the other shape parameters of the kind while one is probed.
+BASE_PARAMETERS = {
+    "shash": {"epsilon": 0.4, "delta": 0.7},
+    "box_cox": {"lambda": 0.3},
+    "heavy_tail": {"nu": 0.36},
+    "heavy_tail_t_dist": {"df": 4.0},
+    "tukey_gh": {"g": 0.55, "h": 0.075, "s": 1.0},
+}
+# Bounds that are value-level singularities (the transform is undefined below them), not
+# monotonicity thresholds: only the "increasing above" side is checkable.
+SINGULAR_BELOW = {("heavy_tail", "nu")}
+PROBE_OFFSET = 1e-2
+
+
+def strictly_increasing(transform, parameters):
+    values = [ORACLES[transform](parameters, z) for z in Z_DENSE]
+    return all(b > a for a, b in zip(values, values[1:]))
+
+
+admissibility = report.get("shape_admissibility")
+assert admissibility, "grid report lacks shape_admissibility (rerun the grid example)"
+print("\n4. Shape-parameter admissibility (monotone in z just above each bound, not just below):")
+admissibility_results = []
+for entry in admissibility:
+    transform, shape, lower = entry["transform"], entry["shape"], entry["lower_bound"]
+    inclusive = entry["lower_bound_inclusive"]
+    if shape not in BASE_PARAMETERS[transform]:
+        # Optional location/scale parameters (shash mu/sigma) are not in the oracle's formula;
+        # sigma > 0 is a plain sign convention.
+        admissibility_results.append({**entry, "checked": False})
+        continue
+    probes = [-2.0, 2.0] if lower is None else [lower + PROBE_OFFSET, lower + 1.0]
+    if inclusive:
+        # A closed bound admits the end point itself, so the transform must be increasing there.
+        probes.append(lower)
+    for value in probes:
+        parameters = {**BASE_PARAMETERS[transform], shape: value}
+        assert strictly_increasing(transform, parameters), (
+            f"{transform}.{shape}={value} is admissible but the transform is not increasing"
+        )
+    below_is_invalid = None
+    if lower is not None and (transform, shape) not in SINGULAR_BELOW:
+        parameters = {**BASE_PARAMETERS[transform], shape: lower - PROBE_OFFSET}
+        below_is_invalid = not strictly_increasing(transform, parameters)
+        assert below_is_invalid, (
+            f"{transform}.{shape}={lower - PROBE_OFFSET} is excluded by the bound {lower}, but the "
+            "transform is still increasing there: the bound is tighter than monotonicity requires"
+        )
+    relation = ">=" if inclusive else ">"
+    print(f"   {transform}.{shape}: admissible {shape} {relation} {lower} -> increasing on the set"
+          + ("" if below_is_invalid is None else ", not increasing below"))
+    admissibility_results.append({**entry, "checked": True, "not_increasing_below": below_is_invalid})
+
+# 5. Write comparison summary.
 summary = {
     "schema_version": "mantra.validation.random-effect-transforms-scipy-oracle/v1alpha1",
     "grid_rows_checked": len(rows),
@@ -172,6 +233,7 @@ summary = {
     "box_cox_switch_probe_derivatives": dict(zip(box_cox_switch_probe, box_cox_fd)),
     "max_box_cox_derivative_jump_across_switch": max_box_cox_fd_jump,
     "heavy_tail_floor_probe_derivatives": dict(zip(heavy_tail_floor_probe, heavy_tail_fd)),
+    "shape_admissibility": admissibility_results,
     "status": "PASSED_ALL_ORACLES",
 }
 OUTPUT_PATH.write_text(json.dumps(summary, indent=2))

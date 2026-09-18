@@ -645,8 +645,9 @@ fn solve_ode_segment(
         .map(|(id, value)| (id.clone(), value.value))
         .collect();
     // Per-parameter `dp/dtheta` chain-rule factor for whichever chart each fixed effect's
-    // declared `ParameterDomain` actually uses (identity for `Real`, `p` for `Positive`/
-    // `Nonnegative`, a logistic factor for `Bounded`) — see `ParameterDomain::coordinate_derivatives`.
+    // declared `ParameterDomain` actually uses (identity for `Real`, `p` for `Positive`,
+    // `2 sqrt(p)` for `Nonnegative`, a logistic factor for `Bounded`) — see
+    // `ParameterDomain::coordinate_derivatives`.
     // `seed_fixed_and_random` already looks this up the same way when seeding the plain
     // (non-diffsol-native) sensitivity paths; the `sens` closure below needs its own copy because
     // it only captures raw `f64` values, not `ForwardValue`s.
@@ -803,8 +804,8 @@ fn solve_ode_segment(
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 1)))
             .collect();
         // Each fixed effect's optimization coordinate is a chart over its declared
-        // `ParameterDomain` (`Real` -> identity, `Positive`/`Nonnegative` -> log, `Bounded` ->
-        // logit); `fixed_chart_derivative` carries that chart's `dp/dtheta` (see
+        // `ParameterDomain` (`Real` -> identity, `Positive` -> log, `Nonnegative` -> square,
+        // `Bounded` -> logit, `GreaterThan` -> shifted log); `fixed_chart_derivative` carries that chart's `dp/dtheta` (see
         // `ParameterDomain::coordinate_derivatives`, and `seed_fixed_and_random`, which seeds the
         // non-diffsol-native sensitivity paths the same way). A unit step `v[idx]` along the
         // optimization-coordinate direction therefore seeds a tangent of `v[idx] * dp/dtheta` on

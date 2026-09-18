@@ -61,6 +61,8 @@ pub enum OccasionNaturalParameterKind {
     FixedBounded,
     /// A `greater_than` fixed effect on its shifted-log chart (issue #190).
     FixedGreaterThan,
+    /// A `nonnegative` fixed effect on its square chart (issue #190).
+    FixedNonnegative,
     ResidualScale,
     OmegaVariance,
     OmegaCovariance,
@@ -309,12 +311,14 @@ impl<'a> OccasionMetricField<'a> {
                         None,
                         false,
                     ),
-                    ParameterDomain::Nonnegative => {
-                        return Err(MantraError::Unsupported(format!(
-                            "fixed parameter {} has no supported continuous chart",
-                            id.0
-                        )));
-                    }
+                    // `p = 0` is a legitimate value here, so a percent RSE is not meaningful.
+                    ParameterDomain::Nonnegative => (
+                        OccasionNaturalParameterKind::FixedNonnegative,
+                        "square_nonnegative".into(),
+                        Some(0.0),
+                        None,
+                        false,
+                    ),
                 };
             descriptors.push(OccasionNaturalParameterDescriptor {
                 parameter: id.0.clone(),

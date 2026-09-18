@@ -1069,8 +1069,9 @@ pub fn fit_joint_simultaneous_experimental(
         let step_norm = (delta_theta.iter().map(|d| d * d).sum::<f64>()
             + delta_etas.iter().flatten().map(|d| d * d).sum::<f64>())
         .sqrt();
-        let candidate_theta: Vec<f64> =
+        let mut candidate_theta: Vec<f64> =
             theta.iter().zip(&delta_theta).map(|(t, d)| t + d).collect();
+        crate::canonicalize_fixed_coordinates(&model, &mut candidate_theta);
         let candidate_etas: Vec<Vec<f64>> = etas
             .iter()
             .zip(&delta_etas)

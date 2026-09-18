@@ -8,6 +8,10 @@
 //! boundary) and `lambda`/`nu`/`g`/`h` deliberately include points very close to `0`
 //! (`box_cox`'s stable-switch boundary) — the exact regions this project's own "exact, not
 //! approximate" convention needed a documented, deliberate exception for.
+//!
+//! Also emits `shape_admissibility`: every shape parameter's admissible lower bound exactly as
+//! `compile()` enforces it (`RandomEffectTransform::shape_parameters`, issue #190), so the Python
+//! oracle can independently check that each bound is where the transform stops being monotone.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -131,7 +135,63 @@ fn main() {
         rows.len()
     );
 
-    let report = serde_json::json!({ "rows": rows });
+    let id = |name: &str| SemanticId(name.into());
+    let every_shape = [
+        (
+            "shash",
+            RandomEffectTransform::Shash {
+                epsilon: id("epsilon"),
+                delta: id("delta"),
+                mu: Some(id("mu")),
+                sigma: Some(id("sigma")),
+            },
+        ),
+        (
+            "box_cox",
+            RandomEffectTransform::BoxCox {
+                lambda: id("lambda"),
+            },
+        ),
+        (
+            "heavy_tail",
+            RandomEffectTransform::HeavyTail { nu: id("nu") },
+        ),
+        (
+            "heavy_tail_t_dist",
+            RandomEffectTransform::HeavyTailTDist { df: id("df") },
+        ),
+        (
+            "tukey_gh",
+            RandomEffectTransform::TukeyGH {
+                g: id("g"),
+                h: id("h"),
+                s: Some(id("s")),
+            },
+        ),
+    ];
+    let shape_admissibility: Vec<serde_json::Value> = every_shape
+        .iter()
+        .flat_map(|(label, transform)| {
+            transform
+                .shape_parameters()
+                .into_iter()
+                .map(move |shape| {
+                    serde_json::json!({
+                        "transform": label,
+                        "shape": shape.name,
+                        "lower_bound": shape.admissible_lower_bound,
+                        "lower_bound_inclusive": shape.admissible_lower_inclusive,
+                        "reason": shape.admissibility_reason,
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+
+    let report = serde_json::json!({
+        "rows": rows,
+        "shape_admissibility": shape_admissibility,
+    });
     let output_dir = Path::new("validation/random_effect_transforms/reports");
     fs::create_dir_all(output_dir).expect("create reports dir");
     let output_path = output_dir.join("random_effect_transforms_report.json");

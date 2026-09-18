@@ -786,7 +786,7 @@
           "laplace_nll": 107.54750535325384,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.296625
+          "wall_time_ms": 0.29050000000000004
         },
         {
           "converged": true,
@@ -797,7 +797,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.29716600000000004
+          "wall_time_ms": 0.290458
         },
         {
           "converged": false,
@@ -809,7 +809,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "LineSearchExhausted",
-          "wall_time_ms": 0.36570899999999995
+          "wall_time_ms": 0.36000000000000004
         },
         {
           "converged": true,
@@ -821,7 +821,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.7542920000000001
+          "wall_time_ms": 0.741375
         },
         {
           "block_attempt_iterations": null,
@@ -847,7 +847,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.317
+          "wall_time_ms": 0.310375
         },
         {
           "block_attempt_iterations": 1,
@@ -873,7 +873,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.7003750000000001
+          "wall_time_ms": 0.684959
         },
         {
           "block_attempt_iterations": 1,
@@ -899,7 +899,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.6990419999999999
+          "wall_time_ms": 0.681417
         },
         {
           "block_attempt_iterations": 1,
@@ -925,7 +925,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.699292
+          "wall_time_ms": 0.6818329999999999
         },
         {
           "block_attempt_iterations": 22,
@@ -959,7 +959,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 1.106625
+          "wall_time_ms": 1.091542
         },
         {
           "block_attempt_iterations": 1,
@@ -985,7 +985,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.6987500000000001
+          "wall_time_ms": 0.683083
         }
       ]
     },
@@ -1002,7 +1002,7 @@
           "laplace_nll": 68.7710892770598,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.252958
+          "wall_time_ms": 0.246292
         },
         {
           "converged": true,
@@ -1013,7 +1013,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.2525
+          "wall_time_ms": 0.24545799999999998
         },
         {
           "converged": false,
@@ -1025,7 +1025,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "LineSearchExhausted",
-          "wall_time_ms": 0.376292
+          "wall_time_ms": 0.35924999999999996
         },
         {
           "converged": true,
@@ -1037,7 +1037,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.436125
+          "wall_time_ms": 0.420333
         },
         {
           "block_attempt_iterations": null,
@@ -1063,7 +1063,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.278333
+          "wall_time_ms": 0.26537499999999997
         },
         {
           "block_attempt_iterations": 1,
@@ -1089,7 +1089,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.677208
+          "wall_time_ms": 0.638583
         },
         {
           "block_attempt_iterations": 1,
@@ -1115,7 +1115,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.677042
+          "wall_time_ms": 0.6375419999999999
         },
         {
           "block_attempt_iterations": 1,
@@ -1141,7 +1141,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.68025
+          "wall_time_ms": 0.6385419999999999
         },
         {
           "block_attempt_iterations": 12,
@@ -1175,7 +1175,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 0.758083
+          "wall_time_ms": 0.7248340000000001
         },
         {
           "block_attempt_iterations": 1,
@@ -1201,7 +1201,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.683042
+          "wall_time_ms": 0.637083
         }
       ]
     },
@@ -1218,7 +1218,7 @@
           "laplace_nll": 23.940840355338686,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.255084
+          "wall_time_ms": 0.24454199999999998
         },
         {
           "converged": true,
@@ -1229,7 +1229,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.254917
+          "wall_time_ms": 0.24449999999999997
         },
         {
           "converged": false,
@@ -1241,7 +1241,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "LineSearchExhausted",
-          "wall_time_ms": 0.38745799999999997
+          "wall_time_ms": 0.36025
         },
         {
           "converged": true,
@@ -1253,7 +1253,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.291708
+          "wall_time_ms": 0.278542
         },
         {
           "block_attempt_iterations": null,
@@ -1279,7 +1279,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.27775
+          "wall_time_ms": 0.26629200000000003
         },
         {
           "block_attempt_iterations": 1,
@@ -1305,7 +1305,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.684791
+          "wall_time_ms": 0.616083
         },
         {
           "block_attempt_iterations": 1,
@@ -1331,7 +1331,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.684125
+          "wall_time_ms": 0.607125
         },
         {
           "block_attempt_iterations": 1,
@@ -1357,7 +1357,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.683708
+          "wall_time_ms": 0.643958
         },
         {
           "block_attempt_iterations": 9,
@@ -1391,7 +1391,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 0.6088330000000001
+          "wall_time_ms": 0.5844170000000001
         },
         {
           "block_attempt_iterations": 1,
@@ -1417,7 +1417,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.6840839999999999
+          "wall_time_ms": 0.653
         }
       ]
     },
@@ -1434,7 +1434,7 @@
           "laplace_nll": 2.9758591250587294,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.257459
+          "wall_time_ms": 0.25395799999999996
         },
         {
           "converged": true,
@@ -1445,7 +1445,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.257875
+          "wall_time_ms": 0.252083
         },
         {
           "converged": true,
@@ -1457,7 +1457,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "Converged",
-          "wall_time_ms": 0.2585
+          "wall_time_ms": 0.24600000000000002
         },
         {
           "converged": true,
@@ -1469,7 +1469,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.267375
+          "wall_time_ms": 0.26095799999999997
         },
         {
           "block_attempt_iterations": null,
@@ -1495,7 +1495,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.27775
+          "wall_time_ms": 0.272875
         },
         {
           "block_attempt_iterations": 13,
@@ -1521,7 +1521,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.554458
+          "wall_time_ms": 0.535416
         },
         {
           "block_attempt_iterations": 13,
@@ -1555,7 +1555,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.581333
+          "wall_time_ms": 0.559875
         },
         {
           "block_attempt_iterations": 13,
@@ -1589,7 +1589,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.57675
+          "wall_time_ms": 0.5583330000000001
         },
         {
           "block_attempt_iterations": 10,
@@ -1623,7 +1623,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 0.585875
+          "wall_time_ms": 0.574958
         },
         {
           "block_attempt_iterations": 13,
@@ -1649,7 +1649,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.275333
+          "wall_time_ms": 0.259458
         }
       ]
     },
@@ -1666,7 +1666,7 @@
           "laplace_nll": -4.317647526053683,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.163292
+          "wall_time_ms": 0.161042
         },
         {
           "converged": true,
@@ -1677,7 +1677,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.16325
+          "wall_time_ms": 0.161
         },
         {
           "converged": true,
@@ -1689,7 +1689,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "Converged",
-          "wall_time_ms": 0.223375
+          "wall_time_ms": 0.212708
         },
         {
           "converged": true,
@@ -1701,7 +1701,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.195875
+          "wall_time_ms": 0.19045800000000002
         },
         {
           "block_attempt_iterations": null,
@@ -1727,7 +1727,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.18662499999999999
+          "wall_time_ms": 0.183458
         },
         {
           "block_attempt_iterations": 11,
@@ -1753,7 +1753,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.426625
+          "wall_time_ms": 0.41112499999999996
         },
         {
           "block_attempt_iterations": 11,
@@ -1787,7 +1787,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.453292
+          "wall_time_ms": 0.438125
         },
         {
           "block_attempt_iterations": 11,
@@ -1821,7 +1821,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.450083
+          "wall_time_ms": 0.431833
         },
         {
           "block_attempt_iterations": 8,
@@ -1855,7 +1855,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 0.421334
+          "wall_time_ms": 0.41025
         },
         {
           "block_attempt_iterations": 11,
@@ -1881,7 +1881,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.241459
+          "wall_time_ms": 0.228458
         }
       ]
     },
@@ -1898,7 +1898,7 @@
           "laplace_nll": 15.2256863913293,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.18704099999999999
+          "wall_time_ms": 0.184792
         },
         {
           "converged": true,
@@ -1909,7 +1909,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.187083
+          "wall_time_ms": 0.182583
         },
         {
           "converged": true,
@@ -1921,7 +1921,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "Converged",
-          "wall_time_ms": 0.432458
+          "wall_time_ms": 0.40212499999999995
         },
         {
           "converged": true,
@@ -1933,7 +1933,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.21195799999999998
+          "wall_time_ms": 0.187625
         },
         {
           "block_attempt_iterations": null,
@@ -1959,7 +1959,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.208667
+          "wall_time_ms": 0.192125
         },
         {
           "block_attempt_iterations": 18,
@@ -1985,7 +1985,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.6577500000000001
+          "wall_time_ms": 0.623875
         },
         {
           "block_attempt_iterations": 18,
@@ -2019,7 +2019,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.682875
+          "wall_time_ms": 0.657875
         },
         {
           "block_attempt_iterations": 18,
@@ -2053,7 +2053,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.681208
+          "wall_time_ms": 0.659042
         },
         {
           "block_attempt_iterations": 9,
@@ -2087,7 +2087,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 0.460833
+          "wall_time_ms": 0.451083
         },
         {
           "block_attempt_iterations": 18,
@@ -2113,7 +2113,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.447708
+          "wall_time_ms": 0.430958
         }
       ]
     },
@@ -2130,7 +2130,7 @@
           "laplace_nll": 49.15464040630111,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.210667
+          "wall_time_ms": 0.207625
         },
         {
           "converged": true,
@@ -2141,7 +2141,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.20916700000000002
+          "wall_time_ms": 0.206833
         },
         {
           "converged": false,
@@ -2153,7 +2153,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "LineSearchExhausted",
-          "wall_time_ms": 0.421625
+          "wall_time_ms": 0.40904100000000004
         },
         {
           "converged": true,
@@ -2165,7 +2165,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.276834
+          "wall_time_ms": 0.26975000000000005
         },
         {
           "block_attempt_iterations": null,
@@ -2191,7 +2191,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.234708
+          "wall_time_ms": 0.229084
         },
         {
           "block_attempt_iterations": 3,
@@ -2217,7 +2217,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.6767500000000001
+          "wall_time_ms": 0.6515
         },
         {
           "block_attempt_iterations": 3,
@@ -2243,7 +2243,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.672417
+          "wall_time_ms": 0.650459
         },
         {
           "block_attempt_iterations": 3,
@@ -2269,7 +2269,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.670083
+          "wall_time_ms": 0.6515839999999999
         },
         {
           "block_attempt_iterations": 12,
@@ -2303,7 +2303,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 0.549542
+          "wall_time_ms": 0.535917
         },
         {
           "block_attempt_iterations": 3,
@@ -2329,7 +2329,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.669792
+          "wall_time_ms": 0.6517499999999999
         }
       ]
     },
@@ -2346,7 +2346,7 @@
           "laplace_nll": 115.62745156237048,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.237834
+          "wall_time_ms": 0.22995900000000002
         },
         {
           "converged": true,
@@ -2357,7 +2357,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.234791
+          "wall_time_ms": 0.229583
         },
         {
           "converged": false,
@@ -2369,7 +2369,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "LineSearchExhausted",
-          "wall_time_ms": 0.42020799999999997
+          "wall_time_ms": 0.40937500000000004
         },
         {
           "converged": true,
@@ -2381,7 +2381,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.41483299999999995
+          "wall_time_ms": 0.403709
         },
         {
           "block_attempt_iterations": null,
@@ -2407,7 +2407,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.255417
+          "wall_time_ms": 0.250583
         },
         {
           "block_attempt_iterations": 3,
@@ -2433,7 +2433,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.694459
+          "wall_time_ms": 0.6742919999999999
         },
         {
           "block_attempt_iterations": 3,
@@ -2459,7 +2459,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.696208
+          "wall_time_ms": 0.6745
         },
         {
           "block_attempt_iterations": 3,
@@ -2485,7 +2485,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.6965
+          "wall_time_ms": 0.6760419999999999
         },
         {
           "block_attempt_iterations": 17,
@@ -2519,7 +2519,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 0.7102080000000001
+          "wall_time_ms": 0.694375
         },
         {
           "block_attempt_iterations": 3,
@@ -2545,7 +2545,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.692584
+          "wall_time_ms": 0.674833
         }
       ]
     },
@@ -2562,7 +2562,7 @@
           "laplace_nll": 324.85977865050904,
           "searched_width": 4,
           "strategy": "joint_laplace",
-          "wall_time_ms": 0.28025
+          "wall_time_ms": 0.27583399999999997
         },
         {
           "converged": true,
@@ -2573,7 +2573,7 @@
           "marginalized_count": 0,
           "searched_width": 4,
           "strategy": "structural_marginalization",
-          "wall_time_ms": 0.28037500000000004
+          "wall_time_ms": 0.274708
         },
         {
           "converged": false,
@@ -2585,7 +2585,7 @@
           "searched_width": 4,
           "strategy": "block_elimination",
           "termination": "LineSearchExhausted",
-          "wall_time_ms": 0.42225
+          "wall_time_ms": 0.41025
         },
         {
           "converged": true,
@@ -2597,7 +2597,7 @@
           "searched_width": 4,
           "strategy": "block_elimination_jacobian",
           "termination": "Converged",
-          "wall_time_ms": 0.490167
+          "wall_time_ms": 0.477166
         },
         {
           "block_attempt_iterations": null,
@@ -2623,7 +2623,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_joint",
-          "wall_time_ms": 0.302375
+          "wall_time_ms": 0.29712500000000003
         },
         {
           "block_attempt_iterations": 3,
@@ -2649,7 +2649,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed",
-          "wall_time_ms": 0.7414999999999999
+          "wall_time_ms": 0.721125
         },
         {
           "block_attempt_iterations": 3,
@@ -2675,7 +2675,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_full_width_check",
-          "wall_time_ms": 0.74325
+          "wall_time_ms": 0.722042
         },
         {
           "block_attempt_iterations": 3,
@@ -2701,7 +2701,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check",
-          "wall_time_ms": 0.745417
+          "wall_time_ms": 0.72075
         },
         {
           "block_attempt_iterations": 20,
@@ -2735,7 +2735,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_lookahead_check_jacobian",
-          "wall_time_ms": 0.832292
+          "wall_time_ms": 0.8150419999999999
         },
         {
           "block_attempt_iterations": 3,
@@ -2761,7 +2761,7 @@
           "searched_width": 4,
           "shrunk_count": 0,
           "strategy": "composed_no_fallback",
-          "wall_time_ms": 0.742625
+          "wall_time_ms": 0.719958
         }
       ]
     }
@@ -2799,7 +2799,7 @@
             "laplace_nll": 10.711224142904836,
             "searched_width": 18,
             "strategy": "joint_laplace",
-            "wall_time_ms": 5.312125
+            "wall_time_ms": 7.456167
           },
           {
             "converged": true,
@@ -2810,7 +2810,7 @@
             "marginalized_count": 0,
             "searched_width": 18,
             "strategy": "structural_marginalization",
-            "wall_time_ms": 5.676708
+            "wall_time_ms": 6.2499590000000005
           },
           {
             "converged": true,
@@ -2822,7 +2822,7 @@
             "searched_width": 18,
             "strategy": "block_elimination",
             "termination": "Converged",
-            "wall_time_ms": 1.5097909999999999
+            "wall_time_ms": 1.557083
           },
           {
             "converged": true,
@@ -2834,7 +2834,7 @@
             "searched_width": 18,
             "strategy": "block_elimination_jacobian",
             "termination": "Converged",
-            "wall_time_ms": 1.270333
+            "wall_time_ms": 1.369375
           },
           {
             "block_attempt_iterations": null,
@@ -2872,7 +2872,7 @@
             "searched_width": 8,
             "shrunk_count": 10,
             "strategy": "composed_joint",
-            "wall_time_ms": 4.328583
+            "wall_time_ms": 4.351583
           },
           {
             "block_attempt_iterations": 9,
@@ -2910,7 +2910,7 @@
             "searched_width": 8,
             "shrunk_count": 10,
             "strategy": "composed",
-            "wall_time_ms": 5.826582999999999
+            "wall_time_ms": 5.657667
           },
           {
             "block_attempt_iterations": 9,
@@ -2956,7 +2956,7 @@
             "searched_width": 8,
             "shrunk_count": 10,
             "strategy": "composed_full_width_check",
-            "wall_time_ms": 1.870333
+            "wall_time_ms": 1.9325830000000002
           },
           {
             "block_attempt_iterations": 9,
@@ -3002,7 +3002,7 @@
             "searched_width": 8,
             "shrunk_count": 10,
             "strategy": "composed_lookahead_check",
-            "wall_time_ms": 1.5807499999999999
+            "wall_time_ms": 1.639917
           },
           {
             "block_attempt_iterations": 7,
@@ -3048,7 +3048,7 @@
             "searched_width": 8,
             "shrunk_count": 10,
             "strategy": "composed_lookahead_check_jacobian",
-            "wall_time_ms": 1.4382080000000002
+            "wall_time_ms": 1.4438330000000001
           },
           {
             "block_attempt_iterations": 9,
@@ -3086,7 +3086,7 @@
             "searched_width": 8,
             "shrunk_count": 10,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.433667
+            "wall_time_ms": 1.492041
           }
         ],
         "timing": "minimum of 3 run(s), machine-dependent"
@@ -3122,7 +3122,7 @@
             "laplace_nll": 1.2866456954449816,
             "searched_width": 18,
             "strategy": "joint_laplace",
-            "wall_time_ms": 4.343208000000001
+            "wall_time_ms": 4.148916
           },
           {
             "converged": true,
@@ -3133,7 +3133,7 @@
             "marginalized_count": 4,
             "searched_width": 14,
             "strategy": "structural_marginalization",
-            "wall_time_ms": 2.7890829999999998
+            "wall_time_ms": 2.854125
           },
           {
             "converged": true,
@@ -3145,7 +3145,7 @@
             "searched_width": 18,
             "strategy": "block_elimination",
             "termination": "Converged",
-            "wall_time_ms": 0.787291
+            "wall_time_ms": 0.822125
           },
           {
             "converged": true,
@@ -3157,7 +3157,7 @@
             "searched_width": 18,
             "strategy": "block_elimination_jacobian",
             "termination": "Converged",
-            "wall_time_ms": 0.692458
+            "wall_time_ms": 0.729083
           },
           {
             "block_attempt_iterations": null,
@@ -3191,7 +3191,7 @@
             "searched_width": 6,
             "shrunk_count": 8,
             "strategy": "composed_joint",
-            "wall_time_ms": 1.705958
+            "wall_time_ms": 1.730958
           },
           {
             "block_attempt_iterations": 6,
@@ -3225,7 +3225,7 @@
             "searched_width": 6,
             "shrunk_count": 8,
             "strategy": "composed",
-            "wall_time_ms": 2.385584
+            "wall_time_ms": 2.443416
           },
           {
             "block_attempt_iterations": 6,
@@ -3309,7 +3309,7 @@
             "searched_width": 6,
             "shrunk_count": 8,
             "strategy": "composed_lookahead_check",
-            "wall_time_ms": 0.828334
+            "wall_time_ms": 0.814375
           },
           {
             "block_attempt_iterations": 5,
@@ -3351,7 +3351,7 @@
             "searched_width": 6,
             "shrunk_count": 8,
             "strategy": "composed_lookahead_check_jacobian",
-            "wall_time_ms": 0.689083
+            "wall_time_ms": 0.680083
           },
           {
             "block_attempt_iterations": 6,
@@ -3385,7 +3385,7 @@
             "searched_width": 6,
             "shrunk_count": 8,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 0.7394580000000001
+            "wall_time_ms": 0.72025
           }
         ],
         "timing": "minimum of 3 run(s), machine-dependent"
@@ -3436,7 +3436,7 @@
             "laplace_nll": 8.458224481918045,
             "searched_width": 33,
             "strategy": "joint_laplace",
-            "wall_time_ms": 16.47925
+            "wall_time_ms": 16.262291
           },
           {
             "converged": true,
@@ -3447,7 +3447,7 @@
             "marginalized_count": 0,
             "searched_width": 33,
             "strategy": "structural_marginalization",
-            "wall_time_ms": 16.258833
+            "wall_time_ms": 16.260125
           },
           {
             "converged": true,
@@ -3459,7 +3459,7 @@
             "searched_width": 33,
             "strategy": "block_elimination",
             "termination": "Converged",
-            "wall_time_ms": 1.83975
+            "wall_time_ms": 1.8279590000000001
           },
           {
             "converged": true,
@@ -3471,7 +3471,7 @@
             "searched_width": 33,
             "strategy": "block_elimination_jacobian",
             "termination": "Converged",
-            "wall_time_ms": 2.350417
+            "wall_time_ms": 2.3151669999999998
           },
           {
             "block_attempt_iterations": null,
@@ -3524,7 +3524,7 @@
             "searched_width": 11,
             "shrunk_count": 22,
             "strategy": "composed_joint",
-            "wall_time_ms": 18.226333
+            "wall_time_ms": 18.132125
           },
           {
             "block_attempt_iterations": 7,
@@ -3577,7 +3577,7 @@
             "searched_width": 11,
             "shrunk_count": 22,
             "strategy": "composed",
-            "wall_time_ms": 20.369249999999997
+            "wall_time_ms": 20.545875000000002
           },
           {
             "block_attempt_iterations": 7,
@@ -3638,7 +3638,7 @@
             "searched_width": 10,
             "shrunk_count": 23,
             "strategy": "composed_full_width_check",
-            "wall_time_ms": 4.129542
+            "wall_time_ms": 4.190250000000001
           },
           {
             "block_attempt_iterations": 7,
@@ -3699,7 +3699,7 @@
             "searched_width": 10,
             "shrunk_count": 23,
             "strategy": "composed_lookahead_check",
-            "wall_time_ms": 2.4351249999999998
+            "wall_time_ms": 2.469709
           },
           {
             "block_attempt_iterations": 7,
@@ -3760,7 +3760,7 @@
             "searched_width": 10,
             "shrunk_count": 23,
             "strategy": "composed_lookahead_check_jacobian",
-            "wall_time_ms": 2.974541
+            "wall_time_ms": 2.842166
           },
           {
             "block_attempt_iterations": 7,
@@ -3813,7 +3813,7 @@
             "searched_width": 10,
             "shrunk_count": 23,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.207917
+            "wall_time_ms": 2.202666
           }
         ],
         "timing": "minimum of 3 run(s), machine-dependent"
@@ -3864,7 +3864,7 @@
             "laplace_nll": 1.510418010960123,
             "searched_width": 33,
             "strategy": "joint_laplace",
-            "wall_time_ms": 14.136709000000002
+            "wall_time_ms": 14.347040999999999
           },
           {
             "converged": true,
@@ -3875,7 +3875,7 @@
             "marginalized_count": 9,
             "searched_width": 24,
             "strategy": "structural_marginalization",
-            "wall_time_ms": 5.677458
+            "wall_time_ms": 5.719708000000001
           },
           {
             "converged": true,
@@ -3887,7 +3887,7 @@
             "searched_width": 33,
             "strategy": "block_elimination",
             "termination": "Converged",
-            "wall_time_ms": 1.4832079999999999
+            "wall_time_ms": 1.561292
           },
           {
             "converged": true,
@@ -3899,7 +3899,7 @@
             "searched_width": 33,
             "strategy": "block_elimination_jacobian",
             "termination": "Converged",
-            "wall_time_ms": 1.704625
+            "wall_time_ms": 1.773625
           },
           {
             "block_attempt_iterations": null,
@@ -3943,7 +3943,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_joint",
-            "wall_time_ms": 5.205042
+            "wall_time_ms": 5.2463750000000005
           },
           {
             "block_attempt_iterations": 6,
@@ -3987,7 +3987,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed",
-            "wall_time_ms": 6.4635
+            "wall_time_ms": 6.4310410000000005
           },
           {
             "block_attempt_iterations": 6,
@@ -4039,7 +4039,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_full_width_check",
-            "wall_time_ms": 1.8154169999999998
+            "wall_time_ms": 1.8303340000000001
           },
           {
             "block_attempt_iterations": 6,
@@ -4091,7 +4091,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_lookahead_check",
-            "wall_time_ms": 1.38875
+            "wall_time_ms": 1.4045830000000001
           },
           {
             "block_attempt_iterations": 7,
@@ -4143,7 +4143,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_lookahead_check_jacobian",
-            "wall_time_ms": 1.4408750000000001
+            "wall_time_ms": 1.478208
           },
           {
             "block_attempt_iterations": 6,
@@ -4187,7 +4187,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.245625
+            "wall_time_ms": 1.251333
           }
         ],
         "timing": "minimum of 3 run(s), machine-dependent"
@@ -4268,7 +4268,7 @@
             "laplace_nll": 2.7531298285034964,
             "searched_width": 63,
             "strategy": "joint_laplace",
-            "wall_time_ms": 89.768959
+            "wall_time_ms": 89.19425
           },
           {
             "converged": true,
@@ -4279,7 +4279,7 @@
             "marginalized_count": 0,
             "searched_width": 63,
             "strategy": "structural_marginalization",
-            "wall_time_ms": 89.720125
+            "wall_time_ms": 89.394709
           },
           {
             "converged": true,
@@ -4291,7 +4291,7 @@
             "searched_width": 63,
             "strategy": "block_elimination",
             "termination": "Converged",
-            "wall_time_ms": 3.385916
+            "wall_time_ms": 3.427416
           },
           {
             "converged": true,
@@ -4303,7 +4303,7 @@
             "searched_width": 63,
             "strategy": "block_elimination_jacobian",
             "termination": "Converged",
-            "wall_time_ms": 4.7391250000000005
+            "wall_time_ms": 4.755042
           },
           {
             "block_attempt_iterations": null,
@@ -4386,7 +4386,7 @@
             "searched_width": 15,
             "shrunk_count": 48,
             "strategy": "composed_joint",
-            "wall_time_ms": 100.052334
+            "wall_time_ms": 100.932334
           },
           {
             "block_attempt_iterations": 7,
@@ -4469,7 +4469,7 @@
             "searched_width": 15,
             "shrunk_count": 48,
             "strategy": "composed",
-            "wall_time_ms": 104.805667
+            "wall_time_ms": 104.59320799999999
           },
           {
             "block_attempt_iterations": 7,
@@ -4560,7 +4560,7 @@
             "searched_width": 14,
             "shrunk_count": 49,
             "strategy": "composed_full_width_check",
-            "wall_time_ms": 15.662583000000001
+            "wall_time_ms": 15.439875
           },
           {
             "block_attempt_iterations": 7,
@@ -4651,7 +4651,7 @@
             "searched_width": 14,
             "shrunk_count": 49,
             "strategy": "composed_lookahead_check",
-            "wall_time_ms": 4.616209
+            "wall_time_ms": 4.905375
           },
           {
             "block_attempt_iterations": 8,
@@ -4742,7 +4742,7 @@
             "searched_width": 14,
             "shrunk_count": 49,
             "strategy": "composed_lookahead_check_jacobian",
-            "wall_time_ms": 5.865375
+            "wall_time_ms": 6.085709
           },
           {
             "block_attempt_iterations": 7,
@@ -4825,7 +4825,7 @@
             "searched_width": 14,
             "shrunk_count": 49,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 4.203458
+            "wall_time_ms": 4.372375000000001
           }
         ],
         "timing": "minimum of 1 run(s), machine-dependent"
@@ -4906,7 +4906,7 @@
             "laplace_nll": 1.3238696597972037,
             "searched_width": 63,
             "strategy": "joint_laplace",
-            "wall_time_ms": 77.949459
+            "wall_time_ms": 77.348791
           },
           {
             "converged": true,
@@ -4917,7 +4917,7 @@
             "marginalized_count": 19,
             "searched_width": 44,
             "strategy": "structural_marginalization",
-            "wall_time_ms": 28.486125
+            "wall_time_ms": 28.306334
           },
           {
             "converged": true,
@@ -4929,7 +4929,7 @@
             "searched_width": 63,
             "strategy": "block_elimination",
             "termination": "Converged",
-            "wall_time_ms": 3.127792
+            "wall_time_ms": 3.01025
           },
           {
             "converged": true,
@@ -4941,7 +4941,7 @@
             "searched_width": 63,
             "strategy": "block_elimination_jacobian",
             "termination": "Converged",
-            "wall_time_ms": 3.5252920000000003
+            "wall_time_ms": 3.451083
           },
           {
             "block_attempt_iterations": null,
@@ -5005,7 +5005,7 @@
             "searched_width": 6,
             "shrunk_count": 38,
             "strategy": "composed_joint",
-            "wall_time_ms": 28.334166
+            "wall_time_ms": 28.215334000000002
           },
           {
             "block_attempt_iterations": 6,
@@ -5069,7 +5069,7 @@
             "searched_width": 6,
             "shrunk_count": 38,
             "strategy": "composed",
-            "wall_time_ms": 30.679458
+            "wall_time_ms": 30.509083
           },
           {
             "block_attempt_iterations": 6,
@@ -5141,7 +5141,7 @@
             "searched_width": 6,
             "shrunk_count": 38,
             "strategy": "composed_full_width_check",
-            "wall_time_ms": 5.683375
+            "wall_time_ms": 5.650666999999999
           },
           {
             "block_attempt_iterations": 6,
@@ -5213,7 +5213,7 @@
             "searched_width": 6,
             "shrunk_count": 38,
             "strategy": "composed_lookahead_check",
-            "wall_time_ms": 2.785834
+            "wall_time_ms": 2.783167
           },
           {
             "block_attempt_iterations": 7,
@@ -5285,7 +5285,7 @@
             "searched_width": 6,
             "shrunk_count": 38,
             "strategy": "composed_lookahead_check_jacobian",
-            "wall_time_ms": 2.869
+            "wall_time_ms": 2.854208
           },
           {
             "block_attempt_iterations": 6,
@@ -5349,7 +5349,7 @@
             "searched_width": 6,
             "shrunk_count": 38,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.4827500000000002
+            "wall_time_ms": 2.489833
           }
         ],
         "timing": "minimum of 1 run(s), machine-dependent"
@@ -5436,7 +5436,7 @@
             "searched_width": 33,
             "shrunk_count": 0,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.065417
+            "wall_time_ms": 2.031958
           },
           "threshold": 0.0
         },
@@ -5492,7 +5492,7 @@
             "searched_width": 10,
             "shrunk_count": 23,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.1765410000000003
+            "wall_time_ms": 2.1593340000000003
           },
           "threshold": 0.001
         },
@@ -5548,7 +5548,7 @@
             "searched_width": 10,
             "shrunk_count": 23,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.175209
+            "wall_time_ms": 2.163375
           },
           "threshold": 0.01
         },
@@ -5604,7 +5604,7 @@
             "searched_width": 10,
             "shrunk_count": 23,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.159875
+            "wall_time_ms": 2.1559169999999996
           },
           "threshold": 0.03
         },
@@ -5660,7 +5660,7 @@
             "searched_width": 10,
             "shrunk_count": 23,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.17475
+            "wall_time_ms": 2.158125
           },
           "threshold": 0.1
         },
@@ -5716,7 +5716,7 @@
             "searched_width": 5,
             "shrunk_count": 28,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.1441670000000004
+            "wall_time_ms": 2.1345840000000003
           },
           "threshold": 0.3
         },
@@ -5772,7 +5772,7 @@
             "searched_width": 5,
             "shrunk_count": 28,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.1467919999999996
+            "wall_time_ms": 2.07675
           },
           "threshold": 1.0
         },
@@ -5828,7 +5828,7 @@
             "searched_width": 5,
             "shrunk_count": 28,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.1425
+            "wall_time_ms": 2.0583329999999997
           },
           "threshold": 3.0
         },
@@ -5884,7 +5884,7 @@
             "searched_width": 4,
             "shrunk_count": 29,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 2.142417
+            "wall_time_ms": 2.088
           },
           "threshold": 10.0
         }
@@ -5938,7 +5938,7 @@
             "searched_width": 24,
             "shrunk_count": 0,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.227167
+            "wall_time_ms": 1.174792
           },
           "threshold": 0.0
         },
@@ -5985,7 +5985,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.287917
+            "wall_time_ms": 1.227833
           },
           "threshold": 0.001
         },
@@ -6032,7 +6032,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.2809169999999999
+            "wall_time_ms": 1.228
           },
           "threshold": 0.01
         },
@@ -6079,7 +6079,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.282042
+            "wall_time_ms": 1.221666
           },
           "threshold": 0.03
         },
@@ -6126,7 +6126,7 @@
             "searched_width": 6,
             "shrunk_count": 18,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.280083
+            "wall_time_ms": 1.222833
           },
           "threshold": 0.1
         },
@@ -6173,7 +6173,7 @@
             "searched_width": 3,
             "shrunk_count": 21,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.2255420000000001
+            "wall_time_ms": 1.203792
           },
           "threshold": 0.3
         },
@@ -6220,7 +6220,7 @@
             "searched_width": 3,
             "shrunk_count": 21,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.243709
+            "wall_time_ms": 1.2043329999999999
           },
           "threshold": 1.0
         },
@@ -6267,7 +6267,7 @@
             "searched_width": 3,
             "shrunk_count": 21,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.24825
+            "wall_time_ms": 1.2075420000000001
           },
           "threshold": 3.0
         },
@@ -6314,7 +6314,7 @@
             "searched_width": 3,
             "shrunk_count": 21,
             "strategy": "composed_no_fallback",
-            "wall_time_ms": 1.252583
+            "wall_time_ms": 1.2037499999999999
           },
           "threshold": 10.0
         }
