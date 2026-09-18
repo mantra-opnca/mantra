@@ -661,8 +661,8 @@ fn run_fixture(
         "base_natural_values": fitted_point.natural_values,
         "base_nll": base_nll,
         "metrics": {
-            "observed": observed_field.provenance(),
-            "expected": expected_field.provenance(),
+            "observed": observed_field.provenance()?,
+            "expected": expected_field.provenance()?,
             "observed_log_determinant": observed_metric.log_determinant(),
             "expected_log_determinant": expected_metric.log_determinant(),
             "observed_effective_ridge": observed_ridge_used,

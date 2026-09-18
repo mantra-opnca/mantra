@@ -973,7 +973,7 @@ pub fn estimate_parameter_uncertainty(
             context: BTreeMap::new(),
         });
     }
-    let metric_provenance = field.provenance();
+    let metric_provenance = field.provenance()?;
     Ok(ParameterUncertaintyReport {
         schema_version: PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
         status: if qualified { Status::Ok } else { Status::Warning },

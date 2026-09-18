@@ -6,8 +6,8 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{diagnostics::standard_normal_quantile, evaluate_population, KeyedRng};
 use mantra_information::{
-    expected_fim_eta_zero, expected_information_omega_log_cholesky,
-    expected_information_residual_log_positive,
+    conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
+    expected_information_omega_log_cholesky, expected_information_residual_log_positive,
     population_laplace_nll_implicit_function_theorem_closure,
 };
 use mantra_manifolds::{
@@ -17,6 +17,8 @@ use mantra_manifolds::{
 use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
+
+use crate::{fixed_effect_metric_is_degenerate, FixedEffectMetric};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -178,6 +180,15 @@ pub struct PopulationMetricField<'a> {
     kind: ExperimentalMetricKind,
     finite_difference_step: f64,
     ridge: f64,
+    /// `ExpectedBlockProduct`'s fixed-effect block source (issue #190), resolved once at the
+    /// field's base point on first use and then held fixed for every `metric_at` call so a
+    /// finite-difference metric jet never mixes two sources: the eta=0 expected FIM, unless that
+    /// block is numerically rank-deficient at the base point
+    /// (`crate::fixed_effect_metric_is_degenerate` — e.g. a `random_effect_transforms` shape
+    /// parameter), in which case conditional Gauss-Newton at each subject's conditional mode.
+    /// Always `EtaZeroExpected` for `ObservedLaplaceHessian`, which has no separate fixed block.
+    /// Lazy so constructing a field never evaluates the model.
+    fixed_block: std::sync::OnceLock<FixedEffectMetric>,
 }
 
 impl<'a> PopulationMetricField<'a> {
@@ -206,7 +217,32 @@ impl<'a> PopulationMetricField<'a> {
             kind,
             finite_difference_step,
             ridge,
+            fixed_block: std::sync::OnceLock::new(),
         })
+    }
+
+    /// The fixed-effect block source `ExpectedBlockProduct` resolves to at the field's base point.
+    pub fn fixed_block(&self) -> Result<FixedEffectMetric> {
+        if let Some(resolved) = self.fixed_block.get() {
+            return Ok(*resolved);
+        }
+        let resolved = match self.kind {
+            ExperimentalMetricKind::ObservedLaplaceHessian => FixedEffectMetric::EtaZeroExpected,
+            ExperimentalMetricKind::ExpectedBlockProduct => {
+                let eta_zero = expected_fim_eta_zero(
+                    self.model,
+                    self.population,
+                    self.finite_difference_step,
+                    self.policy.generic_ode_solver,
+                )?;
+                if fixed_effect_metric_is_degenerate(&eta_zero.values) {
+                    FixedEffectMetric::ConditionalGaussNewton
+                } else {
+                    FixedEffectMetric::EtaZeroExpected
+                }
+            }
+        };
+        Ok(*self.fixed_block.get_or_init(|| resolved))
     }
 
     /// Coordinate order is fixed effects, residual parameters, then Omega log-Cholesky entries,
@@ -242,12 +278,15 @@ impl<'a> PopulationMetricField<'a> {
         Ok(names)
     }
 
-    pub fn provenance(&self) -> ExperimentalMetricProvenance {
-        match self.kind {
+    pub fn provenance(&self) -> Result<ExperimentalMetricProvenance> {
+        Ok(match self.kind {
             ExperimentalMetricKind::ExpectedBlockProduct => ExperimentalMetricProvenance {
                 kind: self.kind,
                 objective: "none: optimization-style metric evaluated around a LaplaceContinuous fit".into(),
-                expectation: "blockwise expected information: fixed effects at eta=0; Omega and residual at conditional eta modes".into(),
+                expectation: match self.fixed_block()? {
+                    FixedEffectMetric::ConditionalGaussNewton => "blockwise information: fixed effects by conditional Gauss-Newton at each subject's conditional eta mode, because the eta=0 expected-FIM fixed block is numerically rank-deficient at the base point (issue #190); Omega and residual expected information at conditional eta modes".into(),
+                    _ => "blockwise expected information: fixed effects at eta=0; Omega and residual at conditional eta modes".into(),
+                },
                 chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky".into(),
                 random_effect_treatment: "heterogeneous by declared block provider; no claim of a single exact marginal Fisher metric".into(),
                 block_treatment: "block diagonal across fixed, residual, and Omega; within-block dense".into(),
@@ -262,7 +301,7 @@ impl<'a> PopulationMetricField<'a> {
                 block_treatment: "full dense cross-block curvature".into(),
                 ridge: self.ridge,
             },
-        }
+        })
     }
 
     pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
@@ -299,13 +338,40 @@ impl<'a> PopulationMetricField<'a> {
                 .values
             }
             ExperimentalMetricKind::ExpectedBlockProduct => {
-                let fixed = expected_fim_eta_zero(
-                    &candidate,
-                    self.population,
-                    self.finite_difference_step,
-                    self.policy.generic_ode_solver,
-                )?
-                .values;
+                let fixed = match self.fixed_block()? {
+                    FixedEffectMetric::ConditionalGaussNewton => {
+                        let evaluation =
+                            evaluate_population(&candidate, self.population, self.policy)?;
+                        let modes: std::collections::BTreeMap<_, _> = evaluation
+                            .subjects
+                            .iter()
+                            .map(|subject| (subject.subject.clone(), subject.eta.clone()))
+                            .collect();
+                        // A subject with no mode here failed evaluation; the uncertainty report's
+                        // own failure accounting carries it, and it has no mode to linearize at.
+                        let with_modes = self
+                            .population
+                            .filter_subjects(|subject| modes.contains_key(&subject.subject));
+                        conditional_gauss_newton_at_modes_decomposition(
+                            &candidate,
+                            &with_modes,
+                            &modes,
+                            self.finite_difference_step,
+                            self.policy.generic_ode_solver,
+                        )?
+                        .information
+                        .values
+                    }
+                    _ => {
+                        expected_fim_eta_zero(
+                            &candidate,
+                            self.population,
+                            self.finite_difference_step,
+                            self.policy.generic_ode_solver,
+                        )?
+                        .values
+                    }
+                };
                 let residual = expected_information_residual_log_positive(
                     &candidate,
                     self.population,
@@ -1227,6 +1293,100 @@ mod tests {
         unique.sort_unstable();
         unique.dedup();
         assert_eq!(unique.len(), a.len());
+    }
+
+    /// Issue #190 RQ2: on a `box_cox`-declared model the eta=0 fixed block carries exactly zero
+    /// information on `lambda`, so `ExpectedBlockProduct` must resolve its fixed block to
+    /// conditional Gauss-Newton (and say so in its provenance) and give `lambda` real curvature;
+    /// on an ordinary model it must keep the historical eta=0 block and provenance.
+    #[test]
+    fn expected_block_product_fixed_block_sees_a_transform_shape_parameter() {
+        let model = load_model_package(include_bytes!(
+            "../../../validation/random_effect_transforms/reports/shash_skew_only.declared_box_cox.perturbed_start.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let events = load_event_document(include_bytes!(
+            "../../../validation/random_effect_transforms/fixtures/shash_skew_only.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&events.document.records).unwrap();
+        let keep: std::collections::BTreeSet<_> = population
+            .subjects
+            .iter()
+            .take(20)
+            .map(|subject| subject.subject.clone())
+            .collect();
+        let population = population.filter_subjects(|subject| keep.contains(&subject.subject));
+        let policy = RuntimePolicy::default();
+        let field = PopulationMetricField::new(
+            &model,
+            &population,
+            &policy,
+            ExperimentalMetricKind::ExpectedBlockProduct,
+            1e-4,
+            1e-6,
+        )
+        .unwrap();
+        assert_eq!(
+            field.fixed_block().unwrap(),
+            FixedEffectMetric::ConditionalGaussNewton
+        );
+        assert!(field
+            .provenance()
+            .unwrap()
+            .expectation
+            .contains("issue #190"));
+        let lambda = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "ETA_CL_LAMBDA")
+            .unwrap();
+        let metric = field.metric_at(&field.coordinates().unwrap()).unwrap();
+        let cl = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        assert!(
+            metric.values()[lambda][lambda] > 1e-3 * metric.values()[cl][cl],
+            "lambda curvature {} vs CL {}",
+            metric.values()[lambda][lambda],
+            metric.values()[cl][cl]
+        );
+
+        let ordinary = load_model_package(include_bytes!(
+            "../../../validation/geometric_uncertainty/fixtures/positive_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let ordinary_events = load_event_document(include_bytes!(
+            "../../../validation/basic/fixtures/simple_population.events.json"
+        ))
+        .unwrap();
+        let ordinary_population = compile_events(&ordinary_events.document.records).unwrap();
+        let ordinary_field = PopulationMetricField::new(
+            &ordinary,
+            &ordinary_population,
+            &policy,
+            ExperimentalMetricKind::ExpectedBlockProduct,
+            1e-4,
+            1e-6,
+        )
+        .unwrap();
+        assert_eq!(
+            ordinary_field.fixed_block().unwrap(),
+            FixedEffectMetric::EtaZeroExpected
+        );
+        assert!(ordinary_field
+            .provenance()
+            .unwrap()
+            .expectation
+            .starts_with("blockwise expected information: fixed effects at eta=0"));
     }
 
     #[test]
