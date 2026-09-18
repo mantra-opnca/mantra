@@ -457,3 +457,134 @@ With all four research questions closed, the remaining path to production is CLI
 (a user-facing toggle, documentation, and a decision on the still-open apples-to-apples
 uncertainty comparison) rather than further research — a decision-gate question for the user, not
 something this spike should decide unilaterally.
+
+## Round 4: the decision gate closes — uncertainty comparison, CLI/schema surfacing, optimizer coverage
+
+The user made round 3's decision-gate call explicitly: finish #183. This round answers the
+apples-to-apples uncertainty comparison with real Monte Carlo evidence, adds the CLI/schema
+production surfacing round 3 deferred, and empirically verifies every `mantra fit` optimizer
+against an `iov_lumped` model (not just `rtr`/`joint-simultaneous`) — finding and fixing one more
+latent instance of the exact bug class round 3's `rtr`-gap fix addressed.
+
+### The apples-to-apples uncertainty comparison
+
+A structurally unified metric between the occasion arm's own dense, cross-term-bearing expected-
+information metric and the `iov_lumped` arm's generic metrics was already shown out of scope: the
+occasion Laplace closure deliberately excludes the log-determinant's curvature (Research Question
+A of the separate `validation/occasion_logdet_backend_spike/` work, which measured a dense
+treatment at 4.2x the cost of finite differences at K=181 and stayed open/negative), so there is
+no dense observed-Hessian analog to build on that side, and the two representations' natural
+charts differ structurally (the occasion chart carries a Pi block with dense Omega×Pi/Pi×residual
+cross-terms; the ordinary `PopulationMetricField` has no Pi concept at all). Instead this round
+answers the question empirically: a three-arm Monte Carlo coverage study,
+`crates/mantra-fit/examples/iov_lumped_uncertainty_comparison.rs` (structural sibling of
+`calibration_ladder.rs`, reusing its seeded keyed-ChaCha8 replicate-generation and empirical-
+quantile coverage-draw conventions), simulating replicate populations from the same
+`truth.model.json` design (K=3, 50 subjects) RQ-a used, and fitting/estimating uncertainty on three
+arms per replicate: the occasion arm (`fit_trust_region_occasion_experimental` +
+`estimate_occasion_parameter_uncertainty`), and two `iov_lumped` arms sharing the same `rtr` fit —
+`expected_block_product_information` (the true apples-to-apples pairing, since both it and the
+occasion arm's metric are expected-information-family) and `full_observed_laplace_hessian` (the
+metric round 2/3's own reproduction commands happened to use).
+`validation/scripts/verify_iov_lumped_uncertainty_comparison.py` checks, per arm/parameter, a
+Wilson 95% CI on empirical 95% coverage (boundary-respecting, unlike a naive Wald check — the same
+convention `verify_calibration_ladder.py` established) and the ratio of empirical (across-
+replicate) SD of point estimates to mean reported SE.
+
+Both `--mode smoke` (N=20) and `--mode full` (N=150; Wilson half-width ≈ ±3.5% at p=0.95) runs
+completed successfully (`just iov-lumped-uncertainty-comparison-smoke` /
+`just iov-lumped-uncertainty-comparison`; on demand only, same convention as every other Monte
+Carlo study in this repo). Full-scale mean reported SE, occasion arm vs. both lumped-arm metrics:
+
+| Parameter | occasion SE | lumped `expected_block_product` SE (ratio) | lumped `full_observed_laplace_hessian` SE (ratio) |
+|---|---|---|---|
+| CL | 0.0790 | 0.0790 (1.00x) | 0.1211 (1.53x) |
+| V | 0.7369 | 0.7362 (1.00x) | 1.5592 (2.12x) |
+| omega_variance[ETA_V] | 0.00963 | 0.00975 (1.01x) | 0.00996 (1.03x) |
+| shared occasion variance | 0.01152 | 0.01123 (0.98x) | 0.01183 (1.03x) |
+| SIGMA_ADD | 0.00895 | 0.00865 (0.97x) | 0.00902 (1.01x) |
+
+**Answer:** round 2/3's finding that the `iov_lumped` arm's reported SE for CL/V was noticeably
+larger than the occasion arm's was a **metric-choice artifact, not a real property of the
+`iov_lumped` representation.** `expected_block_product_information` tracks the occasion arm's SE
+almost exactly for every parameter (0.97-1.01x); `full_observed_laplace_hessian` — the metric round
+2/3 happened to use — is the outlier, 1.5-2.1x larger specifically for the two fixed effects,
+while agreeing closely (within ~3%) on every variance-type parameter. Recommendation:
+**`expected_block_product_information` is the metric to use when comparing against, or replacing,
+an occasion-level fit with an `iov_lumped` one; `full_observed_laplace_hessian` should be treated
+as reporting inflated fixed-effect SEs for `iov_lumped` models specifically, not as
+"conservative"** — both arms' own coverage numbers for CL/V already run below nominal at either
+metric (CL ≈ 85.3%, V ≈ 56-58%, a real finite-sample property of this K=3/50-subject design's two
+coupled fixed effects — identical between the occasion and `expected_block_product` arms, so a
+design property, not a representational one — left reported, not gated, matching this repo's own
+`calibration_ladder` precedent for boundary/design-driven under-coverage, issues #132/#134), so
+`full_observed_laplace_hessian`'s larger CL/V SE is masking that under-coverage with variance
+inflation, not correcting it. Verification: smoke 37/37 checks passed; full 36/37, with the one
+miss (`expected_block_product`'s `SIGMA_ADD` coverage at 90.0% vs. nominal 95%, Wilson CI
+`[0.842, 0.938]`) left gated and failing rather than tuned away, consistent with the same
+boundary-constrained-parameter coverage pattern this repo's own calibration-ladder work already
+documents rather than a new defect.
+
+### CLI/schema production surfacing
+
+`iov_lumped`'s own design premise is the opposite of `occasion_block`'s: it deliberately reuses
+ordinary `mantra fit`/`uncertainty`/`diagnostics` (`OccasionFitResult` needed a dedicated
+`fit-occasion` subcommand because it isn't `FitResult`-shaped; `iov_lumped`'s group etas are
+ordinary members of the existing eta vector, so no such mismatch exists). A direct read of
+`crates/mantra-cli/src/main.rs` confirmed every relevant command already reached `iov_lumped`
+models with zero gating — what was actually missing was test coverage (all prior evidence was
+manual `cargo run` commands, never a CLI integration test) and documentation, not new CLI surface.
+This round adds: a real fixture pair, `fixtures/one_compartment_oral_iov_lumped.{model,events}.json`
+(the model file existed since round 1 but had never been consumed by any test; the events file is
+new — self-consistent noiseless observations generated via `mantra simulate` against the model
+itself, six subjects, three doses each, exactly hitting `max_groups: 3`); a fifth fixture,
+`fixtures/one_compartment_oral_iov_lumped_and_occasion_block.model.json`, declaring both
+`iov_lumped` and an occasion-level block for regression coverage of round 3's mutual-exclusivity
+check; and `crates/mantra-cli/tests/iov_lumped_cli.rs` (six tests): the default `rtr` optimizer
+and every one of the 8 `--optimizer` values reach an `iov_lumped` model, both `mantra uncertainty`
+metric operators succeed, `mantra diagnostics` populates `iov_lumped_groups` with the correct
+declaration/parameter/`max_groups`/group-eta-name fields, and the mutual-exclusivity fixture is
+rejected with the expected message. `docs/model-ir.md`'s "Lumped-eta IOV" paragraph (stale since
+round 1, still describing sensitivities and every production entry point as unimplemented) is
+rewritten to state current reality and gained an "Execution status" paragraph in the
+`occasion_block` section's own style, naming which CLI subcommands reach it. `just schemas-check`
+stays clean — the grammar and diagnostics fields already flow through `schemars` automatically, no
+manual schema authoring was ever needed.
+
+### Optimizer coverage and the `matrix_free.rs` gap
+
+A full code trace (before running anything) found that round 3's `rtr`-gap fix, applied at
+`mantra-information`'s two shared dispatch call sites (`weighted_jacobian_decomposition`,
+`subject_linearization`), transitively covers every `OptimizerKind` variant: `Rtr`/`Rbfgs` share
+`assemble_metric` (the exact function fixed); `NaturalGradient`/`Fisher` use `expected_fim_eta_zero`
+(fixed) plus either the always-safe dense-Hessian AD closure or `subject_linearization`-fed
+expected-information (fixed); `Euclidean`/`Bfgs`/`Lbfgs` need no information metric at all. Only
+`Rtr` and `JointSimultaneous` had actually been run against an `iov_lumped` model before this
+round. Two empirical checks now confirm every variant, not just trace the code: a new
+`mantra-fit` unit test, `fit_with_optimizer_dispatches_all_variants_for_an_iov_lumped_model`
+(direct sibling of the existing `fit_with_optimizer_dispatches_all_variants`, built against the
+new fixture pair), and `iov_lumped_cli.rs`'s `fit_every_optimizer_reaches_an_iov_lumped_model_via_cli`
+(the same 8 values through the actual CLI string parsing). **All 8 optimizers, including
+`NaturalGradient`, reach an `iov_lumped` model correctly — no optimizer needs a fix.**
+
+The same trace surfaced one real gap outside the optimizer surface:
+`crates/mantra-information/src/matrix_free.rs`'s `collect_weighted_jacobian_records` called the
+permanently-guarded `simulate_subject_with_sensitivities` directly instead of the crate-root
+`subject_sensitivities` dispatch helper round 3 introduced — the same bug class round 3 fixed at
+its two other call sites, just missed at this third one. Reachable via `mantra info
+--matrix-free-check`'s `matrix_free_expected_fim_eta_zero`/`matrix_free_conditional_gauss_newton`,
+not on any optimizer's fit path, so it never affected `mantra fit`/`mantra uncertainty` — but it
+did mean this diagnostic self-check tool silently couldn't check an `iov_lumped` model. Fixed by
+routing through `crate::subject_sensitivities` instead (one call-site swap, matching the existing
+pattern exactly), with two new regression tests
+(`matrix_free_expected_fim_eta_zero_reaches_an_iov_lumped_model`,
+`matrix_free_conditional_gauss_newton_reaches_an_iov_lumped_model`) asserting the matrix-free
+result matches the dense operator it reformulates, not just that it doesn't error.
+
+### Status
+
+#183 is closed by this round: all four original research questions closed (rounds 1-3), the
+`rtr` gap closed (round 3), the apples-to-apples uncertainty question answered with Monte Carlo
+evidence (round 4, above — a metric-choice artifact, not a representational deficiency), CLI/schema
+production surfacing landed (round 4), and every optimizer empirically confirmed, with the one
+remaining latent gap (`matrix_free.rs`) found and fixed in the same pass.

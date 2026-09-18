@@ -5,7 +5,7 @@
 //! running in O(N_records * p) time with minimal auxiliary memory.
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_engine::{evaluate_subject, simulate_subject_with_sensitivities};
+use mantra_engine::evaluate_subject;
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
@@ -64,6 +64,14 @@ impl MatrixFreeOperator for MatrixFreeWeightedJacobian {
     }
 }
 
+/// Per-subject prediction sensitivities for the matrix-free weighted-Jacobian operator.
+///
+/// Dispatches through `crate::subject_sensitivities` rather than calling
+/// `mantra_engine::simulate_subject_with_sensitivities` directly: that function is permanently
+/// guarded against `iov_lumped` models (matching the kappa/Pi occasion path's own first-order-only
+/// limits), and every other expected-information operator in this crate already reaches an
+/// `iov_lumped` model by routing through this dispatch helper instead of calling the guarded
+/// function directly (issue #183 round 3) — this was the one remaining caller that didn't.
 fn collect_weighted_jacobian_records<F>(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -78,8 +86,7 @@ where
     let mut records = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
         let eta = eta_at(subject)?;
-        let sensitivities =
-            simulate_subject_with_sensitivities(model, subject, &eta, generic_ode_solver)?;
+        let sensitivities = crate::subject_sensitivities(model, subject, &eta, generic_ode_solver)?;
         let base: Vec<_> = sensitivities
             .iter()
             .map(|sensitivity| &sensitivity.prediction)
@@ -258,7 +265,9 @@ pub fn directional_laplace_hessian_vector_product(
 mod tests {
     use super::*;
     use crate::{conditional_gauss_newton, expected_fim_eta_zero, population_observed_hessian};
-    use mantra_data::{compile_events, EventKind, EventRecord};
+    use mantra_data::{
+        compile_event_document, compile_events, load_event_document, EventKind, EventRecord,
+    };
     use mantra_model::load_model_package;
     use mantra_types::SubjectId;
 
@@ -366,6 +375,76 @@ mod tests {
             for j in 0..mf.dimension() {
                 assert!(
                     (reconstructed[i][j] - dense.values[i][j]).abs() < 1e-12,
+                    "mismatch at ({i}, {j}): reconstructed={}, dense={}",
+                    reconstructed[i][j],
+                    dense.values[i][j]
+                );
+            }
+        }
+    }
+
+    fn test_fixture_iov_lumped() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model_bytes =
+            include_bytes!("../../../fixtures/one_compartment_oral_iov_lumped.model.json");
+        let package = load_model_package(model_bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+
+        let events_bytes =
+            include_bytes!("../../../fixtures/one_compartment_oral_iov_lumped.events.json");
+        let loaded = load_event_document(events_bytes).unwrap();
+        let population = compile_event_document(&loaded.document).unwrap();
+        (plan, population)
+    }
+
+    /// Fails under: `collect_weighted_jacobian_records` calling the permanently-guarded
+    /// `simulate_subject_with_sensitivities` directly instead of `crate::subject_sensitivities` —
+    /// the bug this test guards against, found while verifying issue #183's optimizer coverage
+    /// (round 3's `rtr`-gap fix touched `mantra-information`'s other two call sites but missed
+    /// this one). A regression here would surface as `matrix_free_expected_fim_eta_zero` erroring
+    /// on an `iov_lumped` model instead of matching the dense operator it's a matrix-free
+    /// reformulation of.
+    #[test]
+    fn matrix_free_expected_fim_eta_zero_reaches_an_iov_lumped_model() {
+        let (model, population) = test_fixture_iov_lumped();
+        let dense =
+            expected_fim_eta_zero(&model, &population, 1e-4, GenericOdeSolverPolicy::default())
+                .unwrap();
+        let mf = matrix_free_expected_fim_eta_zero(
+            &model,
+            &population,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+
+        assert_eq!(mf.dimension(), dense.values.len());
+        let reconstructed = mf.to_explicit_matrix().unwrap();
+        for i in 0..mf.dimension() {
+            for j in 0..mf.dimension() {
+                assert!(
+                    (reconstructed[i][j] - dense.values[i][j]).abs() < 1e-9,
+                    "mismatch at ({i}, {j}): reconstructed={}, dense={}",
+                    reconstructed[i][j],
+                    dense.values[i][j]
+                );
+            }
+        }
+    }
+
+    /// Sibling of the test above for `matrix_free_conditional_gauss_newton`, whose call site had
+    /// the identical bug.
+    #[test]
+    fn matrix_free_conditional_gauss_newton_reaches_an_iov_lumped_model() {
+        let (model, population) = test_fixture_iov_lumped();
+        let policy = RuntimePolicy::default();
+        let dense = conditional_gauss_newton(&model, &population, &policy, 1e-4).unwrap();
+        let mf = matrix_free_conditional_gauss_newton(&model, &population, &policy).unwrap();
+
+        assert_eq!(mf.dimension(), dense.values.len());
+        let reconstructed = mf.to_explicit_matrix().unwrap();
+        for i in 0..mf.dimension() {
+            for j in 0..mf.dimension() {
+                assert!(
+                    (reconstructed[i][j] - dense.values[i][j]).abs() < 1e-9,
                     "mismatch at ({i}, {j}): reconstructed={}, dense={}",
                     reconstructed[i][j],
                     dense.values[i][j]

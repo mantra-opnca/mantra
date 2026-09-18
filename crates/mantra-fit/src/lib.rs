@@ -3518,6 +3518,53 @@ mod tests {
         }
     }
 
+    /// Issue #183 round 4: every optimizer must reach an `iov_lumped` model, not just `Rtr` and
+    /// `JointSimultaneous` (the only two rounds 2/3 actually exercised end to end). By code trace
+    /// every other variant already routes through the same masked-eta dispatch sites those two
+    /// rounds fixed, or never touches the guarded first-order-only path at all — this test is the
+    /// empirical confirmation, sibling of `fit_with_optimizer_dispatches_all_variants` above but
+    /// built against an `iov_lumped` fixture instead of the plain eta-only one.
+    #[test]
+    fn fit_with_optimizer_dispatches_all_variants_for_an_iov_lumped_model() {
+        let initial = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_lumped.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_lumped.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 1,
+            ..FitConfig::default()
+        };
+
+        for optimizer in [
+            OptimizerKind::NaturalGradient,
+            OptimizerKind::Fisher,
+            OptimizerKind::Euclidean,
+            OptimizerKind::Bfgs,
+            OptimizerKind::Lbfgs,
+            OptimizerKind::Rbfgs,
+            OptimizerKind::Rtr,
+            OptimizerKind::JointSimultaneous,
+        ] {
+            let res = fit_with_optimizer(optimizer, &initial, &population, &policy, &config);
+            assert!(
+                res.is_ok(),
+                "optimizer {:?} failed to reach an iov_lumped model: {:?}",
+                optimizer,
+                res.err()
+            );
+        }
+    }
+
     /// Issue #21 round 6: `fit_with_optimizer(OptimizerKind::JointSimultaneous, ..)` must match a
     /// direct `fit_joint_simultaneous_experimental` call built from the same production defaults
     /// (`joint_simultaneous_production_config`) bit-for-bit, except that the returned `FitResult`'s

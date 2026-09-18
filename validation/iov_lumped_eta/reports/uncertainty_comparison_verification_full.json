@@ -1,0 +1,440 @@
+{
+  "status": "FAILED",
+  "mode": "full",
+  "replicates": 150,
+  "total_checks": 37,
+  "passed_checks": 36,
+  "failed_checks": 1,
+  "comparison": {
+    "CL": {
+      "occasion_mean_se": 0.07902073848733215,
+      "lumped_expected_block_product_mean_se": 0.07902778906015606,
+      "lumped_expected_block_product_ratio_to_occasion": 1.0000892243347617,
+      "lumped_full_observed_laplace_hessian_mean_se": 0.12106704672420325,
+      "lumped_full_observed_laplace_hessian_ratio_to_occasion": 1.5320920690156743
+    },
+    "V": {
+      "occasion_mean_se": 0.7369464504961742,
+      "lumped_expected_block_product_mean_se": 0.7362389078893606,
+      "lumped_expected_block_product_ratio_to_occasion": 0.9990398995661934,
+      "lumped_full_observed_laplace_hessian_mean_se": 1.5592469207182265,
+      "lumped_full_observed_laplace_hessian_ratio_to_occasion": 2.1158211965990343
+    },
+    "omega_variance[ETA_V]": {
+      "occasion_mean_se": 0.009626337456407586,
+      "lumped_expected_block_product_mean_se": 0.009753010933276839,
+      "lumped_expected_block_product_ratio_to_occasion": 1.0131590521777247,
+      "lumped_full_observed_laplace_hessian_mean_se": 0.009958291196465331,
+      "lumped_full_observed_laplace_hessian_ratio_to_occasion": 1.0344839085021673
+    },
+    "shared_occasion_variance": {
+      "occasion_mean_se": 0.011517211013722451,
+      "lumped_expected_block_product_mean_se": 0.011230008447690681,
+      "lumped_expected_block_product_ratio_to_occasion": 0.9750631845079876,
+      "lumped_full_observed_laplace_hessian_mean_se": 0.011826271265179515,
+      "lumped_full_observed_laplace_hessian_ratio_to_occasion": 1.0268346434817273
+    },
+    "SIGMA_ADD": {
+      "occasion_mean_se": 0.00895026292340554,
+      "lumped_expected_block_product_mean_se": 0.00865226063296901,
+      "lumped_expected_block_product_ratio_to_occasion": 0.9667046328150614,
+      "lumped_full_observed_laplace_hessian_mean_se": 0.009020109737280074,
+      "lumped_full_observed_laplace_hessian_ratio_to_occasion": 1.0078038840280188
+    }
+  },
+  "checks": [
+    {
+      "test": "replicate_count_matches_requested",
+      "expected": 150,
+      "actual": 150,
+      "passed": true
+    },
+    {
+      "test": "occasion_arm_present_in_every_replicate_record",
+      "expected": 150,
+      "actual": 150,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_arm_present_in_every_replicate_record",
+      "expected": 150,
+      "actual": 150,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_arm_present_in_every_replicate_record",
+      "expected": 150,
+      "actual": 150,
+      "passed": true
+    },
+    {
+      "test": "occasion_success_rate_reported",
+      "successes": 150,
+      "total": 150,
+      "rate": 1.0,
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_success_rate_reported",
+      "successes": 150,
+      "total": 150,
+      "rate": 1.0,
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_success_rate_reported",
+      "successes": 150,
+      "total": 150,
+      "rate": 1.0,
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "occasion_coverage_wilson_ci_contains_nominal_CL",
+      "observed_coverage": 0.8533333333333334,
+      "n": 150,
+      "wilson_95_ci": [
+        0.7879153988575499,
+        0.901105628184254
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "occasion_coverage_wilson_ci_contains_nominal_V",
+      "observed_coverage": 0.56,
+      "n": 150,
+      "wilson_95_ci": [
+        0.4800485320096308,
+        0.6369550386201095
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "occasion_coverage_wilson_ci_contains_nominal_omega_variance[ETA_V]",
+      "observed_coverage": 0.9533333333333334,
+      "n": 150,
+      "wilson_95_ci": [
+        0.9068135271280356,
+        0.9772134509633352
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "occasion_coverage_wilson_ci_contains_nominal_shared_occasion_variance",
+      "observed_coverage": 0.9533333333333334,
+      "n": 150,
+      "wilson_95_ci": [
+        0.9068135271280356,
+        0.9772134509633352
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "occasion_coverage_wilson_ci_contains_nominal_SIGMA_ADD",
+      "observed_coverage": 0.9266666666666666,
+      "n": 150,
+      "wilson_95_ci": [
+        0.8734642061213284,
+        0.9585611850234913
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_coverage_wilson_ci_contains_nominal_CL",
+      "observed_coverage": 0.8533333333333334,
+      "n": 150,
+      "wilson_95_ci": [
+        0.7879153988575499,
+        0.901105628184254
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_coverage_wilson_ci_contains_nominal_V",
+      "observed_coverage": 0.58,
+      "n": 150,
+      "wilson_95_ci": [
+        0.4999848047998786,
+        0.656019956039775
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_coverage_wilson_ci_contains_nominal_SIGMA_ADD",
+      "observed_coverage": 0.9,
+      "n": 150,
+      "wilson_95_ci": [
+        0.8415651877897812,
+        0.9384586164084873
+      ],
+      "gated": true,
+      "passed": false
+    },
+    {
+      "test": "lumped_expected_block_product_coverage_wilson_ci_contains_nominal_omega_variance[ETA_V]",
+      "observed_coverage": 0.9466666666666667,
+      "n": 150,
+      "wilson_95_ci": [
+        0.8982961211345454,
+        0.9727304602201876
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_coverage_wilson_ci_contains_nominal_shared_occasion_variance",
+      "observed_coverage": 0.94,
+      "n": 150,
+      "wilson_95_ci": [
+        0.8899102286718205,
+        0.9681159559462748
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_coverage_wilson_ci_contains_nominal_CL",
+      "observed_coverage": 0.98,
+      "n": 150,
+      "wilson_95_ci": [
+        0.9428533163078295,
+        0.9931752487300926
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_coverage_wilson_ci_contains_nominal_V",
+      "observed_coverage": 0.9,
+      "n": 150,
+      "wilson_95_ci": [
+        0.8415651877897812,
+        0.9384586164084873
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_coverage_wilson_ci_contains_nominal_SIGMA_ADD",
+      "observed_coverage": 0.9266666666666666,
+      "n": 150,
+      "wilson_95_ci": [
+        0.8734642061213284,
+        0.9585611850234913
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_coverage_wilson_ci_contains_nominal_omega_variance[ETA_V]",
+      "observed_coverage": 0.9466666666666667,
+      "n": 150,
+      "wilson_95_ci": [
+        0.8982961211345454,
+        0.9727304602201876
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_coverage_wilson_ci_contains_nominal_shared_occasion_variance",
+      "observed_coverage": 0.9466666666666667,
+      "n": 150,
+      "wilson_95_ci": [
+        0.8982961211345454,
+        0.9727304602201876
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "occasion_empirical_sd_vs_reported_se_CL",
+      "empirical_sd": 0.10275062892738336,
+      "mean_reported_se": 0.07902073848733215,
+      "ratio": 1.3002995276215414,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "occasion_empirical_sd_vs_reported_se_V",
+      "empirical_sd": 1.697300108920103,
+      "mean_reported_se": 0.7369464504961742,
+      "ratio": 2.303152566617748,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "occasion_empirical_sd_vs_reported_se_omega_variance[ETA_V]",
+      "empirical_sd": 0.009749921616566456,
+      "mean_reported_se": 0.009626337456407586,
+      "ratio": 1.012838128802207,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "occasion_empirical_sd_vs_reported_se_shared_occasion_variance",
+      "empirical_sd": 0.012945163814929644,
+      "mean_reported_se": 0.011517211013722451,
+      "ratio": 1.1239842527419028,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "occasion_empirical_sd_vs_reported_se_SIGMA_ADD",
+      "empirical_sd": 0.009640342055087453,
+      "mean_reported_se": 0.00895026292340554,
+      "ratio": 1.0771015485899649,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_empirical_sd_vs_reported_se_CL",
+      "empirical_sd": 0.10323473533801185,
+      "mean_reported_se": 0.07902778906015606,
+      "ratio": 1.3063092940564163,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_empirical_sd_vs_reported_se_V",
+      "empirical_sd": 1.710368378582652,
+      "mean_reported_se": 0.7362389078893606,
+      "ratio": 2.323115988919836,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_empirical_sd_vs_reported_se_SIGMA_ADD",
+      "empirical_sd": 0.009631175843504331,
+      "mean_reported_se": 0.00865226063296901,
+      "ratio": 1.1131398199916924,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_empirical_sd_vs_reported_se_omega_variance[ETA_V]",
+      "empirical_sd": 0.00973158277233262,
+      "mean_reported_se": 0.009753010933276839,
+      "ratio": 0.9978029183919904,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_expected_block_product_empirical_sd_vs_reported_se_shared_occasion_variance",
+      "empirical_sd": 0.012911530359471199,
+      "mean_reported_se": 0.011230008447690681,
+      "ratio": 1.1497346969606512,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_empirical_sd_vs_reported_se_CL",
+      "empirical_sd": 0.10323473533801185,
+      "mean_reported_se": 0.12106704672420325,
+      "ratio": 0.852707141466709,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_empirical_sd_vs_reported_se_V",
+      "empirical_sd": 1.710368378582652,
+      "mean_reported_se": 1.5592469207182265,
+      "ratio": 1.0969195166310255,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": false,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_empirical_sd_vs_reported_se_SIGMA_ADD",
+      "empirical_sd": 0.009631175843504331,
+      "mean_reported_se": 0.009020109737280074,
+      "ratio": 1.0677448638677558,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_empirical_sd_vs_reported_se_omega_variance[ETA_V]",
+      "empirical_sd": 0.00973158277233262,
+      "mean_reported_se": 0.009958291196465331,
+      "ratio": 0.9772342041761964,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    },
+    {
+      "test": "lumped_full_observed_laplace_hessian_empirical_sd_vs_reported_se_shared_occasion_variance",
+      "empirical_sd": 0.012911530359471199,
+      "mean_reported_se": 0.011826271265179515,
+      "ratio": 1.0917668020593312,
+      "bounds": [
+        0.5,
+        2.0
+      ],
+      "gated": true,
+      "passed": true
+    }
+  ]
+}

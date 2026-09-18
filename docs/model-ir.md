@@ -178,26 +178,37 @@ externally-supplied parameter point (see `validation/covariance_replication/READ
 issue #98's "same" convenience restricted to whole diagonal sub-blocks; #98's "factor" and
 relational (`lt`/`le`/`gt`/`ge`) forms, and a general per-scalar tie, remain unimplemented research.
 
-**Lumped-eta IOV (issue #183, research spike round 1).** A model may declare
-`ScientificModel.iov_lumped`, a list of `IovLumpedDeclaration`s: each names the driven individual
-parameter, reuses `OccasionRule` for occasion-boundary detection only, a declared **maximum**
-occasion-group count `max_groups`, and exactly `max_groups` `group_etas` — ordinary subject-level
-etas, one per occasion group, ordinal-ordered. This is a lighter-weight alternative to an
-occasion-level block for small, known occasion counts: the model compiles with `occasion_block:
-None`, so it is an ordinary Omega/eta plan everywhere except execution, which — for the
-one-compartment analytical kernel's plain forward simulation only so far
-(`mantra_engine::iov_lumped::simulate_subject_with_iov_lumped`) — masks every occasion group's eta
-except the one active for a given record to zero and re-evaluates the individual-parameter
+**Lumped-eta IOV (issue #183).** A model may declare `ScientificModel.iov_lumped`, a list of
+`IovLumpedDeclaration`s: each names the driven individual parameter, reuses `OccasionRule` for
+occasion-boundary detection only, a declared **maximum** occasion-group count `max_groups`, and
+exactly `max_groups` `group_etas` — ordinary subject-level etas, one per occasion group,
+ordinal-ordered. This is a lighter-weight alternative to an occasion-level block for small, known
+occasion counts: the model compiles with `occasion_block: None` (and `compile()` rejects a model
+declaring both `iov_lumped` and an occasion-level block — the two representations are mutually
+exclusive, since `occasion_execution.rs` has no `iov_lumped` awareness and would otherwise
+reproduce this feature's own "sum every occasion group's eta" unsoundness through a different
+door), so it is an ordinary Omega/eta plan everywhere except execution, which masks every occasion
+group's eta except the one active for a given record to zero (seeded as a dual *constant*, so it
+contributes zero derivative, not merely a zero value) and re-evaluates the individual-parameter
 expression per occasion segment, carrying ODE state continuously across segment boundaries. A
 subject whose realized occasion count exceeds a declaration's `max_groups` is a hard error, never
 truncated or pooled. Pair with `same` to tie `group_etas[1..]` back to `group_etas[0]` so every
 group shares one fitted variance (`compile()` cross-checks that the tie, when declared, covers
-every group). See `validation/iov_lumped_eta/README.md` for the full round-1 evidence and open
-items — sensitivities, `generic_ode`, and every production fit/geometry/information/diagnostics
-entry point remain unimplemented; only plain `simulate_subject`/`compute_population_diagnostics`
-explicitly reject an `iov_lumped` model so far (`mantra_engine::reject_iov_lumped`), rather than
-silently misapplying the naive full-eta-sum evaluation `fixtures/
-one_compartment_oral_iov_same.model.json` illustrates as unsound.
+every group).
+
+**Execution status.** Masked-eta execution and its sensitivities reach every derivative order for
+the one-compartment analytical kernel except the three functions permanently restricted to
+first-order-only, eta-fixed evaluation (`simulate_subject_with_sensitivities`,
+`conditional_nll_gradient`, `subject_data_fisher_information`) — exact parity with the kappa/Pi
+occasion path's own limits on those same three functions, not a shortfall. Every `mantra fit`
+optimizer (including the default `rtr`) and both `mantra uncertainty` metric operators
+(`full_observed_laplace_hessian`, `expected_block_product_information`) reach an `iov_lumped`
+model, as does `mantra diagnostics`, which reports a presentational
+`PopulationDiagnostics.iov_lumped_groups` cross-reference (declared group etas grouped by their
+`iov_lumped` declaration) alongside the ordinary per-eta shrinkage entries it references — see
+`validation/iov_lumped_eta/README.md` for the full staged history, including the still-open
+apples-to-apples uncertainty-metric comparison against the occasion path's own occasion-aware
+metric.
 
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,

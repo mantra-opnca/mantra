@@ -426,6 +426,24 @@ iov-shrinkage-full:
 iov-shrinkage-cohort:
     cargo run -q --release -p mantra-engine --example iov_shrinkage_evidence -- --mode cohort --output validation/iov/reports/shrinkage_cohort.json
 
+# Issue #183 round 4: the apples-to-apples uncertainty comparison between the occasion-level
+# (kappa/Pi) and `iov_lumped` representations, smoke slice (20 replicates — matches
+# calibration-ladder-smoke's own convention). On demand, not part of `just validation`, same
+# rationale as every other Monte Carlo study here. Wilson-interval coverage is gated at this
+# scale; the empirical-SD-vs-SE ratio is reported only (too noisy to gate at n=20).
+iov-lumped-uncertainty-comparison-smoke:
+    cargo run -q --release -p mantra-fit --example iov_lumped_uncertainty_comparison -- --replicates 20 --seed 20260917 --output validation/iov_lumped_eta/reports/uncertainty_comparison_smoke.json
+    python3 validation/scripts/verify_iov_lumped_uncertainty_comparison.py . --mode smoke
+
+# Full-scale run (issue #183 round 4): 150 replicates gives a Wilson 95% CI half-width of ~3.6%
+# on coverage at p=0.95 — a defensible precision for a decision-gate claim without the ~10x cost
+# of matching calibration-ladder's own n=500 (this fixture's own per-replicate cost, ~1s for all
+# three arms combined in-process, makes even n=500 practical, but 150 already resolves the open
+# question — see validation/iov_lumped_eta/README.md's Round 4 section).
+iov-lumped-uncertainty-comparison:
+    cargo run -q --release -p mantra-fit --example iov_lumped_uncertainty_comparison -- --replicates 150 --seed 20260917 --output validation/iov_lumped_eta/reports/uncertainty_comparison_full.json
+    python3 validation/scripts/verify_iov_lumped_uncertainty_comparison.py . --mode full
+
 # Full 4-tier (D=5,8,11,13) x 8-optimizer sweep plus peak-heap memory profiling (issue #75).
 # `just validation` runs a reduced --tiers 1,2 smoke slice inline instead (issue #168) — this is
 # the on-demand full study, run manually when the benchmark or its underlying optimizers change.
