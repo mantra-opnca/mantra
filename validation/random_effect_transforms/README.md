@@ -144,9 +144,21 @@ declared fit above, picked opportunistically as a structurally different, Euclid
 optimizer once `rtr` first stalled — not verified as uniquely well-suited, `bfgs`/`natural-gradient`
 /`fisher-scoring` were not tried) reaches materially different, generally more plausible points,
 sometimes at a substantially *better* objective (`heavy_tail`: `rtr` `+316.50` vs. `lbfgs`
-`-218.99`) — issue #190 raises, but does not settle, a Euclidean-vs-Riemannian-curvature hypothesis
-tied to `heavy_tail`'s already-documented Hessian-conditioning concern near `z=0` (see §3.3),
-though that alone doesn't explain the `shash`/`box_cox`/`tukey_g_h` cases.
+`-218.99`).
+
+**Update (issue #190, diagnosed): the `rtr` stall was the metric, not the likelihood.** Every
+Fisher-metric optimizer (`rtr`, `rbfgs`, `natural-gradient`, `fisher`) builds its fixed-effect
+metric block from the expected FIM at eta = 0, where every declared transform's shape parameters
+are invisible (an exactly zero row for `box_cox`/`heavy_tail`/`heavy_tail_t_dist`/`tukey_gh`,
+exact collinearity with `CL` for `shash`). With the opt-in `--fixed-effect-metric auto` (or
+`conditional-gauss-newton`), `rtr` reaches the same optimum as `lbfgs` — same objective to ~1e-6,
+same parameters, converged — on `shash`, `tukey_g_h`, `heavy_tail_t_dist`, and `box_cox`, so the
+`shash` `-627.97`/`-628.19` gap was `rtr` stalling, not a likelihood ridge between two optima (the
+`CL` truth-recovery errors in the table above are about the data and are unaffected).
+`heavy_tail` keeps a second, separate difficulty (its inner Laplace problem, §3.3). Full evidence,
+cross-optimizer grid, and the open decisions:
+[`metric_degeneracy/README.md`](metric_degeneracy/README.md). This study still fits with `lbfgs`
+until the default fixed-effect metric is decided there.
 
 **Open question, deliberately not resolved here**: whether these ridges are driven by the
 population size (`N=150`) or by the within-subject sampling richness (a single dose, 8
