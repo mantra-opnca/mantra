@@ -7462,6 +7462,15 @@ impl ScientificModel {
         validate_expression_references(&definitions, &fixed, &random_set)?;
         let iov_lumped =
             resolve_iov_lumped(&self.iov_lumped, block, &definitions, &mut identifiers)?;
+        if occasion.is_some() && !iov_lumped.is_empty() {
+            return Err(MantraError::Unsupported(
+                "iov_lumped declarations and an occasion-level random-effect block are mutually \
+exclusive on one model (issue #183) — the occasion-aware execution path has no iov_lumped \
+awareness and would silently sum every declared group's eta across every occasion instead of \
+masking to the active one; pick one IOV representation"
+                    .into(),
+            ));
+        }
         if self.components.len() != 1 {
             return Err(MantraError::Unsupported(
                 "multi-component execution is not supported by the initial compiler".into(),
@@ -12161,6 +12170,28 @@ mod tests {
         };
         declarations.push(second);
         let model = model_with_iov_lumped(declarations, Vec::new());
+        let error = model.compile().unwrap_err();
+        assert!(
+            matches!(error, MantraError::Unsupported(_)),
+            "expected Unsupported, got {error:?}"
+        );
+    }
+
+    #[test]
+    fn iov_lumped_and_an_occasion_level_block_are_mutually_exclusive() {
+        // A model declaring both `iov_lumped` (on the subject-level "OMEGA" block) and a separate
+        // occasion-level kappa block (issue #183 RQ-b): the occasion-aware execution path has no
+        // `iov_lumped` awareness and would silently sum every declared group's eta across every
+        // occasion instead of masking to the active one, so this combination must be rejected at
+        // compile time rather than reaching a strange, unsound plan.
+        let mut model = model_with_iov_lumped(valid_iov_lumped(), Vec::new());
+        model.random_effects.push(RandomEffectBlock {
+            id: SemanticId("KAPPA".into()),
+            effects: vec![SemanticId("KAPPA_V".into())],
+            covariance: vec![vec![0.01]],
+            level: RandomEffectLevel::Occasion(every_dose_rule()),
+            same: Vec::new(),
+        });
         let error = model.compile().unwrap_err();
         assert!(
             matches!(error, MantraError::Unsupported(_)),

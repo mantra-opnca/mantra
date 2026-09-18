@@ -15,8 +15,9 @@ use super::{
     cholesky, conditional_nll_gradient_hessian, normal_cdf, simulate_subject,
     simulate_subject_stochastic, simulate_subject_with_sensitivities, solve_cholesky,
     solve_cholesky_forward_substitution, PopulationEvaluation, PredictionRecordState,
-    SimulationConfig,
+    PredictionSensitivity, SimulationConfig,
 };
+use crate::iov_lumped;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
@@ -24,6 +25,25 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub const DIAGNOSTICS_REPORT_SCHEMA: &str = "mantra.diagnostics-report/v1alpha1";
+
+/// Dispatches to the masked-eta sibling for a model with one or more `iov_lumped` declarations
+/// (issue #183 RQ-d), otherwise the ordinary first-order-only `simulate_subject_with_
+/// sensitivities` — the same dispatch idiom `mantra-information`'s own `subject_sensitivities`
+/// uses for the `rtr`-gap fix, applied here so `compute_population_diagnostics`'s CWRES/IWRES
+/// computation (the only remaining unmasked call in this function) also reaches an `iov_lumped`
+/// model.
+fn subject_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionSensitivity>> {
+    if model.iov_lumped.is_empty() {
+        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)
+    } else {
+        iov_lumped::simulate_subject_with_iov_lumped_sensitivities(model, subject, eta)
+    }
+}
 
 /// Options controlling diagnostic computations.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -196,6 +216,30 @@ pub struct PopulationDiagnostics {
     /// always was.
     #[serde(default = "default_true")]
     pub eta_level_diagnostics_computed: bool,
+    /// Presentational-only grouping of `iov_lumped` (issue #183) group etas by declaration
+    /// (issue #183 round 3, RQ-d light approach): each entry names one declaration's ordered
+    /// group eta names, so a caller can present "occasion group 1/2/3 of CL_i" instead of N
+    /// unrelated named etas. Empty for a model with no `iov_lumped` declarations. Every named eta
+    /// already has its own ordinary entry in `eta_shrinkage`/`subjects[].etas` — this adds no new
+    /// statistics or provenance concept: a never-realized group's eta simply shows high shrinkage
+    /// toward its prior there, exactly like any other uninformed eta.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub iov_lumped_groups: Vec<IovLumpedGroupDiagnostic>,
+}
+
+/// One `iov_lumped` declaration's group etas, in occasion-group order, for `PopulationDiagnostics
+/// ::iov_lumped_groups` (issue #183 round 3). Purely a cross-reference into the ordinary
+/// `eta_shrinkage`/per-subject eta entries this declaration's etas already appear in.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IovLumpedGroupDiagnostic {
+    pub declaration: String,
+    pub parameter: String,
+    pub rule: mantra_model::OccasionRule,
+    pub max_groups: usize,
+    /// `group_eta_names[g]` is the eta name active for occasion group `g` (0-indexed); look it up
+    /// in `eta_shrinkage`/`subjects[].etas` by name for that group's own reported statistics.
+    pub group_eta_names: Vec<String>,
 }
 
 fn default_true() -> bool {
@@ -476,14 +520,16 @@ pub fn compute_population_diagnostics(
                 .into(),
         ));
     }
-    // Issue #183 research spike: the per-subject `simulate_subject`/`simulate_subject_with_
-    // sensitivities`/`conditional_nll_gradient_hessian` calls below evaluate individual
-    // parameters once per subject, unaware of `iov_lumped`'s masked, per-occasion-segment
-    // contract. Reject explicitly rather than silently reporting shrinkage/CWRES/NPDE computed
-    // from the known-unsound naive full-eta-sum evaluation. Kappa-shaped reporting for
-    // `iov_lumped` etas is not yet built — it needs a masked-eta-aware conditional-mode search
-    // this spike doesn't implement (plain forward simulation only).
-    crate::reject_iov_lumped(model, "compute_population_diagnostics")?;
+    // Issue #183 round 3 (RQ-d, light approach): every per-subject call below now reaches an
+    // `iov_lumped` model correctly — `simulate_subject`/`conditional_nll_gradient_hessian` via
+    // round 2's masked second-order dispatch, `ipred_sens` below via this round's `subject_
+    // sensitivities` dispatch (the same fix that closed the `rtr` gap) — so standard eta-level
+    // shrinkage/EBE/CWRES/NPDE math applies unchanged: `iov_lumped` group etas are ordinary
+    // members of the eta vector, not a separate kappa/Pi-style latent block, so a never-realized
+    // group's eta simply reports high shrinkage toward its prior rather than needing a dedicated
+    // provenance/marginalization model the way occasion-level kappas do. `iov_lumped_groups`
+    // below adds purely presentational grouping so a caller can tell which etas share one
+    // declaration's occasion index, without any new statistics.
     let q = model.eta_dimension();
     let omega = &model.omega;
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
@@ -546,12 +592,8 @@ pub fn compute_population_diagnostics(
         // Predictions at eta = 0 (PRED) and eta = eta_hat (IPRED with sensitivities)
         let pred_sim =
             simulate_subject(model, subject_events, &zero_eta, policy.generic_ode_solver)?;
-        let ipred_sens = simulate_subject_with_sensitivities(
-            model,
-            subject_events,
-            eta_hat,
-            policy.generic_ode_solver,
-        )?;
+        let ipred_sens =
+            subject_sensitivities(model, subject_events, eta_hat, policy.generic_ode_solver)?;
 
         // Individual parameters evaluated at eta_hat
         let indiv_params = model.evaluate_all_individual_parameters(eta_hat)?;
@@ -924,6 +966,22 @@ pub fn compute_population_diagnostics(
 
     let variability = extract_parameter_variabilities(model);
 
+    let iov_lumped_groups = model
+        .iov_lumped
+        .iter()
+        .map(|decl| IovLumpedGroupDiagnostic {
+            declaration: decl.id.0.clone(),
+            parameter: decl.parameter.0.clone(),
+            rule: decl.rule.clone(),
+            max_groups: decl.max_groups,
+            group_eta_names: decl
+                .eta_indices
+                .iter()
+                .map(|&index| model.eta_ids[index].0.clone())
+                .collect(),
+        })
+        .collect();
+
     Ok(PopulationDiagnostics {
         schema_version: DIAGNOSTICS_REPORT_SCHEMA.into(),
         model_id: model.model.id.0.clone(),
@@ -936,6 +994,7 @@ pub fn compute_population_diagnostics(
         variability,
         kappa_shrinkage: None,
         eta_level_diagnostics_computed: true,
+        iov_lumped_groups,
     })
 }
 
@@ -1019,6 +1078,9 @@ pub fn compute_population_diagnostics_for_occasion_block(
         variability: Vec::new(),
         kappa_shrinkage: Some(report),
         eta_level_diagnostics_computed: false,
+        // `iov_lumped` and an occasion-level block are mutually exclusive on one compiled model
+        // (issue #183 RQ-b); this path only ever runs on an occasion-block model.
+        iov_lumped_groups: Vec::new(),
     })
 }
 
@@ -1291,6 +1353,252 @@ mod tests {
                 assert!(res.pde.is_some());
                 assert!(res.geometric_leverage.is_some());
             }
+        }
+    }
+
+    /// One-compartment IV-bolus model with a `CL_IOV` `iov_lumped` declaration (issue #183 round
+    /// 3, RQ-d): three occasion groups tied to `CL_i`, independent `ETA_V`, mirroring `mantra-
+    /// engine`'s own `iov_lumped::tests::test_model`/`mantra-information`'s `iov_lumped_model`
+    /// shape.
+    fn iov_lumped_diagnostics_model() -> ExecutableModelPlan {
+        use mantra_model::{
+            AdministrationRoute, Endpoint, Expression, IndividualParameter, IovLumpedDeclaration,
+            ObservationLikelihood, OccasionRule, OccasionSharing, OccasionTrigger, ParameterDomain,
+            ParameterRole, PopulationParameter, PreBoundaryPolicy, PredictionSource,
+            RandomEffectBlock, ScientificModel, SemanticId, StructuralComponent, Unit,
+        };
+        let fixed = |id: &str| Expression::Fixed {
+            id: SemanticId(id.into()),
+        };
+        let random = |id: &str| Expression::RandomEffect {
+            id: SemanticId(id.into()),
+        };
+        let model = ScientificModel {
+            iov_lumped: vec![IovLumpedDeclaration {
+                id: SemanticId("CL_IOV".into()),
+                parameter: SemanticId("CL_i".into()),
+                rule: OccasionRule {
+                    trigger: OccasionTrigger::Dose {
+                        every_nth: None,
+                        administration_change: false,
+                        tag_change: None,
+                    },
+                    sharing: OccasionSharing::Independent,
+                    before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+                    missing_value: None,
+                },
+                max_groups: 3,
+                group_etas: vec![
+                    SemanticId("ETA_CL_OCC1".into()),
+                    SemanticId("ETA_CL_OCC2".into()),
+                    SemanticId("ETA_CL_OCC3".into()),
+                ],
+            }],
+            id: SemanticId("iov_lumped_diagnostics_test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 5.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 50.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 0.1,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![
+                    SemanticId("ETA_V".into()),
+                    SemanticId("ETA_CL_OCC1".into()),
+                    SemanticId("ETA_CL_OCC2".into()),
+                    SemanticId("ETA_CL_OCC3".into()),
+                ],
+                covariance: vec![
+                    vec![0.04, 0.00, 0.00, 0.00],
+                    vec![0.00, 0.05, 0.00, 0.00],
+                    vec![0.00, 0.00, 0.05, 0.00],
+                    vec![0.00, 0.00, 0.00, 0.05],
+                ],
+                level: Default::default(),
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("CL"),
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        random("ETA_CL_OCC1"),
+                                        random("ETA_CL_OCC2"),
+                                        random("ETA_CL_OCC3"),
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("V"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_V")),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// Ten subjects, each with only **two** dose-triggered occasions (never a third), so
+    /// `ETA_CL_OCC3` is never realized by any subject in the population — the case this round's
+    /// RQ-d light approach predicts should show *population*-level shrinkage near 100% (every
+    /// subject's conditional mode for that eta collapses to the same uninformed value, the prior
+    /// mean 0), unlike `ETA_CL_OCC1`/`ETA_CL_OCC2`, which real per-subject observation variation
+    /// informs differently for each subject.
+    fn iov_lumped_diagnostics_population() -> mantra_data::SegmentedPopulation {
+        use mantra_data::{DoseAdministration, EventKind, EventRecord};
+        use mantra_types::SubjectId;
+        let mut records = Vec::new();
+        let mut source_row = 0;
+        for subject_index in 0..10 {
+            let subject = SubjectId(format!("s{subject_index}"));
+            let offset = 0.08 * (subject_index as f64 - 4.5);
+            let dose = |time: f64, source_row: &mut usize| {
+                let record = EventRecord {
+                    subject: subject.clone(),
+                    time,
+                    order: None,
+                    source_row: *source_row,
+                    event: EventKind::Dose {
+                        administration: DoseAdministration::Iv,
+                        amount: Some(100.0),
+                        rate: None,
+                        duration: None,
+                        lag: None,
+                        bioavailability: None,
+                        tags: Default::default(),
+                    },
+                };
+                *source_row += 1;
+                record
+            };
+            let observation = |time: f64, value: f64, source_row: &mut usize| {
+                let record = EventRecord {
+                    subject: subject.clone(),
+                    time,
+                    order: None,
+                    source_row: *source_row,
+                    event: EventKind::Observation { value },
+                };
+                *source_row += 1;
+                record
+            };
+            records.push(dose(0.0, &mut source_row));
+            records.push(observation(5.0, 1.213 + offset, &mut source_row));
+            records.push(dose(10.0, &mut source_row));
+            records.push(observation(15.0, 0.736 - offset, &mut source_row));
+        }
+        compile_events(&records).unwrap()
+    }
+
+    /// Issue #183 round 3, RQ-d (light approach): `compute_population_diagnostics` now reaches an
+    /// `iov_lumped` model instead of rejecting it outright, and its ordinary eta-shrinkage math —
+    /// no new provenance/marginalization concept — correctly reports a never-realized occasion
+    /// group's high population-level shrinkage, exactly as any other structurally-uninformed eta
+    /// would. `iov_lumped_groups` cross-references which eta names belong to the one declaration.
+    #[test]
+    fn compute_population_diagnostics_reaches_an_iov_lumped_model_with_grouped_reporting() {
+        let model = iov_lumped_diagnostics_model();
+        let population = iov_lumped_diagnostics_population();
+        let policy = RuntimePolicy::default();
+
+        let eval = evaluate_population(&model, &population, &policy).unwrap();
+        let config = DiagnosticsConfig::default();
+        let diag = compute_population_diagnostics(
+            &model,
+            &population,
+            "iov_lumped_diagnostics_hash",
+            &policy,
+            &eval,
+            &config,
+        )
+        .unwrap();
+
+        assert_eq!(diag.iov_lumped_groups.len(), 1);
+        let group = &diag.iov_lumped_groups[0];
+        assert_eq!(group.declaration, "CL_IOV");
+        assert_eq!(group.parameter, "CL_i");
+        assert_eq!(group.max_groups, 3);
+        assert_eq!(
+            group.group_eta_names,
+            vec!["ETA_CL_OCC1", "ETA_CL_OCC2", "ETA_CL_OCC3"]
+        );
+
+        let shrinkage = |name: &str| {
+            diag.eta_shrinkage
+                .iter()
+                .find(|s| s.name == name)
+                .unwrap_or_else(|| panic!("no eta_shrinkage entry for {name}"))
+        };
+        let occ1 = shrinkage("ETA_CL_OCC1");
+        let occ3 = shrinkage("ETA_CL_OCC3");
+        assert!(
+            occ3.var_shrinkage_percent > 90.0,
+            "never-realized ETA_CL_OCC3 should show near-total population shrinkage, got {}",
+            occ3.var_shrinkage_percent
+        );
+        assert!(
+            occ3.empirical_mean.abs() < 1e-6,
+            "never-realized ETA_CL_OCC3's EBEs should collapse exactly to the prior mean 0, got {}",
+            occ3.empirical_mean
+        );
+        assert!(
+            occ3.var_shrinkage_percent - occ1.var_shrinkage_percent > 20.0,
+            "an occasion group real observations inform (OCC1) should shrink noticeably less than \
+one no subject ever realizes (OCC3): OCC1={}, OCC3={}",
+            occ1.var_shrinkage_percent,
+            occ3.var_shrinkage_percent
+        );
+
+        for subject in &diag.subjects {
+            assert_eq!(subject.eta.len(), model.eta_dimension());
         }
     }
 

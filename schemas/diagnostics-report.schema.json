@@ -252,6 +252,41 @@
       ],
       "type": "object"
     },
+    "IovLumpedGroupDiagnostic": {
+      "additionalProperties": false,
+      "description": "One `iov_lumped` declaration's group etas, in occasion-group order, for `PopulationDiagnostics\n::iov_lumped_groups` (issue #183 round 3). Purely a cross-reference into the ordinary\n`eta_shrinkage`/per-subject eta entries this declaration's etas already appear in.",
+      "properties": {
+        "declaration": {
+          "type": "string"
+        },
+        "group_eta_names": {
+          "description": "`group_eta_names[g]` is the eta name active for occasion group `g` (0-indexed); look it up\nin `eta_shrinkage`/`subjects[].etas` by name for that group's own reported statistics.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "max_groups": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/OccasionRule"
+        }
+      },
+      "required": [
+        "declaration",
+        "parameter",
+        "rule",
+        "max_groups",
+        "group_eta_names"
+      ],
+      "type": "object"
+    },
     "KappaCoordinateProvenance": {
       "description": "A kappa coordinate's relationship to the Newton search that produced a latent-treatment\nresult (issue #52 Stage 3): whether it was actually searched, pinned to its conditional prior\nmean by screening (`crate::shrink_to_prior_mean`, or composed screening), or never entered the\nlatent vector at all because `crate::structural_marginalization` trimmed its whole group away.\n\nThis is the one classification every Stage 3 shrinkage/EBE candidate must consult before\ntouching a kappa coordinate's mode or posterior variance: a pinned coordinate's value is\ndeterministic given the identified coordinates and the prior (not an independent draw about\n`π`), and a marginalized group has no realized value or posterior variance at all — conflating\neither with a freely estimated coordinate is exactly the wrong-implementation failure mode\n`validation/iov/SHRINKAGE.md` documents for the pooled/per-index/stratified candidates.",
       "oneOf": [
@@ -669,6 +704,71 @@
         }
       ]
     },
+    "OccasionKey": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "series": {
+              "type": "string"
+            },
+            "source": {
+              "const": "series_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "dose_tag",
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "tag"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "administration",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "OccasionMissingValue": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "A consumed series or tag record in a declared missing state is an error.",
+          "type": "string"
+        },
+        {
+          "const": "as_level",
+          "description": "A declared missing state is a distinct key value, never equal to any level.",
+          "type": "string"
+        }
+      ]
+    },
     "OccasionPopulationDiagnostics": {
       "additionalProperties": false,
       "description": "The full occasion-level shrinkage/EBE report for one or more candidates (issue #52 Stage 3).",
@@ -709,6 +809,76 @@
         "provenance_summary"
       ],
       "type": "object"
+    },
+    "OccasionRule": {
+      "additionalProperties": false,
+      "description": "How occasions are delimited and grouped for an occasion-level random-effect block.",
+      "properties": {
+        "before_first_boundary": {
+          "$ref": "#/$defs/PreBoundaryPolicy",
+          "description": "Required: what happens to records ordered before a subject's first occasion boundary."
+        },
+        "missing_value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OccasionMissingValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Required when the trigger or key reads a series or dose tag whose declaration admits\nmissing states; forbidden otherwise. Checked against event declarations at binding time."
+        },
+        "sharing": {
+          "$ref": "#/$defs/OccasionSharing"
+        },
+        "trigger": {
+          "$ref": "#/$defs/OccasionTrigger"
+        }
+      },
+      "required": [
+        "trigger",
+        "sharing",
+        "before_first_boundary"
+      ],
+      "type": "object"
+    },
+    "OccasionSharing": {
+      "description": "Whether distinct occasions share a random-effect draw.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every occasion draws its own effects; any key only labels occasions.",
+          "properties": {
+            "mode": {
+              "const": "independent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Occasions whose key is equal share one draw within a subject (for example, one draw per\nformulation). The key must be read from the trigger's own source.",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OccasionKey"
+            },
+            "mode": {
+              "const": "pooled_by_key",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "key"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "OccasionSubjectKappaDiagnostic": {
       "additionalProperties": false,
@@ -780,6 +950,78 @@
         "provenance"
       ],
       "type": "object"
+    },
+    "OccasionTrigger": {
+      "description": "The event that opens a new occasion. The trigger record, and every record ordered after it,\nbelong to the new occasion.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every record of a declared event series.",
+          "properties": {
+            "kind": {
+              "const": "series_occurrence",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every record of a declared event series whose value (or declared missing state) differs\nfrom the value in force.",
+          "properties": {
+            "kind": {
+              "const": "series_change",
+              "type": "string"
+            },
+            "series": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Dose records: every dose, every `every_nth` dose (counting from the first), a dose whose\nadministration differs from the previous dose, or a dose whose declared tag differs from\nthe previous dose. At most one qualifier may be given.",
+          "properties": {
+            "administration_change": {
+              "type": "boolean"
+            },
+            "every_nth": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "tag_change": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "ParameterDomain": {
       "oneOf": [
@@ -883,6 +1125,25 @@
         "provenance"
       ],
       "type": "object"
+    },
+    "PreBoundaryPolicy": {
+      "oneOf": [
+        {
+          "const": "reject",
+          "description": "Any record before the first boundary is an error.",
+          "type": "string"
+        },
+        {
+          "const": "own_occasion",
+          "description": "Records before the first boundary form their own (never pooled) occasion.",
+          "type": "string"
+        },
+        {
+          "const": "join_first",
+          "description": "Records before the first boundary belong to the first triggered occasion.",
+          "type": "string"
+        }
+      ]
     },
     "PredictionRecordState": {
       "enum": [
@@ -1270,6 +1531,13 @@
     "eta_shrinkage": {
       "items": {
         "$ref": "#/$defs/EtaShrinkage"
+      },
+      "type": "array"
+    },
+    "iov_lumped_groups": {
+      "description": "Presentational-only grouping of `iov_lumped` (issue #183) group etas by declaration\n(issue #183 round 3, RQ-d light approach): each entry names one declaration's ordered\ngroup eta names, so a caller can present \"occasion group 1/2/3 of CL_i\" instead of N\nunrelated named etas. Empty for a model with no `iov_lumped` declarations. Every named eta\nalready has its own ordinary entry in `eta_shrinkage`/`subjects[].etas` — this adds no new\nstatistics or provenance concept: a never-realized group's eta simply shows high shrinkage\ntoward its prior there, exactly like any other uninformed eta.",
+      "items": {
+        "$ref": "#/$defs/IovLumpedGroupDiagnostic"
       },
       "type": "array"
     },

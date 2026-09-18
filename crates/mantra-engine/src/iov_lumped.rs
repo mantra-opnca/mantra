@@ -10,14 +10,16 @@
 //!
 //! Scope (issue #183): the one-compartment analytical kernel only (`generic_ode` support remains
 //! deferred). Round 1 landed plain forward simulation (`simulate_subject_with_iov_lumped`); round
-//! 2 added masked-eta second-order sensitivities
-//! (`simulate_subject_with_iov_lumped_second_order_sensitivities`), reusing the same
-//! [`iov_lumped_forward`] generic per-segment core for both, and wired both into
-//! `crate::simulate_subject`/`crate::simulate_subject_with_second_order_sensitivities`'s own
-//! dispatch so `mantra fit`'s Newton conditional-mode search reaches an `iov_lumped` model. Joint
-//! second-order/higher-order/third-order masked-eta sensitivities (needed for
-//! `mantra-information`/`mantra-geometry` parity) remain open (see
-//! `validation/iov_lumped_eta/README.md`).
+//! 2 added masked-eta second-order, joint second-order, and joint higher/third-order
+//! sensitivities, reusing the same [`iov_lumped_forward`] generic per-segment core throughout,
+//! wired into every entry point `mantra-fit`/`mantra-information`/`mantra-geometry` need except
+//! the three genuinely first-order-only functions kept permanently guarded (parity with the
+//! kappa/Pi occasion path's own limits). Round 3 closed the resulting `rtr`-optimizer gap with
+//! `simulate_subject_with_iov_lumped_sensitivities` — a pure repack of the joint second-order
+//! gradient, not new masking logic — so `mantra-information`'s `expected_fim_eta_zero` (and
+//! therefore `mantra fit`'s default optimizer and the `ExpectedBlockProductInformation`
+//! uncertainty metric) reach an `iov_lumped` model too. See `validation/iov_lumped_eta/README.md`
+//! for the full round-by-round history and open items.
 
 use mantra_data::SubjectEvents;
 use mantra_model::{
@@ -399,6 +401,35 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
     .collect())
 }
 
+/// First-order-only `fixed_log`/eta sensitivities for a model with one or more `iov_lumped`
+/// declarations (issue #183 round 3): the masked-eta analogue of
+/// `crate::simulate_subject_with_sensitivities`, needed so `mantra-information`'s
+/// `expected_fim_eta_zero` (and therefore `mantra fit`'s default `rtr` optimizer and the
+/// `ExpectedBlockProductInformation` uncertainty metric) can reach an `iov_lumped` model.
+/// `crate::simulate_subject_with_sensitivities` itself stays permanently guarded — matching the
+/// kappa/Pi occasion path's own first-order-only limits — so this is a repack of
+/// [`simulate_subject_with_iov_lumped_joint_second_order_sensitivities`]'s already-masked,
+/// already-oracle-tested `[fixed_log; eta]`-ordered gradient rather than new derivative-contract
+/// code: no additional masking logic, just splitting the joint gradient at `p` and discarding the
+/// Hessian.
+pub fn simulate_subject_with_iov_lumped_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> Result<Vec<crate::PredictionSensitivity>> {
+    let p = model.fixed_parameter_ids.len();
+    Ok(
+        simulate_subject_with_iov_lumped_joint_second_order_sensitivities(model, subject, eta)?
+            .into_iter()
+            .map(|sensitivity| crate::PredictionSensitivity {
+                prediction: sensitivity.prediction,
+                fixed_log_derivatives: sensitivity.gradient[..p].to_vec(),
+                eta_derivatives: sensitivity.gradient[p..].to_vec(),
+            })
+            .collect(),
+    )
+}
+
 /// Exact `HigherOrderDual` (through `max_order`, honoring `policy`'s slot grading and an optional
 /// trailing `fixed_direction` column) of every prediction for a model with one or more
 /// `iov_lumped` declarations (issue #183 round 2): the masked-eta analogue of
@@ -701,6 +732,80 @@ mod tests {
         let subject = subject_three_occasions();
         let schedule = resolve_iov_lumped_schedule(&plan.iov_lumped[0], &subject).unwrap();
         assert_eq!(schedule.group_count(), 3);
+    }
+
+    fn subject_one_occasion() -> SubjectEvents {
+        SubjectEvents {
+            subject: SubjectId("het1".into()),
+            events: vec![dose(0.0, 0), observation(5.0, 1)],
+        }
+    }
+
+    fn subject_two_occasions() -> SubjectEvents {
+        SubjectEvents {
+            subject: SubjectId("het2".into()),
+            events: vec![
+                dose(0.0, 0),
+                observation(5.0, 1),
+                dose(10.0, 2),
+                observation(15.0, 3),
+            ],
+        }
+    }
+
+    /// RQ-b (issue #183 round 3): the fixed-`max_groups` overflow guard exercised against a
+    /// *heterogeneous* population — subjects with fewer occasions than `max_groups`, exactly
+    /// `max_groups`, and more than `max_groups` — rather than only the single hand-built subject
+    /// `resolve_iov_lumped_schedule_rejects_more_occasions_than_declared_max_groups` uses in
+    /// isolation. Each subject is evaluated independently (mirroring how every production entry
+    /// point processes a `SegmentedPopulation` subject-by-subject), so this also confirms one
+    /// subject's overflow doesn't corrupt or short-circuit another subject's own, unrelated,
+    /// perfectly valid result.
+    #[test]
+    fn heterogeneous_occasion_counts_across_a_population_each_resolve_independently() {
+        let plan = test_model();
+        let eta = [0.0, 0.3, -0.4, 0.1];
+
+        let one = subject_one_occasion();
+        let two = subject_two_occasions();
+        let exactly_max = subject_three_occasions();
+        let mut over_max = subject_three_occasions();
+        over_max.subject = SubjectId("het_over".into());
+        over_max.events.push(dose(30.0, 6));
+        over_max.events.push(observation(35.0, 7));
+
+        assert_eq!(
+            resolve_iov_lumped_schedule(&plan.iov_lumped[0], &one)
+                .unwrap()
+                .group_count(),
+            1
+        );
+        assert_eq!(
+            resolve_iov_lumped_schedule(&plan.iov_lumped[0], &two)
+                .unwrap()
+                .group_count(),
+            2
+        );
+        assert_eq!(
+            resolve_iov_lumped_schedule(&plan.iov_lumped[0], &exactly_max)
+                .unwrap()
+                .group_count(),
+            3
+        );
+        let error = resolve_iov_lumped_schedule(&plan.iov_lumped[0], &over_max).unwrap_err();
+        assert!(matches!(error, mantra_types::MantraError::Validation(_)));
+
+        // Every subject at or under `max_groups` also simulates successfully, and the one over
+        // it fails the same way through the full forward-simulation entry point, not just the
+        // lower-level schedule resolution — confirming the overflow guard is reached however the
+        // population path is driven.
+        assert!(simulate_subject_with_iov_lumped(&plan, &one, &eta).is_ok());
+        assert!(simulate_subject_with_iov_lumped(&plan, &two, &eta).is_ok());
+        assert!(simulate_subject_with_iov_lumped(&plan, &exactly_max, &eta).is_ok());
+        assert!(matches!(
+            simulate_subject_with_iov_lumped(&plan, &over_max, &eta).unwrap_err(),
+            mantra_types::MantraError::Validation(_)
+        ));
     }
 
     #[test]
@@ -1052,6 +1157,33 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// Issue #183 round 3 (the `rtr` gap): `simulate_subject_with_iov_lumped_sensitivities` is a
+    /// pure repack of the already-oracle-tested joint second-order gradient (split at `p`,
+    /// Hessian discarded) — no new masking logic — so its own correctness reduces exactly to this
+    /// identity holding.
+    #[test]
+    fn iov_lumped_sensitivities_matches_joint_second_order_gradient_split_at_p() {
+        let plan = test_model();
+        let subject = subject_three_occasions();
+        let eta = [0.05, 0.3, -0.4, 0.1];
+        let p = plan.fixed_parameter_ids.len();
+
+        let sensitivities =
+            simulate_subject_with_iov_lumped_sensitivities(&plan, &subject, &eta).unwrap();
+        let joint_sensitivities =
+            simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+                &plan, &subject, &eta,
+            )
+            .unwrap();
+
+        assert_eq!(sensitivities.len(), joint_sensitivities.len());
+        for (sensitivity, joint) in sensitivities.iter().zip(&joint_sensitivities) {
+            assert_eq!(sensitivity.prediction, joint.prediction);
+            assert_eq!(sensitivity.fixed_log_derivatives, joint.gradient[..p]);
+            assert_eq!(sensitivity.eta_derivatives, joint.gradient[p..]);
         }
     }
 

@@ -65,8 +65,8 @@ pub use monte_carlo::{
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
 use mantra_engine::{
-    evaluate_subject, evaluate_subject_seeded, simulate_subject_with_sensitivities, solve_cholesky,
-    PredictionRecordState, SubjectModeCache,
+    evaluate_subject, evaluate_subject_seeded, iov_lumped, simulate_subject_with_sensitivities,
+    solve_cholesky, PredictionRecordState, PredictionSensitivity, SubjectModeCache,
 };
 use mantra_manifolds::SpdPoint;
 use mantra_model::{
@@ -77,6 +77,25 @@ use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+/// Dispatches to the masked-eta sibling for a model with one or more `iov_lumped` declarations
+/// (issue #183 round 3), otherwise the ordinary first-order-only
+/// `simulate_subject_with_sensitivities`. `simulate_subject_with_sensitivities` itself stays
+/// permanently guarded against `iov_lumped` models (matching the kappa/Pi occasion path's own
+/// first-order-only limits); every expected-information operator in this crate reaches an
+/// `iov_lumped` model by calling this instead of the guarded function directly.
+fn subject_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionSensitivity>> {
+    if model.iov_lumped.is_empty() {
+        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)
+    } else {
+        iov_lumped::simulate_subject_with_iov_lumped_sensitivities(model, subject, eta)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -300,8 +319,7 @@ where
         .par_iter()
         .map(|subject| {
             let eta = eta_at(subject)?;
-            let sensitivities =
-                simulate_subject_with_sensitivities(model, subject, &eta, generic_ode_solver)?;
+            let sensitivities = subject_sensitivities(model, subject, &eta, generic_ode_solver)?;
             let base: Vec<_> = sensitivities
                 .iter()
                 .map(|sensitivity| &sensitivity.prediction)
@@ -868,8 +886,7 @@ fn subject_linearization(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectLinearization> {
     let q = model.eta_dimension();
-    let sensitivities =
-        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
+    let sensitivities = subject_sensitivities(model, subject, eta, generic_ode_solver)?;
     let base: Vec<_> = sensitivities
         .iter()
         .map(|sensitivity| &sensitivity.prediction)
@@ -3387,5 +3404,264 @@ mod tests {
         assert_eq!(closure_default.eta_hat, closure_with_pre.eta_hat);
         assert_eq!(closure_default.gradient, closure_with_pre.gradient);
         assert_eq!(closure_default.hessian, closure_with_pre.hessian);
+    }
+
+    /// One-compartment IV-bolus model with a `CL_IOV` `iov_lumped` declaration (issue #183 round
+    /// 3, the `rtr` gap): three occasion groups tied to `CL_i`, an independent `ETA_V`, mirroring
+    /// `mantra-engine`'s own `iov_lumped::tests::test_model` shape.
+    fn iov_lumped_model() -> ExecutableModelPlan {
+        use mantra_model::{
+            AdministrationRoute, Endpoint, Expression, IndividualParameter, IovLumpedDeclaration,
+            ObservationLikelihood, OccasionRule, OccasionSharing, OccasionTrigger, ParameterDomain,
+            ParameterRole, PopulationParameter, PreBoundaryPolicy, PredictionSource,
+            RandomEffectBlock, ScientificModel, StructuralComponent, Unit,
+        };
+        let fixed = |id: &str| Expression::Fixed {
+            id: SemanticId(id.into()),
+        };
+        let random = |id: &str| Expression::RandomEffect {
+            id: SemanticId(id.into()),
+        };
+        let model = ScientificModel {
+            iov_lumped: vec![IovLumpedDeclaration {
+                id: SemanticId("CL_IOV".into()),
+                parameter: SemanticId("CL_i".into()),
+                rule: OccasionRule {
+                    trigger: OccasionTrigger::Dose {
+                        every_nth: None,
+                        administration_change: false,
+                        tag_change: None,
+                    },
+                    sharing: OccasionSharing::Independent,
+                    before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+                    missing_value: None,
+                },
+                max_groups: 3,
+                group_etas: vec![
+                    SemanticId("ETA_CL_OCC1".into()),
+                    SemanticId("ETA_CL_OCC2".into()),
+                    SemanticId("ETA_CL_OCC3".into()),
+                ],
+            }],
+            id: SemanticId("iov_lumped_info_test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 5.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 50.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 0.5,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![
+                    SemanticId("ETA_V".into()),
+                    SemanticId("ETA_CL_OCC1".into()),
+                    SemanticId("ETA_CL_OCC2".into()),
+                    SemanticId("ETA_CL_OCC3".into()),
+                ],
+                covariance: vec![
+                    vec![0.04, 0.00, 0.00, 0.00],
+                    vec![0.00, 0.02, 0.00, 0.00],
+                    vec![0.00, 0.00, 0.02, 0.00],
+                    vec![0.00, 0.00, 0.00, 0.02],
+                ],
+                level: Default::default(),
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("CL"),
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        random("ETA_CL_OCC1"),
+                                        random("ETA_CL_OCC2"),
+                                        random("ETA_CL_OCC3"),
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("V"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_V")),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// One subject, three dose-triggered occasions (unified pre-lowering `EventKind::Dose`, so
+    /// `mantra-engine`'s occasion-boundary detection sees them), one observation per occasion.
+    fn iov_lumped_population() -> mantra_data::SegmentedPopulation {
+        use mantra_data::DoseAdministration;
+        let subject = SubjectId("s1".into());
+        let dose = |time: f64, source_row: usize| EventRecord {
+            subject: subject.clone(),
+            time,
+            order: None,
+            source_row,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        };
+        let observation = |time: f64, source_row: usize, value: f64| EventRecord {
+            subject: subject.clone(),
+            time,
+            order: None,
+            source_row,
+            event: EventKind::Observation { value },
+        };
+        let records = vec![
+            dose(0.0, 0),
+            observation(5.0, 1, 2.1),
+            dose(10.0, 2),
+            observation(15.0, 3, 1.9),
+            dose(20.0, 4),
+            observation(25.0, 5, 2.3),
+        ];
+        compile_events(&records).unwrap()
+    }
+
+    /// Issue #183 round 3 (the `rtr` gap): `expected_fim_eta_zero` — which feeds `mantra fit`'s
+    /// default `rtr` optimizer's trust-region metric and the `ExpectedBlockProductInformation`
+    /// uncertainty metric — now reaches an `iov_lumped` model via `subject_sensitivities`'s
+    /// dispatch to the masked-eta sibling, instead of unconditionally erroring through the
+    /// permanently-guarded `simulate_subject_with_sensitivities`. Cross-checked two ways: the
+    /// usual symmetric/SPD sanity check `expected_information_is_symmetric_nonnegative` uses for
+    /// the non-`iov_lumped` path, and an independent central-finite-difference derivative of each
+    /// record's own *prediction* (not the NLL — avoids depending on the residual-likelihood
+    /// formula at all) with respect to each fixed-effect log-coordinate, which
+    /// `simulate_subject_with_iov_lumped_sensitivities`'s `fixed_log_derivatives` must match
+    /// exactly, mirroring this spike's existing "independent finite-difference cross-check"
+    /// convention.
+    #[test]
+    fn expected_fim_eta_zero_reaches_an_iov_lumped_model_and_matches_finite_differences() {
+        let model = iov_lumped_model();
+        let population = iov_lumped_population();
+
+        let fim =
+            expected_fim_eta_zero(&model, &population, 1e-5, GenericOdeSolverPolicy::default())
+                .unwrap();
+        let p = model.fixed_parameter_ids.len();
+        assert_eq!(fim.values.len(), p);
+        for i in 0..p {
+            for j in 0..p {
+                assert!(
+                    (fim.values[i][j] - fim.values[j][i]).abs() < 1e-9,
+                    "FIM not symmetric at [{i}][{j}]"
+                );
+            }
+            assert!(
+                fim.values[i][i] > 0.0,
+                "FIM diagonal [{i}][{i}] not positive"
+            );
+        }
+
+        let zero_eta = vec![0.0; model.eta_dimension()];
+        let subject = &population.subjects[0];
+        let solver = GenericOdeSolverPolicy::default();
+        let sensitivities =
+            mantra_engine::iov_lumped::simulate_subject_with_iov_lumped_sensitivities(
+                &model, subject, &zero_eta,
+            )
+            .unwrap();
+
+        let theta0 = model.fixed_log_coordinates();
+        let h = 1e-5;
+        for c in 0..p {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let plan_plus = model.with_fixed_log_coordinates(&plus).unwrap();
+            let plan_minus = model.with_fixed_log_coordinates(&minus).unwrap();
+            let predictions_plus =
+                mantra_engine::simulate_subject(&plan_plus, subject, &zero_eta, solver).unwrap();
+            let predictions_minus =
+                mantra_engine::simulate_subject(&plan_minus, subject, &zero_eta, solver).unwrap();
+            for (row, sensitivity) in sensitivities.iter().enumerate() {
+                let fd = (predictions_plus[row].prediction - predictions_minus[row].prediction)
+                    / (2.0 * h);
+                let analytic = sensitivity.fixed_log_derivatives[c];
+                assert!(
+                    (analytic - fd).abs() < 1e-4 * fd.abs().max(1.0),
+                    "row={row}, c={c}: analytic={analytic}, fd={fd}"
+                );
+            }
+        }
+    }
+
+    /// Issue #183 round 3: the `ExpectedBlockProductInformation` uncertainty metric operator
+    /// (`crates/mantra-fit/src/geometric_uncertainty.rs`) assembles its Omega and residual-error
+    /// blocks from `subject_linearization_at_conditional_mode`, which also called the
+    /// permanently-guarded `simulate_subject_with_sensitivities` directly before this round's
+    /// `subject_sensitivities` dispatch — the identical root cause as the fixed-effect block
+    /// fixed above, at a different call site. Smoke-tests that both now reach an `iov_lumped`
+    /// model instead of erroring (the fixed-effect block's own correctness is covered by the
+    /// finite-difference test above; this only needed to confirm the guard is gone here too).
+    #[test]
+    fn expected_information_omega_and_residual_blocks_reach_an_iov_lumped_model() {
+        let model = iov_lumped_model();
+        let population = iov_lumped_population();
+        let policy = RuntimePolicy::default();
+
+        let omega =
+            expected_information_omega_log_cholesky(&model, &population, &policy, 1e-4).unwrap();
+        assert!(omega.values.iter().flatten().all(|v| v.is_finite()));
+
+        let residual =
+            expected_information_residual_log_positive(&model, &population, &policy, 1e-4).unwrap();
+        assert!(residual.values.iter().flatten().all(|v| v.is_finite()));
     }
 }
