@@ -24,11 +24,12 @@
 //!    deformation diagnostics $(\epsilon, \delta)$ with a nuisance-adjusted Rao score gate and
 //!    exact-derivative chart-respecting likelihood-ratio fit.
 
-use mantra_model::{DualNumber, HigherOrderDual, ParameterDomain};
-use mantra_types::{MantraError, Result};
+use mantra_model::{DualNumber, HigherOrderDual, ParameterDomain, RandomEffectTransform};
+use mantra_types::{MantraError, Result, SemanticId};
 use nalgebra::{SMatrix, SVector};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Pre-computed or dynamically generated Gauss-Hermite quadrature rule for standard normal integrals:
 /// $$\int_{-\infty}^{\infty} f(z) \frac{1}{\sqrt{2\pi}} e^{-z^2/2} \, dz \approx \sum_{k=0}^{m-1} w_k f(z_k)$$
@@ -217,6 +218,7 @@ pub fn compute_parameter_variability(
     typical_value: f64,
     omega: f64,
     quadrature_order: usize,
+    declared_transform: Option<(&RandomEffectTransform, &BTreeMap<SemanticId, f64>)>,
 ) -> Result<ParameterVariabilityDiagnostic> {
     domain.validate_value(typical_value)?;
     if !omega.is_finite() || omega < 0.0 {
@@ -228,14 +230,31 @@ pub fn compute_parameter_variability(
     let rule = GaussHermiteRule::new(quadrature_order.max(16));
     let typical_coordinate = domain.to_coordinate(typical_value)?;
 
+    // The raw latent bound to this eta has covariance `omega^2` (Omega's meaning is unchanged by
+    // a declared transform, per docs/model-ir.md); a declared transform maps that raw latent
+    // (`omega * z`, not `z` itself, and not `omega * transform(z)`) onto the value that actually
+    // enters the individual-parameter expression. Falls back to the identity map (`omega * z`)
+    // for every model without a declared transform on this effect — a provable bitwise no-op for
+    // every pre-existing caller.
+    let transformed_latent = |z: f64| -> f64 {
+        let raw = omega * z;
+        match declared_transform {
+            Some((transform, fixed)) => {
+                mantra_model::evaluate_random_effect_transform_value(transform, fixed, raw)
+                    .unwrap_or(raw)
+            }
+            None => raw,
+        }
+    };
+
     // 1. Integration-based moments via Gauss-Hermite quadrature (Prybylski 2024 pmxcv)
     let mean = rule.integrate(|z| {
-        let coord = typical_coordinate + omega * z;
+        let coord = typical_coordinate + transformed_latent(z);
         domain.from_coordinate(coord).unwrap_or(typical_value)
     });
 
     let mean_sq = rule.integrate(|z| {
-        let coord = typical_coordinate + omega * z;
+        let coord = typical_coordinate + transformed_latent(z);
         let p = domain.from_coordinate(coord).unwrap_or(typical_value);
         p * p
     });
@@ -248,10 +267,21 @@ pub fn compute_parameter_variability(
         0.0
     };
 
-    // 2. Linearized delta-method CV% at typical value
+    // 2. Linearized delta-method CV% at typical value. The declared transform's local slope at
+    // the raw latent's mode (z=0) replaces plain `omega` as the effective raw-coordinate
+    // sensitivity to z when one is declared -- a central finite difference, not a chain-rule
+    // dual-number derivative, since this whole statistic is already documented as a linearized
+    // approximation (unlike `conventional_integration_cv_percent` above, which is exact).
+    const DELTA_METHOD_STEP: f64 = 1e-6;
+    let effective_omega = if declared_transform.is_some() {
+        (transformed_latent(DELTA_METHOD_STEP) - transformed_latent(-DELTA_METHOD_STEP))
+            / (2.0 * DELTA_METHOD_STEP)
+    } else {
+        omega
+    };
     let (d1, _, _, _) = domain.coordinate_derivatives(typical_value);
     let conventional_delta_cv_percent = if typical_value.abs() > 1e-12 {
-        100.0 * (d1.abs() * omega / typical_value.abs())
+        100.0 * (d1.abs() * effective_omega.abs() / typical_value.abs())
     } else {
         0.0
     };
@@ -805,11 +835,105 @@ mod tests {
     #[test]
     fn test_lognormal_variability() {
         let domain = ParameterDomain::Positive;
-        let diag = compute_parameter_variability("CL", "ETA_CL", &domain, 10.0, 0.3, 32).unwrap();
+        let diag =
+            compute_parameter_variability("CL", "ETA_CL", &domain, 10.0, 0.3, 32, None).unwrap();
         // For log-normal: CV_exact = 100 * sqrt(exp(omega^2) - 1)
         let expected_cv = 100.0 * (0.3_f64.powi(2).exp() - 1.0).sqrt();
         assert!((diag.conventional_integration_cv_percent - expected_cv).abs() < 1e-4);
         assert_eq!(diag.intrinsic_riemannian_dispersion, 0.3);
+    }
+
+    #[test]
+    fn test_declared_transform_at_neutral_parameters_is_bitwise_identity_no_op() {
+        // SHASH at epsilon=0, delta=1 (mu/sigma defaulted) reduces exactly to `z`
+        // (`sinh(asinh(z)+0)/1 = z`) -- issue #110's transform-declared reporting path must be a
+        // provable bitwise no-op in this case, exactly like every other zero-cost grammar
+        // addition this project has landed (`same`, `iov_lumped`, etc.).
+        let domain = ParameterDomain::Positive;
+        let fixed: BTreeMap<SemanticId, f64> = [
+            (SemanticId("EPS".into()), 0.0),
+            (SemanticId("DELTA".into()), 1.0),
+        ]
+        .into_iter()
+        .collect();
+        let identity_shash = RandomEffectTransform::Shash {
+            epsilon: SemanticId("EPS".into()),
+            delta: SemanticId("DELTA".into()),
+            mu: None,
+            sigma: None,
+        };
+
+        let without_transform =
+            compute_parameter_variability("CL", "ETA_CL", &domain, 10.0, 0.3, 32, None).unwrap();
+        let with_neutral_transform = compute_parameter_variability(
+            "CL",
+            "ETA_CL",
+            &domain,
+            10.0,
+            0.3,
+            32,
+            Some((&identity_shash, &fixed)),
+        )
+        .unwrap();
+
+        assert_eq!(
+            without_transform.natural_mean,
+            with_neutral_transform.natural_mean
+        );
+        assert_eq!(
+            without_transform.natural_standard_deviation,
+            with_neutral_transform.natural_standard_deviation
+        );
+        assert_eq!(
+            without_transform.conventional_delta_cv_percent,
+            with_neutral_transform.conventional_delta_cv_percent
+        );
+    }
+
+    #[test]
+    fn test_declared_shash_transform_shifts_natural_mean_via_median_shift() {
+        // The bounded_variability precedent (issue #69) this fix mirrors: a declared transform
+        // must change the *reported* CV%/mean, not just the raw eta the compiler differentiates
+        // through -- otherwise `compute_parameter_variability` silently reports the untransformed
+        // distribution's moments for a model that no longer has that distribution. With a nonzero
+        // `epsilon`, SHASH's `sinh(epsilon/delta)` median shift moves the natural-scale mean well
+        // away from the plain log-normal value at the same omega.
+        let domain = ParameterDomain::Positive;
+        let fixed: BTreeMap<SemanticId, f64> = [
+            (SemanticId("EPS".into()), 1.0),
+            (SemanticId("DELTA".into()), 1.0),
+        ]
+        .into_iter()
+        .collect();
+        let shifted_shash = RandomEffectTransform::Shash {
+            epsilon: SemanticId("EPS".into()),
+            delta: SemanticId("DELTA".into()),
+            mu: None,
+            sigma: None,
+        };
+
+        let without_transform =
+            compute_parameter_variability("CL", "ETA_CL", &domain, 10.0, 0.3, 32, None).unwrap();
+        let with_shifted_transform = compute_parameter_variability(
+            "CL",
+            "ETA_CL",
+            &domain,
+            10.0,
+            0.3,
+            32,
+            Some((&shifted_shash, &fixed)),
+        )
+        .unwrap();
+
+        // sinh(1.0) > 0, so the transformed raw latent skews positive at every z -- the reported
+        // natural mean must shift upward accordingly, by well more than quadrature noise.
+        assert!(
+            with_shifted_transform.natural_mean > without_transform.natural_mean + 0.5,
+            "declared epsilon=1.0 SHASH transform should shift the reported natural mean \
+             upward relative to the untransformed case (without: {}, with: {})",
+            without_transform.natural_mean,
+            with_shifted_transform.natural_mean
+        );
     }
 
     #[test]
@@ -818,9 +942,10 @@ mod tests {
             lower: 0.0,
             upper: 1.0,
         };
-        let diag_mid = compute_parameter_variability("F", "ETA_F", &domain, 0.5, 0.5, 32).unwrap();
+        let diag_mid =
+            compute_parameter_variability("F", "ETA_F", &domain, 0.5, 0.5, 32, None).unwrap();
         let diag_near_upper =
-            compute_parameter_variability("F", "ETA_F", &domain, 0.95, 0.5, 32).unwrap();
+            compute_parameter_variability("F", "ETA_F", &domain, 0.95, 0.5, 32, None).unwrap();
 
         // Near boundary, natural CV% and variance must compress smoothly
         assert!(diag_near_upper.natural_standard_deviation < diag_mid.natural_standard_deviation);

@@ -169,6 +169,8 @@ enum Command {
         bundle: Option<PathBuf>,
         #[arg(long)]
         overwrite: bool,
+        #[arg(long)]
+        capture_failures: bool,
     },
     Information {
         model: PathBuf,
@@ -960,16 +962,24 @@ fn run(cli: Cli) -> Result<()> {
             output,
             bundle,
             overwrite,
+            capture_failures,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
+                capture_subject_failures: capture_failures,
                 ..model::RuntimePolicy::default()
             };
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
 
             let (result, occasion_request, occasion_evaluation) = if plan.occasion_block.is_some() {
+                if capture_failures {
+                    anyhow::bail!(
+                        "--capture-failures is not yet supported for occasion-level diagnostics \
+                         (no OccasionPopulationSettings equivalent exists); rerun without it"
+                    );
+                }
                 let request: engine::OccasionDiagnosticsRequest = match occasion_diagnostics_request
                 {
                     Some(ref path) => read_json(path)?,

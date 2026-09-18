@@ -1147,6 +1147,16 @@ pub fn extract_parameter_variabilities(
         .map(|p| (p.id.0.clone(), p))
         .collect();
 
+    // Every declared random-effect transform's shape-parameter values, looked up by fixed-id --
+    // shared across every eta below rather than rebuilt per-eta, since
+    // `evaluate_random_effect_transform_value` only reads the ids a given transform references.
+    let fixed_values: std::collections::BTreeMap<mantra_types::SemanticId, f64> = model
+        .model
+        .parameters
+        .iter()
+        .map(|p| (p.id.clone(), p.value))
+        .collect();
+
     for k in 0..q {
         let eta_id = &model.eta_ids[k].0;
         let omega_sd = omega[k][k].sqrt();
@@ -1176,6 +1186,12 @@ pub fn extract_parameter_variabilities(
             }
         }
 
+        let declared_transform = model
+            .random_effect_transforms
+            .iter()
+            .find(|t| &t.effect.0 == eta_id)
+            .map(|t| (&t.transform, &fixed_values));
+
         if let Some(param) = matched_param {
             if let Ok(diag) = crate::variability::compute_parameter_variability(
                 &param.id.0,
@@ -1184,6 +1200,7 @@ pub fn extract_parameter_variabilities(
                 param.value,
                 omega_sd,
                 32,
+                declared_transform,
             ) {
                 diagnostics.push(diag);
             }
@@ -1194,6 +1211,7 @@ pub fn extract_parameter_variabilities(
             1.0,
             omega_sd,
             32,
+            declared_transform,
         ) {
             diagnostics.push(diag);
         }

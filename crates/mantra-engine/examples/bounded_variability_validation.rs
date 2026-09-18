@@ -56,7 +56,7 @@ fn main() {
         for &omega in &omega_values {
             // Production evaluation: Gauss-Hermite integration-based CV% & delta CV%
             let prod =
-                compute_parameter_variability("F", "ETA_F", &domain_unit, typical, omega, 32)
+                compute_parameter_variability("F", "ETA_F", &domain_unit, typical, omega, 32, None)
                     .expect("production variability");
 
             // Reference Oracle 1: Composite Simpson's rule over [-8, 8] with 4,000 intervals
@@ -133,7 +133,7 @@ fn main() {
     for &typical in &cl_typical_values {
         for &omega in &cl_omega_values {
             let prod =
-                compute_parameter_variability("CL", "ETA_CL", &domain_cl, typical, omega, 32)
+                compute_parameter_variability("CL", "ETA_CL", &domain_cl, typical, omega, 32, None)
                     .expect("cl variability");
 
             let (_, _, ref_simpson_cv) =
