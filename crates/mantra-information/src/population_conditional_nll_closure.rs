@@ -123,7 +123,8 @@ pub struct PopulationGradientDecomposition {
 }
 
 /// Names every `theta = [fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky]`
-/// coordinate from the compiled plan's own semantic ids (fixed/residual) and the Omega/Pi
+/// coordinate from the compiled plan's own semantic ids (fixed/residual, each labeled by its own
+/// domain chart via `ParameterDomain::coordinate_label`) and the Omega/Pi
 /// charts' row-major `(a,b)` convention (`SpdPoint::coordinates`), mirroring `parameter_names`'s
 /// "never assume fixed CL/V/Ka-style names" discipline. The `pi_log_cholesky_*` block (issue #52
 /// Stage 4) is empty for a plan without an occasion block, so the eta-only closures — which
@@ -132,17 +133,8 @@ pub struct PopulationGradientDecomposition {
 /// own (issues #98/#186) — this count must match `OmegaPrecomputedDerivatives::for_omega`'s own
 /// `m` exactly, since callers size `theta_dim` from this function independently of `for_omega`.
 pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
-    let mut names: Vec<String> = model
-        .fixed_parameter_ids
-        .iter()
-        .map(|id| format!("log_{}", id.0))
-        .collect();
-    names.extend(
-        model
-            .residual_parameter_ids()
-            .iter()
-            .map(|id| format!("log_{}", id.0)),
-    );
+    let mut names = model.fixed_coordinate_labels();
+    names.extend(model.residual_coordinate_labels());
     let d = model.omega_free_dimension();
     for a in 0..d {
         for b in 0..=a {

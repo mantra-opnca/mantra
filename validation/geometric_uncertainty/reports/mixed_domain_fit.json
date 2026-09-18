@@ -449,9 +449,9 @@
     ],
     "metric": {
       "parameters": [
-        "log_LOG_CL",
+        "LOG_CL",
         "log_V",
-        "log_Ka",
+        "logit_Ka",
         "log_SIGMA_ADD",
         "log_SIGMA_PROP",
         "omega_log_cholesky_0_0",
@@ -844,9 +844,9 @@
     ],
     "coordinate_matrix_summary": {
       "parameters": [
-        "log_LOG_CL",
+        "LOG_CL",
         "log_V",
-        "log_Ka",
+        "logit_Ka",
         "log_SIGMA_ADD",
         "log_SIGMA_PROP",
         "omega_log_cholesky_0_0",

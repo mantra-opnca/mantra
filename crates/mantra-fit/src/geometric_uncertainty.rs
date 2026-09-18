@@ -220,8 +220,9 @@ impl<'a> PopulationMetricField<'a> {
         Ok(values)
     }
 
-    /// Coordinate labels in `coordinates()`'s own order — `[log_<fixed>; log_<residual>;
-    /// omega_log_cholesky_<a>_<b>]`, at the *free* (non-replica) Omega dimension (issues
+    /// Coordinate labels in `coordinates()`'s own order — `[<fixed>; <residual>;
+    /// omega_log_cholesky_<a>_<b>]`, fixed/residual labels named by each parameter's own domain
+    /// chart (`ParameterDomain::coordinate_label`), at the *free* (non-replica) Omega dimension (issues
     /// #98/#186). Built directly from the model's static structure, not by evaluating any
     /// subject: naming this metric field's own coordinates doesn't depend on the Hessian/gradient
     /// backend `self.kind` selects, so there is no need to construct the exact
@@ -230,18 +231,8 @@ impl<'a> PopulationMetricField<'a> {
     /// `omega_free_dimension()` count and would agree, but evaluating it here would be pure
     /// overhead.
     pub fn parameter_names(&self) -> Result<Vec<String>> {
-        let mut names: Vec<String> = self
-            .model
-            .fixed_parameter_ids
-            .iter()
-            .map(|id| format!("log_{}", id.0))
-            .collect();
-        names.extend(
-            self.model
-                .residual_parameter_ids()
-                .iter()
-                .map(|id| format!("log_{}", id.0)),
-        );
+        let mut names = self.model.fixed_coordinate_labels();
+        names.extend(self.model.residual_coordinate_labels());
         let free = self.model.omega_free_dimension();
         for a in 0..free {
             for b in 0..=a {

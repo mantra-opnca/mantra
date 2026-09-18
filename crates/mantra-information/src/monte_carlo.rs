@@ -214,7 +214,7 @@ pub fn monte_carlo_expected_fim(
     let information = InformationMatrix {
         kind: InformationKind::MonteCarloExpectedFim,
         parameters: parameter_names(model),
-        chart: "log-positive".into(),
+        chart: model.fixed_chart_description(),
         expectation: format!(
             "Monte Carlo expectation over {} stochastic population data realizations: E_{{Y ~ p(Y|theta)}} [ score score^T ]",
             config.samples

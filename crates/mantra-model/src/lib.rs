@@ -107,6 +107,29 @@ impl ParameterDomain {
         }
     }
 
+    /// Name of the unconstrained chart this domain's coordinate lives in — the same vocabulary
+    /// `NaturalParameterDescriptor::chart` uses. `Nonnegative` has no fixed-effect chart
+    /// (`to_coordinate` rejects it) but residual scales with that domain are charted by `ln`, so it
+    /// names the log chart.
+    pub fn chart_name(&self) -> &'static str {
+        match self {
+            Self::Real => "identity_euclidean",
+            Self::Positive | Self::Nonnegative => "log_positive",
+            Self::Bounded { .. } => "scaled_logit_bounded",
+        }
+    }
+
+    /// Coordinate label for parameter `id` in this domain's chart: `id` itself on the identity
+    /// chart, `log_<id>` on the log chart, `logit_<id>` on the scaled-logit chart (issue #190: a
+    /// blanket `log_` prefix mislabeled every real-domain and bounded coordinate).
+    pub fn coordinate_label(&self, id: &str) -> String {
+        match self {
+            Self::Real => id.to_string(),
+            Self::Positive | Self::Nonnegative => format!("log_{id}"),
+            Self::Bounded { .. } => format!("logit_{id}"),
+        }
+    }
+
     /// Retracts an unconstrained coordinate in ℝ back to the natural parameter scale.
     pub fn from_coordinate(&self, coordinate: f64) -> Result<f64> {
         if !coordinate.is_finite() {
@@ -1833,6 +1856,64 @@ impl ExecutableModelPlan {
 
     pub fn fixed_log_coordinates(&self) -> Vec<f64> {
         self.fixed_coordinates()
+    }
+
+    fn compiled_parameter_domain(&self, id: &SemanticId) -> ParameterDomain {
+        self.model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id == *id)
+            .expect("compiled parameter")
+            .domain
+    }
+
+    /// Labels for `fixed_coordinates()`, each named by the chart its own domain actually uses
+    /// (`ParameterDomain::coordinate_label`).
+    pub fn fixed_coordinate_labels(&self) -> Vec<String> {
+        self.fixed_parameter_ids
+            .iter()
+            .map(|id| self.compiled_parameter_domain(id).coordinate_label(&id.0))
+            .collect()
+    }
+
+    /// Labels for `residual_log_coordinates()`, each named by the chart its own domain actually
+    /// uses.
+    pub fn residual_coordinate_labels(&self) -> Vec<String> {
+        self.residual_parameter_ids()
+            .iter()
+            .map(|id| self.compiled_parameter_domain(id).coordinate_label(&id.0))
+            .collect()
+    }
+
+    /// The chart statement for a matrix over `fixed_coordinates()`: `"log-positive"` when every
+    /// fixed effect is on the log chart (the historical label, still exact there), otherwise
+    /// each coordinate's own chart.
+    pub fn fixed_chart_description(&self) -> String {
+        self.chart_description(&self.fixed_parameter_ids)
+    }
+
+    /// [`Self::fixed_chart_description`] for `residual_log_coordinates()`.
+    pub fn residual_chart_description(&self) -> String {
+        self.chart_description(&self.residual_parameter_ids())
+    }
+
+    fn chart_description(&self, ids: &[SemanticId]) -> String {
+        let domains: Vec<ParameterDomain> = ids
+            .iter()
+            .map(|id| self.compiled_parameter_domain(id))
+            .collect();
+        if domains
+            .iter()
+            .all(|domain| domain.chart_name() == "log_positive")
+        {
+            return "log-positive".into();
+        }
+        let charts: Vec<String> = ids
+            .iter()
+            .zip(&domains)
+            .map(|(id, domain)| format!("{}={}", id.0, domain.chart_name()))
+            .collect();
+        format!("per-parameter domain charts: {}", charts.join(", "))
     }
 
     pub fn fixed_parameter_values(&self) -> Vec<(String, f64)> {

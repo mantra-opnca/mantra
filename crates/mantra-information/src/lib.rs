@@ -246,12 +246,9 @@ pub(crate) fn add_matrix(target: &mut [Vec<f64>], contribution: &[Vec<f64>]) {
 /// Names every fixed-effect coordinate from the compiled plan's own semantic ids, rather than
 /// assuming the vertical slice's `CL`/`V`/`Ka` names — a model that renames those parameters,
 /// or that ever gains a fourth structural fixed effect, must not get silently mislabeled charts.
+/// Each label names its own domain's chart (`log_` only on the log chart; issue #190).
 fn parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
-    model
-        .fixed_parameter_ids
-        .iter()
-        .map(|id| format!("log_{}", id.0))
-        .collect()
+    model.fixed_coordinate_labels()
 }
 
 fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
@@ -403,7 +400,7 @@ where
         information: InformationMatrix {
             kind: labels.kind,
             parameters: parameter_names(model),
-            chart: "log-positive".into(),
+            chart: model.fixed_chart_description(),
             expectation: labels.expectation.into(),
             random_effect_treatment: labels.random_effect_treatment.into(),
             observation_model: observation_model_name(&model.residual).into(),
@@ -658,7 +655,7 @@ pub fn population_observed_hessian_decomposition(
         information: InformationMatrix {
             kind: InformationKind::PopulationObservedHessian,
             parameters: parameter_names(model),
-            chart: "log-positive".into(),
+            chart: model.fixed_chart_description(),
             expectation: "none - observed information at the realized data and current fixed-effect point".into(),
             random_effect_treatment:
                 "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity - no finite differencing anywhere in this quantity".into(),
@@ -819,7 +816,7 @@ pub fn subject_score_outer_product_decomposition(
         information: InformationMatrix {
             kind: InformationKind::SubjectScoreOuterProduct,
             parameters: parameter_names(model),
-            chart: "log-positive".into(),
+            chart: model.fixed_chart_description(),
             expectation: "none - empirical outer-product-of-gradients (sandwich/OPG) estimator at the realized data".into(),
             random_effect_treatment:
                 "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity (same total-derivative treatment as the observed Hessian) - no finite differencing anywhere in this quantity".into(),
@@ -1450,7 +1447,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                 .into_iter()
                 .map(|id| id.0)
                 .collect(),
-            chart: "log-positive".into(),
+            chart: model.residual_chart_description(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
             random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
             observation_model: observation_model_name(&model.residual).into(),
@@ -1574,6 +1571,68 @@ mod tests {
         StructuralComponent,
     };
     use mantra_types::{SemanticId, SubjectId};
+
+    /// Issue #190: every fixed coordinate used to be labeled `log_<id>` under a blanket
+    /// `"log-positive"` chart, even real-domain (identity-chart) and bounded (scaled-logit-chart)
+    /// parameters. The mixed-domain fixture has one of each; the labels and chart statement must
+    /// name the chart each coordinate is actually in, for both the eta=0 FIM and the joint
+    /// Laplace-closure theta naming.
+    #[test]
+    fn information_labels_each_fixed_coordinate_by_its_own_domain_chart() {
+        let model = load_model_package(include_bytes!(
+            "../../../validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/geometric_uncertainty/fixtures/population.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+
+        let fim =
+            expected_fim_eta_zero(&model, &population, 1e-4, GenericOdeSolverPolicy::default())
+                .unwrap();
+        assert_eq!(fim.parameters, vec!["LOG_CL", "log_V", "logit_Ka"]);
+        assert_eq!(
+            fim.chart,
+            "per-parameter domain charts: LOG_CL=identity_euclidean, V=log_positive, \
+             Ka=scaled_logit_bounded"
+        );
+
+        let theta_names = population_conditional_nll_closure::theta_parameter_names(&model);
+        assert_eq!(
+            &theta_names[..5],
+            &[
+                "LOG_CL",
+                "log_V",
+                "logit_Ka",
+                "log_SIGMA_ADD",
+                "log_SIGMA_PROP"
+            ]
+        );
+    }
+
+    /// The historical `"log-positive"` chart label stays exact (and unchanged) for an all-positive
+    /// fixed-effect block.
+    #[test]
+    fn information_keeps_log_positive_chart_label_for_an_all_positive_block() {
+        let model = load_model_package(include_bytes!(
+            "../../../validation/geometric_uncertainty/fixtures/positive_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        assert_eq!(model.fixed_chart_description(), "log-positive");
+        assert!(model
+            .fixed_coordinate_labels()
+            .iter()
+            .all(|label| label.starts_with("log_")));
+    }
 
     /// Issue #52: information has no Π block. Every information kind, and every decomposition
     /// called directly, rejects an occasion-level block explicitly as `Unsupported`.
