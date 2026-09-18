@@ -42,7 +42,17 @@ pub enum ParameterDomain {
     Real,
     Nonnegative,
     Positive,
-    Bounded { lower: f64, upper: f64 },
+    Bounded {
+        lower: f64,
+        upper: f64,
+    },
+    /// The open half-line `(lower, ∞)`, charted by the shifted log `ln(value - lower)` (issue
+    /// #190: e.g. a transform shape parameter whose admissible set is bounded below at a value
+    /// other than `0`). `Positive` is the `lower = 0` case, kept as its own variant so existing
+    /// packages keep their canonical form.
+    GreaterThan {
+        lower: f64,
+    },
 }
 
 impl ParameterDomain {
@@ -87,6 +97,20 @@ impl ParameterDomain {
                     )))
                 }
             }
+            Self::GreaterThan { lower } => {
+                if !lower.is_finite() {
+                    return Err(MantraError::Validation(format!(
+                        "greater_than domain lower bound {lower} must be finite"
+                    )));
+                }
+                if value > lower {
+                    Ok(())
+                } else {
+                    Err(MantraError::Validation(format!(
+                        "parameter value {value} is outside open greater_than domain ({lower}, inf)"
+                    )))
+                }
+            }
         }
     }
 
@@ -101,6 +125,7 @@ impl ParameterDomain {
                 let den = upper - value;
                 Ok((num / den).ln())
             }
+            Self::GreaterThan { lower } => Ok((value - lower).ln()),
             Self::Nonnegative => Err(MantraError::Unsupported(
                 "nonnegative domain is not supported as an unconstrained continuous chart".into(),
             )),
@@ -116,17 +141,20 @@ impl ParameterDomain {
             Self::Real => "identity_euclidean",
             Self::Positive | Self::Nonnegative => "log_positive",
             Self::Bounded { .. } => "scaled_logit_bounded",
+            Self::GreaterThan { .. } => "shifted_log_greater_than",
         }
     }
 
     /// Coordinate label for parameter `id` in this domain's chart: `id` itself on the identity
-    /// chart, `log_<id>` on the log chart, `logit_<id>` on the scaled-logit chart (issue #190: a
-    /// blanket `log_` prefix mislabeled every real-domain and bounded coordinate).
+    /// chart, `log_<id>` on the log chart, `logit_<id>` on the scaled-logit chart,
+    /// `log_shifted_<id>` on the shifted-log chart (issue #190: a blanket `log_` prefix mislabeled
+    /// every real-domain and bounded coordinate).
     pub fn coordinate_label(&self, id: &str) -> String {
         match self {
             Self::Real => id.to_string(),
             Self::Positive | Self::Nonnegative => format!("log_{id}"),
             Self::Bounded { .. } => format!("logit_{id}"),
+            Self::GreaterThan { .. } => format!("log_shifted_{id}"),
         }
     }
 
@@ -155,6 +183,23 @@ impl ParameterDomain {
                 let clamped = value.clamp(lower + eps, upper - eps);
                 Ok(clamped)
             }
+            Self::GreaterThan { lower } => {
+                if !lower.is_finite() {
+                    return Err(MantraError::Validation(format!(
+                        "greater_than domain lower bound {lower} must be finite"
+                    )));
+                }
+                // `lower + exp(c)` rounds to `lower` itself once `exp(c)` falls below half an ULP
+                // of `lower`; keep the value strictly inside the open domain, as `Bounded` does.
+                let value = lower + coordinate.exp();
+                Ok(if value > lower {
+                    value
+                } else {
+                    // `EPSILON * |lower|` is one to two ULPs of `lower`; `MIN_POSITIVE` covers
+                    // `lower == 0`.
+                    lower + f64::EPSILON * lower.abs().max(f64::MIN_POSITIVE)
+                })
+            }
             Self::Nonnegative => Err(MantraError::Unsupported(
                 "nonnegative domain is not supported as an unconstrained continuous chart".into(),
             )),
@@ -178,6 +223,10 @@ impl ParameterDomain {
                 let d3 = d1 * (1.0 - 6.0 * s + 6.0 * s * s);
                 let d4 = d1 * one_minus_2s * (1.0 - 12.0 * s + 12.0 * s * s);
                 (d1, d2, d3, d4)
+            }
+            Self::GreaterThan { lower } => {
+                let shifted = value - lower;
+                (shifted, shifted, shifted, shifted)
             }
             Self::Nonnegative => (value, value, value, value),
         }
@@ -8653,13 +8702,27 @@ transit_absorption_linear component"
             .map(|p| match p.domain {
                 ParameterDomain::Positive
                 | ParameterDomain::Real
-                | ParameterDomain::Bounded { .. } => Ok(p.id.clone()),
+                | ParameterDomain::Bounded { .. }
+                | ParameterDomain::GreaterThan { .. } => Ok(p.id.clone()),
                 ParameterDomain::Nonnegative => Err(MantraError::Unsupported(format!(
                     "structural parameter {} uses nonnegative domain which is not yet supported for continuous estimation; use bounded or positive domain instead",
                     p.id.0
                 ))),
             })
             .collect::<Result<Vec<_>>>()?;
+        // Residual scales are differentiated on a hard-coded log chart (`d sigma / d log sigma =
+        // sigma`) throughout the engine's residual-gradient paths, which would be silently wrong
+        // for a shifted chart. Reject rather than differentiate the wrong coordinate.
+        if let Some(p) = self.parameters.iter().find(|p| {
+            p.role == ParameterRole::Residual
+                && matches!(p.domain, ParameterDomain::GreaterThan { .. })
+        }) {
+            return Err(MantraError::Unsupported(format!(
+                "residual parameter {} uses the greater_than domain, which is not supported for \
+residual parameters; use positive or nonnegative instead",
+                p.id.0
+            )));
+        }
         if fixed_parameter_ids.is_empty() {
             return Err(MantraError::Validation(
                 "at least one structural fixed parameter is required".into(),
@@ -14094,6 +14157,30 @@ exactly zero",
             upper: 2.0,
         };
         assert!(invalid_bnd.validate_value(3.0).is_err());
+
+        let greater_than = ParameterDomain::GreaterThan { lower: -1.0 };
+        assert!(greater_than.validate_value(-0.999).is_ok());
+        assert!(greater_than.validate_value(0.0).is_ok());
+        assert!(greater_than.validate_value(-1.0).is_err());
+        assert!(greater_than.validate_value(-2.0).is_err());
+        assert!(ParameterDomain::GreaterThan { lower: f64::NAN }
+            .validate_value(0.0)
+            .is_err());
+        for &val in &[-0.99, -0.5, 0.0, 0.36, 3.0, 1e3] {
+            let c = greater_than.to_coordinate(val).unwrap();
+            assert!(((c.exp() - 1.0) - val).abs() < 1e-12 * val.abs().max(1.0));
+            let recovered = greater_than.from_coordinate(c).unwrap();
+            assert!(
+                (recovered - val).abs() < 1e-12 * val.abs().max(1.0),
+                "val {val} recovered as {recovered}"
+            );
+        }
+        // A coordinate far enough below zero that `lower + exp(c)` rounds to `lower` must still
+        // land strictly inside the open domain.
+        let deep = greater_than.from_coordinate(-60.0).unwrap();
+        assert!(greater_than.validate_value(deep).is_ok());
+        assert_eq!(greater_than.chart_name(), "shifted_log_greater_than");
+        assert_eq!(greater_than.coordinate_label("NU"), "log_shifted_NU");
     }
 
     #[test]
@@ -14142,6 +14229,112 @@ exactly zero",
                 (d4 - fd_d4).abs() < 1e-3,
                 "d4 mismatch: exact {d4} vs fd {fd_d4}"
             );
+        }
+    }
+
+    #[test]
+    fn greater_than_derivatives_match_finite_differences() {
+        let domain = ParameterDomain::GreaterThan { lower: 0.25 };
+        for &val in &[0.26, 0.5, 4.0, 30.0] {
+            let theta = domain.to_coordinate(val).unwrap();
+            let h = 1e-4;
+            let at = |t: f64| domain.from_coordinate(t).unwrap();
+            let (d1, d2, d3, d4) = domain.coordinate_derivatives(val);
+            let fd = |order: usize| {
+                let select = |v: f64| match order {
+                    0 => v,
+                    1 => domain.coordinate_derivatives(v).0,
+                    2 => domain.coordinate_derivatives(v).1,
+                    _ => domain.coordinate_derivatives(v).2,
+                };
+                (select(at(theta + h)) - select(at(theta - h))) / (2.0 * h)
+            };
+            let scale = (val - 0.25).max(1.0);
+            for (order, exact) in [(0, d1), (1, d2), (2, d3), (3, d4)] {
+                let numeric = fd(order);
+                assert!(
+                    (exact - numeric).abs() < 1e-6 * scale,
+                    "order {} at {val}: exact {exact} vs fd {numeric}",
+                    order + 1
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn model_compiles_and_fits_with_greater_than_parameter() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        // CL_i = CL * exp(eta) * (1 + SHIFT) with SHIFT in (-1, inf): the shifted chart must
+        // round-trip SHIFT's value through the fixed coordinates and carry sensitivities.
+        package
+            .scientific_model
+            .parameters
+            .push(PopulationParameter {
+                id: SemanticId("SHIFT".into()),
+                value: -0.4,
+                unit: Unit { symbol: "1".into() },
+                domain: ParameterDomain::GreaterThan { lower: -1.0 },
+                role: ParameterRole::Structural,
+            });
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                package.scientific_model.individual_parameters[0]
+                    .expression
+                    .clone(),
+                Expression::Add {
+                    args: vec![
+                        Expression::Constant { value: 1.0 },
+                        Expression::Fixed {
+                            id: SemanticId("SHIFT".into()),
+                        },
+                    ],
+                },
+            ],
+        };
+        let plan = package
+            .compile()
+            .expect("model with greater_than parameter should compile");
+        let coords = plan.fixed_coordinates();
+        assert_eq!(coords.len(), 4);
+        assert!((coords[3] - 0.6_f64.ln()).abs() < 1e-12);
+        let labels = plan.fixed_coordinate_labels();
+        assert_eq!(labels[3], "log_shifted_SHIFT");
+        let perturbed = plan.with_fixed_coordinates(&coords).unwrap();
+        assert!(
+            (perturbed
+                .parameter_value(&SemanticId("SHIFT".into()))
+                .unwrap()
+                + 0.4)
+                .abs()
+                < 1e-12
+        );
+
+        // d CL_i / d coordinate = CL_i / (1 + SHIFT) * (SHIFT - lower) = CL_i on this chart at
+        // any SHIFT (since 1 + SHIFT == SHIFT - (-1)); a plain log chart would give
+        // CL_i * SHIFT / (1 + SHIFT) instead.
+        let eta = vec![0.0; plan.eta_dimension()];
+        let diff = plan.differentiated_individual_values(&eta).unwrap();
+        let clearance = diff.clearance.value;
+        assert!((diff.clearance.fixed_log_derivatives[3] - clearance).abs() < 1e-10 * clearance);
+        let higher = plan.joint_higher_order_individual_values(&eta).unwrap();
+        assert_eq!(higher.clearance.d1.len(), 4 + plan.eta_dimension());
+    }
+
+    #[test]
+    fn greater_than_residual_parameter_is_rejected() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let residual = package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .find(|p| p.role == ParameterRole::Residual)
+            .unwrap();
+        residual.domain = ParameterDomain::GreaterThan { lower: 0.0 };
+        match package.compile() {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.contains("greater_than"), "{message}")
+            }
+            other => panic!("expected Unsupported, got {other:?}"),
         }
     }
 

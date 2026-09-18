@@ -21,6 +21,13 @@ component's current state vector (see below). Duplicate identifiers, unresolved
 references, expression cycles, invalid domains, and covariance mismatches are
 errors.
 
+Each parameter declares a domain, which also fixes the unconstrained chart its estimation
+coordinate lives in: `real` (identity), `positive` (`ln p`), `bounded` `{"bounded": {"lower": L,
+"upper": U}}` (scaled logit `ln((p-L)/(U-p))`), `greater_than` `{"greater_than": {"lower": L}}`
+(the open half-line `(L, inf)`, shifted log `ln(p-L)`; issue #190), and `nonnegative` (residual
+scales only; rejected for structural parameters). `greater_than` is rejected for residual
+parameters, whose gradients are taken on the log chart.
+
 Every operator has an exact closed-form derivative, validated through fourth order
 against an independent finite-difference oracle (see
 [`validation/derivatives/README.md`](../validation/derivatives/README.md)). A

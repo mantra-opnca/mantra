@@ -59,6 +59,8 @@ pub enum OccasionNaturalParameterKind {
     FixedReal,
     FixedPositive,
     FixedBounded,
+    /// A `greater_than` fixed effect on its shifted-log chart (issue #190).
+    FixedGreaterThan,
     ResidualScale,
     OmegaVariance,
     OmegaCovariance,
@@ -298,6 +300,15 @@ impl<'a> OccasionMetricField<'a> {
                         Some(upper),
                         false,
                     ),
+                    // A shifted parameter is not on a ratio scale, so a percent RSE is not
+                    // meaningful for it (same reasoning as `Real`).
+                    ParameterDomain::GreaterThan { lower } => (
+                        OccasionNaturalParameterKind::FixedGreaterThan,
+                        "shifted_log_greater_than".into(),
+                        Some(lower),
+                        None,
+                        false,
+                    ),
                     ParameterDomain::Nonnegative => {
                         return Err(MantraError::Unsupported(format!(
                             "fixed parameter {} has no supported continuous chart",
@@ -389,6 +400,10 @@ impl<'a> OccasionMetricField<'a> {
                     ("scaled_logit_bounded".into(), Some(lower), Some(upper))
                 }
                 ParameterDomain::Real => ("identity_euclidean".into(), None, None),
+                // Rejected for residual parameters by `compile()`; kept exhaustive regardless.
+                ParameterDomain::GreaterThan { lower } => {
+                    ("shifted_log_greater_than".into(), Some(lower), None)
+                }
             };
             descriptors.push(OccasionNaturalParameterDescriptor {
                 parameter: id.0.clone(),

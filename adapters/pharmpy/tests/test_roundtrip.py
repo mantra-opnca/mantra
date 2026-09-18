@@ -27,6 +27,18 @@ def test_bounded_package_round_trip_is_accepted():
     assert "source_map" in envelope
 
 
+def test_object_valued_domains_round_trip_through_the_ir():
+    from mantra_pharmpy.ir import dump_mantra_ir, load_mantra_ir
+
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    parameters[1]["domain"] = {"greater_than": {"lower": 5.0}}
+    parameters[2]["domain"] = {"bounded": {"lower": 0.01, "upper": 10.0}}
+    rebuilt = dump_mantra_ir(load_mantra_ir(package))
+    assert rebuilt["scientific_model"]["parameters"] == parameters
+
+
 def test_to_pharmpy_builds_real_model_object():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())

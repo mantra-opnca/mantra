@@ -171,6 +171,11 @@ def from_pharmpy(
             fu = float(p.upper)
             if not math.isinf(fu):
                 upper_val = fu
+        # A finite nonzero lower bound with no upper bound is MANTRA's `greater_than` domain;
+        # mapping it to "positive" would silently move the bound to 0. `greater_than` is rejected
+        # for residual parameters, so those keep the positive/nonnegative mapping.
+        if role == "structural" and lower_val not in (None, 0.0) and upper_val is None:
+            domain = "greater_than"
 
         parameters.append(
             ParameterIR(

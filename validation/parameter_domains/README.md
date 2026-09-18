@@ -4,6 +4,7 @@ MANTRA parameters support explicit domain declarations beyond strictly-positive:
 - `Positive`: $p \in (0, \infty)$ via the log-chart $\theta = \ln p$, retraction $p = e^\theta$.
 - `Real`: $p \in (-\infty, \infty)$ via the identity chart $\theta = p$, retraction $p = \theta$.
 - `Bounded`: $p \in (L, U)$ via the scaled-logit chart $\theta = \ln \frac{p - L}{U - p}$, retraction $p = L + (U - L)\,\sigma(\theta)$.
+- `GreaterThan`: $p \in (L, \infty)$ via the shifted log chart $\theta = \ln(p - L)$, retraction $p = L + e^\theta$ (issue #190: transform shape parameters bounded below away from zero, e.g. `heavy_tail`'s `nu > -1`). Cross-checked against `mantra_reference::parameter_domains::reference_greater_than_*` through fourth order (`production_greater_than_chart_matches_reference`). Rejected for residual parameters.
 - `Nonnegative`: closed at zero $[0, \infty)$, explicitly rejected during model compilation with an actionable diagnostic pointing to `Bounded` or `Positive`.
 
 This directory documents the mathematical foundations, independent oracle comparisons, boundary asymptotics, and uncertainty sampling properties of bounded parameter domains, supporting G0/G1 requirements (spec §6.1, `AGENTS.md` G0 item 7, and Issue #38).

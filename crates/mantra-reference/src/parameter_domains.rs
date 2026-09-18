@@ -1,7 +1,9 @@
-//! Independent reference oracle for bounded parameter domain charts and higher-order derivatives.
+//! Independent reference oracle for bounded and greater-than parameter domain charts and their
+//! higher-order derivatives.
 //!
-//! Evaluates the scaled-logit retraction, its inverse, and independently computes 1st through
-//! 4th order derivatives via finite-difference stencils rather than analytical recurrence.
+//! Evaluates the scaled-logit and shifted-log retractions, their inverses, and independently
+//! computes 1st through 4th order derivatives via finite-difference stencils rather than
+//! analytical recurrence.
 
 /// Retraction map from unconstrained coordinate theta to bounded parameter p in (lower, upper).
 pub fn reference_bounded_retract(lower: f64, upper: f64, theta: f64) -> f64 {
@@ -30,8 +32,37 @@ pub fn reference_bounded_finite_difference_derivatives(
     theta: f64,
     h: f64,
 ) -> (f64, f64, f64, f64) {
-    let f = |t: f64| reference_bounded_retract(lower, upper, t);
+    central_difference_derivatives(|t| reference_bounded_retract(lower, upper, t), theta, h)
+}
 
+/// Retraction map from unconstrained coordinate theta to a greater-than parameter p in
+/// `(lower, inf)` (issue #190's shifted-log chart).
+pub fn reference_greater_than_retract(lower: f64, theta: f64) -> f64 {
+    lower + theta.exp()
+}
+
+/// Inverse map from a greater-than parameter p in `(lower, inf)` to its coordinate theta.
+pub fn reference_greater_than_coordinate(lower: f64, p: f64) -> f64 {
+    assert!(p > lower, "p must be in (lower, inf)");
+    (p - lower).ln()
+}
+
+/// 1st through 4th order derivatives of the greater-than retraction with respect to theta, by
+/// the same independent central finite differences as
+/// [`reference_bounded_finite_difference_derivatives`].
+pub fn reference_greater_than_finite_difference_derivatives(
+    lower: f64,
+    theta: f64,
+    h: f64,
+) -> (f64, f64, f64, f64) {
+    central_difference_derivatives(|t| reference_greater_than_retract(lower, t), theta, h)
+}
+
+fn central_difference_derivatives<F: Fn(f64) -> f64>(
+    f: F,
+    theta: f64,
+    h: f64,
+) -> (f64, f64, f64, f64) {
     let f_m2 = f(theta - 2.0 * h);
     let f_m1 = f(theta - h);
     let f_0 = f(theta);
@@ -73,5 +104,39 @@ mod tests {
         assert!(d2.abs() < 1e-6);
         assert!((d3 - (-0.125)).abs() < 1e-4);
         assert!(d4.abs() < 1e-3);
+    }
+
+    /// Production `ParameterDomain::GreaterThan` against this oracle: the chart, its inverse, and
+    /// every derivative order `coordinate_derivatives` reports. A plain `Positive` chart (no
+    /// shift) or a sign error in the shift fails every assertion below for `lower != 0`.
+    #[test]
+    fn production_greater_than_chart_matches_reference() {
+        for lower in [-1.0, 0.25, 3.0] {
+            let domain = mantra_model::ParameterDomain::GreaterThan { lower };
+            for offset in [1e-3, 0.1, 1.0, 7.5] {
+                let p = lower + offset;
+                let theta = domain.to_coordinate(p).unwrap();
+                let reference_theta = reference_greater_than_coordinate(lower, p);
+                assert!((theta - reference_theta).abs() < 1e-12);
+                let back = domain.from_coordinate(theta).unwrap();
+                assert!((back - reference_greater_than_retract(lower, theta)).abs() < 1e-12);
+                let exact = domain.coordinate_derivatives(p);
+                let h = 1e-3;
+                let reference =
+                    reference_greater_than_finite_difference_derivatives(lower, theta, h);
+                let scale = offset.max(1.0);
+                for (order, (e, r), tolerance) in [
+                    (1, (exact.0, reference.0), 1e-6),
+                    (2, (exact.1, reference.1), 1e-6),
+                    (3, (exact.2, reference.2), 1e-5),
+                    (4, (exact.3, reference.3), 1e-3),
+                ] {
+                    assert!(
+                        (e - r).abs() < tolerance * scale,
+                        "lower {lower} offset {offset} order {order}: exact {e} vs reference {r}"
+                    );
+                }
+            }
+        }
     }
 }

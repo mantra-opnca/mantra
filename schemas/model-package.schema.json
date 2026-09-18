@@ -1774,6 +1774,28 @@
             "bounded"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The open half-line `(lower, ∞)`, charted by the shifted log `ln(value - lower)` (issue\n#190: e.g. a transform shape parameter whose admissible set is bounded below at a value\nother than `0`). `Positive` is the `lower = 0` case, kept as its own variant so existing\npackages keep their canonical form.",
+          "properties": {
+            "greater_than": {
+              "properties": {
+                "lower": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "lower"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "greater_than"
+          ],
+          "type": "object"
         }
       ]
     },

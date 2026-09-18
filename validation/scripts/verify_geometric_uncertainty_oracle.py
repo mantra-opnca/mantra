@@ -111,6 +111,8 @@ def coordinate_to_natural(coordinates, descriptors):
             upper = descriptor["upper_bound"]
             logistic = 1.0 / (1.0 + math.exp(-coordinate))
             result.append(lower + (upper - lower) * logistic)
+        elif chart == "shifted_log_greater_than":
+            result.append(descriptor["lower_bound"] + math.exp(coordinate))
         else:
             raise AssertionError(f"unexpected scalar chart {chart}")
 

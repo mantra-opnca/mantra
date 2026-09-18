@@ -105,15 +105,27 @@ def load_mantra_ir(package: dict[str, Any]) -> MantraModelIR:
         elif isinstance(p.get("unit"), str):
             unit_val = p["unit"]
 
+        domain_val = p.get("domain", "positive")
+        lower = p.get("lower")
+        upper = p.get("upper")
+        # Object-valued domains carry their own bounds on the wire (`{"bounded": {...}}`,
+        # `{"greater_than": {...}}`); flatten them into the IR's name + lower/upper fields so
+        # `dump_mantra_ir` can rebuild them instead of coercing them to "positive".
+        if isinstance(domain_val, dict):
+            ((domain_name, bounds),) = domain_val.items()
+            domain_val = domain_name
+            lower = bounds.get("lower")
+            upper = bounds.get("upper")
+
         parameters.append(
             ParameterIR(
                 id=p["id"],
                 value=float(p["value"]),
                 unit=unit_val,
-                domain=p.get("domain", "positive"),
+                domain=domain_val,
                 role=p.get("role", "structural"),
-                lower=p.get("lower"),
-                upper=p.get("upper"),
+                lower=lower,
+                upper=upper,
                 fix=bool(p.get("fix", False)),
             )
         )
@@ -196,6 +208,8 @@ def dump_mantra_ir(
         domain_val: Any = p.domain
         if p.lower is not None and p.upper is not None:
             domain_val = {"bounded": {"lower": p.lower, "upper": p.upper}}
+        elif p.domain == "greater_than" and p.lower is not None:
+            domain_val = {"greater_than": {"lower": p.lower}}
         elif p.domain not in ("positive", "nonnegative", "real"):
             domain_val = "positive"
 

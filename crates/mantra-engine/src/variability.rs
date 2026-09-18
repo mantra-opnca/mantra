@@ -294,6 +294,7 @@ pub fn compute_parameter_variability(
         ParameterDomain::Positive => "log_positive",
         ParameterDomain::Bounded { .. } => "scaled_logit",
         ParameterDomain::Nonnegative => "nonnegative",
+        ParameterDomain::GreaterThan { .. } => "shifted_log_greater_than",
     };
 
     let provenance = VariabilityProvenance {

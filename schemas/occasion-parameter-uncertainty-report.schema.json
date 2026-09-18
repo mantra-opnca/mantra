@@ -503,17 +503,26 @@
       "type": "object"
     },
     "OccasionNaturalParameterKind": {
-      "enum": [
-        "fixed_real",
-        "fixed_positive",
-        "fixed_bounded",
-        "residual_scale",
-        "omega_variance",
-        "omega_covariance",
-        "pi_variance",
-        "pi_covariance"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "fixed_real",
+            "fixed_positive",
+            "fixed_bounded",
+            "residual_scale",
+            "omega_variance",
+            "omega_covariance",
+            "pi_variance",
+            "pi_covariance"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "fixed_greater_than",
+          "description": "A `greater_than` fixed effect on its shifted-log chart (issue #190).",
+          "type": "string"
+        }
+      ]
     },
     "OccasionParameterSummary": {
       "additionalProperties": false,

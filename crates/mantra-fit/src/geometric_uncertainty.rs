@@ -33,6 +33,8 @@ pub enum NaturalParameterKind {
     FixedReal,
     FixedPositive,
     FixedBounded,
+    /// A `greater_than` fixed effect on its shifted-log chart (issue #190).
+    FixedGreaterThan,
     ResidualScale,
     OmegaVariance,
     OmegaCovariance,
@@ -445,6 +447,15 @@ impl<'a> PopulationMetricField<'a> {
                         Some(upper),
                         false,
                     ),
+                    // A shifted parameter is not on a ratio scale, so a percent RSE is not
+                    // meaningful for it (same reasoning as `Real`).
+                    ParameterDomain::GreaterThan { lower } => (
+                        NaturalParameterKind::FixedGreaterThan,
+                        "shifted_log_greater_than".into(),
+                        Some(lower),
+                        None,
+                        false,
+                    ),
                     ParameterDomain::Nonnegative => {
                         return Err(MantraError::Unsupported(format!(
                             "fixed parameter {} has no supported continuous chart",
@@ -479,6 +490,10 @@ impl<'a> PopulationMetricField<'a> {
                     ("scaled_logit_bounded".into(), Some(lower), Some(upper))
                 }
                 ParameterDomain::Real => ("identity_euclidean".into(), None, None),
+                // Rejected for residual parameters by `compile()`; kept exhaustive regardless.
+                ParameterDomain::GreaterThan { lower } => {
+                    ("shifted_log_greater_than".into(), Some(lower), None)
+                }
             };
             descriptors.push(NaturalParameterDescriptor {
                 parameter: id.0.clone(),
@@ -1391,13 +1406,32 @@ mod tests {
 
     #[test]
     fn mixed_domain_natural_map_round_trips_and_jacobian_matches_differences() {
-        let model = load_model_package(include_bytes!(
+        let package = load_model_package(include_bytes!(
             "../../../validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json"
         ))
         .unwrap()
-        .package
-        .compile()
-        .unwrap();
+        .package;
+        let descriptors = assert_natural_map_round_trips(&package.compile().unwrap());
+        assert_eq!(descriptors[0].kind, NaturalParameterKind::FixedReal);
+        assert_eq!(descriptors[2].kind, NaturalParameterKind::FixedBounded);
+        assert!(!descriptors[0].percent_rse_meaningful);
+        assert!(!descriptors[2].percent_rse_meaningful);
+
+        // Issue #190: the same fixture with `V` on a shifted-log (greater_than) chart.
+        let mut shifted = package;
+        shifted.scientific_model.parameters[1].domain =
+            mantra_model::ParameterDomain::GreaterThan { lower: 5.0 };
+        let descriptors = assert_natural_map_round_trips(&shifted.compile().unwrap());
+        assert_eq!(descriptors[1].kind, NaturalParameterKind::FixedGreaterThan);
+        assert_eq!(descriptors[1].chart, "shifted_log_greater_than");
+        assert_eq!(descriptors[1].lower_bound, Some(5.0));
+        assert_eq!(descriptors[1].upper_bound, None);
+        assert!(!descriptors[1].percent_rse_meaningful);
+    }
+
+    fn assert_natural_map_round_trips(
+        model: &ExecutableModelPlan,
+    ) -> Vec<NaturalParameterDescriptor> {
         let events = load_event_document(include_bytes!(
             "../../../validation/basic/fixtures/simple_population.events.json"
         ))
@@ -1405,7 +1439,7 @@ mod tests {
         let population = compile_events(&events.document.records).unwrap();
         let policy = RuntimePolicy::default();
         let field = PopulationMetricField::new(
-            &model,
+            model,
             &population,
             &policy,
             ExperimentalMetricKind::ExpectedBlockProduct,
@@ -1438,11 +1472,7 @@ mod tests {
                 );
             }
         }
-        let descriptors = field.natural_parameter_descriptors().unwrap();
-        assert_eq!(descriptors[0].kind, NaturalParameterKind::FixedReal);
-        assert_eq!(descriptors[2].kind, NaturalParameterKind::FixedBounded);
-        assert!(!descriptors[0].percent_rse_meaningful);
-        assert!(!descriptors[2].percent_rse_meaningful);
+        field.natural_parameter_descriptors().unwrap()
     }
 
     /// A 4-eta model (issues #98/#186): `ETA_V` is free, and `ETA_CL_OCC1`/`ETA_CL_OCC2`/

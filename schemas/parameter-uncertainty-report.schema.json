@@ -496,15 +496,24 @@
       "type": "object"
     },
     "NaturalParameterKind": {
-      "enum": [
-        "fixed_real",
-        "fixed_positive",
-        "fixed_bounded",
-        "residual_scale",
-        "omega_variance",
-        "omega_covariance"
-      ],
-      "type": "string"
+      "oneOf": [
+        {
+          "enum": [
+            "fixed_real",
+            "fixed_positive",
+            "fixed_bounded",
+            "residual_scale",
+            "omega_variance",
+            "omega_covariance"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "fixed_greater_than",
+          "description": "A `greater_than` fixed effect on its shifted-log chart (issue #190).",
+          "type": "string"
+        }
+      ]
     },
     "OccasionLatentTreatmentMode": {
       "description": "Which occasion-level latent treatment a pure forward evaluation (e.g. `mantra diagnostics`)\nuses for a model with an occasion-level random-effect block (issue #52 Stage 4). A named\npreset, not the raw policy struct: `mantra_engine::composed_latent_treatment`'s own module doc\nstates its policy has no default by design (\"the constructor names one policy, it does not\nimpose it\"), which would conflict with `RuntimePolicy: Default`. This field is consulted only\nby forward-evaluation paths — `mantra fit-occasion`'s fitter is fixed to `JointLaplace`\nregardless of this setting, since its gradient/Hessian closure is mathematically defined only\nunder that exact treatment (the composed policy's screening/carry-over switches make the\npopulation objective piecewise in theta, non-differentiable at switch boundaries).",
