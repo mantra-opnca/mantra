@@ -248,19 +248,24 @@ simulated population: `initial_occasion.model.json` (the occasion-level represen
 identical generative structure) via `mantra fit-occasion`, and `initial_iov_lumped.model.json`
 (the `iov_lumped` representation) via `mantra fit`.
 
-**A second briefing correction found only by running the real CLI, not static analysis**: `mantra
-fit`'s *default* optimizer, `rtr`, does **not** reach an `iov_lumped` model, even after all of the
-above. `OptimizerKind::Rtr`'s trust-region metric assembly (`crates/mantra-fit/src/rbfgs.rs`'s
+**A second briefing correction found only by running the real CLI, not static analysis, and a real
+shortfall against this feature's own goal, not an incidental limit**: `mantra fit`'s *default*
+optimizer, `rtr`, does **not** reach an `iov_lumped` model, even after all of the above.
+`OptimizerKind::Rtr`'s trust-region metric assembly (`crates/mantra-fit/src/rbfgs.rs`'s
 `assemble_metric`) calls `mantra_information::expected_fim_eta_zero`, which calls
-`simulate_subject_with_sensitivities` — the first-order-only function round 2 deliberately left
-permanently guarded (parity with the occasion path's own limits). This is genuine parity, not a
-regression: an occasion-level model cannot use `OptimizerKind::Rtr` either — it has its own
-entirely separate `mantra fit-occasion` fitter with its own metric assembly that never touches
-`expected_fim_eta_zero`. `OptimizerKind::JointSimultaneous` (opt-in; issue #21) has no such
-dependency and **does** reach an `iov_lumped` model successfully — RQ-a's lumped arm uses it
-(`mantra fit --optimizer joint-simultaneous`). Extending `assemble_metric` with a masked-eta
-first-order primitive (so `rtr` reaches `iov_lumped` models too) is a concrete, scoped round-3
-candidate, not attempted this round.
+`simulate_subject_with_sensitivities` — the first-order-only function round 2 left unmasked. Issue
+#183's whole premise is that `iov_lumped` lets the *ordinary* `mantra fit` machinery cover IOV
+instead of needing a separate fitter the way the occasion-level path does; `rtr` is that ordinary,
+standard, default path, so its failure to reach `iov_lumped` models is a gap against the feature's
+actual point, not something excused by the occasion path also being unable to use it — the
+occasion path's separation from `rtr` is a deliberate architectural choice (its own fitter, its own
+metric, its own diagnostics), while this gap is simply unfinished work. `OptimizerKind::JointSimultaneous`
+(opt-in; issue #21) has no such dependency and **does** reach an `iov_lumped` model successfully —
+RQ-a's lumped arm uses it (`mantra fit --optimizer joint-simultaneous`) as the only currently-working
+option, not as the intended long-term answer. Extending `assemble_metric` with a masked-eta
+first-order primitive so `rtr` itself reaches `iov_lumped` models is the highest-priority concrete
+round-3 item — until it lands, this feature does not yet deliver its own core "ordinary fit covers
+IOV" premise for the optimizer users actually get by default.
 
 **Results** (`validation/iov_lumped_eta/reports/fit_occasion.json`,
 `fit_iov_lumped.json`, `uncertainty_iov_lumped.json`; truth in parens):
@@ -306,26 +311,29 @@ cargo run -q --release -p mantra-cli -- uncertainty validation/iov_lumped_eta/fi
 - **RQ-b** (fixed-max-K design against a heterogeneous-occasion-count population, and a direct
   test that `iov_lumped` and `occasion_block` are mutually exclusive on a compiled plan) remains
   unattempted, unchanged from round 1.
-- **`rtr`/first-order parity gap** (new this round): `mantra fit`'s default optimizer and the
+- **`rtr` gap** (new this round, highest priority): `mantra fit`'s default optimizer and the
   `expected_block_product_information` uncertainty metric don't reach `iov_lumped` models, both for
-  the same `expected_fim_eta_zero`/`simulate_subject_with_sensitivities` reason. Concrete, scoped,
-  and small in principle (one more masked-seeding sibling, mirroring this round's own pattern) —
-  a strong round-3 candidate if the production decision favors it.
+  the same `expected_fim_eta_zero`/`simulate_subject_with_sensitivities` reason. This is not an
+  incidental limit to accept — reaching the ordinary `mantra fit` path, not just an opt-in
+  optimizer, is this feature's own reason for existing. Concrete and small in principle (one more
+  masked-seeding sibling, mirroring this round's own pattern); should lead round 3.
 - **RQ-d** (diagnostics kappa-shaped reroute) remains explicitly deferred. `reject_iov_lumped`
   stays at `compute_population_diagnostics` until it lands.
 
 ## Recommendation
 
-Round 2 closed RQ-c's live correctness gap and delivered full sensitivity-order parity with the
-kappa/Pi occasion path (matching its limits exactly, not falling short — first-order-only entry
-points included), and RQ-a's population-level evidence: `mantra fit --optimizer joint-simultaneous`
-and `mantra fit-occasion` recover statistically consistent population structure from one shared
-simulated truth, and `mantra uncertainty`'s joint-higher-order-based metric correctly reports the
-`iov_lumped` representation's tied-variance parameter with the same `tied_to(...)` derivation
-`covariance_replication` established for "same" generally. The one open capability gap discovered
-this round — `mantra fit`'s *default* `rtr` optimizer specifically not reaching `iov_lumped` models
-— is small, named, and scoped, not a fundamental blocker. Before a CLI/schema-surfaced production
-toggle, a round 3 should prioritize: closing the `rtr`/first-order gap (small, concrete engine
-work); RQ-b's heterogeneous-occasion-count exercise; and only then RQ-d's diagnostics reroute,
+Round 2 closed RQ-c's live correctness gap and delivered masked-eta sensitivities through every
+order the kappa/Pi occasion path itself supports, and RQ-a's population-level evidence: `mantra
+fit --optimizer joint-simultaneous` and `mantra fit-occasion` recover statistically consistent
+population structure from one shared simulated truth, and `mantra uncertainty`'s joint-higher-
+order-based metric correctly reports the `iov_lumped` representation's tied-variance parameter
+with the same `tied_to(...)` derivation `covariance_replication` established for "same" generally.
+But the round also surfaced a real, unresolved shortfall against this feature's own reason for
+existing: `mantra fit`'s *default* `rtr` optimizer still doesn't reach `iov_lumped` models, so the
+"ordinary `mantra fit` covers IOV" premise isn't actually delivered yet for the optimizer users get
+by default — only for an opt-in one. Before a CLI/schema-surfaced production toggle, a round 3
+should prioritize: closing the `rtr` gap first (small, concrete engine work, and the one item that
+determines whether this feature delivers on its own premise); RQ-b's heterogeneous-occasion-count
+exercise; and only then RQ-d's diagnostics reroute,
 which needs real per-subject fitted eta estimates from a masked-eta model — now available, unlike
 at round 1's own writing.
