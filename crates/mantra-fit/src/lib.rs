@@ -52,7 +52,8 @@ use mantra_engine::{
     PopulationDiagnostics, PopulationEvaluation, SubjectModeCache,
 };
 use mantra_information::{
-    expected_fim_eta_zero, expected_information_omega_log_cholesky_cached,
+    conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
+    expected_information_omega_log_cholesky_cached,
     expected_information_residual_log_positive_cached, fixed_log_coordinates,
     population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
@@ -83,6 +84,12 @@ pub struct FitConfig {
     /// step can trip the plateau branch with a genuinely large gradient in a poorly
     /// preconditioned direction.
     pub plateau_gradient_multiplier: f64,
+    /// Which operator supplies the fixed-effect block of the Fisher-type metric
+    /// (`NaturalGradient`, `Fisher`, `Rbfgs`, `Rtr` only; issue #190). Opt-in research knob:
+    /// the default `EtaZeroExpected` is every prior release's behavior, bit for bit. Rejected
+    /// (not silently ignored) for any optimizer without that metric block.
+    #[serde(default, skip_serializing_if = "FixedEffectMetric::is_default")]
+    pub fixed_effect_metric: FixedEffectMetric,
 }
 
 impl Default for FitConfig {
@@ -95,7 +102,149 @@ impl Default for FitConfig {
             metric_ridge: 1e-6,
             finite_difference_step: 1e-4,
             plateau_gradient_multiplier: 100.0,
+            fixed_effect_metric: FixedEffectMetric::default(),
         }
+    }
+}
+
+/// The fixed-effect block of the block-diagonal Fisher-type metric (issue #190).
+///
+/// `EtaZeroExpected` (`individual_expected_fim_at_eta_zero`) linearizes every subject at eta=0.
+/// That point is structurally blind to any fixed parameter that acts only through the
+/// random-effect distribution: a declared `random_effect_transforms` shape parameter has an
+/// exactly-zero row there (`box_cox`, `heavy_tail`, `heavy_tail_t_dist`, `tukey_gh` are all the
+/// identity-at-zero map `T(0) = 0` for every shape value) or one exactly collinear with the
+/// typical value (`shash`, whose shape parameters only shift `T(0)`). The ridge then turns that
+/// null direction into a ~`1/metric_ridge` inverse-metric blow-up. See
+/// `validation/random_effect_transforms/metric_degeneracy/README.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FixedEffectMetric {
+    /// `individual_expected_fim_at_eta_zero` — the historical default.
+    #[default]
+    EtaZeroExpected,
+    /// Conditional (FOCE-style) Gauss–Newton `Jᵀ W J` at each subject's conditional mode at the
+    /// accepted iterate (`conditional_gauss_newton_at_modes_decomposition`), for every iteration.
+    ConditionalGaussNewton,
+    /// `EtaZeroExpected`, except at an iterate where that block is numerically rank-deficient
+    /// ([`fixed_effect_metric_is_degenerate`]), where the whole block is replaced by
+    /// `ConditionalGaussNewton` — never a per-coordinate mix of the two sources. Identical to the
+    /// default bit for bit wherever the eta=0 block has full numerical rank; every switch is
+    /// counted and reported in `FitResult::boundary_diagnostics`.
+    Auto,
+}
+
+impl FixedEffectMetric {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    fn description(&self) -> &'static str {
+        match self {
+            Self::EtaZeroExpected => "individual_expected_fim_at_eta_zero",
+            Self::ConditionalGaussNewton => {
+                "conditional_gauss_newton at each subject's accepted-iterate conditional mode"
+            }
+            Self::Auto => {
+                "auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient \
+                 (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), \
+                 then conditional_gauss_newton at each subject's accepted-iterate conditional mode \
+                 for the whole block"
+            }
+        }
+    }
+}
+
+impl std::str::FromStr for FixedEffectMetric {
+    type Err = MantraError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "eta-zero" | "eta-zero-expected" | "eta_zero_expected" => Ok(Self::EtaZeroExpected),
+            "conditional-gauss-newton" | "conditional_gauss_newton" => {
+                Ok(Self::ConditionalGaussNewton)
+            }
+            "auto" => Ok(Self::Auto),
+            _ => Err(MantraError::Validation(format!(
+                "unknown fixed-effect metric '{s}'; expected one of 'eta-zero', \
+                 'conditional-gauss-newton', 'auto'"
+            ))),
+        }
+    }
+}
+
+/// `FixedEffectMetric::Auto`'s rank-deficiency threshold on the eta=0 block's correlation-matrix
+/// Cholesky pivots. Each pivot is `1 - R²` of that coordinate regressed on the preceding ones, and
+/// their product is the correlation matrix's determinant, so an exactly rank-deficient block has a
+/// pivot at rounding-error level (`shash`'s `CL`/`epsilon`/`delta` collinearity measures ~`1e-16`)
+/// while a full-rank but ill-conditioned block stays far above it. `1e-10` flags only numerical
+/// rank deficiency — a direction the eta=0 metric carries essentially no information on — not
+/// ordinary ill-conditioning, so `Auto` leaves every ordinary model on the default metric.
+pub const AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR: f64 = 1e-10;
+
+/// Whether a fixed-effect metric block is numerically rank-deficient in the sense
+/// `FixedEffectMetric::Auto` switches on: a non-finite or non-positive diagonal, a diagonal
+/// entry below `AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR` relative to the largest (a coordinate the
+/// block carries no information on), or a correlation-matrix Cholesky pivot below that floor (a
+/// coordinate the block cannot distinguish from a combination of the others). Scale-invariant:
+/// it looks at correlations, not raw magnitudes.
+pub fn fixed_effect_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
+    let rank = fixed_effect_metric_rank_diagnostic(values);
+    rank.min_relative_diagonal <= AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
+        || rank.min_correlation_pivot < AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
+}
+
+/// The two scale-invariant quantities [`fixed_effect_metric_is_degenerate`] thresholds, exposed
+/// so evidence harnesses report exactly what `FixedEffectMetric::Auto` decides on.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct FixedEffectMetricRankDiagnostic {
+    /// Smallest diagonal entry relative to the largest (`0` for an exactly uninformed
+    /// coordinate; `0` also when no diagonal entry is finite and positive).
+    pub min_relative_diagonal: f64,
+    /// Smallest Cholesky pivot of the correlation matrix — `1 - R²` of a coordinate regressed on
+    /// the preceding ones. `0` when the correlation matrix cannot be formed or factored.
+    pub min_correlation_pivot: f64,
+}
+
+pub fn fixed_effect_metric_rank_diagnostic(values: &[Vec<f64>]) -> FixedEffectMetricRankDiagnostic {
+    let n = values.len();
+    let degenerate = FixedEffectMetricRankDiagnostic {
+        min_relative_diagonal: 0.0,
+        min_correlation_pivot: 0.0,
+    };
+    if n == 0 {
+        return FixedEffectMetricRankDiagnostic {
+            min_relative_diagonal: 1.0,
+            min_correlation_pivot: 1.0,
+        };
+    }
+    let max_diagonal = (0..n).map(|i| values[i][i]).fold(0.0_f64, f64::max);
+    if !max_diagonal.is_finite() || max_diagonal <= 0.0 {
+        return degenerate;
+    }
+    if (0..n).any(|i| !values[i][i].is_finite() || values[i][i] <= 0.0) {
+        return degenerate;
+    }
+    let min_relative_diagonal = (0..n)
+        .map(|i| values[i][i] / max_diagonal)
+        .fold(f64::INFINITY, f64::min);
+    let scale: Vec<f64> = (0..n).map(|i| values[i][i].sqrt()).collect();
+    let correlation: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| values[i][j] / (scale[i] * scale[j]))
+                .collect()
+        })
+        .collect();
+    let min_correlation_pivot = match cholesky(&correlation) {
+        Ok(lower) => (0..n)
+            .map(|i| lower[i][i] * lower[i][i])
+            .fold(f64::INFINITY, f64::min),
+        Err(_) => 0.0,
+    };
+    FixedEffectMetricRankDiagnostic {
+        min_relative_diagonal,
+        min_correlation_pivot,
     }
 }
 
@@ -595,6 +744,12 @@ thread_local! {
     /// Records `(block name, regularization magnitude)` pairs; cleared alongside the others at
     /// the start of every `fit_*` entry point.
     static DAMPED_METRIC_BLOCKS: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
+
+    /// `(eta-zero assemblies, conditional-Gauss-Newton assemblies)` of the fixed-effect metric
+    /// block under `FixedEffectMetric::Auto` during the current `fit_*` call (issue #190), so a
+    /// switch away from the default block is reported in `finalize_result` rather than silent.
+    /// Cleared alongside the others at the start of every `fit_*` entry point.
+    static AUTO_FIXED_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
 }
 
 pub(crate) fn clear_closure_cache() {
@@ -603,6 +758,108 @@ pub(crate) fn clear_closure_cache() {
     DAMPED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
     FAILED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
     DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().clear());
+    AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
+}
+
+fn record_auto_fixed_metric_assembly(switched: bool) {
+    AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| {
+        let mut counts = c.borrow_mut();
+        if switched {
+            counts.1 += 1;
+        } else {
+            counts.0 += 1;
+        }
+    });
+}
+
+fn auto_fixed_metric_assemblies() -> (usize, usize) {
+    AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow())
+}
+
+/// The fixed-effect block of the Fisher-type metric, per `config.fixed_effect_metric` (issue
+/// #190) — shared by `assemble_metric` (R-BFGS/RTR) and `fit_natural_gradient`/`fit_fisher`.
+/// `evaluation` is the population evaluation at `model` itself (the accepted iterate) and
+/// supplies the conditional modes the Gauss-Newton block linearizes at; entry points that
+/// cannot supply one pass `None` and must reject a non-default `fixed_effect_metric` up front.
+pub(crate) fn fixed_effect_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    evaluation: Option<&PopulationEvaluation>,
+) -> Result<Vec<Vec<f64>>> {
+    let eta_zero = || {
+        Ok(expected_fim_eta_zero(
+            model,
+            population,
+            config.finite_difference_step,
+            policy.generic_ode_solver,
+        )?
+        .values)
+    };
+    match config.fixed_effect_metric {
+        FixedEffectMetric::EtaZeroExpected => eta_zero(),
+        FixedEffectMetric::ConditionalGaussNewton => {
+            conditional_gauss_newton_fixed_metric(model, population, policy, config, evaluation)
+        }
+        FixedEffectMetric::Auto => {
+            let values = eta_zero()?;
+            let switched = fixed_effect_metric_is_degenerate(&values);
+            record_auto_fixed_metric_assembly(switched);
+            if switched {
+                conditional_gauss_newton_fixed_metric(model, population, policy, config, evaluation)
+            } else {
+                Ok(values)
+            }
+        }
+    }
+}
+
+fn conditional_gauss_newton_fixed_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    config: &FitConfig,
+    evaluation: Option<&PopulationEvaluation>,
+) -> Result<Vec<Vec<f64>>> {
+    let evaluation = evaluation.ok_or_else(|| {
+        MantraError::Unsupported(
+            "the conditional Gauss-Newton fixed-effect metric needs the accepted iterate's \
+             conditional modes, which this entry point does not supply"
+                .into(),
+        )
+    })?;
+    let modes: std::collections::BTreeMap<SubjectId, Vec<f64>> = evaluation
+        .subjects
+        .iter()
+        .map(|subject| (subject.subject.clone(), subject.eta.clone()))
+        .collect();
+    // A subject with no mode at this iterate failed evaluation here; it is already carried by
+    // the fit's own failure accounting (`evaluation.failures`, `permanently_excluded`) and has no
+    // conditional mode to linearize at, so it contributes nothing to this preconditioner.
+    let with_modes = population.filter_subjects(|subject| modes.contains_key(&subject.subject));
+    Ok(conditional_gauss_newton_at_modes_decomposition(
+        model,
+        &with_modes,
+        &modes,
+        config.finite_difference_step,
+        policy.generic_ode_solver,
+    )?
+    .information
+    .values)
+}
+
+/// Rejects a non-default `FitConfig::fixed_effect_metric` for an optimizer that has no
+/// Fisher-type fixed-effect metric block for it to select (issue #190) — never silently ignored.
+pub(crate) fn validate_fixed_effect_metric(optimizer: &str, config: &FitConfig) -> Result<()> {
+    if config.fixed_effect_metric.is_default() {
+        return Ok(());
+    }
+    Err(MantraError::Validation(format!(
+        "fixed_effect_metric = {:?} has no effect under {optimizer}: only natural-gradient, \
+         fisher, rbfgs, and rtr use a Fisher-type fixed-effect metric block (issue #190)",
+        config.fixed_effect_metric
+    )))
 }
 
 pub(crate) fn record_unconverged_closure_subjects(subjects: &[SubjectId]) {
@@ -1251,7 +1508,7 @@ pub(crate) fn finalize_result(
     model: ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-    _config: &FitConfig,
+    config: &FitConfig,
     converged: bool,
     iterations: Vec<FitIteration>,
     permanently_excluded: &std::collections::BTreeMap<
@@ -1343,6 +1600,29 @@ pub(crate) fn finalize_result(
             max_regularization
         ));
     }
+    if config.fixed_effect_metric == FixedEffectMetric::Auto {
+        let (eta_zero, switched) = auto_fixed_metric_assemblies();
+        if switched > 0 {
+            boundary_diagnostics.push(format!(
+                "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric \
+                 block with conditional Gauss-Newton at the accepted iterate's conditional modes \
+                 in {switched} of {} metric assemblies, because the eta=0 block was numerically \
+                 rank-deficient there (a fixed parameter the eta=0 linearization carries no \
+                 information on, e.g. a random_effect_transforms shape parameter; issue #190)",
+                eta_zero + switched
+            ));
+        }
+    }
+    // The historical metric description is kept byte-for-byte under the default fixed block.
+    let metric = if config.fixed_effect_metric.is_default() {
+        method.1.to_string()
+    } else {
+        format!(
+            "{}; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: {}",
+            method.1,
+            config.fixed_effect_metric.description()
+        )
+    };
     let diag_config = DiagnosticsConfig::default();
     let model_id = model.model.id.0.clone();
     let diagnostics = compute_population_diagnostics(
@@ -1356,7 +1636,7 @@ pub(crate) fn finalize_result(
     .ok();
     Ok(FitResult {
         optimizer: method.0.into(),
-        metric: method.1.into(),
+        metric,
         objective: population_evaluation.objective_value()?,
         model: model.model,
         converged,
@@ -1418,6 +1698,7 @@ fn run_descent(
         &JointCoordinates,
         &SegmentedPopulation,
         &SubjectModeCache,
+        &PopulationEvaluation,
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
@@ -1511,7 +1792,14 @@ fn run_descent(
             break;
         }
 
-        let direction = direction_of(&model, &coordinates, &gradient, &active_population, &cache)?;
+        let direction = direction_of(
+            &model,
+            &coordinates,
+            &gradient,
+            &active_population,
+            &cache,
+            &current_eval,
+        )?;
         // Found while investigating issue #133: `run_descent` was the one production line search
         // still accepting any decrease at all, unlike `bfgs.rs`/`rbfgs.rs`'s Armijo-gated search.
         // Bringing it in line is a correct, theoretically-motivated hardening on its own (a large,
@@ -1688,11 +1976,9 @@ pub fn fit_natural_gradient(
              diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature \
              (residual, log-positive); cross-block curvature approximated as zero",
         ),
-        |model, coordinates, gradient, active_population, cache| {
-            let step = config.finite_difference_step;
+        |model, coordinates, gradient, active_population, cache, evaluation| {
             let fixed_metric =
-                expected_fim_eta_zero(model, active_population, step, policy.generic_ode_solver)?
-                    .values;
+                fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
             let fixed_direction = dense_natural_gradient_direction(
                 fixed_metric,
                 &gradient.fixed,
@@ -1732,6 +2018,7 @@ pub fn fit_euclidean(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_euclidean")?;
+    validate_fixed_effect_metric("fit_euclidean", config)?;
     run_descent(
         initial,
         population,
@@ -1741,7 +2028,7 @@ pub fn fit_euclidean(
             "euclidean_steepest_descent_product_manifold",
             "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
         ),
-        |_model, _coordinates, gradient, _active_population, _cache| {
+        |_model, _coordinates, gradient, _active_population, _cache, _evaluation| {
             let scale = joint_norm(gradient).max(1.0);
             Ok(JointCoordinates {
                 fixed: gradient.fixed.iter().map(|value| value / scale).collect(),
@@ -1788,15 +2075,10 @@ pub fn fit_fisher(
              linearized expected information (Omega, log-Cholesky, dense) + linearized expected \
              information (residual, log-positive, dense); cross-block curvature approximated as zero",
         ),
-        |model, _coordinates, gradient, active_population, cache| {
+        |model, _coordinates, gradient, active_population, cache, evaluation| {
             let step = config.finite_difference_step;
-            let fixed_metric = expected_fim_eta_zero(
-                model,
-                active_population,
-                step,
-                policy.generic_ode_solver,
-            )?
-            .values;
+            let fixed_metric =
+                fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
             let fixed_direction =
                 dense_natural_gradient_direction(fixed_metric, &gradient.fixed, config.metric_ridge)?;
             let omega_metric =
@@ -4226,5 +4508,249 @@ mod tests {
             "expected a failed-closure-subject diagnostic via the ImplicitAdjoint backend, got {:?}",
             result.boundary_diagnostics
         );
+    }
+
+    /// Issue #190: `Auto`'s rank test must flag an exactly uninformed coordinate and an exactly
+    /// collinear pair (the eta=0 block's two degeneracy shapes for transform shape parameters),
+    /// but not a full-rank block that is merely ill-conditioned — otherwise `Auto` would leave the
+    /// default metric on ordinary models.
+    #[test]
+    fn fixed_effect_metric_rank_test_flags_only_numerical_rank_deficiency() {
+        let zero_row = vec![
+            vec![4.0e5, 1.0e4, 0.0],
+            vec![1.0e4, 2.0e5, 0.0],
+            vec![0.0, 0.0, 0.0],
+        ];
+        assert!(fixed_effect_metric_is_degenerate(&zero_row));
+
+        // Third coordinate exactly -2x the first: shash's eta=0 epsilon/log_CL collinearity shape.
+        let a = [1.0, 0.3, -2.0];
+        let b = [0.2, 1.0, -0.4];
+        let collinear: Vec<Vec<f64>> = (0..3)
+            .map(|i| {
+                (0..3)
+                    .map(|j| 3.0e5 * a[i] * a[j] + 1.0e5 * b[i] * b[j])
+                    .collect()
+            })
+            .collect();
+        assert!(fixed_effect_metric_is_degenerate(&collinear));
+
+        // Correlation 0.999999 between two coordinates on wildly different scales: condition
+        // number ~1e13 in raw units, but full numerical rank (correlation pivot ~2e-6).
+        let rho = 0.999_999;
+        let (s1, s2) = (1.0e6_f64.sqrt(), 1.0e-3_f64.sqrt());
+        let ill_conditioned = vec![vec![s1 * s1, rho * s1 * s2], vec![rho * s1 * s2, s2 * s2]];
+        assert!(!fixed_effect_metric_is_degenerate(&ill_conditioned));
+        let rank = fixed_effect_metric_rank_diagnostic(&ill_conditioned);
+        assert!(rank.min_correlation_pivot > 1e-6 && rank.min_correlation_pivot < 1e-5);
+
+        assert!(!fixed_effect_metric_is_degenerate(&[
+            vec![2.0, 0.5],
+            vec![0.5, 1.0]
+        ]));
+    }
+
+    /// `Auto` must reproduce the default fit bit for bit on a model whose eta=0 fixed block has
+    /// full rank (no switch, no extra diagnostic); only the declared metric string differs.
+    #[test]
+    fn auto_fixed_effect_metric_is_bitwise_identical_to_default_on_a_full_rank_model() {
+        let etas = [
+            (0.1, -0.05),
+            (-0.08, 0.12),
+            (0.05, 0.03),
+            (-0.15, -0.02),
+            (0.02, 0.09),
+        ];
+        let noise = [0.1, -0.2, 0.3, -0.1, 0.2];
+        let population = synthetic_population(4.0, 20.0, &etas, 0.5, &noise);
+        let initial = iv_model(3.5, 22.0, [[0.05, 0.0], [0.0, 0.05]], 0.6);
+        let policy = RuntimePolicy::default();
+        for optimizer in [OptimizerKind::Rtr, OptimizerKind::NaturalGradient] {
+            let run = |metric| {
+                let config = FitConfig {
+                    max_iterations: 3,
+                    fixed_effect_metric: metric,
+                    ..FitConfig::default()
+                };
+                fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap()
+            };
+            let default = run(FixedEffectMetric::EtaZeroExpected);
+            let auto = run(FixedEffectMetric::Auto);
+            assert_eq!(default.objective.to_bits(), auto.objective.to_bits());
+            assert_eq!(default.model, auto.model);
+            assert_eq!(default.iterations, auto.iterations);
+            assert_eq!(default.boundary_diagnostics, auto.boundary_diagnostics);
+            assert!(auto.metric.contains("fixed-effect metric block overridden"));
+            assert!(!default.metric.contains("overridden"));
+        }
+    }
+
+    /// The first `n` subjects of issue #110's `box_cox`-declared truth-recovery fixture, started
+    /// from that study's perturbed start (`lambda = 0.2`).
+    fn box_cox_declared_fixture(
+        n: usize,
+    ) -> (ExecutableModelPlan, mantra_data::SegmentedPopulation) {
+        let plan = load_model_package(include_bytes!(
+            "../../../validation/random_effect_transforms/reports/shash_skew_only.declared_box_cox.perturbed_start.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/random_effect_transforms/fixtures/shash_skew_only.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let keep: BTreeSet<SubjectId> = population
+            .subjects
+            .iter()
+            .take(n)
+            .map(|subject| subject.subject.clone())
+            .collect();
+        let population = population.filter_subjects(|subject| keep.contains(&subject.subject));
+        (plan, population)
+    }
+
+    /// Issue #190: on a declared-transform model the eta=0 fixed block is rank-deficient, so
+    /// `Auto` must switch to conditional Gauss-Newton and say so in the fit's diagnostics and
+    /// metric description — never silently.
+    #[test]
+    fn auto_fixed_effect_metric_switches_on_a_transform_model_and_reports_it() {
+        let (plan, population) = box_cox_declared_fixture(24);
+        let config = FitConfig {
+            max_iterations: 2,
+            fixed_effect_metric: FixedEffectMetric::Auto,
+            ..FitConfig::default()
+        };
+        let fit = fit_with_optimizer(
+            OptimizerKind::Rtr,
+            &plan,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap();
+        assert!(
+            fit.boundary_diagnostics
+                .iter()
+                .any(|d| d.contains("fixed_effect_metric = Auto replaced")),
+            "{:?}",
+            fit.boundary_diagnostics
+        );
+        assert!(fit
+            .metric
+            .contains("auto: individual_expected_fim_at_eta_zero"));
+    }
+
+    /// Issue #190's failure mode, in miniature: under the default eta=0 fixed block RTR's
+    /// curvature-disagreement fallback fires on every attempted iteration of a `box_cox` model
+    /// (the Riemannian gradient is almost entirely along the uninformed shape coordinate), while
+    /// the conditional Gauss-Newton block lets tCG run and reaches a lower objective from the
+    /// same start in the same budget.
+    #[test]
+    fn conditional_gauss_newton_fixed_metric_unblocks_rtr_on_a_transform_model() {
+        let (plan, population) = box_cox_declared_fixture(24);
+        let run = |metric| {
+            let config = FitConfig {
+                max_iterations: 4,
+                fixed_effect_metric: metric,
+                ..FitConfig::default()
+            };
+            fit_with_optimizer(
+                OptimizerKind::Rtr,
+                &plan,
+                &population,
+                &RuntimePolicy::default(),
+                &config,
+            )
+            .unwrap()
+        };
+        let fallback_flags = |fit: &FitResult| -> Vec<bool> {
+            fit.iterations
+                .iter()
+                .filter_map(|iteration| iteration.used_curvature_fallback)
+                .collect()
+        };
+        let default = run(FixedEffectMetric::EtaZeroExpected);
+        let gauss_newton = run(FixedEffectMetric::ConditionalGaussNewton);
+        let default_flags = fallback_flags(&default);
+        assert!(!default_flags.is_empty() && default_flags.iter().all(|used| *used));
+        assert!(fallback_flags(&gauss_newton).iter().all(|used| !*used));
+        assert!(
+            gauss_newton.objective < default.objective,
+            "conditional Gauss-Newton {} vs eta=0 {}",
+            gauss_newton.objective,
+            default.objective
+        );
+    }
+
+    /// A non-default fixed-effect metric is rejected, not silently ignored, by every optimizer
+    /// without a Fisher-type fixed-effect metric block.
+    #[test]
+    fn fixed_effect_metric_is_rejected_for_optimizers_without_a_fisher_block() {
+        let etas = [(0.1, -0.05), (-0.08, 0.12), (0.05, 0.03)];
+        let noise = [0.1, -0.2, 0.3];
+        let population = synthetic_population(4.0, 20.0, &etas, 0.5, &noise);
+        let initial = iv_model(3.5, 22.0, [[0.05, 0.0], [0.0, 0.05]], 0.6);
+        let config = FitConfig {
+            max_iterations: 1,
+            fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
+            ..FitConfig::default()
+        };
+        for optimizer in [
+            OptimizerKind::Euclidean,
+            OptimizerKind::Bfgs,
+            OptimizerKind::Lbfgs,
+            OptimizerKind::JointSimultaneous,
+        ] {
+            match fit_with_optimizer(
+                optimizer,
+                &initial,
+                &population,
+                &RuntimePolicy::default(),
+                &config,
+            ) {
+                Err(MantraError::Validation(message)) => {
+                    assert!(message.contains("issue #190"), "{optimizer:?}: {message}")
+                }
+                other => panic!("{optimizer:?}: expected a rejection, got {other:?}"),
+            }
+        }
+    }
+
+    /// The conditional Gauss-Newton block is assembled with the same deterministic per-subject
+    /// reduction as every other operator, so a fit using it stays bitwise identical across
+    /// thread counts.
+    #[test]
+    fn conditional_gauss_newton_fixed_metric_is_bitwise_identical_across_thread_counts() {
+        let etas = [
+            (0.1, -0.05),
+            (-0.08, 0.12),
+            (0.05, 0.03),
+            (-0.15, -0.02),
+            (0.02, 0.09),
+        ];
+        let noise = [0.1, -0.2, 0.3, -0.1, 0.2];
+        let population = synthetic_population(4.0, 20.0, &etas, 0.5, &noise);
+        let initial = iv_model(3.5, 22.0, [[0.05, 0.0], [0.0, 0.05]], 0.6);
+        let config = FitConfig {
+            max_iterations: 2,
+            fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
+            ..FitConfig::default()
+        };
+        let run = |threads| {
+            let policy = RuntimePolicy {
+                num_threads: Some(threads),
+                ..RuntimePolicy::default()
+            };
+            fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config).unwrap()
+        };
+        let one = run(1);
+        let four = run(4);
+        assert_eq!(one.objective.to_bits(), four.objective.to_bits());
+        assert_eq!(one.model, four.model);
+        assert_eq!(one.iterations, four.iterations);
     }
 }

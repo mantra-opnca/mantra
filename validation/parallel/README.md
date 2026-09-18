@@ -5,7 +5,7 @@ This layer provides theoretical analysis, rigorous numerical proof, and empirica
 It validates that:
 1. **Perfect Numerical Invariance**: Multi-threaded execution across any number of CPU cores produces identical results to single-core execution within floating-point machine precision ($\Delta \mathcal{L} \equiv 0.0$).
 2. **Consistent Strong Scaling**: A least-squares fit of the measured median wall times to Amdahl's model gives parallel fraction $p = 0.9621$, above the repository's $p \ge 0.95$ target, with a $9.92\times$ exact-closure speedup on 14 threads.
-3. **Universal Optimizer Parallelization**: All 9 population optimizer configurations in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `rtr-matrix-free`, `euclidean`, `joint-simultaneous`) parallelize across CPU cores, controlled deterministically by `RuntimePolicy.num_threads`, each achieving 8.93x-10.05x speedup at 14 threads with exact bitwise agreement. `rtr-matrix-free` (`rtr` with issue #152's matrix-free `RtrHessianAction`) was a disclosed parallel-efficiency outlier (~2.2-2.5x end-to-end) until issues [#159](https://github.com/jprybylski/mantra/issues/159) and [#160](https://github.com/jprybylski/mantra/issues/160) fixed its construction- and apply()-time serial bottlenecks respectively — see §4. `joint-simultaneous` (issue #21, opt-in only — `rtr` remains `OptimizerKind`'s default) is the fastest row in wall-clock terms at both thread counts, consistent with its own dedicated validation layer's findings; see `validation/joint_simultaneous_step/README.md`.
+3. **Universal Optimizer Parallelization**: All 10 population optimizer configurations in `mantra-fit` (`natural-gradient`, `fisher`, `bfgs`, `lbfgs`, `rbfgs`, `rtr`, `rtr-matrix-free`, `rtr-conditional-gauss-newton`, `euclidean`, `joint-simultaneous`) parallelize across CPU cores, controlled deterministically by `RuntimePolicy.num_threads`, each achieving 9.17x-9.62x speedup at 14 threads with exact bitwise agreement. `rtr-matrix-free` (`rtr` with issue #152's matrix-free `RtrHessianAction`) was a disclosed parallel-efficiency outlier (~2.2-2.5x end-to-end) until issues [#159](https://github.com/jprybylski/mantra/issues/159) and [#160](https://github.com/jprybylski/mantra/issues/160) fixed its construction- and apply()-time serial bottlenecks respectively — see §4. `joint-simultaneous` (issue #21, opt-in only — `rtr` remains `OptimizerKind`'s default) is the fastest row in wall-clock terms at both thread counts, consistent with its own dedicated validation layer's findings; see `validation/joint_simultaneous_step/README.md`.
 
 ---
 
@@ -82,26 +82,27 @@ The scaling metrics are visualized below using vector diagrams generated directl
 ### B. Parallel Efficiency vs. Thread Count
 ![Parallel Efficiency](assets/parallel_efficiency.svg)
 
-### C. Optimizer Execution Speedup Across All 9 Configurations
+### C. Optimizer Execution Speedup Across All 10 Configurations
 ![Optimizer Parallel Speedup](assets/optimizer_parallel_speedup.svg)
 
 ---
 
-## 4. All 9 Optimizer Configurations: Multi-Core vs. Single-Core Step Scaling
+## 4. All 10 Optimizer Configurations: Multi-Core vs. Single-Core Step Scaling
 
 Every population optimizer in `mantra-fit` consumes parallelized gradient and Hessian operators. A 1-step iteration benchmark on the 300-subject cohort confirms that all optimizers achieve equivalent parallel acceleration:
 
 | Optimizer | Metric / Preconditioner | Multi-Core Time ($s$) | Single-Core Time ($s$) | Speedup Factor | Numerical Agreement |
 |:---|:---|:---:|:---:|:---:|:---:|
-| **`natural-gradient`** | Block-Diagonal Fisher FIM + Observed Curvature | 5.55 s | 52.52 s | **9.46x** | Bitwise Identical |
-| **`fisher`** | Dense REML Expected FIM across all blocks | 7.97 s | 77.35 s | **9.71x** | Bitwise Identical |
-| **`bfgs`** | Dense Quasi-Newton (Powell Damped) | 15.21 s | 152.84 s | **10.05x** | Bitwise Identical |
-| **`lbfgs`** | Limited-Memory BFGS ($m=10$, Powell Damped) | 15.47 s | 153.25 s | **9.91x** | Bitwise Identical |
-| **`rbfgs`** | Riemannian BFGS (Isometric Vector Transport) | 9.33 s | 92.82 s | **9.95x** | Bitwise Identical |
-| **`rtr`** | Riemannian Trust-Region (Steihaug-Toint tCG), dense `HessianAction` | 9.66 s | 89.82 s | **9.30x** | Bitwise Identical |
-| **`rtr-matrix-free`** | Riemannian Trust-Region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 13.26 s | 124.48 s | **9.39x** | Bitwise Identical |
-| **`euclidean`** | Unconditioned Steepest Descent | 5.18 s | 51.96 s | **10.04x** | Bitwise Identical |
-| **`joint-simultaneous`** | Simultaneous joint `(theta, eta_1..N)` Newton step, Steihaug-Toint tCG in block-Jacobi metric (issue #21, opt-in only) | 3.18 s | 28.42 s | **8.93x** | Bitwise Identical |
+| **`natural-gradient`** | Block-Diagonal Fisher FIM + Observed Curvature | 5.75 s | 55.13 s | **9.59x** | Bitwise Identical |
+| **`fisher`** | Dense REML Expected FIM across all blocks | 8.66 s | 79.84 s | **9.22x** | Bitwise Identical |
+| **`bfgs`** | Dense Quasi-Newton (Powell Damped) | 16.71 s | 158.36 s | **9.48x** | Bitwise Identical |
+| **`lbfgs`** | Limited-Memory BFGS ($m=10$, Powell Damped) | 16.56 s | 158.31 s | **9.56x** | Bitwise Identical |
+| **`rbfgs`** | Riemannian BFGS (Isometric Vector Transport) | 10.08 s | 95.62 s | **9.49x** | Bitwise Identical |
+| **`rtr`** | Riemannian Trust-Region (Steihaug-Toint tCG), dense `HessianAction` | 9.84 s | 93.78 s | **9.53x** | Bitwise Identical |
+| **`rtr-matrix-free`** | Riemannian Trust-Region, matrix-free `ImplicitAdjoint` `RtrHessianAction` (issue #152) | 13.40 s | 128.79 s | **9.61x** | Bitwise Identical |
+| **`rtr-conditional-gauss-newton`** | Riemannian Trust-Region with issue #190's opt-in conditional Gauss-Newton fixed-effect metric block (`FitConfig::fixed_effect_metric`) | 9.73 s | 93.67 s | **9.62x** | Bitwise Identical |
+| **`euclidean`** | Unconditioned Steepest Descent | 5.60 s | 53.21 s | **9.51x** | Bitwise Identical |
+| **`joint-simultaneous`** | Simultaneous joint `(theta, eta_1..N)` Newton step, Steihaug-Toint tCG in block-Jacobi metric (issue #21, opt-in only) | 3.14 s | 28.76 s | **9.17x** | Bitwise Identical |
 
 Both columns are separately measured one-iteration fits; no single-core time or optimizer speedup is extrapolated. `joint-simultaneous`'s one timed outer iteration is directly comparable to every other row despite its structurally different internal work: like `rtr`, whose own outer loop already bundles a full per-subject conditional-mode search inside each timed step, `joint-simultaneous`'s one step already bundles its one simultaneous arrow-sparse solve across all subjects — both timings mean "cost of one full outer step, inner work included," not a partial measurement of either method.
 

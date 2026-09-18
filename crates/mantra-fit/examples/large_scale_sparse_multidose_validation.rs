@@ -17,7 +17,7 @@ use std::time::Instant;
 
 use mantra_data::compile_events;
 use mantra_engine::evaluate_population;
-use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_fit::{fit_with_optimizer, FitConfig, FixedEffectMetric, OptimizerKind};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
 use mantra_model::{
     load_model_package, EtaOptimizerMode, ExecutableModelPlan, LaplaceGradientBackend,
@@ -310,11 +310,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         max_iterations: 1,
         ..FitConfig::default()
     };
+    // Issue #190's opt-in fixed-effect metric block (conditional Gauss-Newton at the accepted
+    // iterate's conditional modes): a new preconditioner, so it gets its own scaling/bitwise row.
+    let conditional_gauss_newton_config = FitConfig {
+        fixed_effect_metric: FixedEffectMetric::ConditionalGaussNewton,
+        ..optimizer_config.clone()
+    };
 
     #[derive(Clone, Copy)]
     enum PolicyVariant {
         Default,
         RtrMatrixFree,
+        ConditionalGaussNewtonMetric,
     }
 
     let optimizers = [
@@ -332,6 +339,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             OptimizerKind::Rtr,
             "rtr-matrix-free",
             PolicyVariant::RtrMatrixFree,
+        ),
+        (
+            OptimizerKind::Rtr,
+            "rtr-conditional-gauss-newton",
+            PolicyVariant::ConditionalGaussNewtonMetric,
         ),
         (
             OptimizerKind::Euclidean,
@@ -358,11 +370,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             })
     {
         let (row_single_policy, row_parallel_policy) = match policy_variant {
-            PolicyVariant::Default => (&single_policy, &parallel_policy),
+            PolicyVariant::Default | PolicyVariant::ConditionalGaussNewtonMetric => {
+                (&single_policy, &parallel_policy)
+            }
             PolicyVariant::RtrMatrixFree => (
                 &rtr_matrix_free_single_policy,
                 &rtr_matrix_free_parallel_policy,
             ),
+        };
+        let row_config = match policy_variant {
+            PolicyVariant::ConditionalGaussNewtonMetric => &conditional_gauss_newton_config,
+            _ => &optimizer_config,
         };
         let start = Instant::now();
         let (sequential, sequential_memory) = run_benchmark(|| {
@@ -371,7 +389,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &initial_plan,
                 &population,
                 row_single_policy,
-                &optimizer_config,
+                row_config,
             )
         });
         let sequential = sequential?;
@@ -383,7 +401,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &initial_plan,
                 &population,
                 row_parallel_policy,
-                &optimizer_config,
+                row_config,
             )
         });
         let parallel = parallel?;

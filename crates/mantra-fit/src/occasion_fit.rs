@@ -387,6 +387,9 @@ pub fn fit_trust_region_occasion_experimental(
         ));
     }
     let fit = &config.fit;
+    // The occasion-aware metric builds its own fixed block (`assemble_occasion_metric`); issue
+    // #190's fixed-effect metric selector is not wired there.
+    crate::validate_fixed_effect_metric("fit_trust_region_occasion_experimental", fit)?;
     let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);
     let closure_policy = match config.inner {
         OccasionInnerTreatment::InexactInner {

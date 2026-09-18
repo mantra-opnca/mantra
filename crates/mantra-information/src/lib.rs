@@ -496,6 +496,59 @@ pub fn conditional_gauss_newton(
     Ok(conditional_gauss_newton_decomposition(model, population, policy, step)?.information)
 }
 
+/// [`conditional_gauss_newton_decomposition`] linearized at caller-supplied conditional modes
+/// instead of re-solving each subject's mode (issue #190). An optimizer already holds every
+/// subject's mode at its accepted iterate; re-solving it cold is redundant work and can fail
+/// where the warm-started solve succeeded. Every subject in `population` must have an entry in
+/// `modes`, of length `model.eta_dimension()`: a missing mode is an explicit error, never a silent
+/// fallback to eta=0 (which is exactly the linearization point this operator exists to avoid —
+/// the eta=0 FIM is structurally blind to any fixed parameter acting only through the
+/// random-effect distribution, e.g. `random_effect_transforms` shape parameters).
+pub fn conditional_gauss_newton_at_modes_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    modes: &std::collections::BTreeMap<SubjectId, Vec<f64>>,
+    step: f64,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<InformationDecomposition> {
+    let labels = WeightedJacobianLabels {
+        kind: InformationKind::ConditionalGaussNewton,
+        expectation: "continuous observation model at each subject's supplied conditional mode",
+        random_effect_treatment:
+            "conditional point at caller-supplied subject MAP eta estimates (not re-solved; Gauss-Newton curvature; ignores the implicit theta-dependence of the mode and the Laplace log-determinant correction)",
+        included_observed_treatment: "continuous-outcome Gauss-Newton information contribution",
+        included_censored_treatment:
+            "uncensored continuous-outcome design approximation; LLOQ ignored",
+        missing_treatment: "excluded from Gauss-Newton information",
+    };
+    let eta_dimension = model.eta_dimension();
+    weighted_jacobian_decomposition(
+        model,
+        population,
+        step,
+        |subject: &SubjectEvents| {
+            let eta = modes.get(&subject.subject).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "no conditional mode supplied for subject {}; the conditional Gauss-Newton \
+                     operator never substitutes eta=0 for a missing mode",
+                    subject.subject.0
+                ))
+            })?;
+            if eta.len() != eta_dimension {
+                return Err(MantraError::Validation(format!(
+                    "conditional mode for subject {} has length {}, expected eta dimension {}",
+                    subject.subject.0,
+                    eta.len(),
+                    eta_dimension
+                )));
+            }
+            Ok(eta.clone())
+        },
+        labels,
+        generic_ode_solver,
+    )
+}
+
 /// Placeholder record contribution used by operators whose record-level attribution is not
 /// well-defined (a second derivative, or a gradient, of a per-subject conditional-mode-
 /// profiled objective is not separable into independent per-record terms in closed form).
@@ -1614,6 +1667,137 @@ mod tests {
                 "log_SIGMA_PROP"
             ]
         );
+    }
+
+    /// The first `n` subjects of issue #110's `box_cox`-declared truth-recovery fixture: one
+    /// structural component plus a declared transform whose shape parameter (`ETA_CL_LAMBDA`)
+    /// acts only through the random effect.
+    fn box_cox_declared_fixture(n: usize) -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model = load_model_package(include_bytes!(
+            "../../../validation/random_effect_transforms/fixtures/shash_skew_only.declared_box_cox.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/random_effect_transforms/fixtures/shash_skew_only.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        let keep: std::collections::BTreeSet<SubjectId> = population
+            .subjects
+            .iter()
+            .take(n)
+            .map(|subject| subject.subject.clone())
+            .collect();
+        let population = population.filter_subjects(|subject| keep.contains(&subject.subject));
+        (model, population)
+    }
+
+    fn modes_of(
+        model: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        policy: &RuntimePolicy,
+    ) -> std::collections::BTreeMap<SubjectId, Vec<f64>> {
+        population
+            .subjects
+            .iter()
+            .map(|subject| {
+                (
+                    subject.subject.clone(),
+                    evaluate_subject(model, subject, policy).unwrap().eta,
+                )
+            })
+            .collect()
+    }
+
+    /// Issue #190: fed the same modes `conditional_gauss_newton` solves for itself, the
+    /// supplied-modes operator must reproduce it exactly (same linearization point, same
+    /// weighted-Jacobian assembly) — it differs only in not re-solving the modes.
+    #[test]
+    fn conditional_gauss_newton_at_supplied_modes_matches_the_re_solving_operator() {
+        let (model, population) = box_cox_declared_fixture(12);
+        let policy = RuntimePolicy::default();
+        let modes = modes_of(&model, &population, &policy);
+        let re_solved = conditional_gauss_newton(&model, &population, &policy, 1e-4).unwrap();
+        let supplied = conditional_gauss_newton_at_modes_decomposition(
+            &model,
+            &population,
+            &modes,
+            1e-4,
+            policy.generic_ode_solver,
+        )
+        .unwrap()
+        .information;
+        assert_eq!(supplied.values, re_solved.values);
+        assert_eq!(supplied.parameters, re_solved.parameters);
+        assert!(supplied
+            .random_effect_treatment
+            .contains("caller-supplied subject MAP eta estimates"));
+    }
+
+    /// A subject with no supplied mode is an explicit error — never a silent eta=0 linearization,
+    /// which would reintroduce exactly the blind spot this operator exists to avoid.
+    #[test]
+    fn conditional_gauss_newton_at_supplied_modes_rejects_a_missing_mode() {
+        let (model, population) = box_cox_declared_fixture(4);
+        let policy = RuntimePolicy::default();
+        let mut modes = modes_of(&model, &population, &policy);
+        let dropped = population.subjects[2].subject.clone();
+        modes.remove(&dropped);
+        match conditional_gauss_newton_at_modes_decomposition(
+            &model,
+            &population,
+            &modes,
+            1e-4,
+            policy.generic_ode_solver,
+        ) {
+            Err(MantraError::Validation(message)) => {
+                assert!(message.contains(&dropped.0), "{message}")
+            }
+            other => panic!("expected an explicit missing-mode rejection, got {other:?}"),
+        }
+    }
+
+    /// Issue #190's root cause: a `box_cox` transform is the identity at `z = 0` for every
+    /// `lambda`, so the eta=0 FIM carries exactly zero information on `lambda`, while the
+    /// conditional-mode Gauss-Newton operator sees it through every subject's nonzero mode.
+    #[test]
+    fn eta_zero_fim_is_blind_to_a_transform_shape_parameter_that_conditional_gauss_newton_sees() {
+        let (model, population) = box_cox_declared_fixture(12);
+        let policy = RuntimePolicy::default();
+        let lambda = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "ETA_CL_LAMBDA")
+            .expect("box_cox shape parameter is a fixed effect");
+        let eta_zero =
+            expected_fim_eta_zero(&model, &population, 1e-4, policy.generic_ode_solver).unwrap();
+        assert_eq!(eta_zero.values[lambda][lambda], 0.0);
+        let modes = modes_of(&model, &population, &policy);
+        let gauss_newton = conditional_gauss_newton_at_modes_decomposition(
+            &model,
+            &population,
+            &modes,
+            1e-4,
+            policy.generic_ode_solver,
+        )
+        .unwrap()
+        .information;
+        let cl = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        assert!(
+            gauss_newton.values[lambda][lambda] > 1e-3 * gauss_newton.values[cl][cl],
+            "lambda information {} vs CL information {}",
+            gauss_newton.values[lambda][lambda],
+            gauss_newton.values[cl][cl]
+        );
+        assert_eq!(gauss_newton.factorization_status, "spd_cholesky");
     }
 
     /// The historical `"log-positive"` chart label stays exact (and unchanged) for an all-positive

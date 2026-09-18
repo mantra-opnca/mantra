@@ -231,6 +231,15 @@ enum Command {
         eta_optimizer: String,
         #[arg(long, default_value = "full-implicit-closure", value_parser = ["full-implicit-closure", "implicit-adjoint"])]
         laplace_gradient_backend: String,
+        /// Issue #190 research option (default `eta-zero`, every prior release's behavior): which
+        /// operator supplies the fixed-effect block of the Fisher-type metric. Only meaningful
+        /// for `optimizer` in {natural-gradient, fisher, rbfgs, rtr}; rejected, not silently
+        /// ignored, for the others. `auto` keeps `eta-zero` unless that block is numerically
+        /// rank-deficient (e.g. a `random_effect_transforms` shape parameter, which the eta=0
+        /// linearization carries no information on). See
+        /// `validation/random_effect_transforms/metric_degeneracy/README.md`.
+        #[arg(long, default_value = "eta-zero", value_parser = ["eta-zero", "conditional-gauss-newton", "auto"])]
+        fixed_effect_metric: String,
         /// Issue #138 IFT predictor-corrector eta warm start (research spike, default off).
         /// Requires `laplace_gradient_backend = full-implicit-closure`; only wired for
         /// `optimizer` in {natural-gradient, fisher, euclidean, bfgs, lbfgs}. Rejected outright
@@ -1317,6 +1326,7 @@ fn run(cli: Cli) -> Result<()> {
             optimizer,
             eta_optimizer,
             laplace_gradient_backend,
+            fixed_effect_metric,
             eta_predictor,
             unidentifiable_eta_policy,
             identifiability_threshold,
@@ -1336,6 +1346,7 @@ fn run(cli: Cli) -> Result<()> {
             let plan = package.compile().map_err(anyhow::Error::msg)?;
             let config = fit::FitConfig {
                 max_iterations,
+                fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
                 ..fit::FitConfig::default()
             };
             let opt_kind: fit::OptimizerKind = optimizer.parse().map_err(anyhow::Error::msg)?;

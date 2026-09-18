@@ -16,14 +16,13 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
     evaluate_population_with_cache, evaluate_population_with_predicted_seed, solve_cholesky,
-    solve_cholesky_transpose_back_substitution, SubjectModeCache,
+    solve_cholesky_transpose_back_substitution, PopulationEvaluation, SubjectModeCache,
 };
-use mantra_information::expected_fim_eta_zero;
 use mantra_model::{cholesky, EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 use crate::{
-    apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
+    apply_coordinates, clear_closure_cache, finalize_result, fixed_effect_metric, full_gradient,
     full_gradient_with_sensitivities, is_step_acceptable_armijo, omega_expected_information_metric,
     read_coordinates, residual_expected_information_metric, validate_eta_predictor_policy,
     FitConfig, FitIteration, FitResult, OptimizerKind,
@@ -111,8 +110,14 @@ pub fn fit_rbfgs(
     };
 
     // Assemble initial Riemannian metric tensor G(x_0) and Cholesky factor L_0
-    let (g_0, mut lower_k) =
-        assemble_metric(&model, &active_population, policy, config, Some(&cache))?;
+    let (g_0, mut lower_k) = assemble_metric(
+        &model,
+        &active_population,
+        policy,
+        config,
+        Some(&cache),
+        Some(&current_eval),
+    )?;
     let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_norm(&g_0, &grad_riemann);
 
@@ -277,6 +282,7 @@ pub fn fit_rbfgs(
             policy,
             config,
             Some(&cache),
+            Some(&next_eval),
         ) {
             Ok(pair) => pair,
             Err(_) => {
@@ -431,17 +437,19 @@ pub fn fit_rbfgs(
 ///
 /// `cache`, when present, warm-starts each subject's conditional-mode search for the
 /// Omega/residual expected-information blocks (issue #118); `expected_fim_eta_zero` is unaffected
-/// since it is evaluated at eta zero, not the conditional mode.
+/// since it is evaluated at eta zero, not the conditional mode. The fixed-effect block follows
+/// `config.fixed_effect_metric` (issue #190); `evaluation` is the population evaluation at
+/// `model` itself, supplying the conditional modes a Gauss-Newton fixed block linearizes at.
 pub(crate) fn assemble_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     config: &FitConfig,
     cache: Option<&SubjectModeCache>,
+    evaluation: Option<&PopulationEvaluation>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
     let step = config.finite_difference_step;
-    let fixed_metric =
-        expected_fim_eta_zero(model, population, step, policy.generic_ode_solver)?.values;
+    let fixed_metric = fixed_effect_metric(model, population, policy, config, evaluation)?;
     let omega_metric = omega_expected_information_metric(model, population, policy, step, cache)?;
     let residual_metric =
         residual_expected_information_metric(model, population, policy, step, cache)?;

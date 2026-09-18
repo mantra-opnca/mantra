@@ -763,8 +763,14 @@ fn fit_rtr_with_hessian_action(
         hessian_action = mask_cross_blocks(hessian_action, &coordinates)?;
     }
 
-    let (mut g_k, mut lower_k) =
-        assemble_metric(&model, &active_population, policy, config, Some(&cache))?;
+    let (mut g_k, mut lower_k) = assemble_metric(
+        &model,
+        &active_population,
+        policy,
+        config,
+        Some(&cache),
+        Some(&current_eval),
+    )?;
     let mut grad_riemann = solve_cholesky(&lower_k, &grad_coords)?;
     let mut grad_norm = riemannian_inner_product(&g_k, &grad_riemann, &grad_riemann)
         .abs()
@@ -948,6 +954,7 @@ fn fit_rtr_with_hessian_action(
                             policy,
                             config,
                             Some(&cache),
+                            Some(&current_eval),
                         )?;
                         let next_grad_riem = solve_cholesky(&next_lower, &next_grad)?;
                         let next_grad_norm =

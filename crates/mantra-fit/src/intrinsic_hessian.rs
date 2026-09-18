@@ -99,8 +99,8 @@ pub(crate) fn numerical_metric_jacobian(
         let model_plus = apply_coordinates(model, &base.with_vec(&x_plus))?;
         let model_minus = apply_coordinates(model, &base.with_vec(&x_minus))?;
 
-        let (g_plus, _) = assemble_metric(&model_plus, population, policy, config, cache)?;
-        let (g_minus, _) = assemble_metric(&model_minus, population, policy, config, cache)?;
+        let (g_plus, _) = assemble_metric(&model_plus, population, policy, config, cache, None)?;
+        let (g_minus, _) = assemble_metric(&model_minus, population, policy, config, cache, None)?;
 
         let dg_k: Vec<Vec<f64>> = (0..d)
             .map(|i| {
@@ -212,6 +212,10 @@ pub fn fit_rtr_intrinsic_experimental(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
+    // Differentiating the metric (`numerical_metric_jacobian`) at perturbed points has no
+    // conditional modes to linearize a Gauss-Newton block at (issue #190), so this research
+    // comparator keeps the default eta=0 block only.
+    crate::validate_fixed_effect_metric("fit_rtr_intrinsic_experimental", config)?;
     validate_eta_predictor_policy(OptimizerKind::Rtr, policy)?;
     if policy.eta_predictor != EtaPredictorMode::Off {
         return Err(MantraError::Validation(
@@ -285,8 +289,14 @@ pub fn fit_rtr_intrinsic_experimental(
         &coordinates,
         Some(&cache),
     )?;
-    let (mut g_k, mut lower_k) =
-        assemble_metric(&model, &active_population, policy, config, Some(&cache))?;
+    let (mut g_k, mut lower_k) = assemble_metric(
+        &model,
+        &active_population,
+        policy,
+        config,
+        Some(&cache),
+        Some(&current_eval),
+    )?;
     let mut dg = numerical_metric_jacobian(
         &model,
         &active_population,
@@ -436,6 +446,7 @@ pub fn fit_rtr_intrinsic_experimental(
                             policy,
                             config,
                             Some(&cache),
+                            Some(&current_eval),
                         )?;
                         let next_dg = numerical_metric_jacobian(
                             &model,
