@@ -33,12 +33,6 @@
   },
   "declared_fits": [
     {
-      "kind": "heavy_tail",
-      "initial": {
-        "nu": 0.3
-      }
-    },
-    {
       "kind": "heavy_tail_t_dist",
       "initial": {
         "df": 30.0

@@ -41,8 +41,8 @@ exists for?**
 
 | id | transformed eta `T(z)` | notes |
 |---|---|---|
-| `htt` | declared `heavy_tail` (primitive, floor `1e-6`) | current |
-| `htt_composed_1e-6` | `z·exp(nu·log(max(abs(z), 1e-6)))` | harness self-check: must reproduce `htt` |
+| `htt` | declared `heavy_tail` (primitive, floor `1e-6`) | current at the first run; since the removal, the composed form below (§6.2 note, §7) |
+| `htt_composed_1e-6` | `z·exp(nu·log(max(abs(z), 1e-6)))` | harness self-check: must reproduce `htt` (first run only) |
 | `htt_floor_1e-2`, `htt_floor_1e-1` | same with floor `c` | "move the floor" |
 | `htt_smooth` | `z·(1 + z²)^(nu/2)` | C∞, `T'(0) = 1`, same `|z|^(1+nu)` tails, monotone iff `nu > -1`; MANTRA-defined, no primary source |
 | `shash_symmetric` | `sinh((1 + nu)·asinh(z))` | Jones & Pewsey 2009 with `epsilon = 0`, `delta = 1/(1+nu)`: C∞, same power-law tail index; literature-backed |
@@ -136,11 +136,19 @@ The large `|laplace − oracle|` maxima on this dataset (up to ~390) are **quadr
 
 | `htt_nu_0p36` | −0.5 | −0.25 | 0 | 0.1 | 0.2 | 0.36 | 0.5 | 0.75 | 1 | 1.5 | 2 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `htt` (= `htt_floor_1e-6`, bit for bit) | 42 | 37 | 0 | 0 | 10 | 24 | 80 | 117 | 10 | 1 | 1 |
+| `htt` (= `htt_floor_1e-6`, see note) | 42 | 37 | 0 | 0 | 10 | 24 | 80 | 117 | 10 | 1 | 1 |
 | `htt_floor_1e-2` | 35 | 21 | 0 | 1 | 1 | 9 | 11 | 8 | 6 | 6 | 6 |
 | `htt_floor_1e-1` | 22 | 8 | 0 | 0 | 0 | 0 | 4 | 7 | 8 | 9 | 12 |
 | `htt_smooth` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | `shash_symmetric` | 0 | 2 | 0 | 1 | 0 | 5 | 8 | 5 | 7 | 15 | 21 |
+
+Note: the first run evaluated `htt` through the declared `heavy_tail` primitive and alongside
+it the composed `htt_floor_1e-6`. They agreed in 97 of 99 census cells; the other two
+(`nu = −0.5`, `damped_newton`) differed only in the 11th significant digit of the objective. Since
+the removal (§7) the spike's `htt` *is* that composed form. The regenerated report reproduces the
+first run's census (to 2e-11), accuracy (to 5e-6) and fit objectives (to 2e-7). The one
+exception is the unconverged `htt`/`fisher_scoring` fit on `shash_kurtosis_only`, which took 89
+iterations instead of 87.
 
 `htt_nu_1p5` shows the same pattern (`htt`: 0 at `nu = 0`, 48/79 at 0.5/0.75, 2 at ≥ 1.5; `htt_smooth`: 0 everywhere).
 
@@ -186,7 +194,7 @@ The oracle moves ≤ 0.04 when its resolution is doubled. Each cell is median / 
 
 ### 6.6 Prediction scorecard
 
-1. **Held, with a qualification.** `htt` counts are ~0 at `nu = 0`, rise through `0 < nu < 1`, are present for `nu < 0`, and are low at `nu ≥ 1`. `htt_composed_1e-6` reproduces `htt` exactly. But the low `nu ≥ 1` counts are silent wrong modes (§6.3), which the prediction did not foresee.
+1. **Held, with a qualification.** `htt` counts are ~0 at `nu = 0`, rise through `0 < nu < 1`, are present for `nu < 0`, and are low at `nu ≥ 1`. `htt_composed_1e-6` reproduces `htt` (97/99 cells identical, the rest to 11 digits). But the low `nu ≥ 1` counts are silent wrong modes (§6.3), which the prediction did not foresee.
 2. **Held for `htt_smooth`** (0 failures everywhere under `fisher_scoring`/`trust_region`, ≤ 1 under `damped_newton` on the generated data). **Partly failed for `shash_symmetric`** (`damped_newton` failures rise with `nu`, up to 21).
 3. **Held.** Larger floors cut failures but do not remove them, and at `c = 0.1` the floor linearizes a large part of the ω = 0.3 mass.
 4. **Failed.** The eta optimizer is the dominant factor. `fisher_scoring`/`trust_region` remove essentially all failures, hard ones included, for every candidate. `damped_newton` fails broadly at high-ω points even for the identity.
@@ -197,6 +205,20 @@ The oracle moves ≤ 0.04 when its resolution is doubled. Each cell is median / 
    - Held: `htt` fails on its own family.
    - Unanticipated: the smooth candidates' `nu`/ω ridge on strongly heavy-tailed data.
 
-## 7. Decision gate
+## 7. Decision gate (2026-09-18)
 
-Pending the user's decision; recorded in #190.
+- **`heavy_tail`: removed.** `compile()` rejects the kind with an explanation
+  (`mantra_model::HEAVY_TAIL_REMOVED`), and the `Expression::HeavyTail` primitive and its `|z|`
+  floor are gone. That floor was the grammar's one documented departure from "exact, not
+  approximate". The kind stays parseable only so that a package declaring it gets the
+  explanation.
+  - "Restrict `nu >= 1`" was not chosen: §6.3 shows it would make the failure silent.
+  - "Move the floor" was not chosen: it reduces failures but keeps the stationary point, and at
+    useful sizes it linearizes much of the prior mass.
+  - "Add a smooth kind" was not chosen: the naive smooth candidates are not scale-equivariant
+    (§6.5).
+- **Damped-Newton finding (§6.1): kept inside #190**, not filed as a separate issue.
+- This spike stays runnable after the removal. Its `htt` candidate and every base/start model use
+  the composed form (`fixtures/*.model.json`, written by
+  `validation/scripts/generate_heavy_tail_inner_fixtures.py`, plus the two #110 models moved here
+  from `../reports/`).

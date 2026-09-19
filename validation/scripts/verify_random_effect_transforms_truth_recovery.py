@@ -18,13 +18,11 @@ because `rtr` stalled on every declared kind; **issue #190** diagnosed that stal
 expected-FIM fixed-effect metric block is structurally blind to transform shape parameters -- and
 its decision gate made `--fixed-effect-metric auto` the default, under which `rtr` reaches the
 same optimum as `lbfgs` (see `validation/random_effect_transforms/metric_degeneracy/README.md`).
-`--capture-failures` is needed on both `fit` and `diagnostics` calls below because
-`heavy_tail`'s near-`z=0` conditioning concern can trip a transient not-positive-definite Hessian
-for one subject at essentially any point that re-runs the Laplace conditional-mode solve at a
-`heavy_tail`-declared model's current parameters -- during an intermediate `fit` optimizer step,
-or during a later `diagnostics --enable-shash` call against the *final* fitted model (observed on
-a different subject than the one that tripped it mid-fit, and even though that same fitted model's
-own `fit`-time population evaluation reported `failed_subjects: 0`). `mantra diagnostics` did not
+`--capture-failures` is kept on both `fit` and `diagnostics` calls below. It was added for the
+since-removed `heavy_tail` kind (issue #190 RQ3), whose conditional-mode solves failed at
+essentially any parameter point, but the heavy-tailed datasets' extreme etas can still leave a
+subject's damped-Newton mode search unconverged (see
+`validation/random_effect_transforms/heavy_tail_inner/README.md` §6.1). `mantra diagnostics` did not
 originally expose `--capture-failures` at all (unlike `fit`/`simulate`/`evaluate-population`); this
 gap was closed in `crates/mantra-cli/src/main.rs` alongside this study rather than routed around.
 """
@@ -49,7 +47,6 @@ CLI = ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--"]
 SHAPE_PARAMS = {
     "shash": ["epsilon", "delta"],
     "box_cox": ["lambda"],
-    "heavy_tail": ["nu"],
     "heavy_tail_t_dist": ["df"],
     "tukey_g_h": ["g", "h"],
 }
@@ -154,7 +151,7 @@ print("=== MANTRA Random-Effect Transforms (issue #110): Truth-Recovery Study ==
 results = {}
 for scenario_name, declared_kinds in [
     ("shash_skew_and_kurtosis", ["shash", "tukey_g_h"]),
-    ("shash_kurtosis_only", ["heavy_tail", "heavy_tail_t_dist"]),
+    ("shash_kurtosis_only", ["heavy_tail_t_dist"]),
     ("shash_skew_only", ["box_cox"]),
 ]:
     print(f"--- Scenario: {scenario_name} ---")

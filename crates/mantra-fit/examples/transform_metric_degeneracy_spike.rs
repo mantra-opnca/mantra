@@ -20,6 +20,9 @@
 //!    Fisher-metric optimizers again under `ConditionalGaussNewton` and `Auto`.
 //! 3. **Auto bitwise invariance** — `rtr` default vs `rtr` + `Auto` on regression fixtures, which
 //!    must agree bit for bit wherever the eta=0 block has full numerical rank.
+//!
+//! The recorded report includes a `heavy_tail` fixture; that kind was removed afterwards (issue
+//! #190 RQ3), so a rerun covers the other four declared kinds only.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -116,7 +119,6 @@ fn fixtures(root: &Path) -> Vec<Fixture> {
             &["EPSILON", "DELTA"][..],
         ),
         ("shash_skew_and_kurtosis", "tukey_g_h", &["G", "H"][..]),
-        ("shash_kurtosis_only", "heavy_tail", &["NU"][..]),
         ("shash_kurtosis_only", "heavy_tail_t_dist", &["DF"][..]),
         ("shash_skew_only", "box_cox", &["LAMBDA"][..]),
     ] {

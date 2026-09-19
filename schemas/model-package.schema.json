@@ -1106,28 +1106,6 @@
             "arg"
           ],
           "type": "object"
-        },
-        {
-          "additionalProperties": false,
-          "description": "`arg * |arg|^nu` (issue #110's heavy-tail random-effect transform, Petersson et al. 2009),\n`nu = 0` is the identity. A dedicated primitive rather than composed from `Abs`/`Pow`/\n`Multiply`, for two reasons: `Pow`'s tree-walk evaluator hard-rejects `base <= 0.0`, and\n`arg = 0` — the prior mode, hit routinely during the inner conditional-mode Newton solve —\nis not a rare edge case here. Away from `arg = 0` this composes exactly (`arg *\nexp(nu * ln(|arg|))`, differentiated generically). At `arg = 0` the true function has a\ngenuine branch-point singularity for non-even-integer `nu`, not merely a kink: the 1st\nderivative is unbounded for any `nu < 0`, and the 2nd derivative is unbounded for\n`0 <= nu < 1` — qualitatively different from `Abs`/`Min`/`Max`'s finite one-sided-agreeing\nsubgradient conventions. Resolved (explicit maintainer decision, not a silent default):\n`eval_heavy_tail` numerically floors `|arg|` away from exactly `0` inside its own internal\n`log`/`exp` composition, letting `nu` range freely including the practically-relevant\n`0 < nu < 1` region — a deliberate, localized, documented departure from this grammar's\notherwise \"exact, not approximate\" operator convention (`docs/model-ir.md`). The floor's\nintroduced error is quantified in `validation/random_effect_transforms/`, not merely\napplied silently. `nu <= -1` is a hard runtime rejection (the map is discontinuous, not\njust non-differentiable, there — the same category as `Pow`'s `base<=0` check). Never\nauthored directly by a model; produced only by `ScientificModel::compile()`'s desugaring\nof a declared `RandomEffectTransform::HeavyTail`.",
-          "properties": {
-            "arg": {
-              "$ref": "#/$defs/Expression"
-            },
-            "nu": {
-              "$ref": "#/$defs/Expression"
-            },
-            "op": {
-              "const": "heavy_tail",
-              "type": "string"
-            }
-          },
-          "required": [
-            "op",
-            "nu",
-            "arg"
-          ],
-          "type": "object"
         }
       ]
     },
@@ -2023,7 +2001,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`, `nu = 0` is the\nidentity. `nu`'s domain must lie in `(-1, inf)` (e.g. `greater_than` with `lower = -1`):\n`nu <= -1` is structurally singular at `z = 0`, not merely non-differentiable there, and\nevaluation also rejects it as a defense. See\n`Expression::HeavyTail`'s doc comment for the `z=0` derivative-boundedness caveat this\ntransform has for practically-relevant `nu`, and the deliberate floor this crate's\nevaluators use there.",
+          "description": "**Not supported: `compile()` rejects it (`HEAVY_TAIL_REMOVED`, issue #190 RQ3).** Kept\nin the wire format only so a package declaring it gets that explanation rather than a\nparse error.\n\nPetersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`. It was implemented\n(issue #110) with a dedicated primitive that floored `|z|` near `0`, then removed. Its\nslope `T'(0)` is `0` for every `nu > 0`, which makes `z = 0` a data-independent stationary\npoint of each subject's conditional-mode search. For `0 < nu < 1` the search is unstable\nthere; for `nu >= 1` it is accepted silently.",
           "properties": {
             "kind": {
               "const": "heavy_tail",
@@ -2041,7 +2019,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "An alternative heavy-tail construction, **not** from Petersson et al. (2009) — that paper\n(`refs/petersson2009.pdf`) describes exactly three transformations (logit, box-cox,\nheavy-tailed/`HeavyTail` above) and mentions no t-distribution or Cornish-Fisher\nconstruction anywhere. This is the classical Cornish-Fisher expansion of the Student's-t\nquantile in terms of a standard normal quantile: **Abramowitz & Stegun (1964/1975),\n_Handbook of Mathematical Functions_, identity 26.7.5**, truncated to the `1/df^3` term\n(A&S carries one further `1/df^4` term). Independently confirmed spelled out in full,\nciting the same A&S identity by number, in Shaw, Luu & Brickman (2009), \"Quantile\nMechanics II: Changes of Variables in Monte Carlo methods and GPU-Optimized Normal\nQuantiles\" (arXiv:0901.0638), Eq. (36) — `refs/Shaw_Luu_Brickman_2009_QuantileMechanicsII.pdf`.\nAlso matches Pharmpy's `transform_etas_tdist` bit-for-bit\n(`src/pharmpy/modeling/parameter_variability.py`, `EtaTransformation.tdist`), which\nimplements the identical truncated expansion but (like this crate, until now) carries no\ncitation of its own:\n```text\neta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2)\n            + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))\n```\n`df`'s domain must lie in `(1/4, inf)` (`HEAVY_TAIL_T_DIST_MIN_DF`; e.g. `greater_than`\nwith `lower = 0.25`, or `bounded` over Pharmpy's practical `[3, 100]`): the polynomial's\nslope at `z = 0` vanishes at `df = 1/4` and is negative below, so smaller `df` is not a\nmonotone transform (issue #190). A plain polynomial in `z` and `1/df`,\nwith no singularity or unbounded derivative anywhere for `df > 0`, so this composes\nentirely from existing arithmetic primitives exactly like `ShaSh`, with none of\n`HeavyTail`'s `z=0` derivative caveat. `df` is the degrees-of-freedom shape parameter\n(larger `df` closer to Gaussian, smaller `df` heavier tails); Pharmpy's own practical\nfitting range is `df` roughly in `[3, 100]` (`docs/model-ir.md` documents this as a\nrecommendation, not a structural restriction). This polynomial is itself a truncated\nasymptotic approximation to the true normal-to-t transform, accurate for large-ish `df`\nand degrading for small `df` — MANTRA's composition of it is exact (every derivative of\nthe stated polynomial is exact), but the polynomial being composed is, by construction, an\napproximation.",
+          "description": "An alternative heavy-tail construction, **not** from Petersson et al. (2009) — that paper\n(`refs/petersson2009.pdf`) describes exactly three transformations (logit, box-cox,\nheavy-tailed/`HeavyTail` above) and mentions no t-distribution or Cornish-Fisher\nconstruction anywhere. This is the classical Cornish-Fisher expansion of the Student's-t\nquantile in terms of a standard normal quantile: **Abramowitz & Stegun (1964/1975),\n_Handbook of Mathematical Functions_, identity 26.7.5**, truncated to the `1/df^3` term\n(A&S carries one further `1/df^4` term). Independently confirmed spelled out in full,\nciting the same A&S identity by number, in Shaw, Luu & Brickman (2009), \"Quantile\nMechanics II: Changes of Variables in Monte Carlo methods and GPU-Optimized Normal\nQuantiles\" (arXiv:0901.0638), Eq. (36) — `refs/Shaw_Luu_Brickman_2009_QuantileMechanicsII.pdf`.\nAlso matches Pharmpy's `transform_etas_tdist` bit-for-bit\n(`src/pharmpy/modeling/parameter_variability.py`, `EtaTransformation.tdist`), which\nimplements the identical truncated expansion but (like this crate, until now) carries no\ncitation of its own:\n```text\neta = z * (1 + (z^2+1)/(4*df) + (5*z^4+16*z^2+3)/(96*df^2)\n            + (3*z^6+19*z^4+17*z^2-15)/(384*df^3))\n```\n`df`'s domain must lie in `(1/4, inf)` (`HEAVY_TAIL_T_DIST_MIN_DF`; e.g. `greater_than`\nwith `lower = 0.25`, or `bounded` over Pharmpy's practical `[3, 100]`): the polynomial's\nslope at `z = 0` vanishes at `df = 1/4` and is negative below, so smaller `df` is not a\nmonotone transform (issue #190). A plain polynomial in `z` and `1/df`,\nwith no singularity or unbounded derivative anywhere for `df > 0`, so this composes\nentirely from existing arithmetic primitives exactly like `ShaSh`, and its slope at\n`z = 0` is positive (unlike the removed `HeavyTail`'s). `df` is the degrees-of-freedom shape parameter\n(larger `df` closer to Gaussian, smaller `df` heavier tails); Pharmpy's own practical\nfitting range is `df` roughly in `[3, 100]` (`docs/model-ir.md` documents this as a\nrecommendation, not a structural restriction). This polynomial is itself a truncated\nasymptotic approximation to the true normal-to-t transform, accurate for large-ish `df`\nand degrading for small `df` — MANTRA's composition of it is exact (every derivative of\nthe stated polynomial is exact), but the polynomial being composed is, by construction, an\napproximation.",
           "properties": {
             "df": {
               "type": "string"

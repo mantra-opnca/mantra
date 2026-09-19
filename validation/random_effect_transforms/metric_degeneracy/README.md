@@ -196,15 +196,22 @@ The three identity-control `rtr` fits in §3.2 are likewise identical, and the
   trajectory and require re-baselining optimizer validation).
 - **RQ2 — uncertainty: done** (§4). `mantra fit`'s default uncertainty uses the full observed
   Laplace Hessian, which was never blind; only the opt-in `expected_block_product` metric was.
-- **RQ3 — heavy_tail's inner problem** (§3.4): **open, research inside #190 first** —
-  characterize the unconverged/non-PD subject counts across `nu` and candidate near-zero
-  treatments before any grammar change (e.g. restricting `nu >= 1`, where the transform is C²).
+- **RQ3: heavy_tail's inner problem (§3.4). Decided 2026-09-18: `heavy_tail` removed.**
+  - The research spike ([`../heavy_tail_inner/README.md`](../heavy_tail_inner/README.md)) found
+    that `T'(0) = 0` for every `nu > 0`. That makes the prior mode a stationary point of every
+    subject's conditional-mode search.
+  - For `0 < nu < 1` the search is unstable there; for `nu >= 1` it is silently accepted.
+    Restricting to `nu >= 1` would therefore have hidden the failure, not fixed it.
+  - `heavy_tail` could not fit data generated from its own family.
+  - `compile()` now rejects the kind with that explanation.
+  - A separate finding, tracked here in #190: the default damped-Newton inner optimizer stalls at
+    high-ω points for every transform, while Fisher scoring converges.
 - **RQ4 — shape-parameter domains: resolved (2026-09-18).** This spike's fixtures declared `nu`
   and `h` `real` and `df` `positive`. `df` reached `0.28` (default-metric `rtr`, just above the
   Cornish-Fisher polynomial's monotonicity threshold `df = 1/4`) and `4.9e34`
   (`natural-gradient` + conditional GN), and `tukey_g_h`'s `h` went negative (non-monotone for
   any `h < 0`). `compile()` now requires every shape parameter's domain to lie inside the set on
-  which its transform is monotone in `z`: `h >= 0`, `nu > -1`, `df > 1/4`. Two new grammar
+  which its transform is monotone in `z`: `h >= 0`, `df > 1/4` (and `nu > -1`, moot since RQ3 removed `heavy_tail`). Two new grammar
   pieces support this. `greater_than {lower}` is a shifted-log domain. Structural `nonnegative`
   is now allowed, on a square chart, so the legitimate `h = 0` sits at a finite coordinate. On a
   log chart, `rtr` falsely converged at `h ≈ 1e-160`. See `../README.md` §3.2 and

@@ -6,9 +6,13 @@ truth-recovery study (reusing its helpers), but the CL random effect is generate
 `heavy_tail` itself -- `T(z) = z*|z|^nu` (Petersson et al. 2009 Eq. 3) -- at `nu = 0.36` (the
 #110 fitted value, inside the non-C^2 range `0 < nu < 1`) and `nu = 1.5` (C^2 range). A failure
 that persists when heavy_tail is the true generating family points at the transform, not at
-misspecification. Writes, per dataset, the events, the truth model (declared `heavy_tail` at the
-generating parameters), and the #110-style perturbed start (initial CL/V/Ka/Omega/residual,
-`nu = 0.3`), under `validation/random_effect_transforms/heavy_tail_inner/fixtures/`.
+misspecification. Writes, per dataset, the events, the truth model at the generating
+parameters, and the #110-style perturbed start (initial CL/V/Ka/Omega/residual, `nu = 0.3`),
+under `validation/random_effect_transforms/heavy_tail_inner/fixtures/`.
+
+`heavy_tail` is no longer a supported `random_effect_transforms` kind (issue #190 RQ3 gate), so
+the models carry it in composed form: `CL_i = CL * exp(ETA_CL * exp(NU * log(max(abs(ETA_CL),
+1e-6))))`, exactly what the removed primitive evaluated.
 """
 
 import importlib.util
@@ -39,6 +43,56 @@ START_NU = 0.3
 
 def heavy_tail_forward(z, nu):
     return z * abs(z) ** nu
+
+
+def composed_htt(eta):
+    return {
+        "op": "multiply",
+        "args": [
+            eta,
+            {
+                "op": "exp",
+                "arg": {
+                    "op": "multiply",
+                    "args": [
+                        {"op": "fixed", "id": "ETA_CL_NU"},
+                        {
+                            "op": "log",
+                            "arg": {
+                                "op": "max",
+                                "left": {"op": "abs", "arg": eta},
+                                "right": {"op": "constant", "value": 1e-6},
+                            },
+                        },
+                    ],
+                },
+            },
+        ],
+    }
+
+
+def htt_package(identifier, parameters, omega, residual, nu):
+    """`base.package` with `heavy_tail` on ETA_CL in composed form (see module docstring)."""
+    document = base.package(identifier, parameters, omega, residual, None)
+    model = document["scientific_model"]
+    model["parameters"].append(
+        {
+            "id": "ETA_CL_NU",
+            "value": nu,
+            "unit": {"symbol": "1"},
+            "domain": {"greater_than": {"lower": -1.0}},
+            "role": "structural",
+        }
+    )
+    clearance = next(p for p in model["individual_parameters"] if p["id"] == "CL_i")
+    clearance["expression"] = {
+        "op": "multiply",
+        "args": [
+            {"op": "fixed", "id": "CL"},
+            {"op": "exp", "arg": composed_htt({"op": "random_effect", "id": "ETA_CL"})},
+        ],
+    }
+    return document
 
 
 def write(path, document):
@@ -94,23 +148,11 @@ for dataset in DATASETS:
     )
     write(
         OUT / f"{name}.truth.model.json",
-        base.package(
-            f"{name}-truth",
-            base.TRUTH,
-            base.OMEGA,
-            base.RESIDUAL,
-            {"kind": "heavy_tail", "initial": {"nu": nu}},
-        ),
+        htt_package(f"{name}-truth", base.TRUTH, base.OMEGA, base.RESIDUAL, nu),
     )
     write(
         OUT / f"{name}.start.model.json",
-        base.package(
-            f"{name}-start",
-            base.INITIAL,
-            base.INITIAL_OMEGA,
-            base.INITIAL_RESIDUAL,
-            {"kind": "heavy_tail", "initial": {"nu": START_NU}},
-        ),
+        htt_package(f"{name}-start", base.INITIAL, base.INITIAL_OMEGA, base.INITIAL_RESIDUAL, START_NU),
     )
     write(OUT / f"{name}.truth.json", {"generator": {"kind": "heavy_tail", "nu": nu}, "raw_etas_cl": raw_etas_cl})
     print(f"Wrote {name} (nu={nu})")

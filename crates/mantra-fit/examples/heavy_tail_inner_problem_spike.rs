@@ -14,9 +14,12 @@
 //! 3. **Fits** — default `rtr` from the #110 perturbed start per candidate and dataset, plus a
 //!    fresh-solve failure count at each fitted point.
 //!
-//! Every candidate other than the declared `heavy_tail`/`heavy_tail_t_dist` enters as a plain
+//! Every candidate other than the declared `heavy_tail_t_dist` enters as a plain
 //! individual-parameter expression `CL_i = CL * exp(T(ETA_CL))` built from existing grammar
-//! operators, so the spike needs no grammar change.
+//! operators. That includes `htt` itself. The first run used the declared `heavy_tail` kind, which
+//! was removed after this spike (issue #190 RQ3 gate). Its composed form at the same `1e-6` floor
+//! had reproduced it in 97 of 99 census cells, and in the other two the difference was only in
+//! the 11th significant digit. Since the removal, `htt` is that composed form.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -28,7 +31,8 @@ use mantra_engine::{evaluate_population, observation_nll, simulate_subject, Popu
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
 use mantra_model::{
     cholesky, load_model_package, EtaOptimizerMode, ExecutableModelPlan, Expression, ModelPackage,
-    ParameterDomain, PopulationParameter, RandomEffectTransform, RuntimePolicy, SemanticId, Unit,
+    ParameterDomain, PopulationParameter, RandomEffectTransform, RandomEffectTransformDeclaration,
+    RuntimePolicy, SemanticId, Unit,
 };
 use mantra_reference::marginal_likelihood::reference_marginal_loglik_3d;
 use rayon::prelude::*;
@@ -36,9 +40,8 @@ use serde_json::{json, Value};
 
 const NU_GRID: [f64; 11] = [-0.5, -0.25, 0.0, 0.1, 0.2, 0.36, 0.5, 0.75, 1.0, 1.5, 2.0];
 const ACCURACY_NU: [f64; 4] = [0.2, 0.36, 0.75, 1.5];
-const CENSUS_CANDIDATES: [Candidate; 6] = [
+const CENSUS_CANDIDATES: [Candidate; 5] = [
     Candidate::Htt,
-    Candidate::HttComposed(1e-6),
     Candidate::HttComposed(1e-2),
     Candidate::HttComposed(1e-1),
     Candidate::HttSmooth,
@@ -115,10 +118,10 @@ fn parse_args(root: &Path) -> Args {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Candidate {
-    /// The declared `heavy_tail` transform (primitive, floor `1e-6`).
+    /// Petersson's `z * |z|^nu` exactly as the removed `heavy_tail` primitive evaluated it:
+    /// `HttComposed(1e-6)`.
     Htt,
-    /// `z * exp(nu * log(max(abs(z), floor)))` — the same map as the primitive, with the floor as
-    /// a free choice. At `1e-6` it is the harness self-check against `Htt`.
+    /// `z * exp(nu * log(max(abs(z), floor)))` with the floor as a free choice.
     HttComposed(f64),
     /// `z * (1 + z^2)^(nu/2)`.
     HttSmooth,
@@ -160,7 +163,8 @@ fn transformed_eta(candidate: Candidate) -> Option<Expression> {
     let z = || Expression::RandomEffect { id: id("ETA_CL") };
     let nu = || Expression::Fixed { id: id(NU) };
     match candidate {
-        Candidate::Htt | Candidate::TDist => None,
+        Candidate::TDist => None,
+        Candidate::Htt => transformed_eta(Candidate::HttComposed(1e-6)),
         Candidate::HttComposed(floor) => Some(Expression::Multiply {
             args: vec![
                 z(),
@@ -210,8 +214,9 @@ fn transformed_eta(candidate: Candidate) -> Option<Expression> {
     }
 }
 
-/// Builds `candidate` from a package declaring `heavy_tail` on `ETA_CL` with shape `ETA_CL_NU`,
-/// at `nu` (or, for `TDist`, `df = DF_START`); every other parameter is taken from `base`.
+/// Builds `candidate` from a package carrying `htt` in composed form on `ETA_CL` with shape
+/// `ETA_CL_NU` (`generate_heavy_tail_inner_fixtures.py`), at `nu` (or, for `TDist`, a declared
+/// `heavy_tail_t_dist` at `df = DF_START`); every other parameter is taken from `base`.
 fn candidate_package(base: &ModelPackage, candidate: Candidate, nu: Option<f64>) -> ModelPackage {
     let mut package = base.clone();
     let model = &mut package.scientific_model;
@@ -224,37 +229,35 @@ fn candidate_package(base: &ModelPackage, candidate: Candidate, nu: Option<f64>)
         nu_parameter.value = nu;
     }
     nu_parameter.domain = ParameterDomain::GreaterThan { lower: -1.0 };
-    match candidate {
-        Candidate::Htt => {}
-        Candidate::TDist => {
-            model.parameters.retain(|p| p.id.0 != NU);
-            model.parameters.push(PopulationParameter {
-                id: id(DF),
-                value: DF_START,
-                unit: Unit { symbol: "1".into() },
-                domain: ParameterDomain::GreaterThan { lower: 0.25 },
-                role: mantra_model::ParameterRole::Structural,
+    if candidate == Candidate::TDist {
+        model.parameters.retain(|p| p.id.0 != NU);
+        model.parameters.push(PopulationParameter {
+            id: id(DF),
+            value: DF_START,
+            unit: Unit { symbol: "1".into() },
+            domain: ParameterDomain::GreaterThan { lower: 0.25 },
+            role: mantra_model::ParameterRole::Structural,
+        });
+        model
+            .random_effect_transforms
+            .push(RandomEffectTransformDeclaration {
+                id: id("ETA_CL_TRANSFORM"),
+                effect: id("ETA_CL"),
+                transform: RandomEffectTransform::HeavyTailTDist { df: id(DF) },
             });
-            model.random_effect_transforms[0].transform =
-                RandomEffectTransform::HeavyTailTDist { df: id(DF) };
-        }
-        _ => {
-            model.random_effect_transforms.clear();
-            let clearance = model
-                .individual_parameters
-                .iter_mut()
-                .find(|p| p.id.0 == "CL_i")
-                .expect("CL_i");
-            clearance.expression = Expression::Multiply {
-                args: vec![
-                    Expression::Fixed { id: id("CL") },
-                    Expression::Exp {
-                        arg: boxed(transformed_eta(candidate).expect("expression candidate")),
-                    },
-                ],
-            };
-        }
     }
+    let clearance = model
+        .individual_parameters
+        .iter_mut()
+        .find(|p| p.id.0 == "CL_i")
+        .expect("CL_i");
+    let eta = transformed_eta(candidate).unwrap_or(Expression::RandomEffect { id: id("ETA_CL") });
+    clearance.expression = Expression::Multiply {
+        args: vec![
+            Expression::Fixed { id: id("CL") },
+            Expression::Exp { arg: boxed(eta) },
+        ],
+    };
     package
 }
 
@@ -283,6 +286,8 @@ struct Dataset {
 fn datasets(root: &Path) -> Vec<Dataset> {
     let transforms = "validation/random_effect_transforms";
     let inner = "validation/random_effect_transforms/heavy_tail_inner/fixtures";
+    // The #110 heavy_tail fit's fitted point and perturbed start, kept here after heavy_tail was
+    // removed from the #110 study.
     let mut out = vec![Dataset {
         name: "shash_kurtosis_only",
         population: read_population(
@@ -291,13 +296,11 @@ fn datasets(root: &Path) -> Vec<Dataset> {
         ),
         base: read_package(
             root,
-            &format!("{transforms}/reports/shash_kurtosis_only.declared_heavy_tail.fitted.model.json"),
+            &format!("{inner}/shash_kurtosis_only.htt_fitted.model.json"),
         ),
         start: read_package(
             root,
-            &format!(
-                "{transforms}/reports/shash_kurtosis_only.declared_heavy_tail.perturbed_start.model.json"
-            ),
+            &format!("{inner}/shash_kurtosis_only.htt_start.model.json"),
         ),
     }];
     for name in ["htt_nu_0p36", "htt_nu_1p5"] {

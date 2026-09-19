@@ -13,9 +13,9 @@ trigonometric (`sin`, `cos`, `tan`) and inverse trigonometric (`asin`, `acos`,
 `atan`) functions; hyperbolic (`sinh`, `cosh`, `tanh`) and inverse hyperbolic
 (`asinh`, `acosh`, `atanh`) functions; `logit` and `expit` (inverse logit);
 the log-gamma family (`lgamma`, `digamma`); `sqrt`, `abs`, `negate`, `pow`,
-`softplus`, `relu`, and the binary `min`/`max`; `box_cox` and `heavy_tail` (issue
-#110's random-effect-transform primitives — see below; never authored directly,
-produced only by desugaring a `random_effect_transforms` declaration); and, inside
+`softplus`, `relu`, and the binary `min`/`max`; `box_cox` (issue #110's
+random-effect-transform primitive — see below; never authored directly, produced only
+by desugaring a `random_effect_transforms` declaration); and, inside
 a `generic_ode` component's own `derivatives` only, a `state` reference to that
 component's current state vector (see below). Duplicate identifiers, unresolved
 references, expression cycles, invalid domains, and covariance mismatches are
@@ -236,7 +236,8 @@ downstream individual-parameter value changes. **Terminology note:** the engine'
 actually multiplies/adds into a structural parameter — is a distinct, *transformed* quantity, not
 what `eta_ids`/`Omega` describe.
 
-Five transform kinds are implemented, all cross-checked against their primary sources (Petersson
+Four transform kinds are supported (a fifth, `heavy_tail`, is rejected; see below), all
+cross-checked against their primary sources (Petersson
 et al. 2009, `refs/petersson2009.pdf`; Wang et al. 2021, `refs/Wang_2021_TukeyGH.pdf`; Abramowitz
 & Stegun 1964/1975 identity 26.7.5, confirmed via Shaw, Luu & Brickman 2009 Eq. 36,
 `refs/Shaw_Luu_Brickman_2009_QuantileMechanicsII.pdf`) and each covered by a closed-form unit test
@@ -259,19 +260,19 @@ that computes the expected value independently of the production desugaring code
   direct formula and a Taylor series in `lambda*z` (switch threshold `BOX_COX_SWITCH = 1e-2`,
   validated to agree with the direct formula to well under 1 ULP through 4th derivative order at
   the switch point).
-- **`heavy_tail`** (Petersson et al. 2009 Eq. 3, the paper's own "HTT"): `eta = z * |z|^nu`, `nu =
-  0` is the identity. `nu`'s domain must lie in `(-1, inf)` (e.g. `{"greater_than": {"lower":
-  -1}}`), and evaluation also rejects `nu <= -1` as a defense (a genuine value-level discontinuity at `z = 0`, not merely
-  non-differentiability, the same category as `pow`'s `base<=0` check). This needs a new
-  `Expression::HeavyTail` primitive for a subtler reason than `box_cox`: away from `z=0` it
-  composes exactly from `abs`/existing primitives, but at `z=0` the *true* function has an
-  unbounded derivative for most practically-relevant `nu` (1st derivative unbounded for any
-  `nu<0`; 2nd derivative unbounded for `0<=nu<1`) — and `z=0` is the prior mode, hit routinely
-  during the inner conditional-mode Newton solve, not a rare edge case. Resolved by a deliberate,
-  documented departure from this grammar's otherwise "exact, not approximate" convention: the
-  primitive numerically floors `|z|` away from exactly `0` (`HEAVY_TAIL_FLOOR = 1e-6`) inside its
-  own internal `log`/`exp` composition only — the *value* at true `z=0` stays exactly `0`
-  regardless (forced by the outer `z * ...` multiplication), only nearby derivatives are affected.
+- **`heavy_tail`** (Petersson et al. 2009 Eq. 3, the paper's own "HTT", `eta = z * |z|^nu`):
+  **not supported; `compile()` rejects it with an explanation** (issue #190 RQ3). It was
+  implemented for issue #110 with a primitive that floored `|z|` near `0`, then removed on this
+  evidence (`validation/random_effect_transforms/heavy_tail_inner/README.md`):
+  - Its slope at `z = 0` is `0` for every `nu > 0`, so the prior mode (the cold-start seed) is a
+    stationary point of every subject's conditional-mode search, whatever the data.
+  - For `0 < nu < 1` the search is unstable there (unbounded `T''`).
+  - For `nu >= 1` it is accepted silently. At its own generating truth, every subject's mode sits
+    at `z = 0` and the Laplace NLL is off by hundreds of nats.
+  - Fits did not converge on data generated from `heavy_tail` itself.
+
+  The kind stays in the wire format only so a package declaring it gets that explanation instead
+  of a parse error. Use `heavy_tail_t_dist` or `shash` for heavy tails.
 - **`heavy_tail_t_dist`**: an alternative heavy-tail construction — **not** from Petersson et al.
   (2009), which describes exactly three transformations (logit, box-cox, heavy-tailed/`heavy_tail`
   above) and mentions no t-distribution or Cornish-Fisher construction anywhere

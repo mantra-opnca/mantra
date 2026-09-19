@@ -105,8 +105,42 @@
             {
               "op": "exp",
               "arg": {
-                "op": "random_effect",
-                "id": "ETA_CL"
+                "op": "multiply",
+                "args": [
+                  {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  },
+                  {
+                    "op": "exp",
+                    "arg": {
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "op": "fixed",
+                          "id": "ETA_CL_NU"
+                        },
+                        {
+                          "op": "log",
+                          "arg": {
+                            "op": "max",
+                            "left": {
+                              "op": "abs",
+                              "arg": {
+                                "op": "random_effect",
+                                "id": "ETA_CL"
+                              }
+                            },
+                            "right": {
+                              "op": "constant",
+                              "value": 1e-06
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
               }
             }
           ]
@@ -176,16 +210,6 @@
           "kind": "combined_normal",
           "sigma_add": "SIGMA_ADD",
           "sigma_prop": "SIGMA_PROP"
-        }
-      }
-    ],
-    "random_effect_transforms": [
-      {
-        "id": "ETA_CL_TRANSFORM",
-        "effect": "ETA_CL",
-        "transform": {
-          "kind": "heavy_tail",
-          "nu": "ETA_CL_NU"
         }
       }
     ]

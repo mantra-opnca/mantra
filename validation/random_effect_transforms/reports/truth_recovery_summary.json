@@ -69,33 +69,6 @@
         }
       },
       "declared_fits": {
-        "heavy_tail": {
-          "converged": true,
-          "objective": -218.80859934697125,
-          "shape_recovery": {
-            "nu": 0.3681030046958673
-          },
-          "cl_fitted": 4.552390823126451,
-          "diagnostics_unavailable": {
-            "failed_subject_count": 14,
-            "failed_subjects": [
-              "ret-shash_kurtosis_only-015",
-              "ret-shash_kurtosis_only-020",
-              "ret-shash_kurtosis_only-028",
-              "ret-shash_kurtosis_only-033",
-              "ret-shash_kurtosis_only-081",
-              "ret-shash_kurtosis_only-088",
-              "ret-shash_kurtosis_only-100",
-              "ret-shash_kurtosis_only-112",
-              "ret-shash_kurtosis_only-116",
-              "ret-shash_kurtosis_only-120",
-              "ret-shash_kurtosis_only-127",
-              "ret-shash_kurtosis_only-142",
-              "ret-shash_kurtosis_only-143",
-              "ret-shash_kurtosis_only-148"
-            ]
-          }
-        },
         "heavy_tail_t_dist": {
           "converged": true,
           "objective": -218.55373550997743,

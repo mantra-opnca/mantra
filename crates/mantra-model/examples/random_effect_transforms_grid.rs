@@ -1,13 +1,12 @@
-//! Validation runner for issue #110's five `random_effect_transforms` forward maps.
+//! Validation runner for issue #110's `random_effect_transforms` forward maps (`heavy_tail`,
+//! removed by issue #190 RQ3, is not evaluated).
 //!
 //! Dumps the production `evaluate_random_effect_transform_value` output across a grid of
 //! (transform kind, shape-parameter setting, z) to
 //! `validation/random_effect_transforms/reports/random_effect_transforms_report.json`, for an
 //! independent Python re-derivation (`validation/scripts/verify_random_effect_transforms_oracle.py`)
-//! to cross-check. `z` deliberately includes points very close to `0` (`heavy_tail`'s floor
-//! boundary) and `lambda`/`nu`/`g`/`h` deliberately include points very close to `0`
-//! (`box_cox`'s stable-switch boundary) — the exact regions this project's own "exact, not
-//! approximate" convention needed a documented, deliberate exception for.
+//! to cross-check. `lambda`/`g`/`h` deliberately include points very close to `0` (`box_cox`'s
+//! stable-switch boundary), the region where `box_cox` switches to its Taylor series.
 //!
 //! Also emits `shape_admissibility`: every shape parameter's admissible lower bound exactly as
 //! `compile()` enforces it (`RandomEffectTransform::shape_parameters`, issue #190), so the Python
@@ -92,18 +91,6 @@ fn main() {
         );
     }
 
-    // heavy_tail: nu spans both sides of 0; z grid already includes the +-1e-4 floor boundary.
-    for &nu in &[-0.5, 0.0, 0.5, 1.0] {
-        evaluate_grid(
-            "heavy_tail",
-            &RandomEffectTransform::HeavyTail {
-                nu: SemanticId("nu".into()),
-            },
-            &[fixed("nu", nu)],
-            &mut rows,
-        );
-    }
-
     // heavy_tail_t_dist: df spans Pharmpy's practical [3, 100] range plus a stress point below it.
     for &df in &[5.0, 20.0, 80.0] {
         evaluate_grid(
@@ -131,7 +118,7 @@ fn main() {
     }
 
     println!(
-        "Evaluated {} grid rows across 5 transform kinds.",
+        "Evaluated {} grid rows across 4 transform kinds.",
         rows.len()
     );
 
@@ -151,10 +138,6 @@ fn main() {
             RandomEffectTransform::BoxCox {
                 lambda: id("lambda"),
             },
-        ),
-        (
-            "heavy_tail",
-            RandomEffectTransform::HeavyTail { nu: id("nu") },
         ),
         (
             "heavy_tail_t_dist",

@@ -38,7 +38,7 @@
             },
             "median_abs_eta_cl_converged": 0.0187115217038299,
             "median_abs_eta_cl_unconverged": 0.02034009993961447,
-            "objective": 1127.4920402803502,
+            "objective": 1127.4920402939804,
             "unconverged_subjects": 33
           },
           "fisher_scoring": {
@@ -879,304 +879,6 @@
           }
         }
       },
-      "htt_floor_1e-6": {
-        "nu=-0.25": {
-          "damped_newton": {
-            "failed_subjects": 37,
-            "failure_kinds": {
-              "numerical failure": 2
-            },
-            "median_abs_eta_cl_converged": 0.06559782397068749,
-            "median_abs_eta_cl_unconverged": 0.11662812052775172,
-            "objective": 93.232245253302,
-            "unconverged_subjects": 35
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.07476862265998956,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -283.77879350969766,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.07476861962758934,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -283.77879232736365,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=-0.5": {
-          "damped_newton": {
-            "failed_subjects": 42,
-            "failure_kinds": {
-              "numerical failure": 9
-            },
-            "median_abs_eta_cl_converged": 0.0187115217038299,
-            "median_abs_eta_cl_unconverged": 0.02034009993961447,
-            "objective": 1127.4920402939804,
-            "unconverged_subjects": 33
-          },
-          "fisher_scoring": {
-            "failed_subjects": 3,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.021366838341450787,
-            "median_abs_eta_cl_unconverged": 0.00002667791955040851,
-            "objective": -120.90827243845824,
-            "unconverged_subjects": 3
-          },
-          "trust_region": {
-            "failed_subjects": 3,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.02136683801342657,
-            "median_abs_eta_cl_unconverged": 0.0001535836602440378,
-            "objective": -120.90827276937665,
-            "unconverged_subjects": 3
-          }
-        },
-        "nu=0": {
-          "damped_newton": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.1421316170368842,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -339.78239790175894,
-            "unconverged_subjects": 0
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.14213162083105207,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -339.7823981018016,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.1421316170163277,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -339.7823979039805,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.1": {
-          "damped_newton": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.16928632381086028,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -349.00984977373116,
-            "unconverged_subjects": 0
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.16928632693774992,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -349.00984831712526,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.16928632381183412,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -349.00985020167144,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.2": {
-          "damped_newton": {
-            "failed_subjects": 10,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.18036346426816985,
-            "median_abs_eta_cl_unconverged": 0.3599385310100302,
-            "objective": -353.7590047884323,
-            "unconverged_subjects": 10
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.19583082084047865,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -353.7672439151845,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.1958308174002416,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -353.7672421510629,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.36": {
-          "damped_newton": {
-            "failed_subjects": 24,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.21494444990439573,
-            "median_abs_eta_cl_unconverged": 0.35763371144399037,
-            "objective": -324.4186665056111,
-            "unconverged_subjects": 24
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.2364704221576139,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -355.00354639628785,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.23647041597826085,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -355.00354033986605,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.5": {
-          "damped_newton": {
-            "failed_subjects": 80,
-            "failure_kinds": {
-              "numerical failure": 2
-            },
-            "median_abs_eta_cl_converged": 0.13121355064225815,
-            "median_abs_eta_cl_unconverged": 0.3722663297827801,
-            "objective": -310.9106655648109,
-            "unconverged_subjects": 78
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.2698813039783044,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -351.9656048217237,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.26988130264551297,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -351.96551372561424,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.75": {
-          "damped_newton": {
-            "failed_subjects": 117,
-            "failure_kinds": {
-              "numerical failure": 1
-            },
-            "median_abs_eta_cl_converged": 0.11696138132150664,
-            "median_abs_eta_cl_unconverged": 0.37165902749381335,
-            "objective": -253.05632476446172,
-            "unconverged_subjects": 116
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.32435175076256784,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -341.91558650290966,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.3243517469036062,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -341.8895198723765,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=1": {
-          "damped_newton": {
-            "failed_subjects": 10,
-            "failure_kinds": {
-              "numerical failure": 1
-            },
-            "median_abs_eta_cl_converged": 0.36913391692229286,
-            "median_abs_eta_cl_unconverged": 0.3918619844889124,
-            "objective": -321.84283971874873,
-            "unconverged_subjects": 9
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.3725044248071884,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -325.56913547464194,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.37250441727486294,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -325.61243287134073,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=1.5": {
-          "damped_newton": {
-            "failed_subjects": 1,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.3989571457747565e-8,
-            "median_abs_eta_cl_unconverged": 6.346074424717863e-8,
-            "objective": 3461.8014375355083,
-            "unconverged_subjects": 1
-          },
-          "fisher_scoring": {
-            "failed_subjects": 1,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.3989571652906522e-8,
-            "median_abs_eta_cl_unconverged": 4.8583108416603494e-8,
-            "objective": 3461.8014381275916,
-            "unconverged_subjects": 1
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 5.014983946688882e-9,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": 3461.801439927278,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=2": {
-          "damped_newton": {
-            "failed_subjects": 1,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.3989571457747569e-11,
-            "median_abs_eta_cl_unconverged": 6.34905112554466e-11,
-            "objective": 3461.8014375353837,
-            "unconverged_subjects": 1
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.511367114717165e-11,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": 3461.801438141195,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 4.579333025223652e-12,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": 3461.8014399274175,
-            "unconverged_subjects": 0
-          }
-        }
-      },
       "htt_smooth": {
         "nu=-0.25": {
           "damped_newton": {
@@ -1790,7 +1492,7 @@
             },
             "median_abs_eta_cl_converged": 0.0016992681543354948,
             "median_abs_eta_cl_unconverged": 0.00009201126092330287,
-            "objective": 320.18944349186285,
+            "objective": 320.18944348595284,
             "unconverged_subjects": 35
           },
           "fisher_scoring": {
@@ -2623,302 +2325,6 @@
             "median_abs_eta_cl_converged": 0.000316907650775376,
             "median_abs_eta_cl_unconverged": null,
             "objective": -25.736573257527937,
-            "unconverged_subjects": 0
-          }
-        }
-      },
-      "htt_floor_1e-6": {
-        "nu=-0.25": {
-          "damped_newton": {
-            "failed_subjects": 33,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.011653592204133662,
-            "median_abs_eta_cl_unconverged": 0.006326657355090453,
-            "objective": -175.45628823540986,
-            "unconverged_subjects": 33
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.009681553102921556,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -279.50666686364247,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.009681553207031946,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -279.50666863807174,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=-0.5": {
-          "damped_newton": {
-            "failed_subjects": 41,
-            "failure_kinds": {
-              "numerical failure": 6
-            },
-            "median_abs_eta_cl_converged": 0.0016992681543354948,
-            "median_abs_eta_cl_unconverged": 0.00009201126092330287,
-            "objective": 320.18944348595284,
-            "unconverged_subjects": 35
-          },
-          "fisher_scoring": {
-            "failed_subjects": 2,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.0009592902323711059,
-            "median_abs_eta_cl_unconverged": 0.00014092955071722568,
-            "objective": 20.62147028616491,
-            "unconverged_subjects": 2
-          },
-          "trust_region": {
-            "failed_subjects": 7,
-            "failure_kinds": {
-              "numerical failure": 1
-            },
-            "median_abs_eta_cl_converged": 0.000959290271097434,
-            "median_abs_eta_cl_unconverged": 0.000031651898296890105,
-            "objective": 52.58441305636832,
-            "unconverged_subjects": 6
-          }
-        },
-        "nu=0": {
-          "damped_newton": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.030588084108374797,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -413.76098596681925,
-            "unconverged_subjects": 0
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.030588084335559765,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -413.76098643336206,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.030588084097896852,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -413.7609858911777,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.1": {
-          "damped_newton": {
-            "failed_subjects": 2,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.03972613384287829,
-            "median_abs_eta_cl_unconverged": 0.11468379911196423,
-            "objective": -446.59616423265305,
-            "unconverged_subjects": 2
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.04171841956956544,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -446.5961395235326,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.041718418109442074,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -446.596141994495,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.2": {
-          "damped_newton": {
-            "failed_subjects": 5,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.050527541780710436,
-            "median_abs_eta_cl_unconverged": 0.07123964111263473,
-            "objective": -470.66775469955377,
-            "unconverged_subjects": 5
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.05392046930307863,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -472.19539214685125,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.05392046904768142,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -472.19537450532044,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.36": {
-          "damped_newton": {
-            "failed_subjects": 8,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.07078725287982116,
-            "median_abs_eta_cl_unconverged": 0.09580155786595977,
-            "objective": -499.7552795359062,
-            "unconverged_subjects": 8
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.07487520749526541,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -502.6918404565855,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.07487520657958957,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -502.6920907362139,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.5": {
-          "damped_newton": {
-            "failed_subjects": 48,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.07541326469595007,
-            "median_abs_eta_cl_unconverged": 0.15704387802216382,
-            "objective": -508.92264457511965,
-            "unconverged_subjects": 48
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.0939212574232486,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -522.4338372030562,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.09392126373750542,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -522.4337576973089,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.75": {
-          "damped_newton": {
-            "failed_subjects": 79,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.08067050718513116,
-            "median_abs_eta_cl_unconverged": 0.16906130865026336,
-            "objective": -530.9551030683974,
-            "unconverged_subjects": 79
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.1279208626683442,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -550.646335745123,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.12792086747430562,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -550.8289578002348,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=1": {
-          "damped_newton": {
-            "failed_subjects": 19,
-            "failure_kinds": {
-              "numerical failure": 8
-            },
-            "median_abs_eta_cl_converged": 0.16575615449486392,
-            "median_abs_eta_cl_unconverged": 0.07712439389577988,
-            "objective": -522.6035082422956,
-            "unconverged_subjects": 11
-          },
-          "fisher_scoring": {
-            "failed_subjects": 1,
-            "failure_kinds": {
-              "numerical failure": 1
-            },
-            "median_abs_eta_cl_converged": 0.1604091900492208,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -558.0108321110686,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.16040920890392865,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -566.7658758742921,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=1.5": {
-          "damped_newton": {
-            "failed_subjects": 2,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 3.074255810114297e-9,
-            "median_abs_eta_cl_unconverged": 5.3792731630829234e-9,
-            "objective": -25.735778345148685,
-            "unconverged_subjects": 2
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 3.1690782647100757e-9,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -25.7357681815351,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 9.308298610539381e-10,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -25.735767908709818,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=2": {
-          "damped_newton": {
-            "failed_subjects": 2,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 3.0742558101142967e-12,
-            "median_abs_eta_cl_unconverged": 5.379273164590806e-12,
-            "objective": -25.73577834514834,
-            "unconverged_subjects": 2
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 3.1690782647100762e-12,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -25.73576820407488,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 9.308298607010909e-13,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -25.73576790868797,
             "unconverged_subjects": 0
           }
         }
@@ -4395,306 +3801,6 @@
           }
         }
       },
-      "htt_floor_1e-6": {
-        "nu=-0.25": {
-          "damped_newton": {
-            "failed_subjects": 121,
-            "failure_kinds": {
-              "numerical failure": 47
-            },
-            "median_abs_eta_cl_converged": 0.12134793845296894,
-            "median_abs_eta_cl_unconverged": 0.39405148784748634,
-            "objective": 193532.8393433771,
-            "unconverged_subjects": 74
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.187627944636805,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -52.2995616117455,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.1876279352888617,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -52.29955840110053,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=-0.5": {
-          "damped_newton": {
-            "failed_subjects": 122,
-            "failure_kinds": {
-              "numerical failure": 74
-            },
-            "median_abs_eta_cl_converged": 0.04608014010937783,
-            "median_abs_eta_cl_unconverged": 0.6327435545469938,
-            "objective": 11057.236742516176,
-            "unconverged_subjects": 48
-          },
-          "fisher_scoring": {
-            "failed_subjects": 1,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.2927575804274527,
-            "median_abs_eta_cl_unconverged": 3.4632983637209664e-7,
-            "objective": 750.7869466033812,
-            "unconverged_subjects": 1
-          },
-          "trust_region": {
-            "failed_subjects": 1,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.292757575017925,
-            "median_abs_eta_cl_unconverged": 3.4632786029030574e-7,
-            "objective": 1040.502291720033,
-            "unconverged_subjects": 1
-          }
-        },
-        "nu=0": {
-          "damped_newton": {
-            "failed_subjects": 99,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.2494245108759141,
-            "median_abs_eta_cl_unconverged": 1.9200203377966505,
-            "objective": 95.00102851749273,
-            "unconverged_subjects": 99
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.1379241100558515,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -190.22169684194478,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.1379241082758096,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -190.22169164664987,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.1": {
-          "damped_newton": {
-            "failed_subjects": 73,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.5186860934393221,
-            "median_abs_eta_cl_unconverged": 2.1179680135636696,
-            "objective": -92.57710039633224,
-            "unconverged_subjects": 73
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.1246968602591307,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -206.69846439277705,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.1246968530957901,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -206.6984573463294,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.2": {
-          "damped_newton": {
-            "failed_subjects": 91,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.4443010995349057,
-            "median_abs_eta_cl_unconverged": 1.7777745502639086,
-            "objective": 311.25083989168854,
-            "unconverged_subjects": 91
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.1137809428684875,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -214.64139996320066,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.1137809382643296,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -214.64136824746882,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.36": {
-          "damped_newton": {
-            "failed_subjects": 117,
-            "failure_kinds": {
-              "numerical failure": 12
-            },
-            "median_abs_eta_cl_converged": 0.32256115175664757,
-            "median_abs_eta_cl_unconverged": 1.2424352212345413,
-            "objective": 31160.2783771863,
-            "unconverged_subjects": 105
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.0997980012817266,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -218.80152532264952,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.0997979971011187,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -218.80150841007134,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.5": {
-          "damped_newton": {
-            "failed_subjects": 123,
-            "failure_kinds": {
-              "numerical failure": 11
-            },
-            "median_abs_eta_cl_converged": 0.34808483429109843,
-            "median_abs_eta_cl_unconverged": 1.0778599922679908,
-            "objective": 53441.56302052435,
-            "unconverged_subjects": 112
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.090105905649294,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -217.28547723200487,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.090105904251211,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -217.28545089800286,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=0.75": {
-          "damped_newton": {
-            "failed_subjects": 128,
-            "failure_kinds": {
-              "numerical failure": 6
-            },
-            "median_abs_eta_cl_converged": 0.25682922996316665,
-            "median_abs_eta_cl_unconverged": 0.999153982485684,
-            "objective": 58597.707584499694,
-            "unconverged_subjects": 122
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.0767859815325402,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -209.44029863110023,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.0734184306586554,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": 489.92033237082575,
-            "unconverged_subjects": 0
-          }
-        },
-        "nu=1": {
-          "damped_newton": {
-            "failed_subjects": 78,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.0005282617857324462,
-            "median_abs_eta_cl_unconverged": 0.0000233936883632211,
-            "objective": 763097.6270573372,
-            "unconverged_subjects": 78
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.066895012180374,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -198.9741676616273,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 5,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.38674495208833143,
-            "median_abs_eta_cl_unconverged": 0.000011106266884710087,
-            "objective": 258819.6383869264,
-            "unconverged_subjects": 5
-          }
-        },
-        "nu=1.5": {
-          "damped_newton": {
-            "failed_subjects": 73,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.005281361622823614,
-            "median_abs_eta_cl_unconverged": 0.0005579328987629123,
-            "objective": 765752.1925758064,
-            "unconverged_subjects": 73
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.0531894103879547,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -176.71931438679286,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 4,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.0029153430827675154,
-            "median_abs_eta_cl_unconverged": 0.000537854916782861,
-            "objective": 765419.1688299814,
-            "unconverged_subjects": 4
-          }
-        },
-        "nu=2": {
-          "damped_newton": {
-            "failed_subjects": 81,
-            "failure_kinds": {
-              "numerical failure": 2
-            },
-            "median_abs_eta_cl_converged": 0.01756129792498366,
-            "median_abs_eta_cl_unconverged": 0.0036161572091970022,
-            "objective": 766941.2518962224,
-            "unconverged_subjects": 79
-          },
-          "fisher_scoring": {
-            "failed_subjects": 0,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 1.0441437594283876,
-            "median_abs_eta_cl_unconverged": null,
-            "objective": -155.72824353556948,
-            "unconverged_subjects": 0
-          },
-          "trust_region": {
-            "failed_subjects": 5,
-            "failure_kinds": {},
-            "median_abs_eta_cl_converged": 0.011292680832301236,
-            "median_abs_eta_cl_unconverged": 0.001805437553159008,
-            "objective": 766486.1786743815,
-            "unconverged_subjects": 5
-          }
-        }
-      },
       "htt_smooth": {
         "nu=-0.25": {
           "damped_newton": {
@@ -5303,32 +4409,32 @@
             "damped_newton": {
               "failed_subjects": 29,
               "failure_kinds": {},
-              "median_abs_eta_cl_converged": 0.18753383754552733,
-              "median_abs_eta_cl_unconverged": 0.3182478563767361,
-              "objective": -337.76798263955106,
+              "median_abs_eta_cl_converged": 0.18753383754521086,
+              "median_abs_eta_cl_unconverged": 0.31824785637646086,
+              "objective": -337.767979796641,
               "unconverged_subjects": 29
             },
             "fisher_scoring": {
               "failed_subjects": 0,
               "failure_kinds": {},
-              "median_abs_eta_cl_converged": 0.2165914525693736,
+              "median_abs_eta_cl_converged": 0.2165914525697402,
               "median_abs_eta_cl_unconverged": null,
-              "objective": -340.94175268597434,
+              "objective": -340.9417526855772,
               "unconverged_subjects": 0
             }
           },
           "intermediate_hard_failures": null,
           "iterations": 81,
-          "objective": -343.72756948989064,
+          "objective": -343.7275648427743,
           "parameters": {
-            "CL": 4.201530901864325,
-            "ETA_CL_NU": 0.23484742163372396,
-            "Ka": 1.2680600489853078,
-            "SIGMA_ADD": 0.025716572424546027,
-            "SIGMA_PROP": 0.06194517453116382,
-            "V": 18.38146765823228
+            "CL": 4.201530901863039,
+            "ETA_CL_NU": 0.234847421633938,
+            "Ka": 1.2680600489851594,
+            "SIGMA_ADD": 0.025716572424553632,
+            "SIGMA_PROP": 0.06194517453115416,
+            "V": 18.38146765823048
           },
-          "wall_seconds": 2.638584292
+          "wall_seconds": 2.647259416
         },
         "fisher_scoring": {
           "accepted_steps": 39,
@@ -5339,32 +4445,32 @@
               "failure_kinds": {
                 "numerical failure": 1
               },
-              "median_abs_eta_cl_converged": 0.19040317766670575,
-              "median_abs_eta_cl_unconverged": 0.32717534809090404,
-              "objective": -336.612482269757,
+              "median_abs_eta_cl_converged": 0.19040317766671783,
+              "median_abs_eta_cl_unconverged": 0.3271753480908987,
+              "objective": -336.61248226975647,
               "unconverged_subjects": 25
             },
             "fisher_scoring": {
               "failed_subjects": 0,
               "failure_kinds": {},
-              "median_abs_eta_cl_converged": 0.21710463897569224,
+              "median_abs_eta_cl_converged": 0.21710463897571067,
               "median_abs_eta_cl_unconverged": null,
-              "objective": -341.9894476648813,
+              "objective": -341.9894476648781,
               "unconverged_subjects": 0
             }
           },
           "intermediate_hard_failures": null,
           "iterations": 106,
-          "objective": -347.71710617080873,
+          "objective": -347.7170405942857,
           "parameters": {
-            "CL": 4.18691227475295,
-            "ETA_CL_NU": 0.22676166204747816,
-            "Ka": 1.262660674758952,
-            "SIGMA_ADD": 0.025744347234799996,
-            "SIGMA_PROP": 0.061916398945108156,
-            "V": 18.413949180754702
+            "CL": 4.1869122747529035,
+            "ETA_CL_NU": 0.22676166204749748,
+            "Ka": 1.2626606747589513,
+            "SIGMA_ADD": 0.025744347234803084,
+            "SIGMA_PROP": 0.06191639894510406,
+            "V": 18.4139491807546
           },
-          "wall_seconds": 4.458910708
+          "wall_seconds": 4.424605791
         }
       },
       "htt_smooth": {
@@ -5400,7 +4506,7 @@
             "SIGMA_PROP": 0.06195864010151071,
             "V": 19.729571045237495
           },
-          "wall_seconds": 1.335478667
+          "wall_seconds": 1.37754925
         },
         "fisher_scoring": {
           "accepted_steps": 11,
@@ -5434,7 +4540,7 @@
             "SIGMA_PROP": 0.06195864038821726,
             "V": 19.729571940062524
           },
-          "wall_seconds": 1.297727083
+          "wall_seconds": 1.312277792
         }
       },
       "shash_symmetric": {
@@ -5470,7 +4576,7 @@
             "SIGMA_PROP": 0.06195988407399634,
             "V": 19.72979100380436
           },
-          "wall_seconds": 2.81997625
+          "wall_seconds": 2.765866125
         },
         "fisher_scoring": {
           "accepted_steps": 24,
@@ -5506,7 +4612,7 @@
             "SIGMA_PROP": 0.061959879847865065,
             "V": 19.72978922236757
           },
-          "wall_seconds": 2.796578167
+          "wall_seconds": 2.774146209
         }
       },
       "t_dist": {
@@ -5542,7 +4648,7 @@
             "SIGMA_PROP": 0.0619616988067041,
             "V": 19.730146485196435
           },
-          "wall_seconds": 1.512725125
+          "wall_seconds": 1.5156015
         },
         "fisher_scoring": {
           "accepted_steps": 11,
@@ -5576,7 +4682,7 @@
             "SIGMA_PROP": 0.06196169863129255,
             "V": 19.730146799702414
           },
-          "wall_seconds": 1.462655917
+          "wall_seconds": 1.468925625
         }
       }
     },
@@ -5589,23 +4695,23 @@
             "damped_newton": {
               "failed_subjects": 32,
               "failure_kinds": {},
-              "median_abs_eta_cl_converged": 0.06544537255997926,
-              "median_abs_eta_cl_unconverged": 0.21028238496018203,
-              "objective": -518.7441522402551,
+              "median_abs_eta_cl_converged": 0.06544537255997929,
+              "median_abs_eta_cl_unconverged": 0.2102823849601821,
+              "objective": -518.7441522405965,
               "unconverged_subjects": 32
             },
             "fisher_scoring": {
               "failed_subjects": 0,
               "failure_kinds": {},
-              "median_abs_eta_cl_converged": 0.09876060582527554,
+              "median_abs_eta_cl_converged": 0.09876060582527557,
               "median_abs_eta_cl_unconverged": null,
-              "objective": -548.7346601749713,
+              "objective": -548.7346601749646,
               "unconverged_subjects": 0
             }
           },
           "intermediate_hard_failures": null,
           "iterations": 74,
-          "objective": -542.9243125626696,
+          "objective": -542.9243125623228,
           "parameters": {
             "CL": 4.00851779962358,
             "ETA_CL_NU": 0.6195556667672935,
@@ -5614,7 +4720,7 @@
             "SIGMA_PROP": 0.05943204680010092,
             "V": 17.935903426181326
           },
-          "wall_seconds": 2.259960042
+          "wall_seconds": 2.256534
         },
         "fisher_scoring": {
           "accepted_steps": 24,
@@ -5648,7 +4754,7 @@
             "SIGMA_PROP": 0.05718676865885883,
             "V": 17.929413699227702
           },
-          "wall_seconds": 2.774366667
+          "wall_seconds": 2.825401792
         }
       },
       "htt_smooth": {
@@ -5686,7 +4792,7 @@
             "SIGMA_PROP": 0.059411676502461444,
             "V": 19.882801121357634
           },
-          "wall_seconds": 2.032881542
+          "wall_seconds": 2.045175042
         },
         "fisher_scoring": {
           "accepted_steps": 16,
@@ -5722,7 +4828,7 @@
             "SIGMA_PROP": 0.05941167652233233,
             "V": 19.88280147971848
           },
-          "wall_seconds": 1.911939625
+          "wall_seconds": 1.9084076250000002
         }
       },
       "shash_symmetric": {
@@ -5758,7 +4864,7 @@
             "SIGMA_PROP": 0.058442498284681975,
             "V": 19.875967557279793
           },
-          "wall_seconds": 2.1006053749999998
+          "wall_seconds": 2.120923958
         },
         "fisher_scoring": {
           "accepted_steps": 18,
@@ -5792,7 +4898,7 @@
             "SIGMA_PROP": 0.05844249823878346,
             "V": 19.875967521576417
           },
-          "wall_seconds": 2.108473916
+          "wall_seconds": 2.123674
         }
       },
       "t_dist": {
@@ -5828,7 +4934,7 @@
             "SIGMA_PROP": 0.059806719641622895,
             "V": 19.79087847331742
           },
-          "wall_seconds": 16.856354584
+          "wall_seconds": 16.733714708
         },
         "fisher_scoring": {
           "accepted_steps": 115,
@@ -5862,7 +4968,7 @@
             "SIGMA_PROP": 0.05967294898142256,
             "V": 19.785471665225327
           },
-          "wall_seconds": 15.18311
+          "wall_seconds": 14.483477541
         }
       }
     },
@@ -5877,35 +4983,35 @@
               "failure_kinds": {
                 "numerical failure": 14
               },
-              "median_abs_eta_cl_converged": 0.32472986553486005,
-              "median_abs_eta_cl_unconverged": 1.2293993245837587,
-              "objective": 32799.761317962606,
+              "median_abs_eta_cl_converged": 0.32472986495604744,
+              "median_abs_eta_cl_unconverged": 1.2293993275357478,
+              "objective": 32799.7608949495,
               "unconverged_subjects": 103
             },
             "fisher_scoring": {
               "failed_subjects": 0,
               "failure_kinds": {},
-              "median_abs_eta_cl_converged": 1.0991806102984836,
+              "median_abs_eta_cl_converged": 1.0991806104598423,
               "median_abs_eta_cl_unconverged": null,
-              "objective": -218.8085915600039,
+              "objective": -218.80859156781514,
               "unconverged_subjects": 0
             }
           },
           "intermediate_hard_failures": "11 subject(s) failed evaluation entirely (not merely non-convergence) during an intermediate gradient/Hessian evaluation while fitting (ret-shash_kurtosis_only-009, ret-shash_kurtosis_only-010, ret-shash_kurtosis_only-020, ret-shash_kurtosis_only-028, ret-shash_kurtosis_only-033, ret-shash_kurtosis_only-072, ret-shash_kurtosis_only-100, ret-shash_kurtosis_only-112, ret-shash_kurtosis_only-116, ret-shash_kurtosis_only-142, ret-shash_kurtosis_only-148); that subject's contribution was dropped from that step's gradient/Hessian, though the final reported point above is checked independently",
           "iterations": 35,
-          "objective": -218.80859934697125,
+          "objective": -218.80859934678628,
           "parameters": {
-            "CL": 4.552390823126451,
-            "ETA_CL_NU": 0.3681030046958673,
-            "Ka": 1.280825403783267,
-            "SIGMA_ADD": 0.022405519099676956,
-            "SIGMA_PROP": 0.057934223196827866,
-            "V": 20.163687742347467
+            "CL": 4.552390823111622,
+            "ETA_CL_NU": 0.368103002542292,
+            "Ka": 1.2808254038367588,
+            "SIGMA_ADD": 0.022405519099697662,
+            "SIGMA_PROP": 0.05793422319766243,
+            "V": 20.163687743288136
           },
-          "wall_seconds": 3.776781958
+          "wall_seconds": 3.813276292
         },
         "fisher_scoring": {
-          "accepted_steps": 46,
+          "accepted_steps": 45,
           "converged": false,
           "fresh_solve_at_fitted_point": {
             "damped_newton": {
@@ -5913,32 +5019,32 @@
               "failure_kinds": {
                 "numerical failure": 5
               },
-              "median_abs_eta_cl_converged": 0.30561923496192167,
-              "median_abs_eta_cl_unconverged": 1.3184113372719493,
-              "objective": 5090.750108417196,
+              "median_abs_eta_cl_converged": 0.30561923496190396,
+              "median_abs_eta_cl_unconverged": 1.31841133727196,
+              "objective": 5090.75010802278,
               "unconverged_subjects": 108
             },
             "fisher_scoring": {
               "failed_subjects": 0,
               "failure_kinds": {},
-              "median_abs_eta_cl_converged": 1.1407203575608083,
+              "median_abs_eta_cl_converged": 1.1407203575607947,
               "median_abs_eta_cl_unconverged": null,
-              "objective": -220.81011254341195,
+              "objective": -220.8101125337385,
               "unconverged_subjects": 0
             }
           },
           "intermediate_hard_failures": null,
-          "iterations": 87,
-          "objective": -220.84434990672108,
+          "iterations": 89,
+          "objective": -220.84434989125333,
           "parameters": {
-            "CL": 4.792558279765727,
-            "ETA_CL_NU": 0.3184846292587922,
-            "Ka": 1.2779107712333209,
-            "SIGMA_ADD": 0.022443027258223436,
-            "SIGMA_PROP": 0.05786847922302708,
-            "V": 20.252980540615223
+            "CL": 4.792558279765648,
+            "ETA_CL_NU": 0.31848462925879506,
+            "Ka": 1.277910771233321,
+            "SIGMA_ADD": 0.022443027258223325,
+            "SIGMA_PROP": 0.05786847922302847,
+            "V": 20.252980540615187
           },
-          "wall_seconds": 5.138598958
+          "wall_seconds": 4.956821
         }
       },
       "htt_smooth": {
@@ -5974,7 +5080,7 @@
             "SIGMA_PROP": 0.05792081173580462,
             "V": 20.150789594534327
           },
-          "wall_seconds": 1.641923917
+          "wall_seconds": 1.672475167
         },
         "fisher_scoring": {
           "accepted_steps": 13,
@@ -6008,7 +5114,7 @@
             "SIGMA_PROP": 0.0579208114086399,
             "V": 20.150789945210715
           },
-          "wall_seconds": 1.537097208
+          "wall_seconds": 1.5896685000000002
         }
       },
       "shash_symmetric": {
@@ -6046,7 +5152,7 @@
             "SIGMA_PROP": 0.05792456213953697,
             "V": 20.132116881298685
           },
-          "wall_seconds": 2.493249375
+          "wall_seconds": 2.452226125
         },
         "fisher_scoring": {
           "accepted_steps": 18,
@@ -6082,7 +5188,7 @@
             "SIGMA_PROP": 0.05792455292718574,
             "V": 20.132112438448488
           },
-          "wall_seconds": 2.071416083
+          "wall_seconds": 2.084199167
         }
       },
       "t_dist": {
@@ -6118,7 +5224,7 @@
             "SIGMA_PROP": 0.05792207107420997,
             "V": 20.120541652127514
           },
-          "wall_seconds": 2.007218542
+          "wall_seconds": 2.001397875
         },
         "fisher_scoring": {
           "accepted_steps": 29,
@@ -6152,7 +5258,7 @@
             "SIGMA_PROP": 0.05792206229320279,
             "V": 20.12054696133581
           },
-          "wall_seconds": 3.687592167
+          "wall_seconds": 3.70242925
         }
       }
     }
@@ -6244,10 +5350,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.009142360957922424,
+              "laplace_minus_oracle": 0.009142360926569726,
               "laplace_nll": -1.3887426098786366,
               "mode_eta_cl": 0.3872008683132674,
-              "oracle_nll": -1.397884970836559,
+              "oracle_nll": -1.3978849708052064,
               "subject": "hti-htt_nu_0p36-041"
             },
             {
@@ -6270,10 +5376,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.013640428660319781,
+              "laplace_minus_oracle": 0.01364042807342214,
               "laplace_nll": -0.7772655475507313,
               "mode_eta_cl": -0.25297758443226476,
-              "oracle_nll": -0.7909059762110511,
+              "oracle_nll": -0.7909059756241534,
               "subject": "hti-htt_nu_0p36-047"
             },
             {
@@ -6296,10 +5402,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01707869227529768,
+              "laplace_minus_oracle": 0.017078692409899343,
               "laplace_nll": -3.3097914623299203,
               "mode_eta_cl": 0.5703822691296143,
-              "oracle_nll": -3.326870154605218,
+              "oracle_nll": -3.3268701547398196,
               "subject": "hti-htt_nu_0p36-056"
             },
             {
@@ -6314,10 +5420,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.025819003959141273,
+              "laplace_minus_oracle": 0.025819003959131503,
               "laplace_nll": -0.9913578812068038,
               "mode_eta_cl": -0.11174991117131992,
-              "oracle_nll": -1.017176885165945,
+              "oracle_nll": -1.0171768851659353,
               "subject": "hti-htt_nu_0p36-064"
             },
             {
@@ -6338,10 +5444,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.013613508330032165,
+              "laplace_minus_oracle": 0.013613508330030388,
               "laplace_nll": -1.5952171376197266,
               "mode_eta_cl": -0.417045670359661,
-              "oracle_nll": -1.6088306459497588,
+              "oracle_nll": -1.608830645949757,
               "subject": "hti-htt_nu_0p36-075"
             },
             {
@@ -6516,7 +5622,7 @@
             }
           ],
           "subjects_mode_near_zero": 11,
-          "sum_laplace_minus_oracle": -0.26941144658119054,
+          "sum_laplace_minus_oracle": -0.26941144706485076,
           "unconverged_subjects": 0
         },
         "nu=0.36": {
@@ -6569,12 +5675,12 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.4368782277774059,
+              "laplace_minus_oracle": -0.43687822777740415,
               "laplace_nll": -6.641371615546673,
               "mode_eta_cl": 0.011179286195173575,
-              "oracle_nll": -6.204493387769267,
+              "oracle_nll": -6.2044933877692685,
               "oracle_nll_double_resolution": -6.190270408798209,
-              "oracle_resolution_shift": 0.014222978971058176,
+              "oracle_resolution_shift": 0.014222978971059952,
               "subject": "hti-htt_nu_0p36-022"
             },
             {
@@ -6619,18 +5725,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.007892597650523303,
+              "laplace_minus_oracle": 0.007892597735534412,
               "laplace_nll": -0.16026887418703373,
               "mode_eta_cl": -0.4011927488091616,
-              "oracle_nll": -0.16816147183755703,
+              "oracle_nll": -0.16816147192256814,
               "subject": "hti-htt_nu_0p36-046"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01467991978194183,
+              "laplace_minus_oracle": 0.014679919840890232,
               "laplace_nll": -0.6786782411448846,
               "mode_eta_cl": -0.2966163535738298,
-              "oracle_nll": -0.6933581609268265,
+              "oracle_nll": -0.6933581609857749,
               "subject": "hti-htt_nu_0p36-047"
             },
             {
@@ -6719,10 +5825,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.030166401674281307,
+              "laplace_minus_oracle": 0.030166401674273313,
               "laplace_nll": -3.521171961572326,
               "mode_eta_cl": 0.6339246945655146,
-              "oracle_nll": -3.5513383632466073,
+              "oracle_nll": -3.5513383632465994,
               "subject": "hti-htt_nu_0p36-088"
             },
             {
@@ -6865,21 +5971,21 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.025548740817330273,
+              "laplace_minus_oracle": 0.025548740817328497,
               "laplace_nll": 0.43019903476443,
               "mode_eta_cl": -0.19031593188043675,
-              "oracle_nll": 0.4046502939470997,
+              "oracle_nll": 0.4046502939471015,
               "subject": "hti-htt_nu_0p36-150"
             }
           ],
           "subjects_mode_near_zero": 10,
-          "sum_laplace_minus_oracle": -0.5704180807615611,
+          "sum_laplace_minus_oracle": -0.5704180806176096,
           "unconverged_subjects": 0
         },
         "nu=0.75": {
           "failed_subjects": 0,
-          "max_abs_error": 1.7021281405861872,
-          "max_abs_error_mode_near_zero": 1.7021281405861872,
+          "max_abs_error": 1.7021281405861863,
+          "max_abs_error_mode_near_zero": 1.7021281405861863,
           "median_abs_error": 0.028900909462711954,
           "rows": [
             {
@@ -6934,10 +6040,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.05325369749203546,
+              "laplace_minus_oracle": 0.053253697492055,
               "laplace_nll": -4.644262281935982,
               "mode_eta_cl": 0.2867376674570313,
-              "oracle_nll": -4.697515979428017,
+              "oracle_nll": -4.697515979428037,
               "subject": "hti-htt_nu_0p36-029"
             },
             {
@@ -6960,10 +6066,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.013857771113340522,
+              "laplace_minus_oracle": 0.013857771113342299,
               "laplace_nll": -0.6393266178284303,
               "mode_eta_cl": 0.5205473361627084,
-              "oracle_nll": -0.6531843889417708,
+              "oracle_nll": -0.6531843889417726,
               "subject": "hti-htt_nu_0p36-041"
             },
             {
@@ -6984,10 +6090,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01709852014799429,
+              "laplace_minus_oracle": 0.01709852134898915,
               "laplace_nll": -0.34995112857709776,
               "mode_eta_cl": -0.38743181208183664,
-              "oracle_nll": -0.36704964872509205,
+              "oracle_nll": -0.3670496499260869,
               "subject": "hti-htt_nu_0p36-047"
             },
             {
@@ -7000,20 +6106,20 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -1.7021281405861872,
+              "laplace_minus_oracle": -1.7021281405861863,
               "laplace_nll": -5.21496588740675,
               "mode_eta_cl": 0.00007840887691268114,
-              "oracle_nll": -3.512837746820563,
+              "oracle_nll": -3.512837746820564,
               "oracle_nll_double_resolution": -3.4897040663422416,
-              "oracle_resolution_shift": 0.023133680478321317,
+              "oracle_resolution_shift": 0.023133680478322205,
               "subject": "hti-htt_nu_0p36-050"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01896581633810479,
+              "laplace_minus_oracle": 0.018965816338103014,
               "laplace_nll": -2.346893866488528,
               "mode_eta_cl": 0.6805707277675721,
-              "oracle_nll": -2.365859682826633,
+              "oracle_nll": -2.365859682826631,
               "subject": "hti-htt_nu_0p36-056"
             },
             {
@@ -7028,10 +6134,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.07129102731798698,
+              "laplace_minus_oracle": 0.0712910269181557,
               "laplace_nll": -1.1088308818955865,
               "mode_eta_cl": -0.21883419601717455,
-              "oracle_nll": -1.1801219092135735,
+              "oracle_nll": -1.1801219088137422,
               "subject": "hti-htt_nu_0p36-064"
             },
             {
@@ -7044,10 +6150,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.140502854638076,
+              "laplace_minus_oracle": 0.14050285453531552,
               "laplace_nll": -2.6275086565205465,
               "mode_eta_cl": -0.21302234077958346,
-              "oracle_nll": -2.7680115111586225,
+              "oracle_nll": -2.768011511055862,
               "subject": "hti-htt_nu_0p36-073"
             },
             {
@@ -7060,10 +6166,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.005765149422745974,
+              "laplace_minus_oracle": 0.005765149422747751,
               "laplace_nll": -1.8162257061004872,
               "mode_eta_cl": -0.42606795188429375,
-              "oracle_nll": -1.8219908555232331,
+              "oracle_nll": -1.821990855523235,
               "subject": "hti-htt_nu_0p36-078"
             },
             {
@@ -7076,18 +6182,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.031284601568663195,
+              "laplace_minus_oracle": 0.031284600859326606,
               "laplace_nll": -2.8688119721894974,
               "mode_eta_cl": 0.7019245151597704,
-              "oracle_nll": -2.9000965737581605,
+              "oracle_nll": -2.900096573048824,
               "subject": "hti-htt_nu_0p36-088"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01071078343786569,
+              "laplace_minus_oracle": 0.010710783647530864,
               "laplace_nll": -1.6877222416979207,
               "mode_eta_cl": -0.4068388218002641,
-              "oracle_nll": -1.6984330251357864,
+              "oracle_nll": -1.6984330253454516,
               "subject": "hti-htt_nu_0p36-089"
             },
             {
@@ -7110,10 +6216,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.010991935731511138,
+              "laplace_minus_oracle": 0.010991935702989952,
               "laplace_nll": -1.4632861212761106,
               "mode_eta_cl": -0.4947454979026299,
-              "oracle_nll": -1.4742780570076217,
+              "oracle_nll": -1.4742780569791005,
               "subject": "hti-htt_nu_0p36-101"
             },
             {
@@ -7142,10 +6248,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.029719827184498726,
+              "laplace_minus_oracle": 0.029719826418803663,
               "laplace_nll": -4.794006847031831,
               "mode_eta_cl": 0.3802202445262498,
-              "oracle_nll": -4.82372667421633,
+              "oracle_nll": -4.8237266734506346,
               "subject": "hti-htt_nu_0p36-113"
             },
             {
@@ -7166,26 +6272,26 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.021832478979030956,
+              "laplace_minus_oracle": 0.021832478990694515,
               "laplace_nll": -2.9421923235179803,
               "mode_eta_cl": -0.28185606647055994,
-              "oracle_nll": -2.9640248024970113,
+              "oracle_nll": -2.964024802508675,
               "subject": "hti-htt_nu_0p36-127"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.06169435966019998,
+              "laplace_minus_oracle": 0.06169436917433524,
               "laplace_nll": 1.3580510254007572,
               "mode_eta_cl": 0.4479193590104864,
-              "oracle_nll": 1.2963566657405572,
+              "oracle_nll": 1.296356656226422,
               "subject": "hti-htt_nu_0p36-130"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.009328048876491746,
+              "laplace_minus_oracle": 0.009328048876488193,
               "laplace_nll": -2.24375513628291,
               "mode_eta_cl": -0.5295741878481778,
-              "oracle_nll": -2.2530831851594018,
+              "oracle_nll": -2.253083185159398,
               "subject": "hti-htt_nu_0p36-133"
             },
             {
@@ -7230,21 +6336,21 @@
             }
           ],
           "subjects_mode_near_zero": 6,
-          "sum_laplace_minus_oracle": -1.7858801118461014,
+          "sum_laplace_minus_oracle": -1.7858801029157685,
           "unconverged_subjects": 0
         },
         "nu=1.5": {
           "failed_subjects": 0,
           "max_abs_error": 323.90955004689886,
           "max_abs_error_mode_near_zero": 323.90955004689886,
-          "median_abs_error": 10.298695770942356,
+          "median_abs_error": 10.298695770942357,
           "rows": [
             {
               "converged": true,
               "laplace_minus_oracle": 15.503194473321017,
               "laplace_nll": 14.878377507308048,
               "mode_eta_cl": 1.5984241973856692e-8,
-              "oracle_nll": -0.6248169660129683,
+              "oracle_nll": -0.6248169660129674,
               "subject": "hti-htt_nu_0p36-001"
             },
             {
@@ -7260,15 +6366,15 @@
               "laplace_minus_oracle": 39.162471746330915,
               "laplace_nll": 35.09421267278072,
               "mode_eta_cl": 2.032919387205874e-8,
-              "oracle_nll": -4.068259073550195,
+              "oracle_nll": -4.068259073550193,
               "subject": "hti-htt_nu_0p36-010"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.16668385720200884,
+              "laplace_minus_oracle": -0.16668385674120945,
               "laplace_nll": -4.981254627693881,
               "mode_eta_cl": -3.940852691044664e-9,
-              "oracle_nll": -4.814570770491872,
+              "oracle_nll": -4.814570770952671,
               "subject": "hti-htt_nu_0p36-012"
             },
             {
@@ -7289,18 +6395,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 4.537130281389814,
+              "laplace_minus_oracle": 4.537130281389793,
               "laplace_nll": 0.2809308871367233,
               "mode_eta_cl": 1.1192070750047459e-8,
-              "oracle_nll": -4.256199394253091,
+              "oracle_nll": -4.25619939425307,
               "subject": "hti-htt_nu_0p36-029"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 7.636317956763034,
+              "laplace_minus_oracle": 7.636317956571722,
               "laplace_nll": 5.399119074810802,
               "mode_eta_cl": -1.3753752829010633e-8,
-              "oracle_nll": -2.2371988819522324,
+              "oracle_nll": -2.2371988817609205,
               "subject": "hti-htt_nu_0p36-030"
             },
             {
@@ -7321,10 +6427,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.5016037984644806,
+              "laplace_minus_oracle": -0.5016037984644184,
               "laplace_nll": -4.952953006355152,
               "mode_eta_cl": -1.0493077483782122e-9,
-              "oracle_nll": -4.451349207890671,
+              "oracle_nll": -4.4513492078907335,
               "subject": "hti-htt_nu_0p36-043"
             },
             {
@@ -7337,10 +6443,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 19.265751338488908,
+              "laplace_minus_oracle": 19.265751338770112,
               "laplace_nll": 19.599090651816308,
               "mode_eta_cl": -2.284277618840588e-8,
-              "oracle_nll": 0.3333393133274001,
+              "oracle_nll": 0.3333393130461957,
               "subject": "hti-htt_nu_0p36-047"
             },
             {
@@ -7371,10 +6477,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.3102339546176207,
+              "laplace_minus_oracle": -0.3102339550727029,
               "laplace_nll": -4.298144222950732,
               "mode_eta_cl": 3.265048494925313e-9,
-              "oracle_nll": -3.9879102683331116,
+              "oracle_nll": -3.9879102678780294,
               "subject": "hti-htt_nu_0p36-057"
             },
             {
@@ -7387,10 +6493,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 30.327042912741657,
+              "laplace_minus_oracle": 30.32704291250526,
               "laplace_nll": 27.638748123113057,
               "mode_eta_cl": 2.063161954000221e-8,
-              "oracle_nll": -2.6882947896286007,
+              "oracle_nll": -2.6882947893922013,
               "subject": "hti-htt_nu_0p36-071"
             },
             {
@@ -7403,12 +6509,12 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 95.78269065056216,
+              "laplace_minus_oracle": 95.78269065056213,
               "laplace_nll": 95.88105361565138,
               "mode_eta_cl": -5.782458979887904e-8,
-              "oracle_nll": 0.09836296508922082,
-              "oracle_nll_double_resolution": 0.10659393342908885,
-              "oracle_resolution_shift": 0.008230968339868028,
+              "oracle_nll": 0.09836296508924391,
+              "oracle_nll_double_resolution": 0.1065939334290924,
+              "oracle_resolution_shift": 0.008230968339848488,
               "subject": "hti-htt_nu_0p36-075"
             },
             {
@@ -7421,10 +6527,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.38549899860579595,
+              "laplace_minus_oracle": -0.38549899928864884,
               "laplace_nll": -3.8902916642110283,
               "mode_eta_cl": -2.2016841410715906e-9,
-              "oracle_nll": -3.5047926656052324,
+              "oracle_nll": -3.5047926649223795,
               "subject": "hti-htt_nu_0p36-085"
             },
             {
@@ -7432,17 +6538,17 @@
               "laplace_minus_oracle": 100.35355831630619,
               "laplace_nll": 98.35065912897781,
               "mode_eta_cl": 2.968138983263234e-8,
-              "oracle_nll": -2.002899187328378,
+              "oracle_nll": -2.0028991873283797,
               "oracle_nll_double_resolution": -1.986924090216986,
-              "oracle_resolution_shift": 0.01597509711139189,
+              "oracle_resolution_shift": 0.015975097111393666,
               "subject": "hti-htt_nu_0p36-088"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 22.74139602309948,
+              "laplace_minus_oracle": 22.741396023099487,
               "laplace_nll": 21.778821221922705,
               "mode_eta_cl": -2.3988352163191018e-8,
-              "oracle_nll": -0.9625748011767756,
+              "oracle_nll": -0.9625748011767818,
               "subject": "hti-htt_nu_0p36-089"
             },
             {
@@ -7529,10 +6635,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 22.57636981834186,
+              "laplace_minus_oracle": 22.576369818357435,
               "laplace_nll": 24.66660062280698,
               "mode_eta_cl": 1.632679190594413e-8,
-              "oracle_nll": 2.0902308044651203,
+              "oracle_nll": 2.0902308044495452,
               "subject": "hti-htt_nu_0p36-130"
             },
             {
@@ -7547,10 +6653,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 10.298695770942356,
+              "laplace_minus_oracle": 10.298695770942357,
               "laplace_nll": 7.704820724310677,
               "mode_eta_cl": -1.7155150521434642e-8,
-              "oracle_nll": -2.5938750466316796,
+              "oracle_nll": -2.5938750466316804,
               "subject": "hti-htt_nu_0p36-134"
             },
             {
@@ -7563,10 +6669,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 8.905313376089854,
+              "laplace_minus_oracle": 8.905313376089856,
               "laplace_nll": 7.352554788116741,
               "mode_eta_cl": 1.3047565115747735e-8,
-              "oracle_nll": -1.5527585879731127,
+              "oracle_nll": -1.5527585879731145,
               "subject": "hti-htt_nu_0p36-143"
             },
             {
@@ -7587,7 +6693,7 @@
             }
           ],
           "subjects_mode_near_zero": 42,
-          "sum_laplace_minus_oracle": 1181.0248823550892,
+          "sum_laplace_minus_oracle": 1181.0248823542809,
           "unconverged_subjects": 0
         }
       },
@@ -10502,9 +9608,9 @@
       "htt": {
         "nu=0.2": {
           "failed_subjects": 0,
-          "max_abs_error": 1.925978416335802,
+          "max_abs_error": 1.9259784163357914,
           "max_abs_error_mode_near_zero": 0.04195921307643724,
-          "median_abs_error": 0.024973909291043483,
+          "median_abs_error": 0.024973909291041707,
           "rows": [
             {
               "converged": true,
@@ -10566,10 +9672,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.04352748005942075,
+              "laplace_minus_oracle": -0.0435274800594172,
               "laplace_nll": -8.959881735126851,
               "mode_eta_cl": 3.0490471734844222,
-              "oracle_nll": -8.91635425506743,
+              "oracle_nll": -8.916354255067434,
               "subject": "ret-shash_kurtosis_only-010"
             },
             {
@@ -10614,20 +9720,20 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.08875793006681398,
+              "laplace_minus_oracle": 0.08875793006681221,
               "laplace_nll": -6.27293295275085,
               "mode_eta_cl": 1.3484977372434228,
-              "oracle_nll": -6.361690882817664,
+              "oracle_nll": -6.361690882817662,
               "subject": "ret-shash_kurtosis_only-018"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -1.2304589072910455,
+              "laplace_minus_oracle": -1.230458907291049,
               "laplace_nll": -8.092614110836935,
               "mode_eta_cl": 1.5127406249683244,
-              "oracle_nll": -6.86215520354589,
-              "oracle_nll_double_resolution": -6.197558260349176,
-              "oracle_resolution_shift": 0.664596943196714,
+              "oracle_nll": -6.862155203545886,
+              "oracle_nll_double_resolution": -6.197558260349201,
+              "oracle_resolution_shift": 0.6645969431966856,
               "subject": "ret-shash_kurtosis_only-019"
             },
             {
@@ -10674,10 +9780,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.22634916593283094,
+              "laplace_minus_oracle": -0.22634945614312585,
               "laplace_nll": -14.624357680685094,
               "mode_eta_cl": 3.75443961661291,
-              "oracle_nll": -14.398008514752263,
+              "oracle_nll": -14.398008224541968,
               "subject": "ret-shash_kurtosis_only-028"
             },
             {
@@ -10714,10 +9820,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.22491786803547953,
+              "laplace_minus_oracle": 0.2249178680354813,
               "laplace_nll": -15.738620707861045,
               "mode_eta_cl": 4.877277890697865,
-              "oracle_nll": -15.963538575896525,
+              "oracle_nll": -15.963538575896527,
               "subject": "ret-shash_kurtosis_only-033"
             },
             {
@@ -10842,10 +9948,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.06636283709561219,
+              "laplace_minus_oracle": -0.06636283709560686,
               "laplace_nll": -9.327007168254225,
               "mode_eta_cl": 1.7212854956007964,
-              "oracle_nll": -9.260644331158613,
+              "oracle_nll": -9.260644331158618,
               "subject": "ret-shash_kurtosis_only-053"
             },
             {
@@ -10946,10 +10052,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.19158312194215465,
+              "laplace_minus_oracle": 0.19158312193773064,
               "laplace_nll": 5.250987481959266,
               "mode_eta_cl": -2.907997572969917,
-              "oracle_nll": 5.059404360017111,
+              "oracle_nll": 5.059404360021535,
               "subject": "ret-shash_kurtosis_only-068"
             },
             {
@@ -11010,12 +10116,12 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 1.925978416335802,
+              "laplace_minus_oracle": 1.9259784163357914,
               "laplace_nll": -9.930541893149343,
               "mode_eta_cl": 1.4451767490532523,
-              "oracle_nll": -11.856520309485145,
-              "oracle_nll_double_resolution": -11.217617336231095,
-              "oracle_resolution_shift": 0.6389029732540497,
+              "oracle_nll": -11.856520309485134,
+              "oracle_nll_double_resolution": -11.217617336231097,
+              "oracle_resolution_shift": 0.6389029732540372,
               "subject": "ret-shash_kurtosis_only-079"
             },
             {
@@ -11086,10 +10192,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01906161228168468,
+              "laplace_minus_oracle": 0.019061612281683793,
               "laplace_nll": -6.312534486907737,
               "mode_eta_cl": 0.6909031884539425,
-              "oracle_nll": -6.331596099189421,
+              "oracle_nll": -6.3315960991894205,
               "subject": "ret-shash_kurtosis_only-092"
             },
             {
@@ -11142,18 +10248,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.08066496028441694,
+              "laplace_minus_oracle": -0.08066496028442316,
               "laplace_nll": -7.956395201308812,
               "mode_eta_cl": 1.3951335518971193,
-              "oracle_nll": -7.875730241024395,
+              "oracle_nll": -7.875730241024389,
               "subject": "ret-shash_kurtosis_only-099"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.007335056010823848,
+              "laplace_minus_oracle": 0.007335056010827401,
               "laplace_nll": -16.6596280992341,
               "mode_eta_cl": 4.633621235223346,
-              "oracle_nll": -16.666963155244925,
+              "oracle_nll": -16.66696315524493,
               "subject": "ret-shash_kurtosis_only-100"
             },
             {
@@ -11190,10 +10296,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.002397051147473128,
+              "laplace_minus_oracle": 0.002397051147467799,
               "laplace_nll": 6.953656249959344,
               "mode_eta_cl": -0.9928154068408053,
-              "oracle_nll": 6.951259198811871,
+              "oracle_nll": 6.951259198811877,
               "subject": "ret-shash_kurtosis_only-107"
             },
             {
@@ -11214,18 +10320,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.0022380752720696506,
+              "laplace_minus_oracle": -0.0022380752720732033,
               "laplace_nll": -13.350002577515463,
               "mode_eta_cl": 4.2292774416117505,
-              "oracle_nll": -13.347764502243393,
+              "oracle_nll": -13.34776450224339,
               "subject": "ret-shash_kurtosis_only-112"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.012390792909886983,
+              "laplace_minus_oracle": 0.01239079290988876,
               "laplace_nll": 11.472573914765679,
               "mode_eta_cl": -1.6420225666381694,
-              "oracle_nll": 11.460183121855792,
+              "oracle_nll": 11.46018312185579,
               "subject": "ret-shash_kurtosis_only-113"
             },
             {
@@ -11238,10 +10344,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.1872748013163914,
+              "laplace_minus_oracle": 0.18727480131639318,
               "laplace_nll": -15.761697400321705,
               "mode_eta_cl": 4.801704999009448,
-              "oracle_nll": -15.948972201638096,
+              "oracle_nll": -15.948972201638098,
               "subject": "ret-shash_kurtosis_only-116"
             },
             {
@@ -11390,10 +10496,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.14991988187286642,
+              "laplace_minus_oracle": 0.14991988187286465,
               "laplace_nll": 0.3151466921521098,
               "mode_eta_cl": 1.3614935471961067,
-              "oracle_nll": 0.16522681027924335,
+              "oracle_nll": 0.16522681027924513,
               "subject": "ret-shash_kurtosis_only-141"
             },
             {
@@ -11438,23 +10544,23 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.014660084578218324,
+              "laplace_minus_oracle": 0.01466008465781421,
               "laplace_nll": 4.206383090518152,
               "mode_eta_cl": -1.680386100204081,
-              "oracle_nll": 4.1917230059399335,
+              "oracle_nll": 4.191723005860338,
               "subject": "ret-shash_kurtosis_only-149"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.024973909291043483,
+              "laplace_minus_oracle": 0.024973909291041707,
               "laplace_nll": -9.037015839237215,
               "mode_eta_cl": 2.1576592549718288,
-              "oracle_nll": -9.061989748528259,
+              "oracle_nll": -9.061989748528257,
               "subject": "ret-shash_kurtosis_only-150"
             }
           ],
           "subjects_mode_near_zero": 1,
-          "sum_laplace_minus_oracle": 4.751600404251747,
+          "sum_laplace_minus_oracle": 4.751600114116607,
           "unconverged_subjects": 0
         },
         "nu=0.36": {
@@ -11465,10 +10571,10 @@
           "rows": [
             {
               "converged": true,
-              "laplace_minus_oracle": 0.8073522932699086,
+              "laplace_minus_oracle": 0.8073522932699113,
               "laplace_nll": 6.803700425613918,
               "mode_eta_cl": -2.281279857599808,
-              "oracle_nll": 5.99634813234401,
+              "oracle_nll": 5.996348132344007,
               "subject": "ret-shash_kurtosis_only-001"
             },
             {
@@ -11513,18 +10619,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.005101396856884932,
+              "laplace_minus_oracle": 0.005101396856888485,
               "laplace_nll": -12.149921327850643,
               "mode_eta_cl": 2.568979094872048,
-              "oracle_nll": -12.155022724707528,
+              "oracle_nll": -12.155022724707532,
               "subject": "ret-shash_kurtosis_only-009"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.052138865908775145,
+              "laplace_minus_oracle": -0.052136811670273175,
               "laplace_nll": -9.069770673760312,
               "mode_eta_cl": 2.674512878724212,
-              "oracle_nll": -9.017631807851537,
+              "oracle_nll": -9.017633862090038,
               "subject": "ret-shash_kurtosis_only-010"
             },
             {
@@ -11605,18 +10711,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.1881477360679331,
+              "laplace_minus_oracle": 0.18814773605625446,
               "laplace_nll": 3.2045670189223494,
               "mode_eta_cl": -3.0026937721698506,
-              "oracle_nll": 3.0164192828544163,
+              "oracle_nll": 3.016419282866095,
               "subject": "ret-shash_kurtosis_only-025"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.007072657586570941,
+              "laplace_minus_oracle": 0.007072657586567388,
               "laplace_nll": 5.425255782758015,
               "mode_eta_cl": -1.4096669263879835,
-              "oracle_nll": 5.418183125171444,
+              "oracle_nll": 5.418183125171447,
               "subject": "ret-shash_kurtosis_only-026"
             },
             {
@@ -11701,10 +10807,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.03349868098155717,
+              "laplace_minus_oracle": 0.03349868098155806,
               "laplace_nll": -5.544437268415933,
               "mode_eta_cl": 0.6449037832043916,
-              "oracle_nll": -5.5779359493974905,
+              "oracle_nll": -5.577935949397491,
               "subject": "ret-shash_kurtosis_only-039"
             },
             {
@@ -11725,10 +10831,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.010092468888827977,
+              "laplace_minus_oracle": 0.010092468857190173,
               "laplace_nll": 1.5131545132440762,
               "mode_eta_cl": -1.0997980012817266,
-              "oracle_nll": 1.5030620443552483,
+              "oracle_nll": 1.503062044386886,
               "subject": "ret-shash_kurtosis_only-043"
             },
             {
@@ -11749,10 +10855,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01187028506777299,
+              "laplace_minus_oracle": 0.011870285067774766,
               "laplace_nll": 5.1562859568817565,
               "mode_eta_cl": -1.4716009033642838,
-              "oracle_nll": 5.1444156718139835,
+              "oracle_nll": 5.144415671813982,
               "subject": "ret-shash_kurtosis_only-047"
             },
             {
@@ -11829,10 +10935,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.13172422803732253,
+              "laplace_minus_oracle": 0.1317242057988146,
               "laplace_nll": -8.991413265631687,
               "mode_eta_cl": 1.6469425319236244,
-              "oracle_nll": -9.12313749366901,
+              "oracle_nll": -9.123137471430502,
               "subject": "ret-shash_kurtosis_only-057"
             },
             {
@@ -11893,10 +10999,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.15219450027164205,
+              "laplace_minus_oracle": 0.15219450027164116,
               "laplace_nll": 2.5561577867229617,
               "mode_eta_cl": -3.086590319110805,
-              "oracle_nll": 2.4039632864513196,
+              "oracle_nll": 2.4039632864513205,
               "subject": "ret-shash_kurtosis_only-067"
             },
             {
@@ -11909,18 +11015,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.0012541858523209548,
+              "laplace_minus_oracle": 0.0012541858523227312,
               "laplace_nll": -0.28525842780892896,
               "mode_eta_cl": -0.5396330031023516,
-              "oracle_nll": -0.2865126136612499,
+              "oracle_nll": -0.2865126136612517,
               "subject": "ret-shash_kurtosis_only-069"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.011642226216096674,
+              "laplace_minus_oracle": 0.011642226002068767,
               "laplace_nll": -14.004042044550177,
               "mode_eta_cl": 2.6490608597053553,
-              "oracle_nll": -14.015684270766274,
+              "oracle_nll": -14.015684270552246,
               "subject": "ret-shash_kurtosis_only-072"
             },
             {
@@ -11957,10 +11063,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.026591460105908737,
+              "laplace_minus_oracle": 0.026591460105910514,
               "laplace_nll": -7.279834966655409,
               "mode_eta_cl": 2.1302211680971235,
-              "oracle_nll": -7.306426426761318,
+              "oracle_nll": -7.30642642676132,
               "subject": "ret-shash_kurtosis_only-078"
             },
             {
@@ -11975,10 +11081,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.011039587382769334,
+              "laplace_minus_oracle": -0.01103958770641178,
               "laplace_nll": -5.266821363406386,
               "mode_eta_cl": 1.069943522222284,
-              "oracle_nll": -5.255781776023617,
+              "oracle_nll": -5.255781775699974,
               "subject": "ret-shash_kurtosis_only-080"
             },
             {
@@ -11991,10 +11097,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.012274664963687343,
+              "laplace_minus_oracle": -0.01227466496366958,
               "laplace_nll": -7.922151529750028,
               "mode_eta_cl": 1.7656283213834418,
-              "oracle_nll": -7.909876864786341,
+              "oracle_nll": -7.909876864786359,
               "subject": "ret-shash_kurtosis_only-083"
             },
             {
@@ -12015,26 +11121,26 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.03637140254603599,
+              "laplace_minus_oracle": 0.03637140265059147,
               "laplace_nll": 2.2859674139187196,
               "mode_eta_cl": -1.688177395717925,
-              "oracle_nll": 2.2495960113726836,
+              "oracle_nll": 2.249596011268128,
               "subject": "ret-shash_kurtosis_only-087"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.057240617001102834,
+              "laplace_minus_oracle": -0.05724062106919092,
               "laplace_nll": -13.327814502266872,
               "mode_eta_cl": 2.9534454071748684,
-              "oracle_nll": -13.270573885265769,
+              "oracle_nll": -13.27057388119768,
               "subject": "ret-shash_kurtosis_only-088"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.016861531530112828,
+              "laplace_minus_oracle": 0.016861531530114604,
               "laplace_nll": 4.723652194318822,
               "mode_eta_cl": -1.5642038725202105,
-              "oracle_nll": 4.706790662788709,
+              "oracle_nll": 4.706790662788707,
               "subject": "ret-shash_kurtosis_only-091"
             },
             {
@@ -12071,10 +11177,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.07375052609477617,
+              "laplace_minus_oracle": 0.0737505260947584,
               "laplace_nll": 4.016740184538065,
               "mode_eta_cl": -2.0504570639700463,
-              "oracle_nll": 3.942989658443289,
+              "oracle_nll": 3.942989658443307,
               "subject": "ret-shash_kurtosis_only-096"
             },
             {
@@ -12235,10 +11341,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.013849860053520402,
+              "laplace_minus_oracle": 0.013849860053525731,
               "laplace_nll": -9.795879086620062,
               "mode_eta_cl": 2.0440708549276883,
-              "oracle_nll": -9.809728946673582,
+              "oracle_nll": -9.809728946673587,
               "subject": "ret-shash_kurtosis_only-124"
             },
             {
@@ -12379,10 +11485,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.006379258174087354,
+              "laplace_minus_oracle": 0.006379258174088243,
               "laplace_nll": -4.354834106988161,
               "mode_eta_cl": 1.3021682701763206,
-              "oracle_nll": -4.361213365162248,
+              "oracle_nll": -4.361213365162249,
               "subject": "ret-shash_kurtosis_only-146"
             },
             {
@@ -12403,15 +11509,15 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.019935124260422654,
+              "laplace_minus_oracle": 0.019935124133619198,
               "laplace_nll": -8.945529372988508,
               "mode_eta_cl": 1.971070719393902,
-              "oracle_nll": -8.96546449724893,
+              "oracle_nll": -8.965464497122127,
               "subject": "ret-shash_kurtosis_only-150"
             }
           ],
           "subjects_mode_near_zero": 0,
-          "sum_laplace_minus_oracle": -12.574663279204701,
+          "sum_laplace_minus_oracle": -12.574661251876014,
           "unconverged_subjects": 0
         },
         "nu=0.3681030046958673": {
@@ -12462,18 +11568,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.005735805246934067,
+              "laplace_minus_oracle": 0.005735805246932291,
               "laplace_nll": 0.9461837684135586,
               "mode_eta_cl": -0.6150432600582091,
-              "oracle_nll": 0.9404479631666245,
+              "oracle_nll": 0.9404479631666263,
               "subject": "ret-shash_kurtosis_only-008"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.0050994960506951514,
+              "laplace_minus_oracle": 0.005099496050696928,
               "laplace_nll": -12.149722824591013,
               "mode_eta_cl": 2.5546643004251974,
-              "oracle_nll": -12.154822320641708,
+              "oracle_nll": -12.15482232064171,
               "subject": "ret-shash_kurtosis_only-009"
             },
             {
@@ -12518,10 +11624,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.051624426667768564,
+              "laplace_minus_oracle": 0.05162442702504899,
               "laplace_nll": -2.2427427226427876,
               "mode_eta_cl": 0.16360425019452285,
-              "oracle_nll": -2.294367149310556,
+              "oracle_nll": -2.2943671496678366,
               "subject": "ret-shash_kurtosis_only-017"
             },
             {
@@ -12544,12 +11650,12 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -5.570078190493948,
+              "laplace_minus_oracle": -5.5700781904939305,
               "laplace_nll": -16.437884088992313,
               "mode_eta_cl": 3.17341220167621,
-              "oracle_nll": -10.867805898498364,
+              "oracle_nll": -10.867805898498382,
               "oracle_nll_double_resolution": -16.899639204622897,
-              "oracle_resolution_shift": -6.031833306124533,
+              "oracle_resolution_shift": -6.031833306124515,
               "subject": "ret-shash_kurtosis_only-020"
             },
             {
@@ -12562,10 +11668,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.19269208494022605,
+              "laplace_minus_oracle": 0.19269127258823948,
               "laplace_nll": 3.188201611391984,
               "mode_eta_cl": -2.9875103138255557,
-              "oracle_nll": 2.995509526451758,
+              "oracle_nll": 2.9955103388037445,
               "subject": "ret-shash_kurtosis_only-025"
             },
             {
@@ -12586,18 +11692,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.2262267224136867,
+              "laplace_minus_oracle": -0.2262267269281253,
               "laplace_nll": -14.934880418320708,
               "mode_eta_cl": 3.194219244968524,
-              "oracle_nll": -14.70865369590702,
+              "oracle_nll": -14.708653691392582,
               "subject": "ret-shash_kurtosis_only-028"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.0247105493299995,
+              "laplace_minus_oracle": 0.024710549329997722,
               "laplace_nll": 3.3331924480614767,
               "mode_eta_cl": -0.598948162254571,
-              "oracle_nll": 3.3084818987314772,
+              "oracle_nll": 3.308481898731479,
               "subject": "ret-shash_kurtosis_only-029"
             },
             {
@@ -12634,10 +11740,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.08773880755484065,
+              "laplace_minus_oracle": 0.08773880513761867,
               "laplace_nll": -6.672959219378999,
               "mode_eta_cl": 1.295348823297184,
-              "oracle_nll": -6.76069802693384,
+              "oracle_nll": -6.760698024516618,
               "subject": "ret-shash_kurtosis_only-034"
             },
             {
@@ -12658,10 +11764,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.033480155513463394,
+              "laplace_minus_oracle": 0.03348015551346517,
               "laplace_nll": -5.540612717386857,
               "mode_eta_cl": 0.6465822954983785,
-              "oracle_nll": -5.57409287290032,
+              "oracle_nll": -5.574092872900322,
               "subject": "ret-shash_kurtosis_only-039"
             },
             {
@@ -12786,10 +11892,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.13133373624194533,
+              "laplace_minus_oracle": 0.13133374653751062,
               "laplace_nll": -8.984986452364243,
               "mode_eta_cl": 1.642085281608205,
-              "oracle_nll": -9.116320188606188,
+              "oracle_nll": -9.116320198901754,
               "subject": "ret-shash_kurtosis_only-057"
             },
             {
@@ -12818,10 +11924,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.007165204855507756,
+              "laplace_minus_oracle": 0.007165204855509533,
               "laplace_nll": -0.42191603892696916,
               "mode_eta_cl": -0.4760537670023829,
-              "oracle_nll": -0.4290812437824769,
+              "oracle_nll": -0.4290812437824787,
               "subject": "ret-shash_kurtosis_only-061"
             },
             {
@@ -12874,10 +11980,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.011633178078458428,
+              "laplace_minus_oracle": 0.011633178078456652,
               "laplace_nll": -14.004467783233181,
               "mode_eta_cl": 2.63383652415078,
-              "oracle_nll": -14.01610096131164,
+              "oracle_nll": -14.016100961311638,
               "subject": "ret-shash_kurtosis_only-072"
             },
             {
@@ -12940,10 +12046,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.13291566621093764,
+              "laplace_minus_oracle": -0.13291566621092343,
               "laplace_nll": -6.756355847862681,
               "mode_eta_cl": 3.0868852591992,
-              "oracle_nll": -6.623440181651743,
+              "oracle_nll": -6.623440181651757,
               "subject": "ret-shash_kurtosis_only-081"
             },
             {
@@ -12972,10 +12078,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.03632440506524626,
+              "laplace_minus_oracle": 0.036324404517623865,
               "laplace_nll": 2.2911188746606475,
               "mode_eta_cl": -1.6830071687270152,
-              "oracle_nll": 2.254794469595401,
+              "oracle_nll": 2.2547944701430236,
               "subject": "ret-shash_kurtosis_only-087"
             },
             {
@@ -12988,18 +12094,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01683466986399651,
+              "laplace_minus_oracle": 0.016834669864000062,
               "laplace_nll": 4.730249407267754,
               "mode_eta_cl": -1.5600749318106324,
-              "oracle_nll": 4.713414737403758,
+              "oracle_nll": 4.713414737403754,
               "subject": "ret-shash_kurtosis_only-091"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.018624066505902093,
+              "laplace_minus_oracle": 0.018624065547412805,
               "laplace_nll": -6.223700942707477,
               "mode_eta_cl": 0.723024570773988,
-              "oracle_nll": -6.2423250092133795,
+              "oracle_nll": -6.24232500825489,
               "subject": "ret-shash_kurtosis_only-092"
             },
             {
@@ -13028,10 +12134,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.07380745442262171,
+              "laplace_minus_oracle": 0.0738074544226226,
               "laplace_nll": 4.020030334511096,
               "mode_eta_cl": -2.0419150387751426,
-              "oracle_nll": 3.9462228800884747,
+              "oracle_nll": 3.9462228800884738,
               "subject": "ret-shash_kurtosis_only-096"
             },
             {
@@ -13086,18 +12192,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.015968641224129332,
+              "laplace_minus_oracle": 0.015968641224127555,
               "laplace_nll": 2.5729884879064966,
               "mode_eta_cl": -1.3132161932642834,
-              "oracle_nll": 2.5570198466823673,
+              "oracle_nll": 2.557019846682369,
               "subject": "ret-shash_kurtosis_only-104"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.05313398481040599,
+              "laplace_minus_oracle": -0.05313398481040421,
               "laplace_nll": -3.8426699190305764,
               "mode_eta_cl": 1.5596787595933215,
-              "oracle_nll": -3.7895359342201704,
+              "oracle_nll": -3.789535934220172,
               "subject": "ret-shash_kurtosis_only-105"
             },
             {
@@ -13200,10 +12306,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.014832632558894332,
+              "laplace_minus_oracle": 0.014832632558896108,
               "laplace_nll": -12.780040673347678,
               "mode_eta_cl": 2.1034105767087925,
-              "oracle_nll": -12.794873305906572,
+              "oracle_nll": -12.794873305906574,
               "subject": "ret-shash_kurtosis_only-125"
             },
             {
@@ -13248,10 +12354,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.0392275867250933,
+              "laplace_minus_oracle": 0.039227586725095076,
               "laplace_nll": 3.4828457527025,
               "mode_eta_cl": -1.8995219347265582,
-              "oracle_nll": 3.4436181659774068,
+              "oracle_nll": 3.443618165977405,
               "subject": "ret-shash_kurtosis_only-133"
             },
             {
@@ -13304,10 +12410,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.15140303082339068,
+              "laplace_minus_oracle": 0.15140303082340667,
               "laplace_nll": 0.4727931623589634,
               "mode_eta_cl": 1.310909117442559,
-              "oracle_nll": 0.3213901315355727,
+              "oracle_nll": 0.32139013153555673,
               "subject": "ret-shash_kurtosis_only-141"
             },
             {
@@ -13360,15 +12466,15 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01938397912201495,
+              "laplace_minus_oracle": 0.01938397912200962,
               "laplace_nll": -8.940589735618587,
               "mode_eta_cl": 1.9631665177677922,
-              "oracle_nll": -8.959973714740602,
+              "oracle_nll": -8.959973714740597,
               "subject": "ret-shash_kurtosis_only-150"
             }
           ],
           "subjects_mode_near_zero": 0,
-          "sum_laplace_minus_oracle": -12.90324775394124,
+          "sum_laplace_minus_oracle": -12.903248564078105,
           "unconverged_subjects": 0
         },
         "nu=0.75": {
@@ -13395,10 +12501,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.023996902225789096,
+              "laplace_minus_oracle": 0.02399690222578732,
               "laplace_nll": 3.9552500765107124,
               "mode_eta_cl": -1.5422961704431655,
-              "oracle_nll": 3.9312531742849233,
+              "oracle_nll": 3.931253174284925,
               "subject": "ret-shash_kurtosis_only-004"
             },
             {
@@ -13427,18 +12533,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.0017698036269333528,
+              "laplace_minus_oracle": -0.0017698036269369055,
               "laplace_nll": -12.037468128119679,
               "mode_eta_cl": 2.081797522899948,
-              "oracle_nll": -12.035698324492746,
+              "oracle_nll": -12.035698324492742,
               "subject": "ret-shash_kurtosis_only-009"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.05128266714153362,
+              "laplace_minus_oracle": -0.05128367466916117,
               "laplace_nll": -9.039174152796493,
               "mode_eta_cl": 2.1480664840999673,
-              "oracle_nll": -8.98789148565496,
+              "oracle_nll": -8.987890478127332,
               "subject": "ret-shash_kurtosis_only-010"
             },
             {
@@ -13527,10 +12633,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.03545267911742478,
+              "laplace_minus_oracle": -0.035452679117423,
               "laplace_nll": 5.724838328727959,
               "mode_eta_cl": -1.3058716031729227,
-              "oracle_nll": 5.7602910078453835,
+              "oracle_nll": 5.760291007845382,
               "subject": "ret-shash_kurtosis_only-026"
             },
             {
@@ -13543,10 +12649,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.1844516854149738,
+              "laplace_minus_oracle": -0.18445689035322843,
               "laplace_nll": -15.061093807033458,
               "mode_eta_cl": 2.4808101772882645,
-              "oracle_nll": -14.876642121618485,
+              "oracle_nll": -14.87663691668023,
               "subject": "ret-shash_kurtosis_only-028"
             },
             {
@@ -13647,26 +12753,26 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.0004017553322843703,
+              "laplace_minus_oracle": 0.00040175533228259397,
               "laplace_nll": -0.12543175512722504,
               "mode_eta_cl": -0.6462522520435225,
-              "oracle_nll": -0.1258335104595094,
+              "oracle_nll": -0.12583351045950764,
               "subject": "ret-shash_kurtosis_only-045"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.40603745008982184,
+              "laplace_minus_oracle": 0.4060374530474373,
               "laplace_nll": 5.319656595236344,
               "mode_eta_cl": -2.122724371441145,
-              "oracle_nll": 4.913619145146522,
+              "oracle_nll": 4.913619142188907,
               "subject": "ret-shash_kurtosis_only-046"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.002283994880228235,
+              "laplace_minus_oracle": -0.0022839949674846594,
               "laplace_nll": 5.4504095932979055,
               "mode_eta_cl": -1.3502893445555197,
-              "oracle_nll": 5.452693588178134,
+              "oracle_nll": 5.45269358826539,
               "subject": "ret-shash_kurtosis_only-047"
             },
             {
@@ -13711,10 +12817,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.14118184123833544,
+              "laplace_minus_oracle": -0.1411818381093024,
               "laplace_nll": -8.920502288118113,
               "mode_eta_cl": 1.4512998162901904,
-              "oracle_nll": -8.779320446879778,
+              "oracle_nll": -8.779320450008811,
               "subject": "ret-shash_kurtosis_only-053"
             },
             {
@@ -13791,10 +12897,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.005460438255237676,
+              "laplace_minus_oracle": -0.005460438257506084,
               "laplace_nll": 8.482313112957023,
               "mode_eta_cl": -1.352062613351987,
-              "oracle_nll": 8.48777355121226,
+              "oracle_nll": 8.487773551214529,
               "subject": "ret-shash_kurtosis_only-063"
             },
             {
@@ -13849,10 +12955,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.02850471685263356,
+              "laplace_minus_oracle": 0.028504716884544035,
               "laplace_nll": 2.501288093423995,
               "mode_eta_cl": -1.5929663031911063,
-              "oracle_nll": 2.4727833765713614,
+              "oracle_nll": 2.472783376539451,
               "subject": "ret-shash_kurtosis_only-074"
             },
             {
@@ -13891,10 +12997,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.047452571387760045,
+              "laplace_minus_oracle": -0.0474525713877636,
               "laplace_nll": -5.006159619971605,
               "mode_eta_cl": 1.0539801177633787,
-              "oracle_nll": -4.958707048583845,
+              "oracle_nll": -4.958707048583841,
               "subject": "ret-shash_kurtosis_only-080"
             },
             {
@@ -13907,10 +13013,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.058892059098308636,
+              "laplace_minus_oracle": -0.05889205909829798,
               "laplace_nll": -7.618092557183262,
               "mode_eta_cl": 1.5555557501590735,
-              "oracle_nll": -7.559200498084953,
+              "oracle_nll": -7.559200498084964,
               "subject": "ret-shash_kurtosis_only-083"
             },
             {
@@ -13939,18 +13045,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.0655012883661037,
+              "laplace_minus_oracle": -0.06550128836610725,
               "laplace_nll": -13.344873595106222,
               "mode_eta_cl": 2.320516153348478,
-              "oracle_nll": -13.279372306740118,
+              "oracle_nll": -13.279372306740115,
               "subject": "ret-shash_kurtosis_only-088"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01644996328196502,
+              "laplace_minus_oracle": 0.016449963281962354,
               "laplace_nll": 5.007626152826676,
               "mode_eta_cl": -1.416013902010462,
-              "oracle_nll": 4.991176189544711,
+              "oracle_nll": 4.9911761895447135,
               "subject": "ret-shash_kurtosis_only-091"
             },
             {
@@ -13963,18 +13069,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.025283789643572252,
+              "laplace_minus_oracle": 0.0252837896435687,
               "laplace_nll": 3.9892090794467268,
               "mode_eta_cl": -1.5575466947716177,
-              "oracle_nll": 3.9639252898031545,
+              "oracle_nll": 3.963925289803158,
               "subject": "ret-shash_kurtosis_only-093"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.07469147686234212,
+              "laplace_minus_oracle": 0.07469147686234301,
               "laplace_nll": -6.8033110590964725,
               "mode_eta_cl": 0.9615620507829491,
-              "oracle_nll": -6.878002535958815,
+              "oracle_nll": -6.8780025359588155,
               "subject": "ret-shash_kurtosis_only-094"
             },
             {
@@ -14093,10 +13199,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.012344344908063576,
+              "laplace_minus_oracle": -0.012344344908060023,
               "laplace_nll": 11.932059900598004,
               "mode_eta_cl": -1.4051779031700047,
-              "oracle_nll": 11.944404245506067,
+              "oracle_nll": 11.944404245506064,
               "subject": "ret-shash_kurtosis_only-113"
             },
             {
@@ -14117,10 +13223,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.4305316152540155,
+              "laplace_minus_oracle": 0.4305316152540226,
               "laplace_nll": 1.402537273283786,
               "mode_eta_cl": -2.0208894770233603,
-              "oracle_nll": 0.9720056580297705,
+              "oracle_nll": 0.9720056580297634,
               "subject": "ret-shash_kurtosis_only-118"
             },
             {
@@ -14141,26 +13247,26 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.012220556465312171,
+              "laplace_minus_oracle": 0.012220553075593443,
               "laplace_nll": -7.873884355297898,
               "mode_eta_cl": 1.5445561035696098,
-              "oracle_nll": -7.88610491176321,
+              "oracle_nll": -7.8861049083734915,
               "subject": "ret-shash_kurtosis_only-123"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.07078954436122231,
+              "laplace_minus_oracle": -0.07078954509932522,
               "laplace_nll": -9.578949697157395,
               "mode_eta_cl": 1.743032708691956,
-              "oracle_nll": -9.508160152796172,
+              "oracle_nll": -9.50816015205807,
               "subject": "ret-shash_kurtosis_only-124"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.04272639224459951,
+              "laplace_minus_oracle": -0.04272639209455775,
               "laplace_nll": -12.557493789460786,
               "mode_eta_cl": 1.7883650998457676,
-              "oracle_nll": -12.514767397216186,
+              "oracle_nll": -12.514767397366228,
               "subject": "ret-shash_kurtosis_only-125"
             },
             {
@@ -14173,26 +13279,26 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.002800256002408741,
+              "laplace_minus_oracle": 0.0028002560024078527,
               "laplace_nll": -2.309503533997876,
               "mode_eta_cl": -0.6066345001959671,
-              "oracle_nll": -2.3123037900002847,
+              "oracle_nll": -2.312303790000284,
               "subject": "ret-shash_kurtosis_only-128"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.003081623681216783,
+              "laplace_minus_oracle": 0.003081623569386238,
               "laplace_nll": 9.73899851768838,
               "mode_eta_cl": -1.4844745941168065,
-              "oracle_nll": 9.735916894007163,
+              "oracle_nll": 9.735916894118994,
               "subject": "ret-shash_kurtosis_only-129"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.04156460891031655,
+              "laplace_minus_oracle": 0.04156460891031566,
               "laplace_nll": 3.4173605054367022,
               "mode_eta_cl": -1.6225760970602447,
-              "oracle_nll": 3.3757958965263857,
+              "oracle_nll": 3.3757958965263866,
               "subject": "ret-shash_kurtosis_only-130"
             },
             {
@@ -14229,10 +13335,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.01506628045773617,
+              "laplace_minus_oracle": 0.015066280457739722,
               "laplace_nll": 6.24554853137149,
               "mode_eta_cl": -1.4550669655933646,
-              "oracle_nll": 6.230482250913754,
+              "oracle_nll": 6.2304822509137505,
               "subject": "ret-shash_kurtosis_only-136"
             },
             {
@@ -14245,10 +13351,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.022687869481200718,
+              "laplace_minus_oracle": 0.022687869481201606,
               "laplace_nll": 3.4593599193397258,
               "mode_eta_cl": -1.5609554094204894,
-              "oracle_nll": 3.436672049858525,
+              "oracle_nll": 3.436672049858524,
               "subject": "ret-shash_kurtosis_only-139"
             },
             {
@@ -14293,10 +13399,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.0519838928519567,
+              "laplace_minus_oracle": -0.05198390001624542,
               "laplace_nll": -4.073793462667378,
               "mode_eta_cl": 1.2277951757677685,
-              "oracle_nll": -4.021809569815422,
+              "oracle_nll": -4.021809562651133,
               "subject": "ret-shash_kurtosis_only-146"
             },
             {
@@ -14317,22 +13423,22 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.05618281429714678,
+              "laplace_minus_oracle": -0.05618281429715033,
               "laplace_nll": -8.706271891188786,
               "mode_eta_cl": 1.6944679246944774,
-              "oracle_nll": -8.65008907689164,
+              "oracle_nll": -8.650089076891636,
               "subject": "ret-shash_kurtosis_only-150"
             }
           ],
           "subjects_mode_near_zero": 0,
-          "sum_laplace_minus_oracle": -200.0418552685943,
+          "sum_laplace_minus_oracle": -200.04186148628511,
           "unconverged_subjects": 0
         },
         "nu=1.5": {
           "failed_subjects": 0,
           "max_abs_error": 256.6145832828373,
           "max_abs_error_mode_near_zero": null,
-          "median_abs_error": 0.12297835012622826,
+          "median_abs_error": 0.12297834735056767,
           "rows": [
             {
               "converged": true,
@@ -14354,18 +13460,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.025463366271017307,
+              "laplace_minus_oracle": 0.02546336627101553,
               "laplace_nll": 4.354847898662181,
               "mode_eta_cl": -1.3545924003403529,
-              "oracle_nll": 4.329384532391163,
+              "oracle_nll": 4.329384532391165,
               "subject": "ret-shash_kurtosis_only-004"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.0234386501122108,
+              "laplace_minus_oracle": -0.02343865011221169,
               "laplace_nll": -4.37589069562766,
               "mode_eta_cl": 0.8023284260058275,
-              "oracle_nll": -4.35245204551545,
+              "oracle_nll": -4.352452045515449,
               "subject": "ret-shash_kurtosis_only-005"
             },
             {
@@ -14386,18 +13492,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.1759801550700928,
+              "laplace_minus_oracle": -0.1759801550700999,
               "laplace_nll": -11.699070756804723,
               "mode_eta_cl": 1.6706855065043082,
-              "oracle_nll": -11.52309060173463,
+              "oracle_nll": -11.523090601734623,
               "subject": "ret-shash_kurtosis_only-009"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.030697412758046383,
+              "laplace_minus_oracle": -0.030697271721136232,
               "laplace_nll": -8.755677533399222,
               "mode_eta_cl": 1.707764087041707,
-              "oracle_nll": -8.724980120641176,
+              "oracle_nll": -8.724980261678086,
               "subject": "ret-shash_kurtosis_only-010"
             },
             {
@@ -14418,10 +13524,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.010928753364010557,
+              "laplace_minus_oracle": -0.010928722706326166,
               "laplace_nll": 2.004124366525954,
               "mode_eta_cl": 0.7769209906856668,
-              "oracle_nll": 2.0150531198899646,
+              "oracle_nll": 2.01505308923228,
               "subject": "ret-shash_kurtosis_only-014"
             },
             {
@@ -14442,10 +13548,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.12541967412241561,
+              "laplace_minus_oracle": -0.1254196741224316,
               "laplace_nll": -5.462170151172586,
               "mode_eta_cl": 1.1543758405082023,
-              "oracle_nll": -5.33675047705017,
+              "oracle_nll": -5.336750477050154,
               "subject": "ret-shash_kurtosis_only-018"
             },
             {
@@ -14502,20 +13608,20 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -28.550088072883838,
+              "laplace_minus_oracle": -28.55008807288383,
               "laplace_nll": -14.830297442897635,
               "mode_eta_cl": 1.8893948976674317,
-              "oracle_nll": 13.719790629986203,
+              "oracle_nll": 13.719790629986196,
               "oracle_nll_double_resolution": -11.388134345826815,
-              "oracle_resolution_shift": -25.10792497581302,
+              "oracle_resolution_shift": -25.107924975813013,
               "subject": "ret-shash_kurtosis_only-028"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.013185210857173946,
+              "laplace_minus_oracle": -0.013185210858520424,
               "laplace_nll": 3.713167231079914,
               "mode_eta_cl": -0.7554216866511713,
-              "oracle_nll": 3.726352441937088,
+              "oracle_nll": 3.7263524419384346,
               "subject": "ret-shash_kurtosis_only-029"
             },
             {
@@ -14552,10 +13658,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.12297835012622826,
+              "laplace_minus_oracle": -0.12297834735056767,
               "laplace_nll": -6.006183335139955,
               "mode_eta_cl": 1.1521669567116382,
-              "oracle_nll": -5.883204985013727,
+              "oracle_nll": -5.883204987789387,
               "subject": "ret-shash_kurtosis_only-034"
             },
             {
@@ -14568,26 +13674,26 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.31049281884592617,
+              "laplace_minus_oracle": -0.31049281884591196,
               "laplace_nll": -6.73392452837208,
               "mode_eta_cl": 1.2511664400751732,
-              "oracle_nll": -6.423431709526154,
+              "oracle_nll": -6.423431709526168,
               "subject": "ret-shash_kurtosis_only-038"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.004089774663405876,
+              "laplace_minus_oracle": -0.004089775659783967,
               "laplace_nll": -5.091258799123699,
               "mode_eta_cl": 0.7877680465135817,
-              "oracle_nll": -5.087169024460293,
+              "oracle_nll": -5.087169023463915,
               "subject": "ret-shash_kurtosis_only-039"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.11762667482348688,
+              "laplace_minus_oracle": -0.11762667224700918,
               "laplace_nll": -3.3358237474535186,
               "mode_eta_cl": 0.956574066393373,
-              "oracle_nll": -3.2181970726300317,
+              "oracle_nll": -3.2181970752065094,
               "subject": "ret-shash_kurtosis_only-041"
             },
             {
@@ -14608,10 +13714,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.02662098687598613,
+              "laplace_minus_oracle": -0.02662098687599146,
               "laplace_nll": 0.12847579094999917,
               "mode_eta_cl": -0.736708874558197,
-              "oracle_nll": 0.1550967778259853,
+              "oracle_nll": 0.15509677782599063,
               "subject": "ret-shash_kurtosis_only-045"
             },
             {
@@ -14656,10 +13762,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.009693313317478136,
+              "laplace_minus_oracle": 0.009693313317472807,
               "laplace_nll": 4.855079242626909,
               "mode_eta_cl": -1.3125961185998063,
-              "oracle_nll": 4.845385929309431,
+              "oracle_nll": 4.845385929309436,
               "subject": "ret-shash_kurtosis_only-051"
             },
             {
@@ -14680,10 +13786,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.07975659778239796,
+              "laplace_minus_oracle": -0.07975659778238287,
               "laplace_nll": 1.7688371486826857,
               "mode_eta_cl": -0.8402258942263744,
-              "oracle_nll": 1.8485937464650837,
+              "oracle_nll": 1.8485937464650686,
               "subject": "ret-shash_kurtosis_only-054"
             },
             {
@@ -14704,10 +13810,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.10722532912147464,
+              "laplace_minus_oracle": -0.10722533042246063,
               "laplace_nll": -8.308504430123413,
               "mode_eta_cl": 1.3118660956117012,
-              "oracle_nll": -8.201279101001939,
+              "oracle_nll": -8.201279099700953,
               "subject": "ret-shash_kurtosis_only-057"
             },
             {
@@ -14792,10 +13898,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.03227125416044707,
+              "laplace_minus_oracle": 0.03227125416044352,
               "laplace_nll": -13.57031352504048,
               "mode_eta_cl": 1.6990736270353521,
-              "oracle_nll": -13.602584779200926,
+              "oracle_nll": -13.602584779200923,
               "subject": "ret-shash_kurtosis_only-072"
             },
             {
@@ -14808,18 +13914,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.027954600373190974,
+              "laplace_minus_oracle": 0.02795460037319275,
               "laplace_nll": 2.8906617594178923,
               "mode_eta_cl": -1.3857193774645002,
-              "oracle_nll": 2.8627071590447013,
+              "oracle_nll": 2.8627071590446995,
               "subject": "ret-shash_kurtosis_only-074"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.22491609520525024,
+              "laplace_minus_oracle": -0.22491609520524847,
               "laplace_nll": 8.658848641563527,
               "mode_eta_cl": -1.1528418942896583,
-              "oracle_nll": 8.883764736768777,
+              "oracle_nll": 8.883764736768775,
               "subject": "ret-shash_kurtosis_only-075"
             },
             {
@@ -14858,10 +13964,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.32171599092272984,
+              "laplace_minus_oracle": -0.3217159589521916,
               "laplace_nll": -6.561142937428231,
               "mode_eta_cl": 1.8541240504590994,
-              "oracle_nll": -6.2394269465055014,
+              "oracle_nll": -6.23942697847604,
               "subject": "ret-shash_kurtosis_only-081"
             },
             {
@@ -14898,10 +14004,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.05363886769312032,
+              "laplace_minus_oracle": -0.05363892197860487,
               "laplace_nll": -13.061738384599924,
               "mode_eta_cl": 1.8027157982442474,
-              "oracle_nll": -13.008099516906803,
+              "oracle_nll": -13.008099462621319,
               "subject": "ret-shash_kurtosis_only-088"
             },
             {
@@ -14946,10 +14052,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.072798784193572,
+              "laplace_minus_oracle": 0.07279878419357289,
               "laplace_nll": 4.557281005655263,
               "mode_eta_cl": -1.4813109595259248,
-              "oracle_nll": 4.484482221461691,
+              "oracle_nll": 4.48448222146169,
               "subject": "ret-shash_kurtosis_only-096"
             },
             {
@@ -15010,10 +14116,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.2835175046766554,
+              "laplace_minus_oracle": -0.28351750467665715,
               "laplace_nll": -3.194603507233736,
               "mode_eta_cl": 1.2754282275147946,
-              "oracle_nll": -2.911086002557081,
+              "oracle_nll": -2.911086002557079,
               "subject": "ret-shash_kurtosis_only-105"
             },
             {
@@ -15050,10 +14156,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.15206468593322242,
+              "laplace_minus_oracle": -0.15206468593322064,
               "laplace_nll": 12.356714185113761,
               "mode_eta_cl": -1.268892188296741,
-              "oracle_nll": 12.508778871046983,
+              "oracle_nll": 12.508778871046982,
               "subject": "ret-shash_kurtosis_only-113"
             },
             {
@@ -15074,10 +14180,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.6857128976413711,
+              "laplace_minus_oracle": 0.6857128902543912,
               "laplace_nll": 1.5936705784298213,
               "mode_eta_cl": -1.6479350328943079,
-              "oracle_nll": 0.9079576807884502,
+              "oracle_nll": 0.9079576881754301,
               "subject": "ret-shash_kurtosis_only-118"
             },
             {
@@ -15090,26 +14196,26 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.03200751390644241,
+              "laplace_minus_oracle": -0.03200751390644152,
               "laplace_nll": -0.7152655533197083,
               "mode_eta_cl": 0.861018930252269,
-              "oracle_nll": -0.6832580394132659,
+              "oracle_nll": -0.6832580394132668,
               "subject": "ret-shash_kurtosis_only-120"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.19385401360885446,
+              "laplace_minus_oracle": -0.1938540179147843,
               "laplace_nll": -7.48005836491515,
               "mode_eta_cl": 1.3557054155406436,
-              "oracle_nll": -7.286204351306296,
+              "oracle_nll": -7.286204347000366,
               "subject": "ret-shash_kurtosis_only-123"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.20784777237882324,
+              "laplace_minus_oracle": -0.20784777361276952,
               "laplace_nll": -9.20480479106836,
               "mode_eta_cl": 1.4754136080124491,
-              "oracle_nll": -8.996957018689537,
+              "oracle_nll": -8.99695701745559,
               "subject": "ret-shash_kurtosis_only-124"
             },
             {
@@ -15138,10 +14244,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.12240949072981167,
+              "laplace_minus_oracle": -0.12240949072981522,
               "laplace_nll": 10.176848158830547,
               "mode_eta_cl": -1.3186121297842421,
-              "oracle_nll": 10.299257649560358,
+              "oracle_nll": 10.299257649560362,
               "subject": "ret-shash_kurtosis_only-129"
             },
             {
@@ -15154,18 +14260,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.20877273995859547,
+              "laplace_minus_oracle": -0.2087727416305274,
               "laplace_nll": -8.341529047896127,
               "mode_eta_cl": 1.1673023826458846,
-              "oracle_nll": -8.132756307937532,
+              "oracle_nll": -8.1327563062656,
               "subject": "ret-shash_kurtosis_only-132"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.03570417164427564,
+              "laplace_minus_oracle": 0.035704171644257876,
               "laplace_nll": 4.119427492728606,
               "mode_eta_cl": -1.421883034699291,
-              "oracle_nll": 4.083723321084331,
+              "oracle_nll": 4.083723321084348,
               "subject": "ret-shash_kurtosis_only-133"
             },
             {
@@ -15186,10 +14292,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.04268988891610981,
+              "laplace_minus_oracle": -0.04268988891610803,
               "laplace_nll": 6.662898735426465,
               "mode_eta_cl": -1.3003125820927148,
-              "oracle_nll": 6.705588624342575,
+              "oracle_nll": 6.705588624342573,
               "subject": "ret-shash_kurtosis_only-136"
             },
             {
@@ -15218,10 +14324,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.09760287618768482,
+              "laplace_minus_oracle": 0.09760287056509265,
               "laplace_nll": 1.169206109257623,
               "mode_eta_cl": 1.159775132610562,
-              "oracle_nll": 1.071603233069938,
+              "oracle_nll": 1.0716032386925303,
               "subject": "ret-shash_kurtosis_only-141"
             },
             {
@@ -15234,18 +14340,18 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.030874456347488533,
+              "laplace_minus_oracle": -0.03087445634749031,
               "laplace_nll": -6.0328798236499,
               "mode_eta_cl": 0.8788849504686186,
-              "oracle_nll": -6.002005367302411,
+              "oracle_nll": -6.002005367302409,
               "subject": "ret-shash_kurtosis_only-143"
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.07725182614431736,
+              "laplace_minus_oracle": -0.07725182614431203,
               "laplace_nll": 1.700928982626746,
               "mode_eta_cl": -1.1988329011325571,
-              "oracle_nll": 1.7781808087710633,
+              "oracle_nll": 1.778180808771058,
               "subject": "ret-shash_kurtosis_only-145"
             },
             {
@@ -15258,10 +14364,10 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": 0.07261194650945768,
+              "laplace_minus_oracle": 0.07261194650945235,
               "laplace_nll": -10.735739064232876,
               "mode_eta_cl": 1.5400934475104873,
-              "oracle_nll": -10.808351010742333,
+              "oracle_nll": -10.808351010742328,
               "subject": "ret-shash_kurtosis_only-148"
             },
             {
@@ -15274,15 +14380,15 @@
             },
             {
               "converged": true,
-              "laplace_minus_oracle": -0.21868145750424617,
+              "laplace_minus_oracle": -0.2186814571640774,
               "laplace_nll": -8.318268700707161,
               "mode_eta_cl": 1.4465199509520497,
-              "oracle_nll": -8.099587243202915,
+              "oracle_nll": -8.099587243543084,
               "subject": "ret-shash_kurtosis_only-150"
             }
           ],
           "subjects_mode_near_zero": 0,
-          "sum_laplace_minus_oracle": -548.2070814040134,
+          "sum_laplace_minus_oracle": -548.2070812714613,
           "unconverged_subjects": 0
         }
       },

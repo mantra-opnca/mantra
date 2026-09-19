@@ -8,9 +8,10 @@ at a time by choice of (epsilon, delta) -- `shash`'s own decomposition already s
 - `shash_skew_and_kurtosis`: epsilon=0.4, delta=0.7 -- both axes, the exact issue #80/#110
   motivating case. Declared fits tried: `shash` (matching family) and `tukey_gh` (cross-family --
   also a two-shape-parameter family covering the same two axes).
-- `shash_kurtosis_only`: epsilon=0.0, delta=0.6 -- pure tail-weight change, no skew. Declared fits
-  tried: `heavy_tail` and `heavy_tail_t_dist` (Petersson's own HTT vs. the Cornish-Fisher
-  alternative -- both are cross-family relative to the `shash` generator).
+- `shash_kurtosis_only`: epsilon=0.0, delta=0.2 -- pure tail-weight change, no skew. Declared fit
+  tried: `heavy_tail_t_dist` (the Cornish-Fisher t construction, cross-family relative to the
+  `shash` generator). Petersson's own `heavy_tail` was fit here too until issue #190 RQ3 removed
+  it; its evidence is in `validation/random_effect_transforms/heavy_tail_inner/`.
 - `shash_skew_only`: epsilon=0.5, delta=1.0 -- pure skew, no tail-weight change. Declared fit
   tried: `box_cox` (Petersson's own skew-specific tool -- cross-family relative to `shash`).
 
@@ -62,7 +63,6 @@ SCENARIOS = [
         # were tried and found insufficiently robust.
         "generator": {"epsilon": 0.0, "delta": 0.2},
         "declared_fits": [
-            {"kind": "heavy_tail", "initial": {"nu": 0.3}},
             {"kind": "heavy_tail_t_dist", "initial": {"df": 30.0}},
         ],
     },
@@ -117,14 +117,13 @@ def transform_declaration_json(declared_fit):
     param_ids = {name: f"ETA_CL_{name.upper()}" for name in initial}
     parameters = []
     # Issue #190: each shape parameter's domain must lie inside the set that keeps its transform
-    # monotone (`compile()` rejects anything wider) -- `h >= 0`, `nu > -1`, `df > 1/4`. `h` is
+    # monotone (`compile()` rejects anything wider) -- `h >= 0`, `df > 1/4`. `h` is
     # `nonnegative` (square chart) rather than `positive`: `h = 0` is legitimate, and a log chart
     # lets the fit run log(h) -> -inf and stop there spuriously.
     admissible_domains = {
         "delta": "positive",
         "s": "positive",
         "h": "nonnegative",
-        "nu": {"greater_than": {"lower": -1.0}},
         "df": {"greater_than": {"lower": 0.25}},
     }
     for name, value in initial.items():

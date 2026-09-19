@@ -1,10 +1,9 @@
 {
   "schema_version": "mantra.validation.random-effect-transforms-scipy-oracle/v1alpha1",
-  "grid_rows_checked": 260,
+  "grid_rows_checked": 208,
   "max_abs_error_by_transform": {
     "shash": 0.0,
     "box_cox": 1.1077470998864872e-12,
-    "heavy_tail": 0.0,
     "heavy_tail_t_dist": 0.0,
     "tukey_gh": 1.7763568394002505e-15
   },
@@ -25,14 +24,6 @@
       },
       "rust_value": -0.0001000000005,
       "oracle_value": -9.99999993922529e-05
-    },
-    "heavy_tail": {
-      "z": -3.0,
-      "parameters": {
-        "nu": -0.5
-      },
-      "rust_value": -1.7320508075688772,
-      "oracle_value": -1.7320508075688772
     },
     "heavy_tail_t_dist": {
       "z": -3.0,
@@ -62,13 +53,6 @@
     "0.05": 0.5169833774409938
   },
   "max_box_cox_derivative_jump_across_switch": 0.010266446248685668,
-  "heavy_tail_floor_probe_derivatives": {
-    "1e-07": 0.00047414363469546974,
-    "5e-07": 0.001060642492784271,
-    "1e-06": 0.001499993749882802,
-    "5e-06": 0.003354101407232226,
-    "1e-05": 0.004743416292610224
-  },
   "shape_admissibility": [
     {
       "lower_bound": null,
@@ -110,15 +94,6 @@
       "reason": "the transform is increasing in z for every real value",
       "shape": "lambda",
       "transform": "box_cox",
-      "checked": true,
-      "not_increasing_below": null
-    },
-    {
-      "lower_bound": -1.0,
-      "lower_bound_inclusive": false,
-      "reason": "z*|z|^nu is singular at z = 0 for nu <= -1",
-      "shape": "nu",
-      "transform": "heavy_tail",
       "checked": true,
       "not_increasing_below": null
     },

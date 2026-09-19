@@ -58,7 +58,6 @@ GRID_COLOR = "#1e293b"
 TRANSFORM_COLOR = {
     "shash": TEAL,
     "box_cox": ORANGE,
-    "heavy_tail": PURPLE,
     "heavy_tail_t_dist": CYAN,
     "tukey_gh": YELLOW,
 }

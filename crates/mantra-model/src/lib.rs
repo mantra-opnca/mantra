@@ -668,29 +668,6 @@ pub enum Expression {
         lambda: Box<Expression>,
         arg: Box<Expression>,
     },
-    /// `arg * |arg|^nu` (issue #110's heavy-tail random-effect transform, Petersson et al. 2009),
-    /// `nu = 0` is the identity. A dedicated primitive rather than composed from `Abs`/`Pow`/
-    /// `Multiply`, for two reasons: `Pow`'s tree-walk evaluator hard-rejects `base <= 0.0`, and
-    /// `arg = 0` — the prior mode, hit routinely during the inner conditional-mode Newton solve —
-    /// is not a rare edge case here. Away from `arg = 0` this composes exactly (`arg *
-    /// exp(nu * ln(|arg|))`, differentiated generically). At `arg = 0` the true function has a
-    /// genuine branch-point singularity for non-even-integer `nu`, not merely a kink: the 1st
-    /// derivative is unbounded for any `nu < 0`, and the 2nd derivative is unbounded for
-    /// `0 <= nu < 1` — qualitatively different from `Abs`/`Min`/`Max`'s finite one-sided-agreeing
-    /// subgradient conventions. Resolved (explicit maintainer decision, not a silent default):
-    /// `eval_heavy_tail` numerically floors `|arg|` away from exactly `0` inside its own internal
-    /// `log`/`exp` composition, letting `nu` range freely including the practically-relevant
-    /// `0 < nu < 1` region — a deliberate, localized, documented departure from this grammar's
-    /// otherwise "exact, not approximate" operator convention (`docs/model-ir.md`). The floor's
-    /// introduced error is quantified in `validation/random_effect_transforms/`, not merely
-    /// applied silently. `nu <= -1` is a hard runtime rejection (the map is discontinuous, not
-    /// just non-differentiable, there — the same category as `Pow`'s `base<=0` check). Never
-    /// authored directly by a model; produced only by `ScientificModel::compile()`'s desugaring
-    /// of a declared `RandomEffectTransform::HeavyTail`.
-    HeavyTail {
-        nu: Box<Expression>,
-        arg: Box<Expression>,
-    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1184,13 +1161,15 @@ pub enum RandomEffectTransform {
     /// `eta = (exp(lambda*z) - 1) / lambda`, with the removable-singularity limit `eta = z` as
     /// `lambda -> 0`. `lambda` is unrestricted.
     BoxCox { lambda: SemanticId },
-    /// Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`, `nu = 0` is the
-    /// identity. `nu`'s domain must lie in `(-1, inf)` (e.g. `greater_than` with `lower = -1`):
-    /// `nu <= -1` is structurally singular at `z = 0`, not merely non-differentiable there, and
-    /// evaluation also rejects it as a defense. See
-    /// `Expression::HeavyTail`'s doc comment for the `z=0` derivative-boundedness caveat this
-    /// transform has for practically-relevant `nu`, and the deliberate floor this crate's
-    /// evaluators use there.
+    /// **Not supported: `compile()` rejects it (`HEAVY_TAIL_REMOVED`, issue #190 RQ3).** Kept
+    /// in the wire format only so a package declaring it gets that explanation rather than a
+    /// parse error.
+    ///
+    /// Petersson et al. (2009) heavy-tail transform: `eta = z * |z|^nu`. It was implemented
+    /// (issue #110) with a dedicated primitive that floored `|z|` near `0`, then removed. Its
+    /// slope `T'(0)` is `0` for every `nu > 0`, which makes `z = 0` a data-independent stationary
+    /// point of each subject's conditional-mode search. For `0 < nu < 1` the search is unstable
+    /// there; for `nu >= 1` it is accepted silently.
     HeavyTail { nu: SemanticId },
     /// An alternative heavy-tail construction, **not** from Petersson et al. (2009) — that paper
     /// (`refs/petersson2009.pdf`) describes exactly three transformations (logit, box-cox,
@@ -1215,8 +1194,8 @@ pub enum RandomEffectTransform {
     /// slope at `z = 0` vanishes at `df = 1/4` and is negative below, so smaller `df` is not a
     /// monotone transform (issue #190). A plain polynomial in `z` and `1/df`,
     /// with no singularity or unbounded derivative anywhere for `df > 0`, so this composes
-    /// entirely from existing arithmetic primitives exactly like `ShaSh`, with none of
-    /// `HeavyTail`'s `z=0` derivative caveat. `df` is the degrees-of-freedom shape parameter
+    /// entirely from existing arithmetic primitives exactly like `ShaSh`, and its slope at
+    /// `z = 0` is positive (unlike the removed `HeavyTail`'s). `df` is the degrees-of-freedom shape parameter
     /// (larger `df` closer to Gaussian, smaller `df` heavier tails); Pharmpy's own practical
     /// fitting range is `df` roughly in `[3, 100]` (`docs/model-ir.md` documents this as a
     /// recommendation, not a structural restriction). This polynomial is itself a truncated
@@ -1269,6 +1248,15 @@ pub struct ShapeParameter<'a> {
     /// Why the bound is what it is, quoted in `compile()`'s rejection message.
     pub admissibility_reason: &'static str,
 }
+
+/// Why `compile()` rejects `RandomEffectTransform::HeavyTail` (issue #190 RQ3; evidence in
+/// `validation/random_effect_transforms/heavy_tail_inner/README.md`).
+pub const HEAVY_TAIL_REMOVED: &str = "the heavy_tail transform (Petersson et al. 2009 Eq. 3, \
+z*|z|^nu) is not supported: its slope vanishes at z = 0 for every nu > 0, so the prior mode is a \
+stationary point of every subject's conditional-mode search whatever the data. The search is \
+unstable there for 0 < nu < 1 and accepts it silently for nu >= 1 (Laplace NLL off by hundreds \
+of nats, heavy_tail unable to fit data generated from its own family). Use heavy_tail_t_dist or \
+shash instead";
 
 /// `heavy_tail_t_dist`'s truncated Cornish-Fisher polynomial has
 /// `T'(0) = 1 + 1/(4 df) + 1/(32 df^2) - 5/(128 df^3)`, which is exactly `0` at `df = 1/4` and
@@ -6748,10 +6736,6 @@ fn negate<T: DualNumber>(x: &T) -> T {
 /// constant shared by the `DualNumber`-generic and plain-`f64` `BoxCox` evaluators so they can
 /// never drift apart. See `expm1_over_arg`'s doc comment.
 const BOX_COX_SWITCH: f64 = 1e-2;
-/// `eval_heavy_tail`/`heavy_tail_value_f64`'s `|arg|` floor — one constant shared by the
-/// `DualNumber`-generic and plain-`f64` `HeavyTail` evaluators so they can never drift apart. See
-/// `eval_heavy_tail`'s doc comment.
-const HEAVY_TAIL_FLOOR: f64 = 1e-6;
 
 /// `(exp(x) - 1) / x`, the removable-singularity-free analytic function whose value and every
 /// derivative are finite at `x = 0` (Taylor limit `1, 1/2, 1/6, 1/24, ...`), shared by
@@ -6793,28 +6777,6 @@ fn eval_box_cox<T: DualNumber>(lambda: &T, z: &T) -> T {
     z.clone().multiply_owned(&expm1_over_arg(&scaled))
 }
 
-/// `arg * |arg|^nu`, floored near `arg = 0` — see `Expression::HeavyTail`'s doc comment for the
-/// full rationale (a genuine branch-point singularity there for non-even-integer `nu`, not a
-/// kink) and why this is a deliberate, documented departure from "exact, not approximate."
-/// Shared by `Expression::HeavyTail`'s two evaluators (tape and tree-walk) so the floor constant
-/// — and any future correction to it — lives in exactly one place.
-fn eval_heavy_tail<T: DualNumber>(nu: &T, arg: &T) -> Result<T> {
-    if nu.value() <= -1.0 {
-        return Err(MantraError::Numerical(
-            "heavy_tail nu must be greater than -1".into(),
-        ));
-    }
-    let dimension = arg.dimension();
-    let magnitude = arg.abs();
-    let floored = if magnitude.value() < HEAVY_TAIL_FLOOR {
-        T::constant(HEAVY_TAIL_FLOOR, dimension)
-    } else {
-        magnitude
-    };
-    let powered = nu.multiply(&floored.log()?).exp_owned();
-    Ok(arg.clone().multiply_owned(&powered))
-}
-
 /// Plain-`f64` (value-only) sibling of `eval_box_cox`, for the non-`DualNumber` tree-walk
 /// evaluator used by simulation paths that never need derivatives. Shares `BOX_COX_SWITCH` with
 /// the generic version so a value-only evaluation and a derivative-carrying one of the same
@@ -6842,24 +6804,11 @@ fn box_cox_value_f64(lambda: f64, z: f64) -> f64 {
     z * expm1_over_x
 }
 
-/// Plain-`f64` (value-only) sibling of `eval_heavy_tail`, for the non-`DualNumber` tree-walk
-/// evaluator used by simulation paths that never need derivatives. Shares `HEAVY_TAIL_FLOOR` with
-/// the generic version.
-fn heavy_tail_value_f64(nu: f64, arg: f64) -> Result<f64> {
-    if nu <= -1.0 {
-        return Err(MantraError::Numerical(
-            "heavy_tail nu must be greater than -1".into(),
-        ));
-    }
-    let floored = arg.abs().max(HEAVY_TAIL_FLOOR);
-    Ok(arg * floored.powf(nu))
-}
-
 /// Evaluates one declared `RandomEffectTransform`'s forward map at a raw latent value `z`,
 /// looking up shape-parameter values from `fixed` (issue #110). For reporting only — e.g.
 /// `mantra_engine::diagnostics`'s per-subject `transformed_etas` — never consulted by any
 /// production likelihood/derivative path, which differentiates through the desugared
-/// `Expression` graph directly instead. Reuses `box_cox_value_f64`/`heavy_tail_value_f64`
+/// `Expression` graph directly instead. Reuses `box_cox_value_f64`
 /// exactly (same formulas, same stability handling) rather than re-deriving them; `shash`/
 /// `heavy_tail_t_dist`/`tukey_gh` have no stability concerns of their own, so their plain-`f64`
 /// forms are written directly here, matching the `Expression`-graph desugaring formula-for-formula
@@ -6889,7 +6838,9 @@ pub fn evaluate_random_effect_transform_value(
             Ok(mu + sigma * ((z.asinh() + epsilon) / delta).sinh())
         }
         RandomEffectTransform::BoxCox { lambda } => Ok(box_cox_value_f64(value(lambda)?, z)),
-        RandomEffectTransform::HeavyTail { nu } => heavy_tail_value_f64(value(nu)?, z),
+        RandomEffectTransform::HeavyTail { .. } => {
+            Err(MantraError::Unsupported(HEAVY_TAIL_REMOVED.into()))
+        }
         RandomEffectTransform::HeavyTailTDist { df } => {
             let df = value(df)?;
             Ok(z * (1.0
@@ -6952,8 +6903,6 @@ pub(crate) enum TapeOp {
     Max(usize, usize),
     /// `(lambda, arg)` — see `Expression::BoxCox`.
     BoxCox(usize, usize),
-    /// `(nu, arg)` — see `Expression::HeavyTail`.
-    HeavyTail(usize, usize),
 }
 
 /// Issue #136: a `CompiledOdeComponent`'s pre-lowered evaluation tape. `ops[i]`'s operands are
@@ -7251,10 +7200,6 @@ fn lower_tape_expression(
             let (lambda, arg) = (lower!(lambda), lower!(arg));
             push!(TapeOp::BoxCox(lambda, arg))
         }
-        Expression::HeavyTail { nu, arg } => {
-            let (nu, arg) = (lower!(nu), lower!(arg));
-            push!(TapeOp::HeavyTail(nu, arg))
-        }
     };
     Ok(slot)
 }
@@ -7414,7 +7359,6 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Min(left, right) => scratch[*left].clone().min_owned(&scratch[*right]),
         TapeOp::Max(left, right) => scratch[*left].clone().max_owned(&scratch[*right]),
         TapeOp::BoxCox(lambda, arg) => eval_box_cox(&scratch[*lambda], &scratch[*arg]),
-        TapeOp::HeavyTail(nu, arg) => eval_heavy_tail(&scratch[*nu], &scratch[*arg])?,
     };
     if result.is_finite() {
         Ok(result)
@@ -7644,11 +7588,6 @@ fn evaluate_expression_forward<T: DualNumber>(
             let lambda = evaluate(lambda, cache, visiting)?;
             let arg = evaluate(arg, cache, visiting)?;
             eval_box_cox(&lambda, &arg)
-        }
-        Expression::HeavyTail { nu, arg } => {
-            let nu = evaluate(nu, cache, visiting)?;
-            let arg = evaluate(arg, cache, visiting)?;
-            eval_heavy_tail(&nu, &arg)?
         }
     };
     if result.is_finite() {
@@ -7894,11 +7833,6 @@ fn evaluate_expression(
             let lambda = eval(lambda, cache, visiting)?;
             let arg = eval(arg, cache, visiting)?;
             box_cox_value_f64(lambda, arg)
-        }
-        Expression::HeavyTail { nu, arg } => {
-            let nu = eval(nu, cache, visiting)?;
-            let arg = eval(arg, cache, visiting)?;
-            heavy_tail_value_f64(nu, arg)?
         }
     };
     if value.is_finite() {
@@ -9125,6 +9059,12 @@ random effect — random-effect transforms are not yet supported on occasion-lev
                     declaration.id.0, declaration.effect.0
                 )));
             }
+            if let RandomEffectTransform::HeavyTail { .. } = declaration.transform {
+                return Err(MantraError::Unsupported(format!(
+                    "random-effect transform declaration {}: {HEAVY_TAIL_REMOVED}",
+                    declaration.id.0
+                )));
+            }
             for shape in declaration.transform.shape_parameters() {
                 require_shape_parameter(&shape, &declaration.id)?;
             }
@@ -9147,12 +9087,9 @@ random effect — random-effect transforms are not yet supported on occasion-lev
                         id: declaration.effect.clone(),
                     }),
                 },
-                RandomEffectTransform::HeavyTail { nu } => Expression::HeavyTail {
-                    nu: Box::new(Expression::Fixed { id: nu.clone() }),
-                    arg: Box::new(Expression::RandomEffect {
-                        id: declaration.effect.clone(),
-                    }),
-                },
+                RandomEffectTransform::HeavyTail { .. } => {
+                    unreachable!("heavy_tail is rejected before desugaring")
+                }
                 RandomEffectTransform::HeavyTailTDist { df } => {
                     heavy_tail_tdist_substitute(&declaration.effect, df)
                 }
@@ -9218,10 +9155,6 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Max { left, right }
         | Expression::BoxCox {
             lambda: left,
-            arg: right,
-        }
-        | Expression::HeavyTail {
-            nu: left,
             arg: right,
         } => contains_transformed_random_effect(left) || contains_transformed_random_effect(right),
         Expression::Exp { arg }
@@ -9391,10 +9324,6 @@ fn mask_transformed_random_effects(
             lambda: Box::new(mask_transformed_random_effects(lambda, masked_effects)),
             arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
         },
-        Expression::HeavyTail { nu, arg } => Expression::HeavyTail {
-            nu: Box::new(mask_transformed_random_effects(nu, masked_effects)),
-            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
-        },
     }
 }
 
@@ -9440,10 +9369,6 @@ fn substitute_random_effect_transforms(
         | Expression::Max { left, right }
         | Expression::BoxCox {
             lambda: left,
-            arg: right,
-        }
-        | Expression::HeavyTail {
-            nu: left,
             arg: right,
         } => {
             substitute_random_effect_transforms(left, substitutions);
@@ -9825,24 +9750,6 @@ fn visit_expression_references(
         Expression::BoxCox { lambda, arg } => {
             visit_expression_references(
                 lambda,
-                definitions,
-                fixed,
-                random,
-                compartments,
-                allow_likelihood_leaves,
-            )?;
-            visit_expression_references(
-                arg,
-                definitions,
-                fixed,
-                random,
-                compartments,
-                allow_likelihood_leaves,
-            )
-        }
-        Expression::HeavyTail { nu, arg } => {
-            visit_expression_references(
-                nu,
                 definitions,
                 fixed,
                 random,
@@ -14097,40 +14004,39 @@ exactly zero",
         }
     }
 
+    /// Issue #190 RQ3: `heavy_tail` is rejected with its explanation, for every `nu` and domain
+    /// (a declaration that would otherwise be valid is still refused).
     #[test]
-    fn heavy_tail_transform_matches_closed_form_away_from_zero() {
-        let (nu, z) = (0.5_f64, 0.6_f64);
-        let model = model_with_transform_on_eta_v(
-            RandomEffectTransform::HeavyTail {
-                nu: SemanticId("NU".into()),
-            },
-            vec![greater_than_param("NU", nu, -1.0)],
-        );
-        let expected = z * z.abs().powf(nu);
-        assert!(
-            (transformed_v_ratio(&model, z).ln() - expected).abs() < 1e-10,
-            "away from z=0, heavy_tail must match z*|z|^nu exactly"
-        );
-    }
-
-    #[test]
-    fn heavy_tail_transform_rejects_nu_at_or_below_negative_one() {
-        // The admissible domain keeps a fitted nu above -1 (see
-        // `transform_shape_domains_must_lie_inside_the_monotone_set`); the value-level check in
-        // `eval_heavy_tail`/`heavy_tail_value_f64` stays as defense for direct evaluation.
-        let transform = RandomEffectTransform::HeavyTail {
-            nu: SemanticId("NU".into()),
-        };
-        for nu in [-1.0, -1.5] {
-            let fixed = BTreeMap::from([(SemanticId("NU".into()), nu)]);
-            assert!(evaluate_random_effect_transform_value(&transform, &fixed, 0.3).is_err());
+    fn heavy_tail_transform_is_rejected() {
+        for nu in [0.0, 0.36, 1.5] {
+            let model = model_with_transform_on_eta_v(
+                RandomEffectTransform::HeavyTail {
+                    nu: SemanticId("NU".into()),
+                },
+                vec![greater_than_param("NU", nu, -1.0)],
+            );
+            match model.compile() {
+                Err(MantraError::Unsupported(message)) => {
+                    assert!(message.contains("heavy_tail_t_dist or shash"), "{message}")
+                }
+                other => panic!("heavy_tail must be rejected, got {other:?}"),
+            }
         }
+        let fixed = BTreeMap::from([(SemanticId("NU".into()), 0.36)]);
+        assert!(evaluate_random_effect_transform_value(
+            &RandomEffectTransform::HeavyTail {
+                nu: SemanticId("NU".into())
+            },
+            &fixed,
+            0.3
+        )
+        .is_err());
     }
 
     /// Issue #190: each shape parameter's declared domain must lie inside the set on which its
     /// transform is monotone in z. Pairs of (transform, rejected domain, accepted domain) around
     /// each tight bound: a check that still compared domains for exact equality, or that used
-    /// `df > 0` / real `h` / real `nu`, fails here.
+    /// `df > 0` / real `h`, fails here.
     #[test]
     fn transform_shape_domains_must_lie_inside_the_monotone_set() {
         let with_domain = |transform: RandomEffectTransform, id: &str, value, domain| {
@@ -14155,9 +14061,6 @@ exactly zero",
             h: SemanticId("H".into()),
             s: None,
         };
-        let nu = || RandomEffectTransform::HeavyTail {
-            nu: SemanticId("NU".into()),
-        };
         let df = || RandomEffectTransform::HeavyTailTDist {
             df: SemanticId("DF".into()),
         };
@@ -14168,13 +14071,6 @@ exactly zero",
                 "H",
                 0.2,
                 ParameterDomain::GreaterThan { lower: -0.1 },
-            ),
-            (nu(), "NU", 0.3, ParameterDomain::Real),
-            (
-                nu(),
-                "NU",
-                0.3,
-                ParameterDomain::GreaterThan { lower: -2.0 },
             ),
             (df(), "DF", 5.0, ParameterDomain::Positive),
             (df(), "DF", 5.0, ParameterDomain::GreaterThan { lower: 0.1 }),
@@ -14200,13 +14096,6 @@ exactly zero",
             (tukey(), "H", 0.2, ParameterDomain::Positive),
             (tukey(), "H", 0.0, ParameterDomain::Nonnegative),
             (tukey(), "G", -0.3, ParameterDomain::Real),
-            (
-                nu(),
-                "NU",
-                0.0,
-                ParameterDomain::GreaterThan { lower: -1.0 },
-            ),
-            (nu(), "NU", 0.3, ParameterDomain::Positive),
             (
                 df(),
                 "DF",
@@ -14328,12 +14217,6 @@ exactly zero",
                     lambda: SemanticId("P0".into()),
                 },
                 vec![real_param("P0", 0.4)],
-            ),
-            (
-                RandomEffectTransform::HeavyTail {
-                    nu: SemanticId("P0".into()),
-                },
-                vec![greater_than_param("P0", 0.5, -1.0)],
             ),
             (
                 RandomEffectTransform::HeavyTailTDist {
