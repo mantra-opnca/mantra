@@ -179,9 +179,8 @@ mod tests {
         assert!((jet.v - a).abs() < 1e-11 * a);
         assert!((jet.g[0] - d_vmax).abs() < 1e-11 * (1.0 + d_vmax.abs()));
         assert!((jet.g[1] - d_km).abs() < 1e-11 * (1.0 + d_km.abs()));
-        for i in 0..2 {
-            for j in 0..2 {
-                let expected = hessian[i][j];
+        for (i, row) in hessian.iter().enumerate() {
+            for (j, &expected) in row.iter().enumerate() {
                 assert!(
                     (jet.h_at(i, j) - expected).abs() < 1e-10 * (1.0 + expected.abs()),
                     "h[{i}][{j}] {} vs {expected}",

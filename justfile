@@ -35,6 +35,11 @@ validation:
     MANTRA_INITIAL_STATE_TABLE_DIR=$PWD/validation/initial_state/reports cargo test -q --release -p mantra-engine --test initial_state_error_table
     python3 validation/scripts/verify_initial_state_error_tables.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_initial_state.py .
+    python3 validation/scripts/generate_initial_state_population.py .
+    cargo run -q --release -p mantra-cli -- fit validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population.events.json --max-iterations 100 --output validation/initial_state/reports/population_fit.json
+    cargo run -q --release -p mantra-cli -- uncertainty validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population.events.json --fit-result validation/initial_state/reports/population_fit.json --output validation/initial_state/reports/population_uncertainty.json
+    cargo run -q --release -p mantra-cli -- fit validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population_no_reset.events.json --max-iterations 100 --output validation/initial_state/reports/population_fit_no_reset.json
+    python3 validation/scripts/verify_initial_state_fit_recovery.py .
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_single_predictions.json
