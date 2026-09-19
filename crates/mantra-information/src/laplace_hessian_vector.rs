@@ -1249,6 +1249,7 @@ mod tests {
                 },
             }],
             components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
                 id: sid("PK"),
                 compartments: vec![sid("S1")],
                 // `V` is a fixed known constant (20 L), not a fixed effect — this fixture's whole

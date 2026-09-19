@@ -29,6 +29,7 @@ validation:
     cargo run -q --release -p mantra-engine --example mammillary_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example mammillary_second_order_independent_oracle_validation
     cargo run -q --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation -- --mode smoke --output validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order_smoke.json
+    cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_iv_initial_state.model.json fixtures/one_compartment_iv_initial_state.events.json --output validation/initial_state/reports/iv_initial_state_predictions.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json
     cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_single_predictions.json

@@ -1197,6 +1197,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 administration: AdministrationRoute::ExtravascularFirstOrder,
                 clearance: SemanticId("CL_i".into()),

@@ -424,6 +424,9 @@ fn validate_three_compartment() -> FixtureReport {
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("doses, series events, and occasion switches are lowered above")
             }
+            EventKind::Reset { .. } => {
+                unreachable!("this oracle validation declares no initial_state or reset")
+            }
             EventKind::InfusionStart { rate, .. } => infusion_rate += rate,
             EventKind::InfusionStop { rate, .. } => infusion_rate -= rate,
             EventKind::Observation { .. }
@@ -700,6 +703,9 @@ fn oracle_depot_state_trajectory(
             | EventKind::SeriesEvent { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("doses, series events, and occasion switches are lowered above")
+            }
+            EventKind::Reset { .. } => {
+                unreachable!("this oracle validation declares no initial_state or reset")
             }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 for (index, fraction) in route_bolus(amount) {

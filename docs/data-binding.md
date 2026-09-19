@@ -57,7 +57,7 @@ explicit missingness policy â€” and those declarations are written into the even
   observations, the ambiguity is fatal.
 
 The executable G0 scope is deliberately limited to one continuous endpoint and the existing
-one-component kernels. Covariates, resets, ADDL/SS, multiple endpoints, nominal
+one-component kernels. Covariates, ADDL/SS, multiple endpoints, nominal
 time derivations, offset conversions, and other unsupported semantics are rejected rather
 than partially interpreted. Future covariate support must follow the per-subject value
 invariants in `AGENTS.md` (issue #60): time-invariant values declared once, time-varying
@@ -65,3 +65,7 @@ values via an explicit function, event series, or declared-imputation mapping â€
 implicit per-row column read. The model package's retained inline `data_bindings` field is a
 deprecated wire-compatibility placeholder; nonempty values are non-executable and direct the
 caller to this standalone artifact.
+
+A `reset` state action (issue #105; `docs/model-ir.md`) can be authored directly in a
+`mantra.events/v1alpha5` document, but CSV binding does not lower a `RESET` column: `RESET` stays an
+unsupported semantic column and is rejected rather than interpreted.

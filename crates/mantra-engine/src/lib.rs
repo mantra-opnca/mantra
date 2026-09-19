@@ -1,6 +1,7 @@
 pub mod block_elimination;
 pub mod composed_latent_treatment;
 pub mod diagnostics;
+mod initial_state;
 pub mod iov_lumped;
 #[cfg(test)]
 mod iov_test_support;
@@ -362,6 +363,7 @@ pub fn simulate_subject(
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.individual_values(eta)?;
+            let initial = initial_state::value_style(model, eta)?;
             Ok(simulate_subject_forward(
                 model,
                 subject,
@@ -370,6 +372,7 @@ pub fn simulate_subject(
                 individual
                     .absorption_rate
                     .map(|value| ForwardValue::constant(value, 0)),
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -408,6 +411,7 @@ pub fn simulate_subject(
                         .collect(),
                     kernel,
                 );
+            let initial = initial_state::value_style(model, eta)?;
             Ok(mammillary::simulate_subject_forward(
                 model,
                 subject,
@@ -416,6 +420,7 @@ pub fn simulate_subject(
                 peripherals,
                 depots,
                 absorption_values,
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -429,12 +434,13 @@ pub fn simulate_subject(
                     .map(|value| ForwardValue::constant(value, 0))
                     .collect(),
             );
-            Ok(
-                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
-                    .into_iter()
-                    .map(|(prediction, _)| prediction)
-                    .collect(),
-            )
+            let initial = initial_state::value_style(model, eta)?;
+            Ok(michaelis_menten::simulate_subject_forward(
+                model, subject, vmax, km, volume, &initial,
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect())
         }
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             let values = model.zero_order_elimination_values(eta)?;
@@ -444,12 +450,13 @@ pub fn simulate_subject(
                     .map(|value| ForwardValue::constant(value, 0))
                     .collect(),
             );
-            Ok(
-                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
-                    .into_iter()
-                    .map(|(prediction, _)| prediction)
-                    .collect(),
-            )
+            let initial = initial_state::value_style(model, eta)?;
+            Ok(zero_order_elimination::simulate_subject_forward(
+                model, subject, k0, volume, &initial,
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect())
         }
         CompiledComponent::TransitAbsorptionLinear(_) => {
             let values = model.transit_absorption_values(eta)?;
@@ -463,6 +470,7 @@ pub fn simulate_subject(
             let transit_rate = ForwardValue::constant(values.transit_rate, 0);
             let transit_shape = ForwardValue::constant(values.transit_shape, 0);
             let bioavailability = values.bioavailability.map(|b| ForwardValue::constant(b, 0));
+            let initial = initial_state::value_style(model, eta)?;
             Ok(transit_absorption::simulate_subject_forward(
                 model,
                 subject,
@@ -472,6 +480,7 @@ pub fn simulate_subject(
                 transit_rate,
                 transit_shape,
                 bioavailability,
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -512,14 +521,17 @@ pub fn simulate_subject_with_sensitivities(
             let cl = join(individual.clearance);
             let v = join(individual.volume);
             let ka = individual.absorption_rate.map(join);
-            Ok(simulate_subject_forward(model, subject, cl, v, ka)?
-                .into_iter()
-                .map(|(prediction, value)| PredictionSensitivity {
-                    prediction,
-                    fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                    eta_derivatives: value.derivatives[p..].to_vec(),
-                })
-                .collect())
+            let initial = initial_state::first_order(model, eta)?;
+            Ok(
+                simulate_subject_forward(model, subject, cl, v, ka, &initial)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSensitivity {
+                        prediction,
+                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                        eta_derivatives: value.derivatives[p..].to_vec(),
+                    })
+                    .collect(),
+            )
         }
         CompiledComponent::GenericOde(_) => {
             let p = model.fixed_parameter_ids.len();
@@ -553,6 +565,7 @@ pub fn simulate_subject_with_sensitivities(
             let values = model.differentiated_mammillary_values(eta)?;
             let (central_cl, central_v, peripherals, depots, absorption_values) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            let initial = initial_state::first_order(model, eta)?;
             Ok(mammillary::simulate_subject_forward(
                 model,
                 subject,
@@ -561,6 +574,7 @@ pub fn simulate_subject_with_sensitivities(
                 peripherals,
                 depots,
                 absorption_values,
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSensitivity {
@@ -583,16 +597,17 @@ pub fn simulate_subject_with_sensitivities(
             let values = model.differentiated_michaelis_menten_values(eta)?;
             let (vmax, km, volume) =
                 michaelis_menten::unpack(values.into_iter().map(join).collect());
-            Ok(
-                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSensitivity {
-                        prediction,
-                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                        eta_derivatives: value.derivatives[p..].to_vec(),
-                    })
-                    .collect(),
-            )
+            let initial = initial_state::first_order(model, eta)?;
+            Ok(michaelis_menten::simulate_subject_forward(
+                model, subject, vmax, km, volume, &initial,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                eta_derivatives: value.derivatives[p..].to_vec(),
+            })
+            .collect())
         }
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             let p = model.fixed_parameter_ids.len();
@@ -607,16 +622,17 @@ pub fn simulate_subject_with_sensitivities(
             let values = model.differentiated_zero_order_elimination_values(eta)?;
             let (k0, volume) =
                 zero_order_elimination::unpack(values.into_iter().map(join).collect());
-            Ok(
-                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSensitivity {
-                        prediction,
-                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                        eta_derivatives: value.derivatives[p..].to_vec(),
-                    })
-                    .collect(),
-            )
+            let initial = initial_state::first_order(model, eta)?;
+            Ok(zero_order_elimination::simulate_subject_forward(
+                model, subject, k0, volume, &initial,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                eta_derivatives: value.derivatives[p..].to_vec(),
+            })
+            .collect())
         }
         CompiledComponent::TransitAbsorptionLinear(_) => {
             let p = model.fixed_parameter_ids.len();
@@ -639,6 +655,7 @@ pub fn simulate_subject_with_sensitivities(
             let transit_rate = join(values.transit_rate);
             let transit_shape = join(values.transit_shape);
             let bioavailability = values.bioavailability.map(join);
+            let initial = initial_state::first_order(model, eta)?;
             Ok(transit_absorption::simulate_subject_forward(
                 model,
                 subject,
@@ -648,6 +665,7 @@ pub fn simulate_subject_with_sensitivities(
                 transit_rate,
                 transit_shape,
                 bioavailability,
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSensitivity {
@@ -1139,14 +1157,17 @@ pub fn simulate_subject_with_second_order_sensitivities(
             let cl = join(individual.clearance);
             let v = join(individual.volume);
             let ka = individual.absorption_rate.map(join);
-            Ok(simulate_subject_forward(model, subject, cl, v, ka)?
-                .into_iter()
-                .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                    prediction,
-                    eta_gradient: value.gradient,
-                    eta_hessian: value.hessian,
-                })
-                .collect())
+            let initial = initial_state::second_order(model, eta)?;
+            Ok(
+                simulate_subject_forward(model, subject, cl, v, ka, &initial)?
+                    .into_iter()
+                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                        prediction,
+                        eta_gradient: value.gradient,
+                        eta_hessian: value.hessian,
+                    })
+                    .collect(),
+            )
         }
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_eta_second_order(model, eta);
@@ -1175,6 +1196,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
             let values = model.second_order_mammillary_values(eta)?;
             let (central_cl, central_v, peripherals, depots, absorption_values) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            let initial = initial_state::second_order(model, eta)?;
             Ok(mammillary::simulate_subject_forward(
                 model,
                 subject,
@@ -1183,6 +1205,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 peripherals,
                 depots,
                 absorption_values,
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1201,16 +1224,17 @@ pub fn simulate_subject_with_second_order_sensitivities(
             let values = model.second_order_michaelis_menten_values(eta)?;
             let (vmax, km, volume) =
                 michaelis_menten::unpack(values.into_iter().map(join).collect());
-            Ok(
-                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                        prediction,
-                        eta_gradient: value.gradient,
-                        eta_hessian: value.hessian,
-                    })
-                    .collect(),
-            )
+            let initial = initial_state::second_order(model, eta)?;
+            Ok(michaelis_menten::simulate_subject_forward(
+                model, subject, vmax, km, volume, &initial,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
         }
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
@@ -1221,16 +1245,17 @@ pub fn simulate_subject_with_second_order_sensitivities(
             let values = model.second_order_zero_order_elimination_values(eta)?;
             let (k0, volume) =
                 zero_order_elimination::unpack(values.into_iter().map(join).collect());
-            Ok(
-                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                        prediction,
-                        eta_gradient: value.gradient,
-                        eta_hessian: value.hessian,
-                    })
-                    .collect(),
-            )
+            let initial = initial_state::second_order(model, eta)?;
+            Ok(zero_order_elimination::simulate_subject_forward(
+                model, subject, k0, volume, &initial,
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
         }
         CompiledComponent::TransitAbsorptionLinear(_) => {
             let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
@@ -1249,6 +1274,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
             let transit_rate = join(values.transit_rate);
             let transit_shape = join(values.transit_shape);
             let bioavailability = values.bioavailability.map(join);
+            let initial = initial_state::second_order(model, eta)?;
             Ok(transit_absorption::simulate_subject_forward(
                 model,
                 subject,
@@ -1258,6 +1284,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 transit_rate,
                 transit_shape,
                 bioavailability,
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1327,16 +1354,19 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             let cl = join(individual.clearance);
             let v = join(individual.volume);
             let ka = individual.absorption_rate.map(join);
-            Ok(simulate_subject_forward(model, subject, cl, v, ka)?
-                .into_iter()
-                .map(
-                    |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                        prediction,
-                        gradient: value.gradient,
-                        hessian: value.hessian,
-                    },
-                )
-                .collect())
+            let initial = initial_state::joint_second_order(model, eta)?;
+            Ok(
+                simulate_subject_forward(model, subject, cl, v, ka, &initial)?
+                    .into_iter()
+                    .map(
+                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                            prediction,
+                            gradient: value.gradient,
+                            hessian: value.hessian,
+                        },
+                    )
+                    .collect(),
+            )
         }
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_joint_second_order(model, eta);
@@ -1367,6 +1397,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             let values = model.joint_second_order_mammillary_values(eta)?;
             let (central_cl, central_v, peripherals, depots, absorption_values) =
                 mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            let initial = initial_state::joint_second_order(model, eta)?;
             Ok(mammillary::simulate_subject_forward(
                 model,
                 subject,
@@ -1375,6 +1406,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 peripherals,
                 depots,
                 absorption_values,
+                &initial,
             )?
             .into_iter()
             .map(
@@ -1395,18 +1427,19 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             let values = model.joint_second_order_michaelis_menten_values(eta)?;
             let (vmax, km, volume) =
                 michaelis_menten::unpack(values.into_iter().map(join).collect());
-            Ok(
-                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
-                    .into_iter()
-                    .map(
-                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                            prediction,
-                            gradient: value.gradient,
-                            hessian: value.hessian,
-                        },
-                    )
-                    .collect(),
+            let initial = initial_state::joint_second_order(model, eta)?;
+            Ok(michaelis_menten::simulate_subject_forward(
+                model, subject, vmax, km, volume, &initial,
+            )?
+            .into_iter()
+            .map(
+                |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                    prediction,
+                    gradient: value.gradient,
+                    hessian: value.hessian,
+                },
             )
+            .collect())
         }
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
@@ -1417,18 +1450,19 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             let values = model.joint_second_order_zero_order_elimination_values(eta)?;
             let (k0, volume) =
                 zero_order_elimination::unpack(values.into_iter().map(join).collect());
-            Ok(
-                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
-                    .into_iter()
-                    .map(
-                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                            prediction,
-                            gradient: value.gradient,
-                            hessian: value.hessian,
-                        },
-                    )
-                    .collect(),
+            let initial = initial_state::joint_second_order(model, eta)?;
+            Ok(zero_order_elimination::simulate_subject_forward(
+                model, subject, k0, volume, &initial,
+            )?
+            .into_iter()
+            .map(
+                |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                    prediction,
+                    gradient: value.gradient,
+                    hessian: value.hessian,
+                },
             )
+            .collect())
         }
         CompiledComponent::TransitAbsorptionLinear(_) => {
             let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
@@ -1447,6 +1481,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             let transit_rate = join(values.transit_rate);
             let transit_shape = join(values.transit_shape);
             let bioavailability = values.bioavailability.map(join);
+            let initial = initial_state::joint_second_order(model, eta)?;
             Ok(transit_absorption::simulate_subject_forward(
                 model,
                 subject,
@@ -1456,6 +1491,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 transit_rate,
                 transit_shape,
                 bioavailability,
+                &initial,
             )?
             .into_iter()
             .map(
@@ -1614,6 +1650,19 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) => {
             let individual = model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
+            let initial: Vec<Option<HigherOrderDual>> =
+                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?
+                    .into_iter()
+                    .map(|amount| {
+                        amount.map(|value| {
+                            if max_order == 3 {
+                                value.truncate_to_third_order()
+                            } else {
+                                value
+                            }
+                        })
+                    })
+                    .collect();
             Ok(simulate_subject_forward(
                 model,
                 subject,
@@ -1634,6 +1683,7 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                         value
                     }
                 }),
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
@@ -1662,6 +1712,23 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
             let values = model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
             let (central_cl, central_v, peripherals, depots, absorption_values) =
                 mammillary::unpack(values, kernel);
+            let initial = {
+                let amounts = initial_state::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )?;
+                if max_order == 3 {
+                    amounts
+                        .into_iter()
+                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                        .collect::<Vec<_>>()
+                } else {
+                    amounts
+                }
+            };
             Ok(mammillary::simulate_subject_forward(
                 model,
                 subject,
@@ -1670,6 +1737,7 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                 peripherals,
                 depots,
                 absorption_values,
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -1685,40 +1753,91 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {
             let values = model.joint_higher_order_michaelis_menten_values_seeded(eta, &seeding)?;
             let (vmax, km, volume) = michaelis_menten::unpack(values);
-            Ok(
-                michaelis_menten::simulate_subject_forward(model, subject, vmax, km, volume)?
-                    .into_iter()
-                    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                        prediction,
-                        dual: if max_order == 3 {
-                            dual.truncate_to_third_order()
-                        } else {
-                            dual
-                        },
-                    })
-                    .collect(),
-            )
+            let initial = {
+                let amounts = initial_state::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )?;
+                if max_order == 3 {
+                    amounts
+                        .into_iter()
+                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                        .collect::<Vec<_>>()
+                } else {
+                    amounts
+                }
+            };
+            Ok(michaelis_menten::simulate_subject_forward(
+                model, subject, vmax, km, volume, &initial,
+            )?
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                prediction,
+                dual: if max_order == 3 {
+                    dual.truncate_to_third_order()
+                } else {
+                    dual
+                },
+            })
+            .collect())
         }
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
             let values =
                 model.joint_higher_order_zero_order_elimination_values_seeded(eta, &seeding)?;
             let (k0, volume) = zero_order_elimination::unpack(values);
-            Ok(
-                zero_order_elimination::simulate_subject_forward(model, subject, k0, volume)?
-                    .into_iter()
-                    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                        prediction,
-                        dual: if max_order == 3 {
-                            dual.truncate_to_third_order()
-                        } else {
-                            dual
-                        },
-                    })
-                    .collect(),
-            )
+            let initial = {
+                let amounts = initial_state::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )?;
+                if max_order == 3 {
+                    amounts
+                        .into_iter()
+                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                        .collect::<Vec<_>>()
+                } else {
+                    amounts
+                }
+            };
+            Ok(zero_order_elimination::simulate_subject_forward(
+                model, subject, k0, volume, &initial,
+            )?
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                prediction,
+                dual: if max_order == 3 {
+                    dual.truncate_to_third_order()
+                } else {
+                    dual
+                },
+            })
+            .collect())
         }
         CompiledComponent::TransitAbsorptionLinear(_) => {
             let values = model.higher_order_dual_transit_absorption_values_seeded(eta, &seeding)?;
+            let initial = {
+                let amounts = initial_state::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )?;
+                if max_order == 3 {
+                    amounts
+                        .into_iter()
+                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                        .collect::<Vec<_>>()
+                } else {
+                    amounts
+                }
+            };
             Ok(transit_absorption::simulate_subject_forward(
                 model,
                 subject,
@@ -1728,6 +1847,7 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                 values.transit_rate,
                 values.transit_shape,
                 values.bioavailability,
+                &initial,
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -1771,6 +1891,7 @@ fn simulate_subject_forward<T: DualNumber>(
     cl: T,
     v: T,
     ka: Option<T>,
+    initial: &[Option<T>],
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
@@ -1786,9 +1907,11 @@ fn simulate_subject_forward<T: DualNumber>(
         }
     };
     let dimension = cl.dimension();
+    // Compartment order is `CompiledComponent::compartment_names`: `central`, then `depot` for an
+    // extravascular component (the kernel's `gut`).
     let mut state = State {
-        gut: T::constant(0.0, dimension),
-        central: T::constant(0.0, dimension),
+        gut: initial_state::amount_or_zero(initial, 1, dimension),
+        central: initial_state::amount_or_zero(initial, 0, dimension),
         infusion_rate: T::constant(0.0, dimension),
         time: 0.0,
     };
@@ -1801,6 +1924,15 @@ fn simulate_subject_forward<T: DualNumber>(
             | EventKind::SeriesEvent { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
+            }
+            EventKind::Reset { ref compartments } => {
+                for index in initial_state::reset_indices(model, compartments)? {
+                    let amount = initial_state::amount_or_zero(initial, index, dimension);
+                    match index {
+                        0 => state.central = amount,
+                        _ => state.gut = amount,
+                    }
+                }
             }
             EventKind::BolusDose { amount } => {
                 if administration == AdministrationRoute::ExtravascularFirstOrder {
@@ -4852,6 +4984,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 administration: AdministrationRoute::IvBolus,
                 clearance: SemanticId("CL_i".into()),

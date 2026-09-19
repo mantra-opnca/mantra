@@ -120,6 +120,7 @@ fn base_model() -> ScientificModel {
             },
         }],
         components: vec![StructuralComponent::GenericOde {
+            initial_state: Default::default(),
             id: SemanticId("PK".into()),
             compartments: vec![SemanticId("Central".into())],
             derivatives: vec![Expression::Negate {

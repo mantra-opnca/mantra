@@ -135,6 +135,12 @@ pub fn simulate_subject_occasion_aware(
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
                         unreachable!("lowered before this point")
                     }
+                    EventKind::Reset { .. } => {
+                        return Err(MantraError::Unsupported(
+                            "reset events are not yet supported for this kernel (issue #105)"
+                                .into(),
+                        ));
+                    }
                     EventKind::BolusDose { amount } => {
                         if administration == AdministrationRoute::ExtravascularFirstOrder {
                             return Err(MantraError::Validation(
@@ -534,6 +540,12 @@ derivative scope; truncated passes are latent-only"
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
                         unreachable!("lowered before this point")
+                    }
+                    EventKind::Reset { .. } => {
+                        return Err(MantraError::Unsupported(
+                            "reset events are not yet supported for this kernel (issue #105)"
+                                .into(),
+                        ));
                     }
                     EventKind::BolusDose { amount } => {
                         if administration == AdministrationRoute::ExtravascularFirstOrder {
@@ -979,6 +991,12 @@ fn occasion_aware_directed_third_order_pass(
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
                         unreachable!("lowered before this point")
+                    }
+                    EventKind::Reset { .. } => {
+                        return Err(MantraError::Unsupported(
+                            "reset events are not yet supported for this kernel (issue #105)"
+                                .into(),
+                        ));
                     }
                     EventKind::BolusDose { amount } => {
                         if administration == AdministrationRoute::ExtravascularFirstOrder {

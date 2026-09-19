@@ -109,6 +109,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     vmax: T,
     km: T,
     volume: T,
+    initial: &[Option<T>],
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {}
@@ -126,7 +127,26 @@ one_compartment_michaelis_menten component"
         }
     }
     let dimension = vmax.dimension();
-    let mut central = T::constant(0.0, dimension);
+    // `propagate` short-circuits an exactly-zero amount (it takes `log` of it), which would
+    // silently discard the sensitivity of a parameter-valued baseline whose value happens to be 0.
+    for entry in &model.initial_state {
+        if matches!(
+            entry.source,
+            mantra_model::InitialValueSource::Individual { .. }
+        ) && initial
+            .get(entry.index)
+            .and_then(Option::as_ref)
+            .is_some_and(|amount| amount.value() == 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "a parameter-valued initial amount of exactly zero cannot carry its sensitivity \
+through the Michaelis-Menten kernel's zero-state short-circuit"
+                    .into(),
+            ));
+        }
+    }
+    // Single compartment `central` (issue #105).
+    let mut central = crate::initial_state::amount_or_zero(initial, 0, dimension);
     let mut time = 0.0;
     let mut predictions = Vec::new();
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
@@ -146,6 +166,11 @@ one_compartment_michaelis_menten component"
             | EventKind::SeriesEvent { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
+            }
+            EventKind::Reset { ref compartments } => {
+                for _ in crate::initial_state::reset_indices(model, compartments)? {
+                    central = crate::initial_state::amount_or_zero(initial, 0, dimension);
+                }
             }
             EventKind::BolusDose { amount } => {
                 central = central.add(&T::constant(amount, dimension));

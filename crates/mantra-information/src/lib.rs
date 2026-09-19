@@ -263,6 +263,7 @@ fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::InfusionStart { .. } => ("infusion_start", false),
         EventKind::InfusionStop { .. } => ("infusion_stop", false),
         EventKind::SeriesEvent { .. } => ("series_event", false),
+        EventKind::Reset { .. } => ("reset", false),
         EventKind::OccasionSwitch { .. } => ("occasion_switch", false),
     }
 }
@@ -3034,6 +3035,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 administration: AdministrationRoute::IvBolus,
                 clearance: SemanticId("CL_i".into()),
@@ -3762,6 +3764,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 administration: AdministrationRoute::IvBolus,
                 clearance: SemanticId("CL_i".into()),

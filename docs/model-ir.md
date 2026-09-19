@@ -134,6 +134,48 @@ An `individual` dose-value source participates in the existing individual-parame
 graph and therefore supports fixed effects and IIV at this landing. Occasion-level effects are
 never silently approximated as IIV (see below).
 
+**Initial compartment amounts and reset events (issue #105).** Every structural component may
+declare `"initial_state"`, a map from compartment name to an `InitialValueSource`:
+`{"source": "literal", "value": 80.0}` or `{"source": "individual", "id": "A0_i"}`. The individual
+form names an ordinary individual-parameter expression, so a typical value, covariate effects and
+IIV (with exact first-, second- and third-order sensitivities in the joint `[fixed_log; eta]`
+coordinate) enter through the same expression graph as every other individual quantity; a literal is
+a constant with no sensitivity. Values are compartment **amounts** (never concentrations), finite
+and non-negative. A declared initial state is not a steady-state condition — the compartment simply
+starts at that amount at time zero — and a compartment that is not named starts at exactly zero. The
+field is omitted from the canonical form when empty, so every existing package keeps its semantic
+hash; v1alpha1-v1alpha4 documents cannot declare it.
+
+Compartment names are fixed per kernel and resolved by `CompiledComponent::compartment_names`:
+`generic_ode` and `matrix_exponential` use their declared `compartments`; the analytical kernels use
+`central`, `peripheral_1..P` (declared order), and `depot` (`one_compartment_linear`, extravascular)
+or `depot_1..M` (`mammillary_linear` with `depot` dosing). Absorption-model stages
+(`mammillary_linear` `absorption` dosing, `transit_absorption_linear`) are dose *history*, not
+compartments, and are not addressable; naming one, an unknown name, a negative or non-finite literal,
+or an unresolved individual parameter is an explicit compile error, never a silent zero start.
+
+A `reset` event (`mantra.events/v1alpha5`, `{"kind": "reset", "compartments": [...]}`) sets the named
+compartments (empty list: every compartment) back to their declared initial amounts, **evaluated at
+the reset time**, or to zero where none is declared. It changes compartment amounts only: an infusion
+in force continues (an infusion is an input process, not state). For the absorption kernels, whose
+state is the dose history, a reset with an empty list discards the history of every earlier dose,
+while a reset naming specific compartments leaves it in place; `transit_absorption_linear` is a pure
+superposition with no persistent state, so it supports only the empty-list (full) reset and rejects a
+named partial reset explicitly. A reset sharing a timestamp with any other state action requires an
+explicit `order` on every such record — reset-then-dose and dose-then-reset are different states —
+and CSV binding still rejects a `RESET` column (`docs/data-binding.md`).
+
+Execution status: every kernel above seeds and resets its baseline at every derivative order,
+validated against independent algorithms (closed forms, the matrix-exponential kernel against
+`mammillary_linear`, the diffsol `generic_ode` against the Lambert-W Michaelis-Menten form; see
+`validation/initial_state/`). The checkpointed ODE adjoint (issue #129) carries `dy0/dtheta` and
+handles a reset by splitting the subject into independent adjoint problems at each full reset —
+diffsol's own reset step does not give the exact gradient for a reset-to-baseline (a singular state
+Jacobian, measured at ~1e-3 relative error), so a *partial* reset is an explicit adjoint rejection.
+`initial_state` combined with occasion-level random effects or `iov_lumped` is not yet executable and
+is rejected at `compile()`: the occasion-aware kernels do not yet re-evaluate a baseline per occasion
+segment.
+
 **Occasion-level random effects (issue #52).** A random-effect block may declare `"level": {"occasion": {...}}`; subject-level blocks omit
 `level`, so IIV-only packages keep their canonical form and semantic hash. Occasions are defined
 by an **event-triggered rule**, never by a running dataset occasion column:

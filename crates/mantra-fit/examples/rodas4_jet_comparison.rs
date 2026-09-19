@@ -226,6 +226,7 @@ fn linear_twin_fixture() -> Fixture {
             },
         }],
         components: vec![StructuralComponent::GenericOde {
+            initial_state: Default::default(),
             id: SemanticId("PK".into()),
             compartments: vec![SemanticId("Central".into())],
             derivatives: vec![Expression::Negate {
@@ -321,6 +322,7 @@ fn mm_stiff_fixture() -> Fixture {
             },
         ],
         components: vec![StructuralComponent::GenericOde {
+            initial_state: Default::default(),
             id: SemanticId("PK".into()),
             compartments: vec![SemanticId("Central".into())],
             derivatives: vec![Expression::Negate {
@@ -434,6 +436,7 @@ fn wide_carrier_fixture() -> Fixture {
             },
         }],
         components: vec![StructuralComponent::GenericOde {
+            initial_state: Default::default(),
             id: SemanticId("PK".into()),
             compartments: vec![SemanticId("Central".into())],
             derivatives: vec![Expression::Negate {
@@ -535,6 +538,7 @@ fn wide_carrier_15_fixture() -> Fixture {
             },
         }],
         components: vec![StructuralComponent::GenericOde {
+            initial_state: Default::default(),
             id: SemanticId("PK".into()),
             compartments: vec![SemanticId("Central".into())],
             derivatives: vec![Expression::Negate {
@@ -713,6 +717,7 @@ fn stiff_linear_fixture() -> Fixture {
             },
         ],
         components: vec![StructuralComponent::GenericOde {
+            initial_state: Default::default(),
             id: SemanticId("PK".into()),
             compartments: vec![SemanticId("A".into()), SemanticId("B".into())],
             derivatives: vec![

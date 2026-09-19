@@ -528,7 +528,12 @@ pub fn simulate_subject_forward<T: DualNumber>(
         }
     };
 
-    let mut amounts = vec![T::constant(0.0, dim); n];
+    // Declared baseline (issue #105), one slot per compartment in declared order; the same values
+    // reseed a reset event, so a parameter-valued baseline is evaluated once at this seeding.
+    let initial = model.initial_state_forward(fixed, random, dim)?;
+    let mut amounts: Vec<T> = (0..n)
+        .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
+        .collect();
     let mut infusion_rates = vec![T::constant(0.0, dim); n];
     let mut current_time = 0.0_f64;
     let mut predictions = Vec::new();
@@ -568,6 +573,11 @@ pub fn simulate_subject_forward<T: DualNumber>(
             | EventKind::SeriesEvent { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
+            }
+            EventKind::Reset { compartments } => {
+                for index in crate::initial_state::reset_indices(model, compartments)? {
+                    amounts[index] = crate::initial_state::amount_or_zero(&initial, index, dim);
+                }
             }
             EventKind::BolusDose { amount } => {
                 let dose_const = T::constant(*amount, dim);

@@ -237,6 +237,25 @@
           "type": "object"
         },
         {
+          "description": "A state action (issue #105): set the named compartments (empty = every compartment of the\nstructural component) back to their declared initial amounts, evaluated at the reset time —\nzero for a compartment with no declared `initial_state`. It changes compartment amounts\nonly: active infusions are input processes and continue, while dose-history kernels\n(absorption models) drop the history before the reset because that history is their state.\nA reset that shares a timestamp with any other state action needs explicit `order` on every\nsuch record, because reset-then-dose and dose-then-reset are different states.",
+          "properties": {
+            "compartments": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
           "properties": {
             "kind": {
               "const": "observation",

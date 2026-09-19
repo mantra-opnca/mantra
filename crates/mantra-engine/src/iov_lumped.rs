@@ -162,6 +162,11 @@ crate::simulate_subject_forward for a model without one"
             mantra_data::EventKind::Dose { .. } | mantra_data::EventKind::SeriesEvent { .. } => {
                 unreachable!("unified doses and series events are lowered before this point")
             }
+            mantra_data::EventKind::Reset { .. } => {
+                return Err(MantraError::Unsupported(
+                    "reset events are not yet supported for this kernel (issue #105)".into(),
+                ));
+            }
             mantra_data::EventKind::BolusDose { amount } => {
                 if administration == AdministrationRoute::ExtravascularFirstOrder {
                     return Err(MantraError::Validation(
@@ -614,6 +619,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 administration: AdministrationRoute::IvBolus,
                 clearance: SemanticId("CL_i".into()),

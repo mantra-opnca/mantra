@@ -905,6 +905,7 @@ fn propagate<T: DualNumber>(
 /// shape (bolus/extravascular dosing into central or a depot, infusion accumulation, five
 /// observation-like event kinds all reading `central / central_volume`), generic over
 /// `T: DualNumber` so every sensitivity order reuses this one function.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -913,6 +914,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     peripherals: Vec<(T, T)>,
     depots: Vec<DepotSpec<T>>,
     absorption_values: Vec<T>,
+    initial: &[Option<T>],
 ) -> Result<Vec<(Prediction, T)>> {
     let (administration, absorption) = match &model.kernel {
         CompiledComponent::MammillaryLinear(kernel) => match &kernel.dosing {
@@ -934,10 +936,17 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     };
     let dimension = central_clearance.dimension();
     let size = peripherals.len() + 1;
+    // Compartment order is `CompiledComponent::compartment_names` (issue #105): `central`,
+    // `peripheral_1..P`, then `depot_1..M` for `Depot` dosing. Absorption-model dosing keeps no
+    // persistent depot state (dose histories are the state), so it has no depot slots.
     let mut state = MammillaryState {
-        compartments: vec![T::constant(0.0, dimension); size],
+        compartments: (0..size)
+            .map(|index| crate::initial_state::amount_or_zero(initial, index, dimension))
+            .collect(),
         infusion_rate: T::constant(0.0, dimension),
-        depot_amounts: vec![T::constant(0.0, dimension); depots.len()],
+        depot_amounts: (0..depots.len())
+            .map(|index| crate::initial_state::amount_or_zero(initial, size + index, dimension))
+            .collect(),
         depot_forcing_rate: vec![T::constant(0.0, dimension); depots.len()],
         time: 0.0,
     };
@@ -1015,6 +1024,22 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     "dose administration is incompatible with the mammillary absorption model"
                         .into(),
                 ))
+            }
+            EventKind::Reset { ref compartments } => {
+                for index in crate::initial_state::reset_indices(model, compartments)? {
+                    let amount = crate::initial_state::amount_or_zero(initial, index, dimension);
+                    if index < size {
+                        state.compartments[index] = amount;
+                    } else {
+                        state.depot_amounts[index - size] = amount;
+                    }
+                }
+                // Absorption-model dose histories are that model's state and are not addressable
+                // compartments: a reset of *every* compartment (no names) discards the history of
+                // doses before it; a reset naming specific compartments leaves it in place.
+                if compartments.is_empty() {
+                    dose_histories.clear();
+                }
             }
             EventKind::BolusDose { amount } => {
                 if !depots.is_empty() {

@@ -2223,8 +2223,12 @@ pub(crate) fn simulate_subject_ode_forward(
 
     let plan = Rc::new(model.clone());
     let coordinate_of = coordinate_index(model);
+    // Declared baseline (issue #105); a reset event reseeds from the same values.
+    let initial = model.initial_state_forward(fixed, random, dimension)?;
     let mut state = OdeState {
-        compartments: vec![ForwardValue::constant(0.0, dimension); n],
+        compartments: (0..n)
+            .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
+            .collect(),
         infusion_rate: 0.0,
         time: 0.0,
     };
@@ -2277,7 +2281,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 random,
                 solver.value_only,
             )?;
-            apply_ode_boundary_effect(ode, dimension, &mut state, record)?;
+            apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record)?;
             push_forward_value_prediction(
                 &mut predictions,
                 subject,
@@ -2337,7 +2341,7 @@ pub(crate) fn simulate_subject_ode_forward(
             &coordinate_of,
             solver.first_order,
         )?;
-        apply_ode_boundary_effect(ode, dimension, &mut state, record)?;
+        apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record)?;
         i += 1;
     }
     Ok(predictions)
@@ -2504,7 +2508,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             solver.value_only,
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
-            apply_ode_boundary_effect(ode, 0, &mut state, record)?;
+            apply_ode_boundary_effect(ode, model, &[], 0, &mut state, record)?;
             push_forward_value_prediction(
                 &mut predictions,
                 subject,
@@ -2532,6 +2536,8 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
 /// execution.
 fn apply_ode_boundary_effect(
     ode: &CompiledOdeComponent,
+    model: &ExecutableModelPlan,
+    initial: &[Option<ForwardValue>],
     dimension: usize,
     state: &mut OdeState,
     record: &mantra_data::EventRecord,
@@ -2543,6 +2549,13 @@ fn apply_ode_boundary_effect(
             unreachable!(
                 "unified doses, series events, and occasion switches are lowered before execution"
             )
+        }
+        EventKind::Reset { ref compartments } => {
+            for index in crate::initial_state::reset_indices(model, compartments)? {
+                state.compartments[index] =
+                    crate::initial_state::amount_or_zero(initial, index, dimension);
+            }
+            Ok(())
         }
         EventKind::BolusDose { amount } => {
             let dose_index = ode
@@ -2611,7 +2624,8 @@ fn push_forward_value_prediction(
         | EventKind::BolusDose { .. }
         | EventKind::ExtravascularDose { .. }
         | EventKind::InfusionStart { .. }
-        | EventKind::InfusionStop { .. } => return Ok(()),
+        | EventKind::InfusionStop { .. }
+        | EventKind::Reset { .. } => return Ok(()),
         EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
             unreachable!("series events and occasion switches are lowered before execution")
         }
@@ -3286,8 +3300,12 @@ pub(crate) fn simulate_subject_ode_forward_directional(
     };
 
     let plan = Rc::new(model.clone());
+    // Declared baseline (issue #105); a reset event reseeds from the same values.
+    let initial = model.initial_state_forward(fixed, random, dimension)?;
     let mut state = OdeState {
-        compartments: vec![ForwardValue::constant(0.0, dimension); n],
+        compartments: (0..n)
+            .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
+            .collect(),
         infusion_rate: 0.0,
         time: 0.0,
     };
@@ -3335,7 +3353,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             random,
             solver.first_order,
         )?;
-        apply_ode_boundary_effect(ode, dimension, &mut state, record)?;
+        apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record)?;
         i += 1;
     }
     Ok(predictions)
@@ -3370,7 +3388,8 @@ fn value_only_prediction(
         | EventKind::BolusDose { .. }
         | EventKind::ExtravascularDose { .. }
         | EventKind::InfusionStart { .. }
-        | EventKind::InfusionStop { .. } => return None,
+        | EventKind::InfusionStop { .. }
+        | EventKind::Reset { .. } => return None,
         EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
             unreachable!("series events and occasion switches are lowered before execution")
         }
@@ -3429,7 +3448,127 @@ fn value_only_prediction(
 /// Returns `(predictions, gradient)`: `predictions` mirrors `simulate_subject_ode_forward`'s own
 /// four-way record-state handling (`value_only_prediction`), and `gradient` has length
 /// `fixed_parameter_ids.len() + eta_ids.len()`.
+/// Checkpointed adjoint across `reset` events (issue #105). diffsol's discrete adjoint restarts
+/// from a state jump `y+ = R(y-)`, but a reset to baseline has `dR/dy = 0` on the reset compartments
+/// and diffsol's adjoint reset step does not reproduce the exact gradient for a singular state
+/// Jacobian (measured against a finite-difference truth at ~1e-3 relative error, versus ~1e-5 for
+/// the same trajectory built from a plain dose). A *full* reset severs the future from the past
+/// exactly, so it is handled without a diffsol reset: the subject is split at each reset into
+/// independent adjoint problems (time shifted so the reset lands at t=0, where it is folded into
+/// the initial condition together with its parameter-dependent baseline), and the per-chunk
+/// gradients — each already the exact derivative of its own records — are summed. Active infusion
+/// rates carry across the split, since a reset changes amounts only. A *partial* reset couples the
+/// chunks through the surviving compartments and is an explicit, documented rejection here.
 pub(crate) fn simulate_subject_ode_forward_adjoint(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    dgdu: impl Fn(&Prediction) -> Result<f64>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<(Vec<Prediction>, Vec<f64>)> {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let events = &lowered.events;
+    let split_at: Vec<usize> = events
+        .iter()
+        .enumerate()
+        .filter(|(_, record)| matches!(record.event, EventKind::Reset { .. }) && record.time > 0.0)
+        .map(|(index, _)| index)
+        .collect();
+    if split_at.is_empty() {
+        return simulate_subject_ode_forward_adjoint_chunk(
+            model, subject, fixed, random, &dgdu, solver,
+        );
+    }
+    let n = generic_ode_kernel(model)?.compartments.len();
+    for &index in &split_at {
+        let EventKind::Reset { compartments } = &events[index].event else {
+            unreachable!("split positions are reset records")
+        };
+        let mut covered = crate::initial_state::reset_indices(model, compartments)?;
+        covered.sort_unstable();
+        covered.dedup();
+        if covered.len() != n {
+            return Err(MantraError::Unsupported(
+                "checkpointed adjoint (issue #105) supports only resets of every compartment: a \
+partial reset couples the surviving compartments across the reset. Use a forward-sensitivity \
+solver method for models with partial resets"
+                    .into(),
+            ));
+        }
+    }
+    let mut bounds = vec![0usize];
+    bounds.extend(&split_at);
+    bounds.push(events.len());
+    let mut predictions = Vec::new();
+    let mut gradient: Option<Vec<f64>> = None;
+    for window in bounds.windows(2) {
+        let (start, end) = (window[0], window[1]);
+        let origin = if start == 0 { 0.0 } else { events[start].time };
+        let mut chunk: Vec<mantra_data::EventRecord> = Vec::with_capacity(end - start + 1);
+        for (offset, record) in events[start..end].iter().enumerate() {
+            let mut shifted = record.clone();
+            shifted.time -= origin;
+            chunk.push(shifted);
+            if start != 0 && offset == 0 {
+                // Infusions in force at the reset carry across it (a reset changes amounts only).
+                let carried: f64 = events[..start]
+                    .iter()
+                    .map(|earlier| match earlier.event {
+                        EventKind::InfusionStart { rate, .. } => rate,
+                        EventKind::InfusionStop { rate, .. } => -rate,
+                        _ => 0.0,
+                    })
+                    .sum::<f64>()
+                    .max(0.0);
+                if carried > 0.0 {
+                    chunk.push(mantra_data::EventRecord {
+                        subject: record.subject.clone(),
+                        time: 0.0,
+                        order: record.order,
+                        source_row: record.source_row,
+                        event: EventKind::InfusionStart {
+                            rate: carried,
+                            administration: mantra_data::DoseAdministration::Iv,
+                        },
+                    });
+                }
+            }
+        }
+        let chunk_subject = SubjectEvents {
+            subject: subject.subject.clone(),
+            events: chunk,
+        };
+        let (mut chunk_predictions, chunk_gradient) = simulate_subject_ode_forward_adjoint_chunk(
+            model,
+            &chunk_subject,
+            fixed,
+            random,
+            &dgdu,
+            solver,
+        )?;
+        for prediction in &mut chunk_predictions {
+            prediction.time += origin;
+        }
+        predictions.append(&mut chunk_predictions);
+        gradient = Some(match gradient {
+            None => chunk_gradient,
+            Some(mut total) => {
+                for (t, c) in total.iter_mut().zip(&chunk_gradient) {
+                    *t += c;
+                }
+                total
+            }
+        });
+    }
+    Ok((
+        predictions,
+        gradient
+            .unwrap_or_else(|| vec![0.0; model.fixed_parameter_ids.len() + model.eta_ids.len()]),
+    ))
+}
+
+fn simulate_subject_ode_forward_adjoint_chunk(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, f64>,
@@ -3485,7 +3624,31 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     // for `generic_ode` regardless of round, per `apply_ode_boundary_effect`), as does more than
     // one boundary event at the same timestamp after t=0 (simultaneous root firing is an explicit
     // non-goal, not a silently-approximated case).
-    let mut y0 = vec![0.0; n];
+    // Declared baseline (issue #105) and its exact derivatives in the `[fixed_log; eta]` chart:
+    // `baseline_value[i]`/`baseline_sens[i][k]` are compartment `i`'s starting (and reset) amount and
+    // `d(amount)/d(theta_k)`. A parameter-valued baseline makes `dy0/dtheta` nonzero, which the
+    // adjoint must account for in `init_sens_adjoint` (and at every reset in `reset_sens_adjoint`).
+    let eta_vector: Vec<f64> = model.eta_ids.iter().map(|id| random[id]).collect();
+    let (seed_fixed, seed_random) = seed_fixed_and_random(model, &eta_vector);
+    let baseline = model.initial_state_forward(&seed_fixed, &seed_random, dimension)?;
+    let baseline_value: Vec<f64> = (0..n)
+        .map(|i| {
+            baseline
+                .get(i)
+                .and_then(Option::as_ref)
+                .map_or(0.0, |a| a.value)
+        })
+        .collect();
+    let baseline_sens: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            baseline
+                .get(i)
+                .and_then(Option::as_ref)
+                .map_or_else(|| vec![0.0; dimension], |a| a.derivatives.clone())
+        })
+        .collect();
+    let mut y0 = baseline_value.clone();
+    let mut y0_sens = baseline_sens.clone();
     let mut initial_infusion_rate = 0.0;
     let mut boundary_events: Vec<(f64, EventKind)> = Vec::new();
     let mut observation_records: Vec<&mantra_data::EventRecord> = Vec::new();
@@ -3495,6 +3658,16 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             continue;
         }
         match &record.event {
+            EventKind::Reset { compartments } => {
+                // A reset after t=0 was split into its own independent adjoint problem by the
+                // wrapper below, so only a t=0 reset (folded into the initial condition like any
+                // other t=0 boundary) reaches this loop.
+                debug_assert!(record.time == 0.0);
+                for i in crate::initial_state::reset_indices(model, compartments)? {
+                    y0[i] = baseline_value[i];
+                    y0_sens[i] = baseline_sens[i].clone();
+                }
+            }
             EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Unsupported(
                     "checkpointed adjoint (issue #129) does not support extravascular dosing for \
@@ -3869,9 +4042,14 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             y[i] = *value;
         }
     };
-    let init_sens_adjoint = move |_p: &V, _t: f64, _v: &V, y: &mut V| {
+    // `-(dy0/dtheta)^T v` (diffsol's negated adjoint convention, like every closure here).
+    let init_sens_adjoint = move |_p: &V, _t: f64, v: &V, y: &mut V| {
         for k in 0..dimension {
-            y[k] = 0.0;
+            let mut acc = 0.0;
+            for (i, row) in y0_sens.iter().enumerate() {
+                acc += row[k] * v[i];
+            }
+            y[k] = -acc;
         }
     };
 
@@ -4009,6 +4187,10 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         predictions.push(prediction);
     }
 
+    eprintln!(
+        "DIAG adjoint predictions {:?}",
+        predictions.iter().map(|p| p.prediction).collect::<Vec<_>>()
+    );
     let ctx = *problem.context();
     let mut dgdu_mat = ctx.dense_mat_zeros::<V>(1, times.len());
     for (j, value) in dgdu_values.iter().enumerate() {
@@ -5250,8 +5432,11 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
     };
 
     let plan = Rc::new(model.clone());
+    let initial = model.initial_state_forward(fixed, random, dimension)?;
     let mut state = OdeStateSecondOrder {
-        compartments: vec![SecondOrderDual::constant(0.0, dimension); n],
+        compartments: (0..n)
+            .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
+            .collect(),
         infusion_rate: 0.0,
         time: 0.0,
     };
@@ -5311,6 +5496,12 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             | EventKind::SeriesEvent { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
+            }
+            EventKind::Reset { ref compartments } => {
+                for index in crate::initial_state::reset_indices(model, compartments)? {
+                    state.compartments[index] =
+                        crate::initial_state::amount_or_zero(&initial, index, dimension);
+                }
             }
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
@@ -5768,6 +5959,11 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                 unreachable!(
                     "unified doses, series events, and occasion switches are lowered before execution"
                 )
+            }
+            EventKind::Reset { .. } => {
+                return Err(MantraError::Unsupported(
+                    "reset events are not yet supported for this kernel (issue #105)".into(),
+                ));
             }
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
@@ -6812,8 +7008,14 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         .next()
         .map(HigherOrderDual::zeros_like)
         .unwrap_or_else(|| HigherOrderDual::constant(0.0, dimension));
+    let initial = model.initial_state_forward(fixed, random, dimension)?;
     let mut state = OdeStateHigherOrder {
-        compartments: vec![zero_compartment; n],
+        compartments: (0..n)
+            .map(|index| match initial.get(index).and_then(Option::as_ref) {
+                Some(amount) => amount.clone(),
+                None => zero_compartment.clone(),
+            })
+            .collect(),
         infusion_rate: 0.0,
         time: 0.0,
     };
@@ -6867,6 +7069,14 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             | EventKind::SeriesEvent { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
+            }
+            EventKind::Reset { ref compartments } => {
+                for index in crate::initial_state::reset_indices(model, compartments)? {
+                    state.compartments[index] = match initial.get(index).and_then(Option::as_ref) {
+                        Some(amount) => amount.clone(),
+                        None => zero_compartment.clone(),
+                    };
+                }
             }
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
@@ -7063,6 +7273,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
                 derivatives: vec![Expression::Negate {
@@ -7167,6 +7378,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("A".into()), SemanticId("B".into())],
                 derivatives: vec![
@@ -7288,6 +7500,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
                 derivatives: vec![Expression::Negate {
@@ -7397,6 +7610,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 administration: AdministrationRoute::IvBolus,
                 clearance: SemanticId("CL_i".into()),
@@ -7877,6 +8091,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
                 derivatives: vec![Expression::Negate {
@@ -8100,6 +8315,7 @@ mod tests {
                 expression: Expression::Multiply { args: ke_args },
             }],
             components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
                 derivatives: vec![Expression::Negate {

@@ -186,6 +186,17 @@ def test_occasion_level_block_stops_export():
         raise AssertionError("occasion-level block was silently exported as IIV")
 
 
+def test_initial_state_stops_export():
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_iv_initial_state.model.json").read_text())
+    try:
+        to_pharmpy(package)
+    except ValueError as error:
+        assert "unsupported component initial_state" in str(error)
+    else:
+        raise AssertionError("declared initial amounts were silently dropped on export")
+
+
 def test_pharmpy_iov_stops_import():
     import pandas as pd
     import pharmpy.modeling as modeling

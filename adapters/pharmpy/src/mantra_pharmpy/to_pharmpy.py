@@ -194,6 +194,19 @@ def to_pharmpy(
         raise ValueError(f"unsupported multi-component count: {len(ir.components)}")
 
     comp = ir.components[0]
+    if comp.properties.get("initial_state"):
+        # Issue #105: the PharmPy translation starts every compartment at zero, so exporting a model
+        # with a declared baseline would silently change its predictions (lossy translation).
+        certificate_entries.append(
+            {
+                "construct": "components.initial_state",
+                "class": "unsupported",
+                "explanation": "declared initial compartment amounts have no PharmPy translation",
+            }
+        )
+        raise ValueError(
+            f"unsupported component initial_state on {comp.id}: baseline amounts would be dropped"
+        )
     source_map["components"][comp.id] = comp.id
     cs_obj = None
 

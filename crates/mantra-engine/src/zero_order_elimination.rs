@@ -84,6 +84,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     subject: &SubjectEvents,
     k0: T,
     volume: T,
+    initial: &[Option<T>],
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {}
@@ -101,7 +102,8 @@ one_compartment_zero_order_elimination component"
         }
     }
     let dimension = k0.dimension();
-    let mut central = T::constant(0.0, dimension);
+    // Single compartment `central` (issue #105).
+    let mut central = crate::initial_state::amount_or_zero(initial, 0, dimension);
     let mut time = 0.0;
     let mut predictions = Vec::new();
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
@@ -121,6 +123,11 @@ one_compartment_zero_order_elimination component"
             | EventKind::SeriesEvent { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
+            }
+            EventKind::Reset { ref compartments } => {
+                for _ in crate::initial_state::reset_indices(model, compartments)? {
+                    central = crate::initial_state::amount_or_zero(initial, 0, dimension);
+                }
             }
             EventKind::BolusDose { amount } => {
                 central = central.add(&T::constant(amount, dimension));

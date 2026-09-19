@@ -67,6 +67,17 @@ pub enum EventKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         missing: Option<String>,
     },
+    /// A state action (issue #105): set the named compartments (empty = every compartment of the
+    /// structural component) back to their declared initial amounts, evaluated at the reset time —
+    /// zero for a compartment with no declared `initial_state`. It changes compartment amounts
+    /// only: active infusions are input processes and continue, while dose-history kernels
+    /// (absorption models) drop the history before the reset because that history is their state.
+    /// A reset that shares a timestamp with any other state action needs explicit `order` on every
+    /// such record, because reset-then-dose and dose-then-reset are different states.
+    Reset {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        compartments: Vec<String>,
+    },
     /// Legacy migration input only. Current documents serialize `Dose`.
     #[schemars(skip)]
     BolusDose {
@@ -199,6 +210,22 @@ impl EventKind {
                 }
                 Ok(())
             }
+            Self::Reset { compartments } => {
+                let mut seen = BTreeSet::new();
+                for name in compartments {
+                    if name.trim().is_empty() {
+                        return Err(MantraError::Validation(
+                            "reset compartment names cannot be empty".into(),
+                        ));
+                    }
+                    if !seen.insert(name.as_str()) {
+                        return Err(MantraError::Validation(format!(
+                            "reset names compartment '{name}' more than once"
+                        )));
+                    }
+                }
+                Ok(())
+            }
             Self::BolusDose { amount } | Self::ExtravascularDose { amount }
                 if !amount.is_finite() || *amount <= 0.0 =>
             {
@@ -301,6 +328,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "missing_observation" => None,
             "excluded_observation" => None,
             "series_event" => None,
+            "reset" => None,
             _ => {
                 return Err(serde::de::Error::custom(format!(
                     "unknown event kind {kind}"
@@ -325,6 +353,7 @@ impl<'de> Deserialize<'de> for EventRecord {
                     ))
                 || (kind == "series_event"
                     && matches!(key.as_str(), "series" | "value" | "missing"))
+                || (kind == "reset" && key.as_str() == "compartments")
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"));
             if !permitted {
                 return Err(serde::de::Error::custom(format!(
@@ -871,6 +900,20 @@ fn compile_records(
                     subject.0, time
                 )));
             }
+            if slice
+                .iter()
+                .any(|e| matches!(e.event, EventKind::Reset { .. }))
+                && slice.iter().filter(|e| e.event.is_action()).count() > 1
+                && slice
+                    .iter()
+                    .any(|e| e.event.is_action() && e.order.is_none())
+            {
+                return Err(MantraError::Validation(format!(
+                    "subject {} has a reset sharing time {} with another state action; give \
+every such record an explicit order",
+                    subject.0, time
+                )));
+            }
             let mut series_at_time = BTreeSet::new();
             for record in slice {
                 if let EventKind::SeriesEvent { series, .. } = &record.event {
@@ -1108,6 +1151,8 @@ impl EventPriorities {
             | EventKind::ExcludedObservation { .. } => self.observation,
             // Series events lowered from a row take that row's resolved order.
             EventKind::SeriesEvent { .. } => None,
+            // CSV binding never produces a reset (`RESET` is an unsupported semantic column).
+            EventKind::Reset { .. } => None,
             // Never produced by CSV binding: OccasionSwitch is inserted by execution-time
             // lowering, well after any binding-derived event priority would apply.
             EventKind::OccasionSwitch { .. } => None,
@@ -1736,6 +1781,7 @@ fn event_state(event: &EventKind) -> &'static str {
         EventKind::MissingObservation => "missing",
         EventKind::ExcludedObservation { .. } => "excluded",
         EventKind::SeriesEvent { .. } => "series_event",
+        EventKind::Reset { .. } => "reset",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
     }
 }

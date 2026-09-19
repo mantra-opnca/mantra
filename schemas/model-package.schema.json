@@ -1129,6 +1129,46 @@
       ],
       "type": "object"
     },
+    "InitialValueSource": {
+      "description": "The declared starting amount of one compartment (issue #105). `Literal` is a constant with no\nparameter sensitivity; `Individual` names an individual-parameter expression, so a typical\nvalue, covariate effects, and IIV/IOV (and their exact derivatives) enter through the same\nexpression graph as every other individual quantity. Values are compartment **amounts** (never\nconcentrations) and must be finite and non-negative. A declared initial state is not a\nsteady-state condition: the compartment simply starts at this amount at time zero, and a\n`reset` event returns it here.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "literal",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "source",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "const": "individual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "IovLumpedDeclaration": {
       "additionalProperties": false,
       "description": "A lighter-weight alternative to an occasion-level (kappa/Pi) block for small, known occasion\ncounts (issue #183): declares that a fixed set of `max_groups` etas already present in a\nsubject-level `RandomEffectBlock` each represent one occasion group's contribution to\n`parameter`, with occasion boundaries determined by the same event-triggered `rule` the\noccasion-level path uses (`crates/mantra-engine/src/occasions.rs`), reused here purely for\nboundary detection. Execution masks every eta except the active segment's to zero and\nre-evaluates `parameter`'s expression per occasion segment — see\n`mantra_engine::iov_lumped`. This does not, by itself, make the tagged etas share a variance;\npair with `RandomEffectBlock.same` for that (issue #186), which `compile()` cross-checks when\nboth are present.",
@@ -2168,6 +2208,13 @@
             "id": {
               "type": "string"
             },
+            "initial_state": {
+              "additionalProperties": {
+                "$ref": "#/$defs/InitialValueSource"
+              },
+              "description": "Declared starting amounts keyed by compartment name (issue #105); see\n`InitialValueSource`. Compartments not named start at zero.",
+              "type": "object"
+            },
             "kind": {
               "const": "one_compartment_linear",
               "type": "string"
@@ -2207,6 +2254,13 @@
             "id": {
               "type": "string"
             },
+            "initial_state": {
+              "additionalProperties": {
+                "$ref": "#/$defs/InitialValueSource"
+              },
+              "description": "Declared starting amounts keyed by compartment name (issue #105); see\n`InitialValueSource`. Compartments not named start at zero.",
+              "type": "object"
+            },
             "kind": {
               "const": "generic_ode",
               "type": "string"
@@ -2237,6 +2291,13 @@
             "id": {
               "type": "string"
             },
+            "initial_state": {
+              "additionalProperties": {
+                "$ref": "#/$defs/InitialValueSource"
+              },
+              "description": "Declared starting amounts keyed by compartment name (issue #105); see\n`InitialValueSource`. Compartments not named start at zero.",
+              "type": "object"
+            },
             "kind": {
               "const": "mammillary_linear",
               "type": "string"
@@ -2264,6 +2325,13 @@
           "properties": {
             "id": {
               "type": "string"
+            },
+            "initial_state": {
+              "additionalProperties": {
+                "$ref": "#/$defs/InitialValueSource"
+              },
+              "description": "Declared starting amounts keyed by compartment name (issue #105); see\n`InitialValueSource`. Compartments not named start at zero.",
+              "type": "object"
             },
             "kind": {
               "const": "one_compartment_michaelis_menten",
@@ -2294,6 +2362,13 @@
           "properties": {
             "id": {
               "type": "string"
+            },
+            "initial_state": {
+              "additionalProperties": {
+                "$ref": "#/$defs/InitialValueSource"
+              },
+              "description": "Declared starting amounts keyed by compartment name (issue #105); see\n`InitialValueSource`. Compartments not named start at zero.",
+              "type": "object"
             },
             "k0": {
               "type": "string"
@@ -2329,6 +2404,13 @@
             },
             "id": {
               "type": "string"
+            },
+            "initial_state": {
+              "additionalProperties": {
+                "$ref": "#/$defs/InitialValueSource"
+              },
+              "description": "Declared starting amounts keyed by compartment name (issue #105); see\n`InitialValueSource`. Compartments not named start at zero.",
+              "type": "object"
             },
             "kind": {
               "const": "transit_absorption_linear",
@@ -2371,6 +2453,13 @@
             },
             "id": {
               "type": "string"
+            },
+            "initial_state": {
+              "additionalProperties": {
+                "$ref": "#/$defs/InitialValueSource"
+              },
+              "description": "Declared starting amounts keyed by compartment name (issue #105); see\n`InitialValueSource`. Compartments not named start at zero.",
+              "type": "object"
             },
             "kind": {
               "const": "matrix_exponential",

@@ -109,6 +109,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     transit_rate: T,
     transit_shape: T,
     bioavailability: Option<T>,
+    initial: &[Option<T>],
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::TransitAbsorptionLinear(_) => {}
@@ -145,6 +146,22 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     let mut historical_doses: Vec<(f64, f64)> = Vec::new();
     let mut predictions = Vec::new();
     let mut current_time = 0.0;
+    // Disposition compartments only (`central`, `peripheral_1..P`): absorption stages are dose
+    // history, not addressable state. No declared baseline leaves `amounts` empty.
+    let disposition = 1 + peripherals.len();
+    let declared_baseline = |initial: &[Option<T>]| -> Vec<T> {
+        if initial.is_empty() {
+            Vec::new()
+        } else {
+            (0..disposition)
+                .map(|index| crate::initial_state::amount_or_zero(initial, index, dimension))
+                .collect()
+        }
+    };
+    let mut baseline = Baseline {
+        amounts: declared_baseline(initial),
+        time: 0.0,
+    };
 
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
     for record in &lowered.events {
@@ -160,6 +177,25 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             | EventKind::SeriesEvent { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
+            }
+            EventKind::Reset { ref compartments } => {
+                // The kernel is a dose-history superposition with no persistent state, so only a
+                // reset of *everything* is exact: it discards the history (unabsorbed transit stages
+                // included) and restarts the baseline decay from the reset time. A reset naming
+                // specific compartments would have to fold still-absorbing doses into a state
+                // vector, which this closed form cannot do.
+                if !compartments.is_empty() {
+                    return Err(MantraError::Unsupported(
+                        "transit_absorption_linear supports only a reset of every compartment (no \
+compartment names): absorption-stage state is dose history and cannot be partially reset (issue #105)"
+                            .into(),
+                    ));
+                }
+                historical_doses.clear();
+                baseline = Baseline {
+                    amounts: declared_baseline(initial),
+                    time: record.time,
+                };
             }
             EventKind::ExtravascularDose { amount } | EventKind::BolusDose { amount } => {
                 historical_doses.push((record.time, amount));
@@ -182,6 +218,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     &central_volume,
                     &eigenvalues,
                     &projectors,
+                    &baseline,
                 )?;
                 predictions.push((
                     Prediction {
@@ -209,6 +246,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     &central_volume,
                     &eigenvalues,
                     &projectors,
+                    &baseline,
                 )?;
                 predictions.push((
                     Prediction {
@@ -236,6 +274,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     &central_volume,
                     &eigenvalues,
                     &projectors,
+                    &baseline,
                 )?;
                 predictions.push((
                     Prediction {
@@ -263,6 +302,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     &central_volume,
                     &eigenvalues,
                     &projectors,
+                    &baseline,
                 )?;
                 predictions.push((
                     Prediction {
@@ -284,9 +324,62 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     Ok(predictions)
 }
 
-#[inline]
+/// The declared-baseline amounts of the disposition compartments (`central`, `peripheral_1..P`) as
+/// of `time` (issue #105): the transit kernel keeps no persistent state, so a baseline is carried as
+/// an initial vector `amounts` at `time` that decays through the same spectral decomposition the
+/// dose responses use. Empty `amounts` means no baseline (a bitwise no-op for every prior model).
+struct Baseline<T> {
+    amounts: Vec<T>,
+    time: f64,
+}
+
+/// Central concentration at `t`: the dose-history superposition plus the baseline's own
+/// homogeneous decay `sum_j exp(lambda_j (t - time)) * (P_j[0, :] . amounts)`. The baseline term is
+/// never pruned by the dose cutoff: it is not a dose.
 #[allow(clippy::too_many_arguments)]
 fn evaluate_concentration_at_time<T: DualNumber>(
+    t: f64,
+    doses: &[(f64, f64)],
+    dt_cutoff: f64,
+    max_active_doses: usize,
+    ktr: &T,
+    n: &T,
+    f_bio: &T,
+    central_volume: &T,
+    eigenvalues: &[T],
+    projectors: &[Vec<Vec<T>>],
+    baseline: &Baseline<T>,
+) -> Result<T> {
+    let from_doses = evaluate_dose_concentration_at_time(
+        t,
+        doses,
+        dt_cutoff,
+        max_active_doses,
+        ktr,
+        n,
+        f_bio,
+        central_volume,
+        eigenvalues,
+        projectors,
+    )?;
+    if baseline.amounts.is_empty() || t < baseline.time {
+        return Ok(from_doses);
+    }
+    let dt = t - baseline.time;
+    let mut central_amount = T::constant(0.0, ktr.dimension());
+    for (j, lambda_j) in eigenvalues.iter().enumerate() {
+        let mut projected = T::constant(0.0, ktr.dimension());
+        for (i, amount) in baseline.amounts.iter().enumerate() {
+            projected = projected.add(&projectors[j][0][i].multiply(amount));
+        }
+        central_amount = central_amount.add(&projected.multiply(&lambda_j.scale(dt).exp()));
+    }
+    Ok(from_doses.add(&central_amount.divide(central_volume)))
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn evaluate_dose_concentration_at_time<T: DualNumber>(
     t: f64,
     doses: &[(f64, f64)],
     dt_cutoff: f64,
@@ -483,6 +576,7 @@ mod tests {
         };
 
         package.scientific_model.components = vec![StructuralComponent::TransitAbsorptionLinear {
+            initial_state: Default::default(),
             id: SemanticId("pk".into()),
             central_clearance: SemanticId("cl_i".into()),
             central_volume: SemanticId("v1_i".into()),

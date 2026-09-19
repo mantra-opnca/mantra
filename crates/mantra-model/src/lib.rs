@@ -747,6 +747,20 @@ pub enum DoseValueSource {
     Literal { value: f64 },
 }
 
+/// The declared starting amount of one compartment (issue #105). `Literal` is a constant with no
+/// parameter sensitivity; `Individual` names an individual-parameter expression, so a typical
+/// value, covariate effects, and IIV/IOV (and their exact derivatives) enter through the same
+/// expression graph as every other individual quantity. Values are compartment **amounts** (never
+/// concentrations) and must be finite and non-negative. A declared initial state is not a
+/// steady-state condition: the compartment simply starts at this amount at time zero, and a
+/// `reset` event returns it here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
+pub enum InitialValueSource {
+    Literal { value: f64 },
+    Individual { id: SemanticId },
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ParallelAbsorptionPathway {
@@ -771,6 +785,10 @@ pub enum StructuralComponent {
         clearance: SemanticId,
         volume: SemanticId,
         absorption_rate: Option<SemanticId>,
+        /// Declared starting amounts keyed by compartment name (issue #105); see
+        /// `InitialValueSource`. Compartments not named start at zero.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        initial_state: BTreeMap<SemanticId, InitialValueSource>,
     },
     /// A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side
     /// expression for `d(compartments[i])/dt`, evaluated with `Expression::State` references
@@ -785,6 +803,10 @@ pub enum StructuralComponent {
         compartments: Vec<SemanticId>,
         derivatives: Vec<Expression>,
         dose_compartment: SemanticId,
+        /// Declared starting amounts keyed by compartment name (issue #105); see
+        /// `InitialValueSource`. Compartments not named start at zero.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        initial_state: BTreeMap<SemanticId, InitialValueSource>,
     },
     /// A central compartment plus `peripherals.len()` distributional peripheral compartments
     /// (connected only to central — no peripheral-peripheral coupling, reversible exchange) and
@@ -824,6 +846,10 @@ pub enum StructuralComponent {
         central_clearance: SemanticId,
         central_volume: SemanticId,
         peripherals: Vec<PeripheralCompartment>,
+        /// Declared starting amounts keyed by compartment name (issue #105); see
+        /// `InitialValueSource`. Compartments not named start at zero.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        initial_state: BTreeMap<SemanticId, InitialValueSource>,
     },
     /// A single compartment eliminating by genuinely nonlinear Michaelis-Menten kinetics,
     /// `dA/dt = -Vmax*A/(Km+A)`, solved in closed form via the Lambert W function (`A(t) =
@@ -840,6 +866,10 @@ pub enum StructuralComponent {
         vmax: SemanticId,
         km: SemanticId,
         volume: SemanticId,
+        /// Declared starting amounts keyed by compartment name (issue #105); see
+        /// `InitialValueSource`. Compartments not named start at zero.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        initial_state: BTreeMap<SemanticId, InitialValueSource>,
     },
     /// A single compartment eliminating at a constant, amount-independent rate, `dA/dt = -K0`,
     /// clamped at exactly zero once the compartment empties: `A(t) = max(A0 - K0*t, 0)` (issue
@@ -858,6 +888,10 @@ pub enum StructuralComponent {
         id: SemanticId,
         k0: SemanticId,
         volume: SemanticId,
+        /// Declared starting amounts keyed by compartment name (issue #105); see
+        /// `InitialValueSource`. Compartments not named start at zero.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        initial_state: BTreeMap<SemanticId, InitialValueSource>,
     },
     /// A linear mammillary PK component (central compartment plus 0-3 peripheral compartments)
     /// receiving drug via transit absorption (either fixed Erlang N or continuous-shape Savic transit,
@@ -871,6 +905,10 @@ pub enum StructuralComponent {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         peripherals: Vec<PeripheralCompartment>,
         absorption: AbsorptionModel,
+        /// Declared starting amounts keyed by compartment name (issue #105); see
+        /// `InitialValueSource`. Compartments not named start at zero.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        initial_state: BTreeMap<SemanticId, InitialValueSource>,
     },
     /// A linear compartmental transfer system integrated via matrix exponential (issue #37):
     /// state evolves as dx/dt = K x + u, where K is constructed from declared directional
@@ -886,6 +924,10 @@ pub enum StructuralComponent {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         eliminations: Vec<LinearElimination>,
         dose_compartment: SemanticId,
+        /// Declared starting amounts keyed by compartment name (issue #105); see
+        /// `InitialValueSource`. Compartments not named start at zero.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        initial_state: BTreeMap<SemanticId, InitialValueSource>,
     },
 }
 
@@ -1587,6 +1629,56 @@ impl CompiledComponent {
     }
 }
 
+/// One resolved `initial_state` entry (issue #105): `index` is the compartment's position in
+/// `CompiledComponent::compartment_names`, which is the single authority on compartment naming
+/// and order for every kernel.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledInitialValue {
+    pub compartment: String,
+    pub index: usize,
+    pub source: InitialValueSource,
+}
+
+impl CompiledComponent {
+    /// The addressable state compartments of this kernel, in a fixed order (issue #105).
+    /// `generic_ode` and `matrix_exponential` use their declared compartment ids. The analytical
+    /// kernels use fixed names: `central`; `peripheral_1..N` (in declared order); and, for a
+    /// `one_compartment_linear` extravascular component, `depot`, or, for a `mammillary_linear`
+    /// component with `Depot` dosing, `depot_1..M` (in declared order). Absorption-model stages
+    /// (`transit_absorption_linear`, `mammillary_linear` with `Absorption` dosing) are dose-history
+    /// state, not addressable compartments.
+    pub fn compartment_names(&self) -> Vec<String> {
+        match self {
+            Self::OneCompartmentLinear(kernel) => {
+                let mut names = vec!["central".to_string()];
+                if kernel.absorption_rate.is_some() {
+                    names.push("depot".to_string());
+                }
+                names
+            }
+            Self::GenericOde(kernel) => kernel.compartments.iter().map(|c| c.0.clone()).collect(),
+            Self::MammillaryLinear(kernel) => {
+                let mut names = vec!["central".to_string()];
+                names.extend((1..=kernel.peripherals.len()).map(|i| format!("peripheral_{i}")));
+                if let MammillaryDosing::Depot { depots } = &kernel.dosing {
+                    names.extend((1..=depots.len()).map(|i| format!("depot_{i}")));
+                }
+                names
+            }
+            Self::OneCompartmentMichaelisMenten(_)
+            | Self::OneCompartmentZeroOrderElimination(_) => vec!["central".to_string()],
+            Self::TransitAbsorptionLinear(kernel) => {
+                let mut names = vec!["central".to_string()];
+                names.extend((1..=kernel.peripherals.len()).map(|i| format!("peripheral_{i}")));
+                names
+            }
+            Self::MatrixExponential(kernel) => {
+                kernel.compartments.iter().map(|c| c.0.clone()).collect()
+            }
+        }
+    }
+}
+
 /// A human-readable kernel kind name for error messages (issue #52 Stage 2's occasion-execution
 /// kernel-capability rejection names the actual kernel, rather than restating a fixed list).
 fn kernel_kind_name(kernel: &CompiledComponent) -> &'static str {
@@ -1872,6 +1964,11 @@ pub struct ExecutableModelPlan {
     /// check this and reject explicitly rather than silently ignoring it — see
     /// `mantra_engine::occasion_execution` for the kernels that do understand it.
     pub occasion_block: Option<CompiledOccasionBlock>,
+    /// Declared initial compartment amounts (issue #105), resolved against
+    /// `kernel.compartment_names()` and sorted by compartment index. Empty for every model
+    /// without an `initial_state` declaration — a provable no-op for every consumer, since an
+    /// undeclared compartment starts at exactly zero. A reset event re-evaluates these values.
+    pub initial_state: Vec<CompiledInitialValue>,
     pub residual: ResidualError,
     pub fixed_parameter_ids: Vec<SemanticId>,
     /// Issue #146 round 2: an optional diagonal affine chart-scale vector over
@@ -5877,6 +5974,52 @@ matrix_exponential_values family instead (see issue #37)"
         Ok(&scratch[*slot])
     }
 
+    /// The declared initial compartment amounts (issue #105), one slot per
+    /// `kernel.compartment_names()` entry: `None` for an undeclared compartment (exactly zero, no
+    /// sensitivity), `Some` for a declared literal (a constant carrying no derivative) or an
+    /// individual-parameter expression evaluated at the given coordinate seeding. Generic over the
+    /// dual-number order, so a parameter-valued baseline carries exact first/second/third-order
+    /// sensitivities through the same chain rule as every other individual quantity. Empty when the
+    /// model declares no `initial_state`. `dimension` is the derivative dimension of `T`.
+    pub fn initial_state_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        dimension: usize,
+    ) -> Result<Vec<Option<T>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut amounts: Vec<Option<T>> = vec![None; self.kernel.compartment_names().len()];
+        let definitions = &self.individual_parameter_definitions;
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        for entry in &self.initial_state {
+            let value = match &entry.source {
+                InitialValueSource::Literal { value } => T::constant(*value, dimension),
+                InitialValueSource::Individual { id } => evaluate_individual_forward(
+                    id,
+                    definitions,
+                    fixed,
+                    random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )?,
+            };
+            if !value.value().is_finite() || value.value() < 0.0 {
+                return Err(MantraError::Numerical(format!(
+                    "initial amount for compartment {} must be finite and non-negative; got {}",
+                    entry.compartment,
+                    value.value()
+                )));
+            }
+            amounts[entry.index] = Some(value);
+        }
+        Ok(amounts)
+    }
+
     /// Evaluates individual parameter values and exact forward sensitivities for a `MatrixExponential`
     /// component given seeded fixed and random effect maps.
     pub fn matrix_exponential_values_forward<T: DualNumber>(
@@ -8179,6 +8322,7 @@ masking to the active one; pick one IOV representation"
                 clearance,
                 volume,
                 absorption_rate,
+                initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 for parameter in [Some(clearance), Some(volume), absorption_rate.as_ref()]
@@ -8218,6 +8362,7 @@ masking to the active one; pick one IOV representation"
                 compartments,
                 derivatives,
                 dose_compartment,
+                initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if compartments.is_empty() {
@@ -8268,6 +8413,7 @@ masking to the active one; pick one IOV representation"
                 central_clearance,
                 central_volume,
                 peripherals,
+                initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if peripherals.is_empty() && matches!(dosing, MammillaryDosing::Direct { .. }) {
@@ -8391,6 +8537,7 @@ each needs an explicit dose_fraction to split the dose between them",
                 vmax,
                 km,
                 volume,
+                initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 for parameter in [vmax, km, volume] {
@@ -8410,7 +8557,12 @@ each needs an explicit dose_fraction to split the dose between them",
                     },
                 )
             }
-            StructuralComponent::OneCompartmentZeroOrderElimination { id, k0, volume } => {
+            StructuralComponent::OneCompartmentZeroOrderElimination {
+                id,
+                k0,
+                volume,
+                initial_state: _,
+            } => {
                 require_unique(&mut identifiers, id, "component")?;
                 for parameter in [k0, volume] {
                     if !definitions.contains_key(parameter) {
@@ -8434,6 +8586,7 @@ each needs an explicit dose_fraction to split the dose between them",
                 central_volume,
                 peripherals,
                 absorption,
+                initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if peripherals.len() > 3 {
@@ -8534,6 +8687,7 @@ compartments were declared. Use generic_ode instead, which solves this structure
                 transfers,
                 eliminations,
                 dose_compartment,
+                initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
                 if compartments.is_empty() {
@@ -8845,6 +8999,19 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
                 rule: rule.clone(),
             }
         });
+        let initial_state = compile_initial_state(
+            self.components[0].initial_state(),
+            &kernel,
+            &individual_parameter_definitions,
+        )?;
+        if !initial_state.is_empty() && (occasion_block.is_some() || !iov_lumped.is_empty()) {
+            return Err(MantraError::Unsupported(
+                "initial_state combined with occasion-level random effects or iov_lumped is not \
+yet executable: the occasion-aware kernels do not re-evaluate a baseline per occasion segment \
+(issue #105)"
+                    .into(),
+            ));
+        }
         let plan = ExecutableModelPlan {
             model: self.clone(),
             kernel,
@@ -8856,6 +9023,7 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
             // model, once this desugared plan's `eta_ids` are known (issue #110).
             random_effect_transforms: Vec::new(),
             occasion_block,
+            initial_state,
             residual,
             fixed_parameter_ids,
             chart_scale: None,
@@ -9555,6 +9723,75 @@ fn tukey_gh_substitute(
         factors.insert(0, Expression::Fixed { id: s.clone() });
     }
     Expression::Multiply { args: factors }
+}
+
+impl StructuralComponent {
+    /// The component's declared `initial_state` (issue #105), whatever its kind.
+    pub fn initial_state(&self) -> &BTreeMap<SemanticId, InitialValueSource> {
+        match self {
+            Self::OneCompartmentLinear { initial_state, .. }
+            | Self::GenericOde { initial_state, .. }
+            | Self::MammillaryLinear { initial_state, .. }
+            | Self::OneCompartmentMichaelisMenten { initial_state, .. }
+            | Self::OneCompartmentZeroOrderElimination { initial_state, .. }
+            | Self::TransitAbsorptionLinear { initial_state, .. }
+            | Self::MatrixExponential { initial_state, .. } => initial_state,
+        }
+    }
+}
+
+/// Resolves and validates a component's `initial_state` (issue #105): every key must name an
+/// addressable compartment of the compiled kernel, a literal must be finite and non-negative, and
+/// an individual source must name a declared individual parameter. Nothing is dropped or
+/// defaulted for a name the kernel cannot address — that is an explicit rejection.
+fn compile_initial_state(
+    declared: &BTreeMap<SemanticId, InitialValueSource>,
+    kernel: &CompiledComponent,
+    definitions: &BTreeMap<SemanticId, Expression>,
+) -> Result<Vec<CompiledInitialValue>> {
+    if declared.is_empty() {
+        return Ok(Vec::new());
+    }
+    let names = kernel.compartment_names();
+    let mut compiled = Vec::with_capacity(declared.len());
+    for (name, source) in declared {
+        let Some(index) = names.iter().position(|candidate| *candidate == name.0) else {
+            return Err(MantraError::Validation(format!(
+                "initial_state names {:?}, which is not an addressable compartment of the {} \
+component (addressable: {}); absorption-model stages are dose-history state, not compartments",
+                name.0,
+                kernel_kind_name(kernel),
+                names.join(", ")
+            )));
+        };
+        match source {
+            InitialValueSource::Literal { value } => {
+                if !value.is_finite() || *value < 0.0 {
+                    return Err(MantraError::Validation(format!(
+                        "initial_state literal for compartment {} must be finite and \
+non-negative; got {value}",
+                        name.0
+                    )));
+                }
+            }
+            InitialValueSource::Individual { id } => {
+                if !definitions.contains_key(id) {
+                    return Err(MantraError::Validation(format!(
+                        "initial_state for compartment {} references unresolved individual \
+parameter {}",
+                        name.0, id.0
+                    )));
+                }
+            }
+        }
+        compiled.push(CompiledInitialValue {
+            compartment: name.0.clone(),
+            index,
+            source: source.clone(),
+        });
+    }
+    compiled.sort_by_key(|entry| entry.index);
+    Ok(compiled)
 }
 
 fn require_unique(ids: &mut BTreeSet<SemanticId>, id: &SemanticId, kind: &str) -> Result<()> {
@@ -10833,6 +11070,16 @@ pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
                     "{from_schema} packages cannot declare occasion-level random-effect blocks"
                 )));
             }
+            if package
+                .scientific_model
+                .components
+                .iter()
+                .any(|component| !component.initial_state().is_empty())
+            {
+                return Err(MantraError::Validation(format!(
+                    "{from_schema} packages cannot declare component initial_state (issue #105)"
+                )));
+            }
             package.validate()?;
             Ok(ModelLoadResult {
                 package,
@@ -11018,6 +11265,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             }],
             individual_parameters: individuals,
             components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 administration: route,
                 clearance: SemanticId("CL_i".into()),
@@ -11734,6 +11982,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Depot".into()), SemanticId("Central".into())],
                 derivatives: vec![
@@ -11866,6 +12115,7 @@ mod tests {
                 },
             }],
             components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 compartments: vec![SemanticId("Central".into())],
                 derivatives: vec![Expression::Negate {
@@ -13269,6 +13519,7 @@ mod tests {
                 },
             ],
             components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
                 id: SemanticId("PK".into()),
                 administration: AdministrationRoute::IvBolus,
                 clearance: SemanticId("CL_i".into()),
@@ -14700,6 +14951,7 @@ exactly zero",
         let mut package = load_model_package(legacy_fixture()).unwrap().package;
         // Modify package to use transit absorption with fixed N = 3
         package.scientific_model.components = vec![StructuralComponent::TransitAbsorptionLinear {
+            initial_state: Default::default(),
             id: SemanticId("PK".into()),
             central_clearance: SemanticId("CL_i".into()),
             central_volume: SemanticId("V_i".into()),
@@ -14743,6 +14995,7 @@ exactly zero",
                 expression: fixed("N_TR"),
             });
         package.scientific_model.components = vec![StructuralComponent::TransitAbsorptionLinear {
+            initial_state: Default::default(),
             id: SemanticId("PK".into()),
             central_clearance: SemanticId("CL_i".into()),
             central_volume: SemanticId("V_i".into()),

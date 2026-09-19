@@ -134,3 +134,17 @@ is kept separate from any expected/observed information metric used by an optimi
 analysis. An opt-in geometry diagnostic reports the dual-metric magnitude and angle of the
 published STOP approximation's omitted EBE-sensitivity correction, but never selects that
 approximation automatically. See `validation/adjoint_laplace/`.
+
+**Initial state and reset events (issue #105).** A component's `initial_state` compiles into
+`ExecutableModelPlan::initial_state`, indexed against `CompiledComponent::compartment_names` — the
+single authority on compartment naming and order for every kernel. It is evaluated by
+`ExecutableModelPlan::initial_state_forward`, generic over `DualNumber`, on the *same* seeded
+`fixed`/`random` maps each derivative style already builds for its individual parameters
+(`mantra_engine::initial_state` only chooses the seeding per style), so a parameter-valued baseline
+carries exact sensitivities at every order through the existing chain rule rather than through a
+second code path. Kernels receive the result as `&[Option<T>]` (`None` = exact zero) and reuse it at a
+`reset` event, which is why a baseline is evaluated once per seeding and never re-derived. Kernels
+with no persistent state (`transit_absorption_linear`, `mammillary_linear` absorption dosing) carry
+the baseline as an initial vector at a reference time and treat a full reset as restarting that
+reference and dropping the dose history. Baselines under occasion-level effects or `iov_lumped`
+are not yet executable and are rejected at `compile()`.
