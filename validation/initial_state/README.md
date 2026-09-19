@@ -26,7 +26,7 @@ kernel; no test compares a kernel to itself.
 | `one_compartment_michaelis_menten` baseline + reset + sensitivities | diffsol `generic_ode` (Lambert-W closed form vs BDF; no shared algorithm) |
 | `one_compartment_zero_order_elimination` baseline, clamp, revival by reset, exactly-zero derivatives past depletion | Hand-derived clamped linear decay |
 | `transit_absorption_linear` baseline alone, linearity with dose history, full reset discards history and restarts the baseline decay, partial reset rejected | Direct `mammillary_linear` disposition; superposition |
-| Checkpointed ODE adjoint carries `dy0/dtheta` and resets | Forward-mode directional gradient (agreement to 1e-4; the adjoint's own accuracy is ~2e-5 on a plain dose) |
+| Checkpointed ODE adjoint carries `dy0/dtheta` and full and partial resets (two-compartment, both baselines parameter-valued; partial resets with doses, an infusion, consecutive resets, an observation on the reset timestamp) | Forward-mode directional gradient (agreement to 1e-4; the adjoint's own accuracy is ~2e-5 on a plain dose) |
 | Per-occasion baselines (occasion-level kappa): a reset restores the *active* occasion's baseline, time zero uses the first occasion's, values agree between the analytical and `generic_ode` kernels, and a stale occasion-0 baseline is ruled out | Hand-derived piecewise closed form (`tests/initial_state_occasion.rs`, `iov-baseline-trajectory`) |
 | Per-occasion baseline sensitivities: value, second-order gradient/Hessian over `[eta; kappa_0..K]`, fixed-log gradient through `A0`, directed third-order slot, truncated scopes | Finite differences of the value pass; analytical kernel vs `generic_ode`; second-order vs directed third-order pass |
 | `iov_lumped` baselines: only the active group's eta reaches the baseline, a nonzero-at-origin SHASH transform is hard-zeroed in it, sensitivities at every order | Hand-derived closed form; plain vs transformed model bit-identity; finite differences |
@@ -44,10 +44,15 @@ baseline, a dose, and a reset) and writes `reports/iv_initial_state_predictions.
 - **Adjoint resets.** diffsol's discrete-adjoint reset step is exact for a jump with identity state
   Jacobian (a dose) but, for a reset-to-baseline (`dR/dy = 0`), returned gradients ~1e-3 relative off
   a finite-difference truth for the *same trajectory* that a plain dose reproduced to ~2e-5. The
-  checkpointed adjoint therefore splits the subject into independent adjoint problems at each full
-  reset (each chunk time-shifted so the reset folds into its initial condition, with any active
-  infusion carried over) and sums the chunk gradients. A partial reset couples the chunks through the
-  surviving compartments and is rejected by the adjoint explicitly.
+  checkpointed adjoint therefore never gives a reset to diffsol: it splits the subject into
+  independent adjoint problems at each reset (each chunk time-shifted so the reset folds into its
+  initial condition, with any active infusion carried over). A full reset severs the chunks, so their
+  gradients sum. A partial reset `y0' = M y + (1 - M) b(theta)` couples them through the surviving
+  compartments: a forward-only pass collects each chunk's end state, then the chunks are solved
+  backwards, seeding the cotangent `M * dL/dy0` of the next chunk on the previous chunk's end state
+  (extra identity outputs at the reset time) and reading `dL/dy0` from extra identity parameters on
+  the initial condition. Survivors carry no baseline sensitivity of their own; it flows through that
+  seed. Doses and infusions inside a chunk still use diffsol's identity-Jacobian reset.
 - **Michaelis-Menten zero baseline.** A parameter-valued baseline whose value is exactly 0 still has
   a nonzero sensitivity (`dA/dA0 = exp(-Vmax t / Km)` at `A0 = 0`). The kernel forms the Lambert-W
   argument without `log` in that case instead of short-circuiting the zero amount; a unit test checks
@@ -93,4 +98,4 @@ MANTRA's points follow the green closed-form oracle instead.
 
 - The occasion-aware `generic_ode` path has no directed third-order route (an explicit rejection
   that predates this work), so occasion baselines are covered to second order there.
-- The other limits above (partial-reset adjoint rejection, transit partial resets) are unchanged.
+- The other limit above (transit partial resets) is unchanged.

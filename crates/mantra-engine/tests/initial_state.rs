@@ -768,6 +768,205 @@ fn checkpointed_adjoint_matches_forward_gradient_across_a_mid_course_dose() {
     );
 }
 
+/// Two-compartment `generic_ode` (Central <-> Peripheral, elimination from Central) with a
+/// parameter-valued baseline in *both* compartments, so a partial reset leaves a survivor whose
+/// amount, and whose baseline sensitivity, must both carry through the checkpointed adjoint.
+fn two_compartment_ode(prediction: &str) -> ExecutableModelPlan {
+    let mut document = base_document();
+    let scientific = &mut document["scientific_model"];
+    let params = scientific["parameters"].as_array_mut().unwrap();
+    params.retain(|p| p["id"] != "Ka");
+    params.insert(
+        3,
+        json!({"id": "A0", "value": A0, "unit": {"symbol": "mg"}, "domain": "positive",
+               "role": "structural"}),
+    );
+    let individual = scientific["individual_parameters"].as_array_mut().unwrap();
+    individual.retain(|p| p["id"] != "Ka_i");
+    for (id, rate) in [("K12_i", 0.3), ("K21_i", 0.2)] {
+        individual.push(json!({"id": id, "unit": {"symbol": "1/h"},
+                               "expression": {"op": "constant", "value": rate}}));
+    }
+    individual.push(json!({
+        "id": "K10_i", "unit": {"symbol": "1/h"},
+        "expression": {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
+                       "denominator": {"op": "individual", "id": "V_i"}}
+    }));
+    for (id, eta, scale) in [("A0C_i", "ETA_V", 1.0), ("A0P_i", "ETA_CL", 0.5)] {
+        individual.push(json!({
+            "id": id, "unit": {"symbol": "mg"},
+            "expression": {"op": "multiply", "args": [
+                {"op": "constant", "value": scale},
+                {"op": "fixed", "id": "A0"},
+                {"op": "exp", "arg": {"op": "random_effect", "id": eta}}]}
+        }));
+    }
+    let group = &mut scientific["random_effects"][0];
+    group["effects"].as_array_mut().unwrap().pop();
+    group["covariance"].as_array_mut().unwrap().pop();
+    for row in group["covariance"].as_array_mut().unwrap() {
+        row.as_array_mut().unwrap().pop();
+    }
+    scientific["endpoints"][0]["prediction"] = json!({"compartment": {"id": prediction}});
+    let state = |id: &str| json!({"op": "state", "id": id});
+    let rate = |id: &str| json!({"op": "individual", "id": id});
+    let times = |a: Value, b: Value| json!({"op": "multiply", "args": [a, b]});
+    scientific["components"] = json!([{
+        "kind": "generic_ode", "id": "PK", "compartments": ["Central", "Peripheral"],
+        "derivatives": [
+            {"op": "add", "args": [
+                {"op": "negate", "arg": {"op": "add", "args": [
+                    times(rate("K12_i"), state("Central")),
+                    times(rate("K10_i"), state("Central"))]}},
+                times(rate("K21_i"), state("Peripheral"))]},
+            {"op": "subtract", "left": times(rate("K12_i"), state("Central")),
+             "right": times(rate("K21_i"), state("Peripheral"))}],
+        "dose_compartment": "Central",
+        "initial_state": {"Central": {"source": "individual", "id": "A0C_i"},
+                          "Peripheral": {"source": "individual", "id": "A0P_i"}}
+    }]);
+    load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+#[test]
+fn checkpointed_adjoint_matches_forward_gradient_across_a_partial_reset() {
+    // Reset Peripheral only, observe Central: Central's amount at the reset survives, so the
+    // gradient reaches the first chunk's parameters through the second chunk's initial condition.
+    let plan = two_compartment_ode("Central");
+    adjoint_matches_forward(
+        &plan,
+        &[
+            observed(0, 0.5, 2.5),
+            observed(1, 2.0, 2.2),
+            reset(2, 3.0, None, &["Peripheral"]),
+            observed(3, 4.0, 2.0),
+            observed(4, 6.0, 1.4),
+        ],
+        &[0.15, -0.2],
+    );
+    // And the mirror image: reset Central, observe the surviving Peripheral.
+    let plan = two_compartment_ode("Peripheral");
+    adjoint_matches_forward(
+        &plan,
+        &[
+            observed(0, 0.5, 8.0),
+            observed(1, 2.0, 9.0),
+            reset(2, 3.0, None, &["Central"]),
+            observed(3, 4.0, 8.5),
+            observed(4, 6.0, 7.0),
+        ],
+        &[0.15, -0.2],
+    );
+}
+
+#[test]
+fn checkpointed_adjoint_matches_forward_gradient_across_a_partial_reset_and_a_dose() {
+    for prediction in ["Central", "Peripheral"] {
+        let plan = two_compartment_ode(prediction);
+        adjoint_matches_forward(
+            &plan,
+            &[
+                observed(0, 0.5, 4.0),
+                iv_dose(1, 1.0, None, 40.0),
+                observed(2, 1.5, 6.0),
+                reset(3, 3.0, None, &["Peripheral"]),
+                observed(4, 3.5, 5.0),
+                iv_dose(5, 4.0, None, 25.0),
+                observed(6, 5.0, 6.5),
+                observed(7, 8.0, 3.0),
+            ],
+            &[0.15, -0.2],
+        );
+    }
+}
+
+#[test]
+fn checkpointed_adjoint_chains_consecutive_partial_and_full_resets() {
+    let plan = two_compartment_ode("Central");
+    let eta = [0.1, -0.15];
+    // Two partial resets naming different compartments, then a full reset.
+    adjoint_matches_forward(
+        &plan,
+        &[
+            observed(0, 0.5, 4.0),
+            reset(1, 2.0, None, &["Peripheral"]),
+            observed(2, 2.5, 3.5),
+            iv_dose(3, 3.0, None, 30.0),
+            reset(4, 4.0, None, &["Central"]),
+            observed(5, 4.5, 2.0),
+            observed(6, 5.5, 2.5),
+            reset(7, 6.0, None, &[]),
+            observed(8, 7.0, 3.0),
+        ],
+        &eta,
+    );
+    // The same partial reset repeated, with no observation in the middle chunk at all.
+    adjoint_matches_forward(
+        &plan,
+        &[
+            observed(0, 0.5, 4.0),
+            reset(1, 2.0, None, &["Peripheral"]),
+            reset(2, 3.0, None, &["Peripheral"]),
+            observed(3, 4.0, 3.0),
+        ],
+        &eta,
+    );
+}
+
+#[test]
+fn checkpointed_adjoint_handles_an_observation_at_the_partial_reset_time() {
+    // The observation sits on the reset's own timestamp, so it shares the chunk's terminal column.
+    let plan = two_compartment_ode("Central");
+    adjoint_matches_forward(
+        &plan,
+        &[
+            observed(0, 0.5, 4.0),
+            record(1, 3.0, Some(0), EventKind::Observation { value: 3.0 }),
+            reset(2, 3.0, Some(1), &["Peripheral"]),
+            record(3, 3.0, Some(2), EventKind::Observation { value: 2.8 }),
+            observed(4, 5.0, 2.0),
+        ],
+        &[0.15, -0.2],
+    );
+}
+
+#[test]
+fn checkpointed_adjoint_carries_an_infusion_across_a_partial_reset() {
+    let plan = two_compartment_ode("Central");
+    adjoint_matches_forward(
+        &plan,
+        &[
+            record(
+                0,
+                0.0,
+                None,
+                EventKind::InfusionStart {
+                    rate: 5.0,
+                    administration: mantra_data::DoseAdministration::Iv,
+                },
+            ),
+            observed(1, 1.0, 5.0),
+            reset(2, 2.0, None, &["Peripheral"]),
+            observed(3, 3.0, 6.0),
+            record(
+                4,
+                4.0,
+                None,
+                EventKind::InfusionStop {
+                    rate: 5.0,
+                    administration: mantra_data::DoseAdministration::Iv,
+                },
+            ),
+            observed(5, 6.0, 4.0),
+        ],
+        &[0.15, -0.2],
+    );
+}
+
 #[test]
 fn generic_ode_sensitivities_after_a_reset_match_the_closed_form() {
     let plan = ode_model(ode_baseline()).unwrap();

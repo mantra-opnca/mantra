@@ -169,9 +169,11 @@ Execution status: every kernel above seeds and resets its baseline at every deri
 validated against independent algorithms (closed forms, the matrix-exponential kernel against
 `mammillary_linear`, the diffsol `generic_ode` against the Lambert-W Michaelis-Menten form; see
 `validation/initial_state/`). The checkpointed ODE adjoint (issue #129) carries `dy0/dtheta` and
-handles a reset by splitting the subject into independent adjoint problems at each full reset —
-diffsol's own reset step does not give the exact gradient for a reset-to-baseline (a singular state
-Jacobian, measured at ~1e-3 relative error), so a *partial* reset is an explicit adjoint rejection.
+handles a reset by splitting the subject into independent adjoint problems at the reset, never by
+handing the reset to diffsol (its reset step does not give the exact gradient for a reset-to-baseline,
+a singular state Jacobian, measured at ~1e-3 relative error). A full reset severs the chunks and their
+gradients are summed; a *partial* reset chains them through the surviving compartments, seeding the
+earlier chunk's end state with the downstream cotangent.
 With occasion-level random effects a baseline may reference kappa: it is evaluated with the
 occasion active at time zero and re-evaluated with the occasion active at each `reset`, so a reset
 in a later occasion restores that occasion's baseline, not the first one's. Occasion switches alone

@@ -3416,6 +3416,211 @@ fn value_only_prediction(
     })
 }
 
+/// How one adjoint chunk connects to its neighbours across a *partial* reset (issue #105).
+#[derive(Default)]
+struct AdjointChunkLink {
+    /// Amounts carried in from the previous chunk's end (the survivors of the reset that opens
+    /// this chunk); `None` for the first chunk and after a full reset, where nothing survives.
+    carried_state: Option<Vec<f64>>,
+    /// End-of-chunk time and the cotangent `M * mu_next` on the end state; `None` when nothing
+    /// downstream depends on this chunk's end state.
+    terminal: Option<AdjointTerminal>,
+    /// Stop after the forward solve and return only the end state (no `dgdu`, no backward pass).
+    forward_only: bool,
+}
+
+struct AdjointTerminal {
+    time: f64,
+    seed: Vec<f64>,
+}
+
+struct AdjointChunkResult {
+    predictions: Vec<Prediction>,
+    gradient: Vec<f64>,
+    /// State at `AdjointTerminal::time`, when a terminal was requested.
+    terminal_state: Option<Vec<f64>>,
+    /// `dL/dy0` for the chunk's initial state, when a carried state was supplied.
+    dy0: Option<Vec<f64>>,
+}
+
+/// Checkpointed adjoint across `reset` events (issue #105). diffsol's discrete adjoint restarts
+/// from a state jump `y+ = R(y-)`, but a reset to baseline has `dR/dy = 0` on the reset compartments
+/// and diffsol's adjoint reset step does not reproduce the exact gradient for a singular state
+/// Jacobian (measured against a finite-difference truth at ~1e-3 relative error, versus ~1e-5 for
+/// the same trajectory built from a plain dose). So no reset event is handed to diffsol: the subject
+/// is split at each reset into independent adjoint problems (time shifted so the reset lands at
+/// t=0, where it is folded into the initial condition together with its parameter-dependent
+/// baseline), and the chunks are chained here. Active infusion rates carry across the split, since a
+/// reset changes amounts only.
+///
+/// A *full* reset severs the future from the past, so the per-chunk gradients (each already the
+/// exact derivative of its own records) are simply summed. A *partial* reset `y0' = M y + (1-M) b`
+/// couples the chunks through the surviving compartments `M`: a forward-only pass collects each
+/// chunk's end state, then the chunks are solved backwards with the cotangent
+/// `mu = M * dL_{downstream}/dy0` seeded on the previous chunk's end state (an extra identity output
+/// at the reset time) and `dL/dy0` read from extra identity parameters on the initial condition.
+pub(crate) fn simulate_subject_ode_forward_adjoint(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    fixed: &BTreeMap<SemanticId, f64>,
+    random: &BTreeMap<SemanticId, f64>,
+    dgdu: impl Fn(&Prediction) -> Result<f64>,
+    solver: GenericOdeSolverPolicy,
+) -> Result<(Vec<Prediction>, Vec<f64>)> {
+    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let events = &lowered.events;
+    let split_at: Vec<usize> = events
+        .iter()
+        .enumerate()
+        .filter(|(_, record)| matches!(record.event, EventKind::Reset { .. }) && record.time > 0.0)
+        .map(|(index, _)| index)
+        .collect();
+    if split_at.is_empty() {
+        let result = simulate_subject_ode_forward_adjoint_chunk(
+            model,
+            subject,
+            fixed,
+            random,
+            &dgdu,
+            solver,
+            &AdjointChunkLink::default(),
+        )?;
+        return Ok((result.predictions, result.gradient));
+    }
+    let n = generic_ode_kernel(model)?.compartments.len();
+    // `survivors[k]`: compartments the reset opening chunk `k + 1` leaves untouched.
+    let mut survivors: Vec<Vec<bool>> = Vec::with_capacity(split_at.len());
+    for &index in &split_at {
+        let EventKind::Reset { compartments } = &events[index].event else {
+            unreachable!("split positions are reset records")
+        };
+        let reset = crate::initial_state::reset_indices(model, compartments)?;
+        survivors.push((0..n).map(|i| !reset.contains(&i)).collect());
+    }
+    // A boundary needs chaining only if some compartment survives its reset.
+    let linked: Vec<bool> = survivors
+        .iter()
+        .map(|mask| mask.iter().any(|&kept| kept))
+        .collect();
+    let mut bounds = vec![0usize];
+    bounds.extend(&split_at);
+    bounds.push(events.len());
+    let chunk_count = bounds.len() - 1;
+    let mut origins = Vec::with_capacity(chunk_count);
+    let mut end_times: Vec<Option<f64>> = Vec::with_capacity(chunk_count);
+    let mut chunk_subjects = Vec::with_capacity(chunk_count);
+    for window in bounds.windows(2) {
+        let (start, end) = (window[0], window[1]);
+        let origin = if start == 0 { 0.0 } else { events[start].time };
+        origins.push(origin);
+        end_times.push((end < events.len()).then(|| events[end].time - origin));
+        let mut chunk: Vec<mantra_data::EventRecord> = Vec::with_capacity(end - start + 1);
+        for (offset, record) in events[start..end].iter().enumerate() {
+            let mut shifted = record.clone();
+            shifted.time -= origin;
+            chunk.push(shifted);
+            if start != 0 && offset == 0 {
+                // Infusions in force at the reset carry across it (a reset changes amounts only).
+                let carried: f64 = events[..start]
+                    .iter()
+                    .map(|earlier| match earlier.event {
+                        EventKind::InfusionStart { rate, .. } => rate,
+                        EventKind::InfusionStop { rate, .. } => -rate,
+                        _ => 0.0,
+                    })
+                    .sum::<f64>()
+                    .max(0.0);
+                if carried > 0.0 {
+                    chunk.push(mantra_data::EventRecord {
+                        subject: record.subject.clone(),
+                        time: 0.0,
+                        order: record.order,
+                        source_row: record.source_row,
+                        event: EventKind::InfusionStart {
+                            rate: carried,
+                            administration: mantra_data::DoseAdministration::Iv,
+                        },
+                    });
+                }
+            }
+        }
+        chunk_subjects.push(SubjectEvents {
+            subject: subject.subject.clone(),
+            events: chunk,
+        });
+    }
+
+    // Forward pass: each partially reset boundary needs the end state of the chunk before it.
+    let mut carried: Vec<Option<Vec<f64>>> = vec![None; chunk_count];
+    for k in 0..chunk_count - 1 {
+        if !linked[k] {
+            continue;
+        }
+        let link = AdjointChunkLink {
+            carried_state: carried[k].clone(),
+            terminal: Some(AdjointTerminal {
+                time: end_times[k].expect("a chunk before a reset has an end time"),
+                seed: vec![0.0; n],
+            }),
+            forward_only: true,
+        };
+        let result = simulate_subject_ode_forward_adjoint_chunk(
+            model,
+            &chunk_subjects[k],
+            fixed,
+            random,
+            &dgdu,
+            solver,
+            &link,
+        )?;
+        carried[k + 1] = result.terminal_state;
+    }
+
+    // Backward pass, last chunk first, threading the cotangent on each chunk's end state.
+    let mut per_chunk: Vec<Vec<Prediction>> = vec![Vec::new(); chunk_count];
+    let mut gradient = vec![0.0; model.fixed_parameter_ids.len() + model.eta_ids.len()];
+    let mut seed: Option<Vec<f64>> = None;
+    for k in (0..chunk_count).rev() {
+        let link = AdjointChunkLink {
+            carried_state: carried[k].clone(),
+            terminal: seed.take().map(|seed| AdjointTerminal {
+                time: end_times[k].expect("a chunk before a reset has an end time"),
+                seed,
+            }),
+            forward_only: false,
+        };
+        let result = simulate_subject_ode_forward_adjoint_chunk(
+            model,
+            &chunk_subjects[k],
+            fixed,
+            random,
+            &dgdu,
+            solver,
+            &link,
+        )?;
+        for (total, part) in gradient.iter_mut().zip(&result.gradient) {
+            *total += part;
+        }
+        let mut predictions = result.predictions;
+        for prediction in &mut predictions {
+            prediction.time += origins[k];
+        }
+        per_chunk[k] = predictions;
+        if k > 0 && linked[k - 1] {
+            let dy0 = result
+                .dy0
+                .expect("a chunk with a carried state reports dL/dy0");
+            seed = Some(
+                dy0.iter()
+                    .zip(&survivors[k - 1])
+                    .map(|(value, &kept)| if kept { *value } else { 0.0 })
+                    .collect(),
+            );
+        }
+    }
+    Ok((per_chunk.into_iter().flatten().collect(), gradient))
+}
+
 /// Checkpointed discrete-adjoint (vector-Jacobian product) primitive for `generic_ode` (issue
 /// #129 round 1, the transpose/reverse-mode counterpart to issue #128's forward directional JVP):
 /// computes the exact gradient of a scalar linear functional of the predictions — here,
@@ -3458,126 +3663,6 @@ fn value_only_prediction(
 /// Returns `(predictions, gradient)`: `predictions` mirrors `simulate_subject_ode_forward`'s own
 /// four-way record-state handling (`value_only_prediction`), and `gradient` has length
 /// `fixed_parameter_ids.len() + eta_ids.len()`.
-/// Checkpointed adjoint across `reset` events (issue #105). diffsol's discrete adjoint restarts
-/// from a state jump `y+ = R(y-)`, but a reset to baseline has `dR/dy = 0` on the reset compartments
-/// and diffsol's adjoint reset step does not reproduce the exact gradient for a singular state
-/// Jacobian (measured against a finite-difference truth at ~1e-3 relative error, versus ~1e-5 for
-/// the same trajectory built from a plain dose). A *full* reset severs the future from the past
-/// exactly, so it is handled without a diffsol reset: the subject is split at each reset into
-/// independent adjoint problems (time shifted so the reset lands at t=0, where it is folded into
-/// the initial condition together with its parameter-dependent baseline), and the per-chunk
-/// gradients — each already the exact derivative of its own records — are summed. Active infusion
-/// rates carry across the split, since a reset changes amounts only. A *partial* reset couples the
-/// chunks through the surviving compartments and is an explicit, documented rejection here.
-pub(crate) fn simulate_subject_ode_forward_adjoint(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    fixed: &BTreeMap<SemanticId, f64>,
-    random: &BTreeMap<SemanticId, f64>,
-    dgdu: impl Fn(&Prediction) -> Result<f64>,
-    solver: GenericOdeSolverPolicy,
-) -> Result<(Vec<Prediction>, Vec<f64>)> {
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
-    let events = &lowered.events;
-    let split_at: Vec<usize> = events
-        .iter()
-        .enumerate()
-        .filter(|(_, record)| matches!(record.event, EventKind::Reset { .. }) && record.time > 0.0)
-        .map(|(index, _)| index)
-        .collect();
-    if split_at.is_empty() {
-        return simulate_subject_ode_forward_adjoint_chunk(
-            model, subject, fixed, random, &dgdu, solver,
-        );
-    }
-    let n = generic_ode_kernel(model)?.compartments.len();
-    for &index in &split_at {
-        let EventKind::Reset { compartments } = &events[index].event else {
-            unreachable!("split positions are reset records")
-        };
-        let mut covered = crate::initial_state::reset_indices(model, compartments)?;
-        covered.sort_unstable();
-        covered.dedup();
-        if covered.len() != n {
-            return Err(MantraError::Unsupported(
-                "checkpointed adjoint (issue #105) supports only resets of every compartment: a \
-partial reset couples the surviving compartments across the reset. Use a forward-sensitivity \
-solver method for models with partial resets"
-                    .into(),
-            ));
-        }
-    }
-    let mut bounds = vec![0usize];
-    bounds.extend(&split_at);
-    bounds.push(events.len());
-    let mut predictions = Vec::new();
-    let mut gradient: Option<Vec<f64>> = None;
-    for window in bounds.windows(2) {
-        let (start, end) = (window[0], window[1]);
-        let origin = if start == 0 { 0.0 } else { events[start].time };
-        let mut chunk: Vec<mantra_data::EventRecord> = Vec::with_capacity(end - start + 1);
-        for (offset, record) in events[start..end].iter().enumerate() {
-            let mut shifted = record.clone();
-            shifted.time -= origin;
-            chunk.push(shifted);
-            if start != 0 && offset == 0 {
-                // Infusions in force at the reset carry across it (a reset changes amounts only).
-                let carried: f64 = events[..start]
-                    .iter()
-                    .map(|earlier| match earlier.event {
-                        EventKind::InfusionStart { rate, .. } => rate,
-                        EventKind::InfusionStop { rate, .. } => -rate,
-                        _ => 0.0,
-                    })
-                    .sum::<f64>()
-                    .max(0.0);
-                if carried > 0.0 {
-                    chunk.push(mantra_data::EventRecord {
-                        subject: record.subject.clone(),
-                        time: 0.0,
-                        order: record.order,
-                        source_row: record.source_row,
-                        event: EventKind::InfusionStart {
-                            rate: carried,
-                            administration: mantra_data::DoseAdministration::Iv,
-                        },
-                    });
-                }
-            }
-        }
-        let chunk_subject = SubjectEvents {
-            subject: subject.subject.clone(),
-            events: chunk,
-        };
-        let (mut chunk_predictions, chunk_gradient) = simulate_subject_ode_forward_adjoint_chunk(
-            model,
-            &chunk_subject,
-            fixed,
-            random,
-            &dgdu,
-            solver,
-        )?;
-        for prediction in &mut chunk_predictions {
-            prediction.time += origin;
-        }
-        predictions.append(&mut chunk_predictions);
-        gradient = Some(match gradient {
-            None => chunk_gradient,
-            Some(mut total) => {
-                for (t, c) in total.iter_mut().zip(&chunk_gradient) {
-                    *t += c;
-                }
-                total
-            }
-        });
-    }
-    Ok((
-        predictions,
-        gradient
-            .unwrap_or_else(|| vec![0.0; model.fixed_parameter_ids.len() + model.eta_ids.len()]),
-    ))
-}
-
 fn simulate_subject_ode_forward_adjoint_chunk(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -3585,7 +3670,8 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     random: &BTreeMap<SemanticId, f64>,
     dgdu: impl Fn(&Prediction) -> Result<f64>,
     solver: GenericOdeSolverPolicy,
-) -> Result<(Vec<Prediction>, Vec<f64>)> {
+    link: &AdjointChunkLink,
+) -> Result<AdjointChunkResult> {
     let ode = generic_ode_kernel(model)?;
     if solver.first_order != GenericOdeSolverMethod::Bdf {
         return Err(MantraError::Unsupported(format!(
@@ -3657,8 +3743,14 @@ fn simulate_subject_ode_forward_adjoint_chunk(
                 .map_or_else(|| vec![0.0; dimension], |a| a.derivatives.clone())
         })
         .collect();
-    let mut y0 = baseline_value.clone();
-    let mut y0_sens = baseline_sens.clone();
+    // A carried state (the survivors of a partial reset, issue #105) starts the chunk instead of the
+    // baseline; its theta-dependence is accounted for by the previous chunk's terminal cotangent, so
+    // its rows carry no sensitivity here. The chunk's opening reset then overwrites the reset rows
+    // with the baseline value and sensitivity, exactly as for the first chunk.
+    let (mut y0, mut y0_sens) = match &link.carried_state {
+        Some(state) => (state.clone(), vec![vec![0.0; dimension]; n]),
+        None => (baseline_value.clone(), baseline_sens.clone()),
+    };
     let mut initial_infusion_rate = 0.0;
     let mut boundary_events: Vec<(f64, EventKind)> = Vec::new();
     let mut observation_records: Vec<&mantra_data::EventRecord> = Vec::new();
@@ -3712,16 +3804,35 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             }
         }
     }
-    if observation_records.is_empty() {
-        return Ok((Vec::new(), vec![0.0; dimension]));
+    if observation_records.is_empty() && link.terminal.is_none() {
+        return Ok(AdjointChunkResult {
+            predictions: Vec::new(),
+            gradient: vec![0.0; dimension],
+            terminal_state: None,
+            dy0: link.carried_state.as_ref().map(|_| vec![0.0; n]),
+        });
     }
-    let times: Vec<f64> = observation_records.iter().map(|r| r.time).collect();
+    let mut times: Vec<f64> = observation_records.iter().map(|r| r.time).collect();
 
     let time_scale = times
         .iter()
         .chain(boundary_events.iter().map(|(t, _)| t))
+        .chain(link.terminal.iter().map(|terminal| &terminal.time))
         .fold(1.0_f64, |acc, &t| acc.max(t.abs()));
     let boundary_epsilon = 1e-9 * time_scale;
+    // The end-of-chunk state is observed through `n` extra identity outputs at the reset time
+    // (`terminal_column`), sharing the last observation's column when it falls on that time.
+    let extra_outputs = if link.terminal.is_some() { n } else { 0 };
+    let terminal_column = link.terminal.as_ref().map(|terminal| match times.last() {
+        Some(&last) if (last - terminal.time).abs() <= boundary_epsilon => times.len() - 1,
+        _ => {
+            times.push(terminal.time);
+            times.len() - 1
+        }
+    });
+    // `dL/dy0` is read from `n` extra identity parameters on the initial condition.
+    let extra_params = if link.carried_state.is_some() { n } else { 0 };
+    let parameter_count = dimension + extra_params;
     for pair in boundary_events.windows(2) {
         if (pair[1].0 - pair[0].0).abs() <= boundary_epsilon {
             return Err(MantraError::Unsupported(
@@ -4044,6 +4155,10 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             let chart = rsadj_chart.get(id).copied().unwrap_or(1.0);
             y[k] = -acc[k] * chart;
         }
+        // The extra `dL/dy0` parameters do not enter the right-hand side.
+        for k in k_dim..parameter_count {
+            y[k] = 0.0;
+        }
     };
 
     let y0_for_init = y0.clone();
@@ -4061,21 +4176,34 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             }
             y[k] = -acc;
         }
+        // Extra parameter `dimension + i` is `y0[i]` itself (`dy0/dp = 1`), so its adjoint is `-v[i]`.
+        for i in 0..parameter_count - dimension {
+            y[dimension + i] = -v[i];
+        }
     };
 
+    // Output 0 is the endpoint; outputs `1..=extra_outputs` are the identity map on the state.
     let out = move |x: &V, _p: &V, _t: f64, y: &mut V| {
         y[0] = x[endpoint_index];
+        for i in 0..extra_outputs {
+            y[1 + i] = x[i];
+        }
     };
     let out_jac_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         y[0] = v[endpoint_index];
+        for i in 0..extra_outputs {
+            y[1 + i] = v[i];
+        }
     };
     let out_adj_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
         for i in 0..n {
-            y[i] = if i == endpoint_index { -v[0] } else { 0.0 };
+            let endpoint = if i == endpoint_index { v[0] } else { 0.0 };
+            let identity = if extra_outputs > 0 { v[1 + i] } else { 0.0 };
+            y[i] = -(endpoint + identity);
         }
     };
     let out_sens_adj = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
-        for k in 0..dimension {
+        for k in 0..parameter_count {
             y[k] = 0.0;
         }
     };
@@ -4103,7 +4231,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         }
     };
     let root_sens_adjoint = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
-        for k in 0..dimension {
+        for k in 0..parameter_count {
             y[k] = 0.0;
         }
     };
@@ -4144,7 +4272,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         }
     };
     let reset_sens_adjoint = move |_x: &V, _p: &V, _t: f64, _v: &V, y: &mut V| {
-        for k in 0..dimension {
+        for k in 0..parameter_count {
             y[k] = 0.0;
         }
     };
@@ -4154,14 +4282,20 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
 
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
-        .p(vec![0.0; dimension])
+        .p(vec![0.0; parameter_count])
         .rtol(rtol)
         .atol(vec![atol; n])
         .sens_rtol(rtol)
         .sens_atol(vec![atol; n])
         .rhs_adjoint_implicit(rhs, jac, rhs_adjoint, rhs_sens_adjoint)
         .init_adjoint(init, init_sens_adjoint, n)
-        .out_adjoint_implicit(out, out_jac_mul, out_adj_mul, out_sens_adj, 1)
+        .out_adjoint_implicit(
+            out,
+            out_jac_mul,
+            out_adj_mul,
+            out_sens_adj,
+            1 + extra_outputs,
+        )
         .root_adjoint_implicit(root, root_jac, root_adjoint, root_sens_adjoint, nroots)
         .reset_adjoint_implicit(reset, reset_jac, reset_adjoint, reset_sens_adjoint)
         .build()
@@ -4185,6 +4319,20 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         construction_wall_time_ns,
     );
 
+    let terminal_state = terminal_column.map(|column| {
+        (0..n)
+            .map(|i| forward_soln.get_index(1 + i, column))
+            .collect::<Vec<f64>>()
+    });
+    if link.forward_only {
+        return Ok(AdjointChunkResult {
+            predictions: Vec::new(),
+            gradient: vec![0.0; dimension],
+            terminal_state,
+            dy0: None,
+        });
+    }
+
     let mut predictions = Vec::with_capacity(observation_records.len());
     let mut dgdu_values = Vec::with_capacity(observation_records.len());
     for (j, record) in observation_records.iter().copied().enumerate() {
@@ -4197,14 +4345,15 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         predictions.push(prediction);
     }
 
-    eprintln!(
-        "DIAG adjoint predictions {:?}",
-        predictions.iter().map(|p| p.prediction).collect::<Vec<_>>()
-    );
     let ctx = *problem.context();
-    let mut dgdu_mat = ctx.dense_mat_zeros::<V>(1, times.len());
+    let mut dgdu_mat = ctx.dense_mat_zeros::<V>(1 + extra_outputs, times.len());
     for (j, value) in dgdu_values.iter().enumerate() {
         dgdu_mat.set_index(0, j, *value);
+    }
+    if let (Some(column), Some(terminal)) = (terminal_column, &link.terminal) {
+        for (i, seed) in terminal.seed.iter().enumerate() {
+            dgdu_mat.set_index(1 + i, column, *seed);
+        }
     }
 
     let adjoint_solver = problem
@@ -4217,8 +4366,14 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         .map_err(|e| ode_solver_failure("generic_ode adjoint backward solve failed", e))?;
     let sg = state.into_common().sg;
     let gradient: Vec<f64> = (0..dimension).map(|k| sg[0][k]).collect();
+    let dy0 = (extra_params > 0).then(|| (0..n).map(|i| sg[0][dimension + i]).collect());
 
-    Ok((predictions, gradient))
+    Ok(AdjointChunkResult {
+        predictions,
+        gradient,
+        terminal_state,
+        dy0,
+    })
 }
 
 /// Seeds `fixed`/`random` as plain natural-scale `f64` values (no `ForwardValue`/dual at all) —
