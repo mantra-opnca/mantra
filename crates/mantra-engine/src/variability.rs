@@ -289,16 +289,8 @@ pub fn compute_parameter_variability(
     // 3. Intrinsic Riemannian dispersion (scale- and transformation-invariant)
     let intrinsic_riemannian_dispersion = omega;
 
-    let chart_name = match domain {
-        ParameterDomain::Real => "identity_euclidean",
-        ParameterDomain::Positive => "log_positive",
-        ParameterDomain::Bounded { .. } => "scaled_logit",
-        ParameterDomain::Nonnegative => "square_nonnegative",
-        ParameterDomain::GreaterThan { .. } => "shifted_log_greater_than",
-    };
-
     let provenance = VariabilityProvenance {
-        chart: chart_name.into(),
+        chart: domain.chart_name().into(),
         quadrature_method: "Gauss-Hermite (Golub-Welsch)".into(),
         quadrature_nodes: rule.nodes.len(),
         literature_reference: "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
@@ -953,6 +945,29 @@ mod tests {
         // Intrinsic dispersion remains constant
         assert_eq!(diag_mid.intrinsic_riemannian_dispersion, 0.5);
         assert_eq!(diag_near_upper.intrinsic_riemannian_dispersion, 0.5);
+    }
+
+    #[test]
+    fn variability_provenance_chart_matches_domain_chart_name() {
+        let cases = [
+            (ParameterDomain::Real, 0.5),
+            (ParameterDomain::Positive, 0.5),
+            (
+                ParameterDomain::Bounded {
+                    lower: 0.0,
+                    upper: 1.0,
+                },
+                0.5,
+            ),
+            (ParameterDomain::Nonnegative, 0.5),
+            (ParameterDomain::GreaterThan { lower: 0.0 }, 0.5),
+        ];
+        for (domain, typical) in cases {
+            let diagnostic =
+                compute_parameter_variability("P", "ETA_P", &domain, typical, 0.3, 32, None)
+                    .unwrap();
+            assert_eq!(diagnostic.provenance.chart, domain.chart_name());
+        }
     }
 
     #[test]
