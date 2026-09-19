@@ -747,6 +747,51 @@ pub enum DoseValueSource {
     Literal { value: f64 },
 }
 
+/// Model-level sources for the dose quantities of every administered dose (issue #99). Each slot
+/// is optional: an omitted slot behaves as `DoseValueSource::Event` (the event record supplies
+/// it, or the documented default: amount as recorded, bioavailability 1, lag 0). A slot sourced
+/// from `Individual` or `Literal` is the model's value for **every** dose, so an event record
+/// that also carries a value for that slot is a bind error — there is no override precedence and
+/// no silent merge. An `Individual` id may name an *event-scoped* parameter (an individual
+/// parameter whose expression reads `State`): it is evaluated at the nominal time of each dose
+/// from the pre-dose compartment amounts. Not legal together with a `mammillary_linear`
+/// `absorption` dosing mode or `transit_absorption_linear`, which own these slots themselves.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DoseValueSources {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amount: Option<DoseValueSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate: Option<DoseValueSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<DoseValueSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lag: Option<DoseValueSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bioavailability: Option<DoseValueSource>,
+}
+
+impl DoseValueSources {
+    /// Every declared slot with its scientific name, in a fixed order.
+    pub fn declared(&self) -> Vec<(&'static str, &DoseValueSource)> {
+        [
+            ("amount", self.amount.as_ref()),
+            ("rate", self.rate.as_ref()),
+            ("duration", self.duration.as_ref()),
+            ("lag", self.lag.as_ref()),
+            ("bioavailability", self.bioavailability.as_ref()),
+        ]
+        .into_iter()
+        .filter_map(|(name, source)| source.map(|source| (name, source)))
+        .filter(|(_, source)| !matches!(source, DoseValueSource::Event))
+        .collect()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.declared().is_empty()
+    }
+}
+
 /// The declared starting amount of one compartment (issue #105). `Literal` is a constant with no
 /// parameter sensitivity; `Individual` names an individual-parameter expression, so a typical
 /// value, covariate effects, and IIV/IOV (and their exact derivatives) enter through the same
@@ -1159,6 +1204,11 @@ pub struct ScientificModel {
     /// they mean today: the covariance of the raw pre-transform latent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub random_effect_transforms: Vec<RandomEffectTransformDeclaration>,
+    /// Model-level dose-quantity sources (issue #99); see `DoseValueSources`. `None` for every
+    /// model that doesn't use it, so every existing package keeps its canonical form and
+    /// semantic hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dose_values: Option<DoseValueSources>,
 }
 
 /// A declared reparametrization of one random effect's raw (still-Gaussian) latent before it
@@ -1679,6 +1729,20 @@ impl CompiledComponent {
     }
 }
 
+/// The kernels whose event loops resolve model-level `dose_values` (issue #99). Every other
+/// kernel rejects a declared block explicitly rather than ignoring it.
+pub fn dose_values_supported(kernel: &CompiledComponent) -> bool {
+    matches!(
+        kernel,
+        CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::MammillaryLinear(_)
+            | CompiledComponent::OneCompartmentMichaelisMenten(_)
+            | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+            | CompiledComponent::MatrixExponential(_)
+            | CompiledComponent::GenericOde(_)
+    )
+}
+
 /// A human-readable kernel kind name for error messages (issue #52 Stage 2's occasion-execution
 /// kernel-capability rejection names the actual kernel, rather than restating a fixed list).
 fn kernel_kind_name(kernel: &CompiledComponent) -> &'static str {
@@ -2006,6 +2070,12 @@ pub struct ExecutableModelPlan {
     /// Owned `Expression` clones (not `&Expression`, which would make this field
     /// self-referential into `model`) — cheap, since this only happens once per `compile()`.
     pub individual_parameter_definitions: BTreeMap<SemanticId, Expression>,
+    /// Individual parameters whose expression reads `State`, directly or through another
+    /// individual parameter (issue #99). They have no value until an event supplies the current
+    /// compartment amounts, so every up-front evaluation sweep skips them and only
+    /// `ExecutableModelPlan::evaluate_event_scoped` produces their values. Empty for every model
+    /// without one — a provable no-op for every consumer.
+    pub event_scoped_parameters: BTreeSet<SemanticId>,
 }
 
 /// A `SecondOrderDual` seeded as coordinate `index` of a `dimension`-wide space: `value` at that
@@ -2494,6 +2564,29 @@ impl ExecutableModelPlan {
         })
     }
 
+    /// Evaluates one individual parameter with the current compartment amounts in scope
+    /// (issue #99): `state` maps each addressable compartment name to its amount, carrying the
+    /// same derivative type as `fixed` and `random`, so sensitivities of the state flow through
+    /// the expression exactly. Uses a fresh cache on every call — an event-scoped value is only
+    /// valid at the event whose state produced it and must never be reused at another.
+    pub fn evaluate_individual_with_state<T: DualNumber>(
+        &self,
+        id: &SemanticId,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+        state: &BTreeMap<SemanticId, T>,
+    ) -> Result<T> {
+        evaluate_individual_forward(
+            id,
+            &self.individual_parameter_definitions,
+            fixed,
+            random,
+            state,
+            &mut BTreeMap::new(),
+            &mut BTreeSet::new(),
+        )
+    }
+
     /// Evaluates all declared individual parameter expressions in the model graph for a given eta vector.
     pub fn evaluate_all_individual_parameters(&self, eta: &[f64]) -> Result<Vec<(String, f64)>> {
         if eta.len() != self.eta_ids.len() {
@@ -2520,6 +2613,10 @@ impl ExecutableModelPlan {
         let mut visiting = BTreeSet::new();
         let mut results = Vec::with_capacity(self.model.individual_parameters.len());
         for parameter in &self.model.individual_parameters {
+            // Event-scoped parameters have no value outside an event (issue #99).
+            if self.event_scoped_parameters.contains(&parameter.id) {
+                continue;
+            }
             let value = evaluate_individual(
                 &parameter.id,
                 definitions,
@@ -8460,6 +8557,93 @@ impl ScientificModel {
         Ok(model)
     }
 
+    /// Validates the model-level `dose_values` block against the compiled kernel (issue #99).
+    fn validate_dose_values(
+        &self,
+        kernel: &CompiledComponent,
+        definitions: &BTreeMap<SemanticId, Expression>,
+        occasion_or_iov: bool,
+    ) -> Result<()> {
+        let Some(values) = &self.dose_values else {
+            return Ok(());
+        };
+        let declared = values.declared();
+        if declared.is_empty() {
+            return Ok(());
+        }
+        let owns_dose_values = match kernel {
+            CompiledComponent::TransitAbsorptionLinear(_) => true,
+            CompiledComponent::MammillaryLinear(mammillary) => {
+                matches!(mammillary.dosing, MammillaryDosing::Absorption { .. })
+            }
+            _ => false,
+        };
+        if owns_dose_values {
+            return Err(MantraError::Validation(format!(
+                "dose_values cannot be combined with the {} component's own absorption model, \
+which already declares amount/rate/duration/lag/bioavailability sources",
+                kernel_kind_name(kernel)
+            )));
+        }
+        if !dose_values_supported(kernel) {
+            return Err(MantraError::Unsupported(format!(
+                "dose_values is not yet supported for the {} component (issue #99 tracks kernel \
+coverage)",
+                kernel_kind_name(kernel)
+            )));
+        }
+        if matches!(kernel, CompiledComponent::GenericOde(_)) {
+            if let Some((name, _)) = declared
+                .iter()
+                .find(|(name, _)| matches!(*name, "lag" | "rate" | "duration"))
+            {
+                return Err(MantraError::Unsupported(format!(
+                    "dose_values.{name} is not supported for generic_ode: its dose jumps are \
+instantaneous boluses (a model-sourced amount or bioavailability is supported; lag, rate and \
+duration would change event timing or the infusion terms inside the right-hand side)"
+                )));
+            }
+        }
+        if occasion_or_iov {
+            return Err(MantraError::Unsupported(
+                "dose_values is not yet supported together with occasion-level random effects or \
+iov_lumped (issue #99 follow-up)"
+                    .into(),
+            ));
+        }
+        for (name, source) in declared {
+            match source {
+                DoseValueSource::Event => {}
+                DoseValueSource::Individual { id } => {
+                    if !definitions.contains_key(id) {
+                        return Err(MantraError::Validation(format!(
+                            "dose_values.{name} references unresolved individual parameter {}",
+                            id.0
+                        )));
+                    }
+                }
+                DoseValueSource::Literal { value } => {
+                    let admissible = match name {
+                        "lag" | "bioavailability" => value.is_finite() && *value >= 0.0,
+                        _ => value.is_finite() && *value > 0.0,
+                    };
+                    if !admissible {
+                        return Err(MantraError::Validation(format!(
+                            "dose_values.{name} literal {value} is outside its admissible range \
+({})",
+                            if matches!(name, "lag" | "bioavailability") {
+                                "finite and non-negative"
+                            } else {
+                                "finite and positive"
+                            }
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
         let desugared = self.desugar_random_effect_transforms()?;
         let mut plan = desugared.compile_desugared()?;
@@ -8555,7 +8739,25 @@ impl ScientificModel {
             require_unique(&mut identifiers, &parameter.id, "individual parameter")?;
             definitions.insert(parameter.id.clone(), &parameter.expression);
         }
-        validate_expression_references(&definitions, &fixed, &random_set)?;
+        let state_scope: BTreeSet<SemanticId> = self
+            .components
+            .first()
+            .map(|component| {
+                component
+                    .declared_compartment_names()
+                    .into_iter()
+                    .map(SemanticId)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let event_scoped_parameters = event_scoped_parameter_ids(&definitions)?;
+        validate_expression_references(
+            &definitions,
+            &fixed,
+            &random_set,
+            &state_scope,
+            &event_scoped_parameters,
+        )?;
         let iov_lumped =
             resolve_iov_lumped(&self.iov_lumped, block, &definitions, &mut identifiers)?;
         if occasion.is_some() && !iov_lumped.is_empty() {
@@ -9268,6 +9470,57 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
             &kernel,
             &individual_parameter_definitions,
         )?;
+        let mut continuous_reads = self.components[0].continuous_individual_reads();
+        if let ObservationLikelihood::Custom {
+            observed_nll,
+            censored_nll,
+            fisher_weight,
+            expected_observation,
+            ..
+        } = &endpoint.likelihood
+        {
+            for expression in [
+                Some(observed_nll),
+                censored_nll.as_ref(),
+                fisher_weight.as_ref(),
+                expected_observation.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                for id in expression_leaf_ids(expression, "individual") {
+                    continuous_reads.push(("a custom likelihood expression".into(), id));
+                }
+            }
+        }
+        reject_event_scoped_in_continuous_contexts(
+            &continuous_reads,
+            &individual_parameter_definitions,
+            &event_scoped_parameters,
+        )?;
+        self.validate_dose_values(
+            &kernel,
+            &individual_parameter_definitions,
+            occasion.is_some() || !iov_lumped.is_empty(),
+        )?;
+        if !event_scoped_parameters.is_empty()
+            && !self.dose_values.as_ref().is_some_and(|values| {
+                values.declared().iter().any(|(_, source)| {
+                    matches!(source, DoseValueSource::Individual { id }
+                        if event_scoped_parameters.contains(id))
+                })
+            })
+        {
+            return Err(MantraError::Validation(format!(
+                "individual parameter(s) {} read compartment state (event-scoped, issue #99) but \
+no dose_values source consumes them",
+                event_scoped_parameters
+                    .iter()
+                    .map(|id| id.0.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )));
+        }
         let plan = ExecutableModelPlan {
             model: self.clone(),
             kernel,
@@ -9284,6 +9537,7 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
             fixed_parameter_ids,
             chart_scale: None,
             individual_parameter_definitions,
+            event_scoped_parameters,
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
@@ -9994,6 +10248,170 @@ impl StructuralComponent {
             | Self::MatrixExponential { initial_state, .. } => initial_state,
         }
     }
+
+    /// The addressable compartment names, computed from the declaration alone so that individual
+    /// parameters can be validated before the kernel is compiled (issue #99). Must equal
+    /// `CompiledComponent::compartment_names` of the compiled kernel; a test pins that.
+    pub fn declared_compartment_names(&self) -> Vec<String> {
+        let peripherals = |count: usize| (1..=count).map(|i| format!("peripheral_{i}"));
+        match self {
+            Self::OneCompartmentLinear {
+                absorption_rate, ..
+            } => {
+                let mut names = vec!["central".to_string()];
+                if absorption_rate.is_some() {
+                    names.push("depot".to_string());
+                }
+                names
+            }
+            Self::GenericOde { compartments, .. }
+            | Self::MatrixExponential { compartments, .. } => {
+                compartments.iter().map(|c| c.0.clone()).collect()
+            }
+            Self::MammillaryLinear {
+                dosing,
+                peripherals: declared,
+                ..
+            } => {
+                let mut names = vec!["central".to_string()];
+                names.extend(peripherals(declared.len()));
+                if let MammillaryDosing::Depot { depots } = dosing {
+                    names.extend((1..=depots.len()).map(|i| format!("depot_{i}")));
+                }
+                names
+            }
+            Self::OneCompartmentMichaelisMenten { .. }
+            | Self::OneCompartmentZeroOrderElimination { .. } => vec!["central".to_string()],
+            Self::TransitAbsorptionLinear {
+                peripherals: declared,
+                ..
+            } => {
+                let mut names = vec!["central".to_string()];
+                names.extend(peripherals(declared.len()));
+                names
+            }
+        }
+    }
+
+    /// Every individual parameter this component reads in a continuous context (rates, volumes,
+    /// fractions, absorption parameters, initial amounts, ODE right-hand sides), each labelled
+    /// with where it is read (issue #99). Event-scoped parameters are rejected on all of these.
+    fn continuous_individual_reads(&self) -> Vec<(String, SemanticId)> {
+        let mut reads: Vec<(String, SemanticId)> = Vec::new();
+        let mut push = |label: &str, id: &SemanticId| reads.push((label.to_string(), id.clone()));
+        match self {
+            Self::OneCompartmentLinear {
+                clearance,
+                volume,
+                absorption_rate,
+                ..
+            } => {
+                push("the component's clearance", clearance);
+                push("the component's volume", volume);
+                if let Some(id) = absorption_rate {
+                    push("the component's absorption rate", id);
+                }
+            }
+            Self::GenericOde { derivatives, .. } => {
+                let ids: BTreeSet<SemanticId> = derivatives
+                    .iter()
+                    .flat_map(|expression| expression_leaf_ids(expression, "individual"))
+                    .collect();
+                for id in &ids {
+                    push("a generic_ode derivative", id);
+                }
+            }
+            Self::MammillaryLinear {
+                dosing,
+                central_clearance,
+                central_volume,
+                peripherals,
+                ..
+            } => {
+                push("the component's clearance", central_clearance);
+                push("the component's volume", central_volume);
+                for peripheral in peripherals {
+                    push("a peripheral compartment", &peripheral.clearance);
+                    push("a peripheral compartment", &peripheral.volume);
+                }
+                match dosing {
+                    MammillaryDosing::Direct { .. } => {}
+                    MammillaryDosing::Depot { depots } => {
+                        for depot in depots {
+                            push("a depot compartment", &depot.rate_constant);
+                            if let Some(id) = &depot.dose_fraction {
+                                push("a depot dose fraction", id);
+                            }
+                        }
+                    }
+                    MammillaryDosing::Absorption { model } => {
+                        for source in model.dose_value_sources() {
+                            if let DoseValueSource::Individual { id } = source {
+                                push("an absorption-model dose value", id);
+                            }
+                        }
+                    }
+                }
+            }
+            Self::OneCompartmentMichaelisMenten {
+                vmax, km, volume, ..
+            } => {
+                push("the component's vmax", vmax);
+                push("the component's km", km);
+                push("the component's volume", volume);
+            }
+            Self::OneCompartmentZeroOrderElimination { k0, volume, .. } => {
+                push("the component's k0", k0);
+                push("the component's volume", volume);
+            }
+            Self::TransitAbsorptionLinear {
+                central_clearance,
+                central_volume,
+                peripherals,
+                absorption,
+                ..
+            } => {
+                push("the component's clearance", central_clearance);
+                push("the component's volume", central_volume);
+                for peripheral in peripherals {
+                    push("a peripheral compartment", &peripheral.clearance);
+                    push("a peripheral compartment", &peripheral.volume);
+                }
+                if let AbsorptionModel::Transit {
+                    rate,
+                    n,
+                    bioavailability,
+                } = absorption
+                {
+                    push("the transit rate", rate);
+                    if let TransitShape::Parameter(id) = n {
+                        push("the transit shape", id);
+                    }
+                    if let Some(id) = bioavailability {
+                        push("the transit bioavailability", id);
+                    }
+                }
+            }
+            Self::MatrixExponential {
+                transfers,
+                eliminations,
+                ..
+            } => {
+                for transfer in transfers {
+                    push("a linear transfer rate", &transfer.rate);
+                }
+                for elimination in eliminations {
+                    push("a linear elimination rate", &elimination.rate);
+                }
+            }
+        }
+        for source in self.initial_state().values() {
+            if let InitialValueSource::Individual { id } = source {
+                push("an initial_state amount", id);
+            }
+        }
+        reads
+    }
 }
 
 /// Resolves and validates a component's `initial_state` (issue #105): every key must name an
@@ -10276,9 +10694,35 @@ fn validate_expression_references(
     definitions: &BTreeMap<SemanticId, &Expression>,
     fixed: &BTreeMap<SemanticId, f64>,
     random: &BTreeSet<SemanticId>,
+    state_scope: &BTreeSet<SemanticId>,
+    event_scoped: &BTreeSet<SemanticId>,
 ) -> Result<()> {
-    for expression in definitions.values() {
-        visit_expression_references(expression, definitions, fixed, random, None, false)?;
+    for (id, expression) in definitions {
+        // `State` is legal in an individual-parameter expression only as an event-scoped read of
+        // the kernel's own addressable compartments (issue #99).
+        visit_expression_references(
+            expression,
+            definitions,
+            fixed,
+            random,
+            Some(state_scope),
+            false,
+        )
+        .map_err(|error| match error {
+            MantraError::Validation(message) if message.starts_with("unresolved state reference") => {
+                MantraError::Validation(format!(
+                    "individual parameter {} reads {}; addressable compartments of this component: {}",
+                    id.0,
+                    message.to_lowercase(),
+                    state_scope
+                        .iter()
+                        .map(|name| name.0.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))
+            }
+            other => other,
+        })?;
     }
     let zero_random: BTreeMap<_, _> = random.iter().cloned().map(|id| (id, 0.0)).collect();
     // `evaluate_individual` takes owned `Expression` values (issue #136 decision-gate profiling:
@@ -10291,6 +10735,11 @@ fn validate_expression_references(
         .map(|(id, expression)| (id.clone(), (*expression).clone()))
         .collect();
     for id in definitions.keys() {
+        // An event-scoped parameter has no value without compartment amounts; its domain errors
+        // surface where it is evaluated, with the real pre-event state.
+        if event_scoped.contains(id) {
+            continue;
+        }
         evaluate_individual(
             id,
             &owned_definitions,
@@ -10299,6 +10748,90 @@ fn validate_expression_references(
             &mut BTreeMap::new(),
             &mut BTreeSet::new(),
         )?;
+    }
+    Ok(())
+}
+
+/// Ids of `op`-tagged leaves directly inside `expression` (not following `Individual` links).
+fn expression_leaf_ids(expression: &Expression, op: &str) -> BTreeSet<SemanticId> {
+    let mut found = BTreeSet::new();
+    if let Ok(value) = serde_json::to_value(expression) {
+        let mut raw = BTreeSet::new();
+        collect_expression_references(&value, op, &mut raw);
+        found.extend(raw.into_iter().map(SemanticId));
+    }
+    found
+}
+
+/// The individual parameters that read `State`, directly or through another individual parameter
+/// (issue #99). A reference cycle is left to the ordinary evaluator's cycle check.
+fn event_scoped_parameter_ids(
+    definitions: &BTreeMap<SemanticId, &Expression>,
+) -> Result<BTreeSet<SemanticId>> {
+    let direct: BTreeMap<&SemanticId, (bool, BTreeSet<SemanticId>)> = definitions
+        .iter()
+        .map(|(id, expression)| {
+            (
+                id,
+                (
+                    !expression_leaf_ids(expression, "state").is_empty(),
+                    expression_leaf_ids(expression, "individual"),
+                ),
+            )
+        })
+        .collect();
+    let mut scoped: BTreeSet<SemanticId> = direct
+        .iter()
+        .filter(|(_, (reads_state, _))| *reads_state)
+        .map(|(id, _)| (*id).clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, (_, references)) in &direct {
+            if !scoped.contains(*id)
+                && references
+                    .iter()
+                    .any(|reference| scoped.contains(reference))
+            {
+                scoped.insert((*id).clone());
+            }
+        }
+        if scoped.len() == before {
+            break;
+        }
+    }
+    Ok(scoped)
+}
+
+/// Rejects any event-scoped parameter reachable from a continuous context: a structural rate/
+/// volume/fraction, an initial amount, an ODE right-hand side, or a likelihood expression
+/// (issue #99). `roots` are the individual ids those contexts read directly.
+fn reject_event_scoped_in_continuous_contexts(
+    roots: &[(String, SemanticId)],
+    definitions: &BTreeMap<SemanticId, Expression>,
+    event_scoped: &BTreeSet<SemanticId>,
+) -> Result<()> {
+    if event_scoped.is_empty() {
+        return Ok(());
+    }
+    for (context, root) in roots {
+        let mut stack = vec![root.clone()];
+        let mut seen = BTreeSet::new();
+        while let Some(id) = stack.pop() {
+            if !seen.insert(id.clone()) {
+                continue;
+            }
+            if event_scoped.contains(&id) {
+                return Err(MantraError::Validation(format!(
+                    "individual parameter {} reads compartment state (event-scoped, issue #99) and \
+is reached from {context}; event-scoped parameters may only feed dose value sources",
+                    id.0
+                )));
+            }
+            if let Some(expression) = definitions.get(&id) {
+                stack.extend(expression_leaf_ids(expression, "individual"));
+            }
+        }
     }
     Ok(())
 }
@@ -11510,6 +12043,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
         scientific_model: ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id,
             parameters: population_parameters,
             random_effects: vec![RandomEffectBlock {
@@ -12175,6 +12709,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -12343,6 +12878,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("M".into()),
             parameters: vec![PopulationParameter {
                 id: SemanticId("KA".into()),
@@ -13701,6 +14237,7 @@ mod tests {
         ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {

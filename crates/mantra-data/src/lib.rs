@@ -686,6 +686,46 @@ pub struct SubjectEvents {
     pub events: Vec<EventRecord>,
 }
 
+/// The total execution order of lowered records: time, then explicit `order`, then source row,
+/// with an infusion stop before a simultaneous infusion start. Shared by static lowering and the
+/// runtime scheduler that resolves model-sourced doses (issue #99), so both order simultaneous
+/// events identically.
+pub fn execution_order(left: &EventRecord, right: &EventRecord) -> std::cmp::Ordering {
+    left.time
+        .total_cmp(&right.time)
+        .then_with(|| left.order.unwrap_or(0).cmp(&right.order.unwrap_or(0)))
+        .then_with(|| left.source_row.cmp(&right.source_row))
+        .then_with(|| match (&left.event, &right.event) {
+            (EventKind::InfusionStop { .. }, EventKind::InfusionStart { .. }) => {
+                std::cmp::Ordering::Less
+            }
+            (EventKind::InfusionStart { .. }, EventKind::InfusionStop { .. }) => {
+                std::cmp::Ordering::Greater
+            }
+            _ => std::cmp::Ordering::Equal,
+        })
+}
+
+/// Like [`lower_doses_for_execution`], but leaves every unified `Dose` record in place at its
+/// nominal time (issue #99). Used when the model declares `dose_values`: the amount, rate,
+/// duration, lag and bioavailability of each dose are then resolved at execution time — from
+/// individual parameters and, for event-scoped ones, from the pre-dose compartment amounts — so
+/// the dose cannot be lowered to a bolus or infusion boundary before the state is known.
+/// Series events still carry no state action and are dropped from the execution stream.
+pub fn nominal_events_for_execution(subject: &SubjectEvents) -> SubjectEvents {
+    let mut events: Vec<EventRecord> = subject
+        .events
+        .iter()
+        .filter(|record| !record.event.is_series_event())
+        .cloned()
+        .collect();
+    events.sort_by(execution_order);
+    SubjectEvents {
+        subject: subject.subject.clone(),
+        events,
+    }
+}
+
 /// Lowers the unified scientific dose record into the boundary actions used by the current
 /// numerical executors. This representation is runtime-private: schemas and serialized event
 /// documents never expose start/stop actions.
@@ -759,21 +799,7 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
             ..record.clone()
         });
     }
-    events.sort_by(|left, right| {
-        left.time
-            .total_cmp(&right.time)
-            .then_with(|| left.order.unwrap_or(0).cmp(&right.order.unwrap_or(0)))
-            .then_with(|| left.source_row.cmp(&right.source_row))
-            .then_with(|| match (&left.event, &right.event) {
-                (EventKind::InfusionStop { .. }, EventKind::InfusionStart { .. }) => {
-                    std::cmp::Ordering::Less
-                }
-                (EventKind::InfusionStart { .. }, EventKind::InfusionStop { .. }) => {
-                    std::cmp::Ordering::Greater
-                }
-                _ => std::cmp::Ordering::Equal,
-            })
-    });
+    events.sort_by(execution_order);
     Ok(SubjectEvents {
         subject: subject.subject.clone(),
         events,

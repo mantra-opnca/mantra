@@ -79,6 +79,7 @@ fn base_model() -> ScientificModel {
     ScientificModel {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
+        dose_values: None,
         id: SemanticId("DoseBoundaryRestartCost".into()),
         parameters: vec![
             PopulationParameter {

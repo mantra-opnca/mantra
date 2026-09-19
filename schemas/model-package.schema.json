@@ -371,6 +371,63 @@
         }
       ]
     },
+    "DoseValueSources": {
+      "additionalProperties": false,
+      "description": "Model-level sources for the dose quantities of every administered dose (issue #99). Each slot\nis optional: an omitted slot behaves as `DoseValueSource::Event` (the event record supplies\nit, or the documented default: amount as recorded, bioavailability 1, lag 0). A slot sourced\nfrom `Individual` or `Literal` is the model's value for **every** dose, so an event record\nthat also carries a value for that slot is a bind error — there is no override precedence and\nno silent merge. An `Individual` id may name an *event-scoped* parameter (an individual\nparameter whose expression reads `State`): it is evaluated at the nominal time of each dose\nfrom the pre-dose compartment amounts. Not legal together with a `mammillary_linear`\n`absorption` dosing mode or `transit_absorption_linear`, which own these slots themselves.",
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bioavailability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Endpoint": {
       "additionalProperties": false,
       "properties": {
@@ -2135,6 +2192,17 @@
             "$ref": "#/$defs/StructuralComponent"
           },
           "type": "array"
+        },
+        "dose_values": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DoseValueSources"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Model-level dose-quantity sources (issue #99); see `DoseValueSources`. `None` for every\nmodel that doesn't use it, so every existing package keeps its canonical form and\nsemantic hash."
         },
         "endpoints": {
           "items": {

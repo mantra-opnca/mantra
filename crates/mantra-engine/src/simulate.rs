@@ -583,6 +583,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("one_cpt".into()),
             parameters: vec![
                 PopulationParameter {

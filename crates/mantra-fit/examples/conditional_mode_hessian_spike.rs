@@ -55,6 +55,7 @@ fn mm_stiff_model() -> ScientificModel {
     ScientificModel {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
+        dose_values: None,
         id: SemanticId("mm_stiff".into()),
         parameters: vec![
             PopulationParameter {
