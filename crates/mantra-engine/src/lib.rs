@@ -3363,9 +3363,9 @@ const DAMPED_NEWTON_RADIUS_MAX: f64 = 100.0;
 /// radius are caller-owned and persist across outer iterations, driven by one quality signal —
 /// the actual/predicted-reduction ratio `rho` for the step actually taken against the raw
 /// (undamped) curvature, exactly as `trust_region_eta_search` computes it: `rho<0.25` shrinks
-/// both (the local quadratic model was a poor predictor), `rho>0.75` combined with the step
-/// having used most/all of the radius grows both (the model was accurate and the radius was the
-/// binding constraint). Fixes issue #150: the previous per-call-fresh Gershgorin damping (see
+/// both (the local quadratic model was a poor predictor), `rho>0.75` shrinks the damping and, when
+/// the step also used most/all of the radius, grows the radius (the model was accurate and the
+/// radius was the binding constraint). Fixes issue #150: the previous per-call-fresh Gershgorin damping (see
 /// [`damped_newton_direction`]) combined with a bare `objective decreased at all` line-search
 /// accept rule (see [`backtracking_line_search`]) let `DampedNewton` accept a long run of
 /// negligible-progress steps on stiff `generic_ode` surfaces, exhausting `eta_max_iterations`
@@ -3492,8 +3492,16 @@ fn damped_newton_eta_search<
                 if rho < 0.25 {
                     radius = (radius * 0.25).max(DAMPED_NEWTON_RADIUS_MIN);
                     damping *= 10.0;
-                } else if rho > 0.75 && (capped || step_norm >= 0.8 * radius) {
-                    radius = (radius * 2.0).min(DAMPED_NEWTON_RADIUS_MAX);
+                } else if rho > 0.75 {
+                    // Damping relaxes on every well-predicted step; only the radius growth is
+                    // gated on the step having used the radius. Gating both on the radius left
+                    // the Gershgorin floor `damped_newton_direction` sets at an indefinite cold
+                    // start (~1e4) permanently in place: the resulting tiny steps never reach
+                    // 0.8 * radius, so damping never decayed and the search crept along at
+                    // steepest-descent length until the iteration cap (issue #190).
+                    if capped || step_norm >= 0.8 * radius {
+                        radius = (radius * 2.0).min(DAMPED_NEWTON_RADIUS_MAX);
+                    }
                     damping *= 0.1;
                 }
                 point = outcome.point;
@@ -4650,6 +4658,46 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, EventRecord};
     use mantra_model::{load_model_package, ResidualError, StructuralComponent};
+
+    /// Issue #190: six subjects whose cold-start Hessian is indefinite (raw `Omega_CL = 0.09`
+    /// model on data generated at `Omega_CL = 3.26`). Before damping relaxed on every
+    /// well-predicted step, the Gershgorin floor set at `eta = 0` stayed in place, the search
+    /// crept along at steepest-descent length and hit the 200-iteration cap unconverged.
+    #[test]
+    fn damped_newton_recovers_from_indefinite_cold_start_damping_floor() {
+        let model = load_model_package(include_bytes!(
+            "../../../validation/damped_newton_high_omega_spike/fixtures/sweep.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/damped_newton_high_omega_spike/fixtures/ratchet_subjects.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        assert_eq!(population.subjects.len(), 6);
+        let policy = RuntimePolicy {
+            eta_optimizer: EtaOptimizerMode::DampedNewton,
+            ..RuntimePolicy::default()
+        };
+        for subject in &population.subjects {
+            let evaluation = evaluate_subject_detailed(&model, subject, &policy).unwrap();
+            assert!(
+                evaluation.converged,
+                "{} did not converge (gradient norm {:.3e} after {} iterations)",
+                subject.subject.0, evaluation.gradient_norm, evaluation.iterations
+            );
+            assert!(
+                evaluation.iterations < 40,
+                "{} took {} iterations",
+                subject.subject.0,
+                evaluation.iterations
+            );
+        }
+    }
 
     fn iov_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
         let model = load_model_package(include_bytes!(
