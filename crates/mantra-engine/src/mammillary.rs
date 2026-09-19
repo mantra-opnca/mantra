@@ -747,15 +747,18 @@ fn projectors<T: DualNumber>(a: &Matrix<T>, eigenvalues: &[T]) -> Vec<Matrix<T>>
 ///   underflowed to `0.0` and the true product is small and finite — `0.0 * inf = NaN`. The direct
 ///   form only ever evaluates `exp` at a non-positive argument (`lambda <= 0`, `mu >= 0`), so it
 ///   can underflow but never overflow.
-fn segment_convolution<T: DualNumber>(lambda: &T, mu: &T, dt: f64, exp_lambda_dt: &T) -> T {
+fn segment_convolution<T: DualNumber>(
+    lambda: &T,
+    mu: &T,
+    elapsed: &crate::dose_events::Elapsed<T>,
+    exp_lambda_dt: &T,
+) -> T {
     let denominator = lambda.add(mu);
-    let scaled = denominator.clone().scale_owned(dt);
+    let scaled = elapsed.times_owned(denominator.clone());
     if scaled.value().abs() <= 1e-4 {
-        exp_lambda_dt
-            .multiply(&one_minus_exp_neg_over(&scaled))
-            .scale_owned(dt)
+        elapsed.times_owned(exp_lambda_dt.multiply(&one_minus_exp_neg_over(&scaled)))
     } else {
-        let exp_neg_mu_dt = mu.scale(-dt).exp();
+        let exp_neg_mu_dt = elapsed.decay(mu);
         exp_lambda_dt
             .subtract(&exp_neg_mu_dt)
             .divide_owned(&denominator)
@@ -785,6 +788,8 @@ struct MammillaryState<T: DualNumber> {
     depot_amounts: Vec<T>,
     depot_forcing_rate: Vec<T>,
     time: f64,
+    /// The derivative carrier of `time` when it depends on a model parameter (issue #99).
+    dual_time: Option<T>,
 }
 
 pub(crate) fn mammillary_rate_matrix<T: DualNumber>(
@@ -826,6 +831,7 @@ pub(crate) fn mammillary_spectral_decomposition<T: DualNumber>(
     Ok((e, p))
 }
 
+#[cfg(test)]
 fn propagate<T: DualNumber>(
     state: &mut MammillaryState<T>,
     target: f64,
@@ -834,13 +840,30 @@ fn propagate<T: DualNumber>(
     peripherals: &[(T, T)],
     depots: &[DepotSpec<T>],
 ) -> Result<()> {
-    let dt = target - state.time;
-    if dt < 0.0 {
-        return Err(MantraError::Validation(
-            "events are not time ordered".into(),
-        ));
-    }
-    if dt == 0.0 {
+    propagate_to(
+        state,
+        &crate::dose_events::EventTime::fixed(target),
+        central_clearance,
+        central_volume,
+        peripherals,
+        depots,
+    )
+}
+
+fn propagate_to<T: DualNumber>(
+    state: &mut MammillaryState<T>,
+    target: &crate::dose_events::EventTime<T>,
+    central_clearance: &T,
+    central_volume: &T,
+    peripherals: &[(T, T)],
+    depots: &[DepotSpec<T>],
+) -> Result<()> {
+    let from = crate::dose_events::EventTime {
+        value: state.time,
+        dual: state.dual_time.clone(),
+    };
+    let elapsed = from.until(target)?;
+    if elapsed.is_exactly_zero() {
         return Ok(());
     }
     let dimension = central_clearance.dimension();
@@ -850,8 +873,8 @@ fn propagate<T: DualNumber>(
     let zero = T::constant(0.0, dimension);
     let mut new_state = vec![zero.clone(); size];
     for (lambda, projector) in eigenvalues.iter().zip(projectors.iter()) {
-        let exp_lambda_dt = lambda.scale(dt).exp();
-        let infusion_convolution = segment_convolution(lambda, &zero, dt, &exp_lambda_dt);
+        let exp_lambda_dt = elapsed.grow(lambda);
+        let infusion_convolution = segment_convolution(lambda, &zero, &elapsed, &exp_lambda_dt);
         for (k, row) in projector.iter().enumerate() {
             let mut homogeneous = zero.clone();
             for (j, entry) in row.iter().enumerate() {
@@ -868,7 +891,7 @@ fn propagate<T: DualNumber>(
 
             for (i, depot) in depots.iter().enumerate() {
                 let depot_convolution =
-                    segment_convolution(lambda, &depot.rate_constant, dt, &exp_lambda_dt);
+                    segment_convolution(lambda, &depot.rate_constant, &elapsed, &exp_lambda_dt);
                 let bolus_term = row[0]
                     .multiply(&depot.rate_constant)
                     .multiply_owned(&state.depot_amounts[i])
@@ -888,16 +911,17 @@ fn propagate<T: DualNumber>(
     // Each depot's own amount evolves independently of everything above (a 1-D system: bolus
     // decays at `rate`, constant forcing `F` ramps it toward `F/rate`).
     for (i, depot) in depots.iter().enumerate() {
-        let decay = depot.rate_constant.scale(-dt).exp();
-        let steady_state = state.depot_forcing_rate[i]
-            .multiply(&one_minus_exp_neg_over(&depot.rate_constant.scale(dt)))
-            .scale_owned(dt);
+        let decay = elapsed.decay(&depot.rate_constant);
+        let steady_state = elapsed.times_owned(state.depot_forcing_rate[i].multiply(
+            &one_minus_exp_neg_over(&elapsed.times(&depot.rate_constant)),
+        ));
         state.depot_amounts[i] = state.depot_amounts[i]
             .clone()
             .multiply_owned(&decay)
             .add_owned(&steady_state);
     }
-    state.time = target;
+    state.time = target.value;
+    state.dual_time = target.dual.clone();
     Ok(())
 }
 
@@ -915,7 +939,9 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     depots: Vec<DepotSpec<T>>,
     absorption_values: Vec<T>,
     initial: &[Option<T>],
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
+    let compartment_names = model.kernel.compartment_names();
     let (administration, absorption) = match &model.kernel {
         CompiledComponent::MammillaryLinear(kernel) => match &kernel.dosing {
             MammillaryDosing::Direct { route } => (Some(*route), None),
@@ -949,6 +975,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             .collect(),
         depot_forcing_rate: vec![T::constant(0.0, dimension); depots.len()],
         time: 0.0,
+        dual_time: None,
     };
     // Depots eligible for an instantaneous (`ExtravascularDose`) dose, and depots eligible for a
     // constant-rate (`InfusionStart`/`InfusionStop`) dose, each as `(depot index, fraction of the
@@ -987,18 +1014,127 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 .collect(),
         }
     } else {
-        mantra_data::lower_doses_for_execution(subject)?
+        // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
+        crate::dose_events::events_for_execution(model, subject)?
     };
     let mut dose_histories = Vec::new();
-    for record in &lowered.events {
-        propagate(
+    let mut scheduler = crate::dose_events::EventScheduler::new(model, &lowered, dose_context)?;
+    while let Some(step) = scheduler.pop() {
+        propagate_to(
             &mut state,
-            record.time,
+            &step.time,
             &central_clearance,
             &central_volume,
             &peripherals,
             &depots,
         )?;
+        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
+            let mut amounts = std::collections::BTreeMap::new();
+            for (name, amount) in compartment_names
+                .iter()
+                .zip(state.compartments.iter().chain(state.depot_amounts.iter()))
+            {
+                amounts.insert(mantra_model::SemanticId(name.clone()), amount.clone());
+            }
+            amounts
+        })?
+        else {
+            continue;
+        };
+        let record = match slot {
+            crate::dose_events::Slot::Action(action) => {
+                match action {
+                    crate::dose_events::Action::Bolus { amount } => {
+                        if !depots.is_empty() {
+                            return Err(MantraError::Validation(
+                                "bolus event used with a model that declares depot compartments; \
+use extravascular_dose instead"
+                                    .into(),
+                            ));
+                        }
+                        if administration != Some(AdministrationRoute::IvBolus) {
+                            return Err(MantraError::Validation(
+                                "bolus event used with non-bolus model".into(),
+                            ));
+                        }
+                        state.compartments[0] = state.compartments[0].add(&amount);
+                    }
+                    crate::dose_events::Action::Extravascular { amount } => {
+                        if bolus_depot_targets.is_empty() {
+                            return Err(MantraError::Validation(
+                                "extravascular event used with a model that has no bolus-dosed \
+depot"
+                                    .into(),
+                            ));
+                        }
+                        for (index, fraction) in &bolus_depot_targets {
+                            state.depot_amounts[*index] =
+                                state.depot_amounts[*index].add(&amount.multiply(fraction));
+                        }
+                    }
+                    crate::dose_events::Action::InfusionStart {
+                        rate,
+                        administration: event_administration,
+                    } => match event_administration {
+                        DoseAdministration::Iv => {
+                            if !central_is_zero_order_target {
+                                return Err(MantraError::Validation(
+                                    "infusion event tagged iv used with a model that has no \
+zero-order central target; use extravascular administration for depot-routed finite doses"
+                                        .into(),
+                                ));
+                            }
+                            state.infusion_rate = state.infusion_rate.add(&rate);
+                        }
+                        DoseAdministration::Extravascular => {
+                            if zero_order_depot_targets.is_empty() {
+                                return Err(MantraError::Validation(
+                                    "extravascular infusion event used with a model that has no \
+zero-order-dosed depot"
+                                        .into(),
+                                ));
+                            }
+                            for (index, fraction) in &zero_order_depot_targets {
+                                state.depot_forcing_rate[*index] =
+                                    state.depot_forcing_rate[*index].add(&rate.multiply(fraction));
+                            }
+                        }
+                    },
+                    crate::dose_events::Action::InfusionStop {
+                        rate,
+                        administration: event_administration,
+                    } => match event_administration {
+                        DoseAdministration::Iv => {
+                            if state.infusion_rate.value() + 1e-12 < rate.value() {
+                                return Err(MantraError::Validation(
+                                    "infusion stop exceeds active rate".into(),
+                                ));
+                            }
+                            state.infusion_rate = state.infusion_rate.subtract(&rate);
+                        }
+                        DoseAdministration::Extravascular => {
+                            for (index, fraction) in &zero_order_depot_targets {
+                                let stop_rate = rate.multiply(fraction);
+                                if state.depot_forcing_rate[*index].value() + 1e-12
+                                    < stop_rate.value()
+                                {
+                                    return Err(MantraError::Validation(
+                                        "infusion stop exceeds active rate".into(),
+                                    ));
+                                }
+                                state.depot_forcing_rate[*index] =
+                                    state.depot_forcing_rate[*index].subtract(&stop_rate);
+                            }
+                        }
+                    },
+                }
+                continue;
+            }
+            crate::dose_events::Slot::Record(record) => record,
+            crate::dose_events::Slot::Deferred(_) => {
+                unreachable!("deferred doses are settled before the record match")
+            }
+        };
         match record.event {
             EventKind::Dose {
                 administration: DoseAdministration::Extravascular,
@@ -1711,6 +1847,7 @@ mod tests {
             depot_amounts: vec![],
             depot_forcing_rate: vec![],
             time: 0.0,
+            dual_time: None,
         };
         let central_clearance = value(1.0);
         let central_volume = value(10.0);
@@ -1736,6 +1873,7 @@ mod tests {
             depot_amounts: vec![],
             depot_forcing_rate: vec![],
             time: 0.0,
+            dual_time: None,
         };
         let central_clearance = value(1.0);
         let central_volume = value(10.0);
@@ -1766,6 +1904,7 @@ mod tests {
             depot_amounts: vec![value(100.0)],
             depot_forcing_rate: vec![value(0.0)],
             time: 0.0,
+            dual_time: None,
         };
         let central_clearance = value(1.0);
         let central_volume = value(10.0);
@@ -1804,6 +1943,7 @@ mod tests {
             depot_amounts: vec![value(0.0)],
             depot_forcing_rate: vec![value(5.0)],
             time: 0.0,
+            dual_time: None,
         };
         let central_clearance = value(1.0);
         let central_volume = value(1.0);
@@ -1833,6 +1973,7 @@ mod tests {
             depot_amounts: vec![],
             depot_forcing_rate: vec![],
             time: 0.0,
+            dual_time: None,
         };
         let central_clearance = value(2.0);
         let central_volume = value(15.0);
@@ -1864,6 +2005,7 @@ mod tests {
             depot_amounts: vec![],
             depot_forcing_rate: vec![],
             time: 0.0,
+            dual_time: None,
         };
         let central_clearance = value(1.5);
         let central_volume = value(12.0);
@@ -1919,6 +2061,7 @@ mod tests {
                         depot_amounts: vec![],
                         depot_forcing_rate: vec![],
                         time: 0.0,
+                        dual_time: None,
                     };
                     let central_clearance = value(central_clearance_scale);
                     let central_volume = value(central_volume_scale * 10.0);

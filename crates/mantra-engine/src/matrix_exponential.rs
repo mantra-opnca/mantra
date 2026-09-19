@@ -475,11 +475,12 @@ impl LinearCompartmentalSystem {
 }
 
 /// Generic forward simulation for a compiled `MatrixExponential` model across all sensitivity orders.
-pub fn simulate_subject_forward<T: DualNumber>(
+pub(crate) fn simulate_subject_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     fixed: &BTreeMap<SemanticId, T>,
     random: &BTreeMap<SemanticId, T>,
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let kernel = model.matrix_exponential_kernel()?;
     let values = model.matrix_exponential_values_forward(fixed, random)?;
@@ -535,13 +536,15 @@ pub fn simulate_subject_forward<T: DualNumber>(
         .map(|index| crate::initial_state::amount_or_zero(&initial, index, dim))
         .collect();
     let mut infusion_rates = vec![T::constant(0.0, dim); n];
-    let mut current_time = 0.0_f64;
+    let mut current_time = crate::dose_events::EventTime::<T>::fixed(0.0);
     let mut predictions = Vec::new();
 
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
-    for record in &lowered.events {
-        let dt = record.time - current_time;
-        if dt > 0.0 {
+    // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
+    let events = crate::dose_events::events_for_execution(model, subject)?;
+    let mut scheduler = crate::dose_events::EventScheduler::new(model, &events, dose_context)?;
+    while let Some(step) = scheduler.pop() {
+        let elapsed = current_time.until(&step.time)?;
+        if !elapsed.is_exactly_zero() {
             // Build augmented (n + 1) x (n + 1) matrix
             let mut aug = vec![vec![T::constant(0.0, dim); n + 1]; n + 1];
             for i in 0..n {
@@ -551,7 +554,17 @@ pub fn simulate_subject_forward<T: DualNumber>(
                 aug[i][n] = infusion_rates[i].clone();
             }
 
-            let exp_aug = expm_generic(&aug, dt)?;
+            let exp_aug = match &elapsed {
+                crate::dose_events::Elapsed::Fixed(dt) => expm_generic(&aug, *dt)?,
+                // A parameter-dependent elapsed time scales the generator itself.
+                crate::dose_events::Elapsed::Dual(_) => {
+                    let scaled: Vec<Vec<T>> = aug
+                        .iter()
+                        .map(|row| row.iter().map(|entry| elapsed.times(entry)).collect())
+                        .collect();
+                    expm_generic(&scaled, 1.0)?
+                }
+            };
 
             let mut next_amounts = vec![T::constant(0.0, dim); n];
             for i in 0..n {
@@ -565,9 +578,44 @@ pub fn simulate_subject_forward<T: DualNumber>(
                 next_amounts[i] = sum;
             }
             amounts = next_amounts;
-            current_time = record.time;
+            current_time = step.time.clone();
         }
-
+        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
+            kernel
+                .compartments
+                .iter()
+                .cloned()
+                .zip(amounts.iter().cloned())
+                .collect()
+        })?
+        else {
+            continue;
+        };
+        let record = match slot {
+            crate::dose_events::Slot::Action(action) => {
+                match action {
+                    crate::dose_events::Action::Bolus { amount } => {
+                        amounts[dose_idx] = amounts[dose_idx].add(&amount);
+                    }
+                    crate::dose_events::Action::InfusionStart { rate, .. } => {
+                        infusion_rates[dose_idx] = infusion_rates[dose_idx].add(&rate);
+                    }
+                    crate::dose_events::Action::InfusionStop { rate, .. } => {
+                        infusion_rates[dose_idx] = infusion_rates[dose_idx].subtract(&rate);
+                    }
+                    crate::dose_events::Action::Extravascular { .. } => {
+                        return Err(MantraError::Validation(
+                            "matrix_exponential components use bolus or infusion events to designated compartments; extravascular_dose is for absorption models".into(),
+                        ));
+                    }
+                }
+                continue;
+            }
+            crate::dose_events::Slot::Record(record) => record,
+            crate::dose_events::Slot::Deferred(_) => {
+                unreachable!("deferred doses are settled before the record match")
+            }
+        };
         match &record.event {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }

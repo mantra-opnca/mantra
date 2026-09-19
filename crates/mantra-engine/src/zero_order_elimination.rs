@@ -64,12 +64,19 @@ use mantra_types::{MantraError, Result};
 /// Advances a zero-order-eliminating compartment's amount by `dt`, clamping at zero — see module
 /// doc comment for why `DualNumber::max` against a true zero constant is exact, not approximate,
 /// at every sensitivity order.
+#[cfg(test)]
 fn propagate<T: DualNumber>(a0: &T, k0: &T, dt: f64) -> T {
-    if dt == 0.0 {
+    propagate_elapsed(a0, k0, &crate::dose_events::Elapsed::Fixed(dt))
+}
+
+/// `propagate` over an elapsed time that may carry its own derivative (a model-sourced dose lag
+/// or infusion duration, issue #99).
+fn propagate_elapsed<T: DualNumber>(a0: &T, k0: &T, elapsed: &crate::dose_events::Elapsed<T>) -> T {
+    if elapsed.is_exactly_zero() {
         return a0.clone();
     }
     let zero = T::constant(0.0, a0.dimension());
-    let depleted = a0.subtract(&k0.scale(dt));
+    let depleted = a0.subtract(&elapsed.times(k0));
     depleted.max(&zero)
 }
 
@@ -85,6 +92,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     k0: T,
     volume: T,
     initial: &[Option<T>],
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {}
@@ -104,20 +112,51 @@ one_compartment_zero_order_elimination component"
     let dimension = k0.dimension();
     // Single compartment `central` (issue #105).
     let mut central = crate::initial_state::amount_or_zero(initial, 0, dimension);
-    let mut time = 0.0;
+    let mut time = crate::dose_events::EventTime::<T>::fixed(0.0);
     let mut predictions = Vec::new();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
-    for record in &lowered.events {
-        let dt = record.time - time;
-        if dt < 0.0 {
-            return Err(MantraError::Validation(
-                "events are not time ordered".into(),
-            ));
+    // A model with `dose_values` resolves each dose against the pre-dose amount (issue #99).
+    let events = crate::dose_events::events_for_execution(model, subject)?;
+    let mut scheduler = crate::dose_events::EventScheduler::new(model, &events, dose_context)?;
+    while let Some(step) = scheduler.pop() {
+        let elapsed = time.until(&step.time)?;
+        if !elapsed.is_exactly_zero() {
+            central = propagate_elapsed(&central, &k0, &elapsed);
         }
-        if dt > 0.0 {
-            central = propagate(&central, &k0, dt);
-        }
-        time = record.time;
+        time = step.time.clone();
+        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
+            std::collections::BTreeMap::from([(
+                mantra_model::SemanticId("central".into()),
+                central.clone(),
+            )])
+        })?
+        else {
+            continue;
+        };
+        let record = match slot {
+            crate::dose_events::Slot::Action(action) => {
+                match action {
+                    crate::dose_events::Action::Bolus { amount } => {
+                        central = central.add(&amount);
+                    }
+                    crate::dose_events::Action::Extravascular { .. } => {
+                        return Err(MantraError::Validation(
+                            "extravascular dose used with a one_compartment_zero_order_elimination component (bolus-only)".into(),
+                        ));
+                    }
+                    crate::dose_events::Action::InfusionStart { .. }
+                    | crate::dose_events::Action::InfusionStop { .. } => {
+                        return Err(MantraError::Validation(
+                            "infusion dose used with a one_compartment_zero_order_elimination component (bolus-only)".into(),
+                        ));
+                    }
+                }
+                continue;
+            }
+            crate::dose_events::Slot::Record(record) => record,
+            crate::dose_events::Slot::Deferred(_) => {
+                unreachable!("deferred doses are settled before the record match")
+            }
+        };
         match record.event {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }

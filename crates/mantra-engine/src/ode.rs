@@ -2233,7 +2233,12 @@ pub(crate) fn simulate_subject_ode_forward(
         time: 0.0,
     };
     let mut predictions = Vec::new();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    // A model with `dose_values` keeps nominal doses and resolves each bolus against the pre-dose
+    // amounts (issue #99); every other model is lowered statically as before.
+    let lowered = crate::dose_events::events_for_execution(model, subject)?;
+    let dose_context = crate::dose_events::styles::seeded(model, fixed, random);
+    let mut scheduler =
+        crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
 
     // `value_only` batches maximal observation-like runs into one `solve_ode_run_value_only` call,
     // the same run-detection technique the branch below already uses (issue #126, following up on
@@ -2281,7 +2286,15 @@ pub(crate) fn simulate_subject_ode_forward(
                 random,
                 solver.value_only,
             )?;
-            apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record)?;
+            apply_ode_boundary_effect(
+                ode,
+                model,
+                &initial,
+                dimension,
+                &mut state,
+                record,
+                Some(&mut scheduler),
+            )?;
             push_forward_value_prediction(
                 &mut predictions,
                 subject,
@@ -2341,7 +2354,15 @@ pub(crate) fn simulate_subject_ode_forward(
             &coordinate_of,
             solver.first_order,
         )?;
-        apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record)?;
+        apply_ode_boundary_effect(
+            ode,
+            model,
+            &initial,
+            dimension,
+            &mut state,
+            record,
+            Some(&mut scheduler),
+        )?;
         i += 1;
     }
     Ok(predictions)
@@ -2518,7 +2539,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             } else {
                 Vec::new()
             };
-            apply_ode_boundary_effect(ode, model, &baseline, 0, &mut state, record)?;
+            apply_ode_boundary_effect(ode, model, &baseline, 0, &mut state, record, None)?;
             push_forward_value_prediction(
                 &mut predictions,
                 subject,
@@ -2544,18 +2565,41 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
 /// fires for dose/infusion records, alongside `push_forward_value_prediction`'s no-op handling of
 /// the same case. `EventKind::Dose` is unreachable because unified doses are lowered before
 /// execution.
-fn apply_ode_boundary_effect(
+fn apply_ode_boundary_effect<'a>(
     ode: &CompiledOdeComponent,
     model: &ExecutableModelPlan,
     initial: &[Option<ForwardValue>],
     dimension: usize,
     state: &mut OdeState,
-    record: &mantra_data::EventRecord,
+    record: &'a mantra_data::EventRecord,
+    scheduler: Option<&mut crate::dose_events::EventScheduler<'a, ForwardValue>>,
 ) -> Result<()> {
     match record.event {
-        EventKind::Dose { .. }
-        | EventKind::SeriesEvent { .. }
-        | EventKind::OccasionSwitch { .. } => {
+        EventKind::Dose { .. } => {
+            // Only reached for a model with `dose_values`, whose nominal doses are resolved here
+            // against the pre-dose amounts (issue #99); the callers that cannot resolve pass no
+            // scheduler and are rejected upstream.
+            let scheduler = scheduler.ok_or_else(|| {
+                MantraError::Unsupported(
+                    "this generic_ode execution path does not resolve model dose_values (issue #99)"
+                        .into(),
+                )
+            })?;
+            let dose_index = ode
+                .compartments
+                .iter()
+                .position(|id| *id == ode.dose_compartment)
+                .expect("dose_compartment validated at compile time");
+            let amount = crate::dose_events::resolve_immediate_bolus(
+                scheduler,
+                record,
+                &mut || crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments),
+                "generic_ode",
+            )?;
+            state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
+            Ok(())
+        }
+        EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
             unreachable!(
                 "unified doses, series events, and occasion switches are lowered before execution"
             )
@@ -3287,6 +3331,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
     random: &BTreeMap<SemanticId, ForwardValue>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
+    crate::dose_events::reject_resolving_doses(model, "simulate_subject_ode_forward_directional")?;
     let ode = generic_ode_kernel(model)?;
     let dimension = fixed
         .values()
@@ -3363,7 +3408,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             random,
             solver.first_order,
         )?;
-        apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record)?;
+        apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record, None)?;
         i += 1;
     }
     Ok(predictions)
@@ -3467,6 +3512,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
     dgdu: impl Fn(&Prediction) -> Result<f64>,
     solver: GenericOdeSolverPolicy,
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
+    crate::dose_events::reject_resolving_doses(model, "simulate_subject_ode_forward_adjoint")?;
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
     let events = &lowered.events;
     let split_at: Vec<usize> = events
@@ -3672,6 +3718,10 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     solver: GenericOdeSolverPolicy,
     link: &AdjointChunkLink,
 ) -> Result<AdjointChunkResult> {
+    crate::dose_events::reject_resolving_doses(
+        model,
+        "simulate_subject_ode_forward_adjoint_chunk",
+    )?;
     let ode = generic_ode_kernel(model)?;
     if solver.first_order != GenericOdeSolverMethod::Bdf {
         return Err(MantraError::Unsupported(format!(
@@ -5606,7 +5656,10 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         time: 0.0,
     };
     let mut predictions = Vec::new();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let lowered = crate::dose_events::events_for_execution(model, subject)?;
+    let dose_context = crate::dose_events::styles::seeded(model, fixed, random);
+    let mut scheduler =
+        crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
 
     // Run-batched: same rationale and shape as `simulate_subject_ode_forward`'s sensitivity branch
     // and `simulate_subject_ode_forward_higher_order` (issue #124/#112) — a maximal run of
@@ -5657,9 +5710,23 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             order,
         )?;
         match record.event {
-            EventKind::Dose { .. }
-            | EventKind::SeriesEvent { .. }
-            | EventKind::OccasionSwitch { .. } => {
+            EventKind::Dose { .. } => {
+                let dose_index = ode
+                    .compartments
+                    .iter()
+                    .position(|id| *id == ode.dose_compartment)
+                    .expect("dose_compartment validated at compile time");
+                let amount = crate::dose_events::resolve_immediate_bolus(
+                    &mut scheduler,
+                    record,
+                    &mut || {
+                        crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
+                    },
+                    "generic_ode",
+                )?;
+                state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
+            }
+            EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
             EventKind::Reset { ref compartments } => {
@@ -7192,7 +7259,10 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         time: 0.0,
     };
     let mut predictions = Vec::new();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let lowered = crate::dose_events::events_for_execution(model, subject)?;
+    let dose_context = crate::dose_events::styles::seeded(model, fixed, random);
+    let mut scheduler =
+        crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
@@ -7237,9 +7307,23 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             solver.higher_order,
         )?;
         match record.event {
-            EventKind::Dose { .. }
-            | EventKind::SeriesEvent { .. }
-            | EventKind::OccasionSwitch { .. } => {
+            EventKind::Dose { .. } => {
+                let dose_index = ode
+                    .compartments
+                    .iter()
+                    .position(|id| *id == ode.dose_compartment)
+                    .expect("dose_compartment validated at compile time");
+                let amount = crate::dose_events::resolve_immediate_bolus(
+                    &mut scheduler,
+                    record,
+                    &mut || {
+                        crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
+                    },
+                    "generic_ode",
+                )?;
+                state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
+            }
+            EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
             EventKind::Reset { ref compartments } => {
@@ -7381,6 +7465,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7493,6 +7578,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("stiff_linear".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7615,6 +7701,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7718,6 +7805,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -8206,6 +8294,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("mm_stiff".into()),
             parameters: vec![
                 PopulationParameter {
@@ -8457,6 +8546,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("exchangeable_decoys".into()),
             parameters: vec![
                 PopulationParameter {

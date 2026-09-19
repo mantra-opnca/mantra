@@ -1,6 +1,8 @@
 pub mod block_elimination;
 pub mod composed_latent_treatment;
 pub mod diagnostics;
+mod dose_events;
+pub use dose_events::EventScopedValues;
 mod initial_state;
 pub mod iov_lumped;
 #[cfg(test)]
@@ -255,6 +257,9 @@ struct State<T: DualNumber> {
     central: T,
     infusion_rate: T,
     time: f64,
+    /// The derivative carrier of `time` when it depends on a model parameter (a model-sourced
+    /// dose lag or infusion duration, issue #99); `None` for an exactly-known data time.
+    dual_time: Option<T>,
 }
 
 fn propagate<T: DualNumber>(
@@ -264,39 +269,47 @@ fn propagate<T: DualNumber>(
     v: &T,
     ka: Option<&T>,
 ) -> Result<()> {
-    let dt = target - state.time;
-    if dt < 0.0 {
-        return Err(MantraError::Validation(
-            "events are not time ordered".into(),
-        ));
-    }
-    if dt == 0.0 {
+    propagate_to(state, &dose_events::EventTime::fixed(target), cl, v, ka)
+}
+
+fn propagate_to<T: DualNumber>(
+    state: &mut State<T>,
+    target: &dose_events::EventTime<T>,
+    cl: &T,
+    v: &T,
+    ka: Option<&T>,
+) -> Result<()> {
+    let from = dose_events::EventTime {
+        value: state.time,
+        dual: state.dual_time.clone(),
+    };
+    let elapsed = from.until(target)?;
+    if elapsed.is_exactly_zero() {
         return Ok(());
     }
     let dimension = cl.dimension();
     let one = T::constant(1.0, dimension);
     let k = cl.divide(v);
-    let exp_k = k.scale(-dt).exp_owned();
+    let exp_k = elapsed.decay(&k);
     let infusion = if k.value() > 0.0 {
         state
             .infusion_rate
             .divide(&k)
             .multiply_owned(&one.subtract(&exp_k))
     } else {
-        state.infusion_rate.scale(dt)
+        elapsed.times(&state.infusion_rate)
     };
     let absorption = if let Some(ka) = ka {
-        let scaled_rate_difference = ka.subtract(&k).scale_owned(dt);
+        let scaled_rate_difference = elapsed.times_owned(ka.subtract(&k));
         if scaled_rate_difference.value().abs() <= 1e-4 {
-            ka.multiply(&state.gut)
-                .multiply_owned(&exp_k)
-                .scale_owned(dt)
+            elapsed
+                .times_owned(ka.multiply(&state.gut).multiply_owned(&exp_k))
                 .multiply_owned(&one_minus_exp_neg_over(&scaled_rate_difference))
         } else {
             // Preserve the established analytical evaluation order away from the cancellation
             // boundary; forward arithmetic still differentiates this expression exactly.
             ka.multiply(&state.gut)
-                .multiply_owned(&exp_k.subtract(&ka.scale(-dt).exp()))
+                .multiply_owned(&exp_k.subtract(&elapsed.decay(ka)))
                 .divide_owned(&ka.subtract(&k))
         }
     } else {
@@ -308,9 +321,10 @@ fn propagate<T: DualNumber>(
         .add_owned(&infusion)
         .add_owned(&absorption);
     if let Some(ka) = ka {
-        state.gut = state.gut.multiply(&ka.scale(-dt).exp());
+        state.gut = state.gut.multiply(&elapsed.decay(ka));
     }
-    state.time = target;
+    state.time = target.value;
+    state.dual_time = target.dual.clone();
     Ok(())
 }
 
@@ -350,6 +364,32 @@ segment masked evaluation; use mantra_engine::iov_lumped::simulate_subject_with_
     Ok(())
 }
 
+/// [`simulate_subject`], additionally returning the value of every event-scoped parameter (an
+/// individual parameter reading `State`, issue #99) at each observation-like record and reset,
+/// evaluated from the compartment amounts after all earlier events. Supported for the analytical
+/// kernels; a `generic_ode` model batches its observation records through one continuous solve
+/// that never stops at them, so it is rejected explicitly rather than returning a partial trace.
+pub fn simulate_subject_with_event_scoped_values(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(Vec<Prediction>, Vec<EventScopedValues>)> {
+    if !model.event_scoped_parameters.is_empty()
+        && matches!(model.kernel, CompiledComponent::GenericOde(_))
+    {
+        return Err(MantraError::Unsupported(
+            "event-scoped values at observation records are not available for generic_ode \
+models: their observation records are integrated in one continuous run (issue #99)"
+                .into(),
+        ));
+    }
+    let (predictions, rows) = dose_events::with_event_scoped_trace(|| {
+        simulate_subject(model, subject, eta, generic_ode_solver)
+    });
+    Ok((predictions?, rows))
+}
+
 pub fn simulate_subject(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -373,6 +413,7 @@ pub fn simulate_subject(
                     .absorption_rate
                     .map(|value| ForwardValue::constant(value, 0)),
                 &initial,
+                dose_events::styles::value_style(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -421,6 +462,7 @@ pub fn simulate_subject(
                 depots,
                 absorption_values,
                 &initial,
+                dose_events::styles::value_style(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -436,7 +478,13 @@ pub fn simulate_subject(
             );
             let initial = initial_state::value_style(model, eta)?;
             Ok(michaelis_menten::simulate_subject_forward(
-                model, subject, vmax, km, volume, &initial,
+                model,
+                subject,
+                vmax,
+                km,
+                volume,
+                &initial,
+                dose_events::styles::value_style(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -452,7 +500,12 @@ pub fn simulate_subject(
             );
             let initial = initial_state::value_style(model, eta)?;
             Ok(zero_order_elimination::simulate_subject_forward(
-                model, subject, k0, volume, &initial,
+                model,
+                subject,
+                k0,
+                volume,
+                &initial,
+                dose_events::styles::value_style(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -488,12 +541,16 @@ pub fn simulate_subject(
         }
         CompiledComponent::MatrixExponential(_) => {
             let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-            Ok(
-                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
-                    .into_iter()
-                    .map(|(prediction, _)| prediction)
-                    .collect(),
-            )
+            Ok(matrix_exponential::simulate_subject_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            )?
+            .into_iter()
+            .map(|(prediction, _)| prediction)
+            .collect())
         }
     }
 }
@@ -522,16 +579,23 @@ pub fn simulate_subject_with_sensitivities(
             let v = join(individual.volume);
             let ka = individual.absorption_rate.map(join);
             let initial = initial_state::first_order(model, eta)?;
-            Ok(
-                simulate_subject_forward(model, subject, cl, v, ka, &initial)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSensitivity {
-                        prediction,
-                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                        eta_derivatives: value.derivatives[p..].to_vec(),
-                    })
-                    .collect(),
-            )
+            let dose_context = dose_events::styles::first_order(model, eta);
+            Ok(simulate_subject_forward(
+                model,
+                subject,
+                cl,
+                v,
+                ka,
+                &initial,
+                dose_context.as_ref(),
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                eta_derivatives: value.derivatives[p..].to_vec(),
+            })
+            .collect())
         }
         CompiledComponent::GenericOde(_) => {
             let p = model.fixed_parameter_ids.len();
@@ -575,6 +639,7 @@ pub fn simulate_subject_with_sensitivities(
                 depots,
                 absorption_values,
                 &initial,
+                dose_events::styles::first_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSensitivity {
@@ -599,7 +664,13 @@ pub fn simulate_subject_with_sensitivities(
                 michaelis_menten::unpack(values.into_iter().map(join).collect());
             let initial = initial_state::first_order(model, eta)?;
             Ok(michaelis_menten::simulate_subject_forward(
-                model, subject, vmax, km, volume, &initial,
+                model,
+                subject,
+                vmax,
+                km,
+                volume,
+                &initial,
+                dose_events::styles::first_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSensitivity {
@@ -624,7 +695,12 @@ pub fn simulate_subject_with_sensitivities(
                 zero_order_elimination::unpack(values.into_iter().map(join).collect());
             let initial = initial_state::first_order(model, eta)?;
             Ok(zero_order_elimination::simulate_subject_forward(
-                model, subject, k0, volume, &initial,
+                model,
+                subject,
+                k0,
+                volume,
+                &initial,
+                dose_events::styles::first_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSensitivity {
@@ -678,16 +754,20 @@ pub fn simulate_subject_with_sensitivities(
         CompiledComponent::MatrixExponential(_) => {
             let p = model.fixed_parameter_ids.len();
             let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-            Ok(
-                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSensitivity {
-                        prediction,
-                        fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                        eta_derivatives: value.derivatives[p..].to_vec(),
-                    })
-                    .collect(),
-            )
+            Ok(matrix_exponential::simulate_subject_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSensitivity {
+                prediction,
+                fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                eta_derivatives: value.derivatives[p..].to_vec(),
+            })
+            .collect())
         }
     }
 }
@@ -1158,16 +1238,23 @@ pub fn simulate_subject_with_second_order_sensitivities(
             let v = join(individual.volume);
             let ka = individual.absorption_rate.map(join);
             let initial = initial_state::second_order(model, eta)?;
-            Ok(
-                simulate_subject_forward(model, subject, cl, v, ka, &initial)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                        prediction,
-                        eta_gradient: value.gradient,
-                        eta_hessian: value.hessian,
-                    })
-                    .collect(),
-            )
+            let dose_context = dose_events::styles::second_order(model, eta);
+            Ok(simulate_subject_forward(
+                model,
+                subject,
+                cl,
+                v,
+                ka,
+                &initial,
+                dose_context.as_ref(),
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
         }
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_eta_second_order(model, eta);
@@ -1206,6 +1293,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 depots,
                 absorption_values,
                 &initial,
+                dose_events::styles::second_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1226,7 +1314,13 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 michaelis_menten::unpack(values.into_iter().map(join).collect());
             let initial = initial_state::second_order(model, eta)?;
             Ok(michaelis_menten::simulate_subject_forward(
-                model, subject, vmax, km, volume, &initial,
+                model,
+                subject,
+                vmax,
+                km,
+                volume,
+                &initial,
+                dose_events::styles::second_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1247,7 +1341,12 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 zero_order_elimination::unpack(values.into_iter().map(join).collect());
             let initial = initial_state::second_order(model, eta)?;
             Ok(zero_order_elimination::simulate_subject_forward(
-                model, subject, k0, volume, &initial,
+                model,
+                subject,
+                k0,
+                volume,
+                &initial,
+                dose_events::styles::second_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1296,16 +1395,20 @@ pub fn simulate_subject_with_second_order_sensitivities(
         }
         CompiledComponent::MatrixExponential(_) => {
             let (fixed, random) = ode::seed_eta_second_order(model, eta);
-            Ok(
-                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
-                    .into_iter()
-                    .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                        prediction,
-                        eta_gradient: value.gradient,
-                        eta_hessian: value.hessian,
-                    })
-                    .collect(),
-            )
+            Ok(matrix_exponential::simulate_subject_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            )?
+            .into_iter()
+            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                prediction,
+                eta_gradient: value.gradient,
+                eta_hessian: value.hessian,
+            })
+            .collect())
         }
     }
 }
@@ -1355,18 +1458,25 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
             let v = join(individual.volume);
             let ka = individual.absorption_rate.map(join);
             let initial = initial_state::joint_second_order(model, eta)?;
-            Ok(
-                simulate_subject_forward(model, subject, cl, v, ka, &initial)?
-                    .into_iter()
-                    .map(
-                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                            prediction,
-                            gradient: value.gradient,
-                            hessian: value.hessian,
-                        },
-                    )
-                    .collect(),
+            let dose_context = dose_events::styles::joint_second_order(model, eta);
+            Ok(simulate_subject_forward(
+                model,
+                subject,
+                cl,
+                v,
+                ka,
+                &initial,
+                dose_context.as_ref(),
+            )?
+            .into_iter()
+            .map(
+                |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                    prediction,
+                    gradient: value.gradient,
+                    hessian: value.hessian,
+                },
             )
+            .collect())
         }
         CompiledComponent::GenericOde(_) => {
             let (fixed, random) = ode::seed_joint_second_order(model, eta);
@@ -1407,6 +1517,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 depots,
                 absorption_values,
                 &initial,
+                dose_events::styles::joint_second_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(
@@ -1429,7 +1540,13 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 michaelis_menten::unpack(values.into_iter().map(join).collect());
             let initial = initial_state::joint_second_order(model, eta)?;
             Ok(michaelis_menten::simulate_subject_forward(
-                model, subject, vmax, km, volume, &initial,
+                model,
+                subject,
+                vmax,
+                km,
+                volume,
+                &initial,
+                dose_events::styles::joint_second_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(
@@ -1452,7 +1569,12 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 zero_order_elimination::unpack(values.into_iter().map(join).collect());
             let initial = initial_state::joint_second_order(model, eta)?;
             Ok(zero_order_elimination::simulate_subject_forward(
-                model, subject, k0, volume, &initial,
+                model,
+                subject,
+                k0,
+                volume,
+                &initial,
+                dose_events::styles::joint_second_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(
@@ -1505,18 +1627,22 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
         }
         CompiledComponent::MatrixExponential(_) => {
             let (fixed, random) = ode::seed_joint_second_order(model, eta);
-            Ok(
-                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
-                    .into_iter()
-                    .map(
-                        |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                            prediction,
-                            gradient: value.gradient,
-                            hessian: value.hessian,
-                        },
-                    )
-                    .collect(),
+            Ok(matrix_exponential::simulate_subject_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            )?
+            .into_iter()
+            .map(
+                |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                    prediction,
+                    gradient: value.gradient,
+                    hessian: value.hessian,
+                },
             )
+            .collect())
         }
     }
 }
@@ -1684,6 +1810,14 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                     }
                 }),
                 &initial,
+                dose_events::styles::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )
+                .as_ref(),
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
@@ -1738,6 +1872,14 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                 depots,
                 absorption_values,
                 &initial,
+                dose_events::styles::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )
+                .as_ref(),
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -1771,7 +1913,20 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                 }
             };
             Ok(michaelis_menten::simulate_subject_forward(
-                model, subject, vmax, km, volume, &initial,
+                model,
+                subject,
+                vmax,
+                km,
+                volume,
+                &initial,
+                dose_events::styles::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )
+                .as_ref(),
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -1806,7 +1961,19 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                 }
             };
             Ok(zero_order_elimination::simulate_subject_forward(
-                model, subject, k0, volume, &initial,
+                model,
+                subject,
+                k0,
+                volume,
+                &initial,
+                dose_events::styles::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )
+                .as_ref(),
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -1868,19 +2035,23 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                 policy,
                 fixed_direction,
             );
-            Ok(
-                matrix_exponential::simulate_subject_forward(model, subject, &fixed, &random)?
-                    .into_iter()
-                    .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                        prediction,
-                        dual: if max_order == 3 {
-                            dual.truncate_to_third_order()
-                        } else {
-                            dual
-                        },
-                    })
-                    .collect(),
-            )
+            Ok(matrix_exponential::simulate_subject_forward(
+                model,
+                subject,
+                &fixed,
+                &random,
+                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+            )?
+            .into_iter()
+            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+                prediction,
+                dual: if max_order == 3 {
+                    dual.truncate_to_third_order()
+                } else {
+                    dual
+                },
+            })
+            .collect())
         }
     }
 }
@@ -1892,6 +2063,7 @@ fn simulate_subject_forward<T: DualNumber>(
     v: T,
     ka: Option<T>,
     initial: &[Option<T>],
+    dose_context: Option<&dose_events::DoseContext<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
@@ -1914,11 +2086,92 @@ fn simulate_subject_forward<T: DualNumber>(
         central: initial_state::amount_or_zero(initial, 0, dimension),
         infusion_rate: T::constant(0.0, dimension),
         time: 0.0,
+        dual_time: None,
     };
     let mut predictions = Vec::new();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
-    for record in &lowered.events {
-        propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+    // A model with `dose_values` keeps each unified dose at its nominal time and resolves it from
+    // the pre-dose amounts (issue #99); every other model is lowered statically as before.
+    let events = if dose_events::resolves_doses_at_execution(model) {
+        mantra_data::nominal_events_for_execution(subject)
+    } else {
+        mantra_data::lower_doses_for_execution(subject)?
+    };
+    let mut scheduler = dose_events::EventScheduler::new(model, &events, dose_context)?;
+    while let Some(step) = scheduler.pop() {
+        propagate_to(&mut state, &step.time, &cl, &v, ka.as_ref())?;
+        let has_depot = ka.is_some();
+        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
+            let mut amounts = std::collections::BTreeMap::new();
+            amounts.insert(
+                mantra_model::SemanticId("central".into()),
+                state.central.clone(),
+            );
+            if has_depot {
+                amounts.insert(mantra_model::SemanticId("depot".into()), state.gut.clone());
+            }
+            amounts
+        })?
+        else {
+            continue;
+        };
+        let record = match slot {
+            dose_events::Slot::Action(action) => {
+                match action {
+                    dose_events::Action::Bolus { amount } => {
+                        if administration == AdministrationRoute::ExtravascularFirstOrder {
+                            return Err(MantraError::Validation(
+                                "bolus event used with extravascular model".into(),
+                            ));
+                        }
+                        state.central = state.central.add(&amount);
+                    }
+                    dose_events::Action::Extravascular { amount } => {
+                        if administration != AdministrationRoute::ExtravascularFirstOrder {
+                            return Err(MantraError::Validation(
+                                "extravascular event used with non-extravascular model".into(),
+                            ));
+                        }
+                        state.gut = state.gut.add(&amount);
+                    }
+                    dose_events::Action::InfusionStart {
+                        rate,
+                        administration: event_administration,
+                    } => {
+                        match event_administration {
+                            DoseAdministration::Iv => {
+                                if administration != AdministrationRoute::Infusion {
+                                    return Err(MantraError::Validation(
+                                        "infusion event used with non-infusion model".into(),
+                                    ));
+                                }
+                            }
+                            DoseAdministration::Extravascular => {
+                                return Err(MantraError::Validation(
+                                    "finite-duration extravascular dose is not supported for \
+one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an \
+instantaneous extravascular dose"
+                                        .into(),
+                                ))
+                            }
+                        }
+                        state.infusion_rate = state.infusion_rate.add(&rate);
+                    }
+                    dose_events::Action::InfusionStop { rate, .. } => {
+                        if state.infusion_rate.value() + 1e-12 < rate.value() {
+                            return Err(MantraError::Validation(
+                                "infusion stop exceeds active rate".into(),
+                            ));
+                        }
+                        state.infusion_rate = state.infusion_rate.subtract(&rate);
+                    }
+                }
+                continue;
+            }
+            dose_events::Slot::Record(record) => record,
+            dose_events::Slot::Deferred(_) => {
+                unreachable!("deferred doses are resolved before the record match")
+            }
+        };
         match record.event {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
@@ -4910,6 +5163,7 @@ mod tests {
                 ],
             }],
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("iov_lumped_reject_test".into()),
             parameters: vec![
                 PopulationParameter {

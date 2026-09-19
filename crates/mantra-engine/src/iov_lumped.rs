@@ -149,6 +149,7 @@ crate::simulate_subject_forward for a model without one"
         central: initial_state::amount_or_zero(&initial, 0, dimension),
         infusion_rate: T::constant(0.0, dimension),
         time: 0.0,
+        dual_time: None,
     };
     let mut predictions = Vec::new();
     for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
@@ -605,6 +606,7 @@ mod tests {
                 ],
             }],
             random_effect_transforms: Vec::new(),
+            dose_values: None,
             id: SemanticId("iov_lumped_test".into()),
             parameters: vec![
                 PopulationParameter {

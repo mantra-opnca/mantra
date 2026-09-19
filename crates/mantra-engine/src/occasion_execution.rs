@@ -121,6 +121,7 @@ pub fn simulate_subject_occasion_aware(
                 central: initial_state::amount_or_zero(&initial, 0, 0),
                 infusion_rate: ForwardValue::constant(0.0, 0),
                 time: 0.0,
+                dual_time: None,
             };
             let mut predictions = Vec::new();
             for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
@@ -512,6 +513,7 @@ derivative scope; truncated passes are latent-only"
                 central: initial_state::amount_or_zero(&initial, 0, width),
                 infusion_rate: SecondOrderDual::constant(0.0, width),
                 time: 0.0,
+                dual_time: None,
             };
             let mut sensitivities = Vec::new();
             let mut dropped_carry_over_sensitivity = Vec::new();
@@ -1060,6 +1062,7 @@ fn occasion_aware_directed_third_order_pass(
                 central: amount_at(&initial, 0),
                 infusion_rate: zero(),
                 time: 0.0,
+                dual_time: None,
             };
             let mut sensitivities = Vec::new();
             for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {

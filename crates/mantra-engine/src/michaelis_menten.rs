@@ -92,6 +92,7 @@ fn lambert_w0<T: DualNumber>(z: &T) -> Result<T> {
 /// short-circuited: `A = Km*W0(z)` is analytic at `A0 = 0` (`W0(z) = z - z^2 + ...`, so
 /// `dA/dA0 = exp(-Vmax*t/Km)` there), and returning `a0` would drop that derivative. `z` is then
 /// formed without `log`, as `(A0/Km)*exp((A0 - Vmax*dt)/Km)`.
+#[cfg(test)]
 fn propagate<T: DualNumber>(
     a0: &T,
     vmax: &T,
@@ -99,10 +100,29 @@ fn propagate<T: DualNumber>(
     dt: f64,
     carries_sensitivity: bool,
 ) -> Result<T> {
-    if dt == 0.0 || a0.value() < 0.0 || (a0.value() == 0.0 && !carries_sensitivity) {
+    propagate_elapsed(
+        a0,
+        vmax,
+        km,
+        &crate::dose_events::Elapsed::Fixed(dt),
+        carries_sensitivity,
+    )
+}
+
+/// `propagate` over an elapsed time that may carry its own derivative (a model-sourced dose lag
+/// or infusion duration, issue #99).
+fn propagate_elapsed<T: DualNumber>(
+    a0: &T,
+    vmax: &T,
+    km: &T,
+    elapsed: &crate::dose_events::Elapsed<T>,
+    carries_sensitivity: bool,
+) -> Result<T> {
+    if elapsed.is_exactly_zero() || a0.value() < 0.0 || (a0.value() == 0.0 && !carries_sensitivity)
+    {
         return Ok(a0.clone());
     }
-    let elapsed_over_km = a0.subtract(&vmax.scale(dt)).divide(km);
+    let elapsed_over_km = a0.subtract(&elapsed.times(vmax)).divide(km);
     let z = if a0.value() == 0.0 {
         a0.divide(km).multiply(&elapsed_over_km.exp())
     } else {
@@ -124,6 +144,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     km: T,
     volume: T,
     initial: &[Option<T>],
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {}
@@ -152,20 +173,51 @@ one_compartment_michaelis_menten component"
     });
     // Single compartment `central` (issue #105).
     let mut central = crate::initial_state::amount_or_zero(initial, 0, dimension);
-    let mut time = 0.0;
+    let mut time = crate::dose_events::EventTime::<T>::fixed(0.0);
     let mut predictions = Vec::new();
-    let lowered = mantra_data::lower_doses_for_execution(subject)?;
-    for record in &lowered.events {
-        let dt = record.time - time;
-        if dt < 0.0 {
-            return Err(MantraError::Validation(
-                "events are not time ordered".into(),
-            ));
+    // A model with `dose_values` resolves each dose against the pre-dose amount (issue #99).
+    let events = crate::dose_events::events_for_execution(model, subject)?;
+    let mut scheduler = crate::dose_events::EventScheduler::new(model, &events, dose_context)?;
+    while let Some(step) = scheduler.pop() {
+        let elapsed = time.until(&step.time)?;
+        if !elapsed.is_exactly_zero() {
+            central = propagate_elapsed(&central, &vmax, &km, &elapsed, carries_sensitivity)?;
         }
-        if dt > 0.0 {
-            central = propagate(&central, &vmax, &km, dt, carries_sensitivity)?;
-        }
-        time = record.time;
+        time = step.time.clone();
+        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
+            std::collections::BTreeMap::from([(
+                mantra_model::SemanticId("central".into()),
+                central.clone(),
+            )])
+        })?
+        else {
+            continue;
+        };
+        let record = match slot {
+            crate::dose_events::Slot::Action(action) => {
+                match action {
+                    crate::dose_events::Action::Bolus { amount } => {
+                        central = central.add(&amount);
+                    }
+                    crate::dose_events::Action::Extravascular { .. } => {
+                        return Err(MantraError::Validation(
+                            "extravascular dose used with a one_compartment_michaelis_menten component (bolus-only)".into(),
+                        ));
+                    }
+                    crate::dose_events::Action::InfusionStart { .. }
+                    | crate::dose_events::Action::InfusionStop { .. } => {
+                        return Err(MantraError::Validation(
+                            "infusion dose used with a one_compartment_michaelis_menten component (bolus-only)".into(),
+                        ));
+                    }
+                }
+                continue;
+            }
+            crate::dose_events::Slot::Record(record) => record,
+            crate::dose_events::Slot::Deferred(_) => {
+                unreachable!("deferred doses are settled before the record match")
+            }
+        };
         match record.event {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
