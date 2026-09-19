@@ -552,7 +552,7 @@ fn a_state_reading_parameter_that_feeds_no_dose_source_is_rejected() {
     let mut spec = Spec::bioavailability();
     spec.dose_values = json!({});
     let error = compile(&document(&spec)).unwrap_err();
-    assert!(error.contains("no dose_values source consumes"), "{error}");
+    assert!(error.contains("consumes them"), "{error}");
 }
 
 /// Individual parameters are validated against the *declared* compartment names before the

@@ -206,8 +206,9 @@ compartment of the component (`CompiledComponent::compartment_names`, the same a
 parameter, and any parameter reaching it through `individual` links, is **event-scoped**: it has no
 value until an event supplies the compartment amounts, so it is evaluated at the *nominal* time of the
 event that consumes it, from the state *after every earlier event and before this one*, with a fresh
-evaluation at every event (a value is never cached across events). It may only feed `dose_values`;
-reaching it from a rate, volume, fraction, absorption parameter, `initial_state`, ODE right-hand side or
+evaluation at every event (a value is never cached across events). It may only feed `dose_values` or a `mammillary_linear` depot's `dose_fraction` (the split of a dose
+between parallel depots, fixed at the dose's nominal time and shared by an infusion's start and stop, so a
+dose can be routed by how much of earlier doses is still in another depot); reaching it from a rate, volume, fraction, absorption parameter, `initial_state`, ODE right-hand side or
 likelihood expression is a compile error, as is an event-scoped parameter that no dose source
 consumes. A `lag` is evaluated at the nominal dose time and the dose is applied at `nominal + lag`
 with every quantity fixed at that moment; an infusion's stop is scheduled at `start + duration`.

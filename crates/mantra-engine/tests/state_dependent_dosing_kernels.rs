@@ -1018,3 +1018,290 @@ fn generic_ode_rejects_timing_and_infusion_sources() {
         "{error}"
     );
 }
+
+// ------------------------------------------------------- per-depot event-scoped dose fraction
+
+/// Two parallel first-order depots; the split of every dose between them depends on how much of
+/// the earlier doses is still in depot 1 (`FR2` is `1 - FR1`, so it is event-scoped through the
+/// `individual` link).
+fn depot_fraction_document() -> Value {
+    let mut document: Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/mammillary_multi_depot_absorption.model.json"
+    ))
+    .unwrap();
+    let scientific = &mut document["scientific_model"];
+    scientific["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .push(param("D50", 30.0, "mg"));
+    for parameter in scientific["individual_parameters"].as_array_mut().unwrap() {
+        if parameter["id"] == "FR1_i" {
+            parameter["expression"] = divide(
+                constant(0.5),
+                add(vec![constant(1.0), divide(state("depot_1"), fixed("D50"))]),
+            );
+        }
+        if parameter["id"] == "FR2_i" {
+            parameter["expression"] = json!({"op": "subtract", "left": constant(1.0),
+                                             "right": individual("FR1_i")});
+        }
+    }
+    document
+}
+
+#[test]
+fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
+    let document = depot_fraction_document();
+    let plan = compile(&document).unwrap();
+    let (cl, v) = (
+        parameter_value(&document, "CL"),
+        parameter_value(&document, "V"),
+    );
+    let (ka1, ka2) = (
+        parameter_value(&document, "KA1"),
+        parameter_value(&document, "KA2"),
+    );
+    // x = [central, depot_1, depot_2]
+    let rhs = move |x: &[f64], _: &[f64]| {
+        vec![
+            -cl / v * x[0] + ka1 * x[1] + ka2 * x[2],
+            -ka1 * x[1],
+            -ka2 * x[2],
+        ]
+    };
+    let advance =
+        move |x: &mut [f64], rates: &[f64], from: f64, to: f64| rk4(x, rates, from, to, &rhs);
+    let schedule = [(0.0, 100.0), (2.0, 100.0), (5.0, 100.0)];
+    let observe_at = [1.0, 2.5, 5.5, 12.0];
+    let mut items: Vec<Item> = observe_at.iter().map(|t| Item::Observe(*t)).collect();
+    for (index, (time, _)) in schedule.iter().enumerate() {
+        items.push(Item::Nominal(*time, index));
+    }
+    let amounts: Vec<f64> = schedule.iter().map(|(_, a)| *a).collect();
+    let states = drive(3, &advance, items, move |index, t, x| {
+        let f1 = 0.5 / (1.0 + x[1] / 30.0);
+        let f2 = 1.0 - f1;
+        vec![
+            Applied {
+                time: t,
+                kind: Kind::Bolus {
+                    into: 1,
+                    amount: amounts[index] * f1,
+                },
+            },
+            Applied {
+                time: t,
+                kind: Kind::Bolus {
+                    into: 2,
+                    amount: amounts[index] * f2,
+                },
+            },
+        ]
+    });
+    let expected: Vec<f64> = states.iter().map(|x| x[0] / v).collect();
+    let mut records: Vec<EventRecord> = schedule
+        .iter()
+        .enumerate()
+        .map(|(row, (time, amount))| {
+            dose(row, *time, DoseAdministration::Extravascular, *amount, None)
+        })
+        .collect();
+    for (offset, time) in observe_at.iter().enumerate() {
+        records.push(observe(schedule.len() + offset, *time));
+    }
+    assert_close(&predictions(&plan, &records, &[0.0]), &expected, 1e-8);
+
+    // The split really is state-dependent: a static-fraction model gives a different answer.
+    let mut fixed_split = document.clone();
+    for parameter in fixed_split["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if parameter["id"] == "FR1_i" {
+            parameter["expression"] = constant(0.5);
+        }
+        if parameter["id"] == "FR2_i" {
+            parameter["expression"] = constant(0.5);
+        }
+    }
+    fixed_split["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|p| p["id"] != "D50");
+    let static_plan = compile(&fixed_split).unwrap();
+    let static_prediction = predictions(&static_plan, &records, &[0.0]);
+    assert!(
+        (static_prediction[3] - expected[3]).abs() > 1e-3,
+        "the state-dependent split must differ from a fixed 50/50 split"
+    );
+
+    // Sensitivities through the state-dependent split.
+    let eta = [0.2];
+    let sens = simulate_subject_with_sensitivities(
+        &plan,
+        &subject(&records),
+        &eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    let h = 1e-6;
+    let (up, down) = (
+        predictions(&plan, &records, &[eta[0] + h]),
+        predictions(&plan, &records, &[eta[0] - h]),
+    );
+    for (row, (u, d)) in sens.iter().zip(up.iter().zip(&down)) {
+        let fd = (u - d) / (2.0 * h);
+        assert!(
+            (row.eta_derivatives[0] - fd).abs() < 1e-6 * (1.0 + fd.abs()),
+            "depot fraction eta: got {}, finite difference {fd}",
+            row.eta_derivatives[0]
+        );
+    }
+    // Fixed-effect sensitivity to D50 (log coordinate) through the split.
+    let coordinate = plan
+        .fixed_parameter_ids
+        .iter()
+        .position(|id| id.0 == "D50")
+        .unwrap();
+    let with_d50 = |log_d50: f64| {
+        let mut moved = document.clone();
+        for parameter in moved["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap()
+        {
+            if parameter["id"] == "D50" {
+                parameter["value"] = json!(log_d50.exp());
+            }
+        }
+        predictions(&compile(&moved).unwrap(), &records, &[eta[0]])
+    };
+    let (up, down) = (with_d50(30.0_f64.ln() + h), with_d50(30.0_f64.ln() - h));
+    for (row, (u, d)) in sens.iter().zip(up.iter().zip(&down)) {
+        let fd = (u - d) / (2.0 * h);
+        assert!(
+            (row.fixed_log_derivatives[coordinate] - fd).abs() < 1e-6 * (1.0 + fd.abs()),
+            "log D50: got {}, finite difference {fd}",
+            row.fixed_log_derivatives[coordinate]
+        );
+    }
+}
+
+#[test]
+fn an_event_scoped_depot_fraction_is_still_rejected_where_it_is_read_continuously() {
+    let mut document = depot_fraction_document();
+    // A depot rate constant is read continuously, so it may not depend on the state.
+    for parameter in document["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if parameter["id"] == "KA1_i" {
+            parameter["expression"] = multiply(vec![fixed("KA1"), individual("FR1_i")]);
+        }
+    }
+    let error = compile(&document).unwrap_err();
+    assert!(
+        error.contains("event-scoped") && error.contains("depot"),
+        "{error}"
+    );
+}
+
+/// A zero-order depot whose dose fraction reads the amount still in depot 1: the fraction is fixed
+/// at the nominal dose time and must be the same at the infusion's start and stop, or the forcing
+/// rate would not return to zero.
+#[test]
+fn zero_order_depot_fraction_is_shared_by_infusion_start_and_stop() {
+    let mut document = depot_fraction_document();
+    let scientific = &mut document["scientific_model"];
+    scientific["components"][0]["dosing"] = json!({"mode": "depot", "depots": [
+        {"rate_constant": "KA1_i", "dosing": "bolus", "dose_fraction": "FR1_i"},
+        {"rate_constant": "KA2_i", "dosing": "zero_order", "dose_fraction": "FR2_i"}]});
+    for parameter in scientific["individual_parameters"].as_array_mut().unwrap() {
+        if parameter["id"] == "FR1_i" {
+            parameter["expression"] = constant(1.0);
+        }
+        if parameter["id"] == "FR2_i" {
+            parameter["expression"] = divide(
+                constant(1.0),
+                add(vec![constant(1.0), divide(state("depot_1"), fixed("D50"))]),
+            );
+        }
+    }
+    let plan = compile(&document).unwrap();
+    let (cl, v) = (
+        parameter_value(&document, "CL"),
+        parameter_value(&document, "V"),
+    );
+    let (ka1, ka2) = (
+        parameter_value(&document, "KA1"),
+        parameter_value(&document, "KA2"),
+    );
+    let rhs = move |x: &[f64], rates: &[f64]| {
+        vec![
+            -cl / v * x[0] + ka1 * x[1] + ka2 * x[2],
+            -ka1 * x[1],
+            -ka2 * x[2] + rates[2],
+        ]
+    };
+    let advance =
+        move |x: &mut [f64], rates: &[f64], from: f64, to: f64| rk4(x, rates, from, to, &rhs);
+    // (time, amount, duration): bolus doses have no duration, finite doses run through depot 2.
+    let schedule: [(f64, f64, Option<f64>); 4] = [
+        (0.0, 100.0, None),
+        (1.0, 60.0, Some(2.0)),
+        (4.0, 80.0, None),
+        (6.0, 60.0, Some(2.0)),
+    ];
+    let observe_at = [0.5, 2.0, 5.0, 7.0, 12.0, 24.0];
+    let mut items: Vec<Item> = observe_at.iter().map(|t| Item::Observe(*t)).collect();
+    for (index, (time, _, _)) in schedule.iter().enumerate() {
+        items.push(Item::Nominal(*time, index));
+    }
+    let doses = schedule;
+    let states = drive(3, &advance, items, move |index, t, x| {
+        let (_, amount, duration) = doses[index];
+        match duration {
+            None => vec![Applied {
+                time: t,
+                kind: Kind::Bolus { into: 1, amount },
+            }],
+            Some(duration) => {
+                let f2 = 1.0 / (1.0 + x[1] / 30.0);
+                let rate = amount / duration * f2;
+                vec![
+                    Applied {
+                        time: t,
+                        kind: Kind::RateChange {
+                            into: 2,
+                            delta: rate,
+                        },
+                    },
+                    Applied {
+                        time: t + duration,
+                        kind: Kind::RateChange {
+                            into: 2,
+                            delta: -rate,
+                        },
+                    },
+                ]
+            }
+        }
+    });
+    let expected: Vec<f64> = states.iter().map(|x| x[0] / v).collect();
+    let mut records: Vec<EventRecord> = schedule
+        .iter()
+        .enumerate()
+        .map(|(row, (time, amount, duration))| {
+            dose(
+                row,
+                *time,
+                DoseAdministration::Extravascular,
+                *amount,
+                *duration,
+            )
+        })
+        .collect();
+    for (offset, time) in observe_at.iter().enumerate() {
+        records.push(observe(schedule.len() + offset, *time));
+    }
+    assert_close(&predictions(&plan, &records, &[0.0]), &expected, 1e-8);
+}

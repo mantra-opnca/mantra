@@ -146,14 +146,19 @@ pub(crate) enum Action<T: DualNumber> {
     },
     Extravascular {
         amount: T,
+        /// Event-scoped values requested via [`EventScheduler::request_extras`], fixed at the
+        /// nominal dose time and shared by an infusion's start and stop.
+        extras: BTreeMap<SemanticId, T>,
     },
     InfusionStart {
         rate: T,
         administration: DoseAdministration,
+        extras: BTreeMap<SemanticId, T>,
     },
     InfusionStop {
         rate: T,
         administration: DoseAdministration,
+        extras: BTreeMap<SemanticId, T>,
     },
 }
 
@@ -236,11 +241,7 @@ impl<T: DualNumber> DoseContext<T> {
 
 /// Whether `model` needs execution-time dose resolution at all.
 pub(crate) fn resolves_doses_at_execution(model: &ExecutableModelPlan) -> bool {
-    model
-        .model
-        .dose_values
-        .as_ref()
-        .is_some_and(|values| !values.is_empty())
+    model.resolves_doses_at_execution()
 }
 
 /// The subject's execution stream: nominal records (doses kept whole) when the model resolves
@@ -309,6 +310,8 @@ pub(crate) struct EventScheduler<'a, T: DualNumber> {
     next_sequence: usize,
     /// Values of non-event-scoped individual sources, evaluated once per subject.
     static_values: BTreeMap<SemanticId, T>,
+    /// Event-scoped individual parameters to evaluate alongside each dose (depot dose fractions).
+    extra_ids: Vec<SemanticId>,
 }
 
 impl<'a, T: DualNumber> EventScheduler<'a, T> {
@@ -348,7 +351,14 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             heap,
             next_sequence: events.events.len(),
             static_values: BTreeMap::new(),
+            extra_ids: Vec::new(),
         })
+    }
+
+    /// Asks `resolve` to also evaluate these event-scoped parameters at each nominal dose time and
+    /// attach them to the dose's actions.
+    pub fn request_extras(&mut self, ids: impl IntoIterator<Item = SemanticId>) {
+        self.extra_ids = ids.into_iter().collect();
     }
 
     pub fn pop(&mut self) -> Option<Step<'a, T>> {
@@ -504,6 +514,12 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             *bioavailability,
         )?;
 
+        let mut extras = BTreeMap::new();
+        for id in &self.extra_ids {
+            let state = current_state.get_or_insert_with(&mut *state);
+            extras.insert(id.clone(), context.evaluate(self.model, id, state)?);
+        }
+
         let shift = match (&sources.lag, lag) {
             (Some(DoseValueSource::Individual { .. }), Some(lag)) => Shift::Dual(lag),
             (_, Some(lag)) => Shift::Fixed(lag.value()),
@@ -524,7 +540,10 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             let amount = scaled(amount);
             let action = match administration {
                 DoseAdministration::Iv => Action::Bolus { amount },
-                DoseAdministration::Extravascular => Action::Extravascular { amount },
+                DoseAdministration::Extravascular => Action::Extravascular {
+                    amount,
+                    extras: extras.clone(),
+                },
             };
             (action, None)
         } else {
@@ -555,12 +574,14 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                 Action::InfusionStart {
                     rate: rate.clone(),
                     administration: *administration,
+                    extras: extras.clone(),
                 },
                 Some((
                     stop_time,
                     Action::InfusionStop {
                         rate,
                         administration: *administration,
+                        extras,
                     },
                 )),
             )

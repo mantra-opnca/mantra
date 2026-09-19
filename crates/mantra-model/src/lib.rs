@@ -1649,6 +1649,10 @@ pub struct CompiledMammillaryLinear {
     pub central_clearance: SemanticId,
     pub central_volume: SemanticId,
     pub peripherals: Vec<CompiledPeripheralCompartment>,
+    /// Depot `dose_fraction` ids that are event-scoped (issue #99): read from the amounts still in
+    /// the compartments at each dose's nominal time, so they are not part of the up-front
+    /// individual-value list (`mammillary_component_ids`) and the engine resolves them per dose.
+    pub event_scoped_fractions: BTreeSet<SemanticId>,
 }
 
 /// The compiled component kernel: exactly one structural-component kind, resolved from the
@@ -2562,6 +2566,21 @@ impl ExecutableModelPlan {
             volume,
             absorption_rate,
         })
+    }
+
+    /// Whether execution must keep doses at their nominal time and resolve them against the
+    /// compartment amounts (issue #99): a declared `dose_values` block, or an event-scoped depot
+    /// `dose_fraction`. Every other model keeps the static lowering, bit for bit.
+    pub fn resolves_doses_at_execution(&self) -> bool {
+        self.model
+            .dose_values
+            .as_ref()
+            .is_some_and(|values| !values.is_empty())
+            || matches!(
+                &self.kernel,
+                CompiledComponent::MammillaryLinear(mammillary)
+                    if !mammillary.event_scoped_fractions.is_empty()
+            )
     }
 
     /// Evaluates one individual parameter with the current compartment amounts in scope
@@ -6187,7 +6206,10 @@ matrix_exponential_values family instead (see issue #37)"
                 for depot in depots {
                     ids.push(depot.rate_constant.clone());
                     if let Some(dose_fraction) = &depot.dose_fraction {
-                        ids.push(dose_fraction.clone());
+                        // An event-scoped fraction has no value up front (issue #99).
+                        if !kernel.event_scoped_fractions.contains(dose_fraction) {
+                            ids.push(dose_fraction.clone());
+                        }
                     }
                 }
             }
@@ -8996,6 +9018,11 @@ each needs an explicit dose_fraction to split the dose between them",
                             volume: p.volume.clone(),
                         })
                         .collect(),
+                    event_scoped_fractions: depots
+                        .iter()
+                        .filter_map(|depot| depot.dose_fraction.clone())
+                        .filter(|id| event_scoped_parameters.contains(id))
+                        .collect(),
                 })
             }
             StructuralComponent::OneCompartmentMichaelisMenten {
@@ -9503,17 +9530,24 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
             &individual_parameter_definitions,
             occasion.is_some() || !iov_lumped.is_empty(),
         )?;
-        if !event_scoped_parameters.is_empty()
-            && !self.dose_values.as_ref().is_some_and(|values| {
-                values.declared().iter().any(|(_, source)| {
-                    matches!(source, DoseValueSource::Individual { id }
-                        if event_scoped_parameters.contains(id))
-                })
+        let consumed_by_dose_values = self.dose_values.as_ref().is_some_and(|values| {
+            values.declared().iter().any(|(_, source)| {
+                matches!(source, DoseValueSource::Individual { id }
+                    if event_scoped_parameters.contains(id))
             })
+        });
+        let consumed_by_depot_fractions = matches!(
+            &kernel,
+            CompiledComponent::MammillaryLinear(mammillary)
+                if !mammillary.event_scoped_fractions.is_empty()
+        );
+        if !event_scoped_parameters.is_empty()
+            && !consumed_by_dose_values
+            && !consumed_by_depot_fractions
         {
             return Err(MantraError::Validation(format!(
                 "individual parameter(s) {} read compartment state (event-scoped, issue #99) but \
-no dose_values source consumes them",
+no dose_values source or depot dose_fraction consumes them",
                 event_scoped_parameters
                     .iter()
                     .map(|id| id.0.as_str())
@@ -10339,9 +10373,8 @@ impl StructuralComponent {
                     MammillaryDosing::Depot { depots } => {
                         for depot in depots {
                             push("a depot compartment", &depot.rate_constant);
-                            if let Some(id) = &depot.dose_fraction {
-                                push("a depot dose fraction", id);
-                            }
+                            // `dose_fraction` may be event-scoped (issue #99): it is read once
+                            // per dose, at the nominal dose time, not continuously.
                         }
                     }
                     MammillaryDosing::Absorption { model } => {

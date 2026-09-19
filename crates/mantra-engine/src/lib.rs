@@ -2125,7 +2125,7 @@ fn simulate_subject_forward<T: DualNumber>(
                         }
                         state.central = state.central.add(&amount);
                     }
-                    dose_events::Action::Extravascular { amount } => {
+                    dose_events::Action::Extravascular { amount, .. } => {
                         if administration != AdministrationRoute::ExtravascularFirstOrder {
                             return Err(MantraError::Validation(
                                 "extravascular event used with non-extravascular model".into(),
@@ -2136,6 +2136,7 @@ fn simulate_subject_forward<T: DualNumber>(
                     dose_events::Action::InfusionStart {
                         rate,
                         administration: event_administration,
+                        ..
                     } => {
                         match event_administration {
                             DoseAdministration::Iv => {

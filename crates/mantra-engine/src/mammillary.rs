@@ -773,6 +773,9 @@ pub(crate) struct DepotSpec<T: DualNumber> {
     rate_constant: T,
     dosing: DepotDosing,
     dose_fraction: Option<T>,
+    /// The event-scoped individual parameter that supplies this depot's dose fraction at each
+    /// dose's nominal time (issue #99); `dose_fraction` is `None` then.
+    event_scoped_fraction: Option<mantra_model::SemanticId>,
 }
 
 struct MammillaryState<T: DualNumber> {
@@ -1019,6 +1022,22 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     };
     let mut dose_histories = Vec::new();
     let mut scheduler = crate::dose_events::EventScheduler::new(model, &lowered, dose_context)?;
+    if let CompiledComponent::MammillaryLinear(kernel) = &model.kernel {
+        scheduler.request_extras(kernel.event_scoped_fractions.iter().cloned());
+    }
+    // The fraction of a dose a depot receives: the event-scoped value fixed at the dose's nominal
+    // time when the depot declares one, the seeded individual value otherwise (issue #99).
+    let depot_fraction = |depot: usize,
+                          seeded: &T,
+                          extras: &std::collections::BTreeMap<mantra_model::SemanticId, T>|
+     -> Result<T> {
+        match &depots[depot].event_scoped_fraction {
+            Some(id) => extras.get(id).cloned().ok_or_else(|| {
+                MantraError::Validation(format!("unresolved event-scoped dose fraction {}", id.0))
+            }),
+            None => Ok(seeded.clone()),
+        }
+    };
     while let Some(step) = scheduler.pop() {
         propagate_to(
             &mut state,
@@ -1059,7 +1078,7 @@ use extravascular_dose instead"
                         }
                         state.compartments[0] = state.compartments[0].add(&amount);
                     }
-                    crate::dose_events::Action::Extravascular { amount } => {
+                    crate::dose_events::Action::Extravascular { amount, extras } => {
                         if bolus_depot_targets.is_empty() {
                             return Err(MantraError::Validation(
                                 "extravascular event used with a model that has no bolus-dosed \
@@ -1068,13 +1087,15 @@ depot"
                             ));
                         }
                         for (index, fraction) in &bolus_depot_targets {
+                            let fraction = depot_fraction(*index, fraction, &extras)?;
                             state.depot_amounts[*index] =
-                                state.depot_amounts[*index].add(&amount.multiply(fraction));
+                                state.depot_amounts[*index].add(&amount.multiply(&fraction));
                         }
                     }
                     crate::dose_events::Action::InfusionStart {
                         rate,
                         administration: event_administration,
+                        extras,
                     } => match event_administration {
                         DoseAdministration::Iv => {
                             if !central_is_zero_order_target {
@@ -1095,14 +1116,16 @@ zero-order-dosed depot"
                                 ));
                             }
                             for (index, fraction) in &zero_order_depot_targets {
+                                let fraction = depot_fraction(*index, fraction, &extras)?;
                                 state.depot_forcing_rate[*index] =
-                                    state.depot_forcing_rate[*index].add(&rate.multiply(fraction));
+                                    state.depot_forcing_rate[*index].add(&rate.multiply(&fraction));
                             }
                         }
                     },
                     crate::dose_events::Action::InfusionStop {
                         rate,
                         administration: event_administration,
+                        extras,
                     } => match event_administration {
                         DoseAdministration::Iv => {
                             if state.infusion_rate.value() + 1e-12 < rate.value() {
@@ -1114,7 +1137,8 @@ zero-order-dosed depot"
                         }
                         DoseAdministration::Extravascular => {
                             for (index, fraction) in &zero_order_depot_targets {
-                                let stop_rate = rate.multiply(fraction);
+                                let fraction = depot_fraction(*index, fraction, &extras)?;
+                                let stop_rate = rate.multiply(&fraction);
                                 if state.depot_forcing_rate[*index].value() + 1e-12
                                     < stop_rate.value()
                                 {
@@ -1380,18 +1404,30 @@ pub(crate) fn unpack<T: DualNumber>(
         MammillaryDosing::Direct { .. } | MammillaryDosing::Absorption { .. } => &[],
     };
     let base_count = 2 + 2 * kernel.peripherals.len();
+    let is_event_scoped = |depot: &DepotCompartment| {
+        depot
+            .dose_fraction
+            .as_ref()
+            .is_some_and(|id| kernel.event_scoped_fractions.contains(id))
+    };
     let depot_count: usize = kernel_depots
         .iter()
-        .map(|depot| 1 + usize::from(depot.dose_fraction.is_some()))
+        .map(|depot| 1 + usize::from(depot.dose_fraction.is_some() && !is_event_scoped(depot)))
         .sum();
     let absorption_values = values.split_off(base_count + depot_count);
     let mut depots = Vec::with_capacity(kernel_depots.len());
     for depot_kernel in kernel_depots.iter().rev() {
-        let dose_fraction = if depot_kernel.dose_fraction.is_some() {
-            values.pop()
+        let event_scoped_fraction = if is_event_scoped(depot_kernel) {
+            depot_kernel.dose_fraction.clone()
         } else {
             None
         };
+        let dose_fraction =
+            if depot_kernel.dose_fraction.is_some() && event_scoped_fraction.is_none() {
+                values.pop()
+            } else {
+                None
+            };
         let rate_constant = values
             .pop()
             .expect("mammillary_component_ids/unpack order mismatch");
@@ -1399,6 +1435,7 @@ pub(crate) fn unpack<T: DualNumber>(
             rate_constant,
             dosing: depot_kernel.dosing,
             dose_fraction,
+            event_scoped_fraction,
         });
     }
     depots.reverse();
@@ -1910,6 +1947,7 @@ mod tests {
         let central_volume = value(10.0);
         let peripherals = vec![(value(2.0), value(5.0))];
         let depots = vec![DepotSpec {
+            event_scoped_fraction: None,
             rate_constant: value(0.8),
             dosing: DepotDosing::Bolus,
             dose_fraction: None,
@@ -1948,6 +1986,7 @@ mod tests {
         let central_clearance = value(1.0);
         let central_volume = value(1.0);
         let depots = vec![DepotSpec {
+            event_scoped_fraction: None,
             rate_constant: value(0.8),
             dosing: DepotDosing::ZeroOrder,
             dose_fraction: None,
