@@ -64,139 +64,137 @@
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "natural-gradient",
-      "parallel_efficiency_pct": 68.51346092158855,
-      "parallel_objective": 1167.394554506295,
-      "parallel_speedup": 9.591884529022396,
+      "parallel_efficiency_pct": 66.01841356958748,
+      "parallel_objective": 1161.0419343105043,
+      "parallel_speedup": 9.242577899742246,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 5.747633542,
-      "single_core_objective": 1167.394554506295,
-      "single_core_wall_clock_s": 55.13063725
+      "parallel_wall_clock_s": 1.81346075,
+      "single_core_objective": 1161.0419343105043,
+      "single_core_wall_clock_s": 16.76105225
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "fisher",
-      "parallel_efficiency_pct": 65.87104231586201,
-      "parallel_objective": 1168.8101239241214,
-      "parallel_speedup": 9.221945924220682,
+      "parallel_efficiency_pct": 65.188529757547,
+      "parallel_objective": 1159.1266723722224,
+      "parallel_speedup": 9.12639416605658,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 8.657873375,
-      "single_core_objective": 1168.8101239241214,
-      "single_core_wall_clock_s": 79.842440083
+      "parallel_wall_clock_s": 1.983324,
+      "single_core_objective": 1159.1266723722224,
+      "single_core_wall_clock_s": 18.100596583
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "bfgs",
-      "parallel_efficiency_pct": 67.68350364860488,
-      "parallel_objective": 1166.9097501777785,
-      "parallel_speedup": 9.475690510804684,
+      "parallel_efficiency_pct": 67.7615689664166,
+      "parallel_objective": 1147.6510294466852,
+      "parallel_speedup": 9.486619655298325,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 16.71193075,
-      "single_core_objective": 1166.9097501777785,
-      "single_core_wall_clock_s": 158.357083625
+      "parallel_wall_clock_s": 4.074762625,
+      "single_core_objective": 1147.6510294466852,
+      "single_core_wall_clock_s": 38.655723209
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "lbfgs",
-      "parallel_efficiency_pct": 68.2880644096743,
-      "parallel_objective": 1166.9097501777785,
-      "parallel_speedup": 9.560329017354404,
+      "parallel_efficiency_pct": 65.57394119834511,
+      "parallel_objective": 1147.6510294466852,
+      "parallel_speedup": 9.180351767768315,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 16.558827208,
-      "single_core_objective": 1166.9097501777785,
-      "single_core_wall_clock_s": 158.30783625
+      "parallel_wall_clock_s": 4.216301417,
+      "single_core_objective": 1147.6510294466852,
+      "single_core_wall_clock_s": 38.707130167
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rbfgs",
-      "parallel_efficiency_pct": 67.76935994983087,
-      "parallel_objective": 1168.8101239241214,
-      "parallel_speedup": 9.487710392976322,
+      "parallel_efficiency_pct": 65.17907750976802,
+      "parallel_objective": 1159.1266723722224,
+      "parallel_speedup": 9.125070851367523,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 10.078298416,
-      "single_core_objective": 1168.8101239241214,
-      "single_core_wall_clock_s": 95.619976625
+      "parallel_wall_clock_s": 3.533702083,
+      "single_core_objective": 1159.1266723722224,
+      "single_core_wall_clock_s": 32.245281875
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr",
-      "parallel_efficiency_pct": 68.09772387028168,
-      "parallel_objective": 1209.4144257528337,
-      "parallel_speedup": 9.533681341839436,
+      "parallel_efficiency_pct": 67.50568773808475,
+      "parallel_objective": 1208.425231761192,
+      "parallel_speedup": 9.450796283331865,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 9.836877375,
-      "single_core_objective": 1209.4144257528337,
-      "single_core_wall_clock_s": 93.781654292
+      "parallel_wall_clock_s": 3.420370917,
+      "single_core_objective": 1208.425231761192,
+      "single_core_wall_clock_s": 32.32522875
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr-matrix-free",
-      "parallel_efficiency_pct": 68.65670514184895,
-      "parallel_objective": 1209.414425752834,
-      "parallel_speedup": 9.611938719858852,
+      "parallel_efficiency_pct": 68.97290731713038,
+      "parallel_objective": 1208.425231761192,
+      "parallel_speedup": 9.656207024398253,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 13.399151709,
-      "single_core_objective": 1209.414425752834,
-      "single_core_wall_clock_s": 128.791825125
+      "parallel_wall_clock_s": 5.61030975,
+      "single_core_objective": 1208.425231761192,
+      "single_core_wall_clock_s": 54.174312417
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "rtr-conditional-gauss-newton",
-      "parallel_efficiency_pct": 68.74330529787474,
-      "parallel_objective": 1209.3449055143594,
-      "parallel_speedup": 9.624062741702463,
+      "parallel_efficiency_pct": 67.74071099333837,
+      "parallel_objective": 1208.36404794515,
+      "parallel_speedup": 9.483699539067372,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 9.732716583,
-      "single_core_objective": 1209.3449055143594,
-      "single_core_wall_clock_s": 93.668275042
+      "parallel_wall_clock_s": 3.403066958,
+      "single_core_objective": 1208.36404794515,
+      "single_core_wall_clock_s": 32.273664541
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "euclidean",
-      "parallel_efficiency_pct": 67.90680577754912,
-      "parallel_objective": 1175.9524209866643,
-      "parallel_speedup": 9.506952808856877,
+      "parallel_efficiency_pct": 64.98590687644968,
+      "parallel_objective": 1179.0217916180086,
+      "parallel_speedup": 9.098026962702955,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 5.59721025,
-      "single_core_objective": 1175.9524209866643,
-      "single_core_wall_clock_s": 53.212413708
+      "parallel_wall_clock_s": 1.8779132079999998,
+      "single_core_objective": 1179.0217916180086,
+      "single_core_wall_clock_s": 17.085305
     },
     {
       "bitwise_agreement": true,
       "objective_absolute_diff": 0.0,
       "optimizer": "joint-simultaneous",
-      "parallel_efficiency_pct": 65.46977661653001,
-      "parallel_objective": 1225.3757793462544,
-      "parallel_speedup": 9.165768726314202,
+      "parallel_efficiency_pct": 51.370832457070414,
+      "parallel_objective": 1207.9423375564215,
+      "parallel_speedup": 7.191916543989858,
       "parallel_threads": 14,
-      "parallel_wall_clock_s": 3.13815425,
-      "single_core_objective": 1225.3757793462544,
-      "single_core_wall_clock_s": 28.763596083
+      "parallel_wall_clock_s": 0.678155209,
+      "single_core_objective": 1207.9423375564215,
+      "single_core_wall_clock_s": 4.877235667
     }
   ],
   "robustness_regimes": [
     {
-      "boundary_diagnostics": [
-        "173 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (SUBJ-001, SUBJ-002, SUBJ-010, SUBJ-011, SUBJ-012, SUBJ-014, SUBJ-018, SUBJ-019, SUBJ-021, SUBJ-022, SUBJ-024, SUBJ-029, SUBJ-030, SUBJ-031, SUBJ-032, SUBJ-036, SUBJ-037, SUBJ-038, SUBJ-039, SUBJ-040, SUBJ-042, SUBJ-046, SUBJ-047, SUBJ-048, SUBJ-049, SUBJ-050, SUBJ-051, SUBJ-053, SUBJ-054, SUBJ-055, SUBJ-056, SUBJ-057, SUBJ-059, SUBJ-060, SUBJ-061, SUBJ-062, SUBJ-063, SUBJ-064, SUBJ-065, SUBJ-066, SUBJ-067, SUBJ-068, SUBJ-069, SUBJ-070, SUBJ-071, SUBJ-072, SUBJ-075, SUBJ-076, SUBJ-078, SUBJ-079, SUBJ-080, SUBJ-081, SUBJ-082, SUBJ-083, SUBJ-084, SUBJ-087, SUBJ-088, SUBJ-089, SUBJ-090, SUBJ-091, SUBJ-093, SUBJ-095, SUBJ-096, SUBJ-098, SUBJ-099, SUBJ-100, SUBJ-101, SUBJ-102, SUBJ-103, SUBJ-104, SUBJ-105, SUBJ-107, SUBJ-108, SUBJ-109, SUBJ-110, SUBJ-112, SUBJ-113, SUBJ-114, SUBJ-115, SUBJ-116, SUBJ-117, SUBJ-119, SUBJ-121, SUBJ-123, SUBJ-124, SUBJ-125, SUBJ-126, SUBJ-127, SUBJ-128, SUBJ-129, SUBJ-130, SUBJ-131, SUBJ-133, SUBJ-134, SUBJ-135, SUBJ-136, SUBJ-137, SUBJ-138, SUBJ-139, SUBJ-141, SUBJ-142, SUBJ-143, SUBJ-144, SUBJ-145, SUBJ-146, SUBJ-147, SUBJ-148, SUBJ-149, SUBJ-150, SUBJ-154, SUBJ-156, SUBJ-158, SUBJ-162, SUBJ-163, SUBJ-168, SUBJ-170, SUBJ-171, SUBJ-174, SUBJ-178, SUBJ-181, SUBJ-182, SUBJ-183, SUBJ-184, SUBJ-187, SUBJ-189, SUBJ-190, SUBJ-192, SUBJ-193, SUBJ-194, SUBJ-196, SUBJ-200, SUBJ-202, SUBJ-205, SUBJ-208, SUBJ-209, SUBJ-210, SUBJ-211, SUBJ-212, SUBJ-215, SUBJ-216, SUBJ-219, SUBJ-221, SUBJ-223, SUBJ-230, SUBJ-233, SUBJ-234, SUBJ-236, SUBJ-238, SUBJ-240, SUBJ-242, SUBJ-247, SUBJ-253, SUBJ-256, SUBJ-257, SUBJ-258, SUBJ-259, SUBJ-265, SUBJ-268, SUBJ-273, SUBJ-274, SUBJ-276, SUBJ-280, SUBJ-281, SUBJ-282, SUBJ-284, SUBJ-286, SUBJ-288, SUBJ-289, SUBJ-290, SUBJ-292, SUBJ-293, SUBJ-295, SUBJ-297); step directions computed from those evaluations may be inexact even where the final point above converged"
-      ],
+      "boundary_diagnostics": [],
       "converged": false,
       "description": "Standard initial values near truth (within 20%)",
-      "final_objective": 1156.6817387320407,
+      "final_objective": 1156.0354375804354,
       "final_parameters": {
-        "CL": 1.2053109828282185,
-        "Ka": 0.7346392003349818,
-        "SIGMA_ADD": 0.025088462013467067,
-        "SIGMA_PROP": 0.10089976066218317,
-        "V": 9.142681754226706
+        "CL": 1.2090671639632027,
+        "Ka": 0.7315035836137095,
+        "SIGMA_ADD": 0.026219132234606698,
+        "SIGMA_PROP": 0.10101857464757556,
+        "V": 9.181885298208094
       },
-      "initial_objective": 1234.1236670484025,
+      "initial_objective": 1218.381268362564,
       "initial_parameters": {
         "CL": 1.2,
         "Ka": 0.7,
@@ -206,38 +204,36 @@
       },
       "iterations": [
         {
-          "gradient_norm": 987.9234106760218,
+          "gradient_norm": 915.1595293997201,
           "iteration": 0,
-          "objective": 1234.1236670484025,
+          "objective": 1218.381268362564,
           "step": 1.0
         },
         {
-          "gradient_norm": 579.301966478334,
+          "gradient_norm": 684.7516888233326,
           "iteration": 1,
-          "objective": 1189.529281936841,
+          "objective": 1161.0419343105043,
           "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 77.44192831636178,
+      "objective_reduction": 62.34583078212859,
       "regime": "near_truth",
-      "wall_clock_s": 8.863536333
+      "wall_clock_s": 3.2596220000000002
     },
     {
-      "boundary_diagnostics": [
-        "114 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (SUBJ-038, SUBJ-048, SUBJ-049, SUBJ-051, SUBJ-055, SUBJ-057, SUBJ-059, SUBJ-060, SUBJ-061, SUBJ-062, SUBJ-063, SUBJ-064, SUBJ-065, SUBJ-066, SUBJ-067, SUBJ-068, SUBJ-069, SUBJ-070, SUBJ-071, SUBJ-072, SUBJ-075, SUBJ-076, SUBJ-078, SUBJ-080, SUBJ-081, SUBJ-082, SUBJ-083, SUBJ-084, SUBJ-087, SUBJ-088, SUBJ-089, SUBJ-090, SUBJ-091, SUBJ-093, SUBJ-094, SUBJ-095, SUBJ-096, SUBJ-098, SUBJ-099, SUBJ-100, SUBJ-101, SUBJ-102, SUBJ-103, SUBJ-104, SUBJ-105, SUBJ-106, SUBJ-107, SUBJ-108, SUBJ-110, SUBJ-112, SUBJ-113, SUBJ-114, SUBJ-116, SUBJ-117, SUBJ-119, SUBJ-121, SUBJ-124, SUBJ-125, SUBJ-126, SUBJ-127, SUBJ-128, SUBJ-129, SUBJ-130, SUBJ-131, SUBJ-133, SUBJ-134, SUBJ-135, SUBJ-136, SUBJ-137, SUBJ-138, SUBJ-139, SUBJ-141, SUBJ-142, SUBJ-143, SUBJ-144, SUBJ-145, SUBJ-146, SUBJ-147, SUBJ-148, SUBJ-149, SUBJ-150, SUBJ-155, SUBJ-156, SUBJ-158, SUBJ-163, SUBJ-169, SUBJ-170, SUBJ-177, SUBJ-181, SUBJ-183, SUBJ-184, SUBJ-185, SUBJ-189, SUBJ-194, SUBJ-198, SUBJ-200, SUBJ-209, SUBJ-211, SUBJ-212, SUBJ-221, SUBJ-223, SUBJ-225, SUBJ-238, SUBJ-240, SUBJ-242, SUBJ-247, SUBJ-261, SUBJ-273, SUBJ-276, SUBJ-281, SUBJ-288, SUBJ-289, SUBJ-292, SUBJ-295); step directions computed from those evaluations may be inexact even where the final point above converged"
-      ],
+      "boundary_diagnostics": [],
       "converged": false,
       "description": "Fixed effects 10x higher than truth; high residual variance",
-      "final_objective": 5492.279705504597,
+      "final_objective": 5520.518964307067,
       "final_parameters": {
-        "CL": 8.677585427710643,
-        "Ka": 0.2158030865333012,
-        "SIGMA_ADD": 0.15707379056317833,
-        "SIGMA_PROP": 0.8318048078096419,
-        "V": 170.1454913419964
+        "CL": 8.699988961691412,
+        "Ka": 0.17400597157367348,
+        "SIGMA_ADD": 0.1569607810416905,
+        "SIGMA_PROP": 1.0733731740470698,
+        "V": 140.19611164280187
       },
-      "initial_objective": 5649.6352980565425,
+      "initial_objective": 5636.393207005752,
       "initial_parameters": {
         "CL": 10.0,
         "Ka": 8.0,
@@ -247,40 +243,38 @@
       },
       "iterations": [
         {
-          "gradient_norm": 4453.60714860005,
+          "gradient_norm": 4544.585197634154,
           "iteration": 0,
-          "objective": 5649.6352980565425,
+          "objective": 5636.393207005752,
           "step": 0.25
         },
         {
-          "gradient_norm": 3234.2696903465644,
+          "gradient_norm": 2852.2187691640065,
           "iteration": 1,
-          "objective": 5500.698516530591,
-          "step": 0.001953125
+          "objective": 5548.369844464696,
+          "step": 0.00390625
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 157.35559255194585,
+      "objective_reduction": 115.87424269868461,
       "regime": "overestimated_10x",
-      "wall_clock_s": 13.435820416
+      "wall_clock_s": 5.474389875
     },
     {
       "boundary_diagnostics": [
-        "61 of 300 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
-        "231 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (SUBJ-001, SUBJ-003, SUBJ-004, SUBJ-005, SUBJ-006, SUBJ-008, SUBJ-009, SUBJ-010, SUBJ-011, SUBJ-012, SUBJ-013, SUBJ-015, SUBJ-016, SUBJ-017, SUBJ-018, SUBJ-019, SUBJ-020, SUBJ-023, SUBJ-024, SUBJ-025, SUBJ-026, SUBJ-027, SUBJ-028, SUBJ-031, SUBJ-032, SUBJ-033, SUBJ-034, SUBJ-036, SUBJ-037, SUBJ-038, SUBJ-039, SUBJ-040, SUBJ-041, SUBJ-042, SUBJ-043, SUBJ-044, SUBJ-045, SUBJ-046, SUBJ-047, SUBJ-048, SUBJ-049, SUBJ-050, SUBJ-051, SUBJ-052, SUBJ-053, SUBJ-054, SUBJ-055, SUBJ-056, SUBJ-057, SUBJ-058, SUBJ-059, SUBJ-060, SUBJ-061, SUBJ-062, SUBJ-063, SUBJ-064, SUBJ-065, SUBJ-066, SUBJ-067, SUBJ-068, SUBJ-069, SUBJ-070, SUBJ-071, SUBJ-072, SUBJ-073, SUBJ-074, SUBJ-075, SUBJ-076, SUBJ-077, SUBJ-078, SUBJ-079, SUBJ-080, SUBJ-081, SUBJ-082, SUBJ-083, SUBJ-084, SUBJ-085, SUBJ-086, SUBJ-087, SUBJ-088, SUBJ-089, SUBJ-090, SUBJ-091, SUBJ-092, SUBJ-093, SUBJ-094, SUBJ-095, SUBJ-096, SUBJ-097, SUBJ-098, SUBJ-099, SUBJ-100, SUBJ-101, SUBJ-102, SUBJ-103, SUBJ-104, SUBJ-105, SUBJ-106, SUBJ-107, SUBJ-108, SUBJ-109, SUBJ-110, SUBJ-111, SUBJ-112, SUBJ-113, SUBJ-114, SUBJ-115, SUBJ-116, SUBJ-117, SUBJ-118, SUBJ-119, SUBJ-120, SUBJ-121, SUBJ-122, SUBJ-123, SUBJ-124, SUBJ-125, SUBJ-126, SUBJ-127, SUBJ-128, SUBJ-129, SUBJ-130, SUBJ-131, SUBJ-132, SUBJ-133, SUBJ-134, SUBJ-135, SUBJ-136, SUBJ-137, SUBJ-138, SUBJ-139, SUBJ-140, SUBJ-141, SUBJ-142, SUBJ-143, SUBJ-144, SUBJ-145, SUBJ-146, SUBJ-147, SUBJ-148, SUBJ-149, SUBJ-150, SUBJ-154, SUBJ-155, SUBJ-156, SUBJ-159, SUBJ-162, SUBJ-163, SUBJ-164, SUBJ-165, SUBJ-166, SUBJ-167, SUBJ-168, SUBJ-169, SUBJ-170, SUBJ-171, SUBJ-172, SUBJ-174, SUBJ-178, SUBJ-180, SUBJ-181, SUBJ-183, SUBJ-188, SUBJ-189, SUBJ-190, SUBJ-191, SUBJ-192, SUBJ-194, SUBJ-195, SUBJ-197, SUBJ-198, SUBJ-200, SUBJ-202, SUBJ-203, SUBJ-204, SUBJ-205, SUBJ-206, SUBJ-208, SUBJ-209, SUBJ-211, SUBJ-212, SUBJ-213, SUBJ-214, SUBJ-215, SUBJ-216, SUBJ-217, SUBJ-220, SUBJ-221, SUBJ-224, SUBJ-226, SUBJ-227, SUBJ-229, SUBJ-232, SUBJ-236, SUBJ-237, SUBJ-238, SUBJ-240, SUBJ-244, SUBJ-248, SUBJ-249, SUBJ-250, SUBJ-251, SUBJ-252, SUBJ-253, SUBJ-254, SUBJ-255, SUBJ-256, SUBJ-257, SUBJ-260, SUBJ-263, SUBJ-264, SUBJ-266, SUBJ-267, SUBJ-268, SUBJ-271, SUBJ-278, SUBJ-280, SUBJ-281, SUBJ-284, SUBJ-285, SUBJ-286, SUBJ-288, SUBJ-289, SUBJ-290, SUBJ-291, SUBJ-292, SUBJ-293, SUBJ-294, SUBJ-296, SUBJ-298, SUBJ-299); step directions computed from those evaluations may be inexact even where the final point above converged",
-        "1 subject(s) failed evaluation entirely (not merely non-convergence) during an intermediate gradient/Hessian evaluation while fitting (SUBJ-082); that subject's contribution was dropped from that step's gradient/Hessian, though the final reported point above is checked independently"
+        "3 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (SUBJ-058, SUBJ-103, SUBJ-127); step directions computed from those evaluations may be inexact even where the final point above converged"
       ],
       "converged": false,
       "description": "Fixed effects 0.1x lower than truth; low residual variance",
-      "final_objective": 32187.077097092624,
+      "final_objective": 3361.474462618276,
       "final_parameters": {
-        "CL": 0.10000308219889037,
-        "Ka": 0.09886321493879781,
-        "SIGMA_ADD": 0.0054008666576392615,
-        "SIGMA_PROP": 0.020759185416307793,
-        "V": 1.2410286017224883
+        "CL": 0.10034530330640766,
+        "Ka": 0.4660151845839255,
+        "SIGMA_ADD": 0.08435346035231239,
+        "SIGMA_PROP": 0.061029840853389486,
+        "V": 6.137487287141947
       },
-      "initial_objective": 35978.59277983425,
+      "initial_objective": 35545.25009775462,
       "initial_parameters": {
         "CL": 0.1,
         "Ka": 0.08,
@@ -290,39 +284,36 @@
       },
       "iterations": [
         {
-          "gradient_norm": 79217.61110539088,
+          "gradient_norm": 75512.26137984426,
           "iteration": 0,
-          "objective": 35978.59277983425,
-          "step": 0.0625
+          "objective": 35545.25009775462,
+          "step": 1.0
         },
         {
-          "gradient_norm": 58573.250602363056,
+          "gradient_norm": 14452.609127012149,
           "iteration": 1,
-          "objective": 32826.35106227744,
-          "step": 0.001953125
+          "objective": 9899.288843874498,
+          "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 3791.5156827416286,
+      "objective_reduction": 32183.775635136346,
       "regime": "underestimated_0_1x",
-      "wall_clock_s": 30.857941959
+      "wall_clock_s": 4.550988709
     },
     {
-      "boundary_diagnostics": [
-        "183 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (SUBJ-024, SUBJ-030, SUBJ-031, SUBJ-032, SUBJ-037, SUBJ-038, SUBJ-039, SUBJ-042, SUBJ-046, SUBJ-047, SUBJ-048, SUBJ-050, SUBJ-051, SUBJ-052, SUBJ-053, SUBJ-054, SUBJ-055, SUBJ-056, SUBJ-057, SUBJ-059, SUBJ-060, SUBJ-061, SUBJ-062, SUBJ-063, SUBJ-064, SUBJ-065, SUBJ-066, SUBJ-067, SUBJ-068, SUBJ-069, SUBJ-070, SUBJ-071, SUBJ-072, SUBJ-073, SUBJ-074, SUBJ-075, SUBJ-076, SUBJ-078, SUBJ-079, SUBJ-080, SUBJ-081, SUBJ-082, SUBJ-083, SUBJ-084, SUBJ-085, SUBJ-086, SUBJ-087, SUBJ-088, SUBJ-089, SUBJ-090, SUBJ-091, SUBJ-092, SUBJ-093, SUBJ-094, SUBJ-095, SUBJ-096, SUBJ-097, SUBJ-098, SUBJ-099, SUBJ-100, SUBJ-101, SUBJ-102, SUBJ-103, SUBJ-104, SUBJ-105, SUBJ-106, SUBJ-107, SUBJ-108, SUBJ-110, SUBJ-111, SUBJ-112, SUBJ-113, SUBJ-114, SUBJ-115, SUBJ-116, SUBJ-117, SUBJ-118, SUBJ-119, SUBJ-120, SUBJ-121, SUBJ-122, SUBJ-123, SUBJ-124, SUBJ-125, SUBJ-126, SUBJ-127, SUBJ-128, SUBJ-129, SUBJ-130, SUBJ-131, SUBJ-132, SUBJ-133, SUBJ-134, SUBJ-135, SUBJ-136, SUBJ-137, SUBJ-138, SUBJ-139, SUBJ-140, SUBJ-141, SUBJ-142, SUBJ-143, SUBJ-144, SUBJ-145, SUBJ-146, SUBJ-147, SUBJ-148, SUBJ-149, SUBJ-150, SUBJ-151, SUBJ-154, SUBJ-155, SUBJ-156, SUBJ-157, SUBJ-158, SUBJ-159, SUBJ-163, SUBJ-168, SUBJ-170, SUBJ-173, SUBJ-174, SUBJ-178, SUBJ-180, SUBJ-182, SUBJ-183, SUBJ-184, SUBJ-187, SUBJ-189, SUBJ-190, SUBJ-192, SUBJ-194, SUBJ-196, SUBJ-201, SUBJ-205, SUBJ-207, SUBJ-208, SUBJ-209, SUBJ-210, SUBJ-211, SUBJ-212, SUBJ-213, SUBJ-215, SUBJ-218, SUBJ-219, SUBJ-221, SUBJ-223, SUBJ-226, SUBJ-230, SUBJ-233, SUBJ-234, SUBJ-235, SUBJ-236, SUBJ-238, SUBJ-239, SUBJ-240, SUBJ-241, SUBJ-242, SUBJ-247, SUBJ-250, SUBJ-256, SUBJ-257, SUBJ-258, SUBJ-259, SUBJ-264, SUBJ-267, SUBJ-269, SUBJ-271, SUBJ-273, SUBJ-274, SUBJ-279, SUBJ-280, SUBJ-281, SUBJ-283, SUBJ-284, SUBJ-287, SUBJ-288, SUBJ-289, SUBJ-290, SUBJ-291, SUBJ-295, SUBJ-297, SUBJ-298, SUBJ-300); step directions computed from those evaluations may be inexact even where the final point above converged",
-        "1 subject(s) failed evaluation entirely (not merely non-convergence) during an intermediate gradient/Hessian evaluation while fitting (SUBJ-049); that subject's contribution was dropped from that step's gradient/Hessian, though the final reported point above is checked independently"
-      ],
+      "boundary_diagnostics": [],
       "converged": false,
       "description": "Anisotropic error: CL 5x high, V 5x low, absorption inverted (ka=0.15 1/h)",
-      "final_objective": 3622.173052795621,
+      "final_objective": 2324.032983012654,
       "final_parameters": {
-        "CL": 4.977341610585787,
-        "Ka": 0.15016222384989214,
-        "SIGMA_ADD": 0.04900308267763426,
-        "SIGMA_PROP": 0.0823283675940332,
-        "V": 2.0151170250018873
+        "CL": 4.8835423108951055,
+        "Ka": 0.14846902745219517,
+        "SIGMA_ADD": 0.13637387472773735,
+        "SIGMA_PROP": 0.09124290067483239,
+        "V": 1.9628927581557776
       },
-      "initial_objective": 4352.903392140762,
+      "initial_objective": 4342.789526603791,
       "initial_parameters": {
         "CL": 5.0,
         "Ka": 0.15,
@@ -332,38 +323,36 @@
       },
       "iterations": [
         {
-          "gradient_norm": 47259.68574398033,
+          "gradient_norm": 6764.965010952119,
           "iteration": 0,
-          "objective": 4352.903392140762,
-          "step": 0.000244140625
+          "objective": 4342.789526603791,
+          "step": 0.03125
         },
         {
-          "gradient_norm": 6691.0983429605585,
+          "gradient_norm": 6364.060118214138,
           "iteration": 1,
-          "objective": 4351.476544465376,
-          "step": 0.03125
+          "objective": 3862.0375062022094,
+          "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 730.7303393451407,
+      "objective_reduction": 2018.7565435911374,
       "regime": "anisotropic_misleading",
-      "wall_clock_s": 36.518249834
+      "wall_clock_s": 4.344567584
     },
     {
-      "boundary_diagnostics": [
-        "113 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (SUBJ-007, SUBJ-010, SUBJ-012, SUBJ-020, SUBJ-021, SUBJ-024, SUBJ-028, SUBJ-033, SUBJ-036, SUBJ-038, SUBJ-042, SUBJ-048, SUBJ-049, SUBJ-050, SUBJ-051, SUBJ-052, SUBJ-057, SUBJ-058, SUBJ-059, SUBJ-060, SUBJ-063, SUBJ-064, SUBJ-065, SUBJ-066, SUBJ-067, SUBJ-068, SUBJ-069, SUBJ-070, SUBJ-071, SUBJ-073, SUBJ-074, SUBJ-075, SUBJ-076, SUBJ-077, SUBJ-078, SUBJ-080, SUBJ-081, SUBJ-082, SUBJ-083, SUBJ-084, SUBJ-085, SUBJ-086, SUBJ-087, SUBJ-088, SUBJ-090, SUBJ-091, SUBJ-093, SUBJ-096, SUBJ-098, SUBJ-099, SUBJ-100, SUBJ-102, SUBJ-103, SUBJ-104, SUBJ-105, SUBJ-106, SUBJ-107, SUBJ-108, SUBJ-109, SUBJ-110, SUBJ-111, SUBJ-112, SUBJ-113, SUBJ-114, SUBJ-116, SUBJ-117, SUBJ-118, SUBJ-119, SUBJ-120, SUBJ-121, SUBJ-122, SUBJ-123, SUBJ-124, SUBJ-125, SUBJ-128, SUBJ-129, SUBJ-130, SUBJ-131, SUBJ-132, SUBJ-133, SUBJ-134, SUBJ-136, SUBJ-137, SUBJ-138, SUBJ-140, SUBJ-141, SUBJ-142, SUBJ-144, SUBJ-147, SUBJ-158, SUBJ-162, SUBJ-163, SUBJ-167, SUBJ-178, SUBJ-184, SUBJ-189, SUBJ-194, SUBJ-208, SUBJ-209, SUBJ-212, SUBJ-216, SUBJ-221, SUBJ-238, SUBJ-240, SUBJ-247, SUBJ-248, SUBJ-256, SUBJ-265, SUBJ-273, SUBJ-280, SUBJ-284, SUBJ-288, SUBJ-295); step directions computed from those evaluations may be inexact even where the final point above converged"
-      ],
+      "boundary_diagnostics": [],
       "converged": false,
       "description": "Massive random effects (omega ~10x variance) and high residual noise",
-      "final_objective": 1464.1469863421878,
+      "final_objective": 1539.5090184969,
       "final_parameters": {
-        "CL": 1.0034120522259125,
-        "Ka": 0.8165388770072581,
-        "SIGMA_ADD": 0.03878020442145359,
-        "SIGMA_PROP": 0.08665945855750251,
-        "V": 10.094316397147166
+        "CL": 1.0032769819004579,
+        "Ka": 0.8164157298182083,
+        "SIGMA_ADD": 0.038762057181214817,
+        "SIGMA_PROP": 0.087040108844627,
+        "V": 10.092481123799093
       },
-      "initial_objective": 2475.9884324530303,
+      "initial_objective": 2475.7489393256187,
       "initial_parameters": {
         "CL": 1.0,
         "Ka": 0.8,
@@ -373,22 +362,22 @@
       },
       "iterations": [
         {
-          "gradient_norm": 1323.0499422300798,
+          "gradient_norm": 1323.81788285311,
           "iteration": 0,
-          "objective": 2475.9884324530303,
+          "objective": 2475.7489393256187,
           "step": 0.25
         },
         {
-          "gradient_norm": 972.7421127005687,
+          "gradient_norm": 1011.3689759477787,
           "iteration": 1,
-          "objective": 1587.3829769414733,
+          "objective": 1603.3892975217218,
           "step": 1.0
         }
       ],
       "iterations_count": 2,
-      "objective_reduction": 1011.8414461108425,
+      "objective_reduction": 936.2399208287188,
       "regime": "extreme_omega",
-      "wall_clock_s": 9.886678290999999
+      "wall_clock_s": 3.490270584
     }
   ],
   "scaling_sweep": [
@@ -398,20 +387,20 @@
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
       "closure_speedup": 1.0,
-      "closure_time_s": 27.187695166,
+      "closure_time_s": 14.488648583,
       "closure_time_samples_s": [
-        27.160563,
-        27.189058625,
-        27.187695166
+        14.748534958,
+        14.488648583,
+        14.4462
       ],
       "evaluation_efficiency_pct": 100.0,
-      "evaluation_objective": 1234.1236670484025,
+      "evaluation_objective": 1218.381268362564,
       "evaluation_speedup": 1.0,
-      "evaluation_time_s": 12.5207625,
+      "evaluation_time_s": 0.707530292,
       "evaluation_time_samples_s": [
-        12.5207625,
-        12.502311084,
-        12.533313458
+        0.723350042,
+        0.707530292,
+        0.707315083
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -431,24 +420,24 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 86.57098979036556,
+      "closure_efficiency_pct": 93.03841233764769,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
-      "closure_speedup": 1.7314197958073112,
-      "closure_time_s": 15.702543792,
+      "closure_speedup": 1.8607682467529538,
+      "closure_time_s": 7.786379958,
       "closure_time_samples_s": [
-        15.69143675,
-        15.702543792,
-        15.709909583
+        7.786379958,
+        7.785607375,
+        7.798231417
       ],
-      "evaluation_efficiency_pct": 79.43243798026619,
-      "evaluation_objective": 1234.1236670484025,
-      "evaluation_speedup": 1.5886487596053238,
-      "evaluation_time_s": 7.881391292,
+      "evaluation_efficiency_pct": 89.00937951879385,
+      "evaluation_objective": 1218.381268362564,
+      "evaluation_speedup": 1.780187590375877,
+      "evaluation_time_s": 0.397447042,
       "evaluation_time_samples_s": [
-        7.874232125,
-        7.91005975,
-        7.881391292
+        0.412378,
+        0.397447042,
+        0.395823333
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -456,24 +445,24 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 88.84313689441694,
+      "closure_efficiency_pct": 86.3562519488219,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
-      "closure_speedup": 3.5537254757766776,
-      "closure_time_s": 7.650477042,
+      "closure_speedup": 3.454250077952876,
+      "closure_time_s": 4.194441125,
       "closure_time_samples_s": [
-        6.947511792,
-        7.665216958,
-        7.650477042
+        4.194441125,
+        4.205701875,
+        3.871366458
       ],
-      "evaluation_efficiency_pct": 88.01918079623154,
-      "evaluation_objective": 1234.1236670484025,
-      "evaluation_speedup": 3.5207672318492618,
-      "evaluation_time_s": 3.556259666,
+      "evaluation_efficiency_pct": 88.64865032012607,
+      "evaluation_objective": 1218.381268362564,
+      "evaluation_speedup": 3.5459460128050426,
+      "evaluation_time_s": 0.199532167,
       "evaluation_time_samples_s": [
-        3.567809917,
-        3.202125709,
-        3.556259666
+        0.184518375,
+        0.199532167,
+        0.202418958
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -481,24 +470,24 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 91.5656266502744,
+      "closure_efficiency_pct": 91.12369634576247,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
-      "closure_speedup": 7.325250132021951,
-      "closure_time_s": 3.711504,
+      "closure_speedup": 7.289895707660998,
+      "closure_time_s": 1.987497375,
       "closure_time_samples_s": [
-        3.63228325,
-        3.711504,
-        3.749343083
+        2.00393125,
+        1.986157916,
+        1.987497375
       ],
-      "evaluation_efficiency_pct": 89.05965772333461,
-      "evaluation_objective": 1234.1236670484025,
-      "evaluation_speedup": 7.1247726178667685,
-      "evaluation_time_s": 1.757356083,
+      "evaluation_efficiency_pct": 90.73014307783602,
+      "evaluation_objective": 1218.381268362564,
+      "evaluation_speedup": 7.258411446226881,
+      "evaluation_time_s": 0.097477292,
       "evaluation_time_samples_s": [
-        1.694090875,
-        1.757356083,
-        1.7841407089999999
+        0.096776042,
+        0.098469667,
+        0.097477292
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,
@@ -506,24 +495,24 @@
     },
     {
       "closure_bitwise_agreement": true,
-      "closure_efficiency_pct": 66.9995416760044,
+      "closure_efficiency_pct": 71.57050236817835,
       "closure_gradient_max_abs_diff_from_single_thread": 0.0,
       "closure_hessian_max_abs_diff_from_single_thread": 0.0,
-      "closure_speedup": 9.379935834640616,
-      "closure_time_s": 2.898494792,
+      "closure_speedup": 10.01987033154497,
+      "closure_time_s": 1.445991625,
       "closure_time_samples_s": [
-        2.895768041,
-        2.928970208,
-        2.898494792
+        1.426188375,
+        1.445991625,
+        1.584152917
       ],
-      "evaluation_efficiency_pct": 64.07975484835148,
-      "evaluation_objective": 1234.1236670484025,
-      "evaluation_speedup": 8.971165678769209,
-      "evaluation_time_s": 1.395667291,
+      "evaluation_efficiency_pct": 71.77707269615605,
+      "evaluation_objective": 1218.381268362564,
+      "evaluation_speedup": 10.048790177461848,
+      "evaluation_time_s": 0.0704095,
       "evaluation_time_samples_s": [
-        1.376212208,
-        1.395667291,
-        1.4084145829999999
+        0.06964025,
+        0.071001166,
+        0.0704095
       ],
       "objective_diff_from_single_thread": 0.0,
       "repetitions": 3,

@@ -107,7 +107,13 @@ Results, and which predictions held, follow in §6.
 
 ---
 
-## 6. Results (`reports/heavy_tail_inner_spike.json`)
+## 6. Results (pre-fix run: `reports/heavy_tail_inner_spike.pre_damped_newton_fix.json`)
+
+> **Note (2026-09-18).** §6 and §7 describe the run made *before* issue #190's damped-Newton fix and
+> its tables reproduce from the `.pre_damped_newton_fix.json` report. `reports/heavy_tail_inner_spike.json`
+> was regenerated afterwards. The damped-Newton failures in §6.1 turned out not to depend on the
+> size of Ω: the trigger was a persistent damping ratchet after an indefinite cold-start Hessian
+> (`../../damped_newton_high_omega_spike/README.md`). Post-fix numbers are in §8.
 
 ### 6.0 Deviations from the pre-registered design, all made after the first run and disclosed here
 
@@ -217,8 +223,25 @@ The oracle moves ≤ 0.04 when its resolution is doubled. Each cell is median / 
     useful sizes it linearizes much of the prior mass.
   - "Add a smooth kind" was not chosen: the naive smooth candidates are not scale-equivariant
     (§6.5).
-- **Damped-Newton finding (§6.1): kept inside #190**, not filed as a separate issue.
+- **Damped-Newton finding (§6.1): kept inside #190**, not filed as a separate issue. Diagnosed and fixed
+  afterwards; see §8 and `../../damped_newton_high_omega_spike/README.md`.
 - This spike stays runnable after the removal. Its `htt` candidate and every base/start model use
   the composed form (`fixtures/*.model.json`, written by
   `validation/scripts/generate_heavy_tail_inner_fixtures.py`, plus the two #110 models moved here
   from `../reports/`).
+
+## 8. After the damped-Newton fix (2026-09-18)
+
+`damped_newton_eta_search` now shrinks damping on every well-predicted step
+(`../../damped_newton_high_omega_spike/README.md` §8). Regenerated `reports/heavy_tail_inner_spike.json`:
+
+- **Census.** `damped_newton` failed-subject totals over the 55 (candidate, `nu`) cells fell from 5328 / 561 / 372 to
+  43 / 1 / 3 on `shash_kurtosis_only` / `htt_nu_0p36` / `htt_nu_1p5`. `fisher_scoring` and `trust_region` cells are unchanged.
+- **Fresh solve at the fitted point.** Under `damped_newton`, failures on `shash_kurtosis_only` are 0 for every candidate
+  (were 81–117), so the "14 fresh-solve failures" that blocked `mantra diagnostics` in #110 were this ratchet, not
+  `heavy_tail`. On `htt_nu_1p5` the smooth candidates still fail 16–28 subjects under `fisher_scoring`'s fresh solve and
+  1–4 under `damped_newton`.
+- **§6.3's mechanism is unchanged**: `z = 0` remains a spurious stationary point for `htt` with `nu > 0`,
+  and the `nu ≥ 1` cells are still silent wrong modes; the fix removes crawl-to-the-cap failures, not that.
+- **`htt` fits** remain path-sensitive (the `shash_kurtosis_only` `damped_newton` fit now ends at −222.03, unconverged,
+  against −218.81, converged); `htt` was removed at the §7 gate.

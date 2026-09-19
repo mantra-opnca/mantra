@@ -69,31 +69,31 @@
     {
       "test": "objective_reduction_near_truth",
       "regime": "near_truth",
-      "objective_reduction": 77.44192831636178,
+      "objective_reduction": 62.34583078212859,
       "passed": true
     },
     {
       "test": "objective_reduction_overestimated_10x",
       "regime": "overestimated_10x",
-      "objective_reduction": 157.35559255194585,
+      "objective_reduction": 115.87424269868461,
       "passed": true
     },
     {
       "test": "objective_reduction_underestimated_0_1x",
       "regime": "underestimated_0_1x",
-      "objective_reduction": 3791.5156827416286,
+      "objective_reduction": 32183.775635136346,
       "passed": true
     },
     {
       "test": "objective_reduction_anisotropic_misleading",
       "regime": "anisotropic_misleading",
-      "objective_reduction": 730.7303393451407,
+      "objective_reduction": 2018.7565435911374,
       "passed": true
     },
     {
       "test": "objective_reduction_extreme_omega",
       "regime": "extreme_omega",
-      "objective_reduction": 1011.8414461108425,
+      "objective_reduction": 936.2399208287188,
       "passed": true
     }
   ]

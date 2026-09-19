@@ -58,30 +58,30 @@ Across all 5 regimes, MANTRA's `natural-gradient` optimizer demonstrates monoton
 
 ```
 Regime: 'near_truth'
-  Fitting Natural Gradient (14T Parallel)... (NLL 1218.40 -> 1156.10, ΔNLL: 62.30)
-  Recovered: CL=1.209 (truth 1.00), V=9.18 (truth 10.0), Ka=0.731 (truth 0.80)
+  Fitting Natural Gradient (14T Parallel)... (NLL 1218.38 -> 1156.04, ΔNLL: 62.35)
+  Recovered: CL=1.209 (truth 1.00), V=9.18 (truth 10.0), Ka=0.732 (truth 0.80)
 
 Regime: 'overestimated_10x'
   Fitting Natural Gradient (14T Parallel)... (NLL 5636.39 -> 5520.52, ΔNLL: 115.87)
   Recovered: CL=8.700 (truth 1.00), V=140.20 (truth 10.0), Ka=0.174 (truth 0.80)
 
 Regime: 'underestimated_0_1x'
-  Fitting Natural Gradient (14T Parallel)... (NLL 36074.75 -> 8453.67, ΔNLL: 27621.07)
-  Recovered: CL=0.100 (truth 1.00), V=7.53 (truth 10.0), Ka=0.560 (truth 0.80)
+  Fitting Natural Gradient (14T Parallel)... (NLL 35545.25 -> 3361.47, ΔNLL: 32183.78)
+  Recovered: CL=0.100 (truth 1.00), V=6.14 (truth 10.0), Ka=0.466 (truth 0.80)
 
 Regime: 'anisotropic_misleading'
-  Fitting Natural Gradient (14T Parallel)... (NLL 4342.79 -> 2392.75, ΔNLL: 1950.04)
-  Recovered: CL=4.884 (truth 1.00), V=1.95 (truth 10.0), Ka=0.148 (truth 0.80)
+  Fitting Natural Gradient (14T Parallel)... (NLL 4342.79 -> 2324.03, ΔNLL: 2018.76)
+  Recovered: CL=4.884 (truth 1.00), V=1.96 (truth 10.0), Ka=0.148 (truth 0.80)
 
 Regime: 'extreme_omega'
-  Fitting Natural Gradient (14T Parallel)... (NLL 2476.12 -> 1432.73, ΔNLL: 1043.39)
-  Recovered: CL=1.003 (truth 1.00), V=10.08 (truth 10.0), Ka=0.813 (truth 0.80)
+  Fitting Natural Gradient (14T Parallel)... (NLL 2475.75 -> 1539.51, ΔNLL: 936.24)
+  Recovered: CL=1.003 (truth 1.00), V=10.09 (truth 10.0), Ka=0.816 (truth 0.80)
 ```
 
-The issue #95 rerun measured 14-thread wall clocks of 15.3 s (`near_truth`),
-7.3 s (`overestimated_10x`), 24.1 s (`underestimated_0_1x`), 23.7 s
-(`anisotropic_misleading`), and 21.6 s (`extreme_omega`). These machine-specific timings are
-recorded in `reports/large_scale_validation_benchmark.json` and are not portable guarantees.
+The #190 damped-Newton fix rerun measured 14-thread wall clocks of 3.3 s (`near_truth`), 5.5 s (`overestimated_10x`), 4.6 s (`underestimated_0_1x`), 4.3 s (`anisotropic_misleading`), 3.5 s (`extreme_omega`).
+These machine-specific timings are recorded in `reports/large_scale_validation_benchmark.json` and are not portable guarantees.
+The previous run (before the fix) took 8.9, 13.4, 30.9, 36.5, and 9.9 s, consistent with conditional-mode
+solves that used to hit the 200-iteration cap now converging in roughly ten iterations.
 
 ### Memory Characterization
 
@@ -97,15 +97,15 @@ In accordance with MANTRA's scientific invariants (*"Estimator failures and fail
 
 | Regime | Init Eval Subj | Final Eval Subj | Failed Subj Dropped | Raw $\Delta \text{NLL}$ | Genuine Descent on Shared Subj | % Reduction from Dropping Subj |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`near_truth`** | 300 | 300 | **0** | 62.30 | 62.30 | **0.00%** |
+| **`near_truth`** | 300 | 300 | **0** | 62.35 | 62.35 | **0.00%** |
 | **`overestimated_10x`** | 300 | 300 | **0** | 115.87 | 115.87 | **0.00%** |
-| **`underestimated_0_1x`** | 300 | 300 | **0** | 27,621.07 | 27,621.07 | **0.00%** |
-| **`anisotropic_misleading`** | 300 | 300 | **0** | 1,950.04 | 1,950.04 | **0.00%** |
-| **`extreme_omega`** | 300 | 300 | **0** | 1,043.39 | 1,043.39 | **0.00%** |
+| **`underestimated_0_1x`** | 300 | 300 | **0** | 32,183.78 | 32,183.78 | **0.00%** |
+| **`anisotropic_misleading`** | 300 | 300 | **0** | 2,018.76 | 2,018.76 | **0.00%** |
+| **`extreme_omega`** | 300 | 300 | **0** | 936.24 | 936.24 | **0.00%** |
 
 #### Key Observations:
-1. **Zero Dropped Subjects Across All 5 Regimes**: All 300 subjects remain in every objective denominator, so **100.0% of the documented NLL reduction is on the complete population**. This does not mean every conditional-mode solve converged: the final reports retain warnings for 132, 0, 229, 192, and 168 non-converged subject modes respectively across the five regimes. Those warnings are not silently converted into exclusions.
-2. **`underestimated_0_1x` Convergence Change**: With all 300 subjects now evaluated at the final point (compared to 293 previously), the final population NLL includes 7 previously-excluded subjects whose conditional modes were numerically unstable at the old kernel's tolerance. Including their NLL contributions raises the total final NLL to 8,453.67 (vs. the prior 3,002.35 on 293 subjects), for a raw $\Delta\text{NLL}$ of 27,621.07 — a genuinely larger absolute descent on the complete population than the previous 32,254.23 on shared subjects alone.
+1. **Zero Dropped Subjects Across All 5 Regimes**: All 300 subjects remain in every objective denominator, so **100.0% of the documented NLL reduction is on the complete population**. This does not mean every conditional-mode solve converged: the final reports retain warnings for 0, 0, 3, 0, and 0 non-converged subject modes respectively across the five regimes (before the #190 damped-Newton fix: 173, 114, 61, 183, and 113 during the fits). Those warnings are not silently converted into exclusions.
+2. **Objective values changed with the #190 damped-Newton fix, not because the optimizer changed.** Before the fix, 61–183 of the 300 subjects' conditional modes were unconverged during these fits (damping ratchet, `validation/damped_newton_high_omega_spike/README.md`), so both the initial and the final objectives were evaluated at non-stationary etas. The regenerated reports evaluate all 300 subjects at converged modes; each regime still runs the same two-iteration budget, so the final objectives are trajectory snapshots, not optima. `underestimated_0_1x` and `anisotropic_misleading` now descend 8.5× and 2.8× further within that budget; `overestimated_10x` and `extreme_omega` end at higher (worse) final objectives than the earlier report. The two are not like-for-like (114 and 113 unconverged modes in the earlier fits), and this rerun did not separate the trajectory effect from the mode-convergence effect.
 
 ---
 

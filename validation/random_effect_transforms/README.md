@@ -113,8 +113,8 @@ the "what issue #80 diagnoses" baseline.
 
 | Scenario | Identity: rejects Gaussianity? | Declared kind(s): rejects Gaussianity? |
 |---|---|---|
-| `shash_skew_and_kurtosis` | **yes**, `p = 1.02e-5` | `shash`: **no**, `p = 0.62` · `tukey_g_h`: **no**, `p = 0.93` |
-| `shash_kurtosis_only` | **yes**, `p = 2.48e-3` | `heavy_tail_t_dist`: **no**, `p = 0.37` (`heavy_tail`, now removed, could not produce a diagnostics report, §3.3) |
+| `shash_skew_and_kurtosis` | **yes**, `p = 1.02e-5` | `shash`: **no**, `p = 0.63` · `tukey_g_h`: **no**, `p = 0.94` |
+| `shash_kurtosis_only` | **yes**, `p = 1.25e-3` | `heavy_tail_t_dist`: **no**, `p = 0.49` (`heavy_tail`, now removed, could not produce a diagnostics report, §3.3) |
 | `shash_skew_only` | **yes**, `p = 1.34e-2` | `box_cox`: **no**, `p = 0.54` |
 
 This is the decisive result, holding across every scenario and every one of the five declared-fit
@@ -224,9 +224,14 @@ could not produce a diagnostics report:
 
 Issue #190's RQ3 spike ([`heavy_tail_inner/README.md`](heavy_tail_inner/README.md)) resolved
 what this was. There were two parts:
-1. **The default damped-Newton inner optimizer.** It stalls at the high raw ω² (3.26) the
-   `heavy_tail` fit settled on, for every transform including the identity. Fisher scoring
-   converges every subject there.
+1. **The default damped-Newton inner optimizer.** It stalled on this dataset for every transform
+   including the identity, where Fisher scoring converged every subject. The cause turned out not to be
+   the raw ω² (3.26) but a persistent Levenberg-Marquardt damping ratchet after an indefinite
+   cold-start Hessian (`damped_newton_high_omega_spike/README.md`); it was fixed in #190 and the
+   fresh-solve failures at these fitted points are now 0 under the default optimizer. The
+   regenerated study reports carry the change (the per-fit unconverged-mode warnings are gone; the
+   `shash_kurtosis_only` identity fit now stops unconverged at gradient norm 3.1e-5 with the same
+   objective to 9e-7).
 2. **`heavy_tail` itself.** Its slope vanishes at `z = 0` for every `nu > 0`, which makes the
    prior mode a stationary point of every subject's mode search. For `nu >= 1` that point is
    accepted silently.

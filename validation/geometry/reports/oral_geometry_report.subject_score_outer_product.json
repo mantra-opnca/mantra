@@ -1026,8 +1026,8 @@
               "value": 0.8730042305350957
             }
           ],
-          "population_objective": 4.6285845442833855,
-          "objective_change": 2.2436064933102053,
+          "population_objective": 4.62858436153135,
+          "objective_change": 2.2436063105581696,
           "predictions": [
             {
               "subject": "subject-1",
@@ -1150,8 +1150,8 @@
               "value": 1.649476542762424
             }
           ],
-          "population_objective": 4.631261683298953,
-          "objective_change": 2.2462836323257727,
+          "population_objective": 4.631261903392649,
+          "objective_change": 2.246283852419469,
           "predictions": [
             {
               "subject": "subject-1",

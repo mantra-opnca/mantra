@@ -394,6 +394,13 @@ heavy-tail-inner-spike:
     python3 validation/scripts/generate_heavy_tail_inner_fixtures.py .
     cargo run -q --release -p mantra-fit --example heavy_tail_inner_problem_spike
 
+# Issue #190 DampedNewton high-omega research spike (on-demand, seconds): conditional-mode failure
+# diagnosis, prevalence census, Omega sweep and candidate-fix variants; see
+# validation/damped_newton_high_omega_spike/.
+damped-newton-high-omega-spike:
+    python3 validation/scripts/generate_damped_newton_omega_sweep.py .
+    cargo run -q --release -p mantra-fit --example damped_newton_high_omega_spike
+
 # Full 1000-sample/(200,400)-resample SIR schedule and 128-draw geometric uncertainty study
 # (issue #39). `just validation` runs a reduced --mode smoke slice inline instead (issue #168) —
 # same two-iteration SIR structure and resample ratios, ~4x less raw Monte Carlo volume — this is
