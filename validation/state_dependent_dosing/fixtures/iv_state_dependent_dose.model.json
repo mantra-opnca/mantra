@@ -1,0 +1,250 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "iv-state-dependent-dose",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.05,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "C50",
+        "value": 2.0,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "LAG0",
+        "value": 0.5,
+        "unit": {
+          "symbol": "h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "LAGC",
+        "value": 1.5,
+        "unit": {
+          "symbol": "h*L/mg"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.1,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL",
+          "ETA_V"
+        ],
+        "covariance": [
+          [
+            0.09,
+            0.01
+          ],
+          [
+            0.01,
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "F_i",
+        "unit": {
+          "symbol": "1"
+        },
+        "expression": {
+          "op": "divide",
+          "numerator": {
+            "op": "constant",
+            "value": 1.0
+          },
+          "denominator": {
+            "op": "add",
+            "args": [
+              {
+                "op": "constant",
+                "value": 1.0
+              },
+              {
+                "op": "divide",
+                "numerator": {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "state",
+                    "id": "central"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                },
+                "denominator": {
+                  "op": "fixed",
+                  "id": "C50"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "LAG_i",
+        "unit": {
+          "symbol": "h"
+        },
+        "expression": {
+          "op": "add",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "LAG0"
+            },
+            {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "fixed",
+                  "id": "LAGC"
+                },
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "state",
+                    "id": "central"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "iv_bolus",
+        "clearance": "CL_i",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ],
+    "dose_values": {
+      "bioavailability": {
+        "source": "individual",
+        "id": "F_i"
+      },
+      "lag": {
+        "source": "individual",
+        "id": "LAG_i"
+      }
+    }
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.one_compartment",
+    "route.iv_bolus",
+    "iiv.lognormal",
+    "dose.state_dependent"
+  ],
+  "extensions": {}
+}

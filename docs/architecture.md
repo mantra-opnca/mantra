@@ -152,3 +152,19 @@ with the *active* occasion's kappa at time zero (the first record's occasion) an
 redraw them. `iov_lumped` masks the inactive groups' etas (and their transforms) out of the baseline
 exactly as it does out of the individual parameters. Each occasion-aware kernel evaluates the
 baseline through the same local seeding and slot map as that occasion's individual parameters.
+
+**Model-sourced dose values (issue #99).** Static lowering (`mantra_data::lower_doses_for_execution`)
+turns a dose into bolus/infusion boundary actions before any state exists, so a model that declares
+`dose_values` takes a different route: `mantra_data::nominal_events_for_execution` keeps each unified
+`Dose` record at its nominal time and `mantra_engine::dose_events::EventScheduler` orders the stream
+with the same total order as static lowering (`execution_order`). A kernel's event loop propagates to
+the nominal time, hands the current compartment amounts to `EventScheduler::settle`, and receives the
+dose's action (bolus, extravascular, infusion start/stop) with derivative-carrying quantities; a dose
+with a positive lag, and the stop of an infusion, are queued and re-enter the order at their shifted
+time. Event times are `EventTime` values that carry a derivative only when they depend on a model
+parameter, so a model without `dose_values` never enters the dual-time arithmetic and keeps its
+existing bitwise behaviour. `DoseContext` is seeded per derivative style exactly like
+`initial_state`, and event-scoped individual parameters are evaluated per event by
+`ExecutableModelPlan::evaluate_individual_with_state` with the kernel's compartment amounts as the
+`State` map. The plan records which parameters are event-scoped (`event_scoped_parameters`) so every
+up-front evaluation sweep skips them.

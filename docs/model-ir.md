@@ -183,6 +183,44 @@ parameters. Both are covered at value, first, second and directed third order fo
 one-compartment kernel and (value and second order) `generic_ode`; the occasion-aware `generic_ode`
 path has no directed third-order route, which stays an explicit rejection.
 
+**Model-sourced dose values and event-scoped parameters (issue #99).** A model may declare a
+top-level `"dose_values"` block whose optional slots — `amount`, `rate`, `duration`, `lag`,
+`bioavailability` — each take the same `DoseValueSource` the absorption models use:
+`{"source": "event"}` (the default: the event record supplies the value, or its documented default),
+`{"source": "individual", "id": ...}`, or `{"source": "literal", "value": ...}`. A slot sourced from
+`individual` or `literal` is the model's value for **every** dose, so an event record that also
+carries that slot is an error (`there is no override precedence`), never a silent merge. The block
+applies to `one_compartment_linear`, `mammillary_linear` with `direct` or `depot` dosing,
+`one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination`, `matrix_exponential`,
+and `generic_ode` — where it is limited to instantaneous **bolus magnitude** (`amount` and
+`bioavailability`; a model-sourced `lag`, `rate` or `duration` is a compile error because it would
+change event timing or the infusion terms inside the right-hand side, and the value, first-, second- and
+higher-order forward paths resolve it while the checkpointed adjoint, directional and occasion-aware
+paths reject it with a path-named error). It is rejected explicitly with the absorption-model kernels
+(which already own these slots) and with occasion-level effects or `iov_lumped` (follow-ups tracked on
+the issue).
+
+An individual-parameter expression may read `{"op": "state", "id": ...}`, naming an addressable
+compartment of the component (`CompiledComponent::compartment_names`, the same authority
+`initial_state` uses — amounts, never concentrations; write `state / V` for a concentration). Such a
+parameter, and any parameter reaching it through `individual` links, is **event-scoped**: it has no
+value until an event supplies the compartment amounts, so it is evaluated at the *nominal* time of the
+event that consumes it, from the state *after every earlier event and before this one*, with a fresh
+evaluation at every event (a value is never cached across events). It may only feed `dose_values`;
+reaching it from a rate, volume, fraction, absorption parameter, `initial_state`, ODE right-hand side or
+likelihood expression is a compile error, as is an event-scoped parameter that no dose source
+consumes. A `lag` is evaluated at the nominal dose time and the dose is applied at `nominal + lag`
+with every quantity fixed at that moment; an infusion's stop is scheduled at `start + duration`.
+
+Dose event **times** are differentiable: when a lag or duration is a model quantity, the event time
+carries its own derivative, so first-, second- and third-order sensitivities of every later
+prediction flow through the timing (and through the state-dependent magnitude) exactly. Events that
+end up simultaneous are ordered by the ordinary rule (time, explicit `order`, source row, an
+infusion stop before a simultaneous start). An event-scoped parameter is also evaluable at
+observation-like records and resets: `mantra_engine::simulate_subject_with_event_scoped_values` returns
+its value at each such record, from the state after all earlier events (analytical kernels; value-level).
+Validation lives in `validation/state_dependent_dosing/`.
+
 **Occasion-level random effects (issue #52).** A random-effect block may declare `"level": {"occasion": {...}}`; subject-level blocks omit
 `level`, so IIV-only packages keep their canonical form and semantic hash. Occasions are defined
 by an **event-triggered rule**, never by a running dataset occasion column:
