@@ -85,15 +85,29 @@ fn lambert_w0<T: DualNumber>(z: &T) -> Result<T> {
 
 /// Advances a Michaelis-Menten-eliminating compartment's amount by `dt`, reseeding from `a0` (the
 /// autonomous-ODE property that makes arbitrary multi-dose chaining just "propagate, then add the
-/// next dose" — see module doc comment). Returns `a0` unchanged when nothing has been dosed yet
-/// (`a0.value() <= 0.0`, avoiding `log(0)`/`log(negative)`) or when `dt == 0.0`.
-fn propagate<T: DualNumber>(a0: &T, vmax: &T, km: &T, dt: f64) -> Result<T> {
-    if dt == 0.0 || a0.value() <= 0.0 {
+/// next dose" — see module doc comment). Returns `a0` unchanged when `dt == 0.0`, or when nothing
+/// has been dosed yet (`a0.value() <= 0.0`, avoiding `log(0)`/`log(negative)`).
+///
+/// An exactly-zero `a0` that `carries_sensitivity` (a parameter-valued baseline, issue #105) is not
+/// short-circuited: `A = Km*W0(z)` is analytic at `A0 = 0` (`W0(z) = z - z^2 + ...`, so
+/// `dA/dA0 = exp(-Vmax*t/Km)` there), and returning `a0` would drop that derivative. `z` is then
+/// formed without `log`, as `(A0/Km)*exp((A0 - Vmax*dt)/Km)`.
+fn propagate<T: DualNumber>(
+    a0: &T,
+    vmax: &T,
+    km: &T,
+    dt: f64,
+    carries_sensitivity: bool,
+) -> Result<T> {
+    if dt == 0.0 || a0.value() < 0.0 || (a0.value() == 0.0 && !carries_sensitivity) {
         return Ok(a0.clone());
     }
     let elapsed_over_km = a0.subtract(&vmax.scale(dt)).divide(km);
-    let log_z = a0.log()?.subtract(&km.log()?).add(&elapsed_over_km);
-    let z = log_z.exp();
+    let z = if a0.value() == 0.0 {
+        a0.divide(km).multiply(&elapsed_over_km.exp())
+    } else {
+        a0.log()?.subtract(&km.log()?).add(&elapsed_over_km).exp()
+    };
     let w = lambert_w0(&z)?;
     Ok(km.multiply(&w))
 }
@@ -127,24 +141,15 @@ one_compartment_michaelis_menten component"
         }
     }
     let dimension = vmax.dimension();
-    // `propagate` short-circuits an exactly-zero amount (it takes `log` of it), which would
-    // silently discard the sensitivity of a parameter-valued baseline whose value happens to be 0.
-    for entry in &model.initial_state {
-        if matches!(
-            entry.source,
-            mantra_model::InitialValueSource::Individual { .. }
-        ) && initial
-            .get(entry.index)
-            .and_then(Option::as_ref)
-            .is_some_and(|amount| amount.value() == 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "a parameter-valued initial amount of exactly zero cannot carry its sensitivity \
-through the Michaelis-Menten kernel's zero-state short-circuit"
-                    .into(),
-            ));
-        }
-    }
+    // A parameter-valued baseline carries sensitivity even when its value is exactly 0 (same slot
+    // on every reset), so `propagate` must not treat that zero as a derivative-free empty state.
+    let carries_sensitivity = model.initial_state.iter().any(|entry| {
+        entry.index == 0
+            && matches!(
+                entry.source,
+                mantra_model::InitialValueSource::Individual { .. }
+            )
+    });
     // Single compartment `central` (issue #105).
     let mut central = crate::initial_state::amount_or_zero(initial, 0, dimension);
     let mut time = 0.0;
@@ -158,7 +163,7 @@ through the Michaelis-Menten kernel's zero-state short-circuit"
             ));
         }
         if dt > 0.0 {
-            central = propagate(&central, &vmax, &km, dt)?;
+            central = propagate(&central, &vmax, &km, dt, carries_sensitivity)?;
         }
         time = record.time;
         match record.event {
@@ -273,7 +278,7 @@ pub(crate) fn unpack<T>(mut values: Vec<T>) -> (T, T, T) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mantra_model::{ForwardValue, HigherOrderDual};
+    use mantra_model::{ForwardValue, HigherOrderDual, SecondOrderDual};
 
     fn value(x: f64) -> ForwardValue {
         ForwardValue::constant(x, 0)
@@ -310,7 +315,7 @@ mod tests {
     #[test]
     fn propagate_matches_independent_reference_oracle() {
         let (a0, km, vmax, t) = (100.0, 80.0, 40.0, 2.0);
-        let production = propagate(&value(a0), &value(vmax), &value(km), t)
+        let production = propagate(&value(a0), &value(vmax), &value(km), t, false)
             .unwrap()
             .value();
         let oracle = mantra_reference::nonlinear_ode::michaelis_menten_state(vmax, km, a0, t);
@@ -319,13 +324,52 @@ mod tests {
 
     #[test]
     fn propagate_returns_a0_unchanged_before_any_dose() {
-        let result = propagate(&value(0.0), &value(40.0), &value(80.0), 5.0).unwrap();
+        let result = propagate(&value(0.0), &value(40.0), &value(80.0), 5.0, false).unwrap();
         assert_eq!(result.value(), 0.0);
+    }
+
+    /// A parameter-valued baseline of exactly 0 still has `dA/dA0 = exp(-Vmax*t/Km)` and
+    /// `d2A/dA0^2 = 2*(c - c^2)/Km` (`c = exp(-Vmax*t/Km)`, from `W0(z) = z - z^2 + ...`); the
+    /// zero short-circuit would return `a0` itself (derivative 1, second derivative 0).
+    #[test]
+    fn propagate_carries_the_sensitivity_of_a_zero_valued_parameter_baseline() {
+        let (vmax, km, t) = (40.0, 80.0, 3.0);
+        let a0 = SecondOrderDual {
+            value: 0.0,
+            gradient: vec![1.0],
+            hessian: vec![vec![0.0]],
+        };
+        let constant = |x: f64| SecondOrderDual::constant(x, 1);
+        let result = propagate(&a0, &constant(vmax), &constant(km), t, true).unwrap();
+        let c = (-vmax * t / km).exp();
+        assert_eq!(result.value(), 0.0);
+        assert!(
+            (result.gradient[0] - c).abs() < 1e-12,
+            "{}",
+            result.gradient[0]
+        );
+        let expected_second = 2.0 * (c - c * c) / km;
+        assert!(
+            (result.hessian[0][0] - expected_second).abs() < 1e-10,
+            "{} vs {expected_second}",
+            result.hessian[0][0]
+        );
+        // Continuous with the log-form path just above zero.
+        let tiny = SecondOrderDual {
+            value: 1e-9,
+            gradient: vec![1.0],
+            hessian: vec![vec![0.0]],
+        };
+        let above = propagate(&tiny, &constant(vmax), &constant(km), t, true).unwrap();
+        assert!((above.gradient[0] - result.gradient[0]).abs() < 1e-8);
+        // Without the flag (literal/undeclared baseline) the exact-zero state stays a constant.
+        let flagless = propagate(&a0, &constant(vmax), &constant(km), t, false).unwrap();
+        assert_eq!(flagless.gradient[0], 1.0);
     }
 
     #[test]
     fn propagate_at_zero_elapsed_time_returns_a0() {
-        let result = propagate(&value(100.0), &value(40.0), &value(80.0), 0.0).unwrap();
+        let result = propagate(&value(100.0), &value(40.0), &value(80.0), 0.0, false).unwrap();
         assert_eq!(result.value(), 100.0);
     }
 
@@ -335,7 +379,7 @@ mod tests {
         let mut previous = 100.0;
         let mut a0 = value(previous);
         for &dt in &[0.5, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0] {
-            a0 = propagate(&a0, &value(vmax), &value(km), dt).unwrap();
+            a0 = propagate(&a0, &value(vmax), &value(km), dt, false).unwrap();
             assert!(
                 a0.value() > 0.0 && a0.value() < previous,
                 "dt={dt}: a={} previous={previous}",

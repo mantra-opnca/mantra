@@ -48,9 +48,11 @@ baseline, a dose, and a reset) and writes `reports/iv_initial_state_predictions.
   reset (each chunk time-shifted so the reset folds into its initial condition, with any active
   infusion carried over) and sums the chunk gradients. A partial reset couples the chunks through the
   surviving compartments and is rejected by the adjoint explicitly.
-- **Michaelis-Menten zero baseline.** The kernel short-circuits an exactly-zero amount (it takes
-  `log`), which would drop the sensitivity of a parameter-valued baseline whose value is exactly 0;
-  that case is an explicit numerical error rather than a silently wrong derivative.
+- **Michaelis-Menten zero baseline.** A parameter-valued baseline whose value is exactly 0 still has
+  a nonzero sensitivity (`dA/dA0 = exp(-Vmax t / Km)` at `A0 = 0`). The kernel forms the Lambert-W
+  argument without `log` in that case instead of short-circuiting the zero amount; a unit test checks
+  the first and second derivative against the closed form and an integration test checks the kernel
+  against the `generic_ode` solve.
 - **Transit and absorption histories.** Those kernels have no persistent state, so a full reset
   discards the dose history and restarts the baseline decay at the reset time; a named partial reset
   is exact for `mammillary_linear` `absorption` dosing (its histories are independent of the named
@@ -91,5 +93,4 @@ MANTRA's points follow the green closed-form oracle instead.
 
 - The occasion-aware `generic_ode` path has no directed third-order route (an explicit rejection
   that predates this work), so occasion baselines are covered to second order there.
-- The other limits above (partial-reset adjoint rejection, transit partial resets, Michaelis-Menten
-  zero baseline) are unchanged.
+- The other limits above (partial-reset adjoint rejection, transit partial resets) are unchanged.

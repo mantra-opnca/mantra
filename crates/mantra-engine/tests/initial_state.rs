@@ -1124,6 +1124,19 @@ fn with_a0(document: &mut Value, eta: &str) {
             {"op": "exp", "arg": {"op": "random_effect", "id": eta}}]}}));
 }
 
+/// Like `with_a0`, but the individual baseline is `A0 * eta`: exactly 0 at `eta = 0` while its
+/// derivative with respect to `eta` (`A0`) is not.
+fn with_a0_times_eta(document: &mut Value, eta: &str) {
+    with_a0(document, eta);
+    let individual = document["scientific_model"]["individual_parameters"]
+        .as_array_mut()
+        .unwrap()
+        .last_mut()
+        .unwrap();
+    individual["expression"] = json!({"op": "multiply", "args": [
+        {"op": "fixed", "id": "A0"}, {"op": "random_effect", "id": eta}]});
+}
+
 fn build(document: &Value) -> ExecutableModelPlan {
     load_model_package(&serde_json::to_vec(document).unwrap())
         .unwrap()
@@ -1134,8 +1147,23 @@ fn build(document: &Value) -> ExecutableModelPlan {
 
 #[test]
 fn michaelis_menten_baseline_and_reset_match_the_diffsol_generic_ode() {
+    michaelis_menten_baseline_matches_the_diffsol_generic_ode(false);
+}
+
+/// A parameter-valued baseline that is exactly 0 (`A0 * eta` at `eta = 0`) still has a nonzero
+/// sensitivity `dA/deta`; the kernel must carry it rather than short-circuit the zero amount.
+#[test]
+fn michaelis_menten_zero_valued_parameter_baseline_carries_its_sensitivity() {
+    michaelis_menten_baseline_matches_the_diffsol_generic_ode(true);
+}
+
+fn michaelis_menten_baseline_matches_the_diffsol_generic_ode(zero_valued: bool) {
     let mut document = nonlinear_document("one_compartment_michaelis_menten_multi_dose.model.json");
-    with_a0(&mut document, "ETA_VMAX");
+    if zero_valued {
+        with_a0_times_eta(&mut document, "ETA_VMAX");
+    } else {
+        with_a0(&mut document, "ETA_VMAX");
+    }
     let mut kernel = document.clone();
     kernel["scientific_model"]["components"][0]["initial_state"] =
         json!({"central": {"source": "individual", "id": "A0_i"}});
@@ -1176,7 +1204,7 @@ fn michaelis_menten_baseline_and_reset_match_the_diffsol_generic_ode() {
     ];
     let population = compile_events(&records).unwrap();
     let solver = GenericOdeSolverPolicy::default();
-    let eta = [0.2];
+    let eta = [if zero_valued { 0.0 } else { 0.2 }];
     let k = simulate_subject_with_sensitivities(&kernel, &population.subjects[0], &eta, solver)
         .unwrap();
     let o =
@@ -1210,8 +1238,17 @@ fn michaelis_menten_baseline_and_reset_match_the_diffsol_generic_ode() {
             );
         }
     }
-    // The zero-valued parameter baseline guard is exercised separately; here A0_i > 0.
-    assert!(k[0].prediction.prediction > 0.0);
+    if zero_valued {
+        // Before any dose the amount is 0, but its eta-derivative is dA/dA0 * A0 != 0.
+        assert_eq!(k[0].prediction.prediction, 0.0);
+        assert!(
+            k[0].eta_derivatives[0].abs() > 1e-3,
+            "{:?}",
+            k[0].eta_derivatives
+        );
+    } else {
+        assert!(k[0].prediction.prediction > 0.0);
+    }
 }
 
 #[test]
@@ -1475,6 +1512,12 @@ fn derivative_styles_agree_for_a_parameter_baseline_on_every_analytical_kernel()
     mm["scientific_model"]["components"][0]["initial_state"] =
         json!({"central": {"source": "individual", "id": "A0_i"}});
     assert_derivative_styles_agree(&build(&mm), &records, &[0.2]);
+    // The same kernel with a baseline that is exactly 0 but parameter-dependent (`A0 * eta`, eta = 0).
+    let mut mm_zero = nonlinear_document("one_compartment_michaelis_menten_multi_dose.model.json");
+    with_a0_times_eta(&mut mm_zero, "ETA_VMAX");
+    mm_zero["scientific_model"]["components"][0]["initial_state"] =
+        json!({"central": {"source": "individual", "id": "A0_i"}});
+    assert_derivative_styles_agree(&build(&mm_zero), &records, &[0.0]);
     // one_compartment_zero_order_elimination
     let mut zo = nonlinear_document("one_compartment_zero_order_elimination_multi_dose.model.json");
     with_a0(&mut zo, "ETA_K0");
