@@ -151,12 +151,17 @@ built on second-order, joint second-order, or joint higher/third-order sensitivi
 `conditional_nll_joint_gradient_hessian`, `conditional_nll_joint_higher_order_derivatives`,
 `conditional_nll_joint_third_order_derivatives`, `conditional_nll_joint_hessian_vector_jet`,
 `evaluate_subject`, `evaluate_population`, `simulate_subject_stochastic`,
-`simulate_population_stochastic`); only the genuinely first-order-only entry points
-(`simulate_subject_with_sensitivities`, `conditional_nll_gradient`,
-`subject_data_fisher_information`) stay permanently guarded — **matching the kappa/Pi occasion
-path's own limits**, not falling short of them (occasion-block models hard-reject those same three
-functions today too, so this is parity, not a shortfall). `reject_iov_lumped` stays in place at
-`compute_population_diagnostics` — RQ-d is still not attempted (see below).
+`simulate_population_stochastic`); only the raw first-order `simulate_subject_with_sensitivities`
+stays guarded. Round 2 also guarded `conditional_nll_gradient` and
+`subject_data_fisher_information`; issue #192 (2026-09-19) lifted those two by dispatching them to
+`simulate_subject_with_iov_lumped_sensitivities` (round 3's masked first-order repack), which is
+what `EtaOptimizerMode::FisherScoring` calls. Evidence:
+`fisher_scoring_reaches_iov_lumped_via_masked_first_order_sensitivities` (finite-difference
+gradient oracle at distinct nonzero per-group etas, agreement with the masked second-order gradient,
+an independently rebuilt Gauss-Newton data information, exact zero derivative for not-yet-active
+groups, and `FisherScoring`/`DampedNewton` agreeing on the mode). At the end of round 2,
+`reject_iov_lumped` still guarded `compute_population_diagnostics` (RQ-d not yet attempted); round 3
+removed that guard (see "RQ-d (light approach)" below).
 
 ### The masked-eta derivative contract
 

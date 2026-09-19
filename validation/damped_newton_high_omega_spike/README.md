@@ -207,10 +207,10 @@ subject (`DampedNewton` | `FisherScoring` | `TrustRegion`):
 | `shash_kurtosis_only` identity (150 subj.) | 148.8, **99 failed** \| 13.9 \| 9.5 | 0.054 \| 0.010 \| 0.003 |
 
 Two constraints on the alternatives, both found here:
-- **`FisherScoring` is unsupported for `iov_lumped` models.** All 50 (`iov_lumped_eta`) and 6
-  (`one_compartment_oral_iov_lumped`) subjects fail with `unsupported feature:
-  conditional_nll_gradient does not support iov_lumped declarations`. `TrustRegion` and
-  `DampedNewton` work there.
+- **`FisherScoring` was unsupported for `iov_lumped` models when this census was taken.** All 50
+  (`iov_lumped_eta`) and 6 (`one_compartment_oral_iov_lumped`) subjects failed with `unsupported
+  feature: conditional_nll_gradient does not support iov_lumped declarations`. Issue #192 lifted
+  that guard (2026-09-19); the census tables below predate it.
 - **Occasion-block models are out of scope of this census**: `evaluate_population` rejects them
   (`evaluate_population_with_pred`) under every optimizer; they take a different path.
 
@@ -242,12 +242,12 @@ needs a per-subject fallback hook in the engine; `retry_captured_subjects` today
 captured subjects at the population level). It would fix the 99/15/102 failures, but only after each
 failing subject has burned the 200-iteration cap: measured 22321 iterations against 1430 for (a) at
 the failing point (16×), it does nothing for the slow converging cases above (tier5 3×, iov_same
-10×), and a `FisherScoring` fallback would have to skip `iov_lumped` models (§6.3). A failed-flag
+10×), and a `FisherScoring` fallback would have had to skip `iov_lumped` models (§6.3; lifted by #192). A failed-flag
 fallback also cannot catch the silent wrong-mode collapse of heavy_tail §6.3.
 
 **(c) Default `eta_optimizer` becomes `FisherScoring`.** It converges all 150 at every point here and
-is 2–11× faster than the current default on the large tiers, but: it is **unsupported for
-`iov_lumped` models** (§6.3); it is never bitwise identical to `DampedNewton` (converged etas differ
+is 2–11× faster than the current default on the large tiers, but: it was **unsupported for
+`iov_lumped` models** when measured (§6.3; lifted by #192); it is never bitwise identical to `DampedNewton` (converged etas differ
 by 2e-9 to 2e-6 on every fixture, e.g. 5e-7 at tier5), so every default-policy result in `validation/`
 would move; and it changes the algorithm behind every default fit. `TrustRegion` shows the same
 pattern (works on `iov_lumped`; fastest on iterations; its 4–15 failures at `nu ≥ 1` remain).
@@ -364,8 +364,8 @@ for every optimizer in the large-scale run).
 ### 8.3 What was not done
 
 - `retry_captured_subjects` and the default eta optimizer are unchanged (candidates (b), (c)).
-  `FisherScoring` remains unsupported for `iov_lumped` models; that is independent of this change and
-  was not filed as a separate issue.
+  `FisherScoring` was unsupported for `iov_lumped` models at the time of this change; that was
+  independent of it and was tracked as #192, which later lifted the guard.
 - `validation/parallel/README.md`'s Amdahl numbers (p, T_serial, speedups) were not rewritten: the
   regenerated summary gives p = 0.9676, R² = 0.9985 against the README's 0.9621, 0.9926. Those are
   closure timings, not fits, and move with the machine.

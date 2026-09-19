@@ -335,10 +335,9 @@ pub fn reject_occasion_level_random_effects(
 /// once per subject rather than once per occasion segment (issue #183). Without this guard, a
 /// caller unaware of `iov_lumped` would silently fall through to naive full-eta evaluation — the
 /// exact known-unsound "sum every occasion group's eta into one expression" pattern
-/// `validation/iov/README.md` flags — rather than an explicit error. Only
-/// `mantra_engine::iov_lumped::simulate_subject_with_iov_lumped` understands `iov_lumped` so far
-/// (issue #183 research spike: plain forward simulation only); every other entry point that
-/// would otherwise misapply plain per-subject evaluation must call this first.
+/// `validation/iov/README.md` flags — rather than an explicit error. Entry points that dispatch
+/// to `mantra_engine::iov_lumped`'s masked evaluation do not call this; every other entry point
+/// that would otherwise misapply plain per-subject evaluation must call it first.
 pub fn reject_iov_lumped(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
     if !model.iov_lumped.is_empty() {
         return Err(MantraError::Unsupported(format!(
@@ -2918,6 +2917,22 @@ pub fn conditional_nll_joint_hessian_vector_jet(
     Ok(total)
 }
 
+/// First-order eta sensitivities for the eta-only entry points below. An `iov_lumped` model takes
+/// the masked-eta path (each occasion group's eta drives only its own segment), because
+/// `simulate_subject_with_sensitivities` itself stays guarded against the unmasked summed-eta
+/// evaluation.
+fn eta_first_order_sensitivities(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionSensitivity>> {
+    if !model.iov_lumped.is_empty() {
+        return iov_lumped::simulate_subject_with_iov_lumped_sensitivities(model, subject, eta);
+    }
+    simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)
+}
+
 /// Exact gradient of the conditional-mode objective (first-order sensitivities only, no
 /// Hessian) — backs `EtaOptimizerMode::FisherScoring`'s gradient step, which pairs it with the
 /// exact Gauss-Newton `eta_fisher_information` for curvature, keeping Fisher scoring's
@@ -2929,10 +2944,8 @@ pub fn conditional_nll_gradient(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_gradient")?;
-    reject_iov_lumped(model, "conditional_nll_gradient")?;
     let q = eta.len();
-    let sensitivities =
-        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
+    let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     for sensitivity in &sensitivities {
@@ -2973,10 +2986,8 @@ pub fn subject_data_fisher_information(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Vec<f64>>> {
     reject_occasion_level_random_effects(model, "subject_data_fisher_information")?;
-    reject_iov_lumped(model, "subject_data_fisher_information")?;
     let q = eta.len();
-    let sensitivities =
-        simulate_subject_with_sensitivities(model, subject, eta, generic_ode_solver)?;
+    let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut information = vec![vec![0.0; q]; q];
     for sensitivity in &sensitivities {
         let prediction = &sensitivity.prediction;
@@ -4722,6 +4733,14 @@ mod tests {
     /// `eta_only_entry_points_reject_iov_lumped` can exercise every entry point without depending
     /// on that module's private test helpers.
     fn iov_lumped_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        iov_lumped_fixture_with_observations([0.0, 0.0, 0.0])
+    }
+
+    /// [`iov_lumped_fixture`] with a caller-chosen observed value in each of the three occasions,
+    /// so a test can put the conditional mode away from eta = 0 with a distinct residual per group.
+    fn iov_lumped_fixture_with_observations(
+        observations: [f64; 3],
+    ) -> (ExecutableModelPlan, SegmentedPopulation) {
         use mantra_data::DoseAdministration;
         use mantra_model::{
             AdministrationRoute, Endpoint, Expression, IndividualParameter, IovLumpedDeclaration,
@@ -4873,7 +4892,9 @@ mod tests {
                 time: 5.0,
                 order: None,
                 source_row: 1,
-                event: mantra_data::EventKind::Observation { value: 0.0 },
+                event: mantra_data::EventKind::Observation {
+                    value: observations[0],
+                },
             },
             EventRecord {
                 subject: subject.clone(),
@@ -4895,7 +4916,9 @@ mod tests {
                 time: 15.0,
                 order: None,
                 source_row: 3,
-                event: mantra_data::EventKind::Observation { value: 0.0 },
+                event: mantra_data::EventKind::Observation {
+                    value: observations[1],
+                },
             },
             EventRecord {
                 subject: subject.clone(),
@@ -4917,7 +4940,9 @@ mod tests {
                 time: 25.0,
                 order: None,
                 source_row: 5,
-                event: mantra_data::EventKind::Observation { value: 0.0 },
+                event: mantra_data::EventKind::Observation {
+                    value: observations[2],
+                },
             },
         ];
         let population = compile_events(&records).unwrap();
@@ -5009,13 +5034,13 @@ mod tests {
     /// instead. After round 2's three phases wired masked-eta sensitivities into the three shared
     /// dispatch points (`simulate_subject_with_second_order_sensitivities`,
     /// `simulate_subject_with_joint_second_order_sensitivities`,
-    /// `simulate_subject_with_joint_derivatives_through_order_directed`), the entries left here
-    /// are exactly the ones round 2 deliberately did **not** build masked-eta support for —
-    /// first-order-only entry points (`simulate_subject_with_sensitivities`,
-    /// `conditional_nll_gradient`, `subject_data_fisher_information`), matching the kappa/Pi
-    /// occasion path's own first-order-only limits rather than falling short of them. Everything
-    /// that does reach an `iov_lumped` model now lives in
-    /// `eta_only_entry_points_reach_iov_lumped_via_masked_eta_sensitivities`.
+    /// `simulate_subject_with_joint_derivatives_through_order_directed`), the only entry left
+    /// here is the raw first-order `simulate_subject_with_sensitivities`, which stays guarded.
+    /// Issue #192 moved `conditional_nll_gradient` and `subject_data_fisher_information` out of
+    /// this list: they dispatch to the masked first-order path instead. Everything that does
+    /// reach an `iov_lumped` model lives in
+    /// `eta_only_entry_points_reach_iov_lumped_via_masked_eta_sensitivities` and
+    /// `fisher_scoring_reaches_iov_lumped_via_masked_first_order_sensitivities`.
     #[test]
     fn eta_only_entry_points_reject_iov_lumped() {
         let (model, population) = iov_lumped_fixture();
@@ -5029,14 +5054,119 @@ mod tests {
             simulate_subject_with_sensitivities(&model, subject, &eta, solver),
             "simulate_subject_with_sensitivities",
         );
-        assert_iov_lumped_rejection(
-            conditional_nll_gradient(&model, subject, &eta, solver),
-            "conditional_nll_gradient",
-        );
-        assert_iov_lumped_rejection(
-            subject_data_fisher_information(&model, subject, &eta, solver),
-            "subject_data_fisher_information",
-        );
+    }
+
+    /// Issue #192: `conditional_nll_gradient` and `subject_data_fisher_information` (the two
+    /// calls `EtaOptimizerMode::FisherScoring` makes) reach an `iov_lumped` model through the
+    /// masked first-order sensitivities. Each check fails under the unmasked summed-eta
+    /// evaluation, because every group's eta is distinct and nonzero here.
+    #[test]
+    fn fisher_scoring_reaches_iov_lumped_via_masked_first_order_sensitivities() {
+        let (model, population) = iov_lumped_fixture_with_observations([1.0, 1.9, 1.5]);
+        let subject = &population.subjects[0];
+        let solver = GenericOdeSolverPolicy::default();
+        let q = model.eta_dimension();
+        assert_eq!(q, 4);
+        let eta = vec![0.10, -0.25, 0.30, 0.15];
+
+        let (nll, gradient) = conditional_nll_gradient(&model, subject, &eta, solver).unwrap();
+        assert!((nll - conditional_nll(&model, subject, &eta, solver).unwrap()).abs() < 1e-10);
+
+        // Independent oracle: central finite differences of the masked value path.
+        let h = 1e-6;
+        for k in 0..q {
+            let mut plus = eta.clone();
+            let mut minus = eta.clone();
+            plus[k] += h;
+            minus[k] -= h;
+            let fd = (conditional_nll(&model, subject, &plus, solver).unwrap()
+                - conditional_nll(&model, subject, &minus, solver).unwrap())
+                / (2.0 * h);
+            assert!(
+                (gradient[k] - fd).abs() < 1e-6 * (1.0 + fd.abs()),
+                "gradient[{k}] = {} vs finite difference {fd}",
+                gradient[k]
+            );
+        }
+
+        // Same gradient as the masked second-order path the DampedNewton search uses.
+        let (_, second_order_gradient, _) =
+            conditional_nll_gradient_hessian(&model, subject, &eta, solver).unwrap();
+        for k in 0..q {
+            assert!((gradient[k] - second_order_gradient[k]).abs() < 1e-9);
+        }
+
+        // Data-only Gauss-Newton block rebuilt from the second-order path's masked eta gradients.
+        let information = subject_data_fisher_information(&model, subject, &eta, solver).unwrap();
+        let mut expected = vec![vec![0.0; q]; q];
+        for sensitivity in iov_lumped::simulate_subject_with_iov_lumped_second_order_sensitivities(
+            &model, subject, &eta,
+        )
+        .unwrap()
+        {
+            if matches!(
+                sensitivity.prediction.record_state,
+                PredictionRecordState::Missing | PredictionRecordState::Excluded
+            ) {
+                continue;
+            }
+            let weight = model
+                .residual
+                .fisher_weight(sensitivity.prediction.prediction);
+            for (row, left) in expected.iter_mut().zip(&sensitivity.eta_gradient) {
+                for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
+                    *cell += weight * left * right;
+                }
+            }
+        }
+        for (a, row) in information.iter().enumerate() {
+            for (b, &value) in row.iter().enumerate() {
+                assert!((value - information[b][a]).abs() < 1e-12);
+                assert!((value - expected[a][b]).abs() < 1e-9 * (1.0 + expected[a][b].abs()));
+            }
+        }
+        assert!(information[3][3] > 0.0);
+        // A group that has not yet been active contributes exactly zero derivative: the
+        // occasion-1 prediction cannot depend on occasion 2's or 3's group eta.
+        let first =
+            &iov_lumped::simulate_subject_with_iov_lumped_sensitivities(&model, subject, &eta)
+                .unwrap()[0];
+        assert_eq!(first.eta_derivatives[2], 0.0);
+        assert_eq!(first.eta_derivatives[3], 0.0);
+        assert!(first.eta_derivatives[1] != 0.0);
+
+        // The FisherScoring search itself, and the identifiability screen that also calls
+        // `subject_data_fisher_information`, now run on the model.
+        let damped = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::DampedNewton,
+            ..RuntimePolicy::default()
+        };
+        let fisher = RuntimePolicy {
+            eta_optimizer: mantra_model::EtaOptimizerMode::FisherScoring,
+            ..RuntimePolicy::default()
+        };
+        let screened = RuntimePolicy {
+            unidentifiable_eta_policy: UnidentifiableEtaPolicy::ShrinkToPriorMean,
+            ..RuntimePolicy::default()
+        };
+        let damped_mode = evaluate_subject(&model, subject, &damped).unwrap();
+        let fisher_mode = evaluate_subject(&model, subject, &fisher).unwrap();
+        assert!(damped_mode.converged);
+        assert!(fisher_mode.converged);
+        for k in 0..q {
+            assert!(
+                (damped_mode.eta[k] - fisher_mode.eta[k]).abs() < 1e-4,
+                "eta[{k}]: DampedNewton {} vs FisherScoring {}",
+                damped_mode.eta[k],
+                fisher_mode.eta[k]
+            );
+        }
+        // The mode is genuinely away from zero, so a search that never moved would not pass.
+        assert!(fisher_mode.eta.iter().any(|e| e.abs() > 1e-3));
+        let (_, at_mode) =
+            conditional_nll_gradient(&model, subject, &fisher_mode.eta, solver).unwrap();
+        assert!(at_mode.iter().all(|g| g.abs() < 1e-3), "{at_mode:?}");
+        assert!(evaluate_subject(&model, subject, &screened).is_ok());
     }
 
     /// Issue #183 round 2, Phase 1: once `simulate_subject_with_second_order_sensitivities`

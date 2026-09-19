@@ -211,10 +211,10 @@ group shares one fitted variance (`compile()` cross-checks that the tie, when de
 every group).
 
 **Execution status.** Masked-eta execution and its sensitivities reach every derivative order for
-the one-compartment analytical kernel except the three functions permanently restricted to
-first-order-only, eta-fixed evaluation (`simulate_subject_with_sensitivities`,
-`conditional_nll_gradient`, `subject_data_fisher_information`) — exact parity with the kappa/Pi
-occasion path's own limits on those same three functions, not a shortfall. Every `mantra fit`
+the one-compartment analytical kernel except the raw first-order
+`simulate_subject_with_sensitivities`, which stays guarded (occasion-block models reject it too).
+`conditional_nll_gradient` and `subject_data_fisher_information` dispatch to the masked first-order
+path, so `EtaOptimizerMode::FisherScoring` runs on an `iov_lumped` model (issue #192). Every `mantra fit`
 optimizer (including the default `rtr`) and both `mantra uncertainty` metric operators
 (`full_observed_laplace_hessian`, `expected_block_product_information`) reach an `iov_lumped`
 model, as does `mantra diagnostics`, which reports a presentational
