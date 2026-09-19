@@ -3444,6 +3444,270 @@ impl ExecutableModelPlan {
         Ok((fixed, random))
     }
 
+    fn check_eta_kappa_dimensions(&self, eta: &[f64], kappa: &[f64]) -> Result<()> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        Ok(())
+    }
+
+    /// Initial-amount baseline (issue #105) for one occasion group, value style: eta and that
+    /// group's own kappa are zero-derivative constants, mirroring
+    /// [`Self::individual_values_with_kappa`]'s scope. A baseline that references a kappa is
+    /// re-drawn with the kappa of whichever group is active when it is (re)evaluated, so callers
+    /// evaluate it once at time zero and again at every reset — never once per subject.
+    pub fn initial_state_with_kappa_value(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<Vec<Option<ForwardValue>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.check_eta_kappa_dimensions(eta, kappa)?;
+        let fixed = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    ForwardValue::constant(parameter.value, 0),
+                )
+            })
+            .collect();
+        let mut random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .zip(eta.iter().map(|value| ForwardValue::constant(*value, 0)))
+            .collect();
+        if let Some(occasion_block) = &self.occasion_block {
+            random.extend(
+                occasion_block
+                    .kappa_ids
+                    .iter()
+                    .cloned()
+                    .zip(kappa.iter().map(|value| ForwardValue::constant(*value, 0))),
+            );
+        }
+        self.initial_state_forward(&fixed, &random, 0)
+    }
+
+    /// As [`Self::initial_state_with_kappa_value`], second order, in the *local* `[eta;
+    /// kappa_local]` coordinate (dimension `q + r`) with fixed effects held constant — the
+    /// baseline sibling of [`Self::second_order_individual_values_with_kappa`], to be embedded into
+    /// the subject's global width by the same slot map.
+    pub fn initial_state_with_kappa_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<Vec<Option<SecondOrderDual>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.check_eta_kappa_dimensions(eta, kappa)?;
+        let dimension = self.eta_ids.len() + kappa.len();
+        let fixed = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual::constant(parameter.value, dimension),
+                )
+            })
+            .collect();
+        let mut random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| (id, seeded_second_order_dual(eta[index], index, dimension)))
+            .collect();
+        if let Some(occasion_block) = &self.occasion_block {
+            let offset = self.eta_ids.len();
+            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
+                |(index, id)| {
+                    (
+                        id,
+                        seeded_second_order_dual(kappa[index], offset + index, dimension),
+                    )
+                },
+            ));
+        }
+        self.initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// As [`Self::initial_state_with_kappa_second_order`] in the *local joint* `[fixed_log; eta;
+    /// kappa_local]` coordinate (dimension `p + q + r`) — the baseline sibling of
+    /// [`Self::joint_second_order_individual_values_with_kappa`].
+    pub fn joint_initial_state_with_kappa_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<Vec<Option<SecondOrderDual>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.check_eta_kappa_dimensions(eta, kappa)?;
+        let p = self.fixed_parameter_ids.len();
+        let q = self.eta_ids.len();
+        let dimension = p + q + kappa.len();
+        let fixed = self.joint_second_order_fixed_seeds(dimension);
+        let mut random: BTreeMap<_, _> = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                (
+                    id,
+                    seeded_second_order_dual(eta[index], p + index, dimension),
+                )
+            })
+            .collect();
+        if let Some(occasion_block) = &self.occasion_block {
+            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
+                |(index, id)| {
+                    (
+                        id,
+                        seeded_second_order_dual(kappa[index], p + q + index, dimension),
+                    )
+                },
+            ));
+        }
+        self.initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// As [`Self::initial_state_with_kappa_value`] for `iov_lumped`'s masking contract (issue
+    /// #183): every eta in `masked_indices` is a hard-zero constant, and the individual-parameter
+    /// definitions are the transform-masked ones (issue #110), so an inactive occasion group's
+    /// eta contributes nothing to a baseline either — including through a transform that is
+    /// nonzero at the origin.
+    pub fn initial_state_masked_value(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<Vec<Option<ForwardValue>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.check_eta_kappa_dimensions(eta, &[])?;
+        let fixed = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    ForwardValue::constant(parameter.value, 0),
+                )
+            })
+            .collect();
+        let random = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let value = if masked_indices.contains(&index) {
+                    0.0
+                } else {
+                    eta[index]
+                };
+                (id, ForwardValue::constant(value, 0))
+            })
+            .collect();
+        self.with_transform_masked_definitions(masked_indices)
+            .initial_state_forward(&fixed, &random, 0)
+    }
+
+    /// As [`Self::second_order_individual_values_masked`], for the initial-amount baseline
+    /// (issue #105): eta-only coordinate (dimension `q`), fixed effects held constant.
+    pub fn initial_state_masked_second_order(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<Vec<Option<SecondOrderDual>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.check_eta_kappa_dimensions(eta, &[])?;
+        let dimension = self.eta_ids.len();
+        let fixed = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    SecondOrderDual::constant(parameter.value, dimension),
+                )
+            })
+            .collect();
+        let random = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let dual = if masked_indices.contains(&index) {
+                    SecondOrderDual::constant(0.0, dimension)
+                } else {
+                    seeded_second_order_dual(eta[index], index, dimension)
+                };
+                (id, dual)
+            })
+            .collect();
+        self.with_transform_masked_definitions(masked_indices)
+            .initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// As [`Self::joint_second_order_individual_values_masked`], for the initial-amount baseline
+    /// (issue #105): joint `[fixed_log; eta]` coordinate (dimension `p + q`).
+    pub fn joint_initial_state_masked_second_order(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<Vec<Option<SecondOrderDual>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.check_eta_kappa_dimensions(eta, &[])?;
+        let p = self.fixed_parameter_ids.len();
+        let dimension = p + self.eta_ids.len();
+        let fixed = self.joint_second_order_fixed_seeds(dimension);
+        let random = self
+            .eta_ids
+            .iter()
+            .cloned()
+            .enumerate()
+            .map(|(index, id)| {
+                let dual = if masked_indices.contains(&index) {
+                    SecondOrderDual::constant(0.0, dimension)
+                } else {
+                    seeded_second_order_dual(eta[index], p + index, dimension)
+                };
+                (id, dual)
+            })
+            .collect();
+        self.with_transform_masked_definitions(masked_indices)
+            .initial_state_forward(&fixed, &random, dimension)
+    }
+
     /// Exact gradient/Hessian/third-order/fourth-order tensors of each compiled individual
     /// parameter in the joint `[fixed_log; eta]` coordinate — the issue #27 extension of
     /// `joint_second_order_individual_values` to `HigherOrderDual`, via the *same* generic
@@ -9004,14 +9268,6 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
             &kernel,
             &individual_parameter_definitions,
         )?;
-        if !initial_state.is_empty() && (occasion_block.is_some() || !iov_lumped.is_empty()) {
-            return Err(MantraError::Unsupported(
-                "initial_state combined with occasion-level random effects or iov_lumped is not \
-yet executable: the occasion-aware kernels do not re-evaluate a baseline per occasion segment \
-(issue #105)"
-                    .into(),
-            ));
-        }
         let plan = ExecutableModelPlan {
             model: self.clone(),
             kernel,

@@ -172,9 +172,14 @@ validated against independent algorithms (closed forms, the matrix-exponential k
 handles a reset by splitting the subject into independent adjoint problems at each full reset —
 diffsol's own reset step does not give the exact gradient for a reset-to-baseline (a singular state
 Jacobian, measured at ~1e-3 relative error), so a *partial* reset is an explicit adjoint rejection.
-`initial_state` combined with occasion-level random effects or `iov_lumped` is not yet executable and
-is rejected at `compile()`: the occasion-aware kernels do not yet re-evaluate a baseline per occasion
-segment.
+With occasion-level random effects a baseline may reference kappa: it is evaluated with the
+occasion active at time zero and re-evaluated with the occasion active at each `reset`, so a reset
+in a later occasion restores that occasion's baseline, not the first one's. Occasion switches alone
+never redraw amounts. Under `iov_lumped`, inactive groups' etas (including any declared transform's
+nonzero-at-origin output) are masked out of the baseline exactly as they are out of individual
+parameters. Both are covered at value, first, second and directed third order for the analytical
+one-compartment kernel and (value and second order) `generic_ode`; the occasion-aware `generic_ode`
+path has no directed third-order route, which stays an explicit rejection.
 
 **Occasion-level random effects (issue #52).** A random-effect block may declare `"level": {"occasion": {...}}`; subject-level blocks omit
 `level`, so IIV-only packages keep their canonical form and semantic hash. Occasions are defined

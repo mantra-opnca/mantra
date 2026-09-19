@@ -1,0 +1,20 @@
+{
+  "issue": 105,
+  "oracle": "hand-derived piecewise closed form, occasion-specific baseline at each reset",
+  "kernels": {
+    "analytical": {
+      "max_abs_error_vs_oracle": 1.4210854715202004e-14,
+      "max_rel_error_vs_oracle": 1.7247472524654663e-16,
+      "max_abs_distance_from_stale_baseline_alternative": 45.1947668017474,
+      "tolerance_rel": 1e-12
+    },
+    "ode": {
+      "max_abs_error_vs_oracle": 5.03690399966672e-06,
+      "max_rel_error_vs_oracle": 9.934655788025362e-07,
+      "max_abs_distance_from_stale_baseline_alternative": 45.19476680336768,
+      "tolerance_rel": 1e-05
+    }
+  },
+  "max_relative_separation_of_stale_baseline_alternative": 0.4779542232389841,
+  "passed": true
+}

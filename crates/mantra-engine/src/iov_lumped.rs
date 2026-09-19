@@ -28,6 +28,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result};
 
+use crate::initial_state;
 use crate::occasions::{build_subject_schedule, lower_for_execution, SubjectOccasionSchedule};
 use crate::{
     propagate, Prediction, PredictionJointHigherOrderSensitivity,
@@ -107,11 +108,15 @@ fn masked_eta_indices_for_group(
 /// identical `rule` (`mantra_model`'s own `compile()`-time restriction), so they resolve to the
 /// same occasion schedule and this needs only one `lower_for_execution` pass;
 /// `model.iov_lumped[0]`'s schedule is used for boundary detection and every other declaration's
-/// masking is the caller's own responsibility inside `seed`.
+/// masking is the caller's own responsibility inside `seed`. `baseline(active_group)` is the same
+/// masking applied to the declared initial amounts (issue #105): it is called for the first
+/// record's group and again at every reset, so a baseline that references an occasion eta is
+/// re-drawn from whichever group is active then rather than carried from the first occasion.
 fn iov_lumped_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     mut seed: impl FnMut(usize) -> Result<(T, T, Option<T>)>,
+    mut baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
     if model.iov_lumped.is_empty() {
         return Err(MantraError::Validation(
@@ -138,9 +143,10 @@ crate::simulate_subject_forward for a model without one"
     let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
     let (mut cl, mut v, mut ka) = seed(active_group)?;
     let dimension = cl.dimension();
+    let initial = baseline(active_group)?;
     let mut state = State {
-        gut: T::constant(0.0, dimension),
-        central: T::constant(0.0, dimension),
+        gut: initial_state::amount_or_zero(&initial, 1, dimension),
+        central: initial_state::amount_or_zero(&initial, 0, dimension),
         infusion_rate: T::constant(0.0, dimension),
         time: 0.0,
     };
@@ -162,10 +168,15 @@ crate::simulate_subject_forward for a model without one"
             mantra_data::EventKind::Dose { .. } | mantra_data::EventKind::SeriesEvent { .. } => {
                 unreachable!("unified doses and series events are lowered before this point")
             }
-            mantra_data::EventKind::Reset { .. } => {
-                return Err(MantraError::Unsupported(
-                    "reset events are not yet supported for this kernel (issue #105)".into(),
-                ));
+            mantra_data::EventKind::Reset { compartments } => {
+                let reset_baseline = baseline(active_group)?;
+                for index in initial_state::reset_indices(model, compartments)? {
+                    let amount = initial_state::amount_or_zero(&reset_baseline, index, dimension);
+                    match index {
+                        0 => state.central = amount,
+                        _ => state.gut = amount,
+                    }
+                }
             }
             mantra_data::EventKind::BolusDose { amount } => {
                 if administration == AdministrationRoute::ExtravascularFirstOrder {
@@ -299,25 +310,37 @@ pub fn simulate_subject_with_iov_lumped(
             model.eta_dimension()
         )));
     }
-    Ok(iov_lumped_forward(model, subject, |group| {
-        let mut masked = eta.to_vec();
-        for decl in &model.iov_lumped {
-            masked = masked_eta_for_segment(&masked, decl, group);
-        }
-        // Transform-masked-to-zero (issue #110): a declared transform's own output, not merely
-        // its raw input, must be hard-zeroed for an inactive occasion group — see
-        // `ExecutableModelPlan::with_transform_masked_definitions`'s doc comment.
-        let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
-        let plan = model.with_transform_masked_definitions(&masked_indices);
-        let individual = plan.individual_values(&masked)?;
-        Ok((
-            ForwardValue::constant(individual.clearance, 0),
-            ForwardValue::constant(individual.volume, 0),
-            individual
-                .absorption_rate
-                .map(|value| ForwardValue::constant(value, 0)),
-        ))
-    })?
+    Ok(iov_lumped_forward(
+        model,
+        subject,
+        |group| {
+            let mut masked = eta.to_vec();
+            for decl in &model.iov_lumped {
+                masked = masked_eta_for_segment(&masked, decl, group);
+            }
+            // Transform-masked-to-zero (issue #110): a declared transform's own output, not merely
+            // its raw input, must be hard-zeroed for an inactive occasion group — see
+            // `ExecutableModelPlan::with_transform_masked_definitions`'s doc comment.
+            let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
+            let plan = model.with_transform_masked_definitions(&masked_indices);
+            let individual = plan.individual_values(&masked)?;
+            Ok((
+                ForwardValue::constant(individual.clearance, 0),
+                ForwardValue::constant(individual.volume, 0),
+                individual
+                    .absorption_rate
+                    .map(|value| ForwardValue::constant(value, 0)),
+            ))
+        },
+        |group| {
+            let mut masked = eta.to_vec();
+            for decl in &model.iov_lumped {
+                masked = masked_eta_for_segment(&masked, decl, group);
+            }
+            let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
+            model.initial_state_masked_value(&masked, &masked_indices)
+        },
+    )?
     .into_iter()
     .map(|(prediction, _)| prediction)
     .collect())
@@ -349,15 +372,23 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
         gradient: value.eta_gradient,
         hessian: value.eta_hessian,
     };
-    Ok(iov_lumped_forward(model, subject, |group| {
-        let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-        let individual = model.second_order_individual_values_masked(eta, &masked)?;
-        Ok((
-            join(individual.clearance),
-            join(individual.volume),
-            individual.absorption_rate.map(join),
-        ))
-    })?
+    Ok(iov_lumped_forward(
+        model,
+        subject,
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            let individual = model.second_order_individual_values_masked(eta, &masked)?;
+            Ok((
+                join(individual.clearance),
+                join(individual.volume),
+                individual.absorption_rate.map(join),
+            ))
+        },
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            model.initial_state_masked_second_order(eta, &masked)
+        },
+    )?
     .into_iter()
     .map(|(prediction, value)| PredictionSecondOrderSensitivity {
         prediction,
@@ -391,15 +422,23 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
         gradient: value.gradient,
         hessian: value.hessian,
     };
-    Ok(iov_lumped_forward(model, subject, |group| {
-        let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-        let individual = model.joint_second_order_individual_values_masked(eta, &masked)?;
-        Ok((
-            join(individual.clearance),
-            join(individual.volume),
-            individual.absorption_rate.map(join),
-        ))
-    })?
+    Ok(iov_lumped_forward(
+        model,
+        subject,
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            let individual = model.joint_second_order_individual_values_masked(eta, &masked)?;
+            Ok((
+                join(individual.clearance),
+                join(individual.volume),
+                individual.absorption_rate.map(join),
+            ))
+        },
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            model.joint_initial_state_masked_second_order(eta, &masked)
+        },
+    )?
     .into_iter()
     .map(
         |(prediction, value)| PredictionJointSecondOrderSensitivity {
@@ -468,23 +507,44 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
         fixed_direction,
         max_order,
     };
-    Ok(iov_lumped_forward(model, subject, |group| {
-        let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
-        let individual =
-            model.joint_higher_order_individual_values_seeded_masked(eta, &seeding, &masked)?;
-        let truncate = |dual: HigherOrderDual| {
-            if max_order == 3 {
-                dual.truncate_to_third_order()
-            } else {
-                dual
+    let truncate = |dual: HigherOrderDual| {
+        if max_order == 3 {
+            dual.truncate_to_third_order()
+        } else {
+            dual
+        }
+    };
+    Ok(iov_lumped_forward(
+        model,
+        subject,
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            let individual =
+                model.joint_higher_order_individual_values_seeded_masked(eta, &seeding, &masked)?;
+            Ok((
+                truncate(individual.clearance),
+                truncate(individual.volume),
+                individual.absorption_rate.map(truncate),
+            ))
+        },
+        |group| {
+            if model.initial_state.is_empty() {
+                return Ok(Vec::new());
             }
-        };
-        Ok((
-            truncate(individual.clearance),
-            truncate(individual.volume),
-            individual.absorption_rate.map(truncate),
-        ))
-    })?
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            let (fixed, random) = model.joint_higher_order_seeds_masked(eta, &seeding, &masked)?;
+            let dimension = model.fixed_parameter_ids.len()
+                + model.eta_ids.len()
+                + usize::from(fixed_direction.is_some());
+            let amounts = model
+                .with_transform_masked_definitions(&masked)
+                .initial_state_forward(&fixed, &random, dimension)?;
+            Ok(amounts
+                .into_iter()
+                .map(|amount| amount.map(&truncate))
+                .collect())
+        },
+    )?
     .into_iter()
     .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
     .collect())
@@ -1523,6 +1583,263 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
                     "d2[{i}][t]={} vs contraction {d2_dt}",
                     hvp.dual.d2[i][t]
                 );
+            }
+        }
+    }
+
+    /// `test_model` (or its SHASH variant) plus a fixed `A0` and an amount baseline
+    /// `A0 * exp(ETA_CL_OCC1 + ETA_CL_OCC2 + ETA_CL_OCC3)` on the central compartment (issue #105):
+    /// under masking only the active occasion's eta reaches it.
+    fn with_baseline(mut model: ScientificModel) -> ExecutableModelPlan {
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("A0".into()),
+            value: 60.0,
+            unit: Unit::new("mg").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        model.individual_parameters.push(IndividualParameter {
+            id: SemanticId("A0_i".into()),
+            unit: Unit::new("mg").unwrap(),
+            expression: Expression::Multiply {
+                args: vec![
+                    fixed("A0"),
+                    Expression::Exp {
+                        arg: Box::new(Expression::Add {
+                            args: vec![
+                                random("ETA_CL_OCC1"),
+                                random("ETA_CL_OCC2"),
+                                random("ETA_CL_OCC3"),
+                            ],
+                        }),
+                    },
+                ],
+            },
+        });
+        let StructuralComponent::OneCompartmentLinear { initial_state, .. } =
+            &mut model.components[0]
+        else {
+            unreachable!("test_model is one_compartment_linear")
+        };
+        initial_state.insert(
+            SemanticId("central".into()),
+            mantra_model::InitialValueSource::Individual {
+                id: SemanticId("A0_i".into()),
+            },
+        );
+        model.compile().unwrap()
+    }
+
+    fn reset_record(time: f64, source_row: usize) -> mantra_data::EventRecord {
+        mantra_data::EventRecord {
+            subject: SubjectId("s1".into()),
+            time,
+            order: None,
+            source_row,
+            event: mantra_data::EventKind::Reset {
+                compartments: Vec::new(),
+            },
+        }
+    }
+
+    /// Doses at 0, 10, 20 open occasions 0, 1, 2; resets at 17 (occasion 1) and 22 (occasion 2).
+    fn subject_three_occasions_with_resets() -> SubjectEvents {
+        SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                dose(0.0, 0),
+                observation(5.0, 1),
+                dose(10.0, 2),
+                observation(15.0, 3),
+                reset_record(17.0, 4),
+                observation(18.0, 5),
+                dose(20.0, 6),
+                reset_record(22.0, 7),
+                observation(25.0, 8),
+            ],
+        }
+    }
+
+    /// Closed form, concentrations at `[5, 15, 18, 25]`: only the active occasion's eta is live,
+    /// so `k_g = CL * exp(eta_g) / V_i`, `A0_g = A0 * exp(eta_g)`, and each reset restores the
+    /// *active* occasion's baseline.
+    fn baseline_oracle(eta: &[f64; 4]) -> [f64; 4] {
+        let (cl, v, a0, dose) = (5.0, 50.0 * eta[0].exp(), 60.0, 100.0);
+        let occasion_eta = |g: usize| eta[1 + g];
+        let k = |g: usize| cl * occasion_eta(g).exp() / v;
+        let baseline = |g: usize| a0 * occasion_eta(g).exp();
+        let at_5 = (baseline(0) + dose) * (-k(0) * 5.0).exp();
+        let at_18 = baseline(1) * (-k(1) * 1.0).exp();
+        let at_25 = baseline(2) * (-k(2) * 3.0).exp();
+        // t = 15 sits in occasion 1 before its reset: occasion 0's decayed state, the second dose,
+        // then five hours of occasion 1's clearance.
+        let at_10 = (baseline(0) + dose) * (-k(0) * 10.0).exp() + dose;
+        let at_15 = at_10 * (-k(1) * 5.0).exp();
+        [at_5 / v, at_15 / v, at_18 / v, at_25 / v]
+    }
+
+    fn observed_at(predictions: &[Prediction], times: &[f64]) -> Vec<f64> {
+        times
+            .iter()
+            .map(|time| {
+                predictions
+                    .iter()
+                    .find(|prediction| prediction.time == *time)
+                    .unwrap()
+                    .prediction
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_reset_restores_the_active_occasions_masked_baseline() {
+        let plan = with_baseline(test_model().model);
+        let subject = subject_three_occasions_with_resets();
+        let eta = [0.10, 0.30, -0.40, 0.15];
+        let predictions = simulate_subject_with_iov_lumped(&plan, &subject, &eta).unwrap();
+        let got = observed_at(&predictions, &[5.0, 15.0, 18.0, 25.0]);
+        let want = baseline_oracle(&eta);
+        for (g, w) in got.iter().zip(want) {
+            assert!((g - w).abs() < 1e-12 * w.abs(), "got {g}, want {w}");
+        }
+        // Using occasion 0's baseline at the resets (the plausible wrong implementation) gives a
+        // different answer at both post-reset records.
+        let (v, k1, k2) = (50.0 * eta[0].exp(), 5.0 * eta[2].exp(), 5.0 * eta[3].exp());
+        let stale_18 = 60.0 * eta[1].exp() * (-(k1 / v)).exp() / v;
+        let stale_25 = 60.0 * eta[1].exp() * (-(k2 / v) * 3.0).exp() / v;
+        assert!((got[2] - stale_18).abs() > 1e-3 * got[2]);
+        assert!((got[3] - stale_25).abs() > 1e-3 * got[3]);
+    }
+
+    #[test]
+    fn a_nonzero_at_origin_transform_is_hard_zeroed_in_the_baseline_too() {
+        // After the reset at t = 17 the state is the occasion-1 baseline alone, so the t = 18 and
+        // t = 25 predictions cannot depend on OCC1's transform. They must match the untransformed
+        // model bit for bit; a baseline that let sinh(epsilon / delta) leak through would not.
+        let plain = with_baseline(test_model().model);
+        let transformed = with_baseline(test_model_with_shash_on_occ1().model);
+        let subject = subject_three_occasions_with_resets();
+        let eta = [0.10, 0.30, -0.40, 0.15];
+        let a = observed_at(
+            &simulate_subject_with_iov_lumped(&plain, &subject, &eta).unwrap(),
+            &[18.0, 25.0],
+        );
+        let b = observed_at(
+            &simulate_subject_with_iov_lumped(&transformed, &subject, &eta).unwrap(),
+            &[18.0, 25.0],
+        );
+        assert_eq!(a, b);
+        let unmasked_a0 = 60.0
+            * (eta[1] + eta[2] + eta[3]).exp()
+            * (-(5.0 * eta[2].exp() / (50.0 * eta[0].exp()))).exp()
+            / (50.0 * eta[0].exp());
+        assert!((a[0] - unmasked_a0).abs() > 1e-3 * a[0]);
+    }
+
+    #[test]
+    fn baseline_sensitivities_match_finite_differences_at_every_derivative_order() {
+        let plan = with_baseline(test_model().model);
+        let subject = subject_three_occasions_with_resets();
+        let eta = [0.10, 0.30, -0.40, 0.15];
+        let value = |x: &[f64]| -> Vec<f64> {
+            simulate_subject_with_iov_lumped(&plan, &subject, x)
+                .unwrap()
+                .into_iter()
+                .map(|p| p.prediction)
+                .collect()
+        };
+        let second =
+            simulate_subject_with_iov_lumped_second_order_sensitivities(&plan, &subject, &eta)
+                .unwrap();
+        let joint = simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+            &plan, &subject, &eta,
+        )
+        .unwrap();
+        let higher = simulate_subject_with_iov_lumped_joint_derivatives_through_order(
+            &plan,
+            &subject,
+            &eta,
+            3,
+            GradingPolicy::Dense,
+            None,
+        )
+        .unwrap();
+        let p = plan.fixed_parameter_ids.len();
+        let h = 1e-6;
+        for i in 0..eta.len() {
+            let (mut up, mut down) = (eta, eta);
+            up[i] += h;
+            down[i] -= h;
+            let fd: Vec<f64> = value(&up)
+                .into_iter()
+                .zip(value(&down))
+                .map(|(u, d)| (u - d) / (2.0 * h))
+                .collect();
+            for (record, fd) in fd.iter().enumerate() {
+                for (label, analytic) in [
+                    ("second", second[record].eta_gradient[i]),
+                    ("joint", joint[record].gradient[p + i]),
+                    ("higher", higher[record].dual.d1[p + i]),
+                ] {
+                    assert!(
+                        (analytic - fd).abs() <= 1e-6 * (analytic.abs() + fd.abs() + 1e-6),
+                        "{label} d value[{record}] / d eta[{i}]: analytic {analytic}, fd {fd}"
+                    );
+                }
+            }
+        }
+        // The fixed-effect sensitivity flows through the baseline: check d/d log(A0) too.
+        let a0_slot = plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "A0")
+            .unwrap();
+        let shifted = |sign: f64| -> Vec<f64> {
+            let mut model = plan.model.clone();
+            for parameter in &mut model.parameters {
+                if parameter.id.0 == "A0" {
+                    parameter.value *= (sign * h).exp();
+                }
+            }
+            let plan = model.compile().unwrap();
+            simulate_subject_with_iov_lumped(&plan, &subject, &eta)
+                .unwrap()
+                .into_iter()
+                .map(|p| p.prediction)
+                .collect()
+        };
+        for (record, (u, d)) in shifted(1.0).iter().zip(shifted(-1.0)).enumerate() {
+            let fd = (u - d) / (2.0 * h);
+            let analytic = joint[record].gradient[a0_slot];
+            assert!(
+                (analytic - fd).abs() <= 1e-6 * (analytic.abs() + fd.abs() + 1e-6),
+                "d value[{record}] / d log A0: analytic {analytic}, fd {fd}"
+            );
+        }
+        // Second order: the joint Hessian's eta block against a finite difference of the joint
+        // gradient, so a baseline missing its second derivative fails here.
+        for i in 0..eta.len() {
+            let (mut up, mut down) = (eta, eta);
+            up[i] += h;
+            down[i] -= h;
+            let g_up = simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+                &plan, &subject, &up,
+            )
+            .unwrap();
+            let g_down = simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
+                &plan, &subject, &down,
+            )
+            .unwrap();
+            for record in 0..g_up.len() {
+                for j in 0..p + eta.len() {
+                    let fd = (g_up[record].gradient[j] - g_down[record].gradient[j]) / (2.0 * h);
+                    let analytic = joint[record].hessian[p + i][j];
+                    assert!(
+                        (analytic - fd).abs() <= 1e-5 * (analytic.abs() + fd.abs() + 1e-5),
+                        "hessian[{record}][{}][{j}]: analytic {analytic}, fd {fd}",
+                        p + i
+                    );
+                }
             }
         }
     }

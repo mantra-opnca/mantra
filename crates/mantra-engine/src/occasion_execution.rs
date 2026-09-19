@@ -21,6 +21,7 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::initial_state;
 use crate::latent_prior::LatentPrior;
 use crate::occasions::{kappa_slot_map, lower_for_execution, SubjectOccasionSchedule};
 use crate::ode::{
@@ -112,9 +113,12 @@ pub fn simulate_subject_occasion_aware(
                     ))
                 };
             let (mut cl, mut v, mut ka) = seed(active_group)?;
+            // A baseline is (re)evaluated with the *active* group's kappa: here for the first
+            // record's group, and again at every reset below (issue #105).
+            let initial = model.initial_state_with_kappa_value(eta, group_kappa(active_group))?;
             let mut state = State {
-                gut: ForwardValue::constant(0.0, 0),
-                central: ForwardValue::constant(0.0, 0),
+                gut: initial_state::amount_or_zero(&initial, 1, 0),
+                central: initial_state::amount_or_zero(&initial, 0, 0),
                 infusion_rate: ForwardValue::constant(0.0, 0),
                 time: 0.0,
             };
@@ -135,11 +139,16 @@ pub fn simulate_subject_occasion_aware(
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
                         unreachable!("lowered before this point")
                     }
-                    EventKind::Reset { .. } => {
-                        return Err(MantraError::Unsupported(
-                            "reset events are not yet supported for this kernel (issue #105)"
-                                .into(),
-                        ));
+                    EventKind::Reset { compartments } => {
+                        let baseline =
+                            model.initial_state_with_kappa_value(eta, group_kappa(active_group))?;
+                        for index in initial_state::reset_indices(model, compartments)? {
+                            let amount = initial_state::amount_or_zero(&baseline, index, 0);
+                            match index {
+                                0 => state.central = amount,
+                                _ => state.gut = amount,
+                            }
+                        }
                     }
                     EventKind::BolusDose { amount } => {
                         if administration == AdministrationRoute::ExtravascularFirstOrder {
@@ -425,23 +434,45 @@ derivative scope; truncated passes are latent-only"
             let group_kappa = |group: usize| -> &[f64] {
                 kappa_by_group.get(group).copied().unwrap_or(&empty_kappa)
             };
+            let embed_local = |local: SecondOrderDual, slot_map: &[usize]| match scope {
+                DerivativeScope::Full => local.embed(slot_map, width),
+                DerivativeScope::Truncated { lookahead: 0 } => local,
+                DerivativeScope::Truncated { lookahead } => {
+                    let active: Vec<usize> = (0..q)
+                        .chain(q + lookahead * r..q + (lookahead + 1) * r)
+                        .collect();
+                    local.embed(&active, width)
+                }
+            };
             let embed_value = |value: mantra_model::SecondOrderIndividualValue,
                                slot_map: &[usize]| {
-                let local = SecondOrderDual {
-                    value: value.value,
-                    gradient: value.eta_gradient,
-                    hessian: value.eta_hessian,
-                };
-                match scope {
-                    DerivativeScope::Full => local.embed(slot_map, width),
-                    DerivativeScope::Truncated { lookahead: 0 } => local,
-                    DerivativeScope::Truncated { lookahead } => {
-                        let active: Vec<usize> = (0..q)
-                            .chain(q + lookahead * r..q + (lookahead + 1) * r)
-                            .collect();
-                        local.embed(&active, width)
-                    }
+                embed_local(
+                    SecondOrderDual {
+                        value: value.value,
+                        gradient: value.eta_gradient,
+                        hessian: value.eta_hessian,
+                    },
+                    slot_map,
+                )
+            };
+            // The baseline (issue #105) for `group`, embedded exactly like that group's own
+            // individual parameters so its kappa sensitivity lands in the group's own slots.
+            let baseline = |group: usize| -> Result<Vec<Option<SecondOrderDual>>> {
+                if fixed_dim > 0 {
+                    let local = model
+                        .joint_initial_state_with_kappa_second_order(eta, group_kappa(group))?;
+                    let slot_map = kappa_slot_map(group, fixed_dim, q, r);
+                    return Ok(local
+                        .into_iter()
+                        .map(|amount| amount.map(|dual| dual.embed(&slot_map, width)))
+                        .collect());
                 }
+                let local = model.initial_state_with_kappa_second_order(eta, group_kappa(group))?;
+                let slot_map = kappa_slot_map(group, 0, q, r);
+                Ok(local
+                    .into_iter()
+                    .map(|amount| amount.map(|dual| embed_local(dual, &slot_map)))
+                    .collect())
             };
             let seed = |group: usize| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
                 if fixed_dim > 0 {
@@ -475,9 +506,10 @@ derivative scope; truncated passes are latent-only"
             };
             let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
             let (mut cl, mut v, mut ka) = seed(active_group)?;
+            let initial = baseline(active_group)?;
             let mut state = State {
-                gut: SecondOrderDual::constant(0.0, width),
-                central: SecondOrderDual::constant(0.0, width),
+                gut: initial_state::amount_or_zero(&initial, 1, width),
+                central: initial_state::amount_or_zero(&initial, 0, width),
                 infusion_rate: SecondOrderDual::constant(0.0, width),
                 time: 0.0,
             };
@@ -541,11 +573,16 @@ derivative scope; truncated passes are latent-only"
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
                         unreachable!("lowered before this point")
                     }
-                    EventKind::Reset { .. } => {
-                        return Err(MantraError::Unsupported(
-                            "reset events are not yet supported for this kernel (issue #105)"
-                                .into(),
-                        ));
+                    EventKind::Reset { compartments } => {
+                        let reset_baseline = baseline(active_group)?;
+                        for index in initial_state::reset_indices(model, compartments)? {
+                            let amount =
+                                initial_state::amount_or_zero(&reset_baseline, index, width);
+                            match index {
+                                0 => state.central = amount,
+                                _ => state.gut = amount,
+                            }
+                        }
                     }
                     EventKind::BolusDose { amount } => {
                         if administration == AdministrationRoute::ExtravascularFirstOrder {
@@ -971,11 +1008,56 @@ fn occasion_aware_directed_third_order_pass(
                     individual.absorption_rate.map(embed),
                 ))
             };
+            // The baseline (issue #105) for `group`, seeded with the same local jet as that
+            // group's individual parameters and embedded through the same slot map. Adding it to
+            // a `zero()` at the global grading normalizes a literal's dense constant to the
+            // subject's own grading and order.
+            let baseline = |group: usize| -> Result<Vec<Option<HigherOrderDual>>> {
+                if model.initial_state.is_empty() {
+                    return Ok(Vec::new());
+                }
+                let seeding = JointJetSeeding {
+                    policy: local_policy,
+                    fixed_direction: fixed_residual_direction,
+                    max_order,
+                };
+                let group_direction = group_latent_direction(group);
+                let (fixed, random) = model.joint_higher_order_seeds_with_kappa(
+                    eta,
+                    group_kappa(group),
+                    &seeding,
+                    Some(&group_direction),
+                )?;
+                let local = model.initial_state_forward(&fixed, &random, p + q + r + 1)?;
+                let mut slot_map = kappa_slot_map(group, p, q, r);
+                slot_map.push(w_global);
+                Ok(local
+                    .into_iter()
+                    .map(|amount| {
+                        amount.map(|dual| {
+                            zero().add(&dual.embed_graded(
+                                &slot_map,
+                                dimension,
+                                global_policy.tensor3_grading(p),
+                                global_policy.tensor4_grading(p),
+                            ))
+                        })
+                    })
+                    .collect())
+            };
             let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
             let (mut cl, mut v, mut ka) = seed(active_group)?;
+            let initial = baseline(active_group)?;
+            let amount_at = |initial: &[Option<HigherOrderDual>], index: usize| {
+                initial
+                    .get(index)
+                    .and_then(Option::as_ref)
+                    .cloned()
+                    .unwrap_or_else(zero)
+            };
             let mut state = State {
-                gut: zero(),
-                central: zero(),
+                gut: amount_at(&initial, 1),
+                central: amount_at(&initial, 0),
                 infusion_rate: zero(),
                 time: 0.0,
             };
@@ -992,11 +1074,15 @@ fn occasion_aware_directed_third_order_pass(
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
                         unreachable!("lowered before this point")
                     }
-                    EventKind::Reset { .. } => {
-                        return Err(MantraError::Unsupported(
-                            "reset events are not yet supported for this kernel (issue #105)"
-                                .into(),
-                        ));
+                    EventKind::Reset { compartments } => {
+                        let reset_baseline = baseline(active_group)?;
+                        for index in initial_state::reset_indices(model, compartments)? {
+                            let amount = amount_at(&reset_baseline, index);
+                            match index {
+                                0 => state.central = amount,
+                                _ => state.gut = amount,
+                            }
+                        }
                     }
                     EventKind::BolusDose { amount } => {
                         if administration == AdministrationRoute::ExtravascularFirstOrder {
@@ -3851,5 +3937,257 @@ mod tests {
         );
         assert_eq!(plain.mode, detailed.result.mode);
         assert_eq!(plain.posterior_variance, detailed.result.posterior_variance);
+    }
+
+    /// Analytical IV bolus with an amount baseline `A0 * exp(ETA_CL + KAPPA_A)` (issue #105): the
+    /// baseline depends on the subject-level eta and on the active occasion's own kappa, while
+    /// clearance depends on `ETA_CL + KAPPA_CL`.
+    fn baseline_iov_plan() -> ExecutableModelPlan {
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "iv-baseline-iov",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "A0", "value": 60.0, "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL", "KAPPA_A"],
+                     "covariance": [[0.04, 0.0], [0.0, 0.05]],
+                     "level": {"occasion": {
+                         "trigger": {"kind": "dose"},
+                         "sharing": {"mode": "independent"},
+                         "before_first_boundary": "own_occasion"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA_CL"},
+                            {"op": "random_effect", "id": "KAPPA_CL"}]}}]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+                    {"id": "A0_i", "unit": {"symbol": "mg"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "A0"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA_CL"},
+                            {"op": "random_effect", "id": "KAPPA_A"}]}}]}}
+                ],
+                "components": [
+                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                     "clearance": "CL_i", "volume": "V_i",
+                     "initial_state": {"central": {"source": "individual", "id": "A0_i"}}}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                     "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+                ]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    /// Doses at 0, 24, 48 open occasions 0, 1, 2; resets at 30 (occasion 1) and 50 (occasion 2).
+    fn baseline_iov_subject() -> SubjectEvents {
+        let event = |row: usize, time: f64, event: EventKind| mantra_data::EventRecord {
+            subject: SubjectId("s1".into()),
+            time,
+            order: None,
+            source_row: row,
+            event,
+        };
+        let dose = |row, time| {
+            event(
+                row,
+                time,
+                EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: BTreeMap::new(),
+                },
+            )
+        };
+        let observe = |row, time| event(row, time, EventKind::Observation { value: 0.0 });
+        let reset = |row, time| {
+            event(
+                row,
+                time,
+                EventKind::Reset {
+                    compartments: Vec::new(),
+                },
+            )
+        };
+        SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                dose(0, 0.0),
+                observe(1, 1.0),
+                dose(2, 24.0),
+                observe(3, 25.0),
+                reset(4, 30.0),
+                observe(5, 31.0),
+                observe(6, 40.0),
+                dose(7, 48.0),
+                reset(8, 50.0),
+                observe(9, 51.0),
+                observe(10, 60.0),
+            ],
+        }
+    }
+
+    fn baseline_iov_latent() -> Vec<f64> {
+        vec![0.15, 0.30, -0.25, -0.20, 0.40, 0.10, -0.35]
+    }
+
+    /// Issue #105: the directed third-order pass evaluates a per-occasion baseline through the
+    /// same local jet and slot map as that occasion's individual parameters. Its value, gradient
+    /// and Hessian must agree with the second-order pass, its direction column with the
+    /// Hessian-vector contraction, and its third-order slot with a finite difference of the
+    /// second-order pass's Hessian along the same direction.
+    #[test]
+    fn directed_third_order_pass_carries_the_per_occasion_baseline() {
+        let plan = baseline_iov_plan();
+        let subject = baseline_iov_subject();
+        let schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let latent = baseline_iov_latent();
+        let n = latent.len();
+        let p = plan.fixed_parameter_ids.len();
+        let direction: Vec<f64> = (0..n).map(|i| 0.3 + 0.1 * i as f64).collect();
+        let second = |x: &[f64]| {
+            simulate_subject_occasion_aware_with_second_order_sensitivities(
+                &plan,
+                &subject,
+                &schedule,
+                x,
+                mantra_model::GenericOdeSolverPolicy::default(),
+            )
+            .unwrap()
+        };
+        let base = second(&latent);
+        let third = occasion_aware_directed_third_order_pass(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            Some(&vec![0.0; p]),
+            &direction,
+            3,
+            GradingPolicy::HessianVector,
+            GradingPolicy::HessianVector,
+        )
+        .unwrap();
+        assert_eq!(third.len(), base.len());
+        let w = p + n;
+        let shifted = |sign: f64| -> Vec<f64> {
+            let h = 1e-5;
+            latent
+                .iter()
+                .zip(&direction)
+                .map(|(x, d)| x + sign * h * d)
+                .collect()
+        };
+        let (up, down) = (second(&shifted(1.0)), second(&shifted(-1.0)));
+        for (record, (dual, reference)) in third.iter().zip(&base).enumerate() {
+            let dual = &dual.dual;
+            assert!((dual.value - reference.prediction.prediction).abs() < 1e-12);
+            for i in 0..n {
+                assert!(
+                    (dual.d1[p + i] - reference.eta_gradient[i]).abs()
+                        < 1e-9 * (1.0 + reference.eta_gradient[i].abs()),
+                    "d1[{record}][{i}]"
+                );
+                let hv: f64 = (0..n)
+                    .map(|j| direction[j] * reference.eta_hessian[i][j])
+                    .sum();
+                assert!(
+                    (dual.d2[p + i][w] - hv).abs() < 1e-9 * (1.0 + hv.abs()),
+                    "d2[{record}][{i}][w]: {} vs {hv}",
+                    dual.d2[p + i][w]
+                );
+                for j in 0..n {
+                    let fd = (up[record].eta_hessian[i][j] - down[record].eta_hessian[i][j])
+                        / (2.0 * 1e-5);
+                    let analytic = dual.d3[[p + i, p + j, w]];
+                    assert!(
+                        (analytic - fd).abs() < 1e-5 * (1.0 + fd.abs()),
+                        "d3[{record}][{i}][{j}][w]: analytic {analytic}, fd {fd}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #105: under a truncated second-order scope the baseline is embedded into the *last*
+    /// kappa block, like the active group's own parameters. A reset wipes carried-over state, so
+    /// at a post-reset record the truncated (`lookahead = 0`) gradient over `[eta; kappa_active]`
+    /// is exact and must equal the full pass's gradient in those same coordinates.
+    #[test]
+    fn truncated_scope_places_the_baseline_in_the_active_kappa_block() {
+        let plan = baseline_iov_plan();
+        let subject = baseline_iov_subject();
+        let schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let latent = baseline_iov_latent();
+        let (q, r) = (plan.eta_dimension(), plan.kappa_dimension());
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let full = occasion_aware_second_order_pass(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            solver,
+            DerivativeScope::Full,
+        )
+        .unwrap();
+        let truncated = occasion_aware_second_order_pass(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            solver,
+            DerivativeScope::Truncated { lookahead: 0 },
+        )
+        .unwrap();
+        // Observation records: t = 1, 25, 31, 40, 51, 60 -> groups 0, 1, 1, 1, 2, 2. The records
+        // after a reset are the 3rd, 4th (occasion 1) and 5th, 6th (occasion 2).
+        let group_of = [0usize, 1, 1, 1, 2, 2];
+        for record in [2usize, 3, 4, 5] {
+            let group = group_of[record];
+            let local = &truncated.records[record].dual;
+            let global = &full.records[record].dual;
+            assert!((local.value - global.value).abs() < 1e-12);
+            let map: Vec<usize> = (0..q).chain(q + group * r..q + (group + 1) * r).collect();
+            for (a, &ga) in map.iter().enumerate() {
+                assert!(
+                    (local.gradient[a] - global.gradient[ga]).abs()
+                        < 1e-9 * (1.0 + global.gradient[ga].abs()),
+                    "gradient[{record}][{a}]"
+                );
+                for (b, &gb) in map.iter().enumerate() {
+                    assert!(
+                        (local.hessian[a][b] - global.hessian[ga][gb]).abs()
+                            < 1e-9 * (1.0 + global.hessian[ga][gb].abs()),
+                        "hessian[{record}][{a}][{b}]"
+                    );
+                }
+            }
+            // The baseline's kappa is genuinely live here (not silently zero).
+            assert!(
+                local.gradient[q + 1].abs() > 1e-3,
+                "d/d kappa_A at {record}"
+            );
+        }
     }
 }

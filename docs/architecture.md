@@ -146,5 +146,9 @@ second code path. Kernels receive the result as `&[Option<T>]` (`None` = exact z
 `reset` event, which is why a baseline is evaluated once per seeding and never re-derived. Kernels
 with no persistent state (`transit_absorption_linear`, `mammillary_linear` absorption dosing) carry
 the baseline as an initial vector at a reference time and treat a full reset as restarting that
-reference and dropping the dose history. Baselines under occasion-level effects or `iov_lumped`
-are not yet executable and are rejected at `compile()`.
+reference and dropping the dose history. Under occasion-level effects a baseline is re-evaluated
+with the *active* occasion's kappa at time zero (the first record's occasion) and at every `reset`
+(the occasion that record belongs to); a plain occasion switch carries amounts over and does not
+redraw them. `iov_lumped` masks the inactive groups' etas (and their transforms) out of the baseline
+exactly as it does out of the individual parameters. Each occasion-aware kernel evaluates the
+baseline through the same local seeding and slot map as that occasion's individual parameters.

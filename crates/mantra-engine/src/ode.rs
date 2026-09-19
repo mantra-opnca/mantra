@@ -2438,15 +2438,20 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             .collect()
     };
 
+    let lowered = lower_for_execution(subject, schedule)?;
+    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+    let mut random = seed_random(active_group);
+    // The baseline is re-evaluated with the active group's kappa at time zero and at every reset
+    // (issue #105), never carried from an earlier occasion.
+    let initial = model.initial_state_forward(&fixed, &random, 0)?;
     let mut state = OdeState {
-        compartments: vec![ForwardValue::constant(0.0, 0); n],
+        compartments: (0..n)
+            .map(|index| crate::initial_state::amount_or_zero(&initial, index, 0))
+            .collect(),
         infusion_rate: 0.0,
         time: 0.0,
     };
     let mut predictions: Vec<(Prediction, ForwardValue)> = Vec::new();
-    let lowered = lower_for_execution(subject, schedule)?;
-    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
-    let mut random = seed_random(active_group);
 
     let events = &lowered.events.events;
     let groups = &lowered.record_group;
@@ -2508,7 +2513,12 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             solver.value_only,
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
-            apply_ode_boundary_effect(ode, model, &[], 0, &mut state, record)?;
+            let baseline = if matches!(record.event, EventKind::Reset { .. }) {
+                model.initial_state_forward(&fixed, &random, 0)?
+            } else {
+                Vec::new()
+            };
+            apply_ode_boundary_effect(ode, model, &baseline, 0, &mut state, record)?;
             push_forward_value_prediction(
                 &mut predictions,
                 subject,
@@ -5860,8 +5870,16 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
         random
     };
 
+    let lowered = lower_for_execution(subject, schedule)?;
+    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+    let mut random = seed_random(active_group);
+    // The baseline is re-evaluated with the active group's kappa at time zero and at every reset
+    // (issue #105). `random` is already at the pass's global width, so no embedding is needed.
+    let initial = model.initial_state_forward(&fixed, &random, width)?;
     let mut state = OdeStateSecondOrder {
-        compartments: vec![SecondOrderDual::constant(0.0, width); n_compartments],
+        compartments: (0..n_compartments)
+            .map(|index| crate::initial_state::amount_or_zero(&initial, index, width))
+            .collect(),
         infusion_rate: 0.0,
         time: 0.0,
     };
@@ -5869,9 +5887,6 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     let mut prediction_live_groups: Vec<Vec<Option<usize>>> = Vec::new();
     let mut dropped_carry_over_sensitivity = Vec::new();
     let mut carry_over = CarryOverTracker::default();
-    let lowered = lower_for_execution(subject, schedule)?;
-    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
-    let mut random = seed_random(active_group);
     let mut live = match scope {
         DerivativeScope::Full => None,
         DerivativeScope::Truncated { lookahead } => {
@@ -5960,10 +5975,12 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                     "unified doses, series events, and occasion switches are lowered before execution"
                 )
             }
-            EventKind::Reset { .. } => {
-                return Err(MantraError::Unsupported(
-                    "reset events are not yet supported for this kernel (issue #105)".into(),
-                ));
+            EventKind::Reset { compartments } => {
+                let baseline = model.initial_state_forward(&fixed, &random, width)?;
+                for index in crate::initial_state::reset_indices(model, compartments)? {
+                    state.compartments[index] =
+                        crate::initial_state::amount_or_zero(&baseline, index, width);
+                }
             }
             EventKind::BolusDose { amount } => {
                 let dose_index = ode
