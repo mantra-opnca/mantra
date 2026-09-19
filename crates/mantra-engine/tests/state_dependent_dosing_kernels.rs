@@ -292,6 +292,92 @@ fn assert_close(actual: &[f64], expected: &[f64], tolerance: f64) {
     }
 }
 
+// ------------------------------------------------------------------------- evidence output
+
+/// Observation times that never coincide with an integer dose time: 0.1, 0.35, ... 23.85.
+fn dense_grid() -> Vec<f64> {
+    (0..96).map(|k| 0.1 + 0.25 * k as f64).collect()
+}
+
+fn evidence_dir() -> Option<std::path::PathBuf> {
+    std::env::var("MANTRA_STATE_DEPENDENT_TABLE_DIR")
+        .ok()
+        .map(std::path::PathBuf::from)
+}
+
+/// Automatic-versus-finite-difference deviation of the first-order eta sensitivities of every
+/// prediction, one entry per eta. Only computed when evidence output is requested.
+fn eta_deviation(
+    plan: &ExecutableModelPlan,
+    records: &[EventRecord],
+    eta: &[f64],
+    step: f64,
+) -> Vec<Value> {
+    if evidence_dir().is_none() {
+        return Vec::new();
+    }
+    let sens = simulate_subject_with_sensitivities(
+        plan,
+        &subject(records),
+        eta,
+        GenericOdeSolverPolicy::default(),
+    )
+    .unwrap();
+    (0..eta.len())
+        .map(|index| {
+            let mut up = eta.to_vec();
+            up[index] += step;
+            let mut down = eta.to_vec();
+            down[index] -= step;
+            let (up, down) = (
+                predictions(plan, records, &up),
+                predictions(plan, records, &down),
+            );
+            let (mut max_abs, mut scale) = (0.0_f64, 0.0_f64);
+            for (row, (u, d)) in sens.iter().zip(up.iter().zip(&down)) {
+                let fd = (u - d) / (2.0 * step);
+                max_abs = max_abs.max((row.eta_derivatives[index] - fd).abs());
+                scale = scale.max(fd.abs());
+            }
+            json!({"label": format!("d prediction / d eta_{}", index + 1),
+                   "max_abs_deviation": max_abs, "max_abs_derivative": scale,
+                   "finite_difference_step": step, "points": sens.len()})
+        })
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_evidence(
+    name: &str,
+    kernel: &str,
+    description: &str,
+    tolerance: f64,
+    dose_times: &[f64],
+    times: &[f64],
+    actual: &[f64],
+    expected: &[f64],
+    sensitivities: Vec<Value>,
+    resolved: Vec<Value>,
+    control: Option<(&str, Vec<f64>)>,
+) {
+    let Some(directory) = evidence_dir() else {
+        return;
+    };
+    let report = json!({
+        "name": name, "kernel": kernel, "description": description, "tolerance": tolerance,
+        "dose_times": dose_times, "times": times, "engine": actual, "oracle": expected,
+        "sensitivities": sensitivities, "resolved_doses": resolved,
+        "control_label": control.as_ref().map(|(label, _)| *label),
+        "control": control.map(|(_, values)| values),
+    });
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(
+        directory.join(format!("{name}.json")),
+        serde_json::to_string_pretty(&report).unwrap() + "\n",
+    )
+    .unwrap();
+}
+
 // ---------------------------------------------------------------- one-compartment, infusion
 
 fn infusion_document(duration_from_state: bool) -> Value {
@@ -367,7 +453,7 @@ fn iv_infusion_oracle(records: &[(f64, f64)], observe_at: &[f64]) -> Vec<f64> {
 fn iv_infusion_with_state_dependent_f_lag_and_duration_matches_rk4() {
     let plan = compile(&infusion_document(true)).unwrap();
     let schedule = [(0.0, 100.0), (7.0, 80.0), (14.0, 120.0)];
-    let observe_at = [0.5, 1.5, 3.0, 7.2, 9.0, 14.4, 20.0];
+    let observe_at = dense_grid();
     let mut records: Vec<EventRecord> = schedule
         .iter()
         .enumerate()
@@ -382,6 +468,19 @@ fn iv_infusion_with_state_dependent_f_lag_and_duration_matches_rk4() {
     let actual = predictions(&plan, &records, &[0.0, 0.0]);
     let expected = iv_infusion_oracle(&schedule, &observe_at);
     assert_close(&actual, &expected, 1e-8);
+    write_evidence(
+        "iv_infusion",
+        "one_compartment_linear (IV infusion)",
+        "bioavailability, lag and infusion duration all read the pre-dose central amount",
+        1e-8,
+        &schedule.map(|(t, _)| t),
+        &observe_at,
+        &actual,
+        &expected,
+        eta_deviation(&plan, &records, &[0.1, -0.15], 1e-6),
+        Vec::new(),
+        None,
+    );
 }
 
 #[test]
@@ -469,7 +568,7 @@ fn mammillary_depot_reads_central_and_depot_amounts_like_rk4() {
         ]
     };
     let schedule = [(0.0, 100.0), (6.0, 100.0), (12.0, 60.0)];
-    let observe_at = [1.0, 3.0, 6.4, 8.0, 12.5, 20.0];
+    let observe_at = dense_grid();
     let mut items: Vec<Item> = observe_at.iter().map(|t| Item::Observe(*t)).collect();
     for (index, (time, _)) in schedule.iter().enumerate() {
         items.push(Item::Nominal(*time, index));
@@ -501,6 +600,19 @@ fn mammillary_depot_reads_central_and_depot_amounts_like_rk4() {
     }
     let actual = predictions(&plan, &records, &[0.0, 0.0, 0.0]);
     assert_close(&actual, &expected, 1e-8);
+    write_evidence(
+        "mammillary_depot",
+        "mammillary_linear (depot dosing, one peripheral)",
+        "bioavailability reads central + depot amounts; lag reads the depot amount",
+        1e-8,
+        &schedule.map(|(t, _)| t),
+        &observe_at,
+        &actual,
+        &expected,
+        eta_deviation(&plan, &records, &[0.1, -0.1, 0.05], 1e-6),
+        Vec::new(),
+        None,
+    );
 
     // Sensitivities through the state-dependent timing and magnitude.
     let eta = [0.1, -0.1, 0.05];
@@ -610,7 +722,7 @@ fn nonlinear_case(kind: &'static str) {
     };
     let advance = nonlinear_advance(kind, vmax, km, k0);
     let schedule = [(0.0, 100.0), (5.0, 100.0), (9.0, 80.0)];
-    let observe_at = [1.0, 4.0, 5.5, 8.0, 10.0, 16.0];
+    let observe_at = dense_grid();
     let mut items: Vec<Item> = observe_at.iter().map(|t| Item::Observe(*t)).collect();
     for (index, (time, _)) in schedule.iter().enumerate() {
         items.push(Item::Nominal(*time, index));
@@ -638,7 +750,32 @@ fn nonlinear_case(kind: &'static str) {
     }
     let eta_dimension = plan.eta_ids.len();
     let eta = vec![0.0; eta_dimension];
-    assert_close(&predictions(&plan, &records, &eta), &expected, 1e-7);
+    let actual = predictions(&plan, &records, &eta);
+    assert_close(&actual, &expected, 1e-7);
+    write_evidence(
+        kind,
+        if kind == "zero_order" {
+            "one_compartment_zero_order_elimination"
+        } else {
+            "one_compartment_michaelis_menten"
+        },
+        "bioavailability and lag both read the pre-dose central amount",
+        1e-7,
+        &schedule.map(|(t, _)| t),
+        &observe_at,
+        &actual,
+        &expected,
+        eta_deviation(
+            &plan,
+            &records,
+            &(0..eta_dimension)
+                .map(|i| 0.05 * (i as f64 + 1.0))
+                .collect::<Vec<_>>(),
+            1e-6,
+        ),
+        Vec::new(),
+        None,
+    );
 
     // First-order sensitivity through state-dependent timing agrees with finite differences.
     let eta: Vec<f64> = (0..eta_dimension)
@@ -797,7 +934,7 @@ fn matrix_exponential_bolus_and_infusion_doses_match_rk4() {
         (6.0, 100.0, Some(2.0)),
         (14.0, 90.0, None),
     ];
-    let observe_at = [1.0, 3.0, 6.5, 9.0, 14.5, 20.0];
+    let observe_at = dense_grid();
     let mut items: Vec<Item> = observe_at.iter().map(|t| Item::Observe(*t)).collect();
     for (index, (time, _, _)) in schedule.iter().enumerate() {
         items.push(Item::Nominal(*time, index));
@@ -847,7 +984,21 @@ fn matrix_exponential_bolus_and_infusion_doses_match_rk4() {
     for (offset, time) in observe_at.iter().enumerate() {
         records.push(observe(schedule.len() + offset, *time));
     }
-    assert_close(&predictions(&plan, &records, &[0.0]), &expected, 1e-8);
+    let actual = predictions(&plan, &records, &[0.0]);
+    assert_close(&actual, &expected, 1e-8);
+    write_evidence(
+        "matrix_exponential",
+        "matrix_exponential (two compartments; bolus and infusion doses)",
+        "bioavailability reads the central amount; lag reads the peripheral amount",
+        1e-8,
+        &schedule.map(|(t, _, _)| t),
+        &observe_at,
+        &actual,
+        &expected,
+        eta_deviation(&plan, &records, &[0.2], 1e-6),
+        Vec::new(),
+        None,
+    );
 
     let eta = [0.2];
     let sens = simulate_subject_with_sensitivities(
@@ -911,7 +1062,7 @@ fn ode_document() -> Value {
 fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
     let plan = compile(&ode_document()).unwrap();
     let schedule = [(0.0, 100.0), (6.0, 100.0), (12.0, 80.0)];
-    let observe_at = [1.0, 6.5, 12.5, 20.0];
+    let observe_at = dense_grid();
     let mut records: Vec<EventRecord> = schedule
         .iter()
         .enumerate()
@@ -942,6 +1093,19 @@ fn generic_ode_bolus_magnitude_reads_the_pre_dose_state_at_every_order() {
     let eta = [0.0, 0.0];
     let actual = predictions(&plan, &records, &eta);
     assert_close(&actual, &expected, 1e-5);
+    write_evidence(
+        "generic_ode",
+        "generic_ode (diffsol BDF; bolus magnitude)",
+        "bioavailability reads the pre-dose central amount (amounts, not concentrations)",
+        1e-5,
+        &schedule.map(|(t, _)| t),
+        &observe_at,
+        &actual,
+        &expected,
+        eta_deviation(&plan, &records, &[0.1, -0.1], 1e-4),
+        Vec::new(),
+        None,
+    );
 
     // First-order sensitivities agree with finite differences of the value path.
     let eta = [0.1, -0.1];
@@ -1072,15 +1236,20 @@ fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
     let advance =
         move |x: &mut [f64], rates: &[f64], from: f64, to: f64| rk4(x, rates, from, to, &rhs);
     let schedule = [(0.0, 100.0), (2.0, 100.0), (5.0, 100.0)];
-    let observe_at = [1.0, 2.5, 5.5, 12.0];
+    let observe_at = dense_grid();
     let mut items: Vec<Item> = observe_at.iter().map(|t| Item::Observe(*t)).collect();
     for (index, (time, _)) in schedule.iter().enumerate() {
         items.push(Item::Nominal(*time, index));
     }
     let amounts: Vec<f64> = schedule.iter().map(|(_, a)| *a).collect();
+    let resolved = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Value>::new()));
+    let log = resolved.clone();
     let states = drive(3, &advance, items, move |index, t, x| {
         let f1 = 0.5 / (1.0 + x[1] / 30.0);
         let f2 = 1.0 - f1;
+        log.borrow_mut()
+            .push(json!({"time": t, "pre_dose_depot_1_mg": x[1],
+                                     "fraction_depot_1": f1, "fraction_depot_2": f2}));
         vec![
             Applied {
                 time: t,
@@ -1109,7 +1278,8 @@ fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
     for (offset, time) in observe_at.iter().enumerate() {
         records.push(observe(schedule.len() + offset, *time));
     }
-    assert_close(&predictions(&plan, &records, &[0.0]), &expected, 1e-8);
+    let actual = predictions(&plan, &records, &[0.0]);
+    assert_close(&actual, &expected, 1e-8);
 
     // The split really is state-dependent: a static-fraction model gives a different answer.
     let mut fixed_split = document.clone();
@@ -1130,8 +1300,13 @@ fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
         .retain(|p| p["id"] != "D50");
     let static_plan = compile(&fixed_split).unwrap();
     let static_prediction = predictions(&static_plan, &records, &[0.0]);
+    let control_gap = static_prediction
+        .iter()
+        .zip(&expected)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0_f64, f64::max);
     assert!(
-        (static_prediction[3] - expected[3]).abs() > 1e-3,
+        control_gap > 1e-3,
         "the state-dependent split must differ from a fixed 50/50 split"
     );
 
@@ -1149,12 +1324,17 @@ fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
         predictions(&plan, &records, &[eta[0] + h]),
         predictions(&plan, &records, &[eta[0] - h]),
     );
+    let mut eta_dev = (0.0_f64, 0.0_f64);
     for (row, (u, d)) in sens.iter().zip(up.iter().zip(&down)) {
         let fd = (u - d) / (2.0 * h);
         assert!(
             (row.eta_derivatives[0] - fd).abs() < 1e-6 * (1.0 + fd.abs()),
             "depot fraction eta: got {}, finite difference {fd}",
             row.eta_derivatives[0]
+        );
+        eta_dev = (
+            eta_dev.0.max((row.eta_derivatives[0] - fd).abs()),
+            eta_dev.1.max(fd.abs()),
         );
     }
     // Fixed-effect sensitivity to D50 (log coordinate) through the split.
@@ -1176,6 +1356,7 @@ fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
         predictions(&compile(&moved).unwrap(), &records, &[eta[0]])
     };
     let (up, down) = (with_d50(30.0_f64.ln() + h), with_d50(30.0_f64.ln() - h));
+    let mut d50_dev = (0.0_f64, 0.0_f64);
     for (row, (u, d)) in sens.iter().zip(up.iter().zip(&down)) {
         let fd = (u - d) / (2.0 * h);
         assert!(
@@ -1183,7 +1364,37 @@ fn depot_dose_fractions_can_read_the_amounts_still_in_other_compartments() {
             "log D50: got {}, finite difference {fd}",
             row.fixed_log_derivatives[coordinate]
         );
+        d50_dev = (
+            d50_dev
+                .0
+                .max((row.fixed_log_derivatives[coordinate] - fd).abs()),
+            d50_dev.1.max(fd.abs()),
+        );
     }
+    write_evidence(
+        "depot_dose_fraction",
+        "mammillary_linear (two parallel depots, event-scoped dose fractions)",
+        "the split of every dose between the depots depends on the amount still in depot 1",
+        1e-8,
+        &schedule.map(|(t, _)| t),
+        &observe_at,
+        &actual,
+        &expected,
+        if evidence_dir().is_some() {
+            vec![
+                json!({"label": "d prediction / d eta_1", "max_abs_deviation": eta_dev.0,
+                       "max_abs_derivative": eta_dev.1, "finite_difference_step": h,
+                       "points": sens.len()}),
+                json!({"label": "d prediction / d log D50", "max_abs_deviation": d50_dev.0,
+                       "max_abs_derivative": d50_dev.1, "finite_difference_step": h,
+                       "points": sens.len()}),
+            ]
+        } else {
+            Vec::new()
+        },
+        resolved.borrow().clone(),
+        Some(("fixed 50/50 split (control)", static_prediction)),
+    );
 }
 
 #[test]
@@ -1251,7 +1462,7 @@ fn zero_order_depot_fraction_is_shared_by_infusion_start_and_stop() {
         (4.0, 80.0, None),
         (6.0, 60.0, Some(2.0)),
     ];
-    let observe_at = [0.5, 2.0, 5.0, 7.0, 12.0, 24.0];
+    let observe_at = dense_grid();
     let mut items: Vec<Item> = observe_at.iter().map(|t| Item::Observe(*t)).collect();
     for (index, (time, _, _)) in schedule.iter().enumerate() {
         items.push(Item::Nominal(*time, index));
@@ -1304,4 +1515,105 @@ fn zero_order_depot_fraction_is_shared_by_infusion_start_and_stop() {
         records.push(observe(schedule.len() + offset, *time));
     }
     assert_close(&predictions(&plan, &records, &[0.0]), &expected, 1e-8);
+}
+
+// ---------------------------------------------------------- one-compartment bolus, evidence
+
+/// IV bolus with state-dependent bioavailability and lag, against the RK4 oracle, with the
+/// resolved per-dose values and a naive control (F = 1, lag = 0) for the evidence figure.
+#[test]
+fn one_compartment_bolus_with_state_dependent_f_and_lag_matches_rk4() {
+    let mut document = base(false);
+    let component = &mut document["scientific_model"]["components"][0];
+    component["administration"] = json!("iv_bolus");
+    component.as_object_mut().unwrap().remove("absorption_rate");
+    push_parameters(
+        &mut document,
+        f_and_lag_parameters(),
+        vec![
+            individual_parameter("F_i", "1", f_of(state("central"))),
+            individual_parameter("LAG_i", "h", lag_of(state("central"))),
+        ],
+    );
+    document["scientific_model"]["dose_values"] = dose_values_f_lag();
+    let plan = compile(&document).unwrap();
+    let k = CL / V;
+    let rhs = move |x: &[f64], _: &[f64]| vec![-k * x[0]];
+    let advance =
+        move |x: &mut [f64], rates: &[f64], from: f64, to: f64| rk4(x, rates, from, to, &rhs);
+    let schedule = [(0.0, 100.0), (5.0, 100.0), (10.0, 100.0), (15.0, 100.0)];
+    let observe_at = dense_grid();
+    let items = |grid: &[f64]| -> Vec<Item> {
+        let mut items: Vec<Item> = grid.iter().map(|t| Item::Observe(*t)).collect();
+        for (index, (time, _)) in schedule.iter().enumerate() {
+            items.push(Item::Nominal(*time, index));
+        }
+        items
+    };
+    let amounts: Vec<f64> = schedule.iter().map(|(_, a)| *a).collect();
+    let resolved = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Value>::new()));
+    let log = resolved.clone();
+    let states = drive(1, &advance, items(&observe_at), {
+        let amounts = amounts.clone();
+        move |index, t, x| {
+            let f = 1.0 / (1.0 + x[0] / V / C50);
+            let lag = LAG0 + LAGC * x[0] / V;
+            log.borrow_mut().push(json!({
+                "time": t, "pre_dose_concentration_mg_per_l": x[0] / V,
+                "bioavailability": f, "lag_h": lag, "applied_at_h": t + lag,
+                "absorbed_amount_mg": amounts[index] * f}));
+            vec![Applied {
+                time: t + lag,
+                kind: Kind::Bolus {
+                    into: 0,
+                    amount: amounts[index] * f,
+                },
+            }]
+        }
+    });
+    let expected: Vec<f64> = states.iter().map(|x| x[0] / V).collect();
+    let naive: Vec<f64> = drive(1, &advance, items(&observe_at), move |index, t, _| {
+        vec![Applied {
+            time: t,
+            kind: Kind::Bolus {
+                into: 0,
+                amount: amounts[index],
+            },
+        }]
+    })
+    .iter()
+    .map(|x| x[0] / V)
+    .collect();
+    let mut records: Vec<EventRecord> = schedule
+        .iter()
+        .enumerate()
+        .map(|(row, (time, amount))| dose(row, *time, DoseAdministration::Iv, *amount, None))
+        .collect();
+    for (offset, time) in observe_at.iter().enumerate() {
+        records.push(observe(schedule.len() + offset, *time));
+    }
+    let actual = predictions(&plan, &records, &[0.0, 0.0]);
+    assert_close(&actual, &expected, 1e-8);
+    let gap = naive
+        .iter()
+        .zip(&expected)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0_f64, f64::max);
+    assert!(
+        gap > 0.1,
+        "the naive F=1, lag=0 control must be visibly different, gap {gap}"
+    );
+    write_evidence(
+        "one_compartment_bolus",
+        "one_compartment_linear (IV bolus)",
+        "bioavailability and lag both read the pre-dose central concentration",
+        1e-8,
+        &schedule.map(|(t, _)| t),
+        &observe_at,
+        &actual,
+        &expected,
+        eta_deviation(&plan, &records, &[0.15, -0.2], 1e-6),
+        resolved.borrow().clone(),
+        Some(("naive control: F = 1, lag = 0", naive)),
+    );
 }
