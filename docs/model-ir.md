@@ -28,8 +28,9 @@ coordinate lives in: `real` (identity), `positive` (`ln p`), `bounded` `{"bounde
 (`[0, inf)`). A structural `nonnegative` parameter is charted by the square `p = theta^2`, so
 `p = 0` is the finite coordinate `0` rather than a boundary at infinity (issue #190); the chart is
 two-to-one and optimizers reflect onto the canonical `theta >= 0`. Residual scales are always
-log-charted (a residual `nonnegative` scale is therefore effectively positive), and
-`greater_than` is rejected for residual parameters.
+log-charted (a residual `nonnegative` scale is therefore effectively positive), so only
+`positive` and `nonnegative` are accepted for residual parameters; `real`, `bounded`, and
+`greater_than` residual domains are rejected as unsupported.
 
 Every operator has an exact closed-form derivative, validated through fourth order
 against an independent finite-difference oracle (see

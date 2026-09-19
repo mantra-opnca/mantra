@@ -8803,14 +8803,25 @@ transit_absorption_linear component"
             .collect::<Result<Vec<_>>>()?;
         // Residual scales are differentiated on a hard-coded log chart (`d sigma / d log sigma =
         // sigma`) throughout the engine's residual-gradient paths, which would be silently wrong
-        // for a shifted chart. Reject rather than differentiate the wrong coordinate.
+        // for any other chart. Only `positive` and `nonnegative` (log-charted, see
+        // `residual_chart_domain`) are supported; reject rather than differentiate the wrong
+        // coordinate.
         if let Some(p) = self.parameters.iter().find(|p| {
             p.role == ParameterRole::Residual
-                && matches!(p.domain, ParameterDomain::GreaterThan { .. })
+                && !matches!(
+                    p.domain,
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative
+                )
         }) {
+            let domain_name = match p.domain {
+                ParameterDomain::Real => "real",
+                ParameterDomain::Bounded { .. } => "bounded",
+                ParameterDomain::GreaterThan { .. } => "greater_than",
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => unreachable!(),
+            };
             return Err(MantraError::Unsupported(format!(
-                "residual parameter {} uses the greater_than domain, which is not supported for \
-residual parameters; use positive or nonnegative instead",
+                "residual parameter {} uses the {domain_name} domain, which is not supported for \
+residual parameters (residual scales are log-charted); use positive or nonnegative instead",
                 p.id.0
             )));
         }
@@ -14534,20 +14545,48 @@ exactly zero",
     }
 
     #[test]
-    fn greater_than_residual_parameter_is_rejected() {
-        let mut package = load_model_package(legacy_fixture()).unwrap().package;
-        let residual = package
-            .scientific_model
-            .parameters
-            .iter_mut()
-            .find(|p| p.role == ParameterRole::Residual)
-            .unwrap();
-        residual.domain = ParameterDomain::GreaterThan { lower: 0.0 };
-        match package.compile() {
-            Err(MantraError::Unsupported(message)) => {
-                assert!(message.contains("greater_than"), "{message}")
+    fn non_log_residual_parameter_domains_are_rejected() {
+        for (domain, name) in [
+            (ParameterDomain::GreaterThan { lower: 0.0 }, "greater_than"),
+            (
+                ParameterDomain::Bounded {
+                    lower: 0.0,
+                    upper: 1.0,
+                },
+                "bounded",
+            ),
+            (ParameterDomain::Real, "real"),
+        ] {
+            let mut package = load_model_package(legacy_fixture()).unwrap().package;
+            let residual = package
+                .scientific_model
+                .parameters
+                .iter_mut()
+                .find(|p| p.role == ParameterRole::Residual)
+                .unwrap();
+            residual.domain = domain;
+            match package.compile() {
+                Err(MantraError::Unsupported(message)) => {
+                    assert!(message.contains(name), "{message}")
+                }
+                other => panic!("expected Unsupported for {name}, got {other:?}"),
             }
-            other => panic!("expected Unsupported, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn log_charted_residual_parameter_domains_compile() {
+        for domain in [ParameterDomain::Positive, ParameterDomain::Nonnegative] {
+            let mut package = load_model_package(legacy_fixture()).unwrap().package;
+            for p in package
+                .scientific_model
+                .parameters
+                .iter_mut()
+                .filter(|p| p.role == ParameterRole::Residual)
+            {
+                p.domain = domain;
+            }
+            package.compile().unwrap();
         }
     }
 
