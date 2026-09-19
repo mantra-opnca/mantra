@@ -21,6 +21,7 @@
 //! one here — the point of this oracle is to check production's *use* of that convention on a
 //! genuine multi-dose trajectory, not to re-litigate the convention itself.
 
+use crate::jet::Jet3;
 use std::cmp::Ordering;
 
 /// Exact closed-form state `A(t) = max(A0 - K0*t, 0)`.
@@ -57,9 +58,54 @@ pub fn zero_order_elimination_state_and_second_order_sensitivity(
     (state, d_k0, 0.0)
 }
 
+/// `A(t) = max(a0 - k0*t, 0)` as a [`Jet3`] in whatever coordinates `k0` and `a0` are jets of
+/// (issue #105: `a0` may be a parameter-dependent baseline or a state carried across a dose). The
+/// branch is chosen by explicit comparison, with the same exact-tie average as above, so every
+/// derivative order comes from the jet arithmetic of the surviving affine branch: nonzero
+/// derivatives of the baseline and of `k0` (through `a0 - k0*t`) before depletion, identically
+/// zero after.
+pub fn zero_order_elimination_jet(k0: &Jet3, a0: &Jet3, t: f64) -> Jet3 {
+    let depleted = a0.sub(&k0.scale(t));
+    match depleted
+        .v
+        .partial_cmp(&0.0)
+        .expect("finite depleted amount")
+    {
+        Ordering::Greater => depleted,
+        Ordering::Less => Jet3::constant(depleted.m, 0.0),
+        Ordering::Equal => depleted.scale(0.5),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn jet_carries_baseline_and_rate_derivatives_before_depletion_and_none_after() {
+        let (k0, a0) = (20.0, 100.0);
+        let before =
+            zero_order_elimination_jet(&Jet3::variable(2, 0, k0), &Jet3::variable(2, 1, a0), 2.0);
+        assert_eq!(before.v, 60.0);
+        assert_eq!(before.g, vec![-2.0, 1.0]);
+        assert!(before.h.iter().chain(&before.t).all(|x| *x == 0.0));
+        let after =
+            zero_order_elimination_jet(&Jet3::variable(2, 0, k0), &Jet3::variable(2, 1, a0), 6.0);
+        assert_eq!(after.v, 0.0);
+        assert!(after
+            .g
+            .iter()
+            .chain(&after.h)
+            .chain(&after.t)
+            .all(|x| *x == 0.0));
+        // A baseline that is itself nonlinear in the coordinates keeps its curvature: a0 = 50 e^x.
+        let curved = zero_order_elimination_jet(
+            &Jet3::constant(1, k0),
+            &Jet3::variable(1, 0, 0.0).exp().scale(50.0),
+            1.0,
+        );
+        assert!((curved.t_at(0, 0, 0) - 50.0).abs() < 1e-12);
+    }
 
     #[test]
     fn state_matches_dose_at_t_zero() {

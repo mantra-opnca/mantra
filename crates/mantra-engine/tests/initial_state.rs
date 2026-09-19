@@ -7,6 +7,7 @@
 use mantra_data::{compile_events, EventKind, EventRecord};
 use mantra_engine::{
     simulate_subject, simulate_subject_with_joint_second_order_sensitivities,
+    simulate_subject_with_joint_third_order_sensitivities,
     simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
 };
 use mantra_model::{
@@ -628,8 +629,9 @@ fn checkpointed_adjoint_matches_forward_gradient_across_a_reset_and_a_dose() {
     );
 }
 
-#[test]
-fn matrix_exponential_baseline_matches_the_equivalent_generic_ode() {
+/// The matrix-exponential kernel and the equivalent diffsol `generic_ode`, both with baselines in
+/// two compartments (Central parameter-valued, Peripheral literal). They share no propagation algorithm.
+fn matrix_and_ode_pair() -> (ExecutableModelPlan, ExecutableModelPlan) {
     // Two-compartment: Central <-> Peripheral with first-order elimination from Central, baselines
     // in both compartments, then a reset. The matrix-exponential kernel and the diffsol-based
     // generic_ode kernel share no propagation algorithm.
@@ -699,7 +701,12 @@ fn matrix_exponential_baseline_matches_the_equivalent_generic_ode() {
             .compile()
             .unwrap()
     };
-    let (matrix, ode) = (build(&matrix_document), build(&ode_document));
+    (build(&matrix_document), build(&ode_document))
+}
+
+#[test]
+fn matrix_exponential_baseline_matches_the_equivalent_generic_ode() {
+    let (matrix, ode) = matrix_and_ode_pair();
     let records = [
         observe(0, 1.0),
         iv_dose(1, 2.0, None, 50.0),
@@ -1636,6 +1643,15 @@ fn assert_derivative_styles_agree(
     records: &[EventRecord],
     eta: &[f64],
 ) {
+    assert_derivative_styles_agree_within(plan, records, eta, 1e-8);
+}
+
+fn assert_derivative_styles_agree_within(
+    plan: &ExecutableModelPlan,
+    records: &[EventRecord],
+    eta: &[f64],
+    relative: f64,
+) {
     let population = compile_events(records).unwrap();
     let solver = GenericOdeSolverPolicy::default();
     let p = plan.fixed_parameter_ids.len();
@@ -1666,7 +1682,7 @@ fn assert_derivative_styles_agree(
                 .collect();
             assert_eq!(reference.len(), p + eta.len());
             for (i, expected) in reference.iter().enumerate() {
-                let tolerance = 1e-8 * (1.0 + expected.abs());
+                let tolerance = relative * (1.0 + expected.abs());
                 assert!(
                     (j.gradient[i] - expected).abs() < tolerance,
                     "joint second order [{i}]"
@@ -1681,10 +1697,64 @@ fn assert_derivative_styles_agree(
     assert!(first
         .iter()
         .any(|f| f.fixed_log_derivatives.iter().any(|d| d.abs() > 1e-9)));
+
+    // Gradient grading (the adjoint-gradient path): its contract is `max_order <= 3` with at most
+    // one theta-typed index per third-order slot, so it is reached through the third-order entry
+    // point. Value, gradient and Hessian must match the dense jet exactly, and every third-order
+    // slot it does retain must equal the dense slot.
+    let dense = simulate_subject_with_joint_higher_order_sensitivities(
+        plan,
+        &population.subjects[0],
+        eta,
+        GradingPolicy::Dense,
+        solver,
+    )
+    .unwrap();
+    let graded = simulate_subject_with_joint_third_order_sensitivities(
+        plan,
+        &population.subjects[0],
+        eta,
+        GradingPolicy::Gradient,
+        solver,
+    )
+    .unwrap();
+    let width = p + eta.len();
+    let mut retained = 0;
+    for (d, g) in dense.iter().zip(&graded) {
+        assert!((d.dual.value - g.dual.value).abs() <= relative * (1.0 + d.dual.value.abs()));
+        for i in 0..width {
+            let tol = relative * (1.0 + d.dual.d1[i].abs());
+            assert!(
+                (d.dual.d1[i] - g.dual.d1[i]).abs() < tol,
+                "gradient d1[{i}]"
+            );
+            for j in 0..width {
+                let tol = relative * (1.0 + d.dual.d2[i][j].abs());
+                assert!(
+                    (d.dual.d2[i][j] - g.dual.d2[i][j]).abs() < tol,
+                    "gradient d2[{i}][{j}]"
+                );
+                for k in 0..width {
+                    let theta_typed = [i, j, k].iter().filter(|&&index| index < p).count();
+                    if theta_typed > 1 {
+                        continue;
+                    }
+                    retained += 1;
+                    let expected = d.dual.d3[[i, j, k]];
+                    let tol = relative * (1.0 + expected.abs());
+                    assert!(
+                        (expected - g.dual.d3[[i, j, k]]).abs() < tol,
+                        "gradient d3[{i}][{j}][{k}]"
+                    );
+                }
+            }
+        }
+    }
+    assert!(retained > 0);
 }
 
 #[test]
-fn derivative_styles_agree_for_a_parameter_baseline_on_every_analytical_kernel() {
+fn derivative_styles_agree_for_a_parameter_baseline_on_every_kernel() {
     let records = [
         observe(0, 0.7),
         iv_dose(1, 1.0, None, 25.0),
@@ -1733,4 +1803,15 @@ fn derivative_styles_agree_for_a_parameter_baseline_on_every_analytical_kernel()
         observe(4, 4.0),
     ];
     assert_derivative_styles_agree(&transit, &transit_records, &[0.1, -0.05, 0.2, 0.15]);
+    // The two kernels whose seeders actually honor the grading policy: diffsol-backed
+    // `generic_ode` and the matrix-exponential kernel (ODE solves agree to solver tolerance).
+    let (matrix, two_compartment_ode) = matrix_and_ode_pair();
+    assert_derivative_styles_agree_within(&matrix, &records, &[0.1, -0.15], 1e-6);
+    assert_derivative_styles_agree_within(&two_compartment_ode, &records, &[0.1, -0.15], 1e-6);
+    assert_derivative_styles_agree_within(
+        &ode_model(ode_baseline()).unwrap(),
+        &records,
+        &[0.1, -0.15],
+        1e-6,
+    );
 }

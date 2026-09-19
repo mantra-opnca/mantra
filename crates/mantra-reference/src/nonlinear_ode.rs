@@ -22,12 +22,15 @@
 //! job (`crates/mantra-engine/examples/ode_nonlinear_*_independent_oracle_validation.rs`), matching
 //! `ode_second_order_independent_oracle_validation.rs`'s own division of labor.
 //!
-//! Third-/fourth-order sensitivities are **not provided here** — see
+//! Third-/fourth-order sensitivities are **not provided by the closed-form functions here** — see
 //! `validation/ode/README.md`'s Michaelis-Menten section for why: `log z` is not a linear
 //! functional of `[log Vmax, log Km]` (the `1/Km` factor in `(A0 - Vmax*t)/Km` breaks the
-//! monomial/pure-exponential trick `ode.rs`'s higher-order oracle relies on), so a third-/fourth-
-//! order oracle would need a fresh, undesigned multivariate Faà-di-Bruno expansion. Documented as an
-//! explicit scope limit, not a silent omission.
+//! monomial/pure-exponential trick `ode.rs`'s higher-order oracle relies on). Issue #105 adds
+//! [`michaelis_menten_state_jet`], which carries the state through third order as a
+//! [`crate::jet::Jet3`] in arbitrary coordinates — including a parameter-dependent initial
+//! amount — using the Faà-di-Bruno expansion of `W0` about `z`. Fourth order remains a scope limit.
+
+use crate::jet::Jet3;
 
 /// Lambert W, principal branch (`W0`), via Halley's method on `w*e^w - z = 0`. Domain: `z >= 0`
 /// only (Michaelis-Menten's `z` is always positive for `A0, Km, Vmax > 0`, `t >= 0`) — the branch
@@ -130,9 +133,115 @@ pub fn michaelis_menten_state_and_second_order_sensitivity(
     )
 }
 
+/// `A(t) = Km * W0(z)` as a [`Jet3`] through third order in whatever coordinates `vmax`, `km` and
+/// `a0` are jets of (issue #105: `a0` may itself depend on the parameters, e.g. a baseline
+/// `A0 * exp(eta)`, and may be exactly zero).
+///
+/// `z = (a0 / km) * exp((a0 - vmax*t) / km)` is formed *without* a logarithm, so `a0 = 0` is exact:
+/// `W0(0) = 0` and `dA/da0 = exp(-vmax*t/km)` there. The derivatives of `W0` with respect to `z`
+/// are written in terms of `w = W0(z)` alone, from `w*e^w = z`: with `g(w) = e^-w/(1+w)`, the first
+/// three derivatives are `g`, `g'(w) g` and `(g''(w) g + g'(w)^2) g`, where
+/// `g' = -e^-w (2+w)/(1+w)^2` and `g'' = e^-w (w^2+4w+5)/(1+w)^3` — nonsingular at `z = 0`, unlike
+/// the `W/(z(1+W))` form the first- and second-order functions above use.
+pub fn michaelis_menten_state_jet(vmax: &Jet3, km: &Jet3, a0: &Jet3, t: f64) -> Jet3 {
+    let exponent = a0.sub(&vmax.scale(t)).div(km);
+    let z = a0.div(km).mul(&exponent.exp());
+    let w = lambert_w0(z.v);
+    let (e, d) = ((-w).exp(), 1.0 + w);
+    let g = e / d;
+    let g1 = -e * (2.0 + w) / (d * d);
+    let g2 = e * (w * w + 4.0 * w + 5.0) / (d * d * d);
+    z.compose(w, g, g1 * g, (g2 * g + g1 * g1) * g).mul(km)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Jet of the state in `[vmax, km, a0]` against the closed-form first/second-order functions
+    /// (independent derivations) and central finite differences of the lower-order jet for the
+    /// rest, including every A0 derivative.
+    #[test]
+    fn state_jet_matches_the_closed_form_sensitivities() {
+        let (vmax, km, a0, t) = (40.0, 80.0, 100.0, 2.0);
+        let at = |x: [f64; 3]| {
+            michaelis_menten_state_jet(
+                &Jet3::variable(3, 0, x[0]),
+                &Jet3::variable(3, 1, x[1]),
+                &Jet3::variable(3, 2, x[2]),
+                t,
+            )
+        };
+        let base = [vmax, km, a0];
+        let jet = at(base);
+        let (a, [d_vmax, d_km], hessian) =
+            michaelis_menten_state_and_second_order_sensitivity(vmax, km, a0, t);
+        assert!((jet.v - a).abs() < 1e-11 * a);
+        assert!((jet.g[0] - d_vmax).abs() < 1e-11 * (1.0 + d_vmax.abs()));
+        assert!((jet.g[1] - d_km).abs() < 1e-11 * (1.0 + d_km.abs()));
+        for i in 0..2 {
+            for j in 0..2 {
+                let expected = hessian[i][j];
+                assert!(
+                    (jet.h_at(i, j) - expected).abs() < 1e-10 * (1.0 + expected.abs()),
+                    "h[{i}][{j}] {} vs {expected}",
+                    jet.h_at(i, j)
+                );
+            }
+        }
+        for i in 0..3 {
+            let h = 1e-5 * base[i];
+            let (mut up, mut down) = (base, base);
+            up[i] += h;
+            down[i] -= h;
+            let (u, d) = (at(up), at(down));
+            for j in 0..3 {
+                let fd = (u.g[j] - d.g[j]) / (2.0 * h);
+                assert!(
+                    (jet.h_at(i, j) - fd).abs() < 1e-6 * (1.0 + fd.abs()),
+                    "h[{i}][{j}]"
+                );
+                for k in 0..3 {
+                    let fd3 = (u.h_at(j, k) - d.h_at(j, k)) / (2.0 * h);
+                    assert!(
+                        (jet.t_at(i, j, k) - fd3).abs() < 1e-5 * (1.0 + fd3.abs()),
+                        "t[{i}][{j}][{k}] {} vs {fd3}",
+                        jet.t_at(i, j, k)
+                    );
+                }
+            }
+        }
+    }
+
+    /// At `a0 = 0` the state is exactly 0 and `dA/da0 = exp(-vmax t / km)`. With
+    /// `z = (c/km) a (1 + a/km + ...)`, `c = exp(-vmax t / km)`, and `W = z - z^2 + ...`, the second
+    /// derivative is `km (2 c/km^2 - 2 c^2/km^2)`.
+    #[test]
+    fn state_jet_is_exact_at_a_zero_baseline() {
+        let (vmax, km, t) = (40.0, 80.0, 3.0);
+        let jet = michaelis_menten_state_jet(
+            &Jet3::constant(1, vmax),
+            &Jet3::constant(1, km),
+            &Jet3::variable(1, 0, 0.0),
+            t,
+        );
+        let decay = (-vmax * t / km).exp();
+        assert_eq!(jet.v, 0.0);
+        assert!((jet.g[0] - decay).abs() < 1e-14);
+        let d2 = km * (2.0 * decay / (km * km) - 2.0 * decay * decay / (km * km));
+        assert!(
+            (jet.h_at(0, 0) - d2).abs() < 1e-13,
+            "{} vs {d2}",
+            jet.h_at(0, 0)
+        );
+        let tiny = michaelis_menten_state_jet(
+            &Jet3::constant(1, vmax),
+            &Jet3::constant(1, km),
+            &Jet3::variable(1, 0, 1e-9),
+            t,
+        );
+        assert!((tiny.g[0] - decay).abs() < 1e-7);
+    }
 
     #[test]
     fn lambert_w0_matches_known_values() {
