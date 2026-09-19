@@ -1203,8 +1203,8 @@ extravascular dose"
         CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(
             "the occasion-aware directional third-order contraction (issue #52 Stage 4 Gate A) is \
 only implemented for the one-compartment analytical kernel; extending it to generic_ode needs \
-adjoint-style directional differentiation machinery (issue #129's still-open research questions) \
-that does not exist for the occasion carrier today"
+directional differentiation machinery that does not exist for the occasion carrier today (tracked \
+in issue #193)"
                 .into(),
         )),
         _ => Err(MantraError::Unsupported(

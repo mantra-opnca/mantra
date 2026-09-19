@@ -141,8 +141,8 @@ or any fitter.** `LogdetGradientCandidate::CentralFiniteDifference` remains the 
 path; Research Question A stays open.
 
 `generic_ode` support was not attempted (the analytical-kernel result already answers the
-question); it would need adjoint-style directional differentiation machinery in the same family as
-issue #129's still-open research questions, which does not exist for the occasion carrier today.
+question); it would need directional differentiation machinery for the occasion carrier, which does
+not exist today (tracked in issue #193).
 
 ## Round 2 (issue #182): occasion-block-aware grading — closes most of the gap, not all of it
 
