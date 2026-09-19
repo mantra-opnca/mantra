@@ -1,0 +1,281 @@
+{
+  "description": "Engine vs independent Jet3 oracle, joint [fixed_log; eta] coordinate, Dense grading. Errors are max over all observations and all derivative entries; scaled = |engine - oracle| / (1 + |oracle|).",
+  "eta": [
+    0.1,
+    -0.15
+  ],
+  "rows": [
+    {
+      "kernel": "one_compartment_linear",
+      "observations": 9,
+      "oracle": "Jet3 closed form A0 exp(-k t)",
+      "orders": {
+        "gradient": {
+          "entries": 45,
+          "max_abs": 1.3322676295501878e-15,
+          "max_scaled": 5.442044191299185e-16
+        },
+        "hessian": {
+          "entries": 225,
+          "max_abs": 9.992007221626409e-16,
+          "max_scaled": 5.361263546591833e-16
+        },
+        "third": {
+          "entries": 1125,
+          "max_abs": 4.440892098500626e-15,
+          "max_scaled": 1.926547150891311e-15
+        },
+        "value": {
+          "entries": 9,
+          "max_abs": 8.881784197001252e-16,
+          "max_scaled": 2.1754021531902242e-16
+        }
+      },
+      "scenario": "baseline + dose + full reset",
+      "tolerance": {
+        "gradient": 1e-11,
+        "hessian": 1e-10,
+        "third": 1e-9,
+        "value": 1e-12
+      }
+    },
+    {
+      "kernel": "mammillary_linear",
+      "observations": 9,
+      "oracle": "Jet3 matrix exponential (expm_jet)",
+      "orders": {
+        "gradient": {
+          "entries": 63,
+          "max_abs": 2.4424906541753444e-15,
+          "max_scaled": 1.4509285672773639e-15
+        },
+        "hessian": {
+          "entries": 441,
+          "max_abs": 1.887379141862766e-15,
+          "max_scaled": 1.7308960363242942e-15
+        },
+        "third": {
+          "entries": 3087,
+          "max_abs": 4.9960036108132044e-15,
+          "max_scaled": 4.420145806680704e-15
+        },
+        "value": {
+          "entries": 9,
+          "max_abs": 1.3322676295501878e-15,
+          "max_scaled": 2.9814805784972785e-16
+        }
+      },
+      "scenario": "baseline + dose + full and partial reset",
+      "tolerance": {
+        "gradient": 1e-11,
+        "hessian": 1e-10,
+        "third": 1e-9,
+        "value": 1e-12
+      }
+    },
+    {
+      "kernel": "matrix_exponential",
+      "observations": 9,
+      "oracle": "Jet3 matrix exponential (expm_jet)",
+      "orders": {
+        "gradient": {
+          "entries": 63,
+          "max_abs": 1.9539925233402755e-13,
+          "max_scaled": 4.8257457228223125e-14
+        },
+        "hessian": {
+          "entries": 441,
+          "max_abs": 1.8047785488306545e-12,
+          "max_scaled": 3.8452597149380805e-13
+        },
+        "third": {
+          "entries": 3087,
+          "max_abs": 1.5983658840923454e-11,
+          "max_scaled": 4.096783180165e-12
+        },
+        "value": {
+          "entries": 9,
+          "max_abs": 4.973799150320701e-14,
+          "max_scaled": 1.439674798864697e-15
+        }
+      },
+      "scenario": "baseline + dose + full and partial reset",
+      "tolerance": {
+        "gradient": 1e-11,
+        "hessian": 1e-10,
+        "third": 1e-9,
+        "value": 1e-12
+      }
+    },
+    {
+      "kernel": "generic_ode",
+      "observations": 9,
+      "oracle": "Jet3 matrix exponential (expm_jet)",
+      "orders": {
+        "gradient": {
+          "entries": 63,
+          "max_abs": 4.0467330819637937e-8,
+          "max_scaled": 9.059109057651543e-9
+        },
+        "hessian": {
+          "entries": 441,
+          "max_abs": 1.1433179736286547e-7,
+          "max_scaled": 5.531213140870731e-8
+        },
+        "third": {
+          "entries": 3087,
+          "max_abs": 3.6009303983064456e-7,
+          "max_scaled": 8.099089976321561e-8
+        },
+        "value": {
+          "entries": 9,
+          "max_abs": 1.2573526220194253e-8,
+          "max_scaled": 7.278857985614874e-10
+        }
+      },
+      "scenario": "baseline + dose + full and partial reset",
+      "tolerance": {
+        "gradient": 1e-7,
+        "hessian": 1e-6,
+        "third": 1e-6,
+        "value": 1e-8
+      }
+    },
+    {
+      "kernel": "one_compartment_michaelis_menten",
+      "observations": 9,
+      "oracle": "Jet3 Lambert-W closed form (michaelis_menten_state_jet)",
+      "orders": {
+        "gradient": {
+          "entries": 54,
+          "max_abs": 2.220446049250313e-15,
+          "max_scaled": 8.851637807527514e-16
+        },
+        "hessian": {
+          "entries": 324,
+          "max_abs": 3.552713678800501e-15,
+          "max_scaled": 3.3390662143136582e-15
+        },
+        "third": {
+          "entries": 1944,
+          "max_abs": 2.275957200481571e-14,
+          "max_scaled": 1.7841398447265154e-14
+        },
+        "value": {
+          "entries": 9,
+          "max_abs": 2.220446049250313e-15,
+          "max_scaled": 6.437531198043095e-16
+        }
+      },
+      "scenario": "baseline + dose + full reset",
+      "tolerance": {
+        "gradient": 1e-11,
+        "hessian": 1e-10,
+        "third": 1e-9,
+        "value": 1e-12
+      }
+    },
+    {
+      "kernel": "one_compartment_michaelis_menten",
+      "observations": 9,
+      "oracle": "Jet3 Lambert-W closed form (michaelis_menten_state_jet)",
+      "orders": {
+        "gradient": {
+          "entries": 54,
+          "max_abs": 4.440892098500626e-16,
+          "max_scaled": 3.4712118552930535e-16
+        },
+        "hessian": {
+          "entries": 324,
+          "max_abs": 7.077671781985373e-16,
+          "max_scaled": 6.692045144366519e-16
+        },
+        "third": {
+          "entries": 1944,
+          "max_abs": 2.6645352591003757e-15,
+          "max_scaled": 1.6848128267651746e-15
+        },
+        "value": {
+          "entries": 9,
+          "max_abs": 4.440892098500626e-16,
+          "max_scaled": 2.202036951626045e-16
+        }
+      },
+      "scenario": "exactly-zero parameter baseline + dose + full reset",
+      "tolerance": {
+        "gradient": 1e-11,
+        "hessian": 1e-10,
+        "third": 1e-9,
+        "value": 1e-12
+      }
+    },
+    {
+      "kernel": "one_compartment_zero_order_elimination",
+      "observations": 9,
+      "oracle": "Jet3 clamped linear decay (zero_order_elimination_jet)",
+      "orders": {
+        "gradient": {
+          "entries": 45,
+          "max_abs": 4.440892098500626e-16,
+          "max_scaled": 1.1430400572938e-16
+        },
+        "hessian": {
+          "entries": 225,
+          "max_abs": 4.440892098500626e-16,
+          "max_scaled": 1.1430400572938e-16
+        },
+        "third": {
+          "entries": 1125,
+          "max_abs": 3.9968028886505635e-15,
+          "max_scaled": 9.599062833597875e-16
+        },
+        "value": {
+          "entries": 9,
+          "max_abs": 4.440892098500626e-16,
+          "max_scaled": 1.1430400572938e-16
+        }
+      },
+      "scenario": "baseline + dose + full reset, clamp active",
+      "tolerance": {
+        "gradient": 1e-11,
+        "hessian": 1e-10,
+        "third": 1e-9,
+        "value": 1e-12
+      }
+    },
+    {
+      "kernel": "transit_absorption_linear",
+      "observations": 9,
+      "oracle": "Jet3 matrix exponential of the disposition (baseline only)",
+      "orders": {
+        "gradient": {
+          "entries": 81,
+          "max_abs": 8.881784197001252e-16,
+          "max_scaled": 5.526708443329734e-16
+        },
+        "hessian": {
+          "entries": 729,
+          "max_abs": 1.3322676295501878e-15,
+          "max_scaled": 5.905250387988242e-16
+        },
+        "third": {
+          "entries": 6561,
+          "max_abs": 4.9960036108132044e-15,
+          "max_scaled": 4.420145806680704e-15
+        },
+        "value": {
+          "entries": 9,
+          "max_abs": 8.881784197001252e-16,
+          "max_scaled": 5.225604545239826e-16
+        }
+      },
+      "scenario": "baseline alone + full reset (no dose history)",
+      "tolerance": {
+        "gradient": 1e-11,
+        "hessian": 1e-10,
+        "third": 1e-9,
+        "value": 1e-12
+      }
+    }
+  ]
+}
