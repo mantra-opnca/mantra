@@ -1,0 +1,107 @@
+{
+  "truth": {
+    "subject_count": 200,
+    "occasions_per_subject": 4,
+    "truth": {
+      "CL": 5.0,
+      "V": 50.0,
+      "SIGMA_ADD": 0.15
+    },
+    "omega_v": 0.04,
+    "pi_cl": 0.09,
+    "generator": {
+      "kind": "shash",
+      "epsilon": 0.5,
+      "delta": 0.6
+    },
+    "median_cl": 12.713021124688272
+  },
+  "arms": {
+    "identity": {
+      "objective": -930.8429036536446,
+      "converged": true,
+      "iterations": 16,
+      "final_gradient_norm": 0.00012518077818231168,
+      "kappa_shash_score_p_value": 2.6176377033723593e-18,
+      "kappa_shash_classification": "Significant positive skewness (epsilon=0.49) - consider asymmetric link or covariate omission",
+      "estimated_kappa_count": 800,
+      "parameters": {
+        "CL": 14.351899817396404,
+        "V": 49.989513423628935,
+        "SIGMA_ADD": 0.13803564358298936
+      },
+      "pi": 0.5154460629467948,
+      "boundary_diagnostics": [],
+      "cli_diagnostics_score_p_value": 3.0301999948712565e-18
+    },
+    "declared_shash": {
+      "objective": -975.5300321129115,
+      "converged": false,
+      "iterations": 500,
+      "final_gradient_norm": 0.015232257731003498,
+      "kappa_shash_score_p_value": 0.5223934703691634,
+      "kappa_shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)",
+      "estimated_kappa_count": 800,
+      "parameters": {
+        "CL": 5.498720642176614,
+        "V": 50.001285033219524,
+        "SIGMA_ADD": 0.13784291891362557,
+        "KAPPA_CL_EPSILON": 0.58911709566671,
+        "KAPPA_CL_DELTA": 0.7601726854038579
+      },
+      "pi": 0.1535576011973292,
+      "boundary_diagnostics": [
+        "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode in 456 of 456 metric assemblies, because the latent=0 block was numerically rank-deficient there (a fixed parameter the latent=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter on an eta or a kappa; issues #190/#191)"
+      ],
+      "objective_improvement_over_identity": 44.68712845926689,
+      "median_cl": 12.928454577736774,
+      "median_cl_relative_error": 0.01694588964617849,
+      "cli_diagnostics_score_p_value": 0.5237079111927229
+    },
+    "declared_tukey_g_h": {
+      "objective": -975.5673116207942,
+      "converged": true,
+      "iterations": 42,
+      "final_gradient_norm": 0.0009659127256820407,
+      "kappa_shash_score_p_value": 0.2774053457081107,
+      "kappa_shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)",
+      "estimated_kappa_count": 800,
+      "parameters": {
+        "CL": 12.950648231941969,
+        "V": 49.99666866431248,
+        "SIGMA_ADD": 0.13784740103199755,
+        "KAPPA_CL_G": 0.449349223841093,
+        "KAPPA_CL_H": 0.03057929287071193
+      },
+      "pi": 0.4452256736826623,
+      "boundary_diagnostics": [
+        "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode in 37 of 37 metric assemblies, because the latent=0 block was numerically rank-deficient there (a fixed parameter the latent=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter on an eta or a kappa; issues #190/#191)"
+      ],
+      "objective_improvement_over_identity": 44.724407967149546,
+      "median_cl": 12.950648231941969,
+      "median_cl_relative_error": 0.018691631589617508,
+      "cli_diagnostics_score_p_value": 0.2790804373724934
+    },
+    "lumped_declared_shash": {
+      "objective": -975.7785969238594,
+      "converged": true,
+      "iterations": 45,
+      "parameters": {
+        "CL": 4.724535182844943,
+        "V": 49.98339794850084,
+        "SIGMA_ADD": 0.1378557098711463,
+        "KAPPA_CL_EPSILON": 0.5370351461687137,
+        "KAPPA_CL_DELTA": 0.6079309255234466
+      },
+      "median_cl": 12.879170475186246,
+      "median_cl_relative_error": 0.013069226336399176,
+      "boundary_diagnostics": [
+        "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 32 of 32 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+      ]
+    }
+  },
+  "notes": {
+    "shash_generator_median_shift": 0.9331888411928734,
+    "occasion_shash_converged": false
+  }
+}

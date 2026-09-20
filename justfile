@@ -176,6 +176,14 @@ validation-random-effect-transforms:
     python3 validation/scripts/generate_random_effect_transforms_truth_recovery.py .
     python3 validation/scripts/verify_random_effect_transforms_truth_recovery.py .
 
+# Issue #191's kappa (occasion-level) transform truth-recovery study: a shash-generated kappa,
+# fit by `mantra fit-occasion` with no transform / shash / tukey_g_h declared, plus the same model as
+# `iov_lumped`. Deliberately not part of `validation` (~2-3 minutes). See
+# validation/random_effect_transforms/kappa/README.md.
+validation-kappa-transforms:
+    python3 validation/scripts/generate_kappa_transforms_truth_recovery.py .
+    python3 validation/scripts/verify_kappa_transforms_truth_recovery.py .
+
 adapter-check:
     uv run --project adapters/pharmpy pytest -v
 

@@ -42,11 +42,12 @@ pub use diagnostics::{
     DIAGNOSTICS_REPORT_SCHEMA,
 };
 pub use occasion_diagnostics::{
-    compute_occasion_population_diagnostics, GeometryFirstKappaShrinkage, KappaIndexBucket,
-    KappaShrinkage, KappaShrinkageCandidate, OccasionDiagnosticsRequest,
-    OccasionPopulationDiagnostics, OccasionSubjectKappaDiagnostic, PerIndexKappaShrinkage,
-    PooledKappaShrinkage, PosteriorVarianceKappaShrinkage, ProvenanceSummary,
-    StratifiedKappaShrinkage, StratumCell, OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
+    compute_occasion_population_diagnostics, compute_occasion_population_diagnostics_with_shape,
+    GeometryFirstKappaShrinkage, KappaIndexBucket, KappaShapeDiagnostic, KappaShrinkage,
+    KappaShrinkageCandidate, OccasionDiagnosticsRequest, OccasionPopulationDiagnostics,
+    OccasionSubjectKappaDiagnostic, PerIndexKappaShrinkage, PooledKappaShrinkage,
+    PosteriorVarianceKappaShrinkage, ProvenanceSummary, StratifiedKappaShrinkage, StratumCell,
+    SubjectTransformedKappa, OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
 };
 pub use rng::{derive_stream_seed, KeyedRng};
 pub use simulate::{

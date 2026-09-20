@@ -993,11 +993,18 @@ fn run(cli: Cli) -> Result<()> {
                          (no OccasionPopulationSettings equivalent exists); rerun without it"
                     );
                 }
-                let request: engine::OccasionDiagnosticsRequest = match occasion_diagnostics_request
-                {
-                    Some(ref path) => read_json(path)?,
-                    None => engine::OccasionDiagnosticsRequest::default(),
-                };
+                let mut request: engine::OccasionDiagnosticsRequest =
+                    match occasion_diagnostics_request {
+                        Some(ref path) => read_json(path)?,
+                        None => engine::OccasionDiagnosticsRequest::default(),
+                    };
+                // `--enable-shash`/`--disable-shash` also govern the kappa SHASH diagnostic
+                // (issue #191); a flag overrides the request document's `enable_shash`.
+                if disable_shash {
+                    request.enable_shash = Some(false);
+                } else if enable_shash {
+                    request.enable_shash = Some(true);
+                }
                 let settings = engine::occasion_population::OccasionPopulationSettings {
                     treatment: match policy.occasion_latent_treatment {
                         model::OccasionLatentTreatmentMode::Production => {

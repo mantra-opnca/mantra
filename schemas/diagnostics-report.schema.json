@@ -403,6 +403,43 @@
       ],
       "type": "object"
     },
+    "KappaShapeDiagnostic": {
+      "additionalProperties": false,
+      "description": "The SHASH Gaussianity diagnostic (`crate::variability::evaluate_shash_diagnostics`) applied to\none kappa dimension's `Estimated` EBEs, pooled across every subject and occasion group (issue\n#191) — the same statistic `EtaShrinkage` carries for an eta, over the same kind of object: the\nraw pre-transform latent, which stays `N(0, Pi)` whether or not a transform is declared.\nPinned and marginalized coordinates are excluded (a pinned value is a prior-mean prediction,\nnot an estimate). Draws are independent across occasions only under\n`OccasionSharing::Independent`; under `PooledByKey` each pooled group contributes one value.",
+      "properties": {
+        "estimated_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shash": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShashEbeDiagnostic"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`None` only when the diagnostic failed; see `shash_failure`."
+        },
+        "shash_failure": {
+          "description": "Retains a failed SHASH diagnostic in the report instead of silently dropping it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "estimated_count"
+      ],
+      "type": "object"
+    },
     "KappaShrinkage": {
       "description": "Population- and dimension-level rollup for one kappa dimension `l`, tagged by which candidate\nproduced it (except [`Self::GeometryFirst`], which is population-level only — see its own doc\ncomment). Each variant reports a genuinely different statistic (posterior curvature, empirical\nspread of point estimates at various granularities, or information-weighted distance); keeping\nthem as distinct payloads rather than optional fields on one struct means a field's meaning\nnever depends on which candidate ran.",
       "oneOf": [
@@ -780,6 +817,13 @@
           },
           "type": "array"
         },
+        "kappa_shape": {
+          "description": "Gaussianity/SHASH diagnostic of the `Estimated` raw kappa EBEs, one entry per kappa\ndimension for which it ran (issue #191). Empty when disabled or below the sample-size gate.\nSee [`KappaShapeDiagnostic`].",
+          "items": {
+            "$ref": "#/$defs/KappaShapeDiagnostic"
+          },
+          "type": "array"
+        },
         "kappa_shrinkage": {
           "description": "One entry per (kappa dimension, requested candidate) pair, in `candidates` order within\neach dimension (`KappaShrinkageCandidate::GeometryFirst` contributes exactly one entry\ntotal instead, appended last — see [`GeometryFirstKappaShrinkage`]'s doc comment).",
           "items": {
@@ -937,6 +981,13 @@
         },
         "subject": {
           "type": "string"
+        },
+        "transformed_kappa": {
+          "description": "One entry per declared `random_effect_transforms` declaration on an occasion-level effect\n(issue #191), for this group's kappa. Empty for every model without one. A declaration\nwhose coordinate is [`KappaCoordinateProvenance::Marginalized`] is omitted rather than\nreported at a placeholder value; a [`KappaCoordinateProvenance::Pinned`] coordinate's raw\nvalue is reported as-is (`provenance` says it was pinned).",
+          "items": {
+            "$ref": "#/$defs/SubjectTransformedKappa"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -1323,6 +1374,140 @@
       ],
       "type": "string"
     },
+    "ShashEbeDiagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_gradient_norms": {
+          "description": "Infinity norm of the exact chart gradient after each accepted Newton iterate.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "decision_test": {
+          "$ref": "#/$defs/ShashDecisionTest",
+          "description": "Test used for the reported diagnostic classification."
+        },
+        "delta_standard_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "deviance": {
+          "format": "double",
+          "type": "number"
+        },
+        "diagnostic_classification": {
+          "type": "string"
+        },
+        "epsilon_standard_error": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "eta_id": {
+          "type": "string"
+        },
+        "gaussian_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "optimization_status": {
+          "$ref": "#/$defs/ShashOptimizationStatus"
+        },
+        "optimizer_evaluations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "optimizer_iterations": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "p_value": {
+          "description": "Upper-tail probability under the declared asymptotic $\\chi^2_2$ LRT reference law.",
+          "format": "double",
+          "type": "number"
+        },
+        "sample_excess_kurtosis": {
+          "format": "double",
+          "type": "number"
+        },
+        "sample_mean": {
+          "format": "double",
+          "type": "number"
+        },
+        "sample_sd": {
+          "format": "double",
+          "type": "number"
+        },
+        "sample_skewness": {
+          "format": "double",
+          "type": "number"
+        },
+        "score_p_value": {
+          "description": "Upper-tail probability under the declared asymptotic $\\chi^2_2$ score reference law.",
+          "format": "double",
+          "type": "number"
+        },
+        "score_rejects_gaussian": {
+          "description": "Whether the score gate rejected the Gaussian null and triggered SHASH optimization.",
+          "type": "boolean"
+        },
+        "score_statistic": {
+          "description": "Rao score statistic in the nuisance-adjusted $(\\epsilon, \\tau=\\log\\delta)$ block.",
+          "format": "double",
+          "type": "number"
+        },
+        "shash_delta": {
+          "format": "double",
+          "type": "number"
+        },
+        "shash_epsilon": {
+          "format": "double",
+          "type": "number"
+        },
+        "shash_nll": {
+          "format": "double",
+          "type": "number"
+        },
+        "subject_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "eta_id",
+        "subject_count",
+        "sample_mean",
+        "sample_sd",
+        "sample_skewness",
+        "sample_excess_kurtosis",
+        "shash_epsilon",
+        "shash_delta",
+        "gaussian_nll",
+        "shash_nll",
+        "score_statistic",
+        "score_p_value",
+        "score_rejects_gaussian",
+        "deviance",
+        "p_value",
+        "decision_test",
+        "optimization_status",
+        "optimizer_iterations",
+        "optimizer_evaluations",
+        "accepted_gradient_norms",
+        "diagnostic_classification"
+      ],
+      "type": "object"
+    },
     "ShashOptimizationStatus": {
       "enum": [
         "score_screened_gaussian",
@@ -1519,6 +1704,33 @@
     "SubjectTransformedEta": {
       "additionalProperties": false,
       "description": "One declared random-effect transform's raw/transformed pair for one subject (issue #110).\n`raw_z` duplicates `SubjectDiagnostic.eta[effect_index]` — `eta` already carries the raw,\nstill-Gaussian pre-transform latent unchanged by this feature (see\n`mantra_model::ExecutableModelPlan::random_effect_transforms`'s own doc comment) — but is\nrepeated here so a reader doesn't have to cross-reference `effect_index` to interpret\n`transformed_value`.",
+      "properties": {
+        "declaration": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "raw_z": {
+          "format": "double",
+          "type": "number"
+        },
+        "transformed_value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "declaration",
+        "effect",
+        "raw_z",
+        "transformed_value"
+      ],
+      "type": "object"
+    },
+    "SubjectTransformedKappa": {
+      "additionalProperties": false,
+      "description": "One declared kappa transform's raw/transformed pair for one occasion group (issue #191), the\noccasion-level analogue of `crate::diagnostics::SubjectTransformedEta`. `raw_z` duplicates\n`OccasionSubjectKappaDiagnostic::kappa[effect_index]` — `kappa` is the raw, still-Gaussian\npre-transform latent — but is repeated so a reader need not cross-reference the index.",
       "properties": {
         "declaration": {
           "type": "string"

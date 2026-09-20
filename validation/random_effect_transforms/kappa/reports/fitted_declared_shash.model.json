@@ -1,0 +1,173 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "kappa-declared-shash",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 5.498720642176614,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 50.001285033219524,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.13784291891362557,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "KAPPA_CL_EPSILON",
+        "value": 0.58911709566671,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "KAPPA_CL_DELTA",
+        "value": 0.7601726854038579,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "positive",
+        "role": "structural"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_V"
+        ],
+        "covariance": [
+          [
+            0.04570830244427393
+          ]
+        ]
+      },
+      {
+        "id": "IOV",
+        "effects": [
+          "KAPPA_CL"
+        ],
+        "covariance": [
+          [
+            0.1535576011973292
+          ]
+        ],
+        "level": {
+          "occasion": {
+            "trigger": {
+              "kind": "dose"
+            },
+            "sharing": {
+              "mode": "independent"
+            },
+            "before_first_boundary": "own_occasion"
+          }
+        }
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "KAPPA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "V"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_V"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "iv_bolus",
+        "clearance": "CL_i",
+        "volume": "V_i",
+        "absorption_rate": null
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_ADD"
+        }
+      }
+    ],
+    "random_effect_transforms": [
+      {
+        "id": "KAPPA_CL_TRANSFORM",
+        "effect": "KAPPA_CL",
+        "transform": {
+          "kind": "shash",
+          "epsilon": "KAPPA_CL_EPSILON",
+          "delta": "KAPPA_CL_DELTA"
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [
+    "pk.one_compartment",
+    "route.iv_bolus",
+    "iiv.lognormal"
+  ],
+  "extensions": {}
+}

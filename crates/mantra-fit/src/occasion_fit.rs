@@ -34,8 +34,9 @@ use mantra_engine::occasion_population::{
 };
 use mantra_engine::solve_cholesky;
 use mantra_information::{
-    occasion_expected_information_blocks_cached, population_occasion_laplace_nll_closure,
-    LogdetGradientCandidate, OccasionClosureSettings, OccasionPopulationClosure,
+    occasion_expected_information_blocks_cached, occasion_fixed_information_at_conditional_modes,
+    population_occasion_laplace_nll_closure, LogdetGradientCandidate, OccasionClosureSettings,
+    OccasionPopulationClosure,
 };
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{cholesky, ExecutableModelPlan, RuntimePolicy, ScientificModel};
@@ -48,8 +49,9 @@ use crate::rtr::{
     update_trust_region_radius, DenseHessianAction, CURVATURE_DISAGREEMENT_CEILING,
 };
 use crate::{
-    apply_coordinates, covariance_boundary_diagnostics, read_coordinates, FitConfig, FitIteration,
-    IterationRejectionReason, JointCoordinates,
+    apply_coordinates, covariance_boundary_diagnostics, fixed_effect_metric_is_degenerate,
+    read_coordinates, FitConfig, FitIteration, FixedEffectMetric, IterationRejectionReason,
+    JointCoordinates,
 };
 
 /// The block-diagonal `[fixed; omega; pi; residual]` expected-information metric for an
@@ -81,13 +83,30 @@ fn assemble_occasion_metric(
     config: &FitConfig,
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
-    let blocks = occasion_expected_information_blocks_cached(
+    let mut blocks = occasion_expected_information_blocks_cached(
         model,
         population,
         policy,
         config.finite_difference_step,
         cache,
     )?;
+    // Issue #191: the same fixed-effect metric selector `mantra_fit::fixed_effect_metric` gives
+    // the eta-only Fisher-type optimizers (issue #190). `blocks.fixed` is the `latent = 0`
+    // expected block, which is blind to a fixed parameter that acts only through a random-effect
+    // distribution — a `random_effect_transforms` shape parameter on an eta *or a kappa*.
+    let use_conditional = match config.fixed_effect_metric {
+        FixedEffectMetric::EtaZeroExpected => false,
+        FixedEffectMetric::ConditionalGaussNewton => true,
+        FixedEffectMetric::Auto => {
+            let switched = fixed_effect_metric_is_degenerate(&blocks.fixed);
+            crate::record_auto_fixed_metric_assembly(switched);
+            switched
+        }
+    };
+    if use_conditional {
+        blocks.fixed =
+            occasion_fixed_information_at_conditional_modes(model, population, policy, cache)?;
+    }
     let p = blocks.fixed.len();
     let o = blocks.omega.len();
     let k = blocks.pi.len();
@@ -387,9 +406,7 @@ pub fn fit_trust_region_occasion_experimental(
         ));
     }
     let fit = &config.fit;
-    // The occasion-aware metric builds its own fixed block (`assemble_occasion_metric`); issue
-    // #190's fixed-effect metric selector is not wired there, so only its default is accepted.
-    crate::validate_fixed_effect_metric("fit_trust_region_occasion_experimental", fit)?;
+    crate::clear_closure_cache();
     let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);
     let closure_policy = match config.inner {
         OccasionInnerTreatment::InexactInner {
@@ -640,6 +657,32 @@ pub fn fit_trust_region_occasion_experimental(
         ));
     }
     boundary_diagnostics.extend(covariance_boundary_diagnostics(&model)?);
+    let (eta_zero_assemblies, conditional_assemblies) = crate::auto_fixed_metric_assemblies();
+    if fit.fixed_effect_metric == FixedEffectMetric::Auto && conditional_assemblies > 0 {
+        boundary_diagnostics.push(format!(
+            "fixed_effect_metric = Auto replaced the latent=0 expected-information fixed-effect \
+             metric block with conditional Gauss-Newton at each subject's joint [eta; kappa] mode \
+             in {conditional_assemblies} of {} metric assemblies, because the latent=0 block was \
+             numerically rank-deficient there (a fixed parameter the latent=0 linearization \
+             carries no information on, e.g. a random_effect_transforms shape parameter on an \
+             eta or a kappa; issues #190/#191)",
+            eta_zero_assemblies + conditional_assemblies
+        ));
+    }
+    let fixed_metric_note = match fit.fixed_effect_metric {
+        FixedEffectMetric::EtaZeroExpected => String::new(),
+        FixedEffectMetric::ConditionalGaussNewton => {
+            "; fixed-effect block: conditional Gauss-Newton at each subject's joint [eta; kappa] \
+             mode"
+                .to_string()
+        }
+        FixedEffectMetric::Auto if conditional_assemblies > 0 => {
+            "; fixed-effect block: auto (latent=0 expected block, replaced by conditional \
+             Gauss-Newton at each subject's joint [eta; kappa] mode where rank-deficient)"
+                .to_string()
+        }
+        FixedEffectMetric::Auto => String::new(),
+    };
     let logdet = match config.logdet_gradient {
         LogdetGradientCandidate::Excluded => "excluded".to_string(),
         LogdetGradientCandidate::CentralFiniteDifference { step } => {
@@ -673,7 +716,7 @@ default; omega/pi fallback step {fallback_step:e})"
              x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact \
              joint_laplace over [eta; kappa]; model Hessian: exact conditional-term \
              implicit-function-theorem curvature (Laplace log-determinant curvature excluded); \
-             log-determinant gradient: {logdet}; inner treatment: {}",
+             log-determinant gradient: {logdet}; inner treatment: {}{fixed_metric_note}",
             config.inner.label()
         ),
         model: model.model.clone(),
@@ -709,6 +752,7 @@ pub(crate) mod tests {
     use mantra_engine::occasion_execution::simulate_subject_occasion_aware;
     use mantra_engine::occasions::build_subject_schedule;
     use mantra_model::{load_model_package, GenericOdeSolverPolicy};
+    use mantra_types::SemanticId;
     use serde_json::json;
 
     /// One-compartment IV bolus, `CL_i = CL exp(ETA_CL + KAPPA_CL)`, additive error, every-dose
@@ -1147,6 +1191,122 @@ pub(crate) mod tests {
         .unwrap_err();
         assert!(
             matches!(error, MantraError::Validation(message) if message.contains("occasion-level"))
+        );
+    }
+    /// `iov_plan` with `transform` declared on `KAPPA_CL`; its shape parameters are appended.
+    fn kappa_transformed_plan(
+        start: (f64, f64, f64, f64, f64),
+        transform: mantra_model::RandomEffectTransform,
+        shape: &[(&str, f64, mantra_model::ParameterDomain)],
+    ) -> ExecutableModelPlan {
+        use mantra_model::{ParameterRole, PopulationParameter, RandomEffectTransformDeclaration};
+        let mut model = iov_plan(start.0, start.1, start.2, start.3, start.4).model;
+        for (id, value, domain) in shape {
+            model.parameters.push(PopulationParameter {
+                id: SemanticId((*id).into()),
+                value: *value,
+                unit: mantra_types::Unit::new("1").unwrap(),
+                domain: *domain,
+                role: ParameterRole::Structural,
+            });
+        }
+        model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+            id: SemanticId("KAPPA_CL_TRANSFORM".into()),
+            effect: SemanticId("KAPPA_CL".into()),
+            transform,
+        }];
+        model.compile().unwrap()
+    }
+
+    fn box_cox_on_kappa(start: (f64, f64, f64, f64, f64)) -> ExecutableModelPlan {
+        kappa_transformed_plan(
+            start,
+            mantra_model::RandomEffectTransform::BoxCox {
+                lambda: SemanticId("KAPPA_LAMBDA".into()),
+            },
+            &[("KAPPA_LAMBDA", 0.3, mantra_model::ParameterDomain::Real)],
+        )
+    }
+
+    /// Issue #191: at `latent = 0` a kappa `box_cox` shape parameter has an exactly-zero fixed
+    /// block row (`T(0) = 0` for every `lambda`), which is the rank deficiency `Auto` switches on;
+    /// at each subject's conditional mode the same parameter is informed.
+    #[test]
+    fn a_kappa_transform_shape_is_invisible_at_latent_zero_and_informed_at_the_conditional_mode() {
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&truth, 8);
+        let model = box_cox_on_kappa(START);
+        let policy = policy();
+        let lambda = model
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "KAPPA_LAMBDA")
+            .unwrap();
+        let at_zero =
+            occasion_expected_information_blocks_cached(&model, &population, &policy, 1e-4, None)
+                .unwrap()
+                .fixed;
+        assert!(at_zero[lambda].iter().all(|value| *value == 0.0));
+        assert!(fixed_effect_metric_is_degenerate(&at_zero));
+        let at_modes =
+            occasion_fixed_information_at_conditional_modes(&model, &population, &policy, None)
+                .unwrap();
+        assert!(
+            at_modes[lambda][lambda] > 1e-6,
+            "{}",
+            at_modes[lambda][lambda]
+        );
+        assert!(!fixed_effect_metric_is_degenerate(&at_modes));
+        // An untransformed model is unaffected by the selector: the latent=0 block has full rank.
+        let plain = iov_plan(START.0, START.1, START.2, START.3, START.4);
+        let plain_zero =
+            occasion_expected_information_blocks_cached(&plain, &population, &policy, 1e-4, None)
+                .unwrap()
+                .fixed;
+        assert!(!fixed_effect_metric_is_degenerate(&plain_zero));
+    }
+
+    /// Issue #191: `Auto` must not change an ordinary occasion model's metric, and on a kappa
+    /// `box_cox` it must switch (and say so) and out-fit the latent=0 block it replaces.
+    #[test]
+    fn auto_fixed_metric_switches_only_for_a_blind_kappa_transform_and_fits_better() {
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&truth, 8);
+        let policy = policy();
+        let run = |model: &ExecutableModelPlan, metric: FixedEffectMetric| {
+            let mut config = fit_config(OccasionInnerTreatment::WarmStartWithPredictor);
+            config.fit.fixed_effect_metric = metric;
+            config.fit.max_iterations = 25;
+            fit_trust_region_occasion_experimental(model, &population, &policy, &config).unwrap()
+        };
+        let switched = |result: &OccasionFitResult| {
+            result
+                .boundary_diagnostics
+                .iter()
+                .any(|line| line.contains("fixed_effect_metric = Auto replaced"))
+        };
+        // Ordinary model: Auto never switches, and equals an explicit latent=0 metric bit for bit.
+        let plain = iov_plan(START.0, START.1, START.2, START.3, START.4);
+        let auto_plain = run(&plain, FixedEffectMetric::Auto);
+        let zero_plain = run(&plain, FixedEffectMetric::EtaZeroExpected);
+        assert!(!switched(&auto_plain));
+        assert_eq!(
+            auto_plain.objective.to_bits(),
+            zero_plain.objective.to_bits()
+        );
+        assert_eq!(auto_plain.metric, zero_plain.metric);
+        // Blind transform: Auto switches, reports it, and beats the latent=0 block.
+        let declared = box_cox_on_kappa(START);
+        let auto = run(&declared, FixedEffectMetric::Auto);
+        let zero = run(&declared, FixedEffectMetric::EtaZeroExpected);
+        assert!(switched(&auto), "{:?}", auto.boundary_diagnostics);
+        assert!(!switched(&zero));
+        assert!(auto.metric.contains("conditional Gauss-Newton"));
+        assert!(
+            auto.objective < zero.objective - 1e-3,
+            "auto {} vs latent=0 {}",
+            auto.objective,
+            zero.objective
         );
     }
 }

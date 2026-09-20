@@ -449,9 +449,32 @@ is strictly increasing in `z` (issue #190); the bounds are listed per kind above
 `RandomEffectTransform::shape_parameters`, and `verify_random_effect_transforms_oracle.py`
 independently checks each bound is tight (increasing just above, not just below). A domain that
 only overlaps the set (e.g. `real` for `h`) is rejected rather than clamped. At most one
-declaration per effect. A declaration
-targeting an occasion-level (kappa) effect is rejected (`Unsupported`) — occasion-level
-marginalization hasn't been explored against a nonlinear reparametrization.
+declaration per effect. `effect` may name a subject-level eta or an occasion-level kappa (issue
+#191); an id that is neither is a validation error.
+
+**Transforms on an occasion-level kappa (issue #191).** A declaration on a kappa is desugared
+exactly like one on an eta: every `RandomEffect { id }` leaf of the kappa in an
+individual-parameter or `generic_ode` expression is replaced by the transformed composition, so
+every occasion-aware evaluator (value, second- and higher-order derivatives, the `generic_ode`
+tape, Laplace, information, fit) differentiates through it with no per-transform code. The raw
+kappa stays `N(0, Pi)`: `Pi` is the covariance of the pre-transform latent, and the
+occasion-level treatments (`joint_laplace`, shrinkage, marginalization) operate on that raw
+latent, not on the transformed value. Each occasion evaluates its own kappa, so unlike an
+`iov_lumped` group there is no inactive-group masking; a kappa fixed at raw `0` (a pinned
+coordinate) maps to `T(0)`, which is `sinh(epsilon/delta)` for `shash`. Consequences to know:
+- `T(0) != 0` for `shash` makes `CL`, `epsilon`, `delta` (and `Pi`) trade off along a ridge, as
+  for an eta; compare the population *median* `CL * exp(T(0))`, not `CL` alone. A `shash` on both
+  an eta and a kappa of the same parameter is collinear in the median.
+- `fit-occasion`'s fixed-effect metric block is evaluated at `latent = 0`, where a `T(0) = 0`
+  shape parameter has an exactly-zero row. `FitConfig::fixed_effect_metric = auto` (the default)
+  therefore applies to the occasion fitter too: when that block is numerically rank-deficient it is
+  replaced by conditional Gauss-Newton at each subject's joint `[eta; kappa]` mode, and the switch
+  is reported in `boundary_diagnostics`. Without it a declared kappa transform stalls
+  (`validation/random_effect_transforms/kappa/README.md`).
+- `mantra diagnostics` / `fit-occasion` report `kappa_shape` (the SHASH Gaussianity diagnostic on
+  the `Estimated` raw kappa EBEs, pooled over subjects and occasions, gated like the eta path at
+  10 values and switched by `--enable-shash`/`--disable-shash`) and, per occasion group,
+  `transformed_kappa` (raw and transformed value).
 
 **Interaction with `iov_lumped` (issue #183): transform-masked-to-zero.** A declared transform is
 legal on an `iov_lumped` group eta. `iov_lumped` masks every occasion group's eta except the

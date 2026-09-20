@@ -2164,7 +2164,7 @@
     },
     "RandomEffectTransformDeclaration": {
       "additionalProperties": false,
-      "description": "A declared reparametrization of one random effect's raw (still-Gaussian) latent before it\nenters any individual-parameter/ODE expression (issue #110). `effect` must be one of a\nsubject-level `RandomEffectBlock`'s own `effects` — occasion-level (kappa) effects are\nrejected by `compile()` in this initial version (no explored precedent for how a nonlinear\nreparametrization interacts with occasion-level marginalization). Desugars entirely into\nordinary `Expression` composition wrapping the existing `RandomEffect { id }` leaf.",
+      "description": "A declared reparametrization of one random effect's raw (still-Gaussian) latent before it\nenters any individual-parameter/ODE expression (issue #110). `effect` must be one of a\nsubject-level `RandomEffectBlock`'s own `effects` or of the occasion-level block's `effects`\n(issue #191). The raw latent stays `N(0, Omega)` / `N(0, Pi)`; the transform acts on the\nlatent the occasion-level treatments marginalize or shrink, so `Pi` keeps meaning the\ncovariance of the raw pre-transform kappa. Desugars entirely into ordinary `Expression`\ncomposition wrapping the existing `RandomEffect { id }` leaf.",
       "properties": {
         "effect": {
           "description": "The raw random effect this declaration reparametrizes. At most one declaration per effect.",

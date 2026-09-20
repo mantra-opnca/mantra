@@ -165,11 +165,36 @@ fn sub_matrix(
         .collect()
 }
 
+/// Adds one subject's Gauss-Newton contraction `sum weight * d(prediction)/d(fixed_a) *
+/// d(prediction)/d(fixed_b)` over its observed/censored records into `values`.
+#[allow(clippy::needless_range_loop)]
+fn accumulate_fixed_information(
+    model: &ExecutableModelPlan,
+    sensitivities: &[JointOccasionSensitivity],
+    values: &mut [Vec<f64>],
+) {
+    let p = model.fixed_parameter_ids.len();
+    for sensitivity in sensitivities {
+        if !matches!(
+            sensitivity.prediction.record_state,
+            PredictionRecordState::Observed | PredictionRecordState::Censored
+        ) {
+            continue;
+        }
+        let weight = fisher_weight(&model.residual, sensitivity.prediction.prediction);
+        for a in 0..p {
+            for b in 0..p {
+                values[a][b] +=
+                    weight * sensitivity.fixed_log_gradient[a] * sensitivity.fixed_log_gradient[b];
+            }
+        }
+    }
+}
+
 /// The fixed-effect block at `latent = 0` (see the module doc): the standard Gauss-Newton
 /// contraction `sum weight * d(prediction)/d(fixed_a) * d(prediction)/d(fixed_b)`, the occasion-
 /// aware analogue of `weighted_jacobian_decomposition`'s own accumulation for
 /// `expected_fim_eta_zero`.
-#[allow(clippy::needless_range_loop)]
 fn occasion_fixed_information_at_zero(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -193,22 +218,60 @@ fn occasion_fixed_information_at_zero(
             &latent_zero,
             RuntimePolicy::default().generic_ode_solver,
         )?;
-        for sensitivity in &sensitivities {
-            if !matches!(
-                sensitivity.prediction.record_state,
-                PredictionRecordState::Observed | PredictionRecordState::Censored
-            ) {
-                continue;
-            }
-            let weight = fisher_weight(&model.residual, sensitivity.prediction.prediction);
-            for a in 0..p {
-                for b in 0..p {
-                    values[a][b] += weight
-                        * sensitivity.fixed_log_gradient[a]
-                        * sensitivity.fixed_log_gradient[b];
-                }
-            }
-        }
+        accumulate_fixed_information(model, &sensitivities, &mut values);
+    }
+    Ok(values)
+}
+
+/// The fixed-effect Gauss-Newton block at each subject's own joint `(eta, kappa)` conditional mode
+/// instead of `latent = 0` (issue #191): the occasion-aware analogue of
+/// `crate::conditional_gauss_newton_at_modes_decomposition`, and the fallback
+/// `FitConfig::fixed_effect_metric = Auto` (issue #190) switches to when
+/// [`occasion_expected_information_blocks_cached`]'s `latent = 0` block is numerically
+/// rank-deficient. `latent = 0` is structurally blind to a fixed parameter acting only through a
+/// random-effect distribution — a `random_effect_transforms` shape parameter on a kappa has an
+/// exactly-zero row there for every transform with `T(0) = 0`, and one exactly collinear with the
+/// typical value for `shash` — whereas at a conditional mode `d(prediction)/d(shape)` is nonzero
+/// because `T(z_hat) != z_hat`.
+///
+/// Each subject's mode is re-solved (warm-started from `cache`), exactly as the Omega/Pi blocks of
+/// [`occasion_expected_information_blocks_cached`] already do; it is a Gauss-Newton curvature that
+/// ignores the mode's implicit dependence on the fixed parameters and the Laplace log-determinant.
+pub fn occasion_fixed_information_at_conditional_modes(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&OccasionSubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    let block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "occasion_fixed_information_at_conditional_modes needs an occasion-level \
+             random-effect block"
+                .into(),
+        )
+    })?;
+    let p = model.fixed_parameter_ids.len();
+    let mut values = vec![vec![0.0; p]; p];
+    for subject in &population.subjects {
+        let schedule = build_subject_schedule(&block.rule, subject)?;
+        let seed = cache.and_then(|c| c.seed_for(&subject.subject));
+        let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+            model,
+            subject,
+            &schedule,
+            policy.eta_tolerance,
+            policy.eta_max_iterations,
+            policy.generic_ode_solver,
+            seed,
+        )?;
+        let sensitivities = simulate_subject_occasion_aware_with_joint_sensitivities(
+            model,
+            subject,
+            &schedule,
+            &detailed.result.mode,
+            policy.generic_ode_solver,
+        )?;
+        accumulate_fixed_information(model, &sensitivities, &mut values);
     }
     Ok(values)
 }

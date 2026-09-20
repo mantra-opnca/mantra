@@ -149,6 +149,49 @@ pub(crate) fn iv_iov_plan(
     }))
 }
 
+/// `plan`'s model with a SHASH (`epsilon`, `delta`) declared on the occasion-level `effect`
+/// (issue #191), recompiled. The shape parameters are appended as `<effect>_EPSILON` (`real`) and
+/// `<effect>_DELTA` (`greater_than` 0.05, inside SHASH's monotone-admissible set).
+pub(crate) fn with_shash_on(
+    plan: &ExecutableModelPlan,
+    effect: &str,
+    epsilon: f64,
+    delta: f64,
+) -> ExecutableModelPlan {
+    use mantra_model::{
+        ParameterDomain, ParameterRole, PopulationParameter, RandomEffectTransform,
+        RandomEffectTransformDeclaration,
+    };
+    use mantra_types::{SemanticId, Unit};
+    let mut model = plan.model.clone();
+    let (epsilon_id, delta_id) = (format!("{effect}_EPSILON"), format!("{effect}_DELTA"));
+    model.parameters.push(PopulationParameter {
+        id: SemanticId(epsilon_id.clone()),
+        value: epsilon,
+        unit: Unit::new("1").unwrap(),
+        domain: ParameterDomain::Real,
+        role: ParameterRole::Structural,
+    });
+    model.parameters.push(PopulationParameter {
+        id: SemanticId(delta_id.clone()),
+        value: delta,
+        unit: Unit::new("1").unwrap(),
+        domain: ParameterDomain::GreaterThan { lower: 0.05 },
+        role: ParameterRole::Structural,
+    });
+    model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+        id: SemanticId(format!("{effect}_SHASH")),
+        effect: SemanticId(effect.into()),
+        transform: RandomEffectTransform::Shash {
+            epsilon: SemanticId(epsilon_id),
+            delta: SemanticId(delta_id),
+            mu: None,
+            sigma: None,
+        },
+    }];
+    model.compile().unwrap()
+}
+
 /// A `generic_ode` "ramp" whose prediction is *exactly linear* in every latent coordinate:
 /// `dA/dt = RATE + ETA + KAPPA`, so `A(t) = dose + Σ_occasions (RATE + ETA + KAPPA_g)·Δt_g`. With
 /// additive normal error the marginal likelihood is exactly Gaussian, so Laplace, every

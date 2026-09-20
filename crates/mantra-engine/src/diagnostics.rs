@@ -753,6 +753,9 @@ pub fn compute_population_diagnostics(
         let transformed_etas = model
             .random_effect_transforms
             .iter()
+            .filter(|declaration| {
+                declaration.level == mantra_model::RandomEffectTransformLevel::Subject
+            })
             .map(|declaration| {
                 let raw_z = eta_hat[declaration.effect_index];
                 let transformed_value = mantra_model::evaluate_random_effect_transform_value(
@@ -1079,14 +1082,16 @@ pub fn compute_population_diagnostics_for_occasion_block(
     }
     request.validate()?;
 
-    let mut report = crate::occasion_diagnostics::compute_occasion_population_diagnostics(
-        model,
-        population,
-        model_hash,
-        occasion_evaluation,
-        &request.candidates,
-        generic_ode_solver,
-    )?;
+    let mut report =
+        crate::occasion_diagnostics::compute_occasion_population_diagnostics_with_shape(
+            model,
+            population,
+            model_hash,
+            occasion_evaluation,
+            &request.candidates,
+            generic_ode_solver,
+            request.enable_shash,
+        )?;
     if !request.include_subject_detail {
         report.subjects.clear();
     }

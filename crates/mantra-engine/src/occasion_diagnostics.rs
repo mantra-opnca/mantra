@@ -158,6 +158,26 @@ pub struct OccasionSubjectKappaDiagnostic {
     /// quantity (computed the way it would have been estimated, not from data that actually moved
     /// it) — reported, but `provenance` still marks it as pinned.
     pub information_distance: Option<f64>,
+    /// One entry per declared `random_effect_transforms` declaration on an occasion-level effect
+    /// (issue #191), for this group's kappa. Empty for every model without one. A declaration
+    /// whose coordinate is [`KappaCoordinateProvenance::Marginalized`] is omitted rather than
+    /// reported at a placeholder value; a [`KappaCoordinateProvenance::Pinned`] coordinate's raw
+    /// value is reported as-is (`provenance` says it was pinned).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub transformed_kappa: Vec<SubjectTransformedKappa>,
+}
+
+/// One declared kappa transform's raw/transformed pair for one occasion group (issue #191), the
+/// occasion-level analogue of `crate::diagnostics::SubjectTransformedEta`. `raw_z` duplicates
+/// `OccasionSubjectKappaDiagnostic::kappa[effect_index]` — `kappa` is the raw, still-Gaussian
+/// pre-transform latent — but is repeated so a reader need not cross-reference the index.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectTransformedKappa {
+    pub declaration: String,
+    pub effect: String,
+    pub raw_z: f64,
+    pub transformed_value: f64,
 }
 
 /// Population- and dimension-level rollup for one kappa dimension `l`, tagged by which candidate
@@ -425,7 +445,36 @@ pub struct OccasionPopulationDiagnostics {
     /// requested, so this list is never duplicated per candidate.
     pub subjects: Vec<OccasionSubjectKappaDiagnostic>,
     pub provenance_summary: ProvenanceSummary,
+    /// Gaussianity/SHASH diagnostic of the `Estimated` raw kappa EBEs, one entry per kappa
+    /// dimension for which it ran (issue #191). Empty when disabled or below the sample-size gate.
+    /// See [`KappaShapeDiagnostic`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kappa_shape: Vec<KappaShapeDiagnostic>,
 }
+
+/// The SHASH Gaussianity diagnostic (`crate::variability::evaluate_shash_diagnostics`) applied to
+/// one kappa dimension's `Estimated` EBEs, pooled across every subject and occasion group (issue
+/// #191) — the same statistic `EtaShrinkage` carries for an eta, over the same kind of object: the
+/// raw pre-transform latent, which stays `N(0, Pi)` whether or not a transform is declared.
+/// Pinned and marginalized coordinates are excluded (a pinned value is a prior-mean prediction,
+/// not an estimate). Draws are independent across occasions only under
+/// `OccasionSharing::Independent`; under `PooledByKey` each pooled group contributes one value.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KappaShapeDiagnostic {
+    pub name: String,
+    pub estimated_count: usize,
+    /// `None` only when the diagnostic failed; see `shash_failure`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash: Option<crate::variability::ShashEbeDiagnostic>,
+    /// Retains a failed SHASH diagnostic in the report instead of silently dropping it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shash_failure: Option<String>,
+}
+
+/// Minimum `Estimated` kappa count for the automatic SHASH diagnostic, matching the eta path's
+/// `subject count >= 10` rule (`crate::diagnostics::DiagnosticsConfig::enable_shash`).
+const KAPPA_SHASH_AUTO_MIN_COUNT: usize = 10;
 
 pub const OCCASION_DIAGNOSTICS_REQUEST_SCHEMA: &str =
     "mantra.occasion-diagnostics-request/v1alpha1";
@@ -454,6 +503,12 @@ pub struct OccasionDiagnosticsRequest {
     /// (`validation/iov/README.md`), so most callers want the rollups only.
     #[serde(default)]
     pub include_subject_detail: bool,
+    /// Kappa SHASH diagnostic switch (issue #191), same convention as
+    /// `crate::diagnostics::DiagnosticsConfig::enable_shash`: `None` runs it automatically when a
+    /// kappa dimension has at least 10 `Estimated` values, `Some(true)` forces it (still needs at
+    /// least 3), `Some(false)` disables it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enable_shash: Option<bool>,
 }
 
 impl Default for OccasionDiagnosticsRequest {
@@ -462,6 +517,7 @@ impl Default for OccasionDiagnosticsRequest {
             schema_version: OCCASION_DIAGNOSTICS_REQUEST_SCHEMA.into(),
             candidates: default_kappa_shrinkage_candidates(),
             include_subject_detail: false,
+            enable_shash: None,
         }
     }
 }
@@ -503,6 +559,28 @@ pub fn compute_occasion_population_diagnostics(
     // doc comment for why this is a deliberate, bounded exception to this module's
     // "no re-evaluation" design). Ignored otherwise.
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<OccasionPopulationDiagnostics> {
+    compute_occasion_population_diagnostics_with_shape(
+        model,
+        population,
+        model_hash,
+        evaluation,
+        candidates,
+        generic_ode_solver,
+        None,
+    )
+}
+
+/// As [`compute_occasion_population_diagnostics`], with an explicit kappa SHASH switch (issue
+/// #191; `OccasionDiagnosticsRequest::enable_shash`'s convention).
+pub fn compute_occasion_population_diagnostics_with_shape(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    model_hash: &str,
+    evaluation: &OccasionPopulationEvaluation,
+    candidates: &[KappaShrinkageCandidate],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    enable_shash: Option<bool>,
 ) -> Result<OccasionPopulationDiagnostics> {
     let compute_geometry_first = candidates.contains(&KappaShrinkageCandidate::GeometryFirst);
 
@@ -558,6 +636,21 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
     let mut stratum_accumulators: Vec<BTreeMap<OccasionInformativeness, StratumAccumulator>> =
         vec![BTreeMap::new(); kappa_dim];
     let mut summary = ProvenanceSummary::default();
+    // Issue #191: shape-parameter values for reporting `random_effect_transforms` declared on a
+    // kappa, built once rather than per group.
+    let fixed_values: BTreeMap<mantra_types::SemanticId, f64> = model
+        .model
+        .parameters
+        .iter()
+        .map(|parameter| (parameter.id.clone(), parameter.value))
+        .collect();
+    let kappa_transforms: Vec<_> = model
+        .random_effect_transforms
+        .iter()
+        .filter(|declaration| {
+            declaration.level == mantra_model::RandomEffectTransformLevel::Occasion
+        })
+        .collect();
     // `KappaShrinkageCandidate::GeometryFirst` only — a joint (not per-dimension) statistic over
     // each group's whole kappa vector, so it is accumulated once across all `l`, not per-dimension
     // like every `Vec<Vec<f64>>` above.
@@ -690,6 +783,30 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                 })
             };
 
+            let transformed_kappa = kappa_transforms
+                .iter()
+                .filter(|declaration| {
+                    !matches!(
+                        provenance[declaration.effect_index],
+                        KappaCoordinateProvenance::Marginalized
+                    )
+                })
+                .map(|declaration| {
+                    let raw_z = kappa[declaration.effect_index];
+                    let transformed_value = mantra_model::evaluate_random_effect_transform_value(
+                        &declaration.transform,
+                        &fixed_values,
+                        raw_z,
+                    )?;
+                    Ok(SubjectTransformedKappa {
+                        declaration: declaration.id.0.clone(),
+                        effect: declaration.effect.0.clone(),
+                        raw_z,
+                        transformed_value,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+
             subjects.push(OccasionSubjectKappaDiagnostic {
                 subject: subject_events.subject.clone(),
                 group: group.index,
@@ -700,6 +817,7 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
                 kappa_posterior_variance,
                 provenance,
                 information_distance,
+                transformed_kappa,
             });
         }
     }
@@ -889,12 +1007,36 @@ has {} — they must come from the same evaluate_population_occasion_aware run",
         }));
     }
 
+    let mut kappa_shape = Vec::new();
+    for (l, kappa_id) in occasion_block.kappa_ids.iter().enumerate() {
+        let values = &estimated_values[l];
+        let run = match enable_shash {
+            Some(enabled) => enabled,
+            None => values.len() >= KAPPA_SHASH_AUTO_MIN_COUNT,
+        };
+        if !run || values.len() < 3 {
+            continue;
+        }
+        let (shash, shash_failure) =
+            match crate::variability::evaluate_shash_diagnostics(&kappa_id.0, values) {
+                Ok(shash) => (Some(shash), None),
+                Err(error) => (None, Some(error.to_string())),
+            };
+        kappa_shape.push(KappaShapeDiagnostic {
+            name: kappa_id.0.clone(),
+            estimated_count: values.len(),
+            shash,
+            shash_failure,
+        });
+    }
+
     Ok(OccasionPopulationDiagnostics {
         model_hash: model_hash.to_string(),
         candidates: candidates.to_vec(),
         kappa_shrinkage,
         subjects,
         provenance_summary: summary,
+        kappa_shape,
     })
 }
 
@@ -2349,5 +2491,146 @@ alongside others"
             .subjects
             .iter()
             .all(|s| s.information_distance.is_none()));
+    }
+    /// `iv_plan(false, ..)` (`V_i = V * exp(T(KAPPA))`, kappa decoupled from eta) with a SHASH
+    /// declared on `KAPPA` (issue #191).
+    fn iv_plan_with_kappa_shash(epsilon: f64, delta: f64) -> ExecutableModelPlan {
+        use mantra_model::{
+            ParameterDomain, ParameterRole, PopulationParameter, RandomEffectTransform,
+            RandomEffectTransformDeclaration,
+        };
+        use mantra_types::{SemanticId, Unit};
+        let mut model = iv_plan(false, 0.3, 0.5).model;
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("KAPPA_EPS".into()),
+            value: epsilon,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        });
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("KAPPA_DELTA".into()),
+            value: delta,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+            id: SemanticId("KAPPA_SHASH".into()),
+            effect: SemanticId("KAPPA".into()),
+            transform: RandomEffectTransform::Shash {
+                epsilon: SemanticId("KAPPA_EPS".into()),
+                delta: SemanticId("KAPPA_DELTA".into()),
+                mu: None,
+                sigma: None,
+            },
+        }];
+        model.compile().unwrap()
+    }
+
+    /// Distinct-level subjects, so kappa EBEs have nonzero spread.
+    fn spread_population(count: usize) -> SegmentedPopulation {
+        population(
+            (0..count)
+                .map(|i| {
+                    let mut records = Vec::new();
+                    for occasion in 0..3 {
+                        let start = 12.0 * occasion as f64;
+                        records.push((start, Some(100.0)));
+                        records.extend((1..=4).map(|j| (start + 2.0 * j as f64, None)));
+                    }
+                    renamed(
+                        subject_from(&records, 0.5 + 0.12 * i as f64),
+                        &format!("s{i:02}"),
+                    )
+                })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn transformed_kappa_is_reported_at_the_declared_forward_map_and_drives_the_prediction() {
+        let (epsilon, delta) = (0.6, 1.3);
+        let model = iv_plan_with_kappa_shash(epsilon, delta);
+        let pop = population(vec![rich_subject()]);
+        let evaluation = evaluate_joint(&model, &pop);
+        let report = compute_occasion_population_diagnostics(
+            &model,
+            &pop,
+            "transformed-kappa",
+            &evaluation,
+            &[KappaShrinkageCandidate::Pooled],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert!(!report.subjects.is_empty());
+        for group in &report.subjects {
+            let [pair] = group.transformed_kappa.as_slice() else {
+                panic!("expected exactly one transformed kappa per group");
+            };
+            assert_eq!(pair.effect, "KAPPA");
+            assert_eq!(pair.raw_z, group.kappa[0]);
+            // Independent closed form (Jones & Pewsey 2009, mu = 0, sigma = 1).
+            let expected = ((group.kappa[0].asinh() + epsilon) / delta).sinh();
+            assert!((pair.transformed_value - expected).abs() < 1e-12);
+            // ... and it is what the plan actually feeds the prediction: V_i = V * exp(T(z)).
+            let values = model
+                .individual_values_with_kappa(&[0.0], &[group.kappa[0]])
+                .unwrap();
+            assert!((values.volume - 20.0 * expected.exp()).abs() < 1e-9 * values.volume);
+            // A plan that ignored the transform would give V * exp(z) instead.
+            assert!((values.volume - 20.0 * group.kappa[0].exp()).abs() > 1e-6);
+        }
+        // An untransformed model reports no transformed kappa at all.
+        let plain = iv_plan(false, 0.3, 0.5);
+        let plain_report = compute_occasion_population_diagnostics(
+            &plain,
+            &pop,
+            "plain",
+            &evaluate_joint(&plain, &pop),
+            &[KappaShrinkageCandidate::Pooled],
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert!(plain_report
+            .subjects
+            .iter()
+            .all(|group| group.transformed_kappa.is_empty()));
+    }
+
+    #[test]
+    fn kappa_shash_runs_on_estimated_raw_kappa_and_follows_the_enable_convention() {
+        let model = iv_plan_with_kappa_shash(0.0, 1.0);
+        let run = |count: usize, enable: Option<bool>| {
+            let pop = spread_population(count);
+            let evaluation = evaluate_joint(&model, &pop);
+            compute_occasion_population_diagnostics_with_shape(
+                &model,
+                &pop,
+                "shape",
+                &evaluation,
+                &[KappaShrinkageCandidate::Pooled],
+                GenericOdeSolverPolicy::default(),
+                enable,
+            )
+            .unwrap()
+        };
+        // Auto: 12 subjects x 3 occasions = 36 Estimated raw kappa >= 10.
+        let report = run(12, None);
+        let [shape] = report.kappa_shape.as_slice() else {
+            panic!("expected one kappa_shape entry");
+        };
+        assert_eq!(shape.name, "KAPPA");
+        assert_eq!(shape.estimated_count, 36);
+        let estimated: Vec<f64> = report.subjects.iter().map(|s| s.kappa[0]).collect();
+        assert_eq!(
+            shape.shash.as_ref().unwrap(),
+            &crate::variability::evaluate_shash_diagnostics("KAPPA", &estimated).unwrap()
+        );
+        // Opt-out, and below the auto gate (2 x 3 = 6 < 10) without opt-in.
+        assert!(run(12, Some(false)).kappa_shape.is_empty());
+        assert!(run(2, None).kappa_shape.is_empty());
+        // Opt-in forces it below the auto gate.
+        assert_eq!(run(2, Some(true)).kappa_shape[0].estimated_count, 6);
     }
 }

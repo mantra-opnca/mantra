@@ -270,6 +270,10 @@ three scenarios and every declared-fit kind (§3.1-3.2).
 - **`mantra diagnostics --capture-failures`** (this document, §3.3): landed,
   `crates/mantra-cli/src/main.rs` — a gap found and closed while building the truth-recovery study,
   independent of issue #110's grammar/compiler scope but needed to complete this evidence.
+- **Transforms on an occasion-level kappa** (issue #191): landed; `compile()` accepts them,
+  `fit-occasion` honours `--fixed-effect-metric`, and `kappa_shape`/`transformed_kappa` diagnostics
+  exist. Evidence, including a truth-recovery study and one open convergence finding for `shash`,
+  is in [`kappa/README.md`](kappa/README.md).
 - **Not yet done**: a `mantra-reference` clean-room Rust oracle (the plan's original design
   called for one; given `evaluate_random_effect_transform_value` is already an independent
   implementation cross-checked against the `Expression`-graph desugaring in Rust, and the Python

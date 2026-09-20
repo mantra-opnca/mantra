@@ -1,0 +1,161 @@
+{
+  "schema_version": "mantra.diagnostics-report/v1alpha1",
+  "model_id": "kappa-declared-shash",
+  "model_hash": "6d30c753635bf25bf802168f874efa5a52275791cdd61068d88f93e00eaa7aac",
+  "eta_shrinkage": [],
+  "epsilon_shrinkage": {
+    "sd_shrinkage_fraction": null,
+    "sd_shrinkage_percent": null,
+    "sd_iwres": null,
+    "sd_npde": null,
+    "observation_count": 0
+  },
+  "subjects": [],
+  "residuals": [],
+  "provenance": {
+    "cwres_linearization": "not computed for an occasion-level model (issue #52 Stage 4); see eta_level_diagnostics_computed",
+    "npde_replicates": null,
+    "npde_seed": null,
+    "shrinkage_definition": "eta-level sections not computed for this occasion-block model; see kappa_shrinkage and eta_level_diagnostics_computed (issue #52 Stage 4)",
+    "geometry_metric": "not computed for an occasion-level model (issue #52 Stage 4)"
+  },
+  "kappa_shrinkage": {
+    "model_hash": "6d30c753635bf25bf802168f874efa5a52275791cdd61068d88f93e00eaa7aac",
+    "candidates": [
+      "posterior_variance",
+      "pooled",
+      "per_index",
+      "stratified"
+    ],
+    "kappa_shrinkage": [
+      {
+        "candidate": "posterior_variance",
+        "name": "KAPPA_CL",
+        "population_variance": 0.1535576011973292,
+        "estimated_count": 800,
+        "mean_individual_shrinkage_percent": 96.36909816063518,
+        "pinned_count": 0,
+        "pinned_mean_shrinkage_percent": null,
+        "marginalized_count": 0
+      },
+      {
+        "candidate": "pooled",
+        "name": "KAPPA_CL",
+        "population_variance": 0.1535576011973292,
+        "population_sd": 0.39186426374106786,
+        "estimated_count": 800,
+        "empirical_mean": 0.004142483491045738,
+        "empirical_sd": 0.3828905377056051,
+        "sd_shrinkage_percent": 2.290008777476149,
+        "var_shrinkage_percent": 4.527576152943125,
+        "pinned_count": 0,
+        "marginalized_count": 0
+      },
+      {
+        "candidate": "per_index",
+        "name": "KAPPA_CL",
+        "population_variance": 0.1535576011973292,
+        "population_sd": 0.39186426374106786,
+        "buckets": [
+          {
+            "index": 0,
+            "estimated_count": 200,
+            "empirical_mean": 0.02137010407653499,
+            "empirical_sd": 0.36712886746035056,
+            "sd_shrinkage_percent": 6.3122357840371235,
+            "var_shrinkage_percent": 12.226028362141461,
+            "pinned_count": 0,
+            "marginalized_count": 0,
+            "low_n": false
+          },
+          {
+            "index": 1,
+            "estimated_count": 200,
+            "empirical_mean": 0.019471895673754333,
+            "empirical_sd": 0.37998963210434394,
+            "sd_shrinkage_percent": 3.0302920514768683,
+            "var_shrinkage_percent": 5.9687574037813,
+            "pinned_count": 0,
+            "marginalized_count": 0,
+            "low_n": false
+          },
+          {
+            "index": 2,
+            "estimated_count": 200,
+            "empirical_mean": -0.015410924654891776,
+            "empirical_sd": 0.38770979584358817,
+            "sd_shrinkage_percent": 1.060180343524475,
+            "var_shrinkage_percent": 2.109120863440994,
+            "pinned_count": 0,
+            "marginalized_count": 0,
+            "low_n": false
+          },
+          {
+            "index": 3,
+            "estimated_count": 200,
+            "empirical_mean": -0.008861141131214625,
+            "empirical_sd": 0.3975519045936477,
+            "sd_shrinkage_percent": -1.451431370209888,
+            "var_shrinkage_percent": -2.9239292706440434,
+            "pinned_count": 0,
+            "marginalized_count": 0,
+            "low_n": false
+          }
+        ]
+      },
+      {
+        "candidate": "stratified",
+        "name": "KAPPA_CL",
+        "population_variance": 0.1535576011973292,
+        "population_sd": 0.39186426374106786,
+        "cells": [
+          {
+            "provenance": "estimated",
+            "informativeness": "directly_observed",
+            "estimated_count": 800,
+            "empirical_mean": 0.004142483491045738,
+            "empirical_sd": 0.3828905377056051,
+            "sd_shrinkage_percent": 2.290008777476149,
+            "var_shrinkage_percent": 4.527576152943125
+          }
+        ]
+      }
+    ],
+    "subjects": [],
+    "provenance_summary": {
+      "estimated": 800,
+      "pinned": 0,
+      "marginalized": 0
+    },
+    "kappa_shape": [
+      {
+        "name": "KAPPA_CL",
+        "estimated_count": 800,
+        "shash": {
+          "eta_id": "KAPPA_CL",
+          "subject_count": 800,
+          "sample_mean": 0.004142483491045738,
+          "sample_sd": 0.3828905377056051,
+          "sample_skewness": 0.061009889109121015,
+          "sample_excess_kurtosis": -0.12986335986774478,
+          "shash_epsilon": 0.0,
+          "shash_delta": 1.0,
+          "gaussian_nll": 366.64560741427977,
+          "shash_nll": 366.64560741427977,
+          "score_statistic": 1.2936423429321762,
+          "score_p_value": 0.5237079111927229,
+          "score_rejects_gaussian": false,
+          "deviance": 0.0,
+          "p_value": 1.0,
+          "decision_test": "rao_score",
+          "optimization_status": "score_screened_gaussian",
+          "optimizer_iterations": 0,
+          "optimizer_evaluations": 0,
+          "accepted_gradient_norms": [],
+          "diagnostic_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+        }
+      }
+    ]
+  },
+  "eta_level_diagnostics_computed": false
+}

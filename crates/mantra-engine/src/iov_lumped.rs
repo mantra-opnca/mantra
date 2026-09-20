@@ -820,6 +820,131 @@ mod tests {
         model.compile().unwrap()
     }
 
+    /// SHASH (`epsilon`, `delta`) shape parameters shared by every transform declared below.
+    fn add_shared_shash_shape(model: &mut ScientificModel, epsilon: f64, delta: f64) {
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("SHARED_EPSILON".into()),
+            value: epsilon,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Real,
+            role: ParameterRole::Structural,
+        });
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("SHARED_DELTA".into()),
+            value: delta,
+            unit: Unit::new("1").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+    }
+
+    fn shared_shash(id: &str, effect: &str) -> RandomEffectTransformDeclaration {
+        RandomEffectTransformDeclaration {
+            id: SemanticId(id.into()),
+            effect: SemanticId(effect.into()),
+            transform: RandomEffectTransform::Shash {
+                epsilon: SemanticId("SHARED_EPSILON".into()),
+                delta: SemanticId("SHARED_DELTA".into()),
+                mu: None,
+                sigma: None,
+            },
+        }
+    }
+
+    /// Issue #191: the same scientific model written as `iov_lumped` (one subject-level eta per
+    /// occasion group, `CL_i = CL exp(sum of masked group etas)`) and as an occasion-level kappa
+    /// block, each with the same SHASH (nonzero `epsilon`, so `T(0) != 0`) on the occasion effect.
+    /// At matching raw latents the two representations must predict identically: a kappa
+    /// transform that were dropped, applied to the wrong leaf, or left unmasked/unshared across
+    /// occasions would break the match, and so would the lumped path's transform-masked-to-zero.
+    #[test]
+    fn a_transformed_kappa_predicts_like_the_same_transform_on_iov_lumped_group_etas() {
+        use crate::occasion_execution::simulate_subject_occasion_aware;
+        use crate::occasions::build_subject_schedule;
+        use mantra_model::{RandomEffectBlock, RandomEffectLevel};
+
+        let (epsilon, delta) = (0.45, 1.3);
+        let mut lumped = test_model().model;
+        add_shared_shash_shape(&mut lumped, epsilon, delta);
+        lumped.random_effect_transforms = vec![
+            shared_shash("T1", "ETA_CL_OCC1"),
+            shared_shash("T2", "ETA_CL_OCC2"),
+            shared_shash("T3", "ETA_CL_OCC3"),
+        ];
+        let lumped = lumped.compile().unwrap();
+
+        let mut occasion = test_model().model;
+        add_shared_shash_shape(&mut occasion, epsilon, delta);
+        occasion.iov_lumped = Vec::new();
+        occasion.random_effects = vec![
+            RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_V".into())],
+                covariance: vec![vec![0.04]],
+                level: Default::default(),
+                same: Vec::new(),
+            },
+            RandomEffectBlock {
+                id: SemanticId("PI".into()),
+                effects: vec![SemanticId("KAPPA_CL".into())],
+                covariance: vec![vec![0.02]],
+                level: RandomEffectLevel::Occasion(every_dose_rule()),
+                same: Vec::new(),
+            },
+        ];
+        occasion.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                Expression::Exp {
+                    arg: Box::new(random("KAPPA_CL")),
+                },
+            ],
+        };
+        occasion.random_effect_transforms = vec![shared_shash("T", "KAPPA_CL")];
+        let occasion = occasion.compile().unwrap();
+
+        let subject = subject_three_occasions();
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        assert_eq!(schedule.group_count(), 3);
+        // Raw latent [ETA_V, z_occ1, z_occ2, z_occ3] means the same thing in both layouts.
+        let latent = [0.10, 0.30, -0.40, 0.15];
+        let from_lumped = simulate_subject_with_iov_lumped(&lumped, &subject, &latent).unwrap();
+        let from_occasion = simulate_subject_occasion_aware(
+            &occasion,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        assert_eq!(from_lumped.len(), from_occasion.len());
+        for (a, b) in from_lumped.iter().zip(&from_occasion) {
+            assert!(
+                (a.prediction - b.prediction).abs() <= 1e-12 * a.prediction.abs().max(1.0),
+                "t={}: lumped {} vs occasion {}",
+                a.time,
+                a.prediction,
+                b.prediction
+            );
+        }
+        // The transform is not inert: without it the same latent predicts differently.
+        let mut untransformed = occasion.model.clone();
+        untransformed.random_effect_transforms = Vec::new();
+        let untransformed = untransformed.compile().unwrap();
+        let plain = simulate_subject_occasion_aware(
+            &untransformed,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(from_occasion
+            .iter()
+            .zip(&plain)
+            .any(|(a, b)| (a.prediction - b.prediction).abs() > 1e-3 * a.prediction.abs()));
+    }
+
     /// Issue #110: `simulate_subject_with_iov_lumped`'s own per-segment closure computes
     /// `masked_eta_indices_for_group` and feeds it to `with_transform_masked_definitions` before
     /// evaluating `individual_values` — this exercises that exact wiring directly (not full

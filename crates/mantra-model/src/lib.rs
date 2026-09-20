@@ -1272,10 +1272,11 @@ pub struct ScientificModel {
 
 /// A declared reparametrization of one random effect's raw (still-Gaussian) latent before it
 /// enters any individual-parameter/ODE expression (issue #110). `effect` must be one of a
-/// subject-level `RandomEffectBlock`'s own `effects` — occasion-level (kappa) effects are
-/// rejected by `compile()` in this initial version (no explored precedent for how a nonlinear
-/// reparametrization interacts with occasion-level marginalization). Desugars entirely into
-/// ordinary `Expression` composition wrapping the existing `RandomEffect { id }` leaf.
+/// subject-level `RandomEffectBlock`'s own `effects` or of the occasion-level block's `effects`
+/// (issue #191). The raw latent stays `N(0, Omega)` / `N(0, Pi)`; the transform acts on the
+/// latent the occasion-level treatments marginalize or shrink, so `Pi` keeps meaning the
+/// covariance of the raw pre-transform kappa. Desugars entirely into ordinary `Expression`
+/// composition wrapping the existing `RandomEffect { id }` leaf.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RandomEffectTransformDeclaration {
@@ -2083,8 +2084,19 @@ pub struct CompiledIovLumped {
     pub eta_indices: Vec<usize>,
 }
 
+/// Which random-effect block a `CompiledRandomEffectTransform` targets (issues #110/#191).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RandomEffectTransformLevel {
+    /// A subject-level eta: `effect_index` indexes `ExecutableModelPlan::eta_ids`.
+    Subject,
+    /// An occasion-level kappa: `effect_index` indexes `CompiledOccasionBlock::kappa_ids`.
+    Occasion,
+}
+
 /// A resolved `RandomEffectTransformDeclaration` (issue #110): `effect_index` is this
-/// declaration's position in the owning subject-level block's `eta_ids`/`omega`. Not consulted
+/// declaration's position in the targeted block's ids — the subject-level block's
+/// `eta_ids`/`omega` for `RandomEffectTransformLevel::Subject`, the occasion block's
+/// `kappa_ids`/`pi` for `RandomEffectTransformLevel::Occasion` (issue #191). Not consulted
 /// by any evaluator — the AST substitution performed by `compile()` already bakes the
 /// transform's semantics into `individual_parameter_definitions`/the compiled ODE tape, so every
 /// existing Laplace/Omega/Fisher-information consumer needs zero changes. This exists purely for
@@ -2094,6 +2106,7 @@ pub struct CompiledIovLumped {
 pub struct CompiledRandomEffectTransform {
     pub id: SemanticId,
     pub effect: SemanticId,
+    pub level: RandomEffectTransformLevel,
     pub effect_index: usize,
     pub transform: RandomEffectTransform,
 }
@@ -2927,7 +2940,10 @@ impl ExecutableModelPlan {
         let masked_effects: BTreeSet<SemanticId> = self
             .random_effect_transforms
             .iter()
-            .filter(|declaration| masked_indices.contains(&declaration.effect_index))
+            .filter(|declaration| {
+                declaration.level == RandomEffectTransformLevel::Subject
+                    && masked_indices.contains(&declaration.effect_index)
+            })
             .map(|declaration| declaration.effect.clone())
             .collect();
         if masked_effects.is_empty() {
@@ -8911,8 +8927,13 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
         // resolve reporting indices against it (issue #110).
         plan.model = self.clone();
-        plan.random_effect_transforms =
-            resolve_random_effect_transform_reporting(self, &plan.eta_ids)?;
+        plan.random_effect_transforms = resolve_random_effect_transform_reporting(
+            self,
+            &plan.eta_ids,
+            plan.occasion_block
+                .as_ref()
+                .map_or(&[][..], |occasion| &occasion.kappa_ids),
+        )?;
         Ok(plan)
     }
 
@@ -10034,15 +10055,12 @@ another declaration — each random effect has at most one declared transform",
                     declaration.id.0, declaration.effect.0
                 )));
             }
-            if !block.effects.contains(&declaration.effect) {
-                if occasion_effects.contains(&declaration.effect) {
-                    return Err(MantraError::Unsupported(format!(
-                        "random-effect transform declaration {} targets {}, an occasion-level \
-random effect — random-effect transforms are not yet supported on occasion-level blocks (issue \
-#110 v1 restricted to subject-level effects)",
-                        declaration.id.0, declaration.effect.0
-                    )));
-                }
+            // A kappa (occasion-level effect) is transformed exactly like an eta (issue #191): the
+            // declaration wraps its own `RandomEffect { id }` leaf, which every occasion-aware
+            // evaluator resolves through the same desugared individual-parameter definitions.
+            if !block.effects.contains(&declaration.effect)
+                && !occasion_effects.contains(&declaration.effect)
+            {
                 return Err(MantraError::Validation(format!(
                     "random-effect transform declaration {} references unresolved random effect \
 {}",
@@ -11530,30 +11548,40 @@ fn validate_covariance(matrix: &[Vec<f64>], dimension: usize) -> Result<()> {
 /// Resolves `random_effect_transforms` declarations against a compiled plan's `eta_ids` for
 /// presentational reporting only (issue #110) — see `CompiledRandomEffectTransform`'s doc
 /// comment for why no evaluator consults this. `desugar_random_effect_transforms` already
-/// validated every declaration's effect against the same subject-level block `eta_ids` comes
-/// from, so the position lookup here cannot fail in practice; it returns `Result` rather than
-/// panicking only to stay consistent with the rest of this module's error-handling convention.
+/// validated every declaration's effect against the subject-level block `eta_ids` comes from or
+/// the occasion block `kappa_ids` comes from (issue #191), so the position lookup here cannot
+/// fail in practice; it returns `Result` rather than panicking only to stay consistent with the
+/// rest of this module's error-handling convention.
 fn resolve_random_effect_transform_reporting(
     model: &ScientificModel,
     eta_ids: &[SemanticId],
+    kappa_ids: &[SemanticId],
 ) -> Result<Vec<CompiledRandomEffectTransform>> {
     model
         .random_effect_transforms
         .iter()
         .map(|declaration| {
-            let effect_index = eta_ids
-                .iter()
-                .position(|id| *id == declaration.effect)
-                .ok_or_else(|| {
-                    MantraError::Validation(format!(
-                        "random-effect transform declaration {} references effect {} not found \
-in the compiled plan's eta_ids",
-                        declaration.id.0, declaration.effect.0
-                    ))
-                })?;
+            let (level, effect_index) =
+                match eta_ids.iter().position(|id| *id == declaration.effect) {
+                    Some(index) => (RandomEffectTransformLevel::Subject, index),
+                    None => {
+                        let index = kappa_ids
+                            .iter()
+                            .position(|id| *id == declaration.effect)
+                            .ok_or_else(|| {
+                                MantraError::Validation(format!(
+                                "random-effect transform declaration {} references effect {} not \
+found in the compiled plan's eta_ids or kappa_ids",
+                                declaration.id.0, declaration.effect.0
+                            ))
+                            })?;
+                        (RandomEffectTransformLevel::Occasion, index)
+                    }
+                };
             Ok(CompiledRandomEffectTransform {
                 id: declaration.id.clone(),
                 effect: declaration.effect.clone(),
+                level,
                 effect_index,
                 transform: declaration.transform.clone(),
             })
@@ -15108,22 +15136,182 @@ mod tests {
         assert!(model.compile().is_err());
     }
 
+    /// `one_compartment_oral_iov_formulation` (`CL_i = CL * exp(ETA_CL + KAPPA_CL)`) with `kind`
+    /// declared on `KAPPA_CL`; shape parameters are appended as structural `params`.
+    fn iov_model_with_transform_on_kappa_cl(
+        transform: RandomEffectTransform,
+        params: Vec<PopulationParameter>,
+    ) -> ScientificModel {
+        let mut model = load_value(&iov_fixture()).unwrap().package.scientific_model;
+        model.parameters.extend(params);
+        model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+            id: SemanticId("KAPPA_CL_TRANSFORM".into()),
+            effect: SemanticId("KAPPA_CL".into()),
+            transform,
+        }];
+        model
+    }
+
+    fn shash_on_kappa_cl(epsilon: f64, delta: f64) -> ScientificModel {
+        iov_model_with_transform_on_kappa_cl(
+            RandomEffectTransform::Shash {
+                epsilon: SemanticId("P0".into()),
+                delta: SemanticId("P1".into()),
+                mu: None,
+                sigma: None,
+            },
+            vec![real_param("P0", epsilon), positive_param("P1", delta)],
+        )
+    }
+
     #[test]
-    fn shash_transform_rejects_declaration_on_an_occasion_level_effect() {
-        let mut model = model_with_shash_on_eta_v(0.3, 1.2);
-        model.random_effects.push(RandomEffectBlock {
-            id: SemanticId("KAPPA".into()),
-            effects: vec![SemanticId("KAPPA_V".into())],
-            covariance: vec![vec![0.01]],
-            level: RandomEffectLevel::Occasion(every_dose_rule()),
-            same: Vec::new(),
-        });
-        model.random_effect_transforms[0].effect = SemanticId("KAPPA_V".into());
-        let error = model.compile().unwrap_err();
-        assert!(
-            matches!(error, MantraError::Unsupported(_)),
-            "expected Unsupported, got {error:?}"
+    fn transform_on_an_occasion_level_effect_compiles_and_resolves_its_kappa_index() {
+        // Issue #191: a kappa is transformed like an eta. Pi/kappa_ids/eta_ids stay the raw
+        // pre-transform latent's, exactly as for a subject-level declaration.
+        let untransformed = load_value(&iov_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let plan = shash_on_kappa_cl(0.3, 1.2).compile().unwrap();
+        assert_eq!(plan.eta_ids, untransformed.eta_ids);
+        assert_eq!(
+            plan.occasion_block.as_ref().unwrap().kappa_ids,
+            untransformed.occasion_block.as_ref().unwrap().kappa_ids
         );
+        assert_eq!(
+            plan.occasion_block.as_ref().unwrap().pi,
+            untransformed.occasion_block.as_ref().unwrap().pi
+        );
+        assert_eq!(plan.random_effect_transforms.len(), 1);
+        let resolved = &plan.random_effect_transforms[0];
+        assert_eq!(resolved.effect, SemanticId("KAPPA_CL".into()));
+        assert_eq!(resolved.level, RandomEffectTransformLevel::Occasion);
+        assert_eq!(resolved.effect_index, 0);
+        // The reporting table must never let a kappa index masquerade as an eta index: the
+        // `iov_lumped` masking entry point filters on subject-level declarations only.
+        assert!(matches!(
+            plan.with_transform_masked_definitions(&[0]),
+            Cow::Borrowed(_)
+        ));
+    }
+
+    #[test]
+    fn transform_on_an_occasion_level_effect_passes_validate_and_compile_identically() {
+        // `validate()` runs an occasion model through a merged subject-block view, so a kappa
+        // declaration once passed there and failed only in the real `compile()`.
+        assert!(shash_on_kappa_cl(0.3, 1.2).validate().is_ok());
+        let mut unresolved = shash_on_kappa_cl(0.3, 1.2);
+        unresolved.random_effect_transforms[0].effect = SemanticId("NOT_AN_EFFECT".into());
+        assert!(matches!(
+            unresolved.validate().unwrap_err(),
+            MantraError::Validation(_)
+        ));
+        assert!(matches!(
+            unresolved.compile().unwrap_err(),
+            MantraError::Validation(_)
+        ));
+        // At most one declaration per effect, kappa included.
+        let mut doubled = shash_on_kappa_cl(0.3, 1.2);
+        let second = doubled.random_effect_transforms[0].clone();
+        doubled
+            .random_effect_transforms
+            .push(RandomEffectTransformDeclaration {
+                id: SemanticId("KAPPA_CL_TRANSFORM_2".into()),
+                ..second
+            });
+        assert!(doubled.compile().is_err());
+        assert!(doubled.validate().is_err());
+    }
+
+    #[test]
+    fn kappa_transform_enters_the_individual_parameter_at_the_kappa_leaf_only() {
+        // CL_i = CL * exp(ETA_CL + T(KAPPA_CL)); eta order is [ETA_CL, ETA_V, ETA_KA], CL = 4.
+        // A wrong implementation that dropped the transform, applied it to ETA_CL instead, or
+        // applied it to the sum ETA_CL + KAPPA_CL would each give a different CL_i here.
+        let transforms: Vec<(RandomEffectTransform, Vec<PopulationParameter>)> = vec![
+            (
+                RandomEffectTransform::Shash {
+                    epsilon: SemanticId("P0".into()),
+                    delta: SemanticId("P1".into()),
+                    mu: None,
+                    sigma: None,
+                },
+                vec![real_param("P0", 0.3), positive_param("P1", 1.2)],
+            ),
+            (
+                RandomEffectTransform::BoxCox {
+                    lambda: SemanticId("P0".into()),
+                },
+                vec![real_param("P0", 0.4)],
+            ),
+            (
+                RandomEffectTransform::HeavyTailTDist {
+                    df: SemanticId("P0".into()),
+                },
+                vec![greater_than_param("P0", 6.0, 0.25)],
+            ),
+            (
+                RandomEffectTransform::TukeyGH {
+                    g: SemanticId("P0".into()),
+                    h: SemanticId("P1".into()),
+                    s: None,
+                },
+                vec![real_param("P0", 0.3), positive_param("P1", 0.2)],
+            ),
+        ];
+        let eta = [0.1, -0.2, 0.05];
+        for (transform, params) in transforms {
+            let fixed: BTreeMap<SemanticId, f64> =
+                params.iter().map(|p| (p.id.clone(), p.value)).collect();
+            let plan = iov_model_with_transform_on_kappa_cl(transform.clone(), params)
+                .compile()
+                .unwrap();
+            for kappa in [-0.9, -0.2, 0.0, 0.35, 1.1] {
+                let transformed =
+                    evaluate_random_effect_transform_value(&transform, &fixed, kappa).unwrap();
+                let values = plan.individual_values_with_kappa(&eta, &[kappa]).unwrap();
+                let expected = 4.0 * (eta[0] + transformed).exp();
+                assert!(
+                    (values.clearance - expected).abs() <= 1e-12 * expected,
+                    "{transform:?} kappa={kappa}: {} vs {expected}",
+                    values.clearance
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn kappa_transform_derivatives_flow_through_the_second_order_kappa_path() {
+        // d CL_i / d kappa = CL_i * T'(kappa) and d2 CL_i / d kappa2 = CL_i (T'^2 + T''), checked
+        // against central differences of the plain value path at a nonzero-at-origin SHASH.
+        let plan = shash_on_kappa_cl(0.3, 1.2).compile().unwrap();
+        let eta = [0.1, -0.2, 0.05];
+        let kappa = 0.4;
+        let value = |k: f64| {
+            plan.individual_values_with_kappa(&eta, &[k])
+                .unwrap()
+                .clearance
+        };
+        let h = 1e-4;
+        let fd1 = (value(kappa + h) - value(kappa - h)) / (2.0 * h);
+        let fd2 = (value(kappa + h) - 2.0 * value(kappa) + value(kappa - h)) / (h * h);
+        let dual = plan
+            .second_order_individual_values_with_kappa(&eta, &[kappa])
+            .unwrap();
+        let kappa_index = eta.len();
+        let d1 = dual.clearance.eta_gradient[kappa_index];
+        let d2 = dual.clearance.eta_hessian[kappa_index][kappa_index];
+        assert!(
+            (d1 - fd1).abs() < 1e-6 * fd1.abs().max(1.0),
+            "{d1} vs {fd1}"
+        );
+        assert!(
+            (d2 - fd2).abs() < 1e-4 * fd2.abs().max(1.0),
+            "{d2} vs {fd2}"
+        );
+        // The transform's own contribution is visible: an untransformed kappa has CL_i'' = CL_i.
+        assert!((d2 - dual.clearance.value).abs() > 1e-3);
     }
 
     fn model_with_shash_on_an_iov_lumped_group_eta(

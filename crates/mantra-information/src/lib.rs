@@ -37,7 +37,8 @@ pub use occasion_population_closure::{
 
 mod occasion_information;
 pub use occasion_information::{
-    occasion_expected_information_blocks_cached, OccasionExpectedInformationBlocks,
+    occasion_expected_information_blocks_cached, occasion_fixed_information_at_conditional_modes,
+    OccasionExpectedInformationBlocks,
 };
 
 pub mod matrix_free;

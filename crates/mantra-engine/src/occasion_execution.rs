@@ -4008,6 +4008,113 @@ mod tests {
         }
     }
 
+    /// Issue #191: a SHASH declared on the kappa (`T(0) = sinh(eps/delta) != 0`) must carry exact
+    /// derivatives through the joint carrier — latent block, and the shape parameters as fixed
+    /// coordinates — on both the analytical and the `generic_ode` occasion paths. Finite
+    /// differences of the value-only NLL are the oracle; a wrong desugaring (transform dropped,
+    /// applied to the wrong leaf, or with the shape held constant) misses the shape-parameter rows.
+    #[test]
+    fn joint_carrier_with_a_shash_on_the_kappa_matches_finite_difference_oracle() {
+        let _guard = crate::telemetry::test_guard();
+        let subject = stage4_iv_subject();
+        let schedule =
+            build_subject_schedule(&crate::iov_test_support::every_dose_rule(), &subject).unwrap();
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        for kernel in [
+            crate::iov_test_support::Kernel::Analytical,
+            crate::iov_test_support::Kernel::GenericOde,
+        ] {
+            let plan = crate::iov_test_support::with_shash_on(
+                &stage4_iv_plan(kernel),
+                "KAPPA_CL",
+                0.35,
+                1.4,
+            );
+            let p = plan.fixed_parameter_ids.len();
+            let s = plan.residual_parameter_ids().len();
+            let n_latent = plan.eta_dimension() + plan.kappa_dimension() * schedule.group_count();
+            let latent = stage4_latent(n_latent);
+            let mut x0 = plan.fixed_log_coordinates();
+            x0.extend(plan.residual_log_coordinates());
+            x0.extend(latent.iter().copied());
+            let (_, gradient, hessian) = conditional_nll_occasion_aware_joint_gradient_hessian(
+                &plan, &subject, &schedule, &latent, solver,
+            )
+            .unwrap();
+            let perturbed_plan = |x: &[f64]| -> std::result::Result<_, String> {
+                plan.with_fixed_log_coordinates(&x[..p])
+                    .and_then(|m| m.with_residual_log_coordinates(&x[p..p + s]))
+                    .map_err(|e| e.to_string())
+            };
+            let objective = |x: &[f64]| -> std::result::Result<f64, String> {
+                conditional_nll_occasion_aware_gradient_hessian(
+                    &perturbed_plan(x)?,
+                    &subject,
+                    &schedule,
+                    &x[p + s..],
+                    solver,
+                )
+                .map(|carrier| carrier.conditional_nll)
+                .map_err(|e| e.to_string())
+            };
+            let step = 1e-5;
+            for i in 0..x0.len() {
+                let mut plus = x0.clone();
+                let mut minus = x0.clone();
+                plus[i] += step;
+                minus[i] -= step;
+                let fd = (objective(&plus).unwrap() - objective(&minus).unwrap()) / (2.0 * step);
+                assert!(
+                    (gradient[i] - fd).abs() < 1e-4 * gradient[i].abs().max(1.0),
+                    "{kernel:?}: gradient[{i}] {} vs fd {fd}",
+                    gradient[i]
+                );
+            }
+            // Hessian: central differences of the analytic joint gradient. Differencing the
+            // value-only NLL twice would amplify the `generic_ode` solver's tolerance noise by
+            // 1/h^2 and could not certify a second derivative.
+            let gradient_at = |x: &[f64]| -> Vec<f64> {
+                conditional_nll_occasion_aware_joint_gradient_hessian(
+                    &perturbed_plan(x).unwrap(),
+                    &subject,
+                    &schedule,
+                    &x[p + s..],
+                    solver,
+                )
+                .unwrap()
+                .1
+            };
+            let step = 1e-4;
+            for j in 0..x0.len() {
+                let mut plus = x0.clone();
+                let mut minus = x0.clone();
+                plus[j] += step;
+                minus[j] -= step;
+                let (g_plus, g_minus) = (gradient_at(&plus), gradient_at(&minus));
+                for i in 0..x0.len() {
+                    let fd = (g_plus[i] - g_minus[i]) / (2.0 * step);
+                    assert!(
+                        (hessian[i][j] - fd).abs() < 1e-3 * hessian[i][j].abs().max(1.0),
+                        "{kernel:?}: hessian[{i}][{j}] {} vs fd-of-gradient {fd}",
+                        hessian[i][j]
+                    );
+                }
+            }
+            // The shape parameters are live coordinates: the transform is not inert.
+            let shape_rows: Vec<usize> = plan
+                .fixed_parameter_ids
+                .iter()
+                .enumerate()
+                .filter(|(_, id)| id.0.starts_with("KAPPA_CL_"))
+                .map(|(index, _)| index)
+                .collect();
+            assert_eq!(shape_rows.len(), 2, "{kernel:?}");
+            for row in shape_rows {
+                assert!(gradient[row].abs() > 1e-6, "{kernel:?}: row {row} inert");
+            }
+        }
+    }
+
     /// The detailed evaluation reads the log-determinant and the posterior variance from one
     /// factorization; both must be bitwise what the two separate factorizations produced before.
     #[test]

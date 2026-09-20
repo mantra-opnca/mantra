@@ -30,6 +30,13 @@
       },
       "type": "array"
     },
+    "enable_shash": {
+      "description": "Kappa SHASH diagnostic switch (issue #191), same convention as\n`crate::diagnostics::DiagnosticsConfig::enable_shash`: `None` runs it automatically when a\nkappa dimension has at least 10 `Estimated` values, `Some(true)` forces it (still needs at\nleast 3), `Some(false)` disables it.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
     "include_subject_detail": {
       "default": false,
       "description": "Whether the returned [`OccasionPopulationDiagnostics.subjects`] detail array is kept.\n`false` by default: at K = 181 cohort scale that per-(subject, occasion-group) detail is\n~13MB, roughly three orders of magnitude larger than the five `kappa_shrinkage` rollups\n(`validation/iov/README.md`), so most callers want the rollups only.",
