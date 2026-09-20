@@ -67,8 +67,8 @@ use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
     CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue, GenericOdeSolverMethod,
-    GenericOdeSolverPolicy, Grading, GradingPolicy, HigherOrderDual, PredictionSource,
-    SecondOrderDual, Tensor2, Tensor3, Tensor4,
+    GenericOdeSolverPolicy, Grading, GradingPolicy, HigherOrderDual, SecondOrderDual, Tensor2,
+    Tensor3, Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -2177,6 +2177,41 @@ fn solve_ode_run_value_only(
     Ok(results)
 }
 
+/// Observed-compartment index of every endpoint, in declared order. A `generic_ode` endpoint must
+/// read a named compartment (issue #46); `central_concentration` is a property of the analytical
+/// kernels and is rejected here before any solve.
+fn endpoint_compartments(model: &ExecutableModelPlan) -> Result<Vec<usize>> {
+    model
+        .endpoints
+        .iter()
+        .map(|endpoint| {
+            endpoint.compartment_index.ok_or_else(|| {
+                MantraError::Unsupported(
+                    "central_concentration prediction requires a one_compartment_linear component"
+                        .into(),
+                )
+            })
+        })
+        .collect()
+}
+
+/// The observed compartment of endpoint `endpoint` (an index into `model.endpoints`).
+fn endpoint_compartment(model: &ExecutableModelPlan, endpoint: usize) -> Result<usize> {
+    model.endpoints[endpoint].compartment_index.ok_or_else(|| {
+        MantraError::Unsupported(
+            "central_concentration prediction requires a one_compartment_linear component".into(),
+        )
+    })
+}
+
+/// The compartment of the plan's sole endpoint, for paths that have no per-record endpoint
+/// selection yet (occasion-aware and adjoint solves): a multi-endpoint plan is rejected with
+/// `context` named, never silently scored on the first endpoint.
+fn single_endpoint_compartment(model: &ExecutableModelPlan, context: &str) -> Result<usize> {
+    model.require_single_endpoint(context)?;
+    Ok(endpoint_compartments(model)?[0])
+}
+
 /// The `GenericOde` analogue of `crate::simulate_subject_forward`: iterates `subject.events`,
 /// advancing state one diffsol solve per elapsed interval, applying each event's boundary effect
 /// (bolus/infusion/observation) exactly like the closed-form kernel's own `State`/`propagate`
@@ -2205,21 +2240,7 @@ pub(crate) fn simulate_subject_ode_forward(
         .next()
         .map_or(0, |value| value.derivatives.len());
     let n = ode.compartments.len();
-    let endpoint_index = match &model.model.endpoints[0].prediction {
-        PredictionSource::Compartment { id } => ode
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation("endpoint references unresolved compartment".into())
-            })?,
-        PredictionSource::CentralConcentration => {
-            return Err(MantraError::Unsupported(
-                "central_concentration prediction requires a one_compartment_linear component"
-                    .into(),
-            ))
-        }
-    };
+    endpoint_compartments(model)?;
 
     let plan = Rc::new(model.clone());
     let coordinate_of = coordinate_index(model);
@@ -2270,7 +2291,7 @@ pub(crate) fn simulate_subject_ode_forward(
                         subject,
                         record,
                         &state,
-                        endpoint_index,
+                        model,
                     )?;
                 }
                 continue;
@@ -2295,13 +2316,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 record,
                 Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
             )?;
-            push_forward_value_prediction(
-                &mut predictions,
-                subject,
-                record,
-                &state,
-                endpoint_index,
-            )?;
+            push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
             i += 1;
         }
         return Ok(predictions);
@@ -2332,13 +2347,7 @@ pub(crate) fn simulate_subject_ode_forward(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_forward_value_prediction(
-                    &mut predictions,
-                    subject,
-                    record,
-                    &state,
-                    endpoint_index,
-                )?;
+                push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
             }
             continue;
         }
@@ -2407,21 +2416,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
     }
     let eta = &latent[..q];
     let n = ode.compartments.len();
-    let endpoint_index = match &model.model.endpoints[0].prediction {
-        PredictionSource::Compartment { id } => ode
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation("endpoint references unresolved compartment".into())
-            })?,
-        PredictionSource::CentralConcentration => {
-            return Err(MantraError::Unsupported(
-                "central_concentration prediction requires a one_compartment_linear component"
-                    .into(),
-            ))
-        }
-    };
+    single_endpoint_compartment(model, "simulate_subject_ode_occasion_aware_forward")?;
     let plan = Rc::new(model.clone());
     let fixed: BTreeMap<SemanticId, ForwardValue> = model
         .model
@@ -2523,13 +2518,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_forward_value_prediction(
-                    &mut predictions,
-                    subject,
-                    record,
-                    &state,
-                    endpoint_index,
-                )?;
+                push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
             }
             continue;
         }
@@ -2563,13 +2552,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
                     context: contexts.get(active_group).and_then(Option::as_ref),
                 }),
             )?;
-            push_forward_value_prediction(
-                &mut predictions,
-                subject,
-                record,
-                &state,
-                endpoint_index,
-            )?;
+            push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
         }
         i += 1;
     }
@@ -2679,7 +2662,7 @@ fn push_forward_value_prediction(
     subject: &SubjectEvents,
     record: &mantra_data::EventRecord,
     state: &OdeState,
-    endpoint_index: usize,
+    model: &ExecutableModelPlan,
 ) -> Result<()> {
     let (record_state, observation, lloq, exclusion_reason) = match &record.event {
         EventKind::Observation { value } => {
@@ -2707,12 +2690,14 @@ fn push_forward_value_prediction(
             unreachable!("series events and occasion switches are lowered before execution")
         }
     };
-    let dual = state.compartments[endpoint_index].clone();
+    let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+    let dual = state.compartments[endpoint_compartment(model, endpoint)?].clone();
     predictions.push((
         Prediction {
             subject: subject.subject.clone(),
             time: record.time,
             source_row: record.source_row,
+            endpoint,
             prediction: dual.value,
             record_state,
             observation,
@@ -3361,21 +3346,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
         .next()
         .map_or(0, |value| value.derivatives.len());
     let n = ode.compartments.len();
-    let endpoint_index = match &model.model.endpoints[0].prediction {
-        PredictionSource::Compartment { id } => ode
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation("endpoint references unresolved compartment".into())
-            })?,
-        PredictionSource::CentralConcentration => {
-            return Err(MantraError::Unsupported(
-                "central_concentration prediction requires a one_compartment_linear component"
-                    .into(),
-            ))
-        }
-    };
+    endpoint_compartments(model)?;
 
     let plan = Rc::new(model.clone());
     // Declared baseline (issue #105); a reset event reseeds from the same values.
@@ -3410,13 +3381,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_forward_value_prediction(
-                    &mut predictions,
-                    subject,
-                    record,
-                    &state,
-                    endpoint_index,
-                )?;
+                push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
             }
             continue;
         }
@@ -3476,6 +3441,8 @@ fn value_only_prediction(
         subject: subject.subject.clone(),
         time: record.time,
         source_row: record.source_row,
+        // Only the single-endpoint-guarded adjoint paths build value-only predictions.
+        endpoint: 0,
         prediction,
         record_state,
         observation,
@@ -3601,6 +3568,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
                     .max(0.0);
                 if carried > 0.0 {
                     chunk.push(mantra_data::EventRecord {
+                        endpoint: None,
                         subject: record.subject.clone(),
                         time: 0.0,
                         order: record.order,
@@ -3754,21 +3722,8 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     }
     let n = ode.compartments.len();
     let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
-    let endpoint_index = match &model.model.endpoints[0].prediction {
-        PredictionSource::Compartment { id } => ode
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation("endpoint references unresolved compartment".into())
-            })?,
-        PredictionSource::CentralConcentration => {
-            return Err(MantraError::Unsupported(
-                "central_concentration prediction requires a one_compartment_linear component"
-                    .into(),
-            ))
-        }
-    };
+    let endpoint_index =
+        single_endpoint_compartment(model, "simulate_subject_ode_forward_adjoint_chunk")?;
     let dose_index = ode
         .compartments
         .iter()
@@ -5653,21 +5608,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         .next()
         .map_or(0, |value| value.gradient.len());
     let n = ode.compartments.len();
-    let endpoint_index = match &model.model.endpoints[0].prediction {
-        PredictionSource::Compartment { id } => ode
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation("endpoint references unresolved compartment".into())
-            })?,
-        PredictionSource::CentralConcentration => {
-            return Err(MantraError::Unsupported(
-                "central_concentration prediction requires a one_compartment_linear component"
-                    .into(),
-            ))
-        }
-    };
+    endpoint_compartments(model)?;
 
     let plan = Rc::new(model.clone());
     let initial = model.initial_state_forward(fixed, random, dimension)?;
@@ -5710,13 +5651,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             )?;
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
-                push_second_order_prediction(
-                    &mut predictions,
-                    subject,
-                    record,
-                    &state,
-                    endpoint_index,
-                )?;
+                push_second_order_prediction(&mut predictions, subject, record, &state, model)?;
             }
             continue;
         }
@@ -6034,21 +5969,10 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     let n = latent.len();
     let width = fixed_dim + scope.width(q, r, n);
     let n_compartments = ode.compartments.len();
-    let endpoint_index = match &model.model.endpoints[0].prediction {
-        PredictionSource::Compartment { id } => ode
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation("endpoint references unresolved compartment".into())
-            })?,
-        PredictionSource::CentralConcentration => {
-            return Err(MantraError::Unsupported(
-                "central_concentration prediction requires a one_compartment_linear component"
-                    .into(),
-            ))
-        }
-    };
+    single_endpoint_compartment(
+        model,
+        "simulate_subject_ode_occasion_aware_second_order_pass_with_fixed",
+    )?;
     let plan = Rc::new(model.clone());
     let fixed: BTreeMap<SemanticId, SecondOrderDual> = model
         .model
@@ -6197,13 +6121,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
             for (record, run_state) in events[run_start..i].iter().zip(run_states) {
                 state = run_state;
                 carry_over.observe(&state.compartments);
-                push_second_order_prediction(
-                    &mut predictions,
-                    subject,
-                    record,
-                    &state,
-                    endpoint_index,
-                )?;
+                push_second_order_prediction(&mut predictions, subject, record, &state, model)?;
                 prediction_live_groups.push(
                     live.as_ref()
                         .map(|live| live.groups.clone())
@@ -6369,7 +6287,7 @@ fn push_second_order_prediction(
     subject: &SubjectEvents,
     record: &mantra_data::EventRecord,
     state: &OdeStateSecondOrder,
-    endpoint_index: usize,
+    model: &ExecutableModelPlan,
 ) -> Result<()> {
     let (record_state, observation, lloq, exclusion_reason) = match &record.event {
         EventKind::Observation { value } => {
@@ -6389,12 +6307,14 @@ fn push_second_order_prediction(
             unreachable!("push_second_order_prediction called with non-observation event {other:?}")
         }
     };
-    let dual = state.compartments[endpoint_index].clone();
+    let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+    let dual = state.compartments[endpoint_compartment(model, endpoint)?].clone();
     predictions.push((
         Prediction {
             subject: subject.subject.clone(),
             time: record.time,
             source_row: record.source_row,
+            endpoint,
             prediction: dual.value,
             record_state,
             observation,
@@ -7277,21 +7197,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     let ode = generic_ode_kernel(model)?;
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let n = ode.compartments.len();
-    let endpoint_index = match &model.model.endpoints[0].prediction {
-        PredictionSource::Compartment { id } => ode
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation("endpoint references unresolved compartment".into())
-            })?,
-        PredictionSource::CentralConcentration => {
-            return Err(MantraError::Unsupported(
-                "central_concentration prediction requires a one_compartment_linear component"
-                    .into(),
-            ))
-        }
-    };
+    endpoint_compartments(model)?;
 
     let plan = Rc::new(model.clone());
     // Grading (issue #119) must match `fixed`'s: this zero state is combined with `fixed`/`random`
@@ -7345,7 +7251,8 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                     &mut predictions,
                     subject,
                     record,
-                    &state.compartments[endpoint_index],
+                    model,
+                    &state.compartments,
                 )?;
             }
             continue;
@@ -7448,7 +7355,8 @@ fn push_observation_prediction(
     predictions: &mut Vec<(Prediction, HigherOrderDual)>,
     subject: &SubjectEvents,
     record: &mantra_data::EventRecord,
-    dual: &HigherOrderDual,
+    model: &ExecutableModelPlan,
+    compartments: &[HigherOrderDual],
 ) -> Result<()> {
     let (record_state, observation, lloq, exclusion_reason) = match &record.event {
         EventKind::Observation { value } => {
@@ -7468,11 +7376,14 @@ fn push_observation_prediction(
             unreachable!("push_observation_prediction called with non-observation event {other:?}")
         }
     };
+    let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+    let dual = &compartments[endpoint_compartment(model, endpoint)?];
     predictions.push((
         Prediction {
             subject: subject.subject.clone(),
             time: record.time,
             source_row: record.source_row,
+            endpoint,
             prediction: dual.value,
             record_state,
             observation,
@@ -7508,7 +7419,7 @@ mod tests {
     use mantra_model::{
         AdministrationRoute, Endpoint, EtaOptimizerMode, Expression, IndividualParameter,
         ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter,
-        RandomEffectBlock, RuntimePolicy, ScientificModel, StructuralComponent,
+        PredictionSource, RandomEffectBlock, RuntimePolicy, ScientificModel, StructuralComponent,
     };
     use mantra_types::{SubjectId, Unit};
 
@@ -7946,6 +7857,7 @@ mod tests {
 
     fn bolus_then_observations(dose: f64, times: &[f64]) -> mantra_data::SubjectEvents {
         let mut records = vec![EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time: 0.0,
             order: Some(0),
@@ -7954,6 +7866,7 @@ mod tests {
         }];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: t,
                 order: None,
@@ -7979,6 +7892,7 @@ mod tests {
     ) -> mantra_data::SubjectEvents {
         let k = cl / v;
         let mut records = vec![EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time: 0.0,
             order: Some(0),
@@ -7987,6 +7901,7 @@ mod tests {
         }];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: t,
                 order: None,
@@ -8234,6 +8149,7 @@ mod tests {
         let plan = one_compartment_generic_ode_model(cl, v);
         let records = vec![
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
                 order: None,
@@ -8244,6 +8160,7 @@ mod tests {
                 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,
                 order: None,
@@ -8251,6 +8168,7 @@ mod tests {
                 event: EventKind::Observation { value: 1.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: stop,
                 order: None,
@@ -8261,6 +8179,7 @@ mod tests {
                 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 5.0,
                 order: None,
@@ -8295,6 +8214,7 @@ mod tests {
         let _guard = crate::telemetry::test_guard();
         let plan = one_compartment_generic_ode_model(4.0, 20.0);
         let records = vec![EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time: 0.0,
             order: None,
@@ -8456,6 +8376,7 @@ mod tests {
     /// finite-difference cross-check, is specific to its own schedule).
     fn mm_stiff_subject(dose: f64, times: &[f64]) -> mantra_data::SubjectEvents {
         let mut records = vec![EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time: 0.0,
             order: Some(0),
@@ -8464,6 +8385,7 @@ mod tests {
         }];
         for (index, &t) in times.iter().enumerate() {
             records.push(EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: t,
                 order: None,
@@ -8665,6 +8587,7 @@ mod tests {
 
     fn exchangeable_decoys_subject() -> mantra_data::SubjectEvents {
         let mut records = vec![EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time: 0.0,
             order: Some(0),
@@ -8673,6 +8596,7 @@ mod tests {
         }];
         for (index, &t) in [0.5, 1.0, 2.0, 4.0, 8.0].iter().enumerate() {
             records.push(EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: t,
                 order: None,

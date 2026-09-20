@@ -120,6 +120,7 @@ fn iov_cohort(truth: &ExecutableModelPlan, n: usize, occasions: usize) -> Segmen
             .iter()
             .enumerate()
             .map(|(row, &(time, amount))| EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time,
                 order: None,
@@ -168,7 +169,11 @@ fn iov_cohort(truth: &ExecutableModelPlan, n: usize, occasions: usize) -> Segmen
                 }
                 other => other,
             };
-            records.push(EventRecord { event, ..record });
+            records.push(EventRecord {
+                endpoint: None,
+                event,
+                ..record
+            });
         }
     }
     compile_events(&records).unwrap()

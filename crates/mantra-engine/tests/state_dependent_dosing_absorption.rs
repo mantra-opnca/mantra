@@ -198,6 +198,7 @@ fn plan(document: &Value) -> ExecutableModelPlan {
 
 fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time,
         order: None,
@@ -944,6 +945,7 @@ fn a_full_reset_discards_the_history_and_the_next_dose_reads_the_baseline() {
         for record_ in subject_for(scenario).events {
             if record_.time > 6.5 && records.iter().all(|r: &EventRecord| r.time <= 6.5) {
                 records.push(EventRecord {
+                    endpoint: None,
                     time: 6.5,
                     source_row: 1000,
                     event: EventKind::Reset {
@@ -1669,6 +1671,7 @@ fn transit_full_reset_discards_the_history_and_a_partial_reset_stays_rejected() 
     for record_ in base.events {
         if record_.time > 6.5 && records.iter().all(|r: &EventRecord| r.time <= 6.5) {
             records.push(EventRecord {
+                endpoint: None,
                 time: 6.5,
                 source_row: 1000,
                 event: EventKind::Reset {
@@ -1799,6 +1802,7 @@ fn simple_first_order_document() -> Value {
 
 fn two_doses_at_the_same_time(orders: [i32; 2]) -> SubjectEvents {
     let dose = |row: usize, order: i32, amount: f64| EventRecord {
+        endpoint: None,
         order: Some(order),
         ..record(
             row,
@@ -1875,6 +1879,7 @@ fn transit_doses_at_the_same_time_also_see_each_other() {
     document["scientific_model"]["dose_values"] = json!({"lag": source_literal(0.0)});
     let plan = plan(&document);
     let dose = |row: usize, order: i32, amount: f64| EventRecord {
+        endpoint: None,
         order: Some(order),
         ..record(
             row,

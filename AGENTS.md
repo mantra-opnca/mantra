@@ -34,13 +34,14 @@ The roadmap is tiered G0 → G1 → G2 → G3/X, defined in section 6.1 of
   simulation, sensitivities, likelihood, information operators, manifold
   primitives, analytical fixtures.
 - **G1** — population geometry and commutability release: transparent
-  Laplace/FOCE-style objective, first bidirectional adapter, expected/observed
+  Laplace/FOCE-style objective, multiple continuous endpoints (#46, reclassified
+  from G3 by the project owner), first bidirectional adapter, expected/observed
   information, natural-gradient/Riemannian optimization, eigenspectrum/
   curvature/initialization analyses, CLI/R parity, calibration bundle.
 - **G2** — design and screening release: ordered-time/group design, robust/
   Bayesian design criteria, compositional model-space evidence, population-aware
   IIV/IOV proposals, simulation verification, established-tool comparisons.
-- **G3** — broader hierarchical geometry: BLQ/IOV/multi-endpoint information,
+- **G3** — broader hierarchical geometry: BLQ/IOV information,
   importance-based metric audits, stochastic/Louis information.
 - **X** — exploratory research (variational geometry, neural components,
   discrete/TTE geometry, nonparametric manifolds, accelerator backends), never

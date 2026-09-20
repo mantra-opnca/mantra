@@ -659,7 +659,7 @@ pub fn population_occasion_laplace_nll_closure(
                 realized data and current theta, under the declared log-determinant candidate"
                 .into(),
             random_effect_treatment: random_effect_treatment_gradient,
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
             censoring_treatment: censoring_treatment.clone(),
             missing_treatment: missing_treatment.clone(),
             values: gradient_values,
@@ -679,7 +679,7 @@ pub fn population_occasion_laplace_nll_closure(
                 conditional-mode-only term at the realized data and current theta"
                 .into(),
             random_effect_treatment: random_effect_treatment_hessian,
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
             censoring_treatment,
             missing_treatment,
             regularization,

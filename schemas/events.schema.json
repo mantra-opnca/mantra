@@ -326,6 +326,13 @@
         }
       ],
       "properties": {
+        "endpoint": {
+          "description": "The model endpoint an observation-class record belongs to (issue #46). Omitting it is\nlegal only against a model that declares exactly one endpoint; against several, the\nengine rejects the record rather than guessing. Never valid on dose, reset or series\nrecords.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "order": {
           "description": "Required when a timestamp contains both a model action and an observation.",
           "format": "int32",

@@ -276,6 +276,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: conc.value(),
                         record_state: PredictionRecordState::Observed,
                         observation: Some(value),
@@ -303,6 +304,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: conc.value(),
                         record_state: PredictionRecordState::Censored,
                         observation: None,
@@ -330,6 +332,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: conc.value(),
                         record_state: PredictionRecordState::Missing,
                         observation: None,
@@ -357,6 +360,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: conc.value(),
                         record_state: PredictionRecordState::Excluded,
                         observation: value,
@@ -1020,6 +1024,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 subject: subject.subject.clone(),
                 time: record.time,
                 source_row: record.source_row,
+                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                 prediction: conc.value(),
                 record_state,
                 observation,
@@ -1050,6 +1055,7 @@ mod tests {
             .into_iter()
             .enumerate()
             .map(|(i, (time, event))| EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time,
                 order: None,

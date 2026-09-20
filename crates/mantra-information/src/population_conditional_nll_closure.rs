@@ -1621,7 +1621,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                 realized data and current theta"
                 .into(),
             random_effect_treatment: random_effect_treatment_gradient,
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
             censoring_treatment: censoring_treatment.clone(),
             missing_treatment: missing_treatment.clone(),
             values: gradient_values,
@@ -1641,7 +1641,7 @@ pub fn population_conditional_nll_implicit_function_theorem_closure(
                 conditional-mode-only term at the realized data and current theta"
                 .into(),
             random_effect_treatment: random_effect_treatment_hessian,
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
             censoring_treatment,
             missing_treatment,
             regularization,
@@ -1899,7 +1899,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
                 realized data and current theta"
                 .into(),
             random_effect_treatment: random_effect_treatment_gradient,
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
             censoring_treatment: censoring_treatment.clone(),
             missing_treatment: missing_treatment.clone(),
             values: gradient_values,
@@ -1919,7 +1919,7 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
                 laplace_nll objective at the realized data and current theta"
                 .into(),
             random_effect_treatment: random_effect_treatment_hessian,
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
             censoring_treatment,
             missing_treatment,
             regularization,
@@ -2044,7 +2044,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
             chart: "parameter-domain charts (fixed effects); log-positive (residual parameters); log-cholesky (Omega)".into(),
             expectation: "none - exact total derivative of the full laplace_nll objective at the realized data and current theta".into(),
             random_effect_treatment: "conditional modes differentiated exactly through one adjoint solve per subject; Laplace log-determinant included; no d(eta_hat)/d(theta) matrix or population Hessian formed".into(),
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
             censoring_treatment: "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this profiled gradient".into(),
             missing_treatment: "missing and excluded observations contribute zero likelihood directly while dose events retain their downstream prediction effects".into(),
             values,

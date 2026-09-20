@@ -97,6 +97,7 @@ fn observation_records(subject: &str, times: &[f64], next_row: &mut usize) -> Ve
         .iter()
         .map(|&time| {
             let record = EventRecord {
+                endpoint: None,
                 subject: SubjectId(subject.into()),
                 time,
                 order: None,
@@ -120,6 +121,7 @@ fn one_subject(
     });
     let mut row = 0usize;
     let mut records = vec![EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time: 0.0,
         order: Some(0),

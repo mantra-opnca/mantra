@@ -20,7 +20,7 @@ use super::{
 use crate::iov_lumped;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, RuntimePolicy};
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -90,6 +90,10 @@ pub struct ResidualRecord {
     pub subject: SubjectId,
     pub time: f64,
     pub source_row: usize,
+    /// The endpoint this record was observed on; populated only for multi-endpoint models
+    /// (issue #46), so single-endpoint reports are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<SemanticId>,
     pub record_state: PredictionRecordState,
     pub observation: Option<f64>,
     pub pred: Option<f64>,
@@ -163,6 +167,21 @@ pub struct EpsilonShrinkage {
     pub sd_shrinkage_percent: f64,
     pub sd_iwres: f64,
     pub sd_npde: Option<f64>,
+    pub observation_count: usize,
+    /// Per-endpoint IWRES spread and shrinkage; empty for single-endpoint models (issue #46). The
+    /// pooled fields above mix endpoints with different error models, so multi-endpoint reports
+    /// should be read through this breakdown.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub by_endpoint: Vec<EndpointEpsilonShrinkage>,
+}
+
+/// One endpoint's residual ($\epsilon$) shrinkage diagnostic (issue #46).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EndpointEpsilonShrinkage {
+    pub endpoint: SemanticId,
+    pub sd_shrinkage_percent: f64,
+    pub sd_iwres: f64,
     pub observation_count: usize,
 }
 
@@ -601,6 +620,7 @@ pub fn compute_population_diagnostics(
     let mut subject_diagnostics = Vec::with_capacity(ordered_subjects.len());
     let mut all_residuals = Vec::new();
     let mut all_iwres_observed = Vec::new();
+    let mut iwres_by_endpoint: Vec<Vec<f64>> = vec![Vec::new(); model.endpoint_count()];
     let mut all_npde_observed = Vec::new();
     let mut subject_etas: Vec<Vec<f64>> = Vec::with_capacity(ordered_subjects.len());
     let mut subject_posterior_variances: Vec<Vec<f64>> = Vec::with_capacity(ordered_subjects.len());
@@ -668,16 +688,17 @@ pub fn compute_population_diagnostics(
                     observed_indices.push(idx);
                     y_obs.push(y);
                     let pred_raw = row.prediction.prediction;
-                    let ipred_val = model.residual.expected_observation(pred_raw);
+                    let residual = model.endpoint_residual(row.prediction.endpoint);
+                    let ipred_val = residual.expected_observation(pred_raw);
                     ipred_obs.push(ipred_val);
-                    let d_mu_d_pred = model.residual.expected_observation_derivative(pred_raw);
+                    let d_mu_d_pred = residual.expected_observation_derivative(pred_raw);
                     let eta_sens: Vec<f64> = row
                         .eta_derivatives
                         .iter()
                         .map(|&d| d * d_mu_d_pred)
                         .collect();
                     j_obs.push(eta_sens);
-                    let v = model.residual.variance(pred_raw);
+                    let v = residual.variance(pred_raw);
                     var_obs.push(v);
                 }
             }
@@ -788,8 +809,9 @@ pub fn compute_population_diagnostics(
         for (p_row, ip_row) in pred_sim.iter().zip(&ipred_sens) {
             let pred_raw = p_row.prediction;
             let ipred_raw = ip_row.prediction.prediction;
-            let pred_val = model.residual.expected_observation(pred_raw);
-            let ipred_val = model.residual.expected_observation(ipred_raw);
+            let residual = model.endpoint_residual(ip_row.prediction.endpoint);
+            let pred_val = residual.expected_observation(pred_raw);
+            let ipred_val = residual.expected_observation(ipred_raw);
             let state = ip_row.prediction.record_state;
             let obs = ip_row.prediction.observation;
 
@@ -801,8 +823,8 @@ pub fn compute_population_diagnostics(
                     };
                     let res_val = y - pred_val;
                     let ires_val = y - ipred_val;
-                    let pred_sd = model.residual.variance(pred_raw).sqrt();
-                    let ipred_sd = model.residual.variance(ipred_raw).sqrt();
+                    let pred_sd = residual.variance(pred_raw).sqrt();
+                    let ipred_sd = residual.variance(ipred_raw).sqrt();
                     let wres_val = if pred_sd > 0.0 {
                         res_val / pred_sd
                     } else {
@@ -814,6 +836,7 @@ pub fn compute_population_diagnostics(
                         0.0
                     };
                     all_iwres_observed.push(iwres_val);
+                    iwres_by_endpoint[ip_row.prediction.endpoint].push(iwres_val);
 
                     let cwres_val = cwres_obs.get(obs_counter).copied();
                     let npde_val = if !npde_obs.is_empty() {
@@ -853,6 +876,8 @@ pub fn compute_population_diagnostics(
                 subject: subject_events.subject.clone(),
                 time: ip_row.prediction.time,
                 source_row: ip_row.prediction.source_row,
+                endpoint: (model.endpoint_count() > 1)
+                    .then(|| model.endpoints[ip_row.prediction.endpoint].id.clone()),
                 record_state: state,
                 observation: obs,
                 pred: Some(pred_val),
@@ -960,17 +985,35 @@ pub fn compute_population_diagnostics(
 
     // Compute population-level epsilon-shrinkage
     let n_obs_total = all_iwres_observed.len();
-    let (sd_iwres, sd_shrink_frac) = if n_obs_total > 1 {
-        let mean_iwres = all_iwres_observed.iter().sum::<f64>() / (n_obs_total as f64);
-        let var_iwres = all_iwres_observed
+    let iwres_sd_and_shrinkage = |values: &[f64]| {
+        if values.len() > 1 {
+            let mean = values.iter().sum::<f64>() / (values.len() as f64);
+            let variance = values.iter().map(|&w| (w - mean).powi(2)).sum::<f64>()
+                / ((values.len() - 1) as f64);
+            let sd = variance.sqrt();
+            (sd, 1.0 - sd)
+        } else {
+            (1.0, 0.0)
+        }
+    };
+    let (sd_iwres, sd_shrink_frac) = iwres_sd_and_shrinkage(&all_iwres_observed);
+    let by_endpoint = if model.endpoint_count() > 1 {
+        model
+            .endpoints
             .iter()
-            .map(|&w| (w - mean_iwres).powi(2))
-            .sum::<f64>()
-            / ((n_obs_total - 1) as f64);
-        let sd = var_iwres.sqrt();
-        (sd, 1.0 - sd)
+            .zip(&iwres_by_endpoint)
+            .map(|(endpoint, values)| {
+                let (sd, fraction) = iwres_sd_and_shrinkage(values);
+                EndpointEpsilonShrinkage {
+                    endpoint: endpoint.id.clone(),
+                    sd_shrinkage_percent: fraction * 100.0,
+                    sd_iwres: sd,
+                    observation_count: values.len(),
+                }
+            })
+            .collect()
     } else {
-        (1.0, 0.0)
+        Vec::new()
     };
 
     let sd_npde = if all_npde_observed.len() > 1 {
@@ -992,6 +1035,7 @@ pub fn compute_population_diagnostics(
         sd_iwres,
         sd_npde,
         observation_count: n_obs_total,
+        by_endpoint,
     };
 
     let provenance = DiagnosticsProvenance {
@@ -1124,6 +1168,7 @@ pub fn compute_population_diagnostics_for_occasion_block(
             sd_iwres: f64::NAN,
             sd_npde: None,
             observation_count: 0,
+            by_endpoint: Vec::new(),
         },
         subjects: Vec::new(),
         residuals: Vec::new(),
@@ -1576,6 +1621,7 @@ mod tests {
             let offset = 0.08 * (subject_index as f64 - 4.5);
             let dose = |time: f64, source_row: &mut usize| {
                 let record = EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time,
                     order: None,
@@ -1595,6 +1641,7 @@ mod tests {
             };
             let observation = |time: f64, value: f64, source_row: &mut usize| {
                 let record = EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time,
                     order: None,
@@ -1735,8 +1782,8 @@ one no subject ever realizes (OCC3): OCC1={}, OCC3={}",
             assert!((res.ires.unwrap() - expected_ires).abs() < 1e-12);
 
             // Pearson weighted residuals match (obs - expected) / sqrt(variance)
-            let pred_sd = model.residual.variance(pred).sqrt();
-            let ipred_sd = model.residual.variance(ipred).sqrt();
+            let pred_sd = model.primary_residual().variance(pred).sqrt();
+            let ipred_sd = model.primary_residual().variance(ipred).sqrt();
             assert!((res.wres.unwrap() - expected_res / pred_sd).abs() < 1e-12);
             assert!((res.iwres.unwrap() - expected_ires / ipred_sd).abs() < 1e-12);
         }

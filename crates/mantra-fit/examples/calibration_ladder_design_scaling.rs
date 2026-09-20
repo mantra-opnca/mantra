@@ -238,6 +238,7 @@ fn combine_populations(group: &[SegmentedPopulation]) -> SegmentedPopulation {
                 .events
                 .iter()
                 .map(|event| EventRecord {
+                    endpoint: None,
                     subject: renamed_id.clone(),
                     ..event.clone()
                 })

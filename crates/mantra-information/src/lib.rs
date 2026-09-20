@@ -204,6 +204,15 @@ fn fisher_weight(error: &ResidualError, prediction: f64) -> f64 {
     error.fisher_weight(prediction)
 }
 
+/// The error model of a plan's sole endpoint. The information operators built on it (expected/
+/// observed/Monte Carlo FIM, Laplace closures, screening) differentiate and weight every record by
+/// one error model, so a multi-endpoint plan is rejected explicitly rather than read through its
+/// first endpoint (issue #46 Stage 2 owns the per-endpoint information decomposition).
+pub(crate) fn sole_residual(model: &ExecutableModelPlan) -> Result<&ResidualError> {
+    model.require_single_endpoint("the information operators")?;
+    Ok(model.primary_residual())
+}
+
 pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
     match error {
         ResidualError::Additive { .. } => "continuous_additive_normal",
@@ -350,7 +359,7 @@ where
                                 record.source_row
                             ))
                         })?;
-                    let weight = fisher_weight(&model.residual, base[row].prediction);
+                    let weight = fisher_weight(sole_residual(model)?, base[row].prediction);
                     for (values_row, left) in record_values
                         .iter_mut()
                         .zip(&sensitivities[row].fixed_log_derivatives)
@@ -405,7 +414,7 @@ where
             chart: model.fixed_chart_description(),
             expectation: labels.expectation.into(),
             random_effect_treatment: labels.random_effect_treatment.into(),
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(sole_residual(model)?).into(),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
@@ -714,7 +723,7 @@ pub fn population_observed_hessian_decomposition(
             expectation: "none - observed information at the realized data and current fixed-effect point".into(),
             random_effect_treatment:
                 "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity - no finite differencing anywhere in this quantity".into(),
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(sole_residual(model)?).into(),
             censoring_treatment:
                 "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator".into(),
             missing_treatment:
@@ -875,7 +884,7 @@ pub fn subject_score_outer_product_decomposition(
             expectation: "none - empirical outer-product-of-gradients (sandwich/OPG) estimator at the realized data".into(),
             random_effect_treatment:
                 "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity (same total-derivative treatment as the observed Hessian) - no finite differencing anywhere in this quantity".into(),
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(sole_residual(model)?).into(),
             censoring_treatment:
                 "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator".into(),
             missing_treatment:
@@ -970,7 +979,7 @@ fn subject_linearization(
                 }
             }
             if r == c {
-                value += 1.0 / fisher_weight(&model.residual, included_predictions[r]);
+                value += 1.0 / fisher_weight(sole_residual(model)?, included_predictions[r]);
             }
             covariance[r][c] = value;
         }
@@ -1266,7 +1275,7 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
             chart: "log-cholesky".into(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
             random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(sole_residual(model)?).into(),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
@@ -1363,8 +1372,8 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                             let mut minus = coordinates.clone();
                             plus[b] += step;
                             minus[b] -= step;
-                            let residual_plus = model.with_residual_log_coordinates(&plus)?.residual;
-                            let residual_minus = model.with_residual_log_coordinates(&minus)?.residual;
+                            let residual_plus = sole_residual(&model.with_residual_log_coordinates(&plus)?)?.clone();
+                            let residual_minus = sole_residual(&model.with_residual_log_coordinates(&minus)?)?.clone();
                             let mut derivative = vec![vec![0.0; m]; m];
                             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                                 let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
@@ -1424,8 +1433,8 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                             let mut minus = coordinates.clone();
                             plus[b] += step;
                             minus[b] -= step;
-                            let residual_plus = model.with_residual_log_coordinates(&plus)?.residual;
-                            let residual_minus = model.with_residual_log_coordinates(&minus)?.residual;
+                            let residual_plus = sole_residual(&model.with_residual_log_coordinates(&plus)?)?.clone();
+                            let residual_minus = sole_residual(&model.with_residual_log_coordinates(&minus)?)?.clone();
                             let mut derivative = vec![vec![0.0; m]; m];
                             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                                 let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
@@ -1505,7 +1514,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
             chart: model.residual_chart_description(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
             random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
-            observation_model: observation_model_name(&model.residual).into(),
+            observation_model: observation_model_name(sole_residual(model)?).into(),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
@@ -2005,6 +2014,7 @@ mod tests {
 
     fn richly_observed_population() -> mantra_data::SegmentedPopulation {
         let mut records = vec![EventRecord {
+            endpoint: None,
             subject: SubjectId("s".into()),
             time: 0.0,
             order: None,
@@ -2013,6 +2023,7 @@ mod tests {
         }];
         for (i, time) in [0.5, 1.0, 2.0, 4.0, 8.0].into_iter().enumerate() {
             records.push(EventRecord {
+                endpoint: None,
                 subject: SubjectId("s".into()),
                 time,
                 order: None,
@@ -2032,6 +2043,7 @@ mod tests {
     fn expected_information_is_symmetric_nonnegative() {
         let model = iv_model(0.1);
         let mut records = vec![EventRecord {
+            endpoint: None,
             subject: SubjectId("s".into()),
             time: 0.0,
             order: None,
@@ -2040,6 +2052,7 @@ mod tests {
         }];
         for (i, time) in [0.5, 1.0, 2.0, 4.0, 8.0].into_iter().enumerate() {
             records.push(EventRecord {
+                endpoint: None,
                 subject: SubjectId("s".into()),
                 time,
                 order: None,
@@ -2081,6 +2094,7 @@ mod tests {
         let model = iv_model(0.2);
         let records = vec![
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 0.0,
                 order: None,
@@ -2088,6 +2102,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 1.0,
                 order: None,
@@ -2095,6 +2110,7 @@ mod tests {
                 event: EventKind::Observation { value: 4.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 2.0,
                 order: None,
@@ -2102,6 +2118,7 @@ mod tests {
                 event: EventKind::CensoredObservation { lloq: 0.1 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 3.0,
                 order: None,
@@ -2109,6 +2126,7 @@ mod tests {
                 event: EventKind::MissingObservation,
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s".into()),
                 time: 4.0,
                 order: None,
@@ -2327,6 +2345,7 @@ mod tests {
         for subject_index in 0..count {
             let subject = SubjectId(format!("s{subject_index}"));
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
                 order: None,
@@ -2337,6 +2356,7 @@ mod tests {
             let offset = 0.1 * subject_index as f64;
             for time in [0.5, 1.0, 2.0, 4.0, 8.0] {
                 records.push(EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time,
                     order: None,
@@ -2596,12 +2616,16 @@ mod tests {
                     let mut minus = coordinates.clone();
                     plus[b] += step;
                     minus[b] -= step;
-                    let residual_plus =
-                        model.with_residual_log_coordinates(&plus).unwrap().residual;
+                    let residual_plus = model
+                        .with_residual_log_coordinates(&plus)
+                        .unwrap()
+                        .primary_residual()
+                        .clone();
                     let residual_minus = model
                         .with_residual_log_coordinates(&minus)
                         .unwrap()
-                        .residual;
+                        .primary_residual()
+                        .clone();
                     let mut derivative = vec![vec![0.0; m]; m];
                     for (row, &prediction) in linearization.included_predictions.iter().enumerate()
                     {
@@ -3393,6 +3417,7 @@ mod tests {
         for id in 1..=8 {
             let s = SubjectId(format!("ID{id:03}"));
             records.push(EventRecord {
+                endpoint: None,
                 subject: s.clone(),
                 time: 0.0,
                 order: None,
@@ -3400,6 +3425,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             });
             records.push(EventRecord {
+                endpoint: None,
                 subject: s.clone(),
                 time: 1.0,
                 order: None,
@@ -3409,6 +3435,7 @@ mod tests {
                 },
             });
             records.push(EventRecord {
+                endpoint: None,
                 subject: s,
                 time: 4.0,
                 order: None,
@@ -3792,6 +3819,7 @@ mod tests {
         use mantra_data::DoseAdministration;
         let subject = SubjectId("s1".into());
         let dose = |time: f64, source_row: usize| EventRecord {
+            endpoint: None,
             subject: subject.clone(),
             time,
             order: None,
@@ -3807,6 +3835,7 @@ mod tests {
             },
         };
         let observation = |time: f64, source_row: usize, value: f64| EventRecord {
+            endpoint: None,
             subject: subject.clone(),
             time,
             order: None,

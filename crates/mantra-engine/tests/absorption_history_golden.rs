@@ -223,6 +223,7 @@ fn transit_cases() -> Vec<Case> {
 
 fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time,
         order: None,
@@ -290,7 +291,10 @@ fn digest(text: &str) -> String {
 
 fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> String {
     match result {
-        Ok(value) => digest(&format!("{value:?}")),
+        // `Prediction.endpoint` (issue #46) is always 0 for these single-endpoint cases and did not
+        // exist when the goldens were recorded; stripping its Debug text keeps every recorded digest
+        // valid, so agreement still proves every other field is bit-for-bit unchanged.
+        Ok(value) => digest(&format!("{value:?}").replace("endpoint: 0, ", "")),
         Err(error) => format!("error:{}", digest(&format!("{error:?}"))),
     }
 }

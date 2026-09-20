@@ -38,6 +38,13 @@
             "null"
           ]
         },
+        "endpoint": {
+          "description": "Observation endpoint column (`DVID`-style, issue #46); requires `endpoint_mappings`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "evid": {
           "type": "string"
         },
@@ -498,6 +505,13 @@
         "$ref": "#/$defs/DoseTagColumnBinding"
       },
       "type": "array"
+    },
+    "endpoint_mappings": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Source endpoint code -> model endpoint id (issue #46). Every observation row must carry a\nmapped code once an endpoint column is bound.",
+      "type": "object"
     },
     "event_codes": {
       "additionalProperties": {

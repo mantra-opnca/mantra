@@ -186,6 +186,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
     let plan = model.compile().expect("wide_carrier fixture compiles");
     let mut row = 0usize;
     let mut records = vec![EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time: 0.0,
         order: Some(0),
@@ -195,6 +196,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
     row += 1;
     records.extend([0.5, 1.0, 2.0, 4.0, 8.0].iter().map(|&time| {
         let record = EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,

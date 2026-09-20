@@ -111,7 +111,8 @@ fn occasion_linearization_from_sensitivities(
                 }
             }
             if row == col {
-                value += 1.0 / fisher_weight(&model.residual, included_predictions[row]);
+                value +=
+                    1.0 / fisher_weight(crate::sole_residual(model)?, included_predictions[row]);
             }
             covariance[row][col] = value;
         }
@@ -181,7 +182,10 @@ fn accumulate_fixed_information(
         ) {
             continue;
         }
-        let weight = fisher_weight(&model.residual, sensitivity.prediction.prediction);
+        let weight = fisher_weight(
+            model.endpoint_residual(sensitivity.prediction.endpoint),
+            sensitivity.prediction.prediction,
+        );
         for a in 0..p {
             for b in 0..p {
                 values[a][b] +=
@@ -411,8 +415,10 @@ pub fn occasion_expected_information_blocks_cached(
             let mut minus = residual_coordinates.clone();
             plus[b] += step;
             minus[b] -= step;
-            let residual_plus = model.with_residual_log_coordinates(&plus)?.residual;
-            let residual_minus = model.with_residual_log_coordinates(&minus)?.residual;
+            let residual_plus =
+                crate::sole_residual(&model.with_residual_log_coordinates(&plus)?)?.clone();
+            let residual_minus =
+                crate::sole_residual(&model.with_residual_log_coordinates(&minus)?)?.clone();
             let mut derivative = vec![vec![0.0; m]; m];
             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                 let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
@@ -610,6 +616,7 @@ mod tests {
                 .iter()
                 .enumerate()
                 .map(|(row, &(time, amount))| EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time,
                     order: None,
@@ -657,7 +664,11 @@ mod tests {
                     }
                     other => other,
                 };
-                records.push(EventRecord { event, ..record });
+                records.push(EventRecord {
+                    endpoint: None,
+                    event,
+                    ..record
+                });
             }
         }
         compile_events(&records).unwrap()

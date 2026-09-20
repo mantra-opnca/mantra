@@ -41,6 +41,7 @@ fn make_pred(val: f64, obs: Option<f64>, lloq: Option<f64>) -> Prediction {
         subject: SubjectId("subject-1".to_string()),
         time: 1.0,
         source_row: 1,
+        endpoint: 0,
         prediction: val,
         record_state: if obs.is_some() {
             PredictionRecordState::Observed

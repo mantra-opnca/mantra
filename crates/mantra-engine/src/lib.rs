@@ -87,11 +87,21 @@ pub enum PredictionRecordState {
     Excluded,
 }
 
+fn is_first_endpoint(endpoint: &usize) -> bool {
+    *endpoint == 0
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Prediction {
     pub subject: SubjectId,
     pub time: f64,
     pub source_row: usize,
+    /// Index into `ExecutableModelPlan::endpoints` of the endpoint this record was observed on
+    /// (issue #46); selects the record's readout and error model. Omitted from serialized output
+    /// when 0, so every single-endpoint report is byte-for-byte what it was before endpoints existed;
+    /// the CLI labels multi-endpoint rows with the endpoint id instead.
+    #[serde(default, skip_serializing_if = "is_first_endpoint")]
+    pub endpoint: usize,
     pub prediction: f64,
     pub record_state: PredictionRecordState,
     pub observation: Option<f64>,
@@ -421,6 +431,23 @@ pub fn reject_occasion_level_random_effects(
             "{entry_point} does not support occasion-level random effects; use the occasion-aware \
              evaluators in mantra_engine::occasion_execution (issue #52)"
         )));
+    }
+    Ok(())
+}
+
+/// Guard for the occasion/IOV paths, which score every record on the plan's sole endpoint and
+/// have no per-record endpoint selection yet (issue #46 Stage 2): a multi-endpoint plan, or a
+/// record naming an endpoint the model does not declare, is an explicit error.
+pub(crate) fn require_single_endpoint_subject(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    context: &str,
+) -> Result<()> {
+    model.require_single_endpoint(context)?;
+    for record in &subject.events {
+        if let Some(endpoint) = &record.endpoint {
+            model.endpoint_index(Some(endpoint))?;
+        }
     }
     Ok(())
 }
@@ -966,8 +993,9 @@ pub fn conditional_nll_directional_derivative(
     )?;
     let mut directional_gradient = vec![0.0; directions.len()];
     for sensitivity in &sensitivities {
+        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
         let Some((_, local_gradient, _)) =
-            record_nll_joint_derivatives(&sensitivity.prediction, &model.residual)?
+            record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
         else {
             continue;
         };
@@ -977,9 +1005,9 @@ pub fn conditional_nll_directional_derivative(
         {
             *g += local_gradient[0] * dv;
         }
-        for a in 0..r {
+        for (local, a) in endpoint.residual_range.clone().enumerate() {
             for (g, direction) in directional_gradient.iter_mut().zip(directions) {
-                *g += local_gradient[1 + a] * sigma[a] * direction[p + a];
+                *g += local_gradient[1 + local] * sigma[a] * direction[p + a];
             }
         }
     }
@@ -1025,6 +1053,9 @@ pub fn conditional_nll_adjoint_gradient(
 ) -> Result<Vec<f64>> {
     reject_occasion_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
+    // The adjoint carries one scalar output channel (the endpoint's compartment), so per-record
+    // endpoint selection is not available yet (issue #46 Stage 2).
+    model.require_single_endpoint("conditional_nll_adjoint_gradient")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -1056,7 +1087,7 @@ pub fn conditional_nll_adjoint_gradient(
         &random,
         |prediction| {
             let Some((_, local_gradient, _)) =
-                record_nll_joint_derivatives(prediction, &model.residual)?
+                record_nll_joint_derivatives(prediction, model.primary_residual())?
             else {
                 return Ok(0.0);
             };
@@ -1200,8 +1231,9 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
     )?;
     let mut cross = vec![0.0; q];
     for sensitivity in &sensitivities {
+        let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
         let Some((_, local_gradient, local_hessian)) =
-            record_nll_joint_derivatives(&sensitivity.prediction, &model.residual)?
+            record_nll_joint_derivatives(&sensitivity.prediction, residual)?
         else {
             continue;
         };
@@ -2277,6 +2309,7 @@ instantaneous extravascular dose"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Observed,
                         observation: Some(value),
@@ -2293,6 +2326,7 @@ instantaneous extravascular dose"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Censored,
                         observation: None,
@@ -2309,6 +2343,7 @@ instantaneous extravascular dose"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Missing,
                         observation: None,
@@ -2325,6 +2360,7 @@ instantaneous extravascular dose"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Excluded,
                         observation: value,
@@ -2355,6 +2391,26 @@ fn normal_cdf(z: f64) -> f64 {
     }
 }
 
+/// The data-term NLL of `predictions` under `model`: each record is scored by the error model of
+/// the endpoint it was observed on (issue #46), so endpoints factorize as an exact sum over
+/// records. For a single-endpoint plan this is bitwise `observation_nll` with that endpoint's
+/// residual.
+pub fn observation_nll_for_plan(
+    predictions: &[Prediction],
+    model: &ExecutableModelPlan,
+) -> Result<f64> {
+    let mut nll = 0.0;
+    for row in predictions {
+        nll += observation_nll(
+            std::slice::from_ref(row),
+            model.endpoint_residual(row.endpoint),
+        )?;
+    }
+    Ok(nll)
+}
+
+/// Data-term NLL of `predictions` under one error model. Multi-endpoint callers use
+/// `observation_nll_for_plan`, which selects the error model per record.
 pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> Result<f64> {
     let mut nll = 0.0;
     for row in predictions {
@@ -2473,7 +2529,7 @@ pub fn conditional_nll(
 ) -> Result<f64> {
     reject_occasion_level_random_effects(model, "conditional_nll")?;
     let predictions = simulate_subject(model, subject, eta, generic_ode_solver)?;
-    Ok(observation_nll(&predictions, &model.residual)? + eta_prior_nll(eta, &model.omega)?)
+    Ok(observation_nll_for_plan(&predictions, model)? + eta_prior_nll(eta, &model.omega)?)
 }
 
 /// Per-record `(d(nll)/d(pred), or None if the record doesn't contribute)`, shared by
@@ -2548,8 +2604,10 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
     let mut predictions = Vec::with_capacity(sensitivities.len());
     for sensitivity in &sensitivities {
         predictions.push(sensitivity.prediction.clone());
-        let Some((record_nll, d1, d2)) =
-            record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        let Some((record_nll, d1, d2)) = record_nll_derivatives(
+            &sensitivity.prediction,
+            model.endpoint_residual(sensitivity.prediction.endpoint),
+        )?
         else {
             continue;
         };
@@ -2900,8 +2958,9 @@ pub fn conditional_nll_joint_gradient_hessian(
     let mut hessian = vec![vec![0.0; n]; n];
     let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
     for sensitivity in &sensitivities {
+        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
         let Some((record_nll, local_gradient, local_hessian)) =
-            record_nll_joint_derivatives(&sensitivity.prediction, &model.residual)?
+            record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
         else {
             continue;
         };
@@ -2914,19 +2973,24 @@ pub fn conditional_nll_joint_gradient_hessian(
                         + local_gradient[0] * sensitivity.hessian[i][j];
             }
         }
-        for a in 0..r {
-            gradient[p + a] += local_gradient[1 + a] * sigma[a];
+        // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
+        // residual coordinates (endpoints own disjoint, ordered slices of them).
+        let residual_start = endpoint.residual_range.start;
+        for la in 0..endpoint.residual_range.len() {
+            let a = residual_start + la;
+            gradient[p + a] += local_gradient[1 + la] * sigma[a];
             for i in 0..(p + q) {
-                let cross = local_hessian[0][1 + a] * sigma[a] * sensitivity.gradient[i];
+                let cross = local_hessian[0][1 + la] * sigma[a] * sensitivity.gradient[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
-            for b in 0..r {
-                let value = if a == b {
-                    local_hessian[1 + a][1 + a] * sigma[a] * sigma[a]
-                        + local_gradient[1 + a] * sigma[a]
+            for lb in 0..endpoint.residual_range.len() {
+                let b = residual_start + lb;
+                let value = if la == lb {
+                    local_hessian[1 + la][1 + la] * sigma[a] * sigma[a]
+                        + local_gradient[1 + la] * sigma[a]
                 } else {
-                    local_hessian[1 + a][1 + b] * sigma[a] * sigma[b]
+                    local_hessian[1 + la][1 + lb] * sigma[a] * sigma[b]
                 };
                 hessian[p + a][p + b] += value;
             }
@@ -3222,11 +3286,12 @@ fn conditional_nll_joint_derivatives_through_order(
         .collect();
     for sensitivity in &sensitivities {
         let pred = widen_structural(&sensitivity.dual, p, r, q);
+        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
-            &model.residual,
+            &endpoint.residual,
             &pred,
-            &sigma_duals,
+            &sigma_duals[endpoint.residual_range.clone()],
         )?
         else {
             continue;
@@ -3323,11 +3388,12 @@ pub fn conditional_nll_joint_hessian_vector_jet(
         // trailing position exactly as it maps every ordinary eta column, since `struct_index`
         // treats every position `>= p` uniformly.
         let pred = widen_structural(&sensitivity.dual, p, r, q + 1);
+        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
-            &model.residual,
+            &endpoint.residual,
             &pred,
-            &sigma_duals,
+            &sigma_duals[endpoint.residual_range.clone()],
         )?
         else {
             continue;
@@ -3369,8 +3435,10 @@ pub fn conditional_nll_gradient(
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     for sensitivity in &sensitivities {
-        let Some((record_nll, d1, _)) =
-            record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+        let Some((record_nll, d1, _)) = record_nll_derivatives(
+            &sensitivity.prediction,
+            model.endpoint_residual(sensitivity.prediction.endpoint),
+        )?
         else {
             continue;
         };
@@ -3417,7 +3485,9 @@ pub fn subject_data_fisher_information(
         ) {
             continue;
         }
-        let weight = model.residual.fisher_weight(prediction.prediction);
+        let weight = model
+            .endpoint_residual(prediction.endpoint)
+            .fisher_weight(prediction.prediction);
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_derivatives) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_derivatives) {
                 *cell += weight * left * right;
@@ -5295,6 +5365,7 @@ mod tests {
         let subject = SubjectId("s1".into());
         let records = vec![
             EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
                 order: None,
@@ -5310,6 +5381,7 @@ mod tests {
                 },
             },
             EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 5.0,
                 order: None,
@@ -5319,6 +5391,7 @@ mod tests {
                 },
             },
             EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 10.0,
                 order: None,
@@ -5334,6 +5407,7 @@ mod tests {
                 },
             },
             EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 15.0,
                 order: None,
@@ -5343,6 +5417,7 @@ mod tests {
                 },
             },
             EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 20.0,
                 order: None,
@@ -5358,6 +5433,7 @@ mod tests {
                 },
             },
             EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 25.0,
                 order: None,
@@ -5533,7 +5609,7 @@ mod tests {
                 continue;
             }
             let weight = model
-                .residual
+                .primary_residual()
                 .fisher_weight(sensitivity.prediction.prediction);
             for (row, left) in expected.iter_mut().zip(&sensitivity.eta_gradient) {
                 for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
@@ -5806,6 +5882,7 @@ mod tests {
         event: EventKind,
     ) -> EventRecord {
         EventRecord {
+            endpoint: None,
             subject: SubjectId(subject.into()),
             time,
             order,
@@ -6319,6 +6396,7 @@ mod tests {
                 subject: SubjectId("s1".into()),
                 time: 1.0,
                 source_row: 0,
+                endpoint: 0,
                 prediction: value,
                 record_state: PredictionRecordState::Censored,
                 observation: None,
@@ -6691,7 +6769,7 @@ mod tests {
         // structure against an already-independently-exact production quantity via an honest
         // algebraic identity, not an FD tolerance.
         let mut plan = model(AdministrationRoute::IvBolus);
-        plan.residual = ResidualError::Additive { sigma_add: 0.5 };
+        plan.endpoints[0].residual = ResidualError::Additive { sigma_add: 0.5 };
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
             record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
@@ -6725,7 +6803,7 @@ mod tests {
         let mut nonlinearity = vec![vec![0.0; q]; q];
         for sensitivity in &sensitivities {
             let Some((_, d1, _)) =
-                record_nll_derivatives(&sensitivity.prediction, &plan.residual).unwrap()
+                record_nll_derivatives(&sensitivity.prediction, plan.primary_residual()).unwrap()
             else {
                 continue;
             };
@@ -6791,12 +6869,12 @@ mod tests {
         let mut nonlinearity = vec![vec![0.0; q]; q];
         for sensitivity in &sensitivities {
             let Some((_, d1, d2)) =
-                record_nll_derivatives(&sensitivity.prediction, &plan.residual).unwrap()
+                record_nll_derivatives(&sensitivity.prediction, plan.primary_residual()).unwrap()
             else {
                 continue;
             };
             let fisher_weight = plan
-                .residual
+                .primary_residual()
                 .fisher_weight(sensitivity.prediction.prediction);
             for i in 0..q {
                 for j in 0..q {
@@ -7754,7 +7832,7 @@ mod tests {
     #[test]
     fn evaluate_population_short_circuits_by_default_on_adversarial_subject() {
         let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
-        plan.residual = ResidualError::LogNormal { sigma_log: 0.1 };
+        plan.endpoints[0].residual = ResidualError::LogNormal { sigma_log: 0.1 };
 
         let records = vec![
             record_for_subject(
@@ -7793,7 +7871,7 @@ mod tests {
     #[test]
     fn evaluate_population_captures_subject_failures_when_opted_in() {
         let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
-        plan.residual = ResidualError::LogNormal { sigma_log: 0.1 };
+        plan.endpoints[0].residual = ResidualError::LogNormal { sigma_log: 0.1 };
 
         let records = vec![
             // Subject 1: valid
@@ -7857,7 +7935,7 @@ mod tests {
     #[test]
     fn evaluate_population_documents_total_failure_when_all_subjects_fail() {
         let mut plan = model(AdministrationRoute::ExtravascularFirstOrder);
-        plan.residual = ResidualError::LogNormal { sigma_log: 0.1 };
+        plan.endpoints[0].residual = ResidualError::LogNormal { sigma_log: 0.1 };
 
         let records = vec![
             // Subject 1: adversarial

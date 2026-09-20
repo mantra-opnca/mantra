@@ -54,6 +54,7 @@ fn main() {
         subject: SubjectId("subject-1".to_string()),
         time: 1.0,
         source_row: 1,
+        endpoint: 0,
         prediction: lambda,
         record_state: PredictionRecordState::Observed,
         observation: Some(y_obs),

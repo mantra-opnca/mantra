@@ -174,6 +174,7 @@ fn synthetic_population() -> SegmentedPopulation {
     for (subject_index, eta_cl) in ETAS.iter().enumerate() {
         let subject = SubjectId(format!("subject-{subject_index:02}"));
         records.push(EventRecord {
+            endpoint: None,
             subject: subject.clone(),
             time: 0.0,
             order: Some(0),
@@ -186,6 +187,7 @@ fn synthetic_population() -> SegmentedPopulation {
             let prediction = dose * (-cl_i * time).exp();
             let noise = NOISE_UNITS[(subject_index * times.len() + time_index) % NOISE_UNITS.len()];
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: *time,
                 order: None,

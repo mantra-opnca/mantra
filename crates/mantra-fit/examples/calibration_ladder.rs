@@ -884,7 +884,7 @@ fn subject_marginal_loglik_1d(
 ) -> f64 {
     let data_conditional_nll = |eta: f64| -> f64 {
         simulate_subject(plan, subject, &[eta], GenericOdeSolverPolicy::default())
-            .and_then(|predictions| observation_nll(&predictions, &plan.residual))
+            .and_then(|predictions| observation_nll(&predictions, plan.primary_residual()))
             .unwrap_or(f64::INFINITY)
     };
     // Issue #133 follow-up: `reference_marginal_loglik_1d` now windows its Simpson quadrature
@@ -912,7 +912,7 @@ fn subject_marginal_loglik_2d(
             &[eta1, eta2],
             GenericOdeSolverPolicy::default(),
         )
-        .and_then(|predictions| observation_nll(&predictions, &plan.residual))
+        .and_then(|predictions| observation_nll(&predictions, plan.primary_residual()))
         .unwrap_or(f64::INFINITY)
     };
     // Issue #133 follow-up: as in `subject_marginal_loglik_1d` above, `reference_marginal_loglik_2d`

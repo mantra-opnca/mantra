@@ -75,6 +75,7 @@ fn model(initial_state: Value, extravascular: bool) -> Result<ExecutableModelPla
 
 fn record(row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time,
         order,

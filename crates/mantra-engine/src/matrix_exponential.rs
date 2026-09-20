@@ -39,7 +39,7 @@ use std::collections::BTreeMap;
 use nalgebra::DMatrix;
 
 use mantra_data::{EventKind, SubjectEvents};
-use mantra_model::{DualNumber, ExecutableModelPlan, PredictionSource, SemanticId};
+use mantra_model::{DualNumber, ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, Result};
 
 use crate::{Prediction, PredictionRecordState};
@@ -509,25 +509,20 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             ))
         })?;
 
-    // Determine observed compartment index
-    let endpoint = &model.model.endpoints[0];
-    let obs_idx = match &endpoint.prediction {
-        PredictionSource::Compartment { id } => kernel
-            .compartments
-            .iter()
-            .position(|c| c == id)
-            .ok_or_else(|| {
-                MantraError::Validation(format!(
-                    "observed compartment {} not found in compartments",
-                    id.0
-                ))
-            })?,
-        PredictionSource::CentralConcentration => {
-            return Err(MantraError::Validation(
-                "matrix_exponential models require endpoint prediction: compartment { id }".into(),
-            ))
-        }
-    };
+    // Observed compartment of every endpoint (issue #46); each observation record reads the
+    // compartment of the endpoint it names.
+    let endpoint_compartments = model
+        .endpoints
+        .iter()
+        .map(|endpoint| {
+            endpoint.compartment_index.ok_or_else(|| {
+                MantraError::Validation(
+                    "matrix_exponential models require endpoint prediction: compartment { id }"
+                        .into(),
+                )
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
 
     // Declared baseline (issue #105), one slot per compartment in declared order; the same values
     // reseed a reset event, so a parameter-valued baseline is evaluated once at this seeding.
@@ -641,13 +636,15 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 infusion_rates[dose_idx] = T::constant(next, dim);
             }
             EventKind::Observation { value } => {
-                let pred_dual = amounts[obs_idx].clone();
+                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
                 let pred_val = pred_dual.value();
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint,
                         prediction: pred_val,
                         record_state: PredictionRecordState::Observed,
                         observation: Some(*value),
@@ -658,13 +655,15 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 ));
             }
             EventKind::CensoredObservation { lloq } => {
-                let pred_dual = amounts[obs_idx].clone();
+                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
                 let pred_val = pred_dual.value();
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint,
                         prediction: pred_val,
                         record_state: PredictionRecordState::Censored,
                         observation: None,
@@ -675,13 +674,15 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 ));
             }
             EventKind::MissingObservation => {
-                let pred_dual = amounts[obs_idx].clone();
+                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
                 let pred_val = pred_dual.value();
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint,
                         prediction: pred_val,
                         record_state: PredictionRecordState::Missing,
                         observation: None,
@@ -692,13 +693,15 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 ));
             }
             EventKind::ExcludedObservation { value, reason } => {
-                let pred_dual = amounts[obs_idx].clone();
+                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
                 let pred_val = pred_dual.value();
                 predictions.push((
                     Prediction {
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint,
                         prediction: pred_val,
                         record_state: PredictionRecordState::Excluded,
                         observation: *value,

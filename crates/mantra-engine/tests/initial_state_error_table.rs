@@ -263,6 +263,7 @@ fn compile(document: &Value) -> ExecutableModelPlan {
 
 fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time,
         order: None,

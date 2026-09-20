@@ -259,6 +259,7 @@ fn linear_ramp_plan(omega: f64, pi: f64, sigma_add: f64) -> ExecutableModelPlan 
 
 fn record(subject: &str, time: f64, source_row: usize, event: EventKind) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId(subject.into()),
         time,
         order: None,
@@ -1048,7 +1049,7 @@ fn oracle_profile(subjects: usize, intervals: usize, grid: &[f64]) -> Value {
                                     Default::default(),
                                 )
                                 .unwrap(),
-                                &model.residual,
+                                model.primary_residual(),
                             )
                             .unwrap()
                         },

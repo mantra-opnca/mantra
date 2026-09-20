@@ -807,9 +807,9 @@ Bitwise identity across hardware is not always practical. The claim should inste
 ### 6.1 Release tiers
 
 - **G0 — Portable geometric numerical kernel:** canonical model package, data bindings, model/event simulation, sensitivities, likelihood, information operators, manifold primitives, and analytical fixtures.
-- **G1 — Population geometry and commutability release:** continuous-data Laplace/FOCE-style objective; first bidirectional adapter; expected/observed metrics; natural-gradient and Riemannian optimization; eigenspectrum, curvature, and initialization analyses; CLI/R and calibration bundle.
+- **G1 — Population geometry and commutability release:** continuous-data Laplace/FOCE-style objective; multiple continuous endpoints/analytes (#46; reclassified from G3 — the matrix row below is required at G1); first bidirectional adapter; expected/observed metrics; natural-gradient and Riemannian optimization; eigenspectrum, curvature, and initialization analyses; CLI/R and calibration bundle.
 - **G2 — Design and screening release:** ordered-time/group design, robust/Bayesian criteria, compositional model-space evidence, population-aware IIV proposals, simulation verification, and established-tool comparisons.
-- **G3 — Broader hierarchical geometry:** BLQ/IOV/multi-endpoint information, importance-based metric audits, stochastic/Louis information, and higher-dimensional or approximate metrics.
+- **G3 — Broader hierarchical geometry:** BLQ/IOV information, importance-based metric audits, stochastic/Louis information, and higher-dimensional or approximate metrics.
 - **X — Exploratory research:** variational geometry, neural components, discrete/TTE geometry, nonparametric manifolds, and accelerator backends.
 
 These are research-capability tiers, not claims of parity with general-purpose NLME packages.
@@ -831,7 +831,7 @@ These are research-capability tiers, not claims of parity with general-purpose N
 | Full/block-diagonal IIV covariance | kernel | ✓ | ✓ | ✓ |
 | Inter-occasion variability |  | targeted | targeted | ✓ |
 | Additive/proportional/combined/lognormal error | ✓ | ✓ | ✓ | ✓ |
-| Multiple continuous endpoints/analytes | targeted | targeted | ✓ | ✓ |
+| Multiple continuous endpoints/analytes | targeted | ✓ | ✓ | ✓ |
 | BLQ likelihood/M3-style contribution | kernel | targeted | ✓ | ✓ |
 | Transparent Laplace/FOCE-style objective |  | ✓ | ✓ | ✓ |
 | Euclidean optimizer comparator | ✓ | ✓ | ✓ | ✓ |

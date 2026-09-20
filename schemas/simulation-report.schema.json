@@ -12,6 +12,13 @@
     "SimulatedRecord": {
       "additionalProperties": false,
       "properties": {
+        "endpoint": {
+          "description": "The endpoint this record was observed on. Populated only for multi-endpoint models\n(issue #46); a single-endpoint model's records omit it, so existing output is unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "eta": {
           "items": {
             "format": "double",

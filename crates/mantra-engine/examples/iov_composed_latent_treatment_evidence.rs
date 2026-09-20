@@ -173,6 +173,7 @@ fn rule() -> OccasionRule {
 
 fn record(time: f64, source_row: usize, event: EventKind) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time,
         order: None,

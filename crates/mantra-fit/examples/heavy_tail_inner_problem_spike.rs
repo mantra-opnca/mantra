@@ -417,7 +417,7 @@ fn census(dataset: &Dataset) -> Value {
 /// prior — the oracle integrates against the prior itself).
 fn data_nll(plan: &ExecutableModelPlan, subject: &mantra_data::SubjectEvents, eta: &[f64]) -> f64 {
     simulate_subject(plan, subject, eta, Default::default())
-        .and_then(|predictions| observation_nll(&predictions, &plan.residual))
+        .and_then(|predictions| observation_nll(&predictions, plan.primary_residual()))
         .unwrap_or(f64::INFINITY)
 }
 

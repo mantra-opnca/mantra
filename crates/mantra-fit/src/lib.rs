@@ -313,6 +313,22 @@ fn joint_simultaneous_production_config(
     }
 }
 
+/// Rejects a package that declares several endpoints on a fit-side path that has no per-endpoint
+/// information/uncertainty decomposition yet (issue #46 Stage 2).
+pub(crate) fn require_single_endpoint_package(
+    package: &mantra_model::ModelPackage,
+    context: &str,
+) -> Result<()> {
+    if package.scientific_model.endpoints.len() != 1 {
+        return Err(MantraError::Unsupported(format!(
+            "{context} does not yet support multi-endpoint models (issue #46); this package \
+declares {} endpoints",
+            package.scientific_model.endpoints.len()
+        )));
+    }
+    Ok(())
+}
+
 /// Dispatches to the chosen population optimizer algorithm.
 pub fn fit_with_optimizer(
     optimizer: OptimizerKind,
@@ -322,6 +338,7 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
+    initial.require_single_endpoint("fit_with_optimizer")?;
     validate_eta_predictor_policy(optimizer, policy)?;
     let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
@@ -1992,6 +2009,7 @@ pub fn fit_natural_gradient(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_natural_gradient")?;
+    initial.require_single_endpoint("fit_natural_gradient")?;
     run_descent(
         initial,
         population,
@@ -2045,6 +2063,7 @@ pub fn fit_euclidean(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_euclidean")?;
+    initial.require_single_endpoint("fit_euclidean")?;
     validate_fixed_effect_metric("fit_euclidean", config)?;
     run_descent(
         initial,
@@ -2091,6 +2110,7 @@ pub fn fit_fisher(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_fisher")?;
+    initial.require_single_endpoint("fit_fisher")?;
     run_descent(
         initial,
         population,
@@ -2262,6 +2282,7 @@ mod tests {
         for (subject_index, (eta_cl, eta_v)) in etas.iter().enumerate() {
             let subject = SubjectId(format!("subject-{subject_index:02}"));
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
                 order: Some(0),
@@ -2277,6 +2298,7 @@ mod tests {
                 let noise =
                     noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
                 records.push(EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time: *time,
                     order: None,
@@ -3547,6 +3569,7 @@ mod tests {
         for (subject_index, eta_cl) in etas.iter().enumerate() {
             let subject = SubjectId(format!("subject-{subject_index:02}"));
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
                 order: Some(0),
@@ -3561,6 +3584,7 @@ mod tests {
                 let noise =
                     noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
                 records.push(EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time: *time,
                     order: None,
@@ -4252,6 +4276,7 @@ mod tests {
         for (subject_index, (eta_cl, eta_v)) in ETAS.iter().enumerate() {
             let subject = SubjectId(format!("subject-{subject_index:02}"));
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
                 order: Some(0),
@@ -4267,6 +4292,7 @@ mod tests {
                 let noise =
                     noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
                 records.push(EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time: *time,
                     order: None,
@@ -4282,6 +4308,7 @@ mod tests {
         // Subject 6 with smaller dose 60.0, which causes it to have low Fisher info at initial parameters
         let s6 = SubjectId("subject-06".into());
         records.push(EventRecord {
+            endpoint: None,
             subject: s6.clone(),
             time: 0.0,
             order: Some(0),
@@ -4296,6 +4323,7 @@ mod tests {
             let prediction = 60.0 / v_6 * (-k_6 * time).exp();
             let noise = noise_units[time_index % noise_units.len()];
             records.push(EventRecord {
+                endpoint: None,
                 subject: s6.clone(),
                 time: *time,
                 order: None,
@@ -4401,6 +4429,7 @@ mod tests {
         for (subject_index, (eta_cl, eta_v)) in ETAS.iter().enumerate() {
             let subject = SubjectId(format!("subject-{subject_index:02}"));
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: 0.0,
                 order: Some(0),
@@ -4416,6 +4445,7 @@ mod tests {
                 let noise =
                     noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
                 records.push(EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time: *time,
                     order: None,
@@ -4430,6 +4460,7 @@ mod tests {
 
         let s6 = SubjectId("subject-06".into());
         records.push(EventRecord {
+            endpoint: None,
             subject: s6.clone(),
             time: 0.0,
             order: Some(0),
@@ -4444,6 +4475,7 @@ mod tests {
             let prediction = 60.0 / v_6 * (-k_6 * time).exp();
             let noise = noise_units[time_index % noise_units.len()];
             records.push(EventRecord {
+                endpoint: None,
                 subject: s6.clone(),
                 time: *time,
                 order: None,

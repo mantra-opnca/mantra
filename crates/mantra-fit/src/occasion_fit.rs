@@ -853,6 +853,7 @@ pub(crate) mod tests {
                 .iter()
                 .enumerate()
                 .map(|(row, &(time, amount))| EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time,
                     order: None,
@@ -903,7 +904,11 @@ pub(crate) mod tests {
                     }
                     other => other,
                 };
-                records.push(EventRecord { event, ..record });
+                records.push(EventRecord {
+                    endpoint: None,
+                    event,
+                    ..record
+                });
             }
         }
         compile_events(&records).unwrap()

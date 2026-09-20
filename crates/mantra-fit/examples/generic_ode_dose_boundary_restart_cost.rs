@@ -191,6 +191,7 @@ fn population(interval_hours: f64) -> SegmentedPopulation {
         let cl_i = TRUTH_CL * eta_cl.exp();
         for &t in &dose_times {
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: t,
                 order: Some(0),
@@ -212,6 +213,7 @@ fn population(interval_hours: f64) -> SegmentedPopulation {
             let prediction = closed_form_concentration(t, cl_i, &dose_times);
             let noise = noise_unit(subject_index * TRAILING_OFFSETS.len() + offset_index);
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: t,
                 order: None,
@@ -243,6 +245,7 @@ fn interleaved_population(interval_hours: f64) -> SegmentedPopulation {
                 let prediction = closed_form_concentration(trough_t, cl_i, &dose_times);
                 let noise = noise_unit(subject_index * dose_times.len() + dose_index);
                 records.push(EventRecord {
+                    endpoint: None,
                     subject: subject.clone(),
                     time: trough_t,
                     order: None,
@@ -254,6 +257,7 @@ fn interleaved_population(interval_hours: f64) -> SegmentedPopulation {
                 source_row += 1;
             }
             records.push(EventRecord {
+                endpoint: None,
                 subject: subject.clone(),
                 time: t,
                 order: Some(0),

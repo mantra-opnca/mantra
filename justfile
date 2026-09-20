@@ -40,6 +40,12 @@ validation:
     cargo run -q --release -p mantra-cli -- uncertainty validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population.events.json --fit-result validation/initial_state/reports/population_fit.json --output validation/initial_state/reports/population_uncertainty.json
     cargo run -q --release -p mantra-cli -- fit validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population_no_reset.events.json --max-iterations 100 --output validation/initial_state/reports/population_fit_no_reset.json
     python3 validation/scripts/verify_initial_state_fit_recovery.py .
+    python3 validation/scripts/generate_multi_endpoint_population.py .
+    cargo run -q --release -p mantra-cli -- simulate validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/simulation.json
+    cargo run -q --release -p mantra-cli -- evaluate-population validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/laplace_objective.json
+    cargo run -q --release -p mantra-cli -- diagnostics validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/diagnostics.json
+    cargo run -q --release -p mantra-engine --example multi_endpoint_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_multi_endpoint.py .
     cargo run -q --release -p mantra-cli -- simulate validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.events.json --output validation/state_dependent_dosing/reports/predictions.json
     MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-engine --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_state_dependent_dosing.py .

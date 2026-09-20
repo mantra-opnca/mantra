@@ -2111,6 +2111,18 @@ pub struct CompiledRandomEffectTransform {
     pub transform: RandomEffectTransform,
 }
 
+/// One endpoint resolved against the compiled component (issue #46).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledEndpoint {
+    pub id: SemanticId,
+    /// Observed compartment index for a `compartment` prediction; `None` for the analytical
+    /// kernels' `central_concentration` readout.
+    pub compartment_index: Option<usize>,
+    pub residual: ResidualError,
+    /// This endpoint's slice of `ExecutableModelPlan::residual_parameter_ids()`; endpoints own
+    /// disjoint residual parameters, laid out in declared endpoint order.
+    pub residual_range: std::ops::Range<usize>,
+}
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
     pub model: ScientificModel,
@@ -2145,7 +2157,10 @@ pub struct ExecutableModelPlan {
     /// without an `initial_state` declaration — a provable no-op for every consumer, since an
     /// undeclared compartment starts at exactly zero. A reset event re-evaluates these values.
     pub initial_state: Vec<CompiledInitialValue>,
-    pub residual: ResidualError,
+    /// Compiled endpoints in declared order (issue #46). Every observation record names one of
+    /// these; the likelihood factorizes as a sum over records of that record's own endpoint
+    /// error model, so endpoints are conditionally independent given the random effects.
+    pub endpoints: Vec<CompiledEndpoint>,
     pub fixed_parameter_ids: Vec<SemanticId>,
     /// Issue #146 round 2: an optional diagonal affine chart-scale vector over
     /// `[fixed_log; residual_log]` (length `fixed_parameter_ids.len() +
@@ -2206,6 +2221,58 @@ fn seeded_second_order_dual(value: f64, index: usize, dimension: usize) -> Secon
 }
 
 impl ExecutableModelPlan {
+    pub fn endpoint_count(&self) -> usize {
+        self.endpoints.len()
+    }
+
+    /// Rejects a multi-endpoint plan (issue #46). Consumers that have not been converted to
+    /// per-record endpoint selection must call this before reading `primary_residual`, so an
+    /// unconverted path can never silently score every record with the first endpoint.
+    pub fn require_single_endpoint(&self, context: &str) -> Result<()> {
+        if self.endpoints.len() == 1 {
+            Ok(())
+        } else {
+            Err(MantraError::Unsupported(format!(
+                "{context} does not yet support multi-endpoint models (issue #46); this plan \
+declares {} endpoints",
+                self.endpoints.len()
+            )))
+        }
+    }
+
+    /// The first endpoint's error model. Valid as "the" error model only for plans that passed
+    /// `require_single_endpoint`; multi-endpoint code selects per record with
+    /// `endpoint_residual`.
+    pub fn primary_residual(&self) -> &ResidualError {
+        &self.endpoints[0].residual
+    }
+
+    pub fn endpoint_residual(&self, endpoint: usize) -> &ResidualError {
+        &self.endpoints[endpoint].residual
+    }
+
+    /// Resolves an observation record's endpoint id. An omitted id is legal only when the plan
+    /// declares exactly one endpoint; an unknown id is always an error.
+    pub fn endpoint_index(&self, id: Option<&SemanticId>) -> Result<usize> {
+        match id {
+            Some(id) => self
+                .endpoints
+                .iter()
+                .position(|endpoint| endpoint.id == *id)
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "observation record names endpoint {}, which the model does not declare",
+                        id.0
+                    ))
+                }),
+            None if self.endpoints.len() == 1 => Ok(0),
+            None => Err(MantraError::Validation(format!(
+                "observation record omits its endpoint but the model declares {} endpoints",
+                self.endpoints.len()
+            ))),
+        }
+    }
+
     pub fn eta_dimension(&self) -> usize {
         self.eta_ids.len()
     }
@@ -2430,20 +2497,11 @@ impl ExecutableModelPlan {
     /// `resolve_likelihood` uses to build `ResidualError` (so index `i` here always lines up
     /// with the same physical scale as index `i` of `residual_log_coordinates`).
     pub fn residual_parameter_ids(&self) -> Vec<SemanticId> {
-        match &self.model.endpoints[0].likelihood {
-            ObservationLikelihood::AdditiveNormal { sigma_add } => vec![sigma_add.clone()],
-            ObservationLikelihood::ProportionalNormal { sigma_prop } => vec![sigma_prop.clone()],
-            ObservationLikelihood::CombinedNormal {
-                sigma_add,
-                sigma_prop,
-            } => vec![sigma_add.clone(), sigma_prop.clone()],
-            ObservationLikelihood::LogNormal { sigma_log } => vec![sigma_log.clone()],
-            ObservationLikelihood::Custom { parameters, .. } => parameters.clone(),
-            ObservationLikelihood::Poisson => vec![],
-            ObservationLikelihood::NegativeBinomial { alpha } => vec![alpha.clone()],
-            ObservationLikelihood::ExponentialTte => vec![],
-            ObservationLikelihood::BernoulliLogit => vec![],
-        }
+        self.model
+            .endpoints
+            .iter()
+            .flat_map(|endpoint| likelihood_residual_parameter_ids(&endpoint.likelihood))
+            .collect()
     }
 
     pub fn residual_log_coordinates(&self) -> Vec<f64> {
@@ -8937,6 +8995,163 @@ model-sourced {name} would make event times depend on them (issue #99)"
         Ok(plan)
     }
 
+    /// Validates one endpoint against the compiled component and resolves its readout and error
+    /// model: the observed compartment index (`None` = the analytical kernels' central
+    /// concentration) and the resolved `ResidualError`.
+    fn compile_endpoint(
+        &self,
+        endpoint: &Endpoint,
+        kernel: &CompiledComponent,
+        definitions: &BTreeMap<SemanticId, &Expression>,
+        fixed: &BTreeMap<SemanticId, f64>,
+    ) -> Result<(Option<usize>, ResidualError)> {
+        if endpoint.component != *kernel.id() {
+            return Err(MantraError::Validation(
+                "endpoint references an unresolved component".into(),
+            ));
+        }
+        let compartment_index = match (&endpoint.prediction, kernel) {
+            (
+                PredictionSource::CentralConcentration,
+                CompiledComponent::OneCompartmentLinear(_)
+                | CompiledComponent::MammillaryLinear(_)
+                | CompiledComponent::OneCompartmentMichaelisMenten(_)
+                | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+                | CompiledComponent::TransitAbsorptionLinear(_),
+            ) => None,
+            (PredictionSource::Compartment { id }, CompiledComponent::GenericOde(ode)) => Some(
+                ode.compartments
+                    .iter()
+                    .position(|c| c == id)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "endpoint prediction references unresolved compartment {}",
+                            id.0
+                        ))
+                    })?,
+            ),
+            (PredictionSource::Compartment { id }, CompiledComponent::MatrixExponential(m)) => {
+                Some(m.compartments.iter().position(|c| c == id).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "endpoint prediction references unresolved compartment {}",
+                        id.0
+                    ))
+                })?)
+            }
+            (
+                PredictionSource::CentralConcentration,
+                CompiledComponent::GenericOde(_) | CompiledComponent::MatrixExponential(_),
+            ) => {
+                return Err(MantraError::Validation(
+                    "central_concentration prediction requires a one_compartment_linear, \
+mammillary_linear, one_compartment_michaelis_menten, one_compartment_zero_order_elimination, or \
+transit_absorption_linear component"
+                        .into(),
+                ));
+            }
+            (
+                PredictionSource::Compartment { .. },
+                CompiledComponent::OneCompartmentLinear(_)
+                | CompiledComponent::MammillaryLinear(_)
+                | CompiledComponent::OneCompartmentMichaelisMenten(_)
+                | CompiledComponent::OneCompartmentZeroOrderElimination(_)
+                | CompiledComponent::TransitAbsorptionLinear(_),
+            ) => {
+                return Err(MantraError::Validation(
+                    "compartment prediction requires a generic_ode or matrix_exponential component"
+                        .into(),
+                ));
+            }
+        };
+        match &endpoint.likelihood {
+            ObservationLikelihood::Custom {
+                parameters: param_ids,
+                observed_nll,
+                censored_nll,
+                fisher_weight,
+                expected_observation,
+            } => {
+                for id in param_ids {
+                    let p = self
+                        .parameters
+                        .iter()
+                        .find(|p| p.id == *id)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "custom likelihood references undeclared parameter {}",
+                                id.0
+                            ))
+                        })?;
+                    if p.role != ParameterRole::Residual {
+                        return Err(MantraError::Validation(format!(
+                            "custom likelihood parameter {} must have role 'residual'",
+                            id.0
+                        )));
+                    }
+                }
+                visit_expression_references(
+                    observed_nll,
+                    definitions,
+                    fixed,
+                    &BTreeSet::new(),
+                    None,
+                    true,
+                )?;
+                if let Some(censored) = censored_nll {
+                    visit_expression_references(
+                        censored,
+                        definitions,
+                        fixed,
+                        &BTreeSet::new(),
+                        None,
+                        true,
+                    )?;
+                }
+                if let Some(fisher) = fisher_weight {
+                    visit_expression_references(
+                        fisher,
+                        definitions,
+                        fixed,
+                        &BTreeSet::new(),
+                        None,
+                        true,
+                    )?;
+                }
+                if let Some(expected) = expected_observation {
+                    visit_expression_references(
+                        expected,
+                        definitions,
+                        fixed,
+                        &BTreeSet::new(),
+                        None,
+                        true,
+                    )?;
+                }
+            }
+            ObservationLikelihood::NegativeBinomial { alpha } => {
+                let p = self
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == *alpha)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "negative_binomial likelihood references undeclared parameter {}",
+                            alpha.0
+                        ))
+                    })?;
+                if p.role != ParameterRole::Residual {
+                    return Err(MantraError::Validation(format!(
+                        "negative_binomial parameter {} must have role 'residual'",
+                        alpha.0
+                    )));
+                }
+            }
+            _ => {}
+        }
+        let residual = resolve_likelihood(&endpoint.likelihood, fixed)?;
+        Ok((compartment_index, residual))
+    }
+
     /// Compiles an already-desugared model (issue #110): every declared `random_effect_
     /// transforms` reparametrization has already been expanded into ordinary `Expression`
     /// composition by `desugar_random_effect_transforms`, so this body — otherwise identical to
@@ -9564,154 +9779,36 @@ one-compartment analytical and generic_ode kernels (issue #52 Stage 2); this pac
                 kernel_kind_name(&kernel)
             )));
         }
-        if self.endpoints.len() != 1 {
-            return Err(MantraError::Unsupported(
-                "multi-endpoint execution is not supported by the initial compiler".into(),
-            ));
+        let mut compiled_endpoints = Vec::with_capacity(self.endpoints.len());
+        let mut residual_owner: BTreeMap<SemanticId, SemanticId> = BTreeMap::new();
+        let mut residual_offset = 0;
+        for endpoint in &self.endpoints {
+            require_unique(&mut identifiers, &endpoint.id, "endpoint")?;
+            let (compartment_index, residual) =
+                self.compile_endpoint(endpoint, &kernel, &definitions, &fixed)?;
+            let residual_ids = likelihood_residual_parameter_ids(&endpoint.likelihood);
+            for id in &residual_ids {
+                if let Some(owner) = residual_owner.insert(id.clone(), endpoint.id.clone()) {
+                    return Err(MantraError::Unsupported(format!(
+                        "residual parameter {} is referenced by endpoints {} and {}; endpoints \
+must own disjoint residual parameters so per-endpoint residual coordinates stay unambiguous",
+                        id.0, owner.0, endpoint.id.0
+                    )));
+                }
+            }
+            compiled_endpoints.push(CompiledEndpoint {
+                id: endpoint.id.clone(),
+                compartment_index,
+                residual,
+                residual_range: residual_offset..residual_offset + residual_ids.len(),
+            });
+            residual_offset += residual_ids.len();
         }
-        let endpoint = &self.endpoints[0];
-        require_unique(&mut identifiers, &endpoint.id, "endpoint")?;
-        if endpoint.component != *kernel.id() {
+        if compiled_endpoints.is_empty() {
             return Err(MantraError::Validation(
-                "endpoint references an unresolved component".into(),
+                "at least one endpoint is required".into(),
             ));
         }
-        match (&endpoint.prediction, &kernel) {
-            (
-                PredictionSource::CentralConcentration,
-                CompiledComponent::OneCompartmentLinear(_)
-                | CompiledComponent::MammillaryLinear(_)
-                | CompiledComponent::OneCompartmentMichaelisMenten(_)
-                | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-                | CompiledComponent::TransitAbsorptionLinear(_),
-            ) => {}
-            (PredictionSource::Compartment { id }, CompiledComponent::GenericOde(ode)) => {
-                if !ode.compartments.contains(id) {
-                    return Err(MantraError::Validation(format!(
-                        "endpoint prediction references unresolved compartment {}",
-                        id.0
-                    )));
-                }
-            }
-            (PredictionSource::Compartment { id }, CompiledComponent::MatrixExponential(m)) => {
-                if !m.compartments.contains(id) {
-                    return Err(MantraError::Validation(format!(
-                        "endpoint prediction references unresolved compartment {}",
-                        id.0
-                    )));
-                }
-            }
-            (
-                PredictionSource::CentralConcentration,
-                CompiledComponent::GenericOde(_) | CompiledComponent::MatrixExponential(_),
-            ) => {
-                return Err(MantraError::Validation(
-                    "central_concentration prediction requires a one_compartment_linear, \
-mammillary_linear, one_compartment_michaelis_menten, one_compartment_zero_order_elimination, or \
-transit_absorption_linear component"
-                        .into(),
-                ));
-            }
-            (
-                PredictionSource::Compartment { .. },
-                CompiledComponent::OneCompartmentLinear(_)
-                | CompiledComponent::MammillaryLinear(_)
-                | CompiledComponent::OneCompartmentMichaelisMenten(_)
-                | CompiledComponent::OneCompartmentZeroOrderElimination(_)
-                | CompiledComponent::TransitAbsorptionLinear(_),
-            ) => {
-                return Err(MantraError::Validation(
-                    "compartment prediction requires a generic_ode or matrix_exponential component"
-                        .into(),
-                ));
-            }
-        }
-        match &endpoint.likelihood {
-            ObservationLikelihood::Custom {
-                parameters: param_ids,
-                observed_nll,
-                censored_nll,
-                fisher_weight,
-                expected_observation,
-            } => {
-                for id in param_ids {
-                    let p = self
-                        .parameters
-                        .iter()
-                        .find(|p| p.id == *id)
-                        .ok_or_else(|| {
-                            MantraError::Validation(format!(
-                                "custom likelihood references undeclared parameter {}",
-                                id.0
-                            ))
-                        })?;
-                    if p.role != ParameterRole::Residual {
-                        return Err(MantraError::Validation(format!(
-                            "custom likelihood parameter {} must have role 'residual'",
-                            id.0
-                        )));
-                    }
-                }
-                visit_expression_references(
-                    observed_nll,
-                    &definitions,
-                    &fixed,
-                    &BTreeSet::new(),
-                    None,
-                    true,
-                )?;
-                if let Some(censored) = censored_nll {
-                    visit_expression_references(
-                        censored,
-                        &definitions,
-                        &fixed,
-                        &BTreeSet::new(),
-                        None,
-                        true,
-                    )?;
-                }
-                if let Some(fisher) = fisher_weight {
-                    visit_expression_references(
-                        fisher,
-                        &definitions,
-                        &fixed,
-                        &BTreeSet::new(),
-                        None,
-                        true,
-                    )?;
-                }
-                if let Some(expected) = expected_observation {
-                    visit_expression_references(
-                        expected,
-                        &definitions,
-                        &fixed,
-                        &BTreeSet::new(),
-                        None,
-                        true,
-                    )?;
-                }
-            }
-            ObservationLikelihood::NegativeBinomial { alpha } => {
-                let p = self
-                    .parameters
-                    .iter()
-                    .find(|p| p.id == *alpha)
-                    .ok_or_else(|| {
-                        MantraError::Validation(format!(
-                            "negative_binomial likelihood references undeclared parameter {}",
-                            alpha.0
-                        ))
-                    })?;
-                if p.role != ParameterRole::Residual {
-                    return Err(MantraError::Validation(format!(
-                        "negative_binomial parameter {} must have role 'residual'",
-                        alpha.0
-                    )));
-                }
-            }
-            _ => {}
-        }
-        let residual = resolve_likelihood(&endpoint.likelihood, &fixed)?;
         let fixed_parameter_ids = self
             .parameters
             .iter()
@@ -9774,25 +9871,27 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
             &individual_parameter_definitions,
         )?;
         let mut continuous_reads = self.components[0].continuous_individual_reads();
-        if let ObservationLikelihood::Custom {
-            observed_nll,
-            censored_nll,
-            fisher_weight,
-            expected_observation,
-            ..
-        } = &endpoint.likelihood
-        {
-            for expression in [
-                Some(observed_nll),
-                censored_nll.as_ref(),
-                fisher_weight.as_ref(),
-                expected_observation.as_ref(),
-            ]
-            .into_iter()
-            .flatten()
+        for endpoint in &self.endpoints {
+            if let ObservationLikelihood::Custom {
+                observed_nll,
+                censored_nll,
+                fisher_weight,
+                expected_observation,
+                ..
+            } = &endpoint.likelihood
             {
-                for id in expression_leaf_ids(expression, "individual") {
-                    continuous_reads.push(("a custom likelihood expression".into(), id));
+                for expression in [
+                    Some(observed_nll),
+                    censored_nll.as_ref(),
+                    fisher_weight.as_ref(),
+                    expected_observation.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    for id in expression_leaf_ids(expression, "individual") {
+                        continuous_reads.push(("a custom likelihood expression".into(), id));
+                    }
                 }
             }
         }
@@ -9855,7 +9954,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             random_effect_transforms: Vec::new(),
             occasion_block,
             initial_state,
-            residual,
+            endpoints: compiled_endpoints,
             fixed_parameter_ids,
             chart_scale: None,
             individual_parameter_definitions,
@@ -11198,6 +11297,25 @@ fn validate_ode_component_references(
         )?;
     }
     Ok(())
+}
+
+/// The residual-error scale parameters one endpoint likelihood references, in the fixed field order
+/// `resolve_likelihood` uses to build its `ResidualError`.
+pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> Vec<SemanticId> {
+    match likelihood {
+        ObservationLikelihood::AdditiveNormal { sigma_add } => vec![sigma_add.clone()],
+        ObservationLikelihood::ProportionalNormal { sigma_prop } => vec![sigma_prop.clone()],
+        ObservationLikelihood::CombinedNormal {
+            sigma_add,
+            sigma_prop,
+        } => vec![sigma_add.clone(), sigma_prop.clone()],
+        ObservationLikelihood::LogNormal { sigma_log } => vec![sigma_log.clone()],
+        ObservationLikelihood::Custom { parameters, .. } => parameters.clone(),
+        ObservationLikelihood::Poisson => vec![],
+        ObservationLikelihood::NegativeBinomial { alpha } => vec![alpha.clone()],
+        ObservationLikelihood::ExponentialTte => vec![],
+        ObservationLikelihood::BernoulliLogit => vec![],
+    }
 }
 
 pub fn resolve_likelihood(
@@ -14304,6 +14422,152 @@ mod tests {
         assert!(package.validate().is_err());
     }
 
+    fn two_endpoint_package(second: serde_json::Value) -> ModelPackage {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let mut model = serde_json::to_value(&package.scientific_model).unwrap();
+        model["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!(
+                {"id": "SIGMA_B", "value": 0.2, "unit": {"symbol": "mg/L"},
+                 "domain": "nonnegative", "role": "residual"}
+            ));
+        model["endpoints"].as_array_mut().unwrap().push(second);
+        package.scientific_model = serde_json::from_value(model).unwrap();
+        package
+    }
+
+    fn second_endpoint(id: &str, sigma: &str) -> serde_json::Value {
+        serde_json::json!({
+            "id": id, "component": "PK", "prediction": "central_concentration",
+            "likelihood": {"kind": "additive_normal", "sigma_add": sigma}
+        })
+    }
+
+    #[test]
+    fn multiple_endpoints_compile_with_ordered_disjoint_residual_blocks() {
+        let single = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let first_ids = single.residual_parameter_ids();
+        assert_eq!(single.endpoint_count(), 1);
+        assert_eq!(single.endpoints[0].residual_range, 0..first_ids.len());
+
+        let plan = two_endpoint_package(second_endpoint("DV_B", "SIGMA_B"))
+            .compile()
+            .unwrap();
+        assert_eq!(plan.endpoint_count(), 2);
+        // Endpoint order is declaration order, and each endpoint owns a contiguous slice.
+        assert_eq!(plan.endpoints[0].residual_range, 0..first_ids.len());
+        assert_eq!(
+            plan.endpoints[1].residual_range,
+            first_ids.len()..first_ids.len() + 1
+        );
+        let ids = plan.residual_parameter_ids();
+        assert_eq!(&ids[..first_ids.len()], first_ids.as_slice());
+        assert_eq!(ids.last().unwrap().0, "SIGMA_B");
+        assert_eq!(
+            plan.residual_log_coordinates().len(),
+            plan.endpoints
+                .iter()
+                .map(|e| e.residual_range.len())
+                .sum::<usize>()
+        );
+        // The per-endpoint error models resolve from their own parameters.
+        assert_eq!(
+            plan.endpoint_residual(1),
+            &ResidualError::Additive { sigma_add: 0.2 }
+        );
+        // Round trip: rewriting the residual block moves only the intended endpoint.
+        let mut coordinates = plan.residual_log_coordinates();
+        *coordinates.last_mut().unwrap() = 0.5_f64.ln();
+        let moved = plan.with_residual_log_coordinates(&coordinates).unwrap();
+        // Log/exp round trips to within rounding, so compare values rather than bit patterns.
+        let values = |p: &ExecutableModelPlan| {
+            p.residual_parameter_values()
+                .into_iter()
+                .map(|(_, v)| v)
+                .collect::<Vec<_>>()
+        };
+        for (a, b) in values(&moved)
+            .iter()
+            .zip(values(&plan))
+            .take(first_ids.len())
+        {
+            assert!((a - b).abs() < 1e-12);
+        }
+        assert_eq!(
+            moved.endpoint_residual(1),
+            &ResidualError::Additive { sigma_add: 0.5 }
+        );
+    }
+
+    #[test]
+    fn multi_endpoint_resolution_rejects_ambiguity_instead_of_guessing() {
+        let plan = two_endpoint_package(second_endpoint("DV_B", "SIGMA_B"))
+            .compile()
+            .unwrap();
+        assert_eq!(
+            plan.endpoint_index(Some(&SemanticId("DV_B".into())))
+                .unwrap(),
+            1
+        );
+        assert!(plan.endpoint_index(None).is_err());
+        assert!(plan
+            .endpoint_index(Some(&SemanticId("nope".into())))
+            .is_err());
+        assert!(plan.require_single_endpoint("test entry point").is_err());
+        let single = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert_eq!(single.endpoint_index(None).unwrap(), 0);
+        assert!(single
+            .endpoint_index(Some(&SemanticId("nope".into())))
+            .is_err());
+        single.require_single_endpoint("test entry point").unwrap();
+    }
+
+    #[test]
+    fn multi_endpoint_composition_errors_are_explicit() {
+        // Two endpoints sharing one residual parameter.
+        let shared_id = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+            .residual_parameter_ids()[0]
+            .0
+            .clone();
+        let error = two_endpoint_package(second_endpoint("DV_B", &shared_id))
+            .compile()
+            .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(message)
+                if message.contains("disjoint residual parameters")),
+            "{error:?}"
+        );
+        // A duplicate endpoint id.
+        let first_id = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .scientific_model
+            .endpoints[0]
+            .id
+            .0
+            .clone();
+        assert!(two_endpoint_package(second_endpoint(&first_id, "SIGMA_B"))
+            .compile()
+            .is_err());
+        // An endpoint naming a component the model does not declare.
+        let mut orphan = second_endpoint("DV_B", "SIGMA_B");
+        orphan["component"] = "OTHER".into();
+        assert!(two_endpoint_package(orphan).compile().is_err());
+    }
+
     /// A minimal `mammillary_linear` model package with `peripheral_count` peripheral
     /// compartments (IV bolus into central), used to exercise the 1-3-peripheral compile-time
     /// bound (see `StructuralComponent::MammillaryLinear`'s doc comment).
@@ -16200,7 +16464,7 @@ exactly zero",
         let plan_poisson = package.compile().expect("Poisson likelihood compiles");
         assert!(plan_poisson.residual_parameter_ids().is_empty());
         assert!(plan_poisson.residual_log_coordinates().is_empty());
-        match &plan_poisson.residual {
+        match &plan_poisson.endpoints[0].residual {
             ResidualError::Custom(c) => {
                 assert_eq!(c.name, "poisson");
                 assert_eq!(c.parameter_ids.len(), 0);
@@ -16220,7 +16484,7 @@ exactly zero",
             plan_nb.residual_parameter_ids(),
             vec![SemanticId("SIGMA_PROP".into())]
         );
-        match &plan_nb.residual {
+        match &plan_nb.endpoints[0].residual {
             ResidualError::Custom(c) => {
                 assert_eq!(c.name, "negative_binomial");
                 assert_eq!(c.parameter_ids.len(), 1);

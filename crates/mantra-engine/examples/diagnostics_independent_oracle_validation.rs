@@ -86,7 +86,7 @@ fn main() {
                 let ipred_val = row.prediction.prediction;
                 ipred_obs.push(ipred_val);
                 j_obs.push(row.eta_derivatives.clone());
-                var_obs.push(plan.residual.variance(ipred_val));
+                var_obs.push(plan.primary_residual().variance(ipred_val));
             }
         }
 

@@ -1,6 +1,6 @@
 //! Canonical long-form event representation and deterministic compilation.
 
-use mantra_types::{Diagnostic, MantraError, Result, Status, SubjectId};
+use mantra_types::{Diagnostic, MantraError, Result, SemanticId, Status, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -292,8 +292,37 @@ pub struct EventRecord {
     /// Required when a timestamp contains both a model action and an observation.
     pub order: Option<i32>,
     pub source_row: usize,
+    /// The model endpoint an observation-class record belongs to (issue #46). Omitting it is
+    /// legal only against a model that declares exactly one endpoint; against several, the
+    /// engine rejects the record rather than guessing. Never valid on dose, reset or series
+    /// records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<SemanticId>,
     #[serde(flatten)]
     pub event: EventKind,
+}
+
+impl EventRecord {
+    /// Record-level validation: the event's own invariants plus the endpoint rules (issue #46) —
+    /// an endpoint id is nonempty and appears only on observation-class records.
+    fn validate(&self) -> Result<()> {
+        self.event.validate()?;
+        if let Some(endpoint) = &self.endpoint {
+            if !self.event.is_observation() {
+                return Err(MantraError::Validation(format!(
+                    "subject {} source row {}: only observation records can name an endpoint",
+                    self.subject.0, self.source_row
+                )));
+            }
+            if endpoint.0.trim().is_empty() {
+                return Err(MantraError::Validation(format!(
+                    "subject {} source row {}: endpoint id cannot be empty",
+                    self.subject.0, self.source_row
+                )));
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Deserialize)]
@@ -302,6 +331,8 @@ struct EventRecordUnchecked {
     time: f64,
     order: Option<i32>,
     source_row: usize,
+    #[serde(default)]
+    endpoint: Option<SemanticId>,
     #[serde(flatten)]
     event: EventKind,
 }
@@ -335,11 +366,16 @@ impl<'de> Deserialize<'de> for EventRecord {
                 )))
             }
         };
+        let observation_kind = matches!(
+            kind,
+            "observation" | "censored_observation" | "missing_observation" | "excluded_observation"
+        );
         for key in object.keys() {
             let permitted = matches!(
                 key.as_str(),
                 "subject" | "time" | "order" | "source_row" | "kind"
-            ) || payload == Some(key.as_str())
+            ) || (key == "endpoint" && observation_kind)
+                || payload == Some(key.as_str())
                 || (kind == "dose"
                     && matches!(
                         key.as_str(),
@@ -368,6 +404,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             time: unchecked.time,
             order: unchecked.order,
             source_row: unchecked.source_row,
+            endpoint: unchecked.endpoint,
             event: unchecked.event,
         })
     }
@@ -429,7 +466,7 @@ impl CanonicalEventDocument {
         let declarations = self.declarations();
         declarations.validate()?;
         for record in &self.records {
-            record.event.validate()?;
+            record.validate()?;
             validate_declared_values(&declarations, &record.event)?;
         }
         Ok(())
@@ -764,6 +801,7 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
                 DoseAdministration::Extravascular => EventKind::ExtravascularDose { amount },
             };
             events.push(EventRecord {
+                endpoint: None,
                 time,
                 event,
                 ..record.clone()
@@ -782,6 +820,7 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
         };
         let rate = rate * bioavailability;
         events.push(EventRecord {
+            endpoint: None,
             time,
             event: EventKind::InfusionStart {
                 rate,
@@ -790,6 +829,7 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
             ..record.clone()
         });
         events.push(EventRecord {
+            endpoint: None,
             time: time + duration,
             order: None,
             event: EventKind::InfusionStop {
@@ -883,7 +923,7 @@ fn compile_records(
                 record.subject.0, record.source_row
             )));
         }
-        record.event.validate()?;
+        record.validate()?;
         grouped
             .entry(record.subject.clone())
             .or_default()
@@ -1003,6 +1043,9 @@ pub struct BindingColumns {
     pub compartment: Option<String>,
     #[serde(default)]
     pub order: Option<String>,
+    /// Observation endpoint column (`DVID`-style, issue #46); requires `endpoint_mappings`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
 }
 
 impl BindingColumns {
@@ -1021,6 +1064,7 @@ impl BindingColumns {
                 &self.route,
                 &self.compartment,
                 &self.order,
+                &self.endpoint,
             ]
             .into_iter()
             .filter_map(|name| name.as_deref()),
@@ -1446,6 +1490,10 @@ pub struct DataBindingProfile {
     pub route_mappings: BTreeMap<String, BindingRoute>,
     #[serde(default)]
     pub compartment_mappings: BTreeMap<String, BindingRoute>,
+    /// Source endpoint code -> model endpoint id (issue #46). Every observation row must carry a
+    /// mapped code once an endpoint column is bound.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub endpoint_mappings: BTreeMap<String, SemanticId>,
     #[serde(default)]
     pub default_route: Option<BindingRoute>,
     #[serde(default)]
@@ -1592,6 +1640,28 @@ impl DataBindingProfile {
                 ))
             }
             _ => {}
+        }
+        match (&self.columns.endpoint, self.endpoint_mappings.is_empty()) {
+            (Some(_), true) => {
+                return Err(MantraError::Validation(
+                    "endpoint column requires nonempty endpoint_mappings".into(),
+                ))
+            }
+            (None, false) => {
+                return Err(MantraError::Validation(
+                    "endpoint_mappings require an endpoint column".into(),
+                ))
+            }
+            _ => {}
+        }
+        if self
+            .endpoint_mappings
+            .values()
+            .any(|endpoint| endpoint.0.trim().is_empty())
+        {
+            return Err(MantraError::Validation(
+                "endpoint_mappings cannot map to an empty endpoint id".into(),
+            ));
         }
         if self
             .event_codes
@@ -1795,6 +1865,30 @@ fn resolve_route(
         .ok_or_else(|| MantraError::Validation("dose row has no declared route".into()))
 }
 
+/// Resolves a row's endpoint through the profile's `endpoint_mappings` (issue #46). `None` when
+/// no endpoint column is bound; a bound column with an empty or unmapped code is an error.
+fn resolve_endpoint(
+    profile: &DataBindingProfile,
+    record: &csv::StringRecord,
+    indices: &BTreeMap<String, usize>,
+) -> Result<Option<SemanticId>> {
+    let Some(column) = &profile.columns.endpoint else {
+        return Ok(None);
+    };
+    let code = value_at(record, indices, column)?.trim();
+    if code.is_empty() {
+        return Err(MantraError::Validation(
+            "observation row has an empty endpoint code".into(),
+        ));
+    }
+    profile
+        .endpoint_mappings
+        .get(code)
+        .cloned()
+        .map(Some)
+        .ok_or_else(|| MantraError::Validation(format!("unsupported endpoint code '{code}'")))
+}
+
 fn event_state(event: &EventKind) -> &'static str {
     match event {
         EventKind::Dose { .. } => "dose",
@@ -1889,7 +1983,9 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             .series_columns
             .iter()
             .any(|binding| binding.column == *header);
+        let bound_as_endpoint = profile.columns.endpoint.as_deref() == Some(header);
         !bound_as_series
+            && !bound_as_endpoint
             && UNSUPPORTED_SEMANTIC_COLUMNS
                 .iter()
                 .any(|unsupported| header.eq_ignore_ascii_case(unsupported))
@@ -2259,12 +2355,35 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             Ok(subject) => SubjectId(subject.trim().into()),
             Err(error) => return failed_outcome(profile_hash, source_hash, source_count, error),
         };
+        let row_endpoint = if compiled
+            .iter()
+            .any(|(event, _, _, _)| event.is_observation())
+        {
+            match resolve_endpoint(profile, &record, &indices) {
+                Ok(endpoint) => endpoint,
+                Err(error) => {
+                    return failed_outcome(
+                        profile_hash,
+                        source_hash,
+                        source_count,
+                        format!("data row {source_row}: {error}"),
+                    )
+                }
+            }
+        } else {
+            None
+        };
         let row_order = compiled.first().and_then(|(_, _, order, _)| *order);
         for (time, index, cell) in row_series {
             series_cells.push((subject.clone(), time, source_row, index, row_order, cell));
         }
         for (event, time, order, _) in compiled {
             records.push(EventRecord {
+                endpoint: if event.is_observation() {
+                    row_endpoint.clone()
+                } else {
+                    None
+                },
                 subject: subject.clone(),
                 time,
                 order,
@@ -2322,6 +2441,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             binding.declaration.id, binding.column
         ));
         records.push(EventRecord {
+            endpoint: None,
             subject: subject.clone(),
             time,
             order: row_order,
@@ -2460,6 +2580,7 @@ mod tests {
 
     fn event(time: f64, order: Option<i32>, source_row: usize, event: EventKind) -> EventRecord {
         EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order,
@@ -3008,6 +3129,138 @@ s1,3,1,100,,,,0,0,,0\n";
         .unwrap()
         .document;
         assert_eq!(outcome.document.unwrap(), expected);
+    }
+
+    fn endpoint_profile() -> DataBindingProfile {
+        let mut profile = oral_profile();
+        profile.columns.endpoint = Some("DVID".into());
+        profile.endpoint_mappings = BTreeMap::from([
+            ("1".to_string(), SemanticId("PARENT".into())),
+            ("2".to_string(), SemanticId("METABOLITE".into())),
+        ]);
+        profile
+    }
+
+    #[test]
+    fn binds_a_dvid_column_to_record_endpoints_and_keeps_every_state_distinct() {
+        let source = b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,DVID\n\
+s1,0,1,100,,0,0,,0,\n\
+s1,1,0,,4.0,0,0,,,1\n\
+s1,1,0,,0.9,0,0,,,2\n\
+s1,2,0,,,1,0,,1,2\n\
+s1,3,0,,,0,1,0.5,1,1\n";
+        let outcome = bind_csv(&endpoint_profile(), source);
+        assert_eq!(
+            outcome.report.status,
+            BindingReportStatus::Success,
+            "{:?}",
+            outcome.report.diagnostics
+        );
+        let records = outcome.document.unwrap().records;
+        let endpoints: Vec<_> = records
+            .iter()
+            .map(|record| record.endpoint.as_ref().map(|id| id.0.as_str()))
+            .collect();
+        // The dose row carries no endpoint even though DVID is bound; each observation-class row
+        // keeps its own.
+        assert_eq!(
+            endpoints,
+            [
+                None,
+                Some("PARENT"),
+                Some("METABOLITE"),
+                Some("METABOLITE"),
+                Some("PARENT")
+            ]
+        );
+        assert!(matches!(records[3].event, EventKind::MissingObservation));
+        assert!(matches!(
+            records[4].event,
+            EventKind::CensoredObservation { .. }
+        ));
+        // The bound profile round-trips, and an unbound profile's hash is unchanged by the new
+        // (skipped-when-empty) fields.
+        let text = serde_json::to_string(&endpoint_profile()).unwrap();
+        assert!(text.contains("endpoint_mappings"));
+        assert!(!serde_json::to_string(&oral_profile())
+            .unwrap()
+            .contains("endpoint"));
+    }
+
+    #[test]
+    fn an_unmapped_or_empty_endpoint_code_fails_the_whole_binding() {
+        for source in [
+            "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,DVID\ns1,1,0,,4.0,0,0,,1,7\n",
+            "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,DVID\ns1,1,0,,4.0,0,0,,1,\n",
+        ] {
+            let outcome = bind_csv(&endpoint_profile(), source.as_bytes());
+            assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+            assert!(outcome.document.is_none());
+            assert!(outcome.report.diagnostics[0].message.contains("endpoint"));
+        }
+        // An unbound DVID column is still an unsupported semantic column, and an endpoint column
+        // without mappings (or mappings without a column) is a profile error.
+        let unbound = bind_csv(
+            &oral_profile(),
+            b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ORDER,DVID\ns1,1,0,,4.0,0,0,,,1\n",
+        );
+        assert_eq!(unbound.report.status, BindingReportStatus::Failed);
+        let mut columns_only = oral_profile();
+        columns_only.columns.endpoint = Some("DVID".into());
+        assert!(columns_only.validate().is_err());
+        let mut mappings_only = oral_profile();
+        mappings_only.endpoint_mappings = endpoint_profile().endpoint_mappings;
+        assert!(mappings_only.validate().is_err());
+    }
+
+    #[test]
+    fn endpoint_ids_round_trip_through_events_and_are_observation_only() {
+        let record = |kind: serde_json::Value| {
+            let mut value = serde_json::json!({
+                "subject": "s1", "time": 1.0, "order": null, "source_row": 0,
+                "endpoint": "PARENT"
+            });
+            value
+                .as_object_mut()
+                .unwrap()
+                .extend(kind.as_object().unwrap().clone());
+            value
+        };
+        let observation: EventRecord = serde_json::from_value(record(
+            serde_json::json!({"kind": "observation", "value": 1.5}),
+        ))
+        .unwrap();
+        assert_eq!(observation.endpoint, Some(SemanticId("PARENT".into())));
+        let text = serde_json::to_string(&observation).unwrap();
+        assert!(text.contains("\"endpoint\":\"PARENT\""));
+        // A record without an endpoint serializes exactly as before.
+        let plain: EventRecord = serde_json::from_value(serde_json::json!(
+            {"subject": "s1", "time": 1.0, "order": null, "source_row": 0,
+             "kind": "observation", "value": 1.5}
+        ))
+        .unwrap();
+        assert!(!serde_json::to_string(&plain).unwrap().contains("endpoint"));
+        // Dose, reset and series records reject the key at deserialization.
+        for kind in [
+            serde_json::json!({"kind": "dose", "administration": "iv", "amount": 10.0}),
+            serde_json::json!({"kind": "reset"}),
+        ] {
+            let error = serde_json::from_value::<EventRecord>(record(kind)).unwrap_err();
+            assert!(
+                error.to_string().contains("unknown field endpoint"),
+                "{error}"
+            );
+        }
+        // Programmatic construction is caught at validation.
+        let mut dose = plain.clone();
+        dose.event = EventKind::Reset {
+            compartments: Vec::new(),
+        };
+        dose.endpoint = Some(SemanticId("PARENT".into()));
+        assert!(dose.validate().is_err());
+        let mut empty = plain;
+        empty.endpoint = Some(SemanticId("  ".into()));
+        assert!(empty.validate().is_err());
     }
 
     fn occasion_profile(extra: &str) -> Vec<u8> {

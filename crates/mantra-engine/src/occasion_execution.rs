@@ -39,6 +39,7 @@ use crate::{
 };
 
 fn require_supported_kernel(model: &ExecutableModelPlan) -> Result<()> {
+    model.require_single_endpoint("occasion-aware execution")?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_) => Ok(()),
         _ => Err(MantraError::Unsupported(
@@ -84,6 +85,7 @@ pub fn simulate_subject_occasion_aware(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     require_supported_kernel(model)?;
+    crate::require_single_endpoint_subject(model, subject, "occasion-aware execution")?;
     let (eta, kappa_by_group) = split_latent(model, schedule, latent)?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
@@ -234,6 +236,7 @@ extravascular dose"
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
+                            endpoint: 0,
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Observed,
                             observation: Some(*value),
@@ -246,6 +249,7 @@ extravascular dose"
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
+                            endpoint: 0,
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Censored,
                             observation: None,
@@ -258,6 +262,7 @@ extravascular dose"
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
+                            endpoint: 0,
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Missing,
                             observation: None,
@@ -270,6 +275,7 @@ extravascular dose"
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
+                            endpoint: 0,
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Excluded,
                             observation: *value,
@@ -432,6 +438,7 @@ pub(crate) fn occasion_aware_second_order_pass_with_fixed(
     fixed_dim: usize,
 ) -> Result<OccasionSecondOrderPass> {
     require_supported_kernel(model)?;
+    crate::require_single_endpoint_subject(model, subject, "occasion-aware execution")?;
     if fixed_dim > 0 && !matches!(scope, DerivativeScope::Full) {
         return Err(MantraError::Unsupported(
             "a fixed-effect prefix on the occasion-aware second-order pass requires the full \
@@ -591,6 +598,7 @@ derivative scope; truncated passes are latent-only"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
+                        endpoint: 0,
                         prediction: ratio.value,
                         record_state,
                         observation,
@@ -821,7 +829,7 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
     for sensitivity in &sensitivities {
         predictions.push(sensitivity.prediction.clone());
         let Some((record_nll, d1, d2)) =
-            record_nll_derivatives(&sensitivity.prediction, &model.residual)?
+            record_nll_derivatives(&sensitivity.prediction, model.primary_residual())?
         else {
             continue;
         };
@@ -900,7 +908,7 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
     let struct_index = |k: usize| if k < p { k } else { p + s + (k - p) };
     for record in &pass.records {
         let Some((record_nll, local_gradient, local_hessian)) =
-            crate::record_nll_joint_derivatives(&record.prediction, &model.residual)?
+            crate::record_nll_joint_derivatives(&record.prediction, model.primary_residual())?
         else {
             continue;
         };
@@ -1260,6 +1268,7 @@ extravascular dose"
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
+                                endpoint: 0,
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Observed,
                                 observation: Some(*value),
@@ -1276,6 +1285,7 @@ extravascular dose"
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
+                                endpoint: 0,
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Censored,
                                 observation: None,
@@ -1292,6 +1302,7 @@ extravascular dose"
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
+                                endpoint: 0,
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Missing,
                                 observation: None,
@@ -1308,6 +1319,7 @@ extravascular dose"
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
+                                endpoint: 0,
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Excluded,
                                 observation: *value,
@@ -1449,7 +1461,7 @@ residual parameters (p + s = {})",
         let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
-            &model.residual,
+            model.primary_residual(),
             &pred,
             &sigma_duals,
         )?
@@ -1578,7 +1590,7 @@ residual parameters (p + s = {})",
         let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
-            &model.residual,
+            model.primary_residual(),
             &pred,
             &sigma_duals,
         )?
@@ -2130,7 +2142,9 @@ pub(crate) fn subject_occasion_aware_data_fisher_information(
         ) {
             continue;
         }
-        let weight = model.residual.fisher_weight(prediction.prediction);
+        let weight = model
+            .primary_residual()
+            .fisher_weight(prediction.prediction);
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_gradient) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
                 *cell += weight * left * right;
@@ -2171,14 +2185,16 @@ pub(crate) fn subject_occasion_aware_screening_inputs(
         ) {
             continue;
         }
-        let weight = model.residual.fisher_weight(prediction.prediction);
+        let weight = model
+            .primary_residual()
+            .fisher_weight(prediction.prediction);
         for (cell, g) in information_diagonal
             .iter_mut()
             .zip(&sensitivity.eta_gradient)
         {
             *cell += weight * g * g;
         }
-        let Some((_, d1, _)) = record_nll_derivatives(prediction, &model.residual)? else {
+        let Some((_, d1, _)) = record_nll_derivatives(prediction, model.primary_residual())? else {
             continue;
         };
         for (cell, g) in gradient.iter_mut().zip(&sensitivity.eta_gradient) {
@@ -2357,6 +2373,7 @@ mod tests {
             DoseTagValue::Level(formulation.into()),
         );
         mantra_data::EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,
@@ -2375,6 +2392,7 @@ mod tests {
 
     fn observation(time: f64, source_row: usize, value: f64) -> mantra_data::EventRecord {
         mantra_data::EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,
@@ -2894,6 +2912,7 @@ mod tests {
         SubjectEvents {
             subject: SubjectId("s1".into()),
             events: std::iter::once(mantra_data::EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
                 order: None,
@@ -2911,6 +2930,7 @@ mod tests {
             .chain((1..=observations).map(|i| {
                 let time = i as f64 * 9.0 / observations as f64;
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time,
                     order: None,
@@ -2977,7 +2997,7 @@ mod tests {
             predictions
                 .iter()
                 .filter_map(|prediction| {
-                    record_nll_derivatives(prediction, &plan.residual)
+                    record_nll_derivatives(prediction, plan.primary_residual())
                         .unwrap()
                         .map(|(nll, _, _)| nll)
                 })
@@ -3069,6 +3089,7 @@ mod tests {
         for (occasion, &kappa) in true_kappa.iter().enumerate() {
             let base_time = occasion as f64 * 48.0;
             events.push(mantra_data::EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: base_time,
                 order: None,
@@ -3090,6 +3111,7 @@ mod tests {
             for i in 1..8 {
                 let t = i as f64 * 0.5;
                 events.push(mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: base_time + t,
                     order: None,
@@ -3253,6 +3275,7 @@ mod tests {
             subject: SubjectId("s1".into()),
             events: vec![
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 0.0,
                     order: None,
@@ -3268,6 +3291,7 @@ mod tests {
                     },
                 },
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 1.0,
                     order: None,
@@ -3275,6 +3299,7 @@ mod tests {
                     event: EventKind::Observation { value: 0.0 },
                 },
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 48.0,
                     order: None,
@@ -3290,6 +3315,7 @@ mod tests {
                     },
                 },
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 49.0,
                     order: None,
@@ -3373,6 +3399,7 @@ mod tests {
         let analytic_plan = single_eta_single_kappa_iv_plan(omega, pi);
         let ode_plan = single_eta_single_kappa_generic_ode_plan(omega, pi);
         let dose = |time: f64, source_row: usize| mantra_data::EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,
@@ -3475,6 +3502,7 @@ mod tests {
             subject: SubjectId("s1".into()),
             events: vec![
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 0.0,
                     order: None,
@@ -3490,6 +3518,7 @@ mod tests {
                     },
                 },
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 1.0,
                     order: None,
@@ -3497,6 +3526,7 @@ mod tests {
                     event: EventKind::Observation { value: 0.0 },
                 },
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 48.0,
                     order: None,
@@ -3512,6 +3542,7 @@ mod tests {
                     },
                 },
                 mantra_data::EventRecord {
+                    endpoint: None,
                     subject: SubjectId("s1".into()),
                     time: 49.0,
                     order: None,
@@ -4225,6 +4256,7 @@ mod tests {
     /// Doses at 0, 24, 48 open occasions 0, 1, 2; resets at 30 (occasion 1) and 50 (occasion 2).
     fn baseline_iov_subject() -> SubjectEvents {
         let event = |row: usize, time: f64, event: EventKind| mantra_data::EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,
@@ -4488,6 +4520,7 @@ mod tests {
             .compile()
             .unwrap();
         let event = |row: usize, time: f64, event: EventKind| mantra_data::EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,

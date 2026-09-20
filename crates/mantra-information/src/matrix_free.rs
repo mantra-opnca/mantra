@@ -103,7 +103,7 @@ where
                             record.source_row
                         ))
                     })?;
-                let weight = fisher_weight(&model.residual, base[row].prediction);
+                let weight = fisher_weight(crate::sole_residual(model)?, base[row].prediction);
                 records.push(WeightedRecordSensitivity {
                     weight,
                     gradient: sensitivities[row].fixed_log_derivatives.clone(),
@@ -278,6 +278,7 @@ mod tests {
 
         let records = vec![
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 0.0,
                 order: None,
@@ -285,6 +286,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 1.0,
                 order: None,
@@ -292,6 +294,7 @@ mod tests {
                 event: EventKind::Observation { value: 5.2 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 4.0,
                 order: None,
@@ -299,6 +302,7 @@ mod tests {
                 event: EventKind::Observation { value: 3.1 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub2".into()),
                 time: 0.0,
                 order: None,
@@ -306,6 +310,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub2".into()),
                 time: 2.0,
                 order: None,

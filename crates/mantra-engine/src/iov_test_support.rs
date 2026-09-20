@@ -254,6 +254,7 @@ pub(crate) fn every_dose_rule() -> OccasionRule {
 
 pub(crate) fn dose(time: f64, source_row: usize, amount: f64) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time,
         order: None,
@@ -272,6 +273,7 @@ pub(crate) fn dose(time: f64, source_row: usize, amount: f64) -> EventRecord {
 
 pub(crate) fn observation(time: f64, source_row: usize, value: f64) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time,
         order: None,
@@ -385,7 +387,7 @@ pub(crate) fn data_nll(
         .unwrap()
         .iter()
         .filter_map(|prediction| {
-            record_nll_derivatives(prediction, &plan.residual)
+            record_nll_derivatives(prediction, plan.primary_residual())
                 .unwrap()
                 .map(|(nll, _, _)| nll)
         })
@@ -494,6 +496,7 @@ pub(crate) fn oral_qd_subject(
     for d in 0..doses {
         let time = 24.0 * d as f64;
         events.push(EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,

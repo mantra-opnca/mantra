@@ -60,11 +60,39 @@ Compilation resolves the graph into an `ExecutableModelPlan`. The current execut
 subset is exactly one structural component — the analytical linear one-compartment
 kind (`one_compartment_linear`), the analytical linear mammillary kind
 (`mammillary_linear`, issue #32), or a general, possibly nonlinear ODE component
-(`generic_ode`, issue #29) — and one continuous endpoint using additive-normal,
-proportional-normal, combined-normal, or lognormal error. The wire grammar uses
-arrays so future joint models do not require another container redesign, but the
-compiler currently rejects multiple components or endpoints as unsupported. It
-never drops them or executes only the first one.
+(`generic_ode`, issue #29) — and one or more continuous endpoints on it (issue #46,
+below), each using additive-normal, proportional-normal, combined-normal, lognormal
+or a discrete/TTE/custom likelihood. The wire grammar uses arrays so future joint
+models do not require another container redesign, but the compiler rejects multiple
+components as unsupported. It never drops them or executes only the first one.
+
+**Multiple endpoints (issue #46).** Every endpoint names the component it reads, its
+own `prediction` readout, and its own likelihood, so a parent/metabolite system can
+be observed on both compartments (or two assays of one analyte can carry different
+error models). Endpoint ids are unique, and endpoints must own **disjoint residual
+parameters**: two endpoints referencing one residual parameter is rejected, because
+the residual coordinate block is laid out endpoint by endpoint (`residual_parameter_ids()`
+concatenates them in declared order) and a shared parameter would make each endpoint's
+derivative attribution ambiguous. The endpoints are treated as **conditionally
+independent given the random effects**: the conditional objective is exactly
+`sum over records of nll_{endpoint(record)}(record) + prior(eta)`. Cross-endpoint
+residual correlation ("declared correlation blocks") is not supported — it would be a
+different, jointly-specified likelihood — and a per-record combined likelihood (mixtures,
+inflation, hidden-Markov conditioning) is a separate capability (#82), not a
+multi-endpoint feature. Each observation-class record (observed, censored, missing,
+excluded) names its endpoint through the optional `endpoint` field of the events
+document (`docs/data-binding.md`); omitting it is legal only when the model declares
+exactly one endpoint, and an unknown id is an error in every case.
+
+The current Stage 1 of #46 executes multi-endpoint plans through simulation
+(including stochastic simulation with per-endpoint noise), the conditional objective
+and its exact eta, fixed-effect and residual derivatives through third order, the
+implicit Laplace objective's conditional modes, and per-endpoint diagnostics. The
+paths that score every record with one error model — the information operators
+(`mantra-information`), every `mantra-fit` optimizer and uncertainty entry point, the
+occasion-level/`iov_lumped` execution, and the checkpointed adjoint — reject a
+multi-endpoint plan with an explicit `Unsupported` error rather than reading the first
+endpoint; Stage 2 lifts these with a per-endpoint information decomposition.
 
 A `mammillary_linear` component generalizes `one_compartment_linear` to a central
 compartment plus `peripherals` (an ordered list of `{clearance, volume}` pairs, one
@@ -502,10 +530,12 @@ field and no builtin "extravascular" case: a bolus adds instantaneously to
 `dose_compartment`'s derivative for the infusion window, and a modeler who wants
 first-order absorption declares a depot compartment with its own transfer-rate
 expression — strictly more general than the analytical kernels' builtin route. An
-endpoint's `prediction` is `central_concentration` (legal for
-`one_compartment_linear` and `mammillary_linear`) or `{"compartment": {"id": ...}}`
-(legal only for `generic_ode`, naming one of that component's own compartments) —
-the latter reads
+endpoint's `prediction` is `central_concentration` (legal for the analytical kernels:
+`one_compartment_linear`, `mammillary_linear`, the Michaelis-Menten and zero-order
+elimination kernels, and `transit_absorption_linear`) or `{"compartment": {"id": ...}}`
+(legal only for `generic_ode` and `matrix_exponential`, naming one of that component's
+own compartments; several endpoints on one such component may each name a different
+compartment) — the latter reads
 that compartment's raw state value at the observation time with no implicit unit
 conversion (no automatic division by a volume; a modeler who wants
 concentration = amount/volume expresses that directly in the model). Production

@@ -787,6 +787,7 @@ pub fn lower_for_execution(
         })?;
         if active.is_some_and(|current| current != group) {
             events.push(EventRecord {
+                endpoint: None,
                 subject: record.subject.clone(),
                 time: record.time,
                 order: record.order,
@@ -1156,6 +1157,7 @@ mod tests {
 
     fn record(source_row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {
         EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order,

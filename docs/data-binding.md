@@ -56,10 +56,20 @@ explicit missingness policy — and those declarations are written into the even
   Where that order is absent and the timestamp mixes series events with actions or
   observations, the ambiguity is fatal.
 
-The executable G0 scope is deliberately limited to one continuous endpoint and the existing
-one-component kernels. Covariates, ADDL/SS, multiple endpoints, nominal
-time derivations, offset conversions, and other unsupported semantics are rejected rather
-than partially interpreted. Future covariate support must follow the per-subject value
+The executable scope is one structural component with one or more continuous endpoints
+(issue #46). Covariates, ADDL/SS, nominal time derivations, offset conversions, and other
+unsupported semantics are rejected rather than partially interpreted.
+
+**Endpoints.** In a `mantra.events/v1alpha5` document an observation-class record (`observation`,
+`censored_observation`, `missing_observation`, `excluded_observation`) may carry an `endpoint` id.
+It is omitted only against a model that declares exactly one endpoint (every earlier document);
+against several endpoints an omitted or undeclared id is an error at execution, never a guess, and
+an `endpoint` on a dose, reset or series record is rejected when the document is validated. The CSV
+binding maps a source `DVID`-style column through `columns.endpoint` and `endpoint_mappings`
+(source code -> model endpoint id, mirroring `compartment` / `compartment_mappings`); once the
+column is bound, every observation row must carry a mapped code and an empty or unmapped code fails
+the whole binding. An unbound `DVID` column is still rejected as an unsupported semantic column.
+Same-time observations of different endpoints are legal (observations never mutate state); two records at one time that carry the same explicit `order` are still a duplicate-order error. Future covariate support must follow the per-subject value
 invariants in `AGENTS.md` (issue #60): time-invariant values declared once, time-varying
 values via an explicit function, event series, or declared-imputation mapping — never an
 implicit per-row column read. The model package's retained inline `data_bindings` field is a

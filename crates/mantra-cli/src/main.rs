@@ -926,7 +926,7 @@ fn run(cli: Cli) -> Result<()> {
                     bundle.is_none(),
                     "--bundle for simulate currently requires --parameter-uncertainty-report"
                 );
-                let mut rows = Vec::new();
+                let mut rows: Vec<engine::Prediction> = Vec::new();
                 for subject in &population.subjects {
                     rows.extend(
                         engine::simulate_subject(
@@ -938,6 +938,15 @@ fn run(cli: Cli) -> Result<()> {
                         .map_err(anyhow::Error::msg)?,
                     );
                 }
+                // A multi-endpoint plan labels each row with its endpoint id (issue #46); the
+                // numeric index is internal, and a single-endpoint plan's rows are unchanged.
+                let mut labeled = serde_json::to_value(&rows)?;
+                if plan.endpoint_count() > 1 {
+                    for (row, prediction) in labeled.as_array_mut().unwrap().iter_mut().zip(&rows) {
+                        row["endpoint"] = plan.endpoints[prediction.endpoint].id.0.clone().into();
+                    }
+                }
+                let rows = labeled;
                 write_json(&rows, output.as_deref())?;
             }
         }

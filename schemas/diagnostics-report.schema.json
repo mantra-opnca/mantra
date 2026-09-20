@@ -37,10 +37,46 @@
       ],
       "type": "object"
     },
+    "EndpointEpsilonShrinkage": {
+      "additionalProperties": false,
+      "description": "One endpoint's residual ($\\epsilon$) shrinkage diagnostic (issue #46).",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "observation_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sd_iwres": {
+          "format": "double",
+          "type": "number"
+        },
+        "sd_shrinkage_percent": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "endpoint",
+        "sd_shrinkage_percent",
+        "sd_iwres",
+        "observation_count"
+      ],
+      "type": "object"
+    },
     "EpsilonShrinkage": {
       "additionalProperties": false,
       "description": "Population-level residual ($\\epsilon$) shrinkage diagnostic.",
       "properties": {
+        "by_endpoint": {
+          "description": "Per-endpoint IWRES spread and shrinkage; empty for single-endpoint models (issue #46). The\npooled fields above mix endpoints with different error models, so multi-endpoint reports\nshould be read through this breakdown.",
+          "items": {
+            "$ref": "#/$defs/EndpointEpsilonShrinkage"
+          },
+          "type": "array"
+        },
         "observation_count": {
           "format": "uint",
           "minimum": 0,
@@ -1262,6 +1298,13 @@
           "format": "double",
           "type": [
             "number",
+            "null"
+          ]
+        },
+        "endpoint": {
+          "description": "The endpoint this record was observed on; populated only for multi-endpoint models\n(issue #46), so single-endpoint reports are unchanged.",
+          "type": [
+            "string",
             "null"
           ]
         },

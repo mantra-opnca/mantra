@@ -81,6 +81,10 @@ pub struct SimulatedRecord {
     pub subject: SubjectId,
     pub time: f64,
     pub source_row: usize,
+    /// The endpoint this record was observed on. Populated only for multi-endpoint models
+    /// (issue #46); a single-endpoint model's records omit it, so existing output is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<SemanticId>,
     pub prediction: f64,
     pub simulated_observation: Option<f64>,
     pub record_state: PredictionRecordState,
@@ -260,7 +264,11 @@ fn add_residual_noise(
         let (simulated_observation, record_state) = match pred.record_state {
             PredictionRecordState::Observed | PredictionRecordState::Censored => {
                 if let Some(rng) = residual_rng.as_mut() {
-                    let noisy = sample_observation_noise(&model.residual, pred.prediction, rng)?;
+                    let noisy = sample_observation_noise(
+                        model.endpoint_residual(pred.endpoint),
+                        pred.prediction,
+                        rng,
+                    )?;
                     if let Some(lloq) = pred.lloq {
                         if noisy < lloq {
                             (Some(noisy), PredictionRecordState::Censored)
@@ -283,6 +291,8 @@ fn add_residual_noise(
             subject: subject.subject.clone(),
             time: pred.time,
             source_row: pred.source_row,
+            endpoint: (model.endpoint_count() > 1)
+                .then(|| model.model.endpoints[pred.endpoint].id.clone()),
             prediction: pred.prediction,
             simulated_observation,
             record_state,
@@ -679,6 +689,7 @@ mod tests {
     fn test_population() -> SegmentedPopulation {
         let records = vec![
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("ID001".into()),
                 time: 0.0,
                 order: None,
@@ -686,6 +697,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("ID001".into()),
                 time: 1.0,
                 order: None,
@@ -693,6 +705,7 @@ mod tests {
                 event: EventKind::Observation { value: 1.5 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("ID001".into()),
                 time: 2.0,
                 order: None,
@@ -700,6 +713,7 @@ mod tests {
                 event: EventKind::Observation { value: 1.2 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("ID002".into()),
                 time: 0.0,
                 order: None,
@@ -707,6 +721,7 @@ mod tests {
                 event: EventKind::BolusDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("ID002".into()),
                 time: 1.0,
                 order: None,
@@ -955,7 +970,7 @@ mod tests {
         let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
         let package = mantra_model::load_model_package(bytes).unwrap().package;
         let mut plan = package.compile().unwrap();
-        plan.residual = mantra_model::ResidualError::LogNormal { sigma_log: 0.1 };
+        plan.endpoints[0].residual = mantra_model::ResidualError::LogNormal { sigma_log: 0.1 };
         plan
     }
 
@@ -964,6 +979,7 @@ mod tests {
         let plan = test_oral_lognormal_model();
         let records = vec![
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
                 order: None,
@@ -971,6 +987,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,
                 order: None,
@@ -978,6 +995,7 @@ mod tests {
                 event: EventKind::Observation { value: 2.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
                 order: Some(1),
@@ -985,6 +1003,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
                 order: Some(2),
@@ -1021,6 +1040,7 @@ mod tests {
         let records = vec![
             // Subject 1: valid
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
                 order: None,
@@ -1028,6 +1048,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 1.0,
                 order: None,
@@ -1036,6 +1057,7 @@ mod tests {
             },
             // Subject 2: adversarial (oral prediction is 0.0 at t=0, failing lognormal noise)
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
                 order: Some(1),
@@ -1043,6 +1065,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
                 order: Some(2),
@@ -1051,6 +1074,7 @@ mod tests {
             },
             // Subject 3: valid
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s3".into()),
                 time: 0.0,
                 order: None,
@@ -1058,6 +1082,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s3".into()),
                 time: 1.0,
                 order: None,
@@ -1095,6 +1120,7 @@ mod tests {
         let plan = test_oral_lognormal_model();
         let records = vec![
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
                 order: Some(1),
@@ -1102,6 +1128,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s1".into()),
                 time: 0.0,
                 order: Some(2),
@@ -1109,6 +1136,7 @@ mod tests {
                 event: EventKind::Observation { value: 2.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
                 order: Some(1),
@@ -1116,6 +1144,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("s2".into()),
                 time: 0.0,
                 order: Some(2),
@@ -1271,7 +1300,7 @@ mod tests {
                 KeyedRng::new(noisy.seed, None, 7, &subject.subject.0, "residual_error");
             for (record, prediction) in with_noise.records.iter().zip(&expected) {
                 let value = sample_observation_noise(
-                    &plan.residual,
+                    plan.primary_residual(),
                     prediction.prediction,
                     &mut residual_rng,
                 )

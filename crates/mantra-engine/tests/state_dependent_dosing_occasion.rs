@@ -213,6 +213,7 @@ fn with_parameter(document: &Value, id: &str, value: f64) -> Value {
 
 fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
     EventRecord {
+        endpoint: None,
         subject: SubjectId("s1".into()),
         time,
         order: None,

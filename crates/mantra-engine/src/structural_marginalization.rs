@@ -212,6 +212,7 @@ mod tests {
 
     fn dose(time: f64, source_row: usize) -> EventRecord {
         EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,
@@ -230,6 +231,7 @@ mod tests {
 
     fn observation(time: f64, source_row: usize, value: f64) -> EventRecord {
         EventRecord {
+            endpoint: None,
             subject: SubjectId("s1".into()),
             time,
             order: None,
@@ -308,7 +310,7 @@ mod tests {
             predictions
                 .iter()
                 .filter_map(|prediction| {
-                    crate::record_nll_derivatives(prediction, &plan.residual)
+                    crate::record_nll_derivatives(prediction, plan.primary_residual())
                         .unwrap()
                         .map(|(nll, _, _)| nll)
                 })

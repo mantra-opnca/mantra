@@ -221,7 +221,7 @@ pub fn monte_carlo_expected_fim(
         ),
         random_effect_treatment:
             "marginalized via Laplace approximation per replicate; conditional mode differentiated via implicit function theorem".into(),
-        observation_model: observation_model_name(&model.residual).into(),
+        observation_model: observation_model_name(crate::sole_residual(model)?).into(),
         censoring_treatment:
             "BLQ/M3 records simulated below LLOQ and evaluated via declared likelihood tail integral".into(),
         missing_treatment: "excluded from likelihood with explicit zero contribution".into(),
@@ -253,6 +253,7 @@ mod tests {
 
         let records = vec![
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 0.0,
                 order: None,
@@ -260,6 +261,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 1.0,
                 order: None,
@@ -267,6 +269,7 @@ mod tests {
                 event: EventKind::Observation { value: 5.2 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub1".into()),
                 time: 4.0,
                 order: None,
@@ -274,6 +277,7 @@ mod tests {
                 event: EventKind::Observation { value: 3.1 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub2".into()),
                 time: 0.0,
                 order: None,
@@ -281,6 +285,7 @@ mod tests {
                 event: EventKind::ExtravascularDose { amount: 100.0 },
             },
             EventRecord {
+                endpoint: None,
                 subject: SubjectId("sub2".into()),
                 time: 2.0,
                 order: None,

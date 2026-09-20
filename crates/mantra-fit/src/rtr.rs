@@ -618,6 +618,7 @@ pub fn fit_rtr(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr")?;
+    initial.require_single_endpoint("fit_rtr")?;
     fit_rtr_with_hessian_action(initial, population, policy, config, false)
 }
 
@@ -639,6 +640,7 @@ pub fn fit_rtr_block_diagonal_masked_experimental(
         initial,
         "fit_rtr_block_diagonal_masked_experimental",
     )?;
+    initial.require_single_endpoint("fit_rtr_block_diagonal_masked_experimental")?;
     fit_rtr_with_hessian_action(initial, population, policy, config, true)
 }
 
