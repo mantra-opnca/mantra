@@ -2225,24 +2225,9 @@ impl ExecutableModelPlan {
         self.endpoints.len()
     }
 
-    /// Rejects a multi-endpoint plan (issue #46). Consumers that have not been converted to
-    /// per-record endpoint selection must call this before reading `primary_residual`, so an
-    /// unconverted path can never silently score every record with the first endpoint.
-    pub fn require_single_endpoint(&self, context: &str) -> Result<()> {
-        if self.endpoints.len() == 1 {
-            Ok(())
-        } else {
-            Err(MantraError::Unsupported(format!(
-                "{context} does not yet support multi-endpoint models (issue #46); this plan \
-declares {} endpoints",
-                self.endpoints.len()
-            )))
-        }
-    }
-
-    /// The first endpoint's error model. Valid as "the" error model only for plans that passed
-    /// `require_single_endpoint`; multi-endpoint code selects per record with
-    /// `endpoint_residual`.
+    /// The first endpoint's error model. Meaningful as "the" error model only for a plan with a
+    /// single endpoint; every production consumer selects a record's error model with
+    /// `endpoint_residual(prediction.endpoint)` instead (issue #46).
     pub fn primary_residual(&self) -> &ResidualError {
         &self.endpoints[0].residual
     }
@@ -14518,7 +14503,6 @@ mod tests {
         assert!(plan
             .endpoint_index(Some(&SemanticId("nope".into())))
             .is_err());
-        assert!(plan.require_single_endpoint("test entry point").is_err());
         let single = load_model_package(legacy_fixture())
             .unwrap()
             .package
@@ -14528,7 +14512,6 @@ mod tests {
         assert!(single
             .endpoint_index(Some(&SemanticId("nope".into())))
             .is_err());
-        single.require_single_endpoint("test entry point").unwrap();
     }
 
     #[test]

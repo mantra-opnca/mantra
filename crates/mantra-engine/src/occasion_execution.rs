@@ -39,7 +39,6 @@ use crate::{
 };
 
 fn require_supported_kernel(model: &ExecutableModelPlan) -> Result<()> {
-    model.require_single_endpoint("occasion-aware execution")?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_) => Ok(()),
         _ => Err(MantraError::Unsupported(
@@ -85,7 +84,6 @@ pub fn simulate_subject_occasion_aware(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     require_supported_kernel(model)?;
-    crate::require_single_endpoint_subject(model, subject, "occasion-aware execution")?;
     let (eta, kappa_by_group) = split_latent(model, schedule, latent)?;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
@@ -236,7 +234,7 @@ extravascular dose"
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
-                            endpoint: 0,
+                            endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Observed,
                             observation: Some(*value),
@@ -249,7 +247,7 @@ extravascular dose"
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
-                            endpoint: 0,
+                            endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Censored,
                             observation: None,
@@ -262,7 +260,7 @@ extravascular dose"
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
-                            endpoint: 0,
+                            endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Missing,
                             observation: None,
@@ -275,7 +273,7 @@ extravascular dose"
                             subject: subject.subject.clone(),
                             time: record.time,
                             source_row: record.source_row,
-                            endpoint: 0,
+                            endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Excluded,
                             observation: *value,
@@ -438,7 +436,6 @@ pub(crate) fn occasion_aware_second_order_pass_with_fixed(
     fixed_dim: usize,
 ) -> Result<OccasionSecondOrderPass> {
     require_supported_kernel(model)?;
-    crate::require_single_endpoint_subject(model, subject, "occasion-aware execution")?;
     if fixed_dim > 0 && !matches!(scope, DerivativeScope::Full) {
         return Err(MantraError::Unsupported(
             "a fixed-effect prefix on the occasion-aware second-order pass requires the full \
@@ -592,13 +589,14 @@ derivative scope; truncated passes are latent-only"
                         observation: Option<f64>,
                         lloq: Option<f64>,
                         exclusion_reason: Option<String>,
-                        ratio: &SecondOrderDual| {
+                        ratio: &SecondOrderDual|
+             -> Result<()> {
                 sensitivities.push(OccasionSecondOrderRecord {
                     prediction: Prediction {
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
-                        endpoint: 0,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value,
                         record_state,
                         observation,
@@ -611,6 +609,7 @@ derivative scope; truncated passes are latent-only"
                         .map(|live| live.groups.clone())
                         .unwrap_or_default(),
                 });
+                Ok(())
             };
             while let Some((step, group)) = feed.pop()? {
                 if group != active_group {
@@ -731,7 +730,7 @@ extravascular dose"
                             None,
                             None,
                             &ratio,
-                        );
+                        )?;
                     }
                     EventKind::CensoredObservation { lloq } => {
                         let ratio = state.central.divide(&v);
@@ -745,7 +744,7 @@ extravascular dose"
                             Some(*lloq),
                             None,
                             &ratio,
-                        );
+                        )?;
                     }
                     EventKind::MissingObservation => {
                         let ratio = state.central.divide(&v);
@@ -759,7 +758,7 @@ extravascular dose"
                             None,
                             None,
                             &ratio,
-                        );
+                        )?;
                     }
                     EventKind::ExcludedObservation { value, reason } => {
                         let ratio = state.central.divide(&v);
@@ -773,7 +772,7 @@ extravascular dose"
                             None,
                             Some(reason.clone()),
                             &ratio,
-                        );
+                        )?;
                     }
                 }
                 carry_over.observe([&state.gut, &state.central]);
@@ -828,8 +827,10 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
     let mut predictions = Vec::with_capacity(sensitivities.len());
     for sensitivity in &sensitivities {
         predictions.push(sensitivity.prediction.clone());
-        let Some((record_nll, d1, d2)) =
-            record_nll_derivatives(&sensitivity.prediction, model.primary_residual())?
+        let Some((record_nll, d1, d2)) = record_nll_derivatives(
+            &sensitivity.prediction,
+            model.endpoint_residual(sensitivity.prediction.endpoint),
+        )?
         else {
             continue;
         };
@@ -907,8 +908,9 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
     // between them in the joint coordinate.
     let struct_index = |k: usize| if k < p { k } else { p + s + (k - p) };
     for record in &pass.records {
+        let endpoint = &model.endpoints[record.prediction.endpoint];
         let Some((record_nll, local_gradient, local_hessian)) =
-            crate::record_nll_joint_derivatives(&record.prediction, model.primary_residual())?
+            crate::record_nll_joint_derivatives(&record.prediction, &endpoint.residual)?
         else {
             continue;
         };
@@ -922,19 +924,24 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
                     local_hessian[0][0] * g[i] * g[j] + local_gradient[0] * h[i][j];
             }
         }
-        for a in 0..s {
-            gradient[p + a] += local_gradient[1 + a] * sigma[a];
+        // `local_*` index this endpoint's own residual parameters; `a`/`b` are the plan-wide
+        // residual coordinates (endpoints own disjoint, ordered slices of them).
+        let residual_start = endpoint.residual_range.start;
+        for la in 0..endpoint.residual_range.len() {
+            let a = residual_start + la;
+            gradient[p + a] += local_gradient[1 + la] * sigma[a];
             for i in 0..(p + n_latent) {
-                let cross = local_hessian[0][1 + a] * sigma[a] * g[i];
+                let cross = local_hessian[0][1 + la] * sigma[a] * g[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
-            for b in 0..s {
-                let value = if a == b {
-                    local_hessian[1 + a][1 + a] * sigma[a] * sigma[a]
-                        + local_gradient[1 + a] * sigma[a]
+            for lb in 0..endpoint.residual_range.len() {
+                let b = residual_start + lb;
+                let value = if la == lb {
+                    local_hessian[1 + la][1 + la] * sigma[a] * sigma[a]
+                        + local_gradient[1 + la] * sigma[a]
                 } else {
-                    local_hessian[1 + a][1 + b] * sigma[a] * sigma[b]
+                    local_hessian[1 + la][1 + lb] * sigma[a] * sigma[b]
                 };
                 hessian[p + a][p + b] += value;
             }
@@ -1268,7 +1275,7 @@ extravascular dose"
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
-                                endpoint: 0,
+                                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Observed,
                                 observation: Some(*value),
@@ -1285,7 +1292,7 @@ extravascular dose"
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
-                                endpoint: 0,
+                                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Censored,
                                 observation: None,
@@ -1302,7 +1309,7 @@ extravascular dose"
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
-                                endpoint: 0,
+                                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Missing,
                                 observation: None,
@@ -1319,7 +1326,7 @@ extravascular dose"
                                 subject: subject.subject.clone(),
                                 time: record.time,
                                 source_row: record.source_row,
-                                endpoint: 0,
+                                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Excluded,
                                 observation: *value,
@@ -1459,11 +1466,12 @@ residual parameters (p + s = {})",
         // Local structural width is `n_latent + 1` (latent + the trailing `w` column);
         // `widen_structural` is generic in what "structural" means, so it applies unchanged.
         let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
+        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
-            model.primary_residual(),
+            &endpoint.residual,
             &pred,
-            &sigma_duals,
+            &sigma_duals[endpoint.residual_range.clone()],
         )?
         else {
             continue;
@@ -1588,11 +1596,12 @@ residual parameters (p + s = {})",
         .collect();
     for sensitivity in &sensitivities {
         let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
+        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
-            model.primary_residual(),
+            &endpoint.residual,
             &pred,
-            &sigma_duals,
+            &sigma_duals[endpoint.residual_range.clone()],
         )?
         else {
             continue;
@@ -2143,7 +2152,7 @@ pub(crate) fn subject_occasion_aware_data_fisher_information(
             continue;
         }
         let weight = model
-            .primary_residual()
+            .endpoint_residual(prediction.endpoint)
             .fisher_weight(prediction.prediction);
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_gradient) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
@@ -2186,7 +2195,7 @@ pub(crate) fn subject_occasion_aware_screening_inputs(
             continue;
         }
         let weight = model
-            .primary_residual()
+            .endpoint_residual(prediction.endpoint)
             .fisher_weight(prediction.prediction);
         for (cell, g) in information_diagonal
             .iter_mut()
@@ -2194,7 +2203,9 @@ pub(crate) fn subject_occasion_aware_screening_inputs(
         {
             *cell += weight * g * g;
         }
-        let Some((_, d1, _)) = record_nll_derivatives(prediction, model.primary_residual())? else {
+        let Some((_, d1, _)) =
+            record_nll_derivatives(prediction, model.endpoint_residual(prediction.endpoint))?
+        else {
             continue;
         };
         for (cell, g) in gradient.iter_mut().zip(&sensitivity.eta_gradient) {
@@ -2997,7 +3008,7 @@ mod tests {
             predictions
                 .iter()
                 .filter_map(|prediction| {
-                    record_nll_derivatives(prediction, plan.primary_residual())
+                    record_nll_derivatives(prediction, plan.endpoint_residual(prediction.endpoint))
                         .unwrap()
                         .map(|(nll, _, _)| nll)
                 })

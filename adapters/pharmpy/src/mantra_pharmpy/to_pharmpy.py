@@ -405,6 +405,23 @@ def to_pharmpy(
 
         if eqs:
             cs_obj = to_compartmental_system(names, eqs)
+            # `to_compartmental_system` builds the flows from the equations but declares no dose.
+            # Without one, every consumer that integrates the system (including the cross-runtime
+            # fingerprint) has to guess which compartment receives it — and guessed the first
+            # equation's, which is the wrong compartment for a parent -> metabolite chain.
+            dose_builder = CompartmentalSystemBuilder(cs_obj)
+            dose_node = dose_builder.find_compartment(dose_compartment)
+            if dose_node is None:
+                certificate_entries.append(
+                    {
+                        "construct": "component.generic_ode",
+                        "class": "unsupported",
+                        "explanation": f"dose_compartment '{dose_compartment}' is not a compartment",
+                    }
+                )
+                raise ValueError(f"generic_ode dose_compartment {dose_compartment} not found")
+            dose_builder.set_dose(dose_node, Bolus(sympy.Symbol("AMT"), admid=1))
+            cs_obj = CompartmentalSystem(dose_builder)
         else:
             cb = CompartmentalSystemBuilder()
             for c_name in compartments:
@@ -435,131 +452,187 @@ def to_pharmpy(
         raise ValueError(f"unsupported component kind: {comp.kind}")
 
     # 5. Endpoints & Residual Likelihoods
-    if len(ir.endpoints) != 1:
-        raise ValueError(f"unsupported endpoint count: {len(ir.endpoints)}")
+    # Each endpoint becomes its own dependent variable (`Y`, `Y_2`, ...) with its own prediction
+    # (`IPRED`, `IPRED_2`, ...) and epsilons, mapped to a DVID (issue #46). The first endpoint keeps
+    # the unsuffixed names, so a single-endpoint export is unchanged.
+    if not ir.endpoints:
+        raise ValueError("unsupported endpoint count: 0")
+    multi_endpoint = len(ir.endpoints) > 1
+    dependent_variables: dict[str, int] = {}
 
-    ep = ir.endpoints[0]
-    source_map["endpoints"][ep.id] = ep.id
-    lh = ep.likelihood
+    for endpoint_index, ep in enumerate(ir.endpoints):
+        suffix = "" if endpoint_index == 0 else f"_{endpoint_index + 1}"
+        y_name = f"Y{suffix}"
+        ipred_name = f"IPRED{suffix}"
+        eps_add_name = f"EPS_ADD{suffix}"
+        eps_prop_name = f"EPS_PROP{suffix}"
+        eps_name = f"EPS{suffix}"
+        # A multi-endpoint certificate names the endpoint, so each residual entry is attributable.
+        entry_prefix = f"endpoint.{ep.id}." if multi_endpoint else ""
+        dependent_variables[y_name] = endpoint_index + 1
 
-    # Prediction expression: concentration vs compartment amount
-    is_amount_pred = isinstance(ep.prediction, dict) and "compartment" in ep.prediction
-    target_comp_name = "CENTRAL"
-    if is_amount_pred:
-        target_comp_name = ep.prediction["compartment"].get("id", "Central")
-    
-    target_node = None
-    if cs_obj:
-        target_node = cs_obj.find_compartment(target_comp_name) or cs_obj.find_compartment(target_comp_name.upper()) or cs_obj.find_compartment("CENTRAL")
-    
-    if is_amount_pred:
-        ipred_expr = target_node.amount if target_node else sympy.Symbol(f"A_{target_comp_name}")
-    else:
-        # Concentration prediction requires dividing by volume
-        v_cand = None
-        for cand in ("V_i", "V", "VC", "V1_i", "V1", "central_volume"):
-            if cand in comp.properties or any(p.id == cand for p in ir.parameters) or any(ip.id == cand for ip in ir.individual_parameters):
-                v_cand = sympy.Symbol(comp.properties.get(cand, cand))
-                break
-        if v_cand is None:
-            # Check if any parameter has role 'structural' and unit 'L'
-            for p in ir.parameters:
-                if p.unit == "L":
-                    v_cand = sympy.Symbol(p.id)
-                    break
-        if v_cand is None:
-            v_cand = sympy.Symbol("V")
+        source_map["endpoints"][ep.id] = ep.id
+        lh = ep.likelihood
 
-        if target_node:
-            ipred_expr = target_node.amount / v_cand
+        # Prediction expression: concentration vs compartment amount
+        is_amount_pred = isinstance(ep.prediction, dict) and "compartment" in ep.prediction
+        target_comp_name = "CENTRAL"
+        if is_amount_pred:
+            target_comp_name = ep.prediction["compartment"].get("id", "Central")
+
+        target_node = None
+        if cs_obj:
+            target_node = (
+                cs_obj.find_compartment(target_comp_name)
+                or cs_obj.find_compartment(target_comp_name.upper())
+                or cs_obj.find_compartment("CENTRAL")
+            )
+            if multi_endpoint and is_amount_pred and (
+                cs_obj.find_compartment(target_comp_name) is None
+                and cs_obj.find_compartment(target_comp_name.upper()) is None
+            ):
+                # The single-endpoint path falls back to CENTRAL; with several endpoints that
+                # fallback would read one compartment for two endpoints, so it is an error.
+                certificate_entries.append(
+                    {
+                        "construct": f"endpoint.{ep.id}.prediction",
+                        "class": "unsupported",
+                        "explanation": f"compartment '{target_comp_name}' is not a compartment of the exported system",
+                    }
+                )
+                raise ValueError(
+                    f"endpoint {ep.id} reads unknown compartment {target_comp_name}"
+                )
+
+        if is_amount_pred:
+            ipred_expr = target_node.amount if target_node else sympy.Symbol(f"A_{target_comp_name}")
         else:
-            ipred_expr = sympy.Symbol("A_CENTRAL") / v_cand
+            # Concentration prediction requires dividing by volume
+            v_cand = None
+            for cand in ("V_i", "V", "VC", "V1_i", "V1", "central_volume"):
+                if cand in comp.properties or any(p.id == cand for p in ir.parameters) or any(ip.id == cand for ip in ir.individual_parameters):
+                    v_cand = sympy.Symbol(comp.properties.get(cand, cand))
+                    break
+            if v_cand is None:
+                # Check if any parameter has role 'structural' and unit 'L'
+                for p in ir.parameters:
+                    if p.unit == "L":
+                        v_cand = sympy.Symbol(p.id)
+                        break
+            if v_cand is None:
+                v_cand = sympy.Symbol("V")
 
-    statements_list.append(Assignment.create(sympy.Symbol("IPRED"), ipred_expr))
+            if target_node:
+                ipred_expr = target_node.amount / v_cand
+            else:
+                ipred_expr = sympy.Symbol("A_CENTRAL") / v_cand
 
-    # Error models
-    if lh.kind == "additive_normal":
-        add_param = lh.properties.get("sigma_add", "SIGMA_ADD")
-        eps_add_var = f"{add_param}_VAR"
-        param_objects.append(Parameter(name=eps_add_var, init=1.0, fix=True))
-        dist_add = NormalDistribution.create("EPS_ADD", "ruv", 0, sympy.Symbol(eps_add_var))
-        rv_distributions.append(dist_add)
-        y_expr = sympy.Symbol("IPRED") + sympy.Symbol(add_param) * sympy.Symbol("EPS_ADD")
-        statements_list.append(Assignment.create(sympy.Symbol("Y"), y_expr))
+        statements_list.append(Assignment.create(sympy.Symbol(ipred_name), ipred_expr))
+        ipred = sympy.Symbol(ipred_name)
+
+        # Error models
+        if lh.kind == "additive_normal":
+            add_param = lh.properties.get("sigma_add", "SIGMA_ADD")
+            eps_add_var = f"{add_param}_VAR"
+            param_objects.append(Parameter(name=eps_add_var, init=1.0, fix=True))
+            rv_distributions.append(
+                NormalDistribution.create(eps_add_name, "ruv", 0, sympy.Symbol(eps_add_var))
+            )
+            y_expr = ipred + sympy.Symbol(add_param) * sympy.Symbol(eps_add_name)
+            statements_list.append(Assignment.create(sympy.Symbol(y_name), y_expr))
+            certificate_entries.append(
+                {
+                    "construct": f"{entry_prefix}residual.additive_normal",
+                    "class": "exact",
+                    "explanation": "additive normal residual error model",
+                }
+            )
+
+        elif lh.kind == "proportional_normal":
+            prop_param = lh.properties.get("sigma_prop", "SIGMA_PROP")
+            eps_prop_var = f"{prop_param}_VAR"
+            param_objects.append(Parameter(name=eps_prop_var, init=1.0, fix=True))
+            rv_distributions.append(
+                NormalDistribution.create(eps_prop_name, "ruv", 0, sympy.Symbol(eps_prop_var))
+            )
+            y_expr = ipred + ipred * sympy.Symbol(prop_param) * sympy.Symbol(eps_prop_name)
+            statements_list.append(Assignment.create(sympy.Symbol(y_name), y_expr))
+            certificate_entries.append(
+                {
+                    "construct": f"{entry_prefix}residual.proportional_normal",
+                    "class": "exact",
+                    "explanation": "proportional normal residual error model",
+                }
+            )
+
+        elif lh.kind == "combined_normal":
+            add_param = lh.properties.get("sigma_add", "SIGMA_ADD")
+            prop_param = lh.properties.get("sigma_prop", "SIGMA_PROP")
+            eps_add_var = f"{add_param}_VAR"
+            eps_prop_var = f"{prop_param}_VAR"
+            param_objects.append(Parameter(name=eps_add_var, init=1.0, fix=True))
+            param_objects.append(Parameter(name=eps_prop_var, init=1.0, fix=True))
+            rv_distributions.append(
+                NormalDistribution.create(eps_add_name, "ruv", 0, sympy.Symbol(eps_add_var))
+            )
+            rv_distributions.append(
+                NormalDistribution.create(eps_prop_name, "ruv", 0, sympy.Symbol(eps_prop_var))
+            )
+            y_expr = (
+                ipred
+                + ipred * sympy.Symbol(prop_param) * sympy.Symbol(eps_prop_name)
+                + sympy.Symbol(add_param) * sympy.Symbol(eps_add_name)
+            )
+            statements_list.append(Assignment.create(sympy.Symbol(y_name), y_expr))
+            certificate_entries.append(
+                {
+                    "construct": f"{entry_prefix}residual.combined_normal",
+                    "class": "exact",
+                    "explanation": "combined additive and proportional normal residual error model",
+                }
+            )
+
+        elif lh.kind == "log_normal":
+            sig_param = lh.properties.get("sigma", "SIGMA")
+            eps_var = f"{sig_param}_VAR"
+            param_objects.append(Parameter(name=eps_var, init=1.0, fix=True))
+            rv_distributions.append(
+                NormalDistribution.create(eps_name, "ruv", 0, sympy.Symbol(eps_var))
+            )
+            y_expr = ipred * sympy.exp(sympy.Symbol(sig_param) * sympy.Symbol(eps_name))
+            statements_list.append(Assignment.create(sympy.Symbol(y_name), y_expr))
+            certificate_entries.append(
+                {
+                    "construct": f"{entry_prefix}residual.log_normal",
+                    "class": "exact",
+                    "explanation": "lognormal residual error model",
+                }
+            )
+
+        else:
+            certificate_entries.append(
+                {
+                    "construct": f"{entry_prefix}residual.{lh.kind}",
+                    "class": "unsupported",
+                    "explanation": f"residual likelihood kind '{lh.kind}' not supported in PharmPy adapter",
+                }
+            )
+            raise ValueError(f"unsupported likelihood kind: {lh.kind}")
+
+    if multi_endpoint:
         certificate_entries.append(
             {
-                "construct": "residual.additive_normal",
+                "construct": "endpoints.dvid",
                 "class": "exact",
-                "explanation": "additive normal residual error model",
+                "explanation": (
+                    f"{len(ir.endpoints)} endpoints mapped to dependent variables "
+                    + ", ".join(
+                        f"{ep.id}->{'Y' if k == 0 else f'Y_{k + 1}'} (DVID {k + 1})"
+                        for k, ep in enumerate(ir.endpoints)
+                    )
+                ),
             }
         )
-
-    elif lh.kind == "proportional_normal":
-        prop_param = lh.properties.get("sigma_prop", "SIGMA_PROP")
-        eps_prop_var = f"{prop_param}_VAR"
-        param_objects.append(Parameter(name=eps_prop_var, init=1.0, fix=True))
-        dist_prop = NormalDistribution.create("EPS_PROP", "ruv", 0, sympy.Symbol(eps_prop_var))
-        rv_distributions.append(dist_prop)
-        y_expr = sympy.Symbol("IPRED") + sympy.Symbol("IPRED") * sympy.Symbol(prop_param) * sympy.Symbol("EPS_PROP")
-        statements_list.append(Assignment.create(sympy.Symbol("Y"), y_expr))
-        certificate_entries.append(
-            {
-                "construct": "residual.proportional_normal",
-                "class": "exact",
-                "explanation": "proportional normal residual error model",
-            }
-        )
-
-    elif lh.kind == "combined_normal":
-        add_param = lh.properties.get("sigma_add", "SIGMA_ADD")
-        prop_param = lh.properties.get("sigma_prop", "SIGMA_PROP")
-        eps_add_var = f"{add_param}_VAR"
-        eps_prop_var = f"{prop_param}_VAR"
-        param_objects.append(Parameter(name=eps_add_var, init=1.0, fix=True))
-        param_objects.append(Parameter(name=eps_prop_var, init=1.0, fix=True))
-        dist_add = NormalDistribution.create("EPS_ADD", "ruv", 0, sympy.Symbol(eps_add_var))
-        dist_prop = NormalDistribution.create("EPS_PROP", "ruv", 0, sympy.Symbol(eps_prop_var))
-        rv_distributions.append(dist_add)
-        rv_distributions.append(dist_prop)
-        y_expr = (
-            sympy.Symbol("IPRED")
-            + sympy.Symbol("IPRED") * sympy.Symbol(prop_param) * sympy.Symbol("EPS_PROP")
-            + sympy.Symbol(add_param) * sympy.Symbol("EPS_ADD")
-        )
-        statements_list.append(Assignment.create(sympy.Symbol("Y"), y_expr))
-        certificate_entries.append(
-            {
-                "construct": "residual.combined_normal",
-                "class": "exact",
-                "explanation": "combined additive and proportional normal residual error model",
-            }
-        )
-
-    elif lh.kind == "log_normal":
-        sig_param = lh.properties.get("sigma", "SIGMA")
-        eps_var = f"{sig_param}_VAR"
-        param_objects.append(Parameter(name=eps_var, init=1.0, fix=True))
-        dist_eps = NormalDistribution.create("EPS", "ruv", 0, sympy.Symbol(eps_var))
-        rv_distributions.append(dist_eps)
-        y_expr = sympy.Symbol("IPRED") * sympy.exp(sympy.Symbol(sig_param) * sympy.Symbol("EPS"))
-        statements_list.append(Assignment.create(sympy.Symbol("Y"), y_expr))
-        certificate_entries.append(
-            {
-                "construct": "residual.log_normal",
-                "class": "exact",
-                "explanation": "lognormal residual error model",
-            }
-        )
-
-    else:
-        certificate_entries.append(
-            {
-                "construct": f"residual.{lh.kind}",
-                "class": "unsupported",
-                "explanation": f"residual likelihood kind '{lh.kind}' not supported in PharmPy adapter",
-            }
-        )
-        raise ValueError(f"unsupported likelihood kind: {lh.kind}")
 
     # 6. Assembling the Model Object
     parameters = Parameters.create(param_objects)
@@ -567,6 +640,8 @@ def to_pharmpy(
     statements = Statements.create(statements_list)
 
     di_col_dict = {"ID": "id", "TIME": "idv", "AMT": "dose", "DV": "dv"}
+    if multi_endpoint:
+        di_col_dict["DVID"] = "dvid"
     di = DataInfo.create(
         [
             ColumnInfo.create(key, DataVariable.create(key, type=value))
@@ -599,6 +674,7 @@ def to_pharmpy(
         statements=statements,
         datainfo=di,
         description=description_str,
+        **({"dependent_variables": dependent_variables} if multi_endpoint else {}),
     )
 
     certificate = {

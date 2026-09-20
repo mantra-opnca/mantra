@@ -53,9 +53,8 @@ use crate::population_conditional_nll_closure::{
     SubjectGradientContribution,
 };
 use crate::{
-    add_matrix, factorization_status, observation_model_name, subject_only_record_contributions,
-    zero_matrix, InformationDecomposition, InformationKind, InformationMatrix,
-    SubjectInformationContribution,
+    add_matrix, factorization_status, subject_only_record_contributions, zero_matrix,
+    InformationDecomposition, InformationKind, InformationMatrix, SubjectInformationContribution,
 };
 
 /// How the gradient of each subject's `0.5 log det H_xx,i` Laplace term is obtained (issue #52
@@ -659,7 +658,7 @@ pub fn population_occasion_laplace_nll_closure(
                 realized data and current theta, under the declared log-determinant candidate"
                 .into(),
             random_effect_treatment: random_effect_treatment_gradient,
-            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
+            observation_model: crate::observation_model_label(model),
             censoring_treatment: censoring_treatment.clone(),
             missing_treatment: missing_treatment.clone(),
             values: gradient_values,
@@ -679,7 +678,7 @@ pub fn population_occasion_laplace_nll_closure(
                 conditional-mode-only term at the realized data and current theta"
                 .into(),
             random_effect_treatment: random_effect_treatment_hessian,
-            observation_model: observation_model_name(crate::sole_residual(model)?).into(),
+            observation_model: crate::observation_model_label(model),
             censoring_treatment,
             missing_treatment,
             regularization,

@@ -1,0 +1,25 @@
+{
+  "kind": "residual_expected_information_log_positive",
+  "parameters": [
+    "SIGMA_ADD",
+    "SIGMA_MET"
+  ],
+  "chart": "log-positive",
+  "expectation": "linearized (REML-style) expected information at each subject's conditional mode",
+  "random_effect_treatment": "conditional point at subject-specific MAP eta estimate; no marginalization",
+  "observation_model": "per_endpoint: DV_Parent=continuous_additive_normal, DV_Metabolite=continuous_additive_normal",
+  "censoring_treatment": "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation",
+  "missing_treatment": "excluded with explicit zero contribution",
+  "regularization": 0.0,
+  "factorization_status": "spd_cholesky",
+  "values": [
+    [
+      233.41421215935952,
+      1.1115570711601936
+    ],
+    [
+      1.1115570711601936,
+      173.0871168311873
+    ]
+  ]
+}

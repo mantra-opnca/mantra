@@ -60,6 +60,8 @@ use crate::{add_matrix, fisher_weight, variance_component_information_contributi
 /// full latent vector.
 struct OccasionSubjectLinearization {
     included_predictions: Vec<f64>,
+    /// Endpoint index of each included record (issue #46).
+    included_endpoints: Vec<usize>,
     /// `records x (q + r*K)`, `[eta; kappa_group_0; ...]` order.
     latent_jacobian: Vec<Vec<f64>>,
     /// `V = J * Sigma_latent * J^T + R`.
@@ -85,6 +87,7 @@ fn occasion_linearization_from_sensitivities(
         })
         .collect();
     let included_predictions: Vec<f64> = included.iter().map(|s| s.prediction.prediction).collect();
+    let included_endpoints: Vec<usize> = included.iter().map(|s| s.prediction.endpoint).collect();
     let latent_jacobian: Vec<Vec<f64>> =
         included.iter().map(|s| s.latent_gradient.clone()).collect();
     let pi = model.occasion_block.as_ref().map(|block| &block.pi);
@@ -111,14 +114,18 @@ fn occasion_linearization_from_sensitivities(
                 }
             }
             if row == col {
-                value +=
-                    1.0 / fisher_weight(crate::sole_residual(model)?, included_predictions[row]);
+                value += 1.0
+                    / fisher_weight(
+                        model.endpoint_residual(included_endpoints[row]),
+                        included_predictions[row],
+                    );
             }
             covariance[row][col] = value;
         }
     }
     Ok(OccasionSubjectLinearization {
         included_predictions,
+        included_endpoints,
         latent_jacobian,
         covariance,
         group_count,
@@ -415,14 +422,15 @@ pub fn occasion_expected_information_blocks_cached(
             let mut minus = residual_coordinates.clone();
             plus[b] += step;
             minus[b] -= step;
-            let residual_plus =
-                crate::sole_residual(&model.with_residual_log_coordinates(&plus)?)?.clone();
-            let residual_minus =
-                crate::sole_residual(&model.with_residual_log_coordinates(&minus)?)?.clone();
+            let model_plus = model.with_residual_log_coordinates(&plus)?;
+            let model_minus = model.with_residual_log_coordinates(&minus)?;
             let mut derivative = vec![vec![0.0; m]; m];
             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
-                let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                let endpoint = linearization.included_endpoints[row];
+                let r_plus =
+                    1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction);
+                let r_minus =
+                    1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction);
                 derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
             }
             derivatives.push(derivative);

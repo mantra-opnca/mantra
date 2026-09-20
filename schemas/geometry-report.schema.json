@@ -527,6 +527,13 @@
           "format": "double",
           "type": "number"
         },
+        "endpoint": {
+          "description": "Endpoint id of the prediction; present only for multi-endpoint models (issue #46).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "perturbed_prediction": {
           "format": "double",
           "type": "number"
@@ -608,6 +615,13 @@
     "RecordGeometryContribution": {
       "additionalProperties": false,
       "properties": {
+        "endpoint": {
+          "description": "Endpoint the record was observed on (issue #46); omitted for single-endpoint records that\ndo not name one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "included": {
           "type": "boolean"
         },

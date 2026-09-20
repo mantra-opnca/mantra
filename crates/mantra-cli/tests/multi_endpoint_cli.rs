@@ -1,7 +1,7 @@
-//! Issue #46 Stage 1: the CLI executes a two-endpoint parent/metabolite cohort through simulation,
-//! the Laplace objective and diagnostics, and rejects the paths that score every record with one
-//! error model (information, fit) with an explicit multi-endpoint error instead of reading the
-//! first endpoint.
+//! Issue #46: the CLI executes a two-endpoint parent/metabolite cohort through simulation, the
+//! Laplace objective, diagnostics (Stage 1) and the information and geometry reports (Stage 2).
+//! `fit` and `uncertainty` are exercised on the same shape in `mantra-fit`'s multi_endpoint test
+//! (a debug-build CLI fit of the 12-parameter cohort takes minutes) and by `just validation`.
 
 use serde_json::Value;
 use std::fs;
@@ -109,22 +109,67 @@ fn evaluate_population_and_diagnostics_run_on_two_endpoints() {
 }
 
 #[test]
-fn information_and_fit_reject_multi_endpoint_models_explicitly() {
-    for command in ["information", "fit"] {
-        let output = temporary_path(&format!("multi-endpoint-{command}"));
-        let result = run(command, &[], &output);
-        assert!(
-            !result.status.success(),
-            "{command} must not run on two endpoints"
-        );
-        assert!(
-            !output.exists(),
-            "{command} must not write a partial report"
-        );
-        let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(
-            stderr.contains("multi-endpoint") && stderr.contains("#46"),
-            "{command}: {stderr}"
-        );
+fn information_labels_the_per_endpoint_observation_models() {
+    let output = temporary_path("multi-endpoint-information");
+    let result = run("information", &[], &output);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let value = report(&output);
+    let information = value.get("information").unwrap_or(&value);
+    assert_eq!(
+        information["observation_model"],
+        "per_endpoint: DV_Parent=continuous_additive_normal, \
+         DV_Metabolite=continuous_additive_normal"
+    );
+}
+
+#[test]
+fn residual_information_names_one_coordinate_per_endpoint() {
+    let output = temporary_path("multi-endpoint-residual-information");
+    let result = run(
+        "information",
+        &["--kind", "residual_expected_information_log_positive"],
+        &output,
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let value = report(&output);
+    let information = value.get("information").unwrap_or(&value);
+    assert_eq!(
+        information["parameters"],
+        serde_json::json!(["SIGMA_ADD", "SIGMA_MET"])
+    );
+}
+
+#[test]
+fn geometry_runs_on_two_endpoints_and_keeps_endpoint_attribution() {
+    let output = temporary_path("multi-endpoint-geometry");
+    let result = run("geometry", &[], &output);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let value = report(&output);
+    let records = value["record_contributions"].as_array().unwrap();
+    // Every observation-class record, whatever its state (observed, censored, missing,
+    // excluded), names its endpoint; dose rows do not.
+    let mut endpoints = std::collections::BTreeSet::new();
+    for record in records {
+        if record["record_state"] == "dose" {
+            assert!(record.get("endpoint").is_none(), "{record}");
+        } else {
+            endpoints.insert(record["endpoint"].as_str().expect("endpoint").to_string());
+        }
     }
+    assert_eq!(
+        endpoints.into_iter().collect::<Vec<_>>(),
+        ["DV_Metabolite", "DV_Parent"]
+    );
 }

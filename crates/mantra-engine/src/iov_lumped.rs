@@ -122,7 +122,6 @@ fn iov_lumped_forward<T: DualNumber>(
     mut baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
     dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
-    crate::require_single_endpoint_subject(model, subject, "iov_lumped execution")?;
     if model.iov_lumped.is_empty() {
         return Err(MantraError::Validation(
             "iov_lumped_forward requires at least one iov_lumped declaration; use \
@@ -260,7 +259,7 @@ extravascular dose"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
-                        endpoint: 0,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Observed,
                         observation: Some(*value),
@@ -277,7 +276,7 @@ extravascular dose"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
-                        endpoint: 0,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Censored,
                         observation: None,
@@ -294,7 +293,7 @@ extravascular dose"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
-                        endpoint: 0,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Missing,
                         observation: None,
@@ -311,7 +310,7 @@ extravascular dose"
                         subject: subject.subject.clone(),
                         time: record.time,
                         source_row: record.source_row,
-                        endpoint: 0,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Excluded,
                         observation: *value,

@@ -54,10 +54,14 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   continuous endpoints (#46, staged). Endpoints are conditionally independent
   given the random effects, own disjoint residual parameters, and each
   observation record names its endpoint. The compiler rejects multiple
-  components rather than dropping nodes or executing only the first. Stage 1
-  covers simulation, the conditional objective and its derivatives, and
-  diagnostics; information, fit, occasion/IOV and the checkpointed adjoint
-  reject multi-endpoint plans explicitly until Stage 2.
+  components rather than dropping nodes or executing only the first. Every
+  production path — simulation, the conditional objective and its derivatives,
+  diagnostics, information, fit, geometry, occasion/IOV execution, the
+  checkpointed adjoint and the PharmPy adapter — selects a record's error model
+  with `plan.endpoint_residual(prediction.endpoint)` and indexes residual
+  coordinates through the endpoint's `residual_range`; nothing reads "the" error
+  model of a multi-endpoint plan. Per-endpoint metric weighting is an open
+  decision gate (`validation/multi_endpoint/README.md`), not implemented.
 - Continuous built-in likelihoods, censored contributions, convenience
   discrete/TTE likelihoods, and typed custom likelihood expressions are
   supported within their documented contracts. Arbitrary user callbacks are not.

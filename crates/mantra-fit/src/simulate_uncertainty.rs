@@ -105,7 +105,6 @@ pub fn simulate_population_with_uncertainty_report(
             uncertainty.schema_version
         )));
     }
-    crate::require_single_endpoint_package(package, "simulate_population_with_uncertainty_report")?;
     let source_model_hash = package.semantic_hash()?;
     if uncertainty.source_model_hash != source_model_hash {
         return Err(MantraError::Validation(
@@ -364,7 +363,6 @@ pub fn simulate_population_with_parameter_uncertainty(
     config: &ParameterUncertaintySimulationConfig,
     model_hash: &str,
 ) -> Result<ParameterUncertaintySimulationReport> {
-    model.require_single_endpoint("simulate_population_with_parameter_uncertainty")?;
     let base = read_coordinates(model)?;
 
     let hessian = population_observed_hessian_decomposition(

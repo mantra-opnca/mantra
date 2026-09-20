@@ -84,15 +84,19 @@ excluded) names its endpoint through the optional `endpoint` field of the events
 document (`docs/data-binding.md`); omitting it is legal only when the model declares
 exactly one endpoint, and an unknown id is an error in every case.
 
-The current Stage 1 of #46 executes multi-endpoint plans through simulation
-(including stochastic simulation with per-endpoint noise), the conditional objective
-and its exact eta, fixed-effect and residual derivatives through third order, the
-implicit Laplace objective's conditional modes, and per-endpoint diagnostics. The
-paths that score every record with one error model — the information operators
-(`mantra-information`), every `mantra-fit` optimizer and uncertainty entry point, the
-occasion-level/`iov_lumped` execution, and the checkpointed adjoint — reject a
-multi-endpoint plan with an explicit `Unsupported` error rather than reading the first
-endpoint; Stage 2 lifts these with a per-endpoint information decomposition.
+Multi-endpoint plans execute through every production path: simulation (including
+stochastic simulation with per-endpoint noise), the conditional objective and its exact
+eta, fixed-effect and residual derivatives through third order, the implicit Laplace
+objective's conditional modes, per-endpoint diagnostics, every information operator
+(expected, conditional Gauss-Newton, observed, Monte Carlo, matrix-free, residual-log and
+the Laplace closures), every `mantra-fit` optimizer and the uncertainty report,
+occasion-level and `iov_lumped` execution, the checkpointed adjoint (one output row per
+endpoint), and the PharmPy adapter (one dependent variable and DVID per endpoint). Each
+information and geometry record contribution names its endpoint, and an uncertainty
+report names the endpoint that owns each residual coordinate. Information is a sum over
+records, each weighted by its own endpoint's error model; no per-endpoint weighting of the
+optimizer metric is applied (`validation/multi_endpoint/README.md` records the measured
+scale of each endpoint's contribution as an open decision).
 
 A `mammillary_linear` component generalizes `one_compartment_linear` to a central
 compartment plus `peripherals` (an ordered list of `{clearance, volume}` pairs, one

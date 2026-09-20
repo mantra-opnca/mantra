@@ -73,6 +73,11 @@ pub struct NaturalParameterDescriptor {
     pub upper_bound: Option<f64>,
     pub percent_rse_meaningful: bool,
     pub derivation: ParameterDerivation,
+    /// The endpoint that owns this residual coordinate (issue #46). Present only for the
+    /// residual parameters of a multi-endpoint plan, where the bare parameter id does not say
+    /// which endpoint's error model it scales.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -476,9 +481,10 @@ impl<'a> PopulationMetricField<'a> {
                 upper_bound,
                 percent_rse_meaningful,
                 derivation: ParameterDerivation::Independent,
+                endpoint: None,
             });
         }
-        for id in self.model.residual_parameter_ids() {
+        for (residual_index, id) in self.model.residual_parameter_ids().into_iter().enumerate() {
             let parameter = self
                 .model
                 .model
@@ -511,6 +517,16 @@ impl<'a> PopulationMetricField<'a> {
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
                 derivation: ParameterDerivation::Independent,
+                endpoint: (self.model.endpoints.len() > 1).then(|| {
+                    self.model
+                        .endpoints
+                        .iter()
+                        .find(|endpoint| endpoint.residual_range.contains(&residual_index))
+                        .expect("every residual coordinate belongs to one endpoint")
+                        .id
+                        .0
+                        .clone()
+                }),
             });
         }
         // Issues #98/#186: classifies each full (i, j) Omega cell against `omega_replicas` — a
@@ -581,6 +597,7 @@ impl<'a> PopulationMetricField<'a> {
                     lower_bound: (i == j).then_some(0.0),
                     upper_bound: None,
                     percent_rse_meaningful: meaningful,
+                    endpoint: None,
                 });
             }
         }

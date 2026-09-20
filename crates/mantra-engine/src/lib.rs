@@ -435,23 +435,6 @@ pub fn reject_occasion_level_random_effects(
     Ok(())
 }
 
-/// Guard for the occasion/IOV paths, which score every record on the plan's sole endpoint and
-/// have no per-record endpoint selection yet (issue #46 Stage 2): a multi-endpoint plan, or a
-/// record naming an endpoint the model does not declare, is an explicit error.
-pub(crate) fn require_single_endpoint_subject(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    context: &str,
-) -> Result<()> {
-    model.require_single_endpoint(context)?;
-    for record in &subject.events {
-        if let Some(endpoint) = &record.endpoint {
-            model.endpoint_index(Some(endpoint))?;
-        }
-    }
-    Ok(())
-}
-
 /// Rejects a plan that declares `iov_lumped` on a path that evaluates individual parameters
 /// once per subject rather than once per occasion segment (issue #183). Without this guard, a
 /// caller unaware of `iov_lumped` would silently fall through to naive full-eta evaluation — the
@@ -1053,9 +1036,6 @@ pub fn conditional_nll_adjoint_gradient(
 ) -> Result<Vec<f64>> {
     reject_occasion_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
-    // The adjoint carries one scalar output channel (the endpoint's compartment), so per-record
-    // endpoint selection is not available yet (issue #46 Stage 2).
-    model.require_single_endpoint("conditional_nll_adjoint_gradient")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
         CompiledComponent::OneCompartmentLinear(_)
@@ -1086,14 +1066,17 @@ pub fn conditional_nll_adjoint_gradient(
         &fixed,
         &random,
         |prediction| {
+            let endpoint = &model.endpoints[prediction.endpoint];
             let Some((_, local_gradient, _)) =
-                record_nll_joint_derivatives(prediction, model.primary_residual())?
+                record_nll_joint_derivatives(prediction, &endpoint.residual)?
             else {
                 return Ok(0.0);
             };
+            // `local_gradient` indexes this endpoint's own residual parameters; the accumulator
+            // is plan-wide (endpoints own disjoint, ordered slices of it).
             let mut residual_gradient = residual_gradient.borrow_mut();
-            for a in 0..r {
-                residual_gradient[a] += local_gradient[1 + a] * sigma[a];
+            for (local, a) in endpoint.residual_range.clone().enumerate() {
+                residual_gradient[a] += local_gradient[1 + local] * sigma[a];
             }
             Ok(local_gradient[0])
         },

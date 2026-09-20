@@ -179,7 +179,8 @@ observation",
         let f = record.prediction.prediction;
         let g = &record.dual.gradient;
         let h = &record.dual.hessian;
-        let (rv, rv_prime) = variance_and_derivative(model.primary_residual(), f)?;
+        let (rv, rv_prime) =
+            variance_and_derivative(model.endpoint_residual(record.prediction.endpoint), f)?;
         let j_row: Vec<f64> = (0..m).map(|a| g[q + a]).collect();
         let mean = f - j_row
             .iter()
@@ -447,7 +448,9 @@ pub fn evaluate_subject_occasion_aware_linearized_kappa(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<LinearizedKappaResult> {
     // Reject unsupported residuals before spending any work.
-    variance_and_derivative(model.primary_residual(), 1.0)?;
+    for endpoint in &model.endpoints {
+        variance_and_derivative(&endpoint.residual, 1.0)?;
+    }
     let q = model.eta_dimension();
     let m = model.kappa_dimension() * schedule.group_count();
     let warm_start = std::cell::RefCell::new(vec![0.0; m]);

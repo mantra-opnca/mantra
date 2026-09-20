@@ -16,6 +16,92 @@
     "log SIGMA_MET",
     "ETA_CL_RENAL"
   ],
+  "eta_curvature_by_endpoint": [
+    {
+      "metabolite": 31.12427803900721,
+      "multi_data": 38.91349360574705,
+      "parent": 7.789215566739898,
+      "parent_share": 0.20016747007237393,
+      "subject": "subject-01"
+    },
+    {
+      "metabolite": 25.15822465926449,
+      "multi_data": 25.84631212940215,
+      "parent": 0.6880874701377238,
+      "parent_share": 0.026622268844109877,
+      "subject": "subject-02"
+    },
+    {
+      "metabolite": 26.862061850383995,
+      "multi_data": 36.586330842802035,
+      "parent": 9.724268992418104,
+      "parent_share": 0.26578967522596575,
+      "subject": "subject-03"
+    },
+    {
+      "metabolite": 29.65011346788026,
+      "multi_data": 29.290205213816442,
+      "parent": -0.3599082540637397,
+      "parent_share": -0.012287665840387043,
+      "subject": "subject-04"
+    },
+    {
+      "metabolite": 18.81079383485129,
+      "multi_data": 26.69971448100705,
+      "parent": 7.888920646155825,
+      "parent_share": 0.29546835235888463,
+      "subject": "subject-05"
+    },
+    {
+      "metabolite": 25.89713799396779,
+      "multi_data": 29.641090527659337,
+      "parent": 3.743952533691619,
+      "parent_share": 0.12630954081119156,
+      "subject": "subject-06"
+    },
+    {
+      "metabolite": 27.57330450364161,
+      "multi_data": 32.40173925257488,
+      "parent": 4.82843474893334,
+      "parent_share": 0.14901776448773893,
+      "subject": "subject-07"
+    },
+    {
+      "metabolite": 27.44844595708922,
+      "multi_data": 32.37745561465247,
+      "parent": 4.929009657563313,
+      "parent_share": 0.1522358555973951,
+      "subject": "subject-08"
+    },
+    {
+      "metabolite": 29.908514619963377,
+      "multi_data": 33.03967872278633,
+      "parent": 3.1311641028230284,
+      "parent_share": 0.09476981084151902,
+      "subject": "subject-09"
+    },
+    {
+      "metabolite": 27.668183495075333,
+      "multi_data": 30.636367309026795,
+      "parent": 2.9681838139515335,
+      "parent_share": 0.09688432652643421,
+      "subject": "subject-10"
+    },
+    {
+      "metabolite": 20.580603178014016,
+      "multi_data": 24.145468375228617,
+      "parent": 3.5648651972146723,
+      "parent_share": 0.14764116983839243,
+      "subject": "subject-11"
+    },
+    {
+      "metabolite": 18.897197605720606,
+      "multi_data": 20.978176863865713,
+      "parent": 2.0809792581451774,
+      "parent_share": 0.09919733595771114,
+      "subject": "subject-12"
+    }
+  ],
   "finite_difference_grid": [
     {
       "max_scaled_error": 0.012088416006774606,

@@ -23,7 +23,7 @@ coordinate block is laid out endpoint by endpoint. Cross-endpoint residual corre
 modelled (a different, jointly specified likelihood), and per-record combined likelihoods are #82,
 not this issue.
 
-## Evidence (Stage 1, every commit)
+## Evidence (Stage 1, every commit; Stage 2 below)
 
 `cargo test -p mantra-engine --test multi_endpoint` and `cargo test -p mantra-cli --test
 multi_endpoint_cli`, plus unit tests in `mantra-model` and `mantra-data`. Expected values are hand-derived
@@ -70,7 +70,7 @@ is ignored, so the refactor did not perturb any existing numerics.
 | `endpoint` on a dose/reset/series record | Rejected when the document is read/validated |
 | Two endpoints sharing a residual parameter | `Unsupported`: endpoints must own disjoint residual parameters |
 | Multiple components | `Unsupported` (structural composition is a separate capability) |
-| Information operators, every `mantra-fit` optimizer and uncertainty entry point, occasion-level/`iov_lumped` execution, checkpointed adjoint | `Unsupported`: "does not yet support multi-endpoint models (issue #46)" |
+| Cross-endpoint residual correlation, per-record combined likelihoods (#82) | Not modelled: endpoints are conditionally independent given the random effects |
 
 ## Measured evidence
 
@@ -140,21 +140,95 @@ metabolite compartment observed on `DV_Metabolite`, each endpoint with its own a
 `scipy.linalg.expm` of a rate matrix assembled in the script (no MANTRA code), with fixed-seed IIV and
 per-endpoint noise, one censored parent row, one missing metabolite row and one excluded parent row.
 `just validation` writes `reports/simulation.json`, `reports/laplace_objective.json` and
-`reports/diagnostics.json`.
+`reports/diagnostics.json`, plus the Stage 2 reports (`geometry.json`, `information_residual.json`,
+`fit.json`, `uncertainty.json`, `stage2_evidence.json`). `parent_metabolite_two_endpoint_initial.model.json`
+is the same model with every parameter moved by a fixed factor away from the generating value; the fit
+starts there.
 
-## Stage 2 (decision gate — not built yet)
+## Stage 2: information, fit, geometry, occasion/IOV, adjoint, adapter
 
-Open scientific questions to settle with evidence before choosing defaults, tracked inside #46:
+Every guard Stage 1 left in place is lifted; each site now selects a record's error model with
+`plan.endpoint_residual(prediction.endpoint)` and indexes residual coordinates through the endpoint's own
+`residual_range`. Nothing reads "the" error model of a multi-endpoint plan any more.
 
-- **Information decomposition.** The expected/observed information and the Laplace metric need a
-  per-endpoint decomposition. Does one endpoint dominate the eta Hessian (metric scale mismatch when
-  endpoint scales differ by orders of magnitude), and does the fixed-effect metric need per-endpoint
-  weighting before an optimizer is safe?
-- **Identifiability.** A metabolite endpoint constrains different structural parameters than the parent;
-  the geometry reports (spectra, rank, record contributions) should attribute weak directions to the
-  endpoint that fails to inform them.
-- **Fit.** Whether the optimizers work unchanged once the information operators are per-endpoint, and
-  sim-est recovery of both endpoints' sigmas on this cohort.
-- **Adjoint.** The checkpointed adjoint has one scalar output channel; a multi-endpoint form needs one
-  channel per endpoint.
-- **Occasion/IOV × multi-endpoint**, and PharmPy adapter translation of multi-endpoint models.
+| Path | Evidence (each fails under the first-endpoint mutant it targets) |
+|---|---|
+| Expected / conditional Gauss-Newton / matrix-free information, residual-log information (`mantra-information`) | `cargo test -p mantra-information --test multi_endpoint`: hand-derived eta=0 FIM (`1/sigma^2` additive, `1/(sigma^2 f^2) + 2/f^2` proportional), factorization into endpoint-filtered single-endpoint FIMs to 1e-10, dense = matrix-free, residual block = a per-record count on the owning endpoint's coordinate. Mutant (every record weighted by the first endpoint) fails 5 of 7. |
+| Record attribution, geometry, CLI `information` / `geometry` | `endpoint` on every observation-class record's information and geometry contribution (missing and excluded rows included); `cargo test -p mantra-cli --test multi_endpoint_cli`. |
+| All eight optimizers and the uncertainty report (`mantra-fit`) | `cargo test -p mantra-fit --test multi_endpoint`: each optimizer improves the objective and moves both endpoints' error scales toward their truth from a perturbed start; RTR recovers every parameter within 25%; the uncertainty report names the endpoint that owns each residual coordinate. |
+| Occasion-level and `iov_lumped` execution, conditional objective, joint derivatives, directional third-order contraction | `cargo test -p mantra-engine --test multi_endpoint_occasion`: factorization block by block in the joint coordinate (zero cross-endpoint residual curvature), central finite differences on each endpoint's own residual coordinate, third-order contraction against a finite difference of the joint Hessian, and endpoint-declaration-order invariance of the joint Laplace, `block_elimination` and `linearized_kappa` objectives (the marginal objectives do not factorize by endpoint). |
+| Checkpointed adjoint | `cargo test -p mantra-engine --test multi_endpoint` and `--test initial_state`: one output row per endpoint, parent and metabolite records sharing every sampling time, gradient equal to the forward joint gradient in every block, and across a partial reset in both directions (the terminal-state rows sit after the endpoint rows). |
+| PharmPy adapter | `adapters/pharmpy` tests: one dependent variable and DVID per endpoint, exact reconstruction asserted directly (not through `export_envelope`, which falls back to the source package on a hash mismatch), a multi-DV model is never read as one endpoint, metadata that disagrees with the PharmPy statements is rejected, and per-DVID predictions match MANTRA and hand-derived closed forms. |
+
+### Measured evidence
+
+<!-- stage2:start -->
+Regenerated by `just validation` (`validation/scripts/verify_multi_endpoint_stage2.py`, which fails on regression). These are measurements for the decision gate; nothing here changes an optimizer default or adds per-endpoint weighting.
+
+**Metric scale.** Per-endpoint share of the fixed-effect expected FIM at the generating model (`eta = 0`), summed from the per-record decomposition (which recomposes the population matrix to 4.63e-16):
+
+| Endpoint | Records (obs/cens/miss/excl) | Trace share | Rank | Condition (own rank) |
+|---|---|---|---|---|
+| `DV_Parent` | 118/1/0/1 | 31.1% | 8 | 2.74e+07 |
+| `DV_Metabolite` | 95/0/1/0 | 68.9% | 8 | 5.31e+06 |
+| combined | | 100% | 10 of 12 | 4.83e+06 |
+
+The metabolite endpoint's largest information eigenvalue is 2.09x the parent's. Diagonal shares: `KA` 13% metabolite; `CL_RENAL` 82% metabolite; `V_PARENT` 6% metabolite; `Q_TISSUE` 65% metabolite; `V_TISSUE` 92% metabolite; `CL_HEPATIC` 12% metabolite; `K_BILIARY` 96% metabolite; `K_GALLBLADDER` 82% metabolite; `K_EHC` 80% metabolite; `K_MET` 99% metabolite; `CL_MET` 100% metabolite; `V_MET` 100% metabolite.
+
+**Eta curvature.** The data part of the eta Hessian at `eta = 0`, summed over subjects, is 51 from `DV_Parent` and 310 from `DV_Metabolite` (86% metabolite); the *observed* parent curvature is negative for subject-04 (an observed, not expected, Hessian need not be positive for one endpoint alone).
+
+**Identifiability.** Information each endpoint puts on the eigen-directions of the combined matrix (smallest eigenvalues; loadings are in the log chart):
+
+| Direction | Eigenvalue | Dominant loadings | Information from parent | from metabolite | Parent share |
+|---|---|---|---|---|---|
+| null | 8.31e-12 | `Q_TISSUE` +0.45, `CL_RENAL` +0.45, `V_PARENT` +0.45 | 2.74e-11 | -1.06e-12 |  |
+| null | 0 | `CL_MET` +0.71, `V_MET` +0.71, `KA` +0.00 | 0 | 1.62e-27 |  |
+| weak #9 | 0.0707 | `CL_RENAL` +0.72, `V_TISSUE` -0.68, `Q_TISSUE` -0.14 | 0.0431 | 0.0276 | 61% |
+| weak #8 | 0.499 | `Q_TISSUE` +0.67, `K_EHC` -0.48, `K_GALLBLADDER` +0.41 | 0.353 | 0.146 | 71% |
+| weak #7 | 17.6 | `K_EHC` +0.62, `Q_TISSUE` +0.53, `K_GALLBLADDER` -0.44 | 10.6 | 6.98 | 60% |
+
+The combined information has numerical rank 10 of 12: the 2 null directions are scale invariances of the *amount* readout (only rate constants such as `CL/V` enter), and both endpoints project numerically zero information on them (below 1e-8 of the largest eigenvalue), so no endpoint is the one that fails to inform them. The weakest informed directions, by contrast, are informed by both endpoints in comparable amounts (parent share column), so neither endpoint alone is what leaves them weak. One of them is `CL_MET` and `V_MET` scaled together (equal same-sign loadings in the log chart: only `CL_MET/V_MET` enters). The parent endpoint has exactly zero information on `CL_MET`, `V_MET`, which only the metabolite endpoint informs; it does inform `K_MET`, through the recirculation loop back to the gut.
+
+**Residual scales.** The residual-log expected information has one coordinate per endpoint (`SIGMA_ADD` (DV_Parent), `SIGMA_MET` (DV_Metabolite)); its normalized off-diagonal is 0.00553 (nonzero only through the eta coupling of the marginal covariance).
+
+**Fit recovery.** `riemannian_trust_region_product_manifold` from a perturbed start, 42 iterations, converged = True, objective 104.666. Error scales (each endpoint's own):
+
+| Parameter | Endpoint | Truth | Start | Estimate | Estimate / truth | SD |
+|---|---|---|---|---|---|---|
+| `SIGMA_ADD` | `DV_Parent` | 0.5 | 0.8 | 0.531 | 1.06 | 0.0347 |
+| `SIGMA_MET` | `DV_Metabolite` | 0.3 | 0.195 | 0.27 | 0.90 | 0.0196 |
+
+Identifiable quantities (rate constants; the fit's individual clearances and volumes are not separately identified):
+
+| Rate | Truth | Start | Estimate | Estimate / truth | Note |
+|---|---|---|---|---|---|
+| k_a (KA) | 2.5 | 3.25 | 2.52 | 1.01 |  |
+| k_el_p (CL_RENAL/V_PARENT) | 0.04 | 0.024 | 6.75e-09 | 0.00 | weakly informed (small eigenvalue) |
+| k_dist_p (Q_TISSUE/V_PARENT) | 0.1 | 0.064 | 0.0939 | 0.94 |  |
+| k_redist_p (Q_TISSUE/V_TISSUE) | 0.05 | 0.0333 | 1.3e-13 | 0.00 | weakly informed (small eigenvalue) |
+| k_hep (CL_HEPATIC/V_PARENT) | 1.5 | 0.96 | 1.55 | 1.04 |  |
+| k_biliary (K_BILIARY) | 0.5 | 0.65 | 0.532 | 1.06 |  |
+| k_gallbladder (K_GALLBLADDER) | 0.4 | 0.3 | 0.304 | 0.76 |  |
+| k_ehc (K_EHC) | 0.6 | 0.75 | 0.849 | 1.41 |  |
+| k_met (K_MET) | 0.3 | 0.24 | 0.293 | 0.98 |  |
+| k_el_m (CL_MET/V_MET) | 0.2 | 0.282 | 0.193 | 0.96 |  |
+
+Individual parameters (the null directions let a volume and its clearances drift together, and the weakly informed rates run to a bound): `KA` 1.01x, `CL_RENAL` 2.07e-07x, `V_PARENT` 1.23x, `Q_TISSUE` 1.15x, `V_TISSUE` 4.42e+11x, `CL_HEPATIC` 1.27x, `K_BILIARY` 1.06x, `K_GALLBLADDER` 0.761x, `K_EHC` 1.41x, `K_MET` 0.976x, `CL_MET` 0.991x, `V_MET` 1.03x. `OMEGA` 0.0261 vs truth 0.04.
+
+All eight optimizers are exercised on a smaller identifiable two-endpoint model by `cargo test -p mantra-fit --test multi_endpoint` (each improves the objective and moves both endpoints' error scales toward their truth; RTR recovers every parameter within 25%).
+<!-- stage2:end -->
+
+### Decision gates (resolved)
+
+- **Per-endpoint weighting: not needed.** The likelihood already weights every record by its own
+  endpoint's estimated variance, which is the principled weighting; extra objective weights would stop the
+  estimator being maximum likelihood, and a fitted weight is not identifiable against its sigma (only
+  `w / sigma^2` enters). The metabolite dominating the information trace (69%) and the eta curvature (86%)
+  above is real information, not a defect. Fisher-type metrics (natural gradient, RTR) already account for
+  it and are scale-invariant, and all eight optimizers converged or improved on the two-endpoint models
+  without any weighting. Revisit only if an optimizer fails on a markedly more lopsided model; a metric
+  scaling for the Euclidean optimizers would be an optimizer-only change that leaves the optimum alone.
+- **Identifiability flagging: tracked in #61.** The exact null directions of an amount readout (`CL`/`V`
+  scale invariances) appear here only as zero eigenvalues and fit-at-a-bound behaviour. Flagging them in the
+  post-hoc diagnostic report (uniquely, ambiguously or not identified, with per-endpoint attribution) is a
+  scope note on #61, not part of #46.

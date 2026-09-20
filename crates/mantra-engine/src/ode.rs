@@ -2204,14 +2204,6 @@ fn endpoint_compartment(model: &ExecutableModelPlan, endpoint: usize) -> Result<
     })
 }
 
-/// The compartment of the plan's sole endpoint, for paths that have no per-record endpoint
-/// selection yet (occasion-aware and adjoint solves): a multi-endpoint plan is rejected with
-/// `context` named, never silently scored on the first endpoint.
-fn single_endpoint_compartment(model: &ExecutableModelPlan, context: &str) -> Result<usize> {
-    model.require_single_endpoint(context)?;
-    Ok(endpoint_compartments(model)?[0])
-}
-
 /// The `GenericOde` analogue of `crate::simulate_subject_forward`: iterates `subject.events`,
 /// advancing state one diffsol solve per elapsed interval, applying each event's boundary effect
 /// (bolus/infusion/observation) exactly like the closed-form kernel's own `State`/`propagate`
@@ -2416,7 +2408,6 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
     }
     let eta = &latent[..q];
     let n = ode.compartments.len();
-    single_endpoint_compartment(model, "simulate_subject_ode_occasion_aware_forward")?;
     let plan = Rc::new(model.clone());
     let fixed: BTreeMap<SemanticId, ForwardValue> = model
         .model
@@ -3411,6 +3402,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
 fn value_only_prediction(
     subject: &SubjectEvents,
     record: &mantra_data::EventRecord,
+    endpoint: usize,
     prediction: f64,
 ) -> Option<Prediction> {
     let (record_state, observation, lloq, exclusion_reason) = match &record.event {
@@ -3441,8 +3433,7 @@ fn value_only_prediction(
         subject: subject.subject.clone(),
         time: record.time,
         source_row: record.source_row,
-        // Only the single-endpoint-guarded adjoint paths build value-only predictions.
-        endpoint: 0,
+        endpoint,
         prediction,
         record_state,
         observation,
@@ -3722,8 +3713,10 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     }
     let n = ode.compartments.len();
     let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
-    let endpoint_index =
-        single_endpoint_compartment(model, "simulate_subject_ode_forward_adjoint_chunk")?;
+    // One output row per endpoint (issue #46): row `e` reads endpoint `e`'s compartment, so each
+    // record's prediction and its `dL/dy` seed sit in its own endpoint's row.
+    let endpoint_compartments = endpoint_compartments(model)?;
+    let endpoint_count = endpoint_compartments.len();
     let dose_index = ode
         .compartments
         .iter()
@@ -3840,7 +3833,25 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             dy0: link.carried_state.as_ref().map(|_| vec![0.0; n]),
         });
     }
-    let mut times: Vec<f64> = observation_records.iter().map(|r| r.time).collect();
+    // One column per distinct observation time: records of different endpoints observed at the
+    // same time (a parent and its metabolite) share a column and read their own endpoint's row.
+    // Times are sorted, so a repeat is always the previous column.
+    let time_scale_for_columns = observation_records
+        .iter()
+        .fold(1.0_f64, |acc, record| acc.max(record.time.abs()));
+    let mut times: Vec<f64> = Vec::with_capacity(observation_records.len());
+    let mut record_columns: Vec<usize> = Vec::with_capacity(observation_records.len());
+    for record in &observation_records {
+        match times.last() {
+            Some(&last) if (record.time - last).abs() <= 1e-9 * time_scale_for_columns => {
+                record_columns.push(times.len() - 1);
+            }
+            _ => {
+                times.push(record.time);
+                record_columns.push(times.len() - 1);
+            }
+        }
+    }
 
     let time_scale = times
         .iter()
@@ -3851,6 +3862,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
     // The end-of-chunk state is observed through `n` extra identity outputs at the reset time
     // (`terminal_column`), sharing the last observation's column when it falls on that time.
     let extra_outputs = if link.terminal.is_some() { n } else { 0 };
+    let output_count = endpoint_count + extra_outputs;
     let terminal_column = link.terminal.as_ref().map(|terminal| match times.last() {
         Some(&last) if (last - terminal.time).abs() <= boundary_epsilon => times.len() - 1,
         _ => {
@@ -4210,23 +4222,41 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         }
     };
 
-    // Output 0 is the endpoint; outputs `1..=extra_outputs` are the identity map on the state.
+    // Outputs `0..endpoint_count` are the endpoints' compartments; the next `extra_outputs` are the
+    // identity map on the state.
+    let out_compartments = endpoint_compartments.clone();
     let out = move |x: &V, _p: &V, _t: f64, y: &mut V| {
-        y[0] = x[endpoint_index];
+        for (e, &compartment) in out_compartments.iter().enumerate() {
+            y[e] = x[compartment];
+        }
         for i in 0..extra_outputs {
-            y[1 + i] = x[i];
+            y[out_compartments.len() + i] = x[i];
         }
     };
+    let jac_compartments = endpoint_compartments.clone();
     let out_jac_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
-        y[0] = v[endpoint_index];
+        for (e, &compartment) in jac_compartments.iter().enumerate() {
+            y[e] = v[compartment];
+        }
         for i in 0..extra_outputs {
-            y[1 + i] = v[i];
+            y[jac_compartments.len() + i] = v[i];
         }
     };
+    let adj_compartments = endpoint_compartments.clone();
     let out_adj_mul = move |_x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+        let offset = adj_compartments.len();
         for i in 0..n {
-            let endpoint = if i == endpoint_index { v[0] } else { 0.0 };
-            let identity = if extra_outputs > 0 { v[1 + i] } else { 0.0 };
+            let endpoint: f64 = adj_compartments
+                .iter()
+                .enumerate()
+                .filter(|(_, &compartment)| compartment == i)
+                .map(|(e, _)| v[e])
+                .sum();
+            let identity = if extra_outputs > 0 {
+                v[offset + i]
+            } else {
+                0.0
+            };
             y[i] = -(endpoint + identity);
         }
     };
@@ -4317,13 +4347,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         .sens_atol(vec![atol; n])
         .rhs_adjoint_implicit(rhs, jac, rhs_adjoint, rhs_sens_adjoint)
         .init_adjoint(init, init_sens_adjoint, n)
-        .out_adjoint_implicit(
-            out,
-            out_jac_mul,
-            out_adj_mul,
-            out_sens_adj,
-            1 + extra_outputs,
-        )
+        .out_adjoint_implicit(out, out_jac_mul, out_adj_mul, out_sens_adj, output_count)
         .root_adjoint_implicit(root, root_jac, root_adjoint, root_sens_adjoint, nroots)
         .reset_adjoint_implicit(reset, reset_jac, reset_adjoint, reset_sens_adjoint)
         .build()
@@ -4349,7 +4373,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
 
     let terminal_state = terminal_column.map(|column| {
         (0..n)
-            .map(|i| forward_soln.get_index(1 + i, column))
+            .map(|i| forward_soln.get_index(endpoint_count + i, column))
             .collect::<Vec<f64>>()
     });
     if link.forward_only {
@@ -4362,25 +4386,23 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
     }
 
     let mut predictions = Vec::with_capacity(observation_records.len());
-    let mut dgdu_values = Vec::with_capacity(observation_records.len());
-    for (j, record) in observation_records.iter().copied().enumerate() {
-        let pred = forward_soln.get_index(0, j);
-        let Some(prediction) = value_only_prediction(subject, record, pred) else {
+    let ctx = *problem.context();
+    let mut dgdu_mat = ctx.dense_mat_zeros::<V>(output_count, times.len());
+    for (record, &column) in observation_records.iter().copied().zip(&record_columns) {
+        let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+        let pred = forward_soln.get_index(endpoint, column);
+        let Some(prediction) = value_only_prediction(subject, record, endpoint, pred) else {
             continue;
         };
+        // Records of one endpoint that share a time share a cell; their seeds add.
         let contribution = dgdu(&prediction)?;
-        dgdu_values.push(contribution);
+        let seeded = dgdu_mat.get_index(endpoint, column);
+        dgdu_mat.set_index(endpoint, column, seeded + contribution);
         predictions.push(prediction);
-    }
-
-    let ctx = *problem.context();
-    let mut dgdu_mat = ctx.dense_mat_zeros::<V>(1 + extra_outputs, times.len());
-    for (j, value) in dgdu_values.iter().enumerate() {
-        dgdu_mat.set_index(0, j, *value);
     }
     if let (Some(column), Some(terminal)) = (terminal_column, &link.terminal) {
         for (i, seed) in terminal.seed.iter().enumerate() {
-            dgdu_mat.set_index(1 + i, column, *seed);
+            dgdu_mat.set_index(endpoint_count + i, column, *seed);
         }
     }
 
@@ -5969,10 +5991,6 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     let n = latent.len();
     let width = fixed_dim + scope.width(q, r, n);
     let n_compartments = ode.compartments.len();
-    single_endpoint_compartment(
-        model,
-        "simulate_subject_ode_occasion_aware_second_order_pass_with_fixed",
-    )?;
     let plan = Rc::new(model.clone());
     let fixed: BTreeMap<SemanticId, SecondOrderDual> = model
         .model

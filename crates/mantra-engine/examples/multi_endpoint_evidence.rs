@@ -9,7 +9,10 @@
 //!    informs which coordinate — and the residual of `parent + metabolite = multi` (minus the eta
 //!    prior's own gradient),
 //! 3. a step-size grid of the exact joint gradient against central finite differences,
-//! 4. per-record predictions and observations for plotting.
+//! 4. per-record predictions and observations for plotting,
+//! 5. each endpoint's share of the eta curvature (the data part of the eta Hessian, i.e. the
+//!    endpoint-filtered plan's Hessian minus the shared prior curvature `1/omega`), per subject —
+//!    Stage 2 research question "does one endpoint dominate the eta Hessian?".
 //!
 //! Writes `validation/multi_endpoint/reports/evidence.json`; `validation/scripts/plot_multi_endpoint.py`
 //! renders the figures and the README tables from it.
@@ -91,6 +94,10 @@ fn main() {
     let mut gradient_parent = vec![0.0; coordinate_names.len()];
     let mut gradient_metabolite = vec![0.0; coordinate_names.len()];
     let mut worst_factorization = 0.0_f64;
+    let omega = multi.omega[0][0];
+    let prior_curvature = 1.0 / omega;
+    let eta_index = p + r_total;
+    let mut eta_curvature_rows = Vec::new();
     for subject in &subjects {
         let all = population(&subject_records(&records, subject, None));
         let only_parent = population(&subject_records(&records, subject, Some("DV_Parent")));
@@ -126,13 +133,23 @@ fn main() {
             "factorization_residual": residual,
         }));
 
-        let (_, g_multi, _) =
+        let (_, g_multi, h_multi) =
             conditional_nll_joint_gradient_hessian(&multi, &all, &eta, solver).unwrap();
-        let (_, g_parent, _) =
+        let (_, g_parent, h_parent) =
             conditional_nll_joint_gradient_hessian(&parent, &only_parent, &eta, solver).unwrap();
-        let (_, g_metabolite, _) =
+        let (_, g_metabolite, h_metabolite) =
             conditional_nll_joint_gradient_hessian(&metabolite, &only_metabolite, &eta, solver)
                 .unwrap();
+        // Single-endpoint plans carry one residual coordinate, so their eta slot is at `p + 1`.
+        let curvature_parent = h_parent[p + 1][p + 1] - prior_curvature;
+        let curvature_metabolite = h_metabolite[p + 1][p + 1] - prior_curvature;
+        eta_curvature_rows.push(json!({
+            "subject": subject,
+            "parent": curvature_parent,
+            "metabolite": curvature_metabolite,
+            "multi_data": h_multi[eta_index][eta_index] - prior_curvature,
+            "parent_share": curvature_parent / (curvature_parent + curvature_metabolite),
+        }));
         // Single-endpoint plans carry one residual coordinate; scatter it to the multi layout.
         let scatter = |g: &[f64], residual_slot: usize| {
             let mut out = vec![0.0; coordinate_names.len()];
@@ -219,6 +236,7 @@ fn main() {
         "nll_by_subject": nll_rows,
         "gradient_by_endpoint": gradient_rows,
         "finite_difference_grid": grid,
+        "eta_curvature_by_endpoint": eta_curvature_rows,
         "predictions": prediction_rows,
     });
     let path = "validation/multi_endpoint/reports/evidence.json";

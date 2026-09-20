@@ -708,7 +708,7 @@ fn generic_ode_selects_the_endpoint_compartment_per_record_at_every_derivative_o
 }
 
 #[test]
-fn directional_derivative_agrees_with_the_joint_gradient_and_the_adjoint_rejects_multi_endpoint() {
+fn directional_derivative_agrees_with_the_joint_gradient() {
     let ode = generic_ode_plan();
     let events = subject(&records());
     let eta = [0.05];
@@ -729,10 +729,30 @@ fn directional_derivative_agrees_with_the_joint_gradient_and_the_adjoint_rejects
         "{} vs {expected}",
         directional[0]
     );
-    // The checkpointed adjoint has one scalar output channel; it must reject, not score endpoint 0.
-    let error = conditional_nll_adjoint_gradient(&ode, &events, &eta, solver()).unwrap_err();
-    assert!(
-        error.to_string().contains("multi-endpoint"),
-        "unexpected error: {error}"
-    );
+}
+
+/// The checkpointed adjoint carries one output row per endpoint. Parent and metabolite records
+/// share their sampling times here (plus a censored, a missing and an excluded row), so the
+/// adjoint's per-time columns hold two endpoints' seeds at once. Its `[fixed; residual; eta]`
+/// gradient must equal the forward-mode joint gradient in every block, including each endpoint's
+/// own residual coordinate.
+#[test]
+fn checkpointed_adjoint_gradient_matches_the_forward_joint_gradient_on_two_endpoints() {
+    let ode = generic_ode_plan();
+    let events = subject(&records());
+    let eta = [0.05];
+    let (_, forward, _) =
+        conditional_nll_joint_gradient_hessian(&ode, &events, &eta, solver()).unwrap();
+    let adjoint = conditional_nll_adjoint_gradient(&ode, &events, &eta, solver()).unwrap();
+    assert_eq!(adjoint.len(), forward.len());
+    for (index, (a, f)) in adjoint.iter().zip(&forward).enumerate() {
+        assert!(
+            (a - f).abs() < 1e-5 * (1.0 + f.abs()),
+            "gradient[{index}]: adjoint {a} vs forward {f}"
+        );
+    }
+    // Both residual coordinates carry gradient of their own; a single shared output row would
+    // score every record on endpoint 0 and leave the second exactly zero.
+    let p = ode.fixed_parameter_ids.len();
+    assert!(adjoint[p].abs() > 1e-3 && adjoint[p + 1].abs() > 1e-3);
 }

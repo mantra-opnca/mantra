@@ -11,7 +11,10 @@ parent, `SIGMA_MET` for the metabolite), from a fixed seed.
 Observation times differ per endpoint and include one censored parent row, one missing metabolite
 row, and one excluded parent row per cohort, so every record state is exercised on both endpoints.
 
-Writes validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json.
+Writes validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json and
+the perturbed starting model `parent_metabolite_two_endpoint_initial.model.json` (each parameter
+scaled by a fixed factor away from the generating value) that the Stage 2 fit-recovery check starts
+from.
 """
 
 import json
@@ -80,7 +83,27 @@ def amounts(eta, time):
     return expm(rate_matrix(eta) * time) @ x0
 
 
+# Fixed multiplicative offsets of the starting point from the generating parameters: alternating
+# above and below truth so no single direction is favoured.
+START_FACTORS = {
+    "KA": 1.3, "CL_RENAL": 0.75, "V_PARENT": 1.25, "Q_TISSUE": 0.8, "V_TISSUE": 1.2,
+    "CL_HEPATIC": 0.8, "K_BILIARY": 1.3, "K_GALLBLADDER": 0.75, "K_EHC": 1.25, "K_MET": 0.8,
+    "CL_MET": 1.2, "V_MET": 0.85, "SIGMA_ADD": 1.6, "SIGMA_MET": 0.65,
+}
+
+
+def write_initial_model():
+    document = json.loads((FIXTURES / "parent_metabolite_two_endpoint.model.json").read_text())
+    document["scientific_model"]["id"] = "parent-metabolite-two-endpoint-initial"
+    for parameter in document["scientific_model"]["parameters"]:
+        parameter["value"] = parameter["value"] * START_FACTORS[parameter["id"]]
+    out = FIXTURES / "parent_metabolite_two_endpoint_initial.model.json"
+    out.write_text(json.dumps(document, indent=2) + "\n")
+    print(f"wrote {out.relative_to(ROOT)}")
+
+
 def main():
+    write_initial_model()
     rng = random.Random(SEED)
     records = []
     row = 0

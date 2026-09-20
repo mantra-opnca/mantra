@@ -103,7 +103,10 @@ where
                             record.source_row
                         ))
                     })?;
-                let weight = fisher_weight(crate::sole_residual(model)?, base[row].prediction);
+                let weight = fisher_weight(
+                    model.endpoint_residual(base[row].endpoint),
+                    base[row].prediction,
+                );
                 records.push(WeightedRecordSensitivity {
                     weight,
                     gradient: sensitivities[row].fixed_log_derivatives.clone(),

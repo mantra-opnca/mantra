@@ -139,6 +139,10 @@ pub struct RecordGeometryContribution {
     pub subject: SubjectId,
     pub source_row: usize,
     pub time: f64,
+    /// Endpoint the record was observed on (issue #46); omitted for single-endpoint records that
+    /// do not name one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
     pub record_state: String,
     pub included: bool,
     pub treatment: String,
@@ -161,6 +165,9 @@ pub struct ProbePrediction {
     pub subject: SubjectId,
     pub source_row: usize,
     pub time: f64,
+    /// Endpoint id of the prediction; present only for multi-endpoint models (issue #46).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
     pub baseline_prediction: f64,
     pub perturbed_prediction: f64,
     pub prediction_change: f64,
@@ -558,6 +565,7 @@ fn record_geometry(
                 subject: item.subject.clone(),
                 source_row: item.source_row,
                 time: item.time,
+                endpoint: item.endpoint.clone(),
                 record_state: item.record_state.clone(),
                 included: item.included,
                 treatment: item.treatment.clone(),
@@ -658,6 +666,8 @@ fn probe_branch(
                     subject: perturbed.subject.clone(),
                     source_row: perturbed.source_row,
                     time: perturbed.time,
+                    endpoint: (updated.endpoints.len() > 1)
+                        .then(|| updated.endpoints[perturbed.endpoint].id.0.clone()),
                     baseline_prediction: baseline.prediction,
                     perturbed_prediction: perturbed.prediction,
                     prediction_change: perturbed.prediction - baseline.prediction,

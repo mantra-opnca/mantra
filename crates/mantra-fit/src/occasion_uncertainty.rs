@@ -204,7 +204,6 @@ pub fn estimate_occasion_parameter_uncertainty(
 ) -> Result<OccasionParameterUncertaintyReport> {
     request.validate()?;
     package.validate()?;
-    crate::require_single_endpoint_package(package, "estimate_occasion_parameter_uncertainty")?;
     validate_fit_structure(&package.scientific_model, &fit.model)?;
 
     let source_model_hash = package.semantic_hash()?;

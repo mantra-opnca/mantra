@@ -17,6 +17,7 @@ def _evaluate_pharmpy_ode_numeric(
     times: list[float],
     dose: float,
     etas: dict[str, float] | None = None,
+    ipred_name: str = "IPRED",
 ) -> list[float]:
     """Numerically evaluate predictions for a PharmPy model with an ODE system.
 
@@ -92,7 +93,7 @@ def _evaluate_pharmpy_ode_numeric(
     # 5. Evaluate after_odes (IPRED)
     pred_stmt = None
     for s in model.statements.after_odes:
-        if str(s.symbol) in ("IPRED", "PRED"):
+        if str(s.symbol) in (ipred_name, "PRED"):
             pred_stmt = s
             break
 
@@ -117,8 +118,24 @@ def evaluate_pharmpy_predictions(
     times: list[float],
     dose: float,
     etas: dict[str, float] | None = None,
+    dvid: int = 1,
 ) -> list[float]:
-    """Evaluate predictions on a PharmPy Model given observation times and a dose."""
+    """Evaluate predictions on a PharmPy Model given observation times and a dose.
+
+    `dvid` selects which dependent variable's prediction (`IPRED` for DVID 1, `IPRED_<dvid>`
+    beyond) a multi-endpoint model returns (issue #46). PharmPy's own prediction evaluators read
+    the first dependent variable only, so any multi-DV model is integrated numerically here.
+    """
+    multi = len(model.dependent_variables) > 1
+    if dvid != 1 and not multi:
+        raise ValueError(f"dvid {dvid} requested from a single-endpoint model")
+    if multi and not 1 <= dvid <= len(model.dependent_variables):
+        raise ValueError(f"dvid {dvid} is not one of the model's {len(model.dependent_variables)} DVIDs")
+    if multi:
+        if not pm.has_odes(model):
+            raise ValueError("multi-endpoint prediction evaluation requires an ODE-based model")
+        ipred_name = "IPRED" if dvid == 1 else f"IPRED_{dvid}"
+        return _evaluate_pharmpy_ode_numeric(model, times, dose, etas, ipred_name)
     if pm.has_odes(model):
         num_comps = len(model.statements.ode_system.eqs) if model.statements.ode_system else 0
         if num_comps <= 2 and pm.has_linear_odes(model):
@@ -168,18 +185,23 @@ def compute_prediction_fingerprint(
     times: list[float],
     dose: float,
     etas: dict[str, float] | None = None,
+    dvid: int = 1,
 ) -> dict[str, Any]:
-    """Compute a deterministic SHA-256 fingerprint for PharmPy predictions."""
-    preds = evaluate_pharmpy_predictions(model, times, dose, etas)
-    content = json.dumps(
-        {
-            "times": times,
-            "dose": dose,
-            "etas": etas or {},
-            "predictions": preds,
-        },
-        sort_keys=True,
-    )
+    """Compute a deterministic SHA-256 fingerprint for PharmPy predictions.
+
+    A multi-endpoint model's fingerprint is taken per DVID; a `dvid` of 1 on a single-endpoint model
+    hashes exactly what it always has.
+    """
+    preds = evaluate_pharmpy_predictions(model, times, dose, etas, dvid)
+    payload: dict[str, Any] = {
+        "times": times,
+        "dose": dose,
+        "etas": etas or {},
+        "predictions": preds,
+    }
+    if len(model.dependent_variables) > 1:
+        payload["dvid"] = dvid
+    content = json.dumps(payload, sort_keys=True)
     fp_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
     return {
         "model": model.name,

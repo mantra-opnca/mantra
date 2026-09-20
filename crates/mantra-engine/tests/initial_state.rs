@@ -780,6 +780,18 @@ fn checkpointed_adjoint_matches_forward_gradient_across_a_mid_course_dose() {
 /// parameter-valued baseline in *both* compartments, so a partial reset leaves a survivor whose
 /// amount, and whose baseline sensitivity, must both carry through the checkpointed adjoint.
 fn two_compartment_ode(prediction: &str) -> ExecutableModelPlan {
+    compile_document(&two_compartment_document(prediction))
+}
+
+fn compile_document(document: &Value) -> ExecutableModelPlan {
+    load_model_package(&serde_json::to_vec(document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn two_compartment_document(prediction: &str) -> Value {
     let mut document = base_document();
     let scientific = &mut document["scientific_model"];
     let params = scientific["parameters"].as_array_mut().unwrap();
@@ -833,11 +845,7 @@ fn two_compartment_ode(prediction: &str) -> ExecutableModelPlan {
         "initial_state": {"Central": {"source": "individual", "id": "A0C_i"},
                           "Peripheral": {"source": "individual", "id": "A0P_i"}}
     }]);
-    load_model_package(&serde_json::to_vec(&document).unwrap())
-        .unwrap()
-        .package
-        .compile()
-        .unwrap()
+    document
 }
 
 #[test]
@@ -1815,4 +1823,55 @@ fn derivative_styles_agree_for_a_parameter_baseline_on_every_kernel() {
         &[0.1, -0.15],
         1e-6,
     );
+}
+
+/// Issue #46: two endpoints on one system, `Central` (additive `SIGMA_ADD`) and `Peripheral`
+/// (proportional `SIGMA_PROP`), across a partial reset. The adjoint carries one output row per
+/// endpoint plus the identity rows that read the surviving state at the reset, so the terminal
+/// seed must land on the rows *after* the endpoint rows; a survivor read from row 1 would take the
+/// wrong compartment's value. Records of both endpoints share every sampling time.
+#[test]
+fn checkpointed_adjoint_matches_forward_gradient_across_a_partial_reset_on_two_endpoints() {
+    let mut document = two_compartment_document("Central");
+    document["scientific_model"]["endpoints"] = json!([
+        {"id": "CENTRAL", "component": "PK",
+         "prediction": {"compartment": {"id": "Central"}},
+         "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}},
+        {"id": "PERIPHERAL", "component": "PK",
+         "prediction": {"compartment": {"id": "Peripheral"}},
+         "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+    ]);
+    // The fixture's additive sigma (0.05) against amounts of tens of mg would put the adjoint's
+    // seeds near 1e4, past what its quadrature tolerance resolves; scale it to the data.
+    for parameter in document["scientific_model"]["parameters"]
+        .as_array_mut()
+        .unwrap()
+    {
+        if parameter["id"] == "SIGMA_ADD" {
+            parameter["value"] = json!(5.0);
+        }
+    }
+    let plan = compile_document(&document);
+    let on = |endpoint: &str, row: usize, time: f64, value: f64| {
+        let mut record = observed(row, time, value);
+        record.endpoint = Some(mantra_types::SemanticId(endpoint.into()));
+        record
+    };
+    for reset_compartment in ["Peripheral", "Central"] {
+        adjoint_matches_forward(
+            &plan,
+            &[
+                on("CENTRAL", 0, 0.5, 2.5),
+                on("PERIPHERAL", 1, 0.5, 8.0),
+                on("CENTRAL", 2, 2.0, 2.2),
+                on("PERIPHERAL", 3, 2.0, 9.0),
+                reset(4, 3.0, None, &[reset_compartment]),
+                on("CENTRAL", 5, 4.0, 2.0),
+                on("PERIPHERAL", 6, 4.0, 8.5),
+                on("CENTRAL", 7, 6.0, 1.4),
+                on("PERIPHERAL", 8, 6.0, 7.0),
+            ],
+            &[0.15, -0.2],
+        );
+    }
 }

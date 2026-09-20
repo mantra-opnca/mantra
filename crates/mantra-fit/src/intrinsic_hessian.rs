@@ -212,7 +212,6 @@ pub fn fit_rtr_intrinsic_experimental(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
-    initial.require_single_endpoint("fit_rtr_intrinsic_experimental")?;
     // Differentiating the metric (`numerical_metric_jacobian`) at perturbed points has no
     // conditional modes to linearize a Gauss-Newton block at (issue #190): only the default `Auto`
     // is accepted, and it errors explicitly rather than guessing modes if the eta=0 block is ever

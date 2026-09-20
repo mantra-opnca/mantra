@@ -16,8 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::population_conditional_nll_closure::population_laplace_nll_implicit_function_theorem_closure;
 use crate::{
-    factorization_status, observation_model_name, parameter_names, zero_matrix, InformationKind,
-    InformationMatrix,
+    factorization_status, parameter_names, zero_matrix, InformationKind, InformationMatrix,
 };
 
 fn default_samples() -> usize {
@@ -221,7 +220,7 @@ pub fn monte_carlo_expected_fim(
         ),
         random_effect_treatment:
             "marginalized via Laplace approximation per replicate; conditional mode differentiated via implicit function theorem".into(),
-        observation_model: observation_model_name(crate::sole_residual(model)?).into(),
+        observation_model: crate::observation_model_label(model),
         censoring_treatment:
             "BLQ/M3 records simulated below LLOQ and evaluated via declared likelihood tail integral".into(),
         missing_treatment: "excluded from likelihood with explicit zero contribution".into(),

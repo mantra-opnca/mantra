@@ -310,9 +310,12 @@ mod tests {
             predictions
                 .iter()
                 .filter_map(|prediction| {
-                    crate::record_nll_derivatives(prediction, plan.primary_residual())
-                        .unwrap()
-                        .map(|(nll, _, _)| nll)
+                    crate::record_nll_derivatives(
+                        prediction,
+                        plan.endpoint_residual(prediction.endpoint),
+                    )
+                    .unwrap()
+                    .map(|(nll, _, _)| nll)
                 })
                 .sum()
         };

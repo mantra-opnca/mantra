@@ -461,6 +461,13 @@
         "derivation": {
           "$ref": "#/$defs/ParameterDerivation"
         },
+        "endpoint": {
+          "description": "The endpoint that owns this residual coordinate (issue #46). Present only for the\nresidual parameters of a multi-endpoint plan, where the bare parameter id does not say\nwhich endpoint's error model it scales.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "kind": {
           "$ref": "#/$defs/NaturalParameterKind"
         },

@@ -168,6 +168,11 @@ pub struct RecordInformationContribution {
     pub subject: SubjectId,
     pub source_row: usize,
     pub time: f64,
+    /// The endpoint the record was observed on, when the source record names one (issue #46).
+    /// Present for every observation-class record of a multi-endpoint model, including missing
+    /// and excluded rows, so attribution never merges endpoints.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub endpoint: Option<String>,
     pub record_state: String,
     pub included: bool,
     pub treatment: String,
@@ -204,13 +209,25 @@ fn fisher_weight(error: &ResidualError, prediction: f64) -> f64 {
     error.fisher_weight(prediction)
 }
 
-/// The error model of a plan's sole endpoint. The information operators built on it (expected/
-/// observed/Monte Carlo FIM, Laplace closures, screening) differentiate and weight every record by
-/// one error model, so a multi-endpoint plan is rejected explicitly rather than read through its
-/// first endpoint (issue #46 Stage 2 owns the per-endpoint information decomposition).
-pub(crate) fn sole_residual(model: &ExecutableModelPlan) -> Result<&ResidualError> {
-    model.require_single_endpoint("the information operators")?;
-    Ok(model.primary_residual())
+/// The observation-model label of a plan: the single endpoint's error model name, or one
+/// `endpoint=name` entry per endpoint for a multi-endpoint plan (issue #46), so a report never
+/// implies that one error model weighted every record.
+pub(crate) fn observation_model_label(model: &ExecutableModelPlan) -> String {
+    if model.endpoints.len() == 1 {
+        return observation_model_name(model.primary_residual()).into();
+    }
+    let entries: Vec<String> = model
+        .endpoints
+        .iter()
+        .map(|endpoint| {
+            format!(
+                "{}={}",
+                endpoint.id.0,
+                observation_model_name(&endpoint.residual)
+            )
+        })
+        .collect();
+    format!("per_endpoint: {}", entries.join(", "))
 }
 
 pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
@@ -359,7 +376,10 @@ where
                                 record.source_row
                             ))
                         })?;
-                    let weight = fisher_weight(sole_residual(model)?, base[row].prediction);
+                    let weight = fisher_weight(
+                        model.endpoint_residual(base[row].endpoint),
+                        base[row].prediction,
+                    );
                     for (values_row, left) in record_values
                         .iter_mut()
                         .zip(&sensitivities[row].fixed_log_derivatives)
@@ -377,6 +397,7 @@ where
                     subject: subject.subject.clone(),
                     source_row: record.source_row,
                     time: record.time,
+                    endpoint: record.endpoint.as_ref().map(|id| id.0.clone()),
                     record_state: record_state.into(),
                     included,
                     treatment: match &record.event {
@@ -414,7 +435,7 @@ where
             chart: model.fixed_chart_description(),
             expectation: labels.expectation.into(),
             random_effect_treatment: labels.random_effect_treatment.into(),
-            observation_model: observation_model_name(sole_residual(model)?).into(),
+            observation_model: observation_model_label(model),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
@@ -579,6 +600,7 @@ pub(crate) fn subject_only_record_contributions(
                 subject: subject.subject.clone(),
                 source_row: record.source_row,
                 time: record.time,
+                endpoint: record.endpoint.as_ref().map(|id| id.0.clone()),
                 record_state: record_state.into(),
                 included,
                 treatment: match &record.event {
@@ -723,7 +745,7 @@ pub fn population_observed_hessian_decomposition(
             expectation: "none - observed information at the realized data and current fixed-effect point".into(),
             random_effect_treatment:
                 "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity - no finite differencing anywhere in this quantity".into(),
-            observation_model: observation_model_name(sole_residual(model)?).into(),
+            observation_model: observation_model_label(model),
             censoring_treatment:
                 "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator".into(),
             missing_treatment:
@@ -884,7 +906,7 @@ pub fn subject_score_outer_product_decomposition(
             expectation: "none - empirical outer-product-of-gradients (sandwich/OPG) estimator at the realized data".into(),
             random_effect_treatment:
                 "marginalized via Laplace approximation; conditional mode differentiated exactly via the implicit function theorem (issue #27), including the log-determinant term's exact theta-sensitivity (same total-derivative treatment as the observed Hessian) - no finite differencing anywhere in this quantity".into(),
-            observation_model: observation_model_name(sole_residual(model)?).into(),
+            observation_model: observation_model_label(model),
             censoring_treatment:
                 "BLQ/M3 likelihood contribution included via the declared conditional likelihood; not separately decomposed by record for this operator".into(),
             missing_treatment:
@@ -936,6 +958,9 @@ fn omega_coordinate_names(eta_ids: &[SemanticId]) -> Vec<String> {
 /// `ResidualError::fisher_weight`.
 struct SubjectLinearization {
     included_predictions: Vec<f64>,
+    /// Index into `ExecutableModelPlan::endpoints` of each included record (issue #46): selects
+    /// the record's own error model in `R` and in its derivative w.r.t. residual coordinates.
+    included_endpoints: Vec<usize>,
     jacobian: Vec<Vec<f64>>,
     covariance: Vec<Vec<f64>>,
 }
@@ -964,6 +989,7 @@ fn subject_linearization(
         .map(|(index, _)| index)
         .collect();
     let included_predictions: Vec<f64> = included.iter().map(|&row| base[row].prediction).collect();
+    let included_endpoints: Vec<usize> = included.iter().map(|&row| base[row].endpoint).collect();
     let jacobian: Vec<Vec<f64>> = included
         .iter()
         .map(|&row| sensitivities[row].eta_derivatives.clone())
@@ -979,13 +1005,18 @@ fn subject_linearization(
                 }
             }
             if r == c {
-                value += 1.0 / fisher_weight(sole_residual(model)?, included_predictions[r]);
+                value += 1.0
+                    / fisher_weight(
+                        model.endpoint_residual(included_endpoints[r]),
+                        included_predictions[r],
+                    );
             }
             covariance[r][c] = value;
         }
     }
     Ok(SubjectLinearization {
         included_predictions,
+        included_endpoints,
         jacobian,
         covariance,
     })
@@ -1275,7 +1306,7 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
             chart: "log-cholesky".into(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
             random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
-            observation_model: observation_model_name(sole_residual(model)?).into(),
+            observation_model: observation_model_label(model),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
@@ -1372,12 +1403,15 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                             let mut minus = coordinates.clone();
                             plus[b] += step;
                             minus[b] -= step;
-                            let residual_plus = sole_residual(&model.with_residual_log_coordinates(&plus)?)?.clone();
-                            let residual_minus = sole_residual(&model.with_residual_log_coordinates(&minus)?)?.clone();
+                            let model_plus = model.with_residual_log_coordinates(&plus)?;
+                            let model_minus = model.with_residual_log_coordinates(&minus)?;
                             let mut derivative = vec![vec![0.0; m]; m];
                             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                                let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
-                                let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                                // Only the endpoint that owns coordinate `b` changes; every other
+                                // record's plus/minus weights are identical, so its entry is 0.
+                                let endpoint = linearization.included_endpoints[row];
+                                let r_plus = 1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction);
+                                let r_minus = 1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction);
                                 derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                             }
                             derivatives.push(derivative);
@@ -1433,12 +1467,15 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                             let mut minus = coordinates.clone();
                             plus[b] += step;
                             minus[b] -= step;
-                            let residual_plus = sole_residual(&model.with_residual_log_coordinates(&plus)?)?.clone();
-                            let residual_minus = sole_residual(&model.with_residual_log_coordinates(&minus)?)?.clone();
+                            let model_plus = model.with_residual_log_coordinates(&plus)?;
+                            let model_minus = model.with_residual_log_coordinates(&minus)?;
                             let mut derivative = vec![vec![0.0; m]; m];
                             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
-                                let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
-                                let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                                // Only the endpoint that owns coordinate `b` changes; every other
+                                // record's plus/minus weights are identical, so its entry is 0.
+                                let endpoint = linearization.included_endpoints[row];
+                                let r_plus = 1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction);
+                                let r_minus = 1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction);
                                 derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                             }
                             derivatives.push(derivative);
@@ -1514,7 +1551,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
             chart: model.residual_chart_description(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
             random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
-            observation_model: observation_model_name(sole_residual(model)?).into(),
+            observation_model: observation_model_label(model),
             censoring_treatment:
                 "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
                     .into(),
@@ -2616,21 +2653,16 @@ mod tests {
                     let mut minus = coordinates.clone();
                     plus[b] += step;
                     minus[b] -= step;
-                    let residual_plus = model
-                        .with_residual_log_coordinates(&plus)
-                        .unwrap()
-                        .primary_residual()
-                        .clone();
-                    let residual_minus = model
-                        .with_residual_log_coordinates(&minus)
-                        .unwrap()
-                        .primary_residual()
-                        .clone();
+                    let model_plus = model.with_residual_log_coordinates(&plus).unwrap();
+                    let model_minus = model.with_residual_log_coordinates(&minus).unwrap();
                     let mut derivative = vec![vec![0.0; m]; m];
                     for (row, &prediction) in linearization.included_predictions.iter().enumerate()
                     {
-                        let r_plus = 1.0 / fisher_weight(&residual_plus, prediction);
-                        let r_minus = 1.0 / fisher_weight(&residual_minus, prediction);
+                        let endpoint = linearization.included_endpoints[row];
+                        let r_plus =
+                            1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction);
+                        let r_minus = 1.0
+                            / fisher_weight(model_minus.endpoint_residual(endpoint), prediction);
                         derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                     }
                     derivatives.push(derivative);

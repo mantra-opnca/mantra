@@ -121,11 +121,17 @@ def from_pharmpy(
     cs_statement = None
     y_assignment = None
     ipred_assignment = None
+    # Every dependent variable's assignment, keyed by symbol name (issue #46): a multi-endpoint
+    # PharmPy model has one `Y_k` per DVID, and each carries its own residual parameters.
+    dependent_names = {str(symbol) for symbol in model.dependent_variables}
+    dependent_assignments: dict[str, Any] = {}
 
     for s in model.statements:
         if hasattr(s, "ode_system") or s.__class__.__name__ == "CompartmentalSystem":
             cs_statement = s
         elif hasattr(s, "symbol"):
+            if s.symbol.name in dependent_names:
+                dependent_assignments[s.symbol.name] = s
             if s.symbol.name == "Y":
                 y_assignment = s
             elif s.symbol.name in ("IPRED", "PRED"):
@@ -140,10 +146,10 @@ def from_pharmpy(
     parameters: list[ParameterIR] = []
     # Identify residual parameters from Y assignment if possible
     residual_param_names: set[str] = set()
-    if y_assignment:
-        y_expr = y_assignment.expression._sympy_() if hasattr(y_assignment.expression, "_sympy_") else y_assignment.expression
+    for assignment in dependent_assignments.values() or ([y_assignment] if y_assignment else []):
+        y_expr = assignment.expression._sympy_() if hasattr(assignment.expression, "_sympy_") else assignment.expression
         for free_symb in y_expr.free_symbols:
-            if free_symb.name in model.parameters and free_symb.name not in ("IPRED", "Y"):
+            if free_symb.name in model.parameters and not free_symb.name.startswith(("IPRED", "Y")):
                 residual_param_names.add(free_symb.name)
 
     for p in model.parameters:
@@ -189,9 +195,12 @@ def from_pharmpy(
             )
         )
 
-    # Now convert individual parameter assignments
+    # Now convert individual parameter assignments. Output symbols (`Y`/`IPRED`, and every further
+    # dependent variable's `Y_k`/`IPRED_k`, issue #46) are endpoints, not individual parameters.
+    output_names = {"Y", "IPRED", "PRED"} | dependent_names
+    output_names |= {f"IPRED_{k}" for k in range(2, len(dependent_names) + 1)}
     for s in model.statements:
-        if hasattr(s, "symbol") and s.symbol.name not in ("Y", "IPRED", "PRED") and hasattr(s, "expression") and s != cs_statement:
+        if hasattr(s, "symbol") and s.symbol.name not in output_names and hasattr(s, "expression") and s != cs_statement:
             ip_id = s.symbol.name
             ast_expr = sympy_to_mantra_ast(s.expression, symbol_types)
             indiv_params.append(
@@ -386,6 +395,11 @@ def from_pharmpy(
             for e in mantra_meta["endpoints"]
         ]
 
+    if len(model.dependent_variables) > 1:
+        endpoints = _verified_multi_endpoint_list(
+            model, endpoints, mantra_meta, dependent_assignments, parameters, certificate_entries
+        )
+
     mantra_ir = MantraModelIR(
         id=model.name or "reconstructed_model",
         schema_version=target_schema,
@@ -408,3 +422,83 @@ def from_pharmpy(
     }
 
     return package, certificate
+
+
+def _likelihood_parameter_names(likelihood: LikelihoodIR) -> set[str]:
+    """The residual parameter ids a likelihood references (`sigma`, `sigma_add`, `sigma_prop`, ...)."""
+    return {
+        value
+        for key, value in likelihood.properties.items()
+        if key.startswith("sigma") and isinstance(value, str)
+    }
+
+
+def _verified_multi_endpoint_list(
+    model: Model,
+    endpoints: list[EndpointIR],
+    mantra_meta: dict[str, Any],
+    dependent_assignments: dict[str, Any],
+    parameters: list[ParameterIR],
+    certificate_entries: list[dict[str, str]],
+) -> list[EndpointIR]:
+    """Endpoints of a multi-DV PharmPy model, checked against the model itself.
+
+    A PharmPy model with several dependent variables is never read as a single endpoint. The
+    endpoint list comes from the MANTRA metadata block (PharmPy carries no MANTRA endpoint ids or
+    prediction kinds), and it is verified independently against the PharmPy statements: the
+    metadata must declare one endpoint per DVID, and dependent variable `k` must reference exactly
+    the residual parameters endpoint `k` declares and none of another endpoint's. Anything else is
+    an unsupported (not silently guessed) translation.
+    """
+
+    def unsupported(explanation: str) -> ValueError:
+        certificate_entries.append(
+            {"construct": "endpoints.dvid", "class": "unsupported", "explanation": explanation}
+        )
+        return ValueError(explanation)
+
+    dvids = sorted(model.dependent_variables.items(), key=lambda item: item[1])
+    if "endpoints" not in mantra_meta:
+        raise unsupported(
+            f"PharmPy model declares {len(dvids)} dependent variables but carries no MANTRA "
+            "endpoint metadata; a multi-DV model is not read as a single endpoint"
+        )
+    if len(endpoints) != len(dvids):
+        raise unsupported(
+            f"MANTRA metadata declares {len(endpoints)} endpoints for {len(dvids)} dependent variables"
+        )
+    if [dvid for _, dvid in dvids] != list(range(1, len(dvids) + 1)):
+        raise unsupported(f"dependent-variable DVIDs {[d for _, d in dvids]} are not 1..{len(dvids)}")
+    residual_owner: dict[str, str] = {}
+    for endpoint in endpoints:
+        for name in _likelihood_parameter_names(endpoint.likelihood):
+            if name in residual_owner:
+                raise unsupported(f"residual parameter {name} is shared by endpoints {residual_owner[name]} and {endpoint.id}")
+            residual_owner[name] = endpoint.id
+    parameter_ids = {p.id for p in parameters}
+    for (symbol, dvid), endpoint in zip(dvids, endpoints):
+        assignment = dependent_assignments.get(str(symbol))
+        if assignment is None:
+            raise unsupported(f"dependent variable {symbol} (DVID {dvid}) has no assignment")
+        expression = assignment.expression
+        expression = expression._sympy_() if hasattr(expression, "_sympy_") else expression
+        referenced = {free.name for free in expression.free_symbols} & set(residual_owner)
+        declared = _likelihood_parameter_names(endpoint.likelihood)
+        if not declared <= parameter_ids:
+            raise unsupported(
+                f"endpoint {endpoint.id} references residual parameters {sorted(declared - parameter_ids)} "
+                "that are not model parameters"
+            )
+        if referenced != declared:
+            raise unsupported(
+                f"dependent variable {symbol} (DVID {dvid}) uses residual parameters "
+                f"{sorted(referenced)} but endpoint {endpoint.id} declares {sorted(declared)}"
+            )
+        certificate_entries.append(
+            {
+                "construct": f"endpoint.{endpoint.id}.dvid",
+                "class": "exact",
+                "explanation": f"{symbol} (DVID {dvid}) verified against endpoint {endpoint.id}'s residual parameters",
+            }
+        )
+    return endpoints

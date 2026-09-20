@@ -287,3 +287,220 @@ def test_cli_commands_and_fingerprint(tmp_path):
     fp_data = json.loads(res.stdout)
     assert "fingerprint" in fp_data
     assert len(fp_data["predictions"]) == 3
+
+
+# ---------------------------------------------------------------------------------------------
+# Issue #46: several continuous endpoints on one structural component.
+# ---------------------------------------------------------------------------------------------
+
+
+def _two_assay_package():
+    """The oral one-compartment fixture observed by two assays of one analyte."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    package["scientific_model"]["endpoints"] = [
+        {
+            "id": "ASSAY_A",
+            "component": "PK",
+            "prediction": "central_concentration",
+            "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"},
+        },
+        {
+            "id": "ASSAY_B",
+            "component": "PK",
+            "prediction": "central_concentration",
+            "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"},
+        },
+    ]
+    return package
+
+
+def _parent_metabolite_package():
+    """A `generic_ode` parent -> metabolite chain; each endpoint reads its own compartment."""
+    state = lambda name: {"op": "state", "id": name}  # noqa: E731
+    individual = lambda name: {"op": "individual", "id": name}  # noqa: E731
+    parameter = lambda id, value, role: {  # noqa: E731
+        "id": id, "value": value, "unit": {"symbol": "1"}, "domain": "positive" if role == "structural" else "nonnegative", "role": role,
+    }
+    return {
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "parent-metabolite",
+            "parameters": [
+                parameter("K12", 0.35, "structural"),
+                parameter("KE", 0.25, "structural"),
+                parameter("KM", 0.12, "structural"),
+                parameter("SIGMA_ADD", 0.6, "residual"),
+                parameter("SIGMA_MET", 0.15, "residual"),
+            ],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_KE"], "covariance": [[0.09]]}],
+            "individual_parameters": [
+                {"id": "k12", "unit": {"symbol": "1"}, "expression": {"op": "fixed", "id": "K12"}},
+                {"id": "ke", "unit": {"symbol": "1"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "KE"},
+                    {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KE"}}]}},
+                {"id": "km", "unit": {"symbol": "1"}, "expression": {"op": "fixed", "id": "KM"}},
+            ],
+            "components": [{
+                "kind": "generic_ode", "id": "PK", "compartments": ["Parent", "Metabolite"],
+                "derivatives": [
+                    {"op": "multiply", "args": [
+                        {"op": "subtract", "left": {"op": "constant", "value": 0.0},
+                         "right": {"op": "add", "args": [individual("k12"), individual("ke")]}},
+                        state("Parent")]},
+                    {"op": "subtract",
+                     "left": {"op": "multiply", "args": [individual("k12"), state("Parent")]},
+                     "right": {"op": "multiply", "args": [individual("km"), state("Metabolite")]}},
+                ],
+                "dose_compartment": "Parent",
+            }],
+            "endpoints": [
+                {"id": "DV_Parent", "component": "PK",
+                 "prediction": {"compartment": {"id": "Parent"}},
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}},
+                {"id": "DV_Metabolite", "component": "PK",
+                 "prediction": {"compartment": {"id": "Metabolite"}},
+                 "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_MET"}},
+            ],
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {},
+    }
+
+
+def test_two_endpoints_export_one_dependent_variable_each_and_round_trip_exactly():
+    for package in (_two_assay_package(), _parent_metabolite_package()):
+        model, certificate = to_pharmpy(package)
+        assert certificate["accepted"] is True
+        assert {str(k): v for k, v in model.dependent_variables.items()} == {"Y": 1, "Y_2": 2}
+        assert "DVID" in [column.name for column in model.datainfo]
+        constructs = {entry["construct"]: entry["class"] for entry in certificate["entries"]}
+        first, second = (e["id"] for e in package["scientific_model"]["endpoints"])
+        assert constructs["endpoints.dvid"] == "exact"
+        assert any(c.startswith(f"endpoint.{first}.residual.") for c in constructs)
+        assert any(c.startswith(f"endpoint.{second}.residual.") for c in constructs)
+        # Each dependent variable references only its own endpoint's residual parameter.
+        assignments = {str(s.symbol): s for s in model.statements if hasattr(s, "symbol")}
+        sigmas = {
+            0: {e for e in ("SIGMA_ADD",)},
+            1: {"SIGMA_PROP", "SIGMA_MET"},
+        }
+        y_free = {name: {str(f) for f in assignments[name].expression.free_symbols} for name in ("Y", "Y_2")}
+        assert y_free["Y"] & sigmas[0] and not (y_free["Y"] & sigmas[1])
+        assert y_free["Y_2"] & sigmas[1] and not (y_free["Y_2"] & sigmas[0])
+
+        # Reconstruction is asserted directly: `export_envelope` falls back to the source package
+        # on a hash mismatch, which would mask a wrong multi-endpoint reconstruction.
+        reconstructed, reconstruction_certificate = from_pharmpy(model)
+        assert canonical_hash(reconstructed["scientific_model"]) == canonical_hash(
+            package["scientific_model"]
+        )
+        verified = [
+            e for e in reconstruction_certificate["entries"] if e["construct"].endswith(".dvid")
+        ]
+        assert [e["class"] for e in verified] == ["exact", "exact"]
+
+        envelope = export_envelope(package)
+        rebuilt, imported = import_envelope(envelope)
+        assert rebuilt["scientific_model"] == package["scientific_model"]
+        assert imported["accepted"] is True
+
+
+def test_single_endpoint_export_is_unchanged_by_multi_endpoint_support():
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    model, certificate = to_pharmpy(package)
+    assert {str(k): v for k, v in model.dependent_variables.items()} == {"Y": 1}
+    assert "DVID" not in [column.name for column in model.datainfo]
+    assert not any(e["construct"].startswith("endpoint.") for e in certificate["entries"])
+    assert "endpoints.dvid" not in {e["construct"] for e in certificate["entries"]}
+
+
+def test_multi_dv_pharmpy_model_is_never_read_as_one_endpoint():
+    import pytest
+
+    model, _ = to_pharmpy(_two_assay_package())
+    # Without the MANTRA metadata a two-DV model has no endpoint ids or prediction kinds.
+    bare = model.replace(description="")
+    with pytest.raises(ValueError, match="2 dependent variables"):
+        from_pharmpy(bare)
+
+    # Metadata that disagrees with the PharmPy statements is rejected, not trusted: swap the two
+    # endpoints' residual parameters in the metadata so DVID 1 no longer matches its own sigma.
+    prefix = "MANTRA-METADATA:"
+    meta = json.loads(model.description[len(prefix):])
+    meta["endpoints"][0]["likelihood"], meta["endpoints"][1]["likelihood"] = (
+        meta["endpoints"][1]["likelihood"],
+        meta["endpoints"][0]["likelihood"],
+    )
+    tampered = model.replace(description=prefix + json.dumps(meta))
+    with pytest.raises(ValueError, match="uses residual parameters"):
+        from_pharmpy(tampered)
+
+    # An endpoint count that disagrees with the number of dependent variables is rejected.
+    meta = json.loads(model.description[len(prefix):])
+    meta["endpoints"] = meta["endpoints"][:1]
+    short = model.replace(description=prefix + json.dumps(meta))
+    with pytest.raises(ValueError, match="1 endpoints for 2 dependent variables"):
+        from_pharmpy(short)
+
+
+def test_two_endpoint_predictions_match_mantra_per_endpoint(tmp_path):
+    package = _parent_metabolite_package()
+    package_path = tmp_path / "chain.model.json"
+    package_path.write_text(json.dumps(package))
+    times = [0.5, 1.0, 2.0, 4.0, 8.0]
+    records = [
+        {"subject": "s1", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose",
+         "administration": "iv", "amount": 100.0}
+    ]
+    row = 1
+    for time in times:
+        for endpoint in ("DV_Parent", "DV_Metabolite"):
+            records.append(
+                {"subject": "s1", "time": time, "order": None, "source_row": row,
+                 "endpoint": endpoint, "kind": "observation", "value": 1.0}
+            )
+            row += 1
+    events_path = tmp_path / "chain.events.json"
+    events_path.write_text(json.dumps({
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg"},
+        "records": records,
+    }))
+    simulated = subprocess.run(
+        ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", "simulate",
+         str(package_path), str(events_path)],
+        capture_output=True, text=True, check=True, cwd=Path(__file__).parents[3],
+    )
+    rows = [r for r in json.loads(simulated.stdout) if r["record_state"] == "observed"]
+    model, _ = to_pharmpy(package)
+    for dvid, endpoint in ((1, "DV_Parent"), (2, "DV_Metabolite")):
+        mantra = [r["prediction"] for r in rows if r["endpoint"] == endpoint]
+        pharmpy = evaluate_pharmpy_predictions(model, times=times, dose=100.0, dvid=dvid)
+        # MANTRA integrates `generic_ode` with a BDF solver at ~1e-6 tolerance; PharmPy's side is
+        # Radau at 1e-12, so the cross-runtime bound is the solver's, not the endpoints'.
+        comparison = compare_predictions(mantra, pharmpy, atol=1e-8, rtol=1e-5)
+        assert comparison["passed"] is True, (endpoint, comparison)
+    # PharmPy's per-DVID predictions are anchored to the hand-derived closed forms
+    # A(t) = D e^{-a t} and M(t) = D k12 / (a - km) (e^{-km t} - e^{-a t}), a = k12 + ke, eta = 0.
+    import math
+
+    a = 0.35 + 0.25
+    for dvid, closed in (
+        (1, lambda t: 100.0 * math.exp(-a * t)),
+        (2, lambda t: 100.0 * 0.35 / (a - 0.12) * (math.exp(-0.12 * t) - math.exp(-a * t))),
+    ):
+        predictions = evaluate_pharmpy_predictions(model, times=times, dose=100.0, dvid=dvid)
+        for time, value in zip(times, predictions):
+            assert abs(value - closed(time)) < 1e-8, (dvid, time, value, closed(time))
+    # The two endpoints genuinely differ, so a fingerprint that read one compartment would fail.
+    parent = evaluate_pharmpy_predictions(model, times=times, dose=100.0, dvid=1)
+    metabolite = evaluate_pharmpy_predictions(model, times=times, dose=100.0, dvid=2)
+    assert max(abs(a - b) for a, b in zip(parent, metabolite)) > 1.0
+    fingerprints = {
+        dvid: compute_prediction_fingerprint(model, times=times, dose=100.0, dvid=dvid)["fingerprint"]
+        for dvid in (1, 2)
+    }
+    assert fingerprints[1] != fingerprints[2]

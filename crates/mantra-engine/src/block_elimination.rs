@@ -140,7 +140,7 @@ pub(crate) fn truncated_carrier(
             PredictionRecordState::Missing | PredictionRecordState::Excluded
         ) {
             let weight = model
-                .primary_residual()
+                .endpoint_residual(record.prediction.endpoint)
                 .fisher_weight(record.prediction.prediction);
             // A coordinate's sensitivity is the sum over every live slot it owns.
             let mut merged: Vec<(usize, f64)> = Vec::with_capacity(slots.len());
@@ -155,8 +155,10 @@ pub(crate) fn truncated_carrier(
                 data_information_diagonal[slot] += weight * g * g;
             }
         }
-        let Some((record_nll, d1, d2)) =
-            record_nll_derivatives(&record.prediction, model.primary_residual())?
+        let Some((record_nll, d1, d2)) = record_nll_derivatives(
+            &record.prediction,
+            model.endpoint_residual(record.prediction.endpoint),
+        )?
         else {
             continue;
         };
@@ -563,8 +565,10 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
             .enumerate()
             .filter_map(|(local, global)| global.map(|global| (local, global)))
             .collect();
-        let Some((record_nll, d1, d2)) =
-            record_nll_derivatives(&record.prediction, model.primary_residual())?
+        let Some((record_nll, d1, d2)) = record_nll_derivatives(
+            &record.prediction,
+            model.endpoint_residual(record.prediction.endpoint),
+        )?
         else {
             continue;
         };

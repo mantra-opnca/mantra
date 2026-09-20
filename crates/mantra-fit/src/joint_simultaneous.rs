@@ -928,7 +928,6 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         "fit_joint_simultaneous_experimental",
     )?;
-    initial.require_single_endpoint("fit_joint_simultaneous_experimental")?;
     crate::validate_fixed_effect_metric("fit_joint_simultaneous_experimental", &config.fit)?;
     if population.subjects.is_empty() {
         return Err(MantraError::Validation(
