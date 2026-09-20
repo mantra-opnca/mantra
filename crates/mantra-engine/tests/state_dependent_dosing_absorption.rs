@@ -1971,11 +1971,11 @@ fn a_savic_shape_that_is_exactly_an_integer_still_differentiates_through_the_tai
 }
 
 #[test]
-fn the_resolving_transit_path_is_exact_where_the_pruned_legacy_history_is_not() {
+fn both_transit_paths_are_exact_where_ktr_is_far_below_the_elimination_rate() {
     // A slow transit rate (ktr = 0.1 × the elimination rate) keeps mass unabsorbed long after the
-    // pruning cutoff (32.23 / μ_min) that the statically lowered path uses, so the *lowered* path
-    // is 7%-24% off here (measured against the same oracle). A model that resolves doses at
-    // execution time reads the whole history, so a read and a prediction are exact.
+    // old pruning cutoff (32.23 / μ_min), which left the statically lowered path 7%-24% off here
+    // (issue #196). Both the lowered path and a model that resolves doses at execution time must
+    // now match the oracle.
     let (cl, ktr) = (1.0, 0.01);
     let document = |sourced: bool| {
         let mut scientific = json!({
@@ -2041,7 +2041,7 @@ fn the_resolving_transit_path_is_exact_where_the_pruned_legacy_history_is_not() 
             .sum()
     };
     let resolving = values(&plan(&document(true)), &subject(false), &[0.0]);
-    let legacy = values(&plan(&document(false)), &subject(true), &[0.0]);
+    let lowered = values(&plan(&document(false)), &subject(true), &[0.0]);
     for (index, t) in [340.0, 400.0].iter().enumerate() {
         assert_close(
             resolving[index],
@@ -2049,10 +2049,11 @@ fn the_resolving_transit_path_is_exact_where_the_pruned_legacy_history_is_not() 
             1e-9,
             &format!("resolving path at {t}"),
         );
-        // The lowered path's pruning is not exact in this regime (recorded, not endorsed).
-        assert!(
-            (legacy[index] - oracle(*t)).abs() > 1e-3 * oracle(*t),
-            "if the lowered path became exact here, this documenting assertion should go"
+        assert_close(
+            lowered[index],
+            oracle(*t),
+            1e-9,
+            &format!("lowered path at {t}"),
         );
     }
 }

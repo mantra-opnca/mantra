@@ -187,7 +187,7 @@ compartments. `mammillary_linear` `absorption` dosing resolves each `Dose` recor
 (`mammillary::resolve_history_entry`: the absorption model's own sources, an event-scoped one evaluated from
 `pre_dose_amounts`) that is pushed onto the history and never re-resolved; `transit_absorption_linear` has a
 separate resolving path (`transit_absorption::simulate_subject_resolving`, taken when
-`resolves_doses_at_execution`) over the unpruned history, so a model without an event-scoped or model-sourced
+`resolves_doses_at_execution`) over the unpruned history (the lowered path prunes only by a proven 1e-15 bound, issue #196), so a model without an event-scoped or model-sourced
 dose quantity keeps the statically lowered path bit for bit (pinned by
 `tests/absorption_history_golden.rs`). The scheduler only orders records here (`Slot::Deferred`); the lag is
 part of the response, not a delayed event. `CompiledComponent::state_read_names` extends `compartment_names`

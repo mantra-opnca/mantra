@@ -161,5 +161,5 @@ integer shape), now guarded by a minimum iteration count and a regression test. 
 documented behavior. 3: two names for `k0ka`. 4: transit takes event-scoped `bioavailability` plus top-level
 `dose_values.amount`/`.lag`. Beyond the note: a stage that starts at an instant is visible at that instant
 (the start is formed as `dose_time + lag`); the transit pruning suspicion in section 4 was **measured** — the
-statically lowered path is 7%–24% off for `ktr = 0.1·μ_min`; the resolving path is exact and the lowered path is
-left unchanged and reported separately.
+statically lowered path was 7%–24% off for `ktr = 0.1·μ_min`; the resolving path was exact, and the lowered
+path's pruner (and its 50-dose cap) was then replaced by a proven cutoff in issue #196.

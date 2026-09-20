@@ -71,10 +71,18 @@ MANTRA supports both fixed Erlang transit and continuous Savic transit through a
 To handle clinical datasets with hundreds of repeated dosing records while preventing $O(N_{\mathrm{obs}} \cdot N_{\mathrm{doses}})$
 computational explosion:
 
-1. **Quantity-based rule (primary):** The slowest decay rate constant of the overall system is $\mu_{\min} = \min_j(\mu_j)$.
-   Historical doses older than $\Delta t_{\mathrm{cutoff}} = 32.23 / \mu_{\min}$ have decayed to less than $e^{-32.23} < 10^{-14}$
-   of their peak amount and are pruned first.
-2. **Capacity cap (secondary):** At most the most recent $K_{\max} = 50$ active historical doses are retained.
+A dose of age $a$ feeds central through the convolution of its Gamma input with the disposition. Splitting the
+input at $a/2$, the part absorbed before $a/2$ has decayed by $e^{-\mu_{\min} a/2}$ (the slowest disposition rate
+$\mu_{\min} = \min_j(\mu_j)$; central's residues are at most 1) and the part absorbed after $a/2$ is at most the
+fraction still unabsorbed at $a/2$, $Q(N, k_{\mathrm{tr}} a/2)$, bounded by its Chernoff bound
+$e^{-(x - N - N\ln(x/N))}$. The cutoff is the age at which both are below $10^{-15}$ of the dose:
+$\Delta t_{\mathrm{cutoff}} = \max\big(2 \cdot 34.54 / \mu_{\min},\; 2 x_c / k_{\mathrm{tr}}\big)$ with $x_c$ the smallest
+$x > N$ whose exponent reaches 34.54. It therefore also covers a transit rate far below the elimination rate
+("flip-flop", issue #196: the earlier $32.23 / \mu_{\min}$ rule left about 2% of the dose in central at the cutoff for
+$k_{\mathrm{tr}} = 0.1\,\mu_{\min}$, a 7%-24% prediction error). There is **no cap on the number of doses**: the earlier
+$K_{\max} = 50$ cap silently dropped mass that was still active. Pinned by
+`transit_absorption::tests::pruned_doses_contribute_less_than_the_tolerance_including_flip_flop` and
+`state_dependent_dosing_absorption::both_transit_paths_are_exact_where_ktr_is_far_below_the_elimination_rate`.
 
 ## Trajectory Visualizations
 
@@ -106,9 +114,7 @@ Run via `cargo run --release -p mantra-engine --example transit_absorption_indep
 
 | Fixture | Structure | Doses / Span | Oracles | Max Abs Error | Max Rel Error |
 |---|---|---|---|---:|---:|
-| `one_compartment_transit_fixed_n` | 1-comp, fixed $N=3.0$ | 60 doses / 744 h | Matrix Expm + Adaptive Simpson | $6.31 \times 10^{-12}$ | $5.27 \times 10^{-12}$ |
-| `two_compartment_transit_savic` | 2-comp, Savic $N=2.5$ | 60 doses / 744 h | Adaptive Simpson | $3.34 \times 10^{-8}$ | $1.19 \times 10^{-8}$ |
+| `one_compartment_transit_fixed_n` | 1-comp, fixed $N=3.0$ | 60 doses / 744 h | Matrix Expm + Adaptive Simpson | $6.30 \times 10^{-12}$ | $1.84 \times 10^{-12}$ |
+| `two_compartment_transit_savic` | 2-comp, Savic $N=2.5$ | 60 doses / 744 h | Adaptive Simpson | $8.21 \times 10^{-12}$ | $1.42 \times 10^{-12}$ |
 
-In `two_compartment_transit_savic`, the error across all observations up to 50 doses is $< 10^{-11}$. At late steady
-state (doses 51–60), the difference of $3.34 \times 10^{-8}$ reflects the secondary capacity cap ($K_{\max} = 50$)
-omitting the tail of doses administered more than 600 hours prior, as required by the spec.
+Both fixtures agree with their oracles to about $10^{-11}$ at every observation, including late steady state (before issue #196 the Savic fixture's error was $3.3 \times 10^{-8}$ there, from the 50-dose cap).

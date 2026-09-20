@@ -248,8 +248,9 @@ is the only name, `Δ·Q(N, x)` with `Q` the regularized upper incomplete gamma,
 `peripheral_k` (a stage name there is an unknown-compartment error). A full reset discards every earlier
 dose, including one still in its lag; a partial reset of a mammillary absorption model keeps its documented
 behavior (it resets the baseline-carried vector only), and transit rejects a partial reset. A model that
-resolves doses at execution time reads the whole transit history (no pruning), so a read and a prediction are
-exact where the lowered path's pruning is not (`ktr` much below the elimination rate).
+resolves doses at execution time reads the whole transit history (no pruning), so a read and a prediction agree
+exactly; the statically lowered path prunes only doses whose remaining contribution is below 1e-15 of their
+amount, by a bound that accounts for a slow transit rate as well as slow elimination (issue #196).
 
 Dose event **times** are differentiable: when a lag or duration is a model quantity, the event time
 carries its own derivative, so first-, second- and third-order sensitivities of every later

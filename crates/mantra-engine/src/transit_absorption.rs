@@ -8,11 +8,15 @@
 //! $$h_1(t) = \sum_{j=1}^p c_j e^{-\mu_j t}$$
 //! evaluated via guaranteed positive-term series expansions with zero catastrophic cancellation.
 //!
-//! Supports datasets with hundreds of historical dosing records via a two-tier rule-based dose
-//! pruner:
-//! 1. Quantity threshold: doses older than $\Delta t_{\mathrm{cutoff}} = 32.23 / \mu_{\min}$ have decayed
-//!    to $< 10^{-14}$ of their peak amount and are pruned first.
-//! 2. Secondary capacity cap: at most the most recent $K_{\max} = 50$ active doses are evaluated.
+//! Supports datasets with hundreds of historical dosing records by pruning doses whose remaining
+//! contribution is below $10^{-15}$ of their amount (issue #196). A dose of age $a$ feeds central
+//! through the convolution of its input with the disposition; splitting the input at $a/2$, the part
+//! absorbed before $a/2$ has decayed by $e^{-\mu_{\min} a/2}$ and the part absorbed after $a/2$ is at
+//! most the fraction still unabsorbed at $a/2$, $Q(N, k_{\mathrm{tr}} a/2)$ (the regularized upper
+//! incomplete gamma, bounded by its Chernoff bound). The cutoff is the age at which *both* are below
+//! $10^{-15}$, so it accounts for a slow transit rate ("flip-flop", $k_{\mathrm{tr}} < \mu_{\min}$)
+//! as well as for slow elimination. There is no cap on the number of doses: a cap silently drops mass
+//! that is still active.
 //!
 //! Generic over `T: DualNumber` so all sensitivity orders (first-order, second-order, and higher-order
 //! dual tensors) reuse this exact same propagation kernel without symbolic re-derivation.
@@ -21,6 +25,40 @@ use crate::mammillary::mammillary_spectral_decomposition;
 use crate::{Prediction, PredictionRecordState};
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{CompiledComponent, DualNumber, ExecutableModelPlan, MantraError, Result};
+
+/// The age beyond which a dose's remaining contribution to central is below `1e-15` of its
+/// amount (issue #196), for disposition slowest decay rate `mu_min`, transit rate `ktr` and shape
+/// `n`.
+///
+/// Splitting the input at half the age `a`: the part absorbed before `a/2` has decayed by
+/// `exp(-mu_min a/2)` (central's residues are at most 1), and the part absorbed after `a/2` is at
+/// most the unabsorbed fraction `Q(n, ktr a/2)`. `Q(n, x) <= exp(-(x - n - n ln(x/n)))` for
+/// `x > n` (the Chernoff bound of the gamma tail), so the cutoff is the larger of the two ages
+/// that bring each term below `e^-34.54 = 1e-15`.
+pub(crate) fn dose_pruning_cutoff(mu_min: f64, ktr: f64, n: f64) -> f64 {
+    const LOG_TOLERANCE: f64 = 34.538_776_394_910_684; // -ln(1e-15)
+    if !(mu_min > 0.0 && mu_min.is_finite() && ktr > 0.0 && ktr.is_finite() && n > 0.0) {
+        return f64::INFINITY;
+    }
+    let disposition = 2.0 * LOG_TOLERANCE / mu_min;
+    // Smallest x > n with x - n - n ln(x/n) >= LOG_TOLERANCE (the exponent is increasing there).
+    let exponent = |x: f64| x - n - n * (x / n).ln();
+    let mut high = n + 2.0 * LOG_TOLERANCE + 2.0 * (n * LOG_TOLERANCE).sqrt() + 1.0;
+    while exponent(high) < LOG_TOLERANCE {
+        high *= 2.0;
+    }
+    let mut low = n;
+    for _ in 0..200 {
+        let middle = 0.5 * (low + high);
+        if exponent(middle) < LOG_TOLERANCE {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    let transit = 2.0 * high / ktr;
+    disposition.max(transit)
+}
 
 /// Evaluates the scalar mode convolution:
 /// $$\mathcal{I}(\Delta t; \mu_j) = \frac{(k_{\mathrm{tr}}\Delta t)^N}{\Gamma(N+1)} \int_0^{\Delta t} \dots$$
@@ -154,12 +192,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         .iter()
         .map(|l| -l.value())
         .fold(f64::INFINITY, f64::min);
-    let dt_cutoff = if mu_min > 0.0 && mu_min.is_finite() {
-        32.23 / mu_min
-    } else {
-        f64::INFINITY
-    };
-    const MAX_ACTIVE_DOSES: usize = 50;
+    let dt_cutoff = dose_pruning_cutoff(mu_min, transit_rate.value(), transit_shape.value());
 
     let f_bio = bioavailability.unwrap_or_else(|| T::constant(1.0, dimension));
     let mut historical_doses: Vec<(f64, f64)> = Vec::new();
@@ -230,7 +263,6 @@ compartment names): absorption-stage state is dose history and cannot be partial
                     record.time,
                     &historical_doses,
                     dt_cutoff,
-                    MAX_ACTIVE_DOSES,
                     &transit_rate,
                     &transit_shape,
                     &f_bio,
@@ -258,7 +290,6 @@ compartment names): absorption-stage state is dose history and cannot be partial
                     record.time,
                     &historical_doses,
                     dt_cutoff,
-                    MAX_ACTIVE_DOSES,
                     &transit_rate,
                     &transit_shape,
                     &f_bio,
@@ -286,7 +317,6 @@ compartment names): absorption-stage state is dose history and cannot be partial
                     record.time,
                     &historical_doses,
                     dt_cutoff,
-                    MAX_ACTIVE_DOSES,
                     &transit_rate,
                     &transit_shape,
                     &f_bio,
@@ -314,7 +344,6 @@ compartment names): absorption-stage state is dose history and cannot be partial
                     record.time,
                     &historical_doses,
                     dt_cutoff,
-                    MAX_ACTIVE_DOSES,
                     &transit_rate,
                     &transit_shape,
                     &f_bio,
@@ -360,7 +389,6 @@ fn evaluate_concentration_at_time<T: DualNumber>(
     t: f64,
     doses: &[(f64, f64)],
     dt_cutoff: f64,
-    max_active_doses: usize,
     ktr: &T,
     n: &T,
     f_bio: &T,
@@ -373,7 +401,6 @@ fn evaluate_concentration_at_time<T: DualNumber>(
         t,
         doses,
         dt_cutoff,
-        max_active_doses,
         ktr,
         n,
         f_bio,
@@ -402,7 +429,6 @@ fn evaluate_dose_concentration_at_time<T: DualNumber>(
     t: f64,
     doses: &[(f64, f64)],
     dt_cutoff: f64,
-    max_active_doses: usize,
     ktr: &T,
     n: &T,
     f_bio: &T,
@@ -413,15 +439,12 @@ fn evaluate_dose_concentration_at_time<T: DualNumber>(
     let dimension = ktr.dimension();
     let mut central_amount = T::constant(0.0, dimension);
 
-    // Filter eligible historical doses: t_dose <= t and dt <= dt_cutoff
-    // To respect secondary capacity cap, take at most max_active_doses most recent ones
+    // Eligible historical doses: t_dose <= t and age <= dt_cutoff (see `dose_pruning_cutoff`).
     let eligible = doses
         .iter()
         .filter(|&&(t_dose, _)| t_dose <= t && (t - t_dose) <= dt_cutoff);
-    let count = eligible.clone().count();
-    let skip = count.saturating_sub(max_active_doses);
 
-    for &(t_dose, amount) in eligible.skip(skip) {
+    for &(t_dose, amount) in eligible {
         let dt = t - t_dose;
         if dt <= 1e-15 {
             continue;
@@ -1420,5 +1443,44 @@ mod tests {
         }
         // Boundary: nothing has been absorbed at the start.
         assert_eq!(q(2.5, 0.0), 1.0);
+    }
+
+    /// Issue #196: a dose at the pruning cutoff age contributes less than 1e-12 of its amount to
+    /// central, against the independent matrix-exponential oracle — for fast and slow elimination, and for
+    /// a transit rate far below the elimination rate (flip-flop), where the previous
+    /// `32.23 / mu_min` cutoff left ~2% of the dose in central. It also never falls below the old
+    /// cutoff's guarantee in the well-separated regime.
+    #[test]
+    fn pruned_doses_contribute_less_than_the_tolerance_including_flip_flop() {
+        use super::dose_pruning_cutoff;
+        for (cl, v1) in [(1.0_f64, 10.0_f64), (4.0, 20.0), (0.3, 30.0)] {
+            let mu = cl / v1;
+            for ktr in [0.005, 0.01, 0.1 * mu, mu, 1.2, 12.0] {
+                for n in [1_usize, 3, 8] {
+                    let cutoff = dose_pruning_cutoff(mu, ktr, n as f64);
+                    assert!(cutoff.is_finite() && cutoff > 0.0);
+                    // The independent matrix-exponential chain (integer N) handles long horizons.
+                    let central = v1
+                        * transit_absorption_matrix_exponential(
+                            1.0,
+                            None,
+                            ktr,
+                            n,
+                            cl,
+                            v1,
+                            &[],
+                            cutoff,
+                        );
+                    assert!(
+                        central < 1e-12,
+                        "cl {cl}, v {v1}, ktr {ktr}, n {n}: {central} of the dose remains at the cutoff {cutoff}"
+                    );
+                }
+            }
+        }
+        // The flip-flop case that failed: ktr = 0.1 mu needs a far longer horizon than 32.23/mu.
+        assert!(dose_pruning_cutoff(0.1, 0.01, 3.0) > 4.0 * 32.23 / 0.1);
+        // An unusable rate disables pruning rather than pruning wrongly.
+        assert!(dose_pruning_cutoff(0.1, 0.0, 3.0).is_infinite());
     }
 }
