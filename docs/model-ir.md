@@ -469,7 +469,9 @@ coordinate) maps to `T(0)`, which is `sinh(epsilon/delta)` for `shash`. Conseque
   shape parameter has an exactly-zero row. `FitConfig::fixed_effect_metric = auto` (the default)
   therefore applies to the occasion fitter too: when that block is numerically rank-deficient it is
   replaced by conditional Gauss-Newton at each subject's joint `[eta; kappa]` mode, and the switch
-  is reported in `boundary_diagnostics`. Without it a declared kappa transform stalls
+  is reported in `boundary_diagnostics`. The occasion parameter-uncertainty metric makes the same
+  choice once at the fitted point and reports it in its provenance. Without it a declared kappa
+  transform stalls
   (`validation/random_effect_transforms/kappa/README.md`).
 - `mantra diagnostics` / `fit-occasion` report `kappa_shape` (the SHASH Gaussianity diagnostic on
   the `Estimated` raw kappa EBEs, pooled over subjects and occasions, gated like the eta path at

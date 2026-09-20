@@ -32,7 +32,19 @@
       },
       "pi": 0.5154460629467948,
       "boundary_diagnostics": [],
-      "cli_diagnostics_score_p_value": 3.0301999948712565e-18
+      "cli_diagnostics_score_p_value": 3.0301999948712565e-18,
+      "uncertainty": {
+        "status": "ok",
+        "qualified": true,
+        "fixed_block": "latent_zero_expected",
+        "natural_standard_deviations": {
+          "CL": 0.06415205571150737,
+          "V": 0.1549306139934096,
+          "omega_variance[ETA_V]": 0.0047637877075821945,
+          "pi_variance[KAPPA_CL]": 0.026587935640665163,
+          "SIGMA_ADD": 0.0015833061060478975
+        }
+      }
     },
     "declared_shash": {
       "objective": -975.5300321129115,
@@ -56,7 +68,21 @@
       "objective_improvement_over_identity": 44.68712845926689,
       "median_cl": 12.928454577736774,
       "median_cl_relative_error": 0.01694588964617849,
-      "cli_diagnostics_score_p_value": 0.5237079111927229
+      "cli_diagnostics_score_p_value": 0.5237079111927229,
+      "uncertainty": {
+        "status": "warning",
+        "qualified": false,
+        "fixed_block": "conditional_gauss_newton",
+        "natural_standard_deviations": {
+          "CL": 0.39952423290497463,
+          "V": 0.14686161466635228,
+          "KAPPA_CL_EPSILON": 0.05794291872122435,
+          "KAPPA_CL_DELTA": 0.022603123379047976,
+          "omega_variance[ETA_V]": 0.004769617934022829,
+          "pi_variance[KAPPA_CL]": 0.00796156529942545,
+          "SIGMA_ADD": 0.0015810488652311112
+        }
+      }
     },
     "declared_tukey_g_h": {
       "objective": -975.5673116207942,
@@ -80,7 +106,21 @@
       "objective_improvement_over_identity": 44.724407967149546,
       "median_cl": 12.950648231941969,
       "median_cl_relative_error": 0.018691631589617508,
-      "cli_diagnostics_score_p_value": 0.2790804373724934
+      "cli_diagnostics_score_p_value": 0.2790804373724934,
+      "uncertainty": {
+        "status": "warning",
+        "qualified": false,
+        "fixed_block": "conditional_gauss_newton",
+        "natural_standard_deviations": {
+          "CL": 0.06679049147103121,
+          "V": 0.14633550112727467,
+          "KAPPA_CL_G": 0.015349799389213412,
+          "KAPPA_CL_H": 0.009431201871047944,
+          "omega_variance[ETA_V]": 0.004763345728257319,
+          "pi_variance[KAPPA_CL]": 0.02308346939799559,
+          "SIGMA_ADD": 0.0015811003946578628
+        }
+      }
     },
     "lumped_declared_shash": {
       "objective": -975.7785969238594,

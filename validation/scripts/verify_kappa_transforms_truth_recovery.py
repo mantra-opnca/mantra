@@ -28,6 +28,15 @@ Checks, each of which fails under a plausible wrong implementation:
    latent=0 metric block is blind to a kappa transform's shape parameters.
 7. `mantra diagnostics --enable-shash` (an independent CLI evaluation) agrees with the fit's own
    embedded diagnostic about which side of the Gaussianity threshold each fit falls on.
+8. `fit-occasion`'s default parameter uncertainty (expected-block-product geometry metric) is
+   finite and sensible for every parameter, shape parameters included, and its provenance says which
+   fixed-effect block it used. Before the uncertainty metric used the same conditional fallback, a
+   `tukey_g_h` shape parameter's metric row was the ridge alone (`1e-6`), giving a coordinate
+   variance of `1e6`, and shash's `CL` a standard deviation of ~18 -- an SD that is checked here to
+   be far below that. The report's `status` is `warning` (not `ok`) for the declared arms because
+   `Auto`'s switch note is itself a `boundary_diagnostics` entry, which the uncertainty
+   qualification treats as disqualifying (the eta path behaves identically); this is asserted so a
+   change is noticed, not endorsed.
 """
 
 import json
@@ -57,7 +66,7 @@ def fit_occasion(name):
     output = REPORTS / f"fit_occasion_{name}.json"
     run_cli([
         "fit-occasion", str(FIXTURES / f"{name}.model.json"), str(FIXTURES / "events.json"),
-        "--no-uncertainty", "--max-iterations", str(OCCASION_MAX_ITERATIONS), "--output", str(output),
+        "--max-iterations", str(OCCASION_MAX_ITERATIONS), "--output", str(output),
     ])
     return json.loads(output.read_text())
 
@@ -175,6 +184,30 @@ def main():
         cli_p = cli_diagnostics_score_p(report, name)
         rows[name]["cli_diagnostics_score_p_value"] = cli_p
         assert (cli_p < ALPHA) == (rows[name]["kappa_shash_score_p_value"] < ALPHA), (name, cli_p, rows[name]["kappa_shash_score_p_value"])
+
+    # 8. Parameter uncertainty.
+    for name, report in (("identity", identity), ("declared_shash", shash), ("declared_tukey_g_h", tukey)):
+        uncertainty = report["uncertainty"]
+        assert uncertainty is not None, name
+        summaries = {ps["descriptor"]["parameter"]: ps["natural"] for ps in uncertainty["parameter_summaries"]}
+        for parameter_name, summary in summaries.items():
+            sd = summary["standard_deviation"]
+            assert math.isfinite(sd) and sd > 0.0, (name, parameter_name, sd)
+        expectation = uncertainty["provenance"]["metric"]["expectation"]
+        declared = name != "identity"
+        assert ("conditional Gauss-Newton" in expectation) == declared, (name, expectation)
+        assert uncertainty["status"] == ("warning" if declared else "ok"), (name, uncertainty["status"])
+        rows[name]["uncertainty"] = {
+            "status": uncertainty["status"],
+            "qualified": uncertainty["qualification"]["qualified"],
+            "fixed_block": "conditional_gauss_newton" if declared else "latent_zero_expected",
+            "natural_standard_deviations": {k: v["standard_deviation"] for k, v in summaries.items()},
+        }
+    tukey_sd = rows["declared_tukey_g_h"]["uncertainty"]["natural_standard_deviations"]
+    assert tukey_sd["KAPPA_CL_G"] < 0.1 and tukey_sd["KAPPA_CL_H"] < 0.1, tukey_sd
+    shash_sd = rows["declared_shash"]["uncertainty"]["natural_standard_deviations"]
+    assert shash_sd["KAPPA_CL_EPSILON"] < 0.5 and shash_sd["KAPPA_CL_DELTA"] < 0.5, shash_sd
+    assert shash_sd["CL"] < 2.0, shash_sd
 
     findings["arms"] = rows
     findings["notes"] = {

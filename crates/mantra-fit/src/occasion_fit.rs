@@ -1218,7 +1218,7 @@ pub(crate) mod tests {
         model.compile().unwrap()
     }
 
-    fn box_cox_on_kappa(start: (f64, f64, f64, f64, f64)) -> ExecutableModelPlan {
+    pub(crate) fn box_cox_on_kappa(start: (f64, f64, f64, f64, f64)) -> ExecutableModelPlan {
         kappa_transformed_plan(
             start,
             mantra_model::RandomEffectTransform::BoxCox {

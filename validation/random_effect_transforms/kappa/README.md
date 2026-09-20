@@ -21,7 +21,8 @@ could not use one. This directory documents lifting that rejection and the evide
   (pinned and marginalized coordinates are excluded), with the eta path's gate (>= 10 values) and
   `--enable-shash`/`--disable-shash` switches. Per occasion group, `transformed_kappa` gives the raw
   and transformed value. No kappa SHASH diagnostic existed before this issue.
-- **Fixed-effect metric on the occasion fitter.** See section 3: this was necessary, not optional.
+- **Fixed-effect metric on the occasion fitter and its uncertainty.** See section 3: this was
+  necessary, not optional.
 
 ## 2. Unit-level evidence (`cargo test`)
 
@@ -58,6 +59,15 @@ the eta path), the whole fixed block is replaced by conditional Gauss-Newton at 
 reported in `boundary_diagnostics`. On any model where the `latent = 0` block has full rank the
 metric is bit-for-bit unchanged (asserted by a test). After the change the `tukey_g_h` fit converges
 and the shash fit reaches within `0.25` nat of the `iov_lumped` optimum (section 4).
+
+The same blindness affected parameter uncertainty (`fit-occasion`'s default report), found by
+running it on the study below: `OccasionMetricField` built its fixed block at `latent = 0`, so a
+`tukey_g_h` shape parameter's metric row was the ridge alone (`1e-6`) and its coordinate variance
+came out as `1e6`; the declared shash's `CL` had a natural SD of about `18.5` (`CL = 5.5`). The field
+now resolves the fixed block once at the fitted base point, conditional Gauss-Newton exactly when the
+`latent = 0` block is rank-deficient there, and holds that choice for every `metric_at` call so the
+finite-difference metric jet never mixes two sources (the eta path's `PopulationMetricField` does
+the same). The report's provenance says which block was used.
 
 ## 4. Truth-recovery study
 
@@ -96,6 +106,32 @@ could not show absorption; it was strengthened rather than tuned per arm.
 - **Median CL, not `CL`.** For `shash` the identifiable combination is `CL exp(sinh(epsilon/delta))`
   (`../README.md` section 3.2); `tukey_g_h` has `T(0) = 0`, so its fitted `CL` is its median.
 
+### Parameter uncertainty (`fit-occasion`'s default `geometry` report)
+
+Natural-scale standard deviations after the fix (the verifier asserts each is finite and positive,
+that shape SDs are sane, and that the provenance names the block used):
+
+| Parameter | identity | shash (occasion) | tukey_g_h (occasion) |
+|---|---|---|---|
+| `CL` | 0.064 | 0.400 | 0.067 |
+| `V` | 0.155 | 0.147 | 0.146 |
+| shape 1 (`epsilon` / `g`) | | 0.058 | 0.015 |
+| shape 2 (`delta` / `h`) | | 0.023 | 0.009 |
+| `Pi` | 0.027 | 0.008 | 0.023 |
+
+Read with care: (i) shash's `CL` SD is large because `CL` trades off with `epsilon`/`delta` along
+the ridge, the same reason its median `CL exp(sinh(eps/delta))` is the quantity to report; the
+`Pi` SDs are conditional on a raw-latent `Pi` that itself changes with the transform (`0.52`
+identity, `0.15` shash, `0.45` tukey), so they are not comparable across arms. (ii) The metric is
+an expected-information *block product*, not an observed Hessian, and its fixed block at the
+conditional mode is a Gauss-Newton curvature that ignores the mode's dependence on the fixed
+effects; no coverage study was run, so these are reported SDs, not validated intervals. (iii) The
+declared arms report `status = warning`, `qualified = false`: `Auto`'s switch note is a
+`boundary_diagnostics` entry, and the uncertainty qualification treats any boundary diagnostic as
+disqualifying. The eta path (`uncertainty.rs`) behaves identically. That is stricter than the note
+deserves (it records a better metric, not a boundary), but changing the qualification rule for
+both paths is outside this issue; the verifier asserts the current behavior so a change is noticed.
+
 ### Open finding: SHASH on a kappa converges slowly under `fit-occasion`
 
 The occasion shash fit did **not** reach the gradient tolerance in 500 iterations. It is not a stall:
@@ -110,8 +146,18 @@ is within `1.0` of the `iov_lumped` optimum, not convergence, and records `conve
 gradient norm in `reports/truth_recovery_summary.json`. Uncertainty for a kappa-transformed fit
 (`fit-occasion --uncertainty-request`) was not exercised here.
 
-## 5. Not done
+## 5. Dashboard
 
-- No dashboard plot for this study (the eta study has one).
-- `mantra fit-occasion --uncertainty-request` on a kappa-transformed model.
+![Kappa transforms dashboard](assets/kappa-transforms-dashboard.png)
+
+Regenerate with `python3 validation/scripts/plot_kappa_transforms.py .` (part of `just validation`;
+it exits without plotting until the on-demand study has produced `reports/`). Note the
+`tukey_g_h` occasion fit is reported `converged` at gradient norm `~1e-3`: it stops on the
+objective-plateau rule (`plateau_gradient_multiplier`), not the primary `1e-5` gradient certificate;
+only the `iov_lumped` and identity fits meet the latter.
+
+## 6. Not done
+
+- Uncertainty draws (`--uncertainty-draws`) and dOFV qualification on a kappa-transformed fit.
+- A coverage study for the reported SDs.
 - Occasion-level `mantra diagnostics --capture-failures` remains unsupported (unchanged).

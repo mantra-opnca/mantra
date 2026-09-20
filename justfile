@@ -140,6 +140,7 @@ validation:
     cargo run -q --release -p mantra-model --example random_effect_transforms_grid
     python3 validation/scripts/verify_random_effect_transforms_oracle.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_random_effect_transforms.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_kappa_transforms.py .
     cargo run -q --release -p mantra-cli -- evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_partial_success.json
     cargo run -q --release -p mantra-cli -- evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_total_failure.json
     cargo run -q --release -p mantra-cli -- simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_partial_success.json

@@ -1,0 +1,4881 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="1080pt" height="756pt" viewBox="0 0 1080 756" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-09-20T13:40:45.966847</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.9.4, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 756 
+L 1080 756 
+L 1080 0 
+L 0 0 
+z
+" style="fill: #0b1020"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 54.272159 378.75375 
+L 536.316172 378.75375 
+L 536.316172 84.16 
+L 54.272159 84.16 
+z
+" style="fill: #111827"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 76.183251 13488.175625 
+L 201.389488 13488.175625 
+L 201.389488 332.985805 
+L 76.183251 332.985805 
+z
+" clip-path="url(#p28933d7f5a)" style="fill: #f87171"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 232.691047 13488.175625 
+L 357.897284 13488.175625 
+L 357.897284 101.326812 
+L 232.691047 101.326812 
+z
+" clip-path="url(#p28933d7f5a)" style="fill: #2dd4bf"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 389.198843 13488.175625 
+L 514.405081 13488.175625 
+L 514.405081 105.007666 
+L 389.198843 105.007666 
+z
+" clip-path="url(#p28933d7f5a)" style="fill: #facc15"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 138.786369 378.75375 
+L 138.786369 84.16 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="m7881c6c898" d="M 0 0 
+L 0 3.5 
+" style="stroke: #94a3b8; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m7881c6c898" x="138.786369" y="378.75375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <!-- identity -->
+      <g style="fill: #94a3b8" transform="translate(123.524494 391.8325) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-69" d="M 603 3500 
+L 1178 3500 
+L 1178 0 
+L 603 0 
+L 603 3500 
+z
+M 603 4863 
+L 1178 4863 
+L 1178 4134 
+L 603 4134 
+L 603 4863 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-64" d="M 2906 2969 
+L 2906 4863 
+L 3481 4863 
+L 3481 0 
+L 2906 0 
+L 2906 525 
+Q 2725 213 2448 61 
+Q 2172 -91 1784 -91 
+Q 1150 -91 751 415 
+Q 353 922 353 1747 
+Q 353 2572 751 3078 
+Q 1150 3584 1784 3584 
+Q 2172 3584 2448 3432 
+Q 2725 3281 2906 2969 
+z
+M 947 1747 
+Q 947 1113 1208 752 
+Q 1469 391 1925 391 
+Q 2381 391 2643 752 
+Q 2906 1113 2906 1747 
+Q 2906 2381 2643 2742 
+Q 2381 3103 1925 3103 
+Q 1469 3103 1208 2742 
+Q 947 2381 947 1747 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-65" d="M 3597 1894 
+L 3597 1613 
+L 953 1613 
+Q 991 1019 1311 708 
+Q 1631 397 2203 397 
+Q 2534 397 2845 478 
+Q 3156 559 3463 722 
+L 3463 178 
+Q 3153 47 2828 -22 
+Q 2503 -91 2169 -91 
+Q 1331 -91 842 396 
+Q 353 884 353 1716 
+Q 353 2575 817 3079 
+Q 1281 3584 2069 3584 
+Q 2775 3584 3186 3129 
+Q 3597 2675 3597 1894 
+z
+M 3022 2063 
+Q 3016 2534 2758 2815 
+Q 2500 3097 2075 3097 
+Q 1594 3097 1305 2825 
+Q 1016 2553 972 2059 
+L 3022 2063 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-6e" d="M 3513 2113 
+L 3513 0 
+L 2938 0 
+L 2938 2094 
+Q 2938 2591 2744 2837 
+Q 2550 3084 2163 3084 
+Q 1697 3084 1428 2787 
+Q 1159 2491 1159 1978 
+L 1159 0 
+L 581 0 
+L 581 3500 
+L 1159 3500 
+L 1159 2956 
+Q 1366 3272 1645 3428 
+Q 1925 3584 2291 3584 
+Q 2894 3584 3203 3211 
+Q 3513 2838 3513 2113 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-74" d="M 1172 4494 
+L 1172 3500 
+L 2356 3500 
+L 2356 3053 
+L 1172 3053 
+L 1172 1153 
+Q 1172 725 1289 603 
+Q 1406 481 1766 481 
+L 2356 481 
+L 2356 0 
+L 1766 0 
+Q 1100 0 847 248 
+Q 594 497 594 1153 
+L 594 3053 
+L 172 3053 
+L 172 3500 
+L 594 3500 
+L 594 4494 
+L 1172 4494 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-79" d="M 2059 -325 
+Q 1816 -950 1584 -1140 
+Q 1353 -1331 966 -1331 
+L 506 -1331 
+L 506 -850 
+L 844 -850 
+Q 1081 -850 1212 -737 
+Q 1344 -625 1503 -206 
+L 1606 56 
+L 191 3500 
+L 800 3500 
+L 1894 763 
+L 2988 3500 
+L 3597 3500 
+L 2059 -325 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-69"/>
+       <use xlink:href="#DejaVuSans-64" x="27.783203"/>
+       <use xlink:href="#DejaVuSans-65" x="91.259766"/>
+       <use xlink:href="#DejaVuSans-6e" x="152.783203"/>
+       <use xlink:href="#DejaVuSans-74" x="216.162109"/>
+       <use xlink:href="#DejaVuSans-69" x="255.371094"/>
+       <use xlink:href="#DejaVuSans-74" x="283.154297"/>
+       <use xlink:href="#DejaVuSans-79" x="322.363281"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 295.294166 378.75375 
+L 295.294166 84.16 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m7881c6c898" x="295.294166" y="378.75375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <!-- shash (occasion) -->
+      <g style="fill: #94a3b8" transform="translate(261.737916 391.8325) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-73" d="M 2834 3397 
+L 2834 2853 
+Q 2591 2978 2328 3040 
+Q 2066 3103 1784 3103 
+Q 1356 3103 1142 2972 
+Q 928 2841 928 2578 
+Q 928 2378 1081 2264 
+Q 1234 2150 1697 2047 
+L 1894 2003 
+Q 2506 1872 2764 1633 
+Q 3022 1394 3022 966 
+Q 3022 478 2636 193 
+Q 2250 -91 1575 -91 
+Q 1294 -91 989 -36 
+Q 684 19 347 128 
+L 347 722 
+Q 666 556 975 473 
+Q 1284 391 1588 391 
+Q 1994 391 2212 530 
+Q 2431 669 2431 922 
+Q 2431 1156 2273 1281 
+Q 2116 1406 1581 1522 
+L 1381 1569 
+Q 847 1681 609 1914 
+Q 372 2147 372 2553 
+Q 372 3047 722 3315 
+Q 1072 3584 1716 3584 
+Q 2034 3584 2315 3537 
+Q 2597 3491 2834 3397 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-68" d="M 3513 2113 
+L 3513 0 
+L 2938 0 
+L 2938 2094 
+Q 2938 2591 2744 2837 
+Q 2550 3084 2163 3084 
+Q 1697 3084 1428 2787 
+Q 1159 2491 1159 1978 
+L 1159 0 
+L 581 0 
+L 581 4863 
+L 1159 4863 
+L 1159 2956 
+Q 1366 3272 1645 3428 
+Q 1925 3584 2291 3584 
+Q 2894 3584 3203 3211 
+Q 3513 2838 3513 2113 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-61" d="M 2194 1759 
+Q 1497 1759 1228 1600 
+Q 959 1441 959 1056 
+Q 959 750 1161 570 
+Q 1363 391 1709 391 
+Q 2188 391 2477 730 
+Q 2766 1069 2766 1631 
+L 2766 1759 
+L 2194 1759 
+z
+M 3341 1997 
+L 3341 0 
+L 2766 0 
+L 2766 531 
+Q 2569 213 2275 61 
+Q 1981 -91 1556 -91 
+Q 1019 -91 701 211 
+Q 384 513 384 1019 
+Q 384 1609 779 1909 
+Q 1175 2209 1959 2209 
+L 2766 2209 
+L 2766 2266 
+Q 2766 2663 2505 2880 
+Q 2244 3097 1772 3097 
+Q 1472 3097 1187 3025 
+Q 903 2953 641 2809 
+L 641 3341 
+Q 956 3463 1253 3523 
+Q 1550 3584 1831 3584 
+Q 2591 3584 2966 3190 
+Q 3341 2797 3341 1997 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-20" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-28" d="M 1984 4856 
+Q 1566 4138 1362 3434 
+Q 1159 2731 1159 2009 
+Q 1159 1288 1364 580 
+Q 1569 -128 1984 -844 
+L 1484 -844 
+Q 1016 -109 783 600 
+Q 550 1309 550 2009 
+Q 550 2706 781 3412 
+Q 1013 4119 1484 4856 
+L 1984 4856 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-6f" d="M 1959 3097 
+Q 1497 3097 1228 2736 
+Q 959 2375 959 1747 
+Q 959 1119 1226 758 
+Q 1494 397 1959 397 
+Q 2419 397 2687 759 
+Q 2956 1122 2956 1747 
+Q 2956 2369 2687 2733 
+Q 2419 3097 1959 3097 
+z
+M 1959 3584 
+Q 2709 3584 3137 3096 
+Q 3566 2609 3566 1747 
+Q 3566 888 3137 398 
+Q 2709 -91 1959 -91 
+Q 1206 -91 779 398 
+Q 353 888 353 1747 
+Q 353 2609 779 3096 
+Q 1206 3584 1959 3584 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-63" d="M 3122 3366 
+L 3122 2828 
+Q 2878 2963 2633 3030 
+Q 2388 3097 2138 3097 
+Q 1578 3097 1268 2742 
+Q 959 2388 959 1747 
+Q 959 1106 1268 751 
+Q 1578 397 2138 397 
+Q 2388 397 2633 464 
+Q 2878 531 3122 666 
+L 3122 134 
+Q 2881 22 2623 -34 
+Q 2366 -91 2075 -91 
+Q 1284 -91 818 406 
+Q 353 903 353 1747 
+Q 353 2603 823 3093 
+Q 1294 3584 2113 3584 
+Q 2378 3584 2631 3529 
+Q 2884 3475 3122 3366 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-29" d="M 513 4856 
+L 1013 4856 
+Q 1481 4119 1714 3412 
+Q 1947 2706 1947 2009 
+Q 1947 1309 1714 600 
+Q 1481 -109 1013 -844 
+L 513 -844 
+Q 928 -128 1133 580 
+Q 1338 1288 1338 2009 
+Q 1338 2731 1133 3434 
+Q 928 4138 513 4856 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-73"/>
+       <use xlink:href="#DejaVuSans-68" x="52.099609"/>
+       <use xlink:href="#DejaVuSans-61" x="115.478516"/>
+       <use xlink:href="#DejaVuSans-73" x="176.757812"/>
+       <use xlink:href="#DejaVuSans-68" x="228.857422"/>
+       <use xlink:href="#DejaVuSans-20" x="292.236328"/>
+       <use xlink:href="#DejaVuSans-28" x="324.023438"/>
+       <use xlink:href="#DejaVuSans-6f" x="363.037109"/>
+       <use xlink:href="#DejaVuSans-63" x="424.21875"/>
+       <use xlink:href="#DejaVuSans-63" x="479.199219"/>
+       <use xlink:href="#DejaVuSans-61" x="534.179688"/>
+       <use xlink:href="#DejaVuSans-73" x="595.458984"/>
+       <use xlink:href="#DejaVuSans-69" x="647.558594"/>
+       <use xlink:href="#DejaVuSans-6f" x="675.341797"/>
+       <use xlink:href="#DejaVuSans-6e" x="736.523438"/>
+       <use xlink:href="#DejaVuSans-29" x="799.902344"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 451.801962 378.75375 
+L 451.801962 84.16 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m7881c6c898" x="451.801962" y="378.75375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <!-- tukey_g_h (occasion) -->
+      <g style="fill: #94a3b8" transform="translate(409.756962 391.8325) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-75" d="M 544 1381 
+L 544 3500 
+L 1119 3500 
+L 1119 1403 
+Q 1119 906 1312 657 
+Q 1506 409 1894 409 
+Q 2359 409 2629 706 
+Q 2900 1003 2900 1516 
+L 2900 3500 
+L 3475 3500 
+L 3475 0 
+L 2900 0 
+L 2900 538 
+Q 2691 219 2414 64 
+Q 2138 -91 1772 -91 
+Q 1169 -91 856 284 
+Q 544 659 544 1381 
+z
+M 1991 3584 
+L 1991 3584 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-6b" d="M 581 4863 
+L 1159 4863 
+L 1159 1991 
+L 2875 3500 
+L 3609 3500 
+L 1753 1863 
+L 3688 0 
+L 2938 0 
+L 1159 1709 
+L 1159 0 
+L 581 0 
+L 581 4863 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-5f" d="M 3263 -1063 
+L 3263 -1509 
+L -63 -1509 
+L -63 -1063 
+L 3263 -1063 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-67" d="M 2906 1791 
+Q 2906 2416 2648 2759 
+Q 2391 3103 1925 3103 
+Q 1463 3103 1205 2759 
+Q 947 2416 947 1791 
+Q 947 1169 1205 825 
+Q 1463 481 1925 481 
+Q 2391 481 2648 825 
+Q 2906 1169 2906 1791 
+z
+M 3481 434 
+Q 3481 -459 3084 -895 
+Q 2688 -1331 1869 -1331 
+Q 1566 -1331 1297 -1286 
+Q 1028 -1241 775 -1147 
+L 775 -588 
+Q 1028 -725 1275 -790 
+Q 1522 -856 1778 -856 
+Q 2344 -856 2625 -561 
+Q 2906 -266 2906 331 
+L 2906 616 
+Q 2728 306 2450 153 
+Q 2172 0 1784 0 
+Q 1141 0 747 490 
+Q 353 981 353 1791 
+Q 353 2603 747 3093 
+Q 1141 3584 1784 3584 
+Q 2172 3584 2450 3431 
+Q 2728 3278 2906 2969 
+L 2906 3500 
+L 3481 3500 
+L 3481 434 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-74"/>
+       <use xlink:href="#DejaVuSans-75" x="39.208984"/>
+       <use xlink:href="#DejaVuSans-6b" x="102.587891"/>
+       <use xlink:href="#DejaVuSans-65" x="156.873047"/>
+       <use xlink:href="#DejaVuSans-79" x="218.396484"/>
+       <use xlink:href="#DejaVuSans-5f" x="277.576172"/>
+       <use xlink:href="#DejaVuSans-67" x="327.576172"/>
+       <use xlink:href="#DejaVuSans-5f" x="391.052734"/>
+       <use xlink:href="#DejaVuSans-68" x="441.052734"/>
+       <use xlink:href="#DejaVuSans-20" x="504.431641"/>
+       <use xlink:href="#DejaVuSans-28" x="536.21875"/>
+       <use xlink:href="#DejaVuSans-6f" x="575.232422"/>
+       <use xlink:href="#DejaVuSans-63" x="636.414062"/>
+       <use xlink:href="#DejaVuSans-63" x="691.394531"/>
+       <use xlink:href="#DejaVuSans-61" x="746.375"/>
+       <use xlink:href="#DejaVuSans-73" x="807.654297"/>
+       <use xlink:href="#DejaVuSans-69" x="859.753906"/>
+       <use xlink:href="#DejaVuSans-6f" x="887.537109"/>
+       <use xlink:href="#DejaVuSans-6e" x="948.71875"/>
+       <use xlink:href="#DejaVuSans-29" x="1012.097656"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_7">
+      <path d="M 54.272159 378.75375 
+L 536.316172 378.75375 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <defs>
+       <path id="m7c4e6748e9" d="M 0 0 
+L -3.5 0 
+" style="stroke: #94a3b8; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="378.75375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <!-- $\mathdefault{10^{-21}}$ -->
+      <g style="fill: #94a3b8" transform="translate(24.952159 381.793125) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-31" d="M 794 531 
+L 1825 531 
+L 1825 4091 
+L 703 3866 
+L 703 4441 
+L 1819 4666 
+L 2450 4666 
+L 2450 531 
+L 3481 531 
+L 3481 0 
+L 794 0 
+L 794 531 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-30" d="M 2034 4250 
+Q 1547 4250 1301 3770 
+Q 1056 3291 1056 2328 
+Q 1056 1369 1301 889 
+Q 1547 409 2034 409 
+Q 2525 409 2770 889 
+Q 3016 1369 3016 2328 
+Q 3016 3291 2770 3770 
+Q 2525 4250 2034 4250 
+z
+M 2034 4750 
+Q 2819 4750 3233 4129 
+Q 3647 3509 3647 2328 
+Q 3647 1150 3233 529 
+Q 2819 -91 2034 -91 
+Q 1250 -91 836 529 
+Q 422 1150 422 2328 
+Q 422 3509 836 4129 
+Q 1250 4750 2034 4750 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-2212" d="M 678 2272 
+L 4684 2272 
+L 4684 1741 
+L 678 1741 
+L 678 2272 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-32" d="M 1228 531 
+L 3431 531 
+L 3431 0 
+L 469 0 
+L 469 531 
+Q 828 903 1448 1529 
+Q 2069 2156 2228 2338 
+Q 2531 2678 2651 2914 
+Q 2772 3150 2772 3378 
+Q 2772 3750 2511 3984 
+Q 2250 4219 1831 4219 
+Q 1534 4219 1204 4116 
+Q 875 4013 500 3803 
+L 500 4441 
+Q 881 4594 1212 4672 
+Q 1544 4750 1819 4750 
+Q 2544 4750 2975 4387 
+Q 3406 4025 3406 3419 
+Q 3406 3131 3298 2873 
+Q 3191 2616 2906 2266 
+Q 2828 2175 2409 1742 
+Q 1991 1309 1228 531 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-32" transform="translate(186.855469 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-31" transform="translate(231.391602 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_9">
+      <path d="M 54.272159 338.581875 
+L 536.316172 338.581875 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="338.581875" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <!-- $\mathdefault{10^{-18}}$ -->
+      <g style="fill: #94a3b8" transform="translate(24.952159 341.62125) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-38" d="M 2034 2216 
+Q 1584 2216 1326 1975 
+Q 1069 1734 1069 1313 
+Q 1069 891 1326 650 
+Q 1584 409 2034 409 
+Q 2484 409 2743 651 
+Q 3003 894 3003 1313 
+Q 3003 1734 2745 1975 
+Q 2488 2216 2034 2216 
+z
+M 1403 2484 
+Q 997 2584 770 2862 
+Q 544 3141 544 3541 
+Q 544 4100 942 4425 
+Q 1341 4750 2034 4750 
+Q 2731 4750 3128 4425 
+Q 3525 4100 3525 3541 
+Q 3525 3141 3298 2862 
+Q 3072 2584 2669 2484 
+Q 3125 2378 3379 2068 
+Q 3634 1759 3634 1313 
+Q 3634 634 3220 271 
+Q 2806 -91 2034 -91 
+Q 1263 -91 848 271 
+Q 434 634 434 1313 
+Q 434 1759 690 2068 
+Q 947 2378 1403 2484 
+z
+M 1172 3481 
+Q 1172 3119 1398 2916 
+Q 1625 2713 2034 2713 
+Q 2441 2713 2670 2916 
+Q 2900 3119 2900 3481 
+Q 2900 3844 2670 4047 
+Q 2441 4250 2034 4250 
+Q 1625 4250 1398 4047 
+Q 1172 3844 1172 3481 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-31" transform="translate(186.855469 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-38" transform="translate(231.391602 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_11">
+      <path d="M 54.272159 298.41 
+L 536.316172 298.41 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="298.41" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <!-- $\mathdefault{10^{-15}}$ -->
+      <g style="fill: #94a3b8" transform="translate(24.952159 301.449375) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-35" d="M 691 4666 
+L 3169 4666 
+L 3169 4134 
+L 1269 4134 
+L 1269 2991 
+Q 1406 3038 1543 3061 
+Q 1681 3084 1819 3084 
+Q 2600 3084 3056 2656 
+Q 3513 2228 3513 1497 
+Q 3513 744 3044 326 
+Q 2575 -91 1722 -91 
+Q 1428 -91 1123 -41 
+Q 819 9 494 109 
+L 494 744 
+Q 775 591 1075 516 
+Q 1375 441 1709 441 
+Q 2250 441 2565 725 
+Q 2881 1009 2881 1497 
+Q 2881 1984 2565 2268 
+Q 2250 2553 1709 2553 
+Q 1456 2553 1204 2497 
+Q 953 2441 691 2322 
+L 691 4666 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.684375)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.684375)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 38.965625) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-31" transform="translate(186.855469 38.965625) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-35" transform="translate(231.391602 38.965625) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_13">
+      <path d="M 54.272159 258.238125 
+L 536.316172 258.238125 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="258.238125" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <!-- $\mathdefault{10^{-12}}$ -->
+      <g style="fill: #94a3b8" transform="translate(24.952159 261.2775) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-31" transform="translate(186.855469 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-32" transform="translate(231.391602 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_15">
+      <path d="M 54.272159 218.06625 
+L 536.316172 218.06625 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="218.06625" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <!-- $\mathdefault{10^{-9}}$ -->
+      <g style="fill: #94a3b8" transform="translate(28.472159 221.105625) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-39" d="M 703 97 
+L 703 672 
+Q 941 559 1184 500 
+Q 1428 441 1663 441 
+Q 2288 441 2617 861 
+Q 2947 1281 2994 2138 
+Q 2813 1869 2534 1725 
+Q 2256 1581 1919 1581 
+Q 1219 1581 811 2004 
+Q 403 2428 403 3163 
+Q 403 3881 828 4315 
+Q 1253 4750 1959 4750 
+Q 2769 4750 3195 4129 
+Q 3622 3509 3622 2328 
+Q 3622 1225 3098 567 
+Q 2575 -91 1691 -91 
+Q 1453 -91 1209 -44 
+Q 966 3 703 97 
+z
+M 1959 2075 
+Q 2384 2075 2632 2365 
+Q 2881 2656 2881 3163 
+Q 2881 3666 2632 3958 
+Q 2384 4250 1959 4250 
+Q 1534 4250 1286 3958 
+Q 1038 3666 1038 3163 
+Q 1038 2656 1286 2365 
+Q 1534 2075 1959 2075 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-39" transform="translate(186.855469 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_17">
+      <path d="M 54.272159 177.894375 
+L 536.316172 177.894375 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="177.894375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <!-- $\mathdefault{10^{-6}}$ -->
+      <g style="fill: #94a3b8" transform="translate(28.472159 180.93375) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-36" d="M 2113 2584 
+Q 1688 2584 1439 2293 
+Q 1191 2003 1191 1497 
+Q 1191 994 1439 701 
+Q 1688 409 2113 409 
+Q 2538 409 2786 701 
+Q 3034 994 3034 1497 
+Q 3034 2003 2786 2293 
+Q 2538 2584 2113 2584 
+z
+M 3366 4563 
+L 3366 3988 
+Q 3128 4100 2886 4159 
+Q 2644 4219 2406 4219 
+Q 1781 4219 1451 3797 
+Q 1122 3375 1075 2522 
+Q 1259 2794 1537 2939 
+Q 1816 3084 2150 3084 
+Q 2853 3084 3261 2657 
+Q 3669 2231 3669 1497 
+Q 3669 778 3244 343 
+Q 2819 -91 2113 -91 
+Q 1303 -91 875 529 
+Q 447 1150 447 2328 
+Q 447 3434 972 4092 
+Q 1497 4750 2381 4750 
+Q 2619 4750 2861 4703 
+Q 3103 4656 3366 4563 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-36" transform="translate(186.855469 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_7">
+     <g id="line2d_19">
+      <path d="M 54.272159 137.7225 
+L 536.316172 137.7225 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="137.7225" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <!-- $\mathdefault{10^{-3}}$ -->
+      <g style="fill: #94a3b8" transform="translate(28.472159 140.761875) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-33" d="M 2597 2516 
+Q 3050 2419 3304 2112 
+Q 3559 1806 3559 1356 
+Q 3559 666 3084 287 
+Q 2609 -91 1734 -91 
+Q 1441 -91 1130 -33 
+Q 819 25 488 141 
+L 488 750 
+Q 750 597 1062 519 
+Q 1375 441 1716 441 
+Q 2309 441 2620 675 
+Q 2931 909 2931 1356 
+Q 2931 1769 2642 2001 
+Q 2353 2234 1838 2234 
+L 1294 2234 
+L 1294 2753 
+L 1863 2753 
+Q 2328 2753 2575 2939 
+Q 2822 3125 2822 3475 
+Q 2822 3834 2567 4026 
+Q 2313 4219 1838 4219 
+Q 1578 4219 1281 4162 
+Q 984 4106 628 3988 
+L 628 4550 
+Q 988 4650 1302 4700 
+Q 1616 4750 1894 4750 
+Q 2613 4750 3031 4423 
+Q 3450 4097 3450 3541 
+Q 3450 3153 3228 2886 
+Q 3006 2619 2597 2516 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-33" transform="translate(186.855469 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_21">
+      <path d="M 54.272159 97.550625 
+L 536.316172 97.550625 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_22">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="97.550625" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <!-- $\mathdefault{10^{0}}$ -->
+      <g style="fill: #94a3b8" transform="translate(33.192159 100.59) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(128.203125 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_12">
+     <!-- score-test p-value (log) -->
+     <g style="fill: #94a3b8" transform="translate(19.08044 283.697656) rotate(-90) scale(0.09 -0.09)">
+      <defs>
+       <path id="DejaVuSans-72" d="M 2631 2963 
+Q 2534 3019 2420 3045 
+Q 2306 3072 2169 3072 
+Q 1681 3072 1420 2755 
+Q 1159 2438 1159 1844 
+L 1159 0 
+L 581 0 
+L 581 3500 
+L 1159 3500 
+L 1159 2956 
+Q 1341 3275 1631 3429 
+Q 1922 3584 2338 3584 
+Q 2397 3584 2469 3576 
+Q 2541 3569 2628 3553 
+L 2631 2963 
+z
+" transform="scale(0.015625)"/>
+       <path id="DejaVuSans-2d" d="M 313 2009 
+L 1997 2009 
+L 1997 1497 
+L 313 1497 
+L 313 2009 
+z
+" transform="scale(0.015625)"/>
+       <path id="DejaVuSans-70" d="M 1159 525 
+L 1159 -1331 
+L 581 -1331 
+L 581 3500 
+L 1159 3500 
+L 1159 2969 
+Q 1341 3281 1617 3432 
+Q 1894 3584 2278 3584 
+Q 2916 3584 3314 3078 
+Q 3713 2572 3713 1747 
+Q 3713 922 3314 415 
+Q 2916 -91 2278 -91 
+Q 1894 -91 1617 61 
+Q 1341 213 1159 525 
+z
+M 3116 1747 
+Q 3116 2381 2855 2742 
+Q 2594 3103 2138 3103 
+Q 1681 3103 1420 2742 
+Q 1159 2381 1159 1747 
+Q 1159 1113 1420 752 
+Q 1681 391 2138 391 
+Q 2594 391 2855 752 
+Q 3116 1113 3116 1747 
+z
+" transform="scale(0.015625)"/>
+       <path id="DejaVuSans-76" d="M 191 3500 
+L 800 3500 
+L 1894 563 
+L 2988 3500 
+L 3597 3500 
+L 2284 0 
+L 1503 0 
+L 191 3500 
+z
+" transform="scale(0.015625)"/>
+       <path id="DejaVuSans-6c" d="M 603 4863 
+L 1178 4863 
+L 1178 0 
+L 603 0 
+L 603 4863 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#DejaVuSans-73"/>
+      <use xlink:href="#DejaVuSans-63" x="52.099609"/>
+      <use xlink:href="#DejaVuSans-6f" x="107.080078"/>
+      <use xlink:href="#DejaVuSans-72" x="168.261719"/>
+      <use xlink:href="#DejaVuSans-65" x="207.125"/>
+      <use xlink:href="#DejaVuSans-2d" x="268.648438"/>
+      <use xlink:href="#DejaVuSans-74" x="304.732422"/>
+      <use xlink:href="#DejaVuSans-65" x="343.941406"/>
+      <use xlink:href="#DejaVuSans-73" x="405.464844"/>
+      <use xlink:href="#DejaVuSans-74" x="457.564453"/>
+      <use xlink:href="#DejaVuSans-20" x="496.773438"/>
+      <use xlink:href="#DejaVuSans-70" x="528.560547"/>
+      <use xlink:href="#DejaVuSans-2d" x="592.037109"/>
+      <use xlink:href="#DejaVuSans-76" x="625.496094"/>
+      <use xlink:href="#DejaVuSans-61" x="684.675781"/>
+      <use xlink:href="#DejaVuSans-6c" x="745.955078"/>
+      <use xlink:href="#DejaVuSans-75" x="773.738281"/>
+      <use xlink:href="#DejaVuSans-65" x="837.117188"/>
+      <use xlink:href="#DejaVuSans-20" x="898.640625"/>
+      <use xlink:href="#DejaVuSans-28" x="930.427734"/>
+      <use xlink:href="#DejaVuSans-6c" x="969.441406"/>
+      <use xlink:href="#DejaVuSans-6f" x="997.224609"/>
+      <use xlink:href="#DejaVuSans-67" x="1058.40625"/>
+      <use xlink:href="#DejaVuSans-29" x="1121.882812"/>
+     </g>
+    </g>
+   </g>
+   <g id="line2d_23">
+    <path d="M 54.272159 114.97223 
+L 536.316172 114.97223 
+" clip-path="url(#p28933d7f5a)" style="fill: none; stroke-dasharray: 3.7,1.6; stroke-dashoffset: 0; stroke: #94a3b8"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 54.272159 378.75375 
+L 54.272159 84.16 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 536.316172 378.75375 
+L 536.316172 84.16 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 54.272159 378.75375 
+L 536.316172 378.75375 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 54.272159 84.16 
+L 536.316172 84.16 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_13">
+    <!-- p = 0.05 -->
+    <g style="fill: #94a3b8" transform="translate(68.357861 113.015484) scale(0.08 -0.08)">
+     <defs>
+      <path id="DejaVuSans-3d" d="M 678 2906 
+L 4684 2906 
+L 4684 2381 
+L 678 2381 
+L 678 2906 
+z
+M 678 1631 
+L 4684 1631 
+L 4684 1100 
+L 678 1100 
+L 678 1631 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-2e" d="M 684 794 
+L 1344 794 
+L 1344 0 
+L 684 0 
+L 684 794 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-70"/>
+     <use xlink:href="#DejaVuSans-20" x="63.476562"/>
+     <use xlink:href="#DejaVuSans-3d" x="95.263672"/>
+     <use xlink:href="#DejaVuSans-20" x="179.052734"/>
+     <use xlink:href="#DejaVuSans-30" x="210.839844"/>
+     <use xlink:href="#DejaVuSans-2e" x="274.462891"/>
+     <use xlink:href="#DejaVuSans-30" x="306.25"/>
+     <use xlink:href="#DejaVuSans-35" x="369.873047"/>
+    </g>
+   </g>
+   <g id="text_14">
+    <!-- p = 2.6e-18 -->
+    <g style="fill: #f8fafc" transform="translate(114.996994 330.627833) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-70"/>
+     <use xlink:href="#DejaVuSans-20" x="63.476562"/>
+     <use xlink:href="#DejaVuSans-3d" x="95.263672"/>
+     <use xlink:href="#DejaVuSans-20" x="179.052734"/>
+     <use xlink:href="#DejaVuSans-32" x="210.839844"/>
+     <use xlink:href="#DejaVuSans-2e" x="274.462891"/>
+     <use xlink:href="#DejaVuSans-36" x="306.25"/>
+     <use xlink:href="#DejaVuSans-65" x="369.873047"/>
+     <use xlink:href="#DejaVuSans-2d" x="431.396484"/>
+     <use xlink:href="#DejaVuSans-31" x="467.480469"/>
+     <use xlink:href="#DejaVuSans-38" x="531.103516"/>
+    </g>
+   </g>
+   <g id="text_15">
+    <!-- p = 0.52 -->
+    <g style="fill: #f8fafc" transform="translate(277.954166 98.968839) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-70"/>
+     <use xlink:href="#DejaVuSans-20" x="63.476562"/>
+     <use xlink:href="#DejaVuSans-3d" x="95.263672"/>
+     <use xlink:href="#DejaVuSans-20" x="179.052734"/>
+     <use xlink:href="#DejaVuSans-30" x="210.839844"/>
+     <use xlink:href="#DejaVuSans-2e" x="274.462891"/>
+     <use xlink:href="#DejaVuSans-35" x="306.25"/>
+     <use xlink:href="#DejaVuSans-32" x="369.873047"/>
+    </g>
+   </g>
+   <g id="text_16">
+    <!-- p = 0.28 -->
+    <g style="fill: #f8fafc" transform="translate(434.461962 102.649694) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-70"/>
+     <use xlink:href="#DejaVuSans-20" x="63.476562"/>
+     <use xlink:href="#DejaVuSans-3d" x="95.263672"/>
+     <use xlink:href="#DejaVuSans-20" x="179.052734"/>
+     <use xlink:href="#DejaVuSans-30" x="210.839844"/>
+     <use xlink:href="#DejaVuSans-2e" x="274.462891"/>
+     <use xlink:href="#DejaVuSans-32" x="306.25"/>
+     <use xlink:href="#DejaVuSans-38" x="369.873047"/>
+    </g>
+   </g>
+   <g id="text_17">
+    <!-- Raw kappa-EBE Gaussianity (SHASH score test) -->
+    <g style="fill: #f8fafc" transform="translate(148.021353 74.16) scale(0.11 -0.11)">
+     <defs>
+      <path id="DejaVuSans-Bold-52" d="M 2297 2597 
+Q 2675 2597 2839 2737 
+Q 3003 2878 3003 3200 
+Q 3003 3519 2839 3656 
+Q 2675 3794 2297 3794 
+L 1791 3794 
+L 1791 2597 
+L 2297 2597 
+z
+M 1791 1766 
+L 1791 0 
+L 588 0 
+L 588 4666 
+L 2425 4666 
+Q 3347 4666 3776 4356 
+Q 4206 4047 4206 3378 
+Q 4206 2916 3982 2619 
+Q 3759 2322 3309 2181 
+Q 3556 2125 3751 1926 
+Q 3947 1728 4147 1325 
+L 4800 0 
+L 3519 0 
+L 2950 1159 
+Q 2778 1509 2601 1637 
+Q 2425 1766 2131 1766 
+L 1791 1766 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-61" d="M 2106 1575 
+Q 1756 1575 1579 1456 
+Q 1403 1338 1403 1106 
+Q 1403 894 1545 773 
+Q 1688 653 1941 653 
+Q 2256 653 2472 879 
+Q 2688 1106 2688 1447 
+L 2688 1575 
+L 2106 1575 
+z
+M 3816 1997 
+L 3816 0 
+L 2688 0 
+L 2688 519 
+Q 2463 200 2181 54 
+Q 1900 -91 1497 -91 
+Q 953 -91 614 226 
+Q 275 544 275 1050 
+Q 275 1666 698 1953 
+Q 1122 2241 2028 2241 
+L 2688 2241 
+L 2688 2328 
+Q 2688 2594 2478 2717 
+Q 2269 2841 1825 2841 
+Q 1466 2841 1156 2769 
+Q 847 2697 581 2553 
+L 581 3406 
+Q 941 3494 1303 3539 
+Q 1666 3584 2028 3584 
+Q 2975 3584 3395 3211 
+Q 3816 2838 3816 1997 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-77" d="M 225 3500 
+L 1313 3500 
+L 1900 1088 
+L 2491 3500 
+L 3425 3500 
+L 4013 1113 
+L 4603 3500 
+L 5691 3500 
+L 4769 0 
+L 3547 0 
+L 2956 2406 
+L 2369 0 
+L 1147 0 
+L 225 3500 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-20" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-6b" d="M 538 4863 
+L 1656 4863 
+L 1656 2216 
+L 2944 3500 
+L 4244 3500 
+L 2534 1894 
+L 4378 0 
+L 3022 0 
+L 1656 1459 
+L 1656 0 
+L 538 0 
+L 538 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-70" d="M 1656 506 
+L 1656 -1331 
+L 538 -1331 
+L 538 3500 
+L 1656 3500 
+L 1656 2988 
+Q 1888 3294 2169 3439 
+Q 2450 3584 2816 3584 
+Q 3463 3584 3878 3070 
+Q 4294 2556 4294 1747 
+Q 4294 938 3878 423 
+Q 3463 -91 2816 -91 
+Q 2450 -91 2169 54 
+Q 1888 200 1656 506 
+z
+M 2400 2772 
+Q 2041 2772 1848 2508 
+Q 1656 2244 1656 1747 
+Q 1656 1250 1848 986 
+Q 2041 722 2400 722 
+Q 2759 722 2948 984 
+Q 3138 1247 3138 1747 
+Q 3138 2247 2948 2509 
+Q 2759 2772 2400 2772 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-2d" d="M 347 2297 
+L 2309 2297 
+L 2309 1388 
+L 347 1388 
+L 347 2297 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-45" d="M 588 4666 
+L 3834 4666 
+L 3834 3756 
+L 1791 3756 
+L 1791 2888 
+L 3713 2888 
+L 3713 1978 
+L 1791 1978 
+L 1791 909 
+L 3903 909 
+L 3903 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-42" d="M 2456 2859 
+Q 2741 2859 2887 2984 
+Q 3034 3109 3034 3353 
+Q 3034 3594 2887 3720 
+Q 2741 3847 2456 3847 
+L 1791 3847 
+L 1791 2859 
+L 2456 2859 
+z
+M 2497 819 
+Q 2859 819 3042 972 
+Q 3225 1125 3225 1434 
+Q 3225 1738 3044 1889 
+Q 2863 2041 2497 2041 
+L 1791 2041 
+L 1791 819 
+L 2497 819 
+z
+M 3616 2497 
+Q 4003 2384 4215 2081 
+Q 4428 1778 4428 1338 
+Q 4428 663 3972 331 
+Q 3516 0 2584 0 
+L 588 0 
+L 588 4666 
+L 2394 4666 
+Q 3366 4666 3802 4372 
+Q 4238 4078 4238 3431 
+Q 4238 3091 4078 2852 
+Q 3919 2613 3616 2497 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-47" d="M 4781 347 
+Q 4331 128 3847 18 
+Q 3363 -91 2847 -91 
+Q 1681 -91 1000 561 
+Q 319 1213 319 2328 
+Q 319 3456 1012 4103 
+Q 1706 4750 2913 4750 
+Q 3378 4750 3804 4662 
+Q 4231 4575 4609 4403 
+L 4609 3438 
+Q 4219 3659 3833 3768 
+Q 3447 3878 3059 3878 
+Q 2341 3878 1952 3476 
+Q 1563 3075 1563 2328 
+Q 1563 1588 1938 1184 
+Q 2313 781 3003 781 
+Q 3191 781 3352 804 
+Q 3513 828 3641 878 
+L 3641 1784 
+L 2906 1784 
+L 2906 2591 
+L 4781 2591 
+L 4781 347 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-75" d="M 500 1363 
+L 500 3500 
+L 1625 3500 
+L 1625 3150 
+Q 1625 2866 1622 2436 
+Q 1619 2006 1619 1863 
+Q 1619 1441 1641 1255 
+Q 1663 1069 1716 984 
+Q 1784 875 1895 815 
+Q 2006 756 2150 756 
+Q 2500 756 2700 1025 
+Q 2900 1294 2900 1772 
+L 2900 3500 
+L 4019 3500 
+L 4019 0 
+L 2900 0 
+L 2900 506 
+Q 2647 200 2364 54 
+Q 2081 -91 1741 -91 
+Q 1134 -91 817 281 
+Q 500 653 500 1363 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-73" d="M 3272 3391 
+L 3272 2541 
+Q 2913 2691 2578 2766 
+Q 2244 2841 1947 2841 
+Q 1628 2841 1473 2761 
+Q 1319 2681 1319 2516 
+Q 1319 2381 1436 2309 
+Q 1553 2238 1856 2203 
+L 2053 2175 
+Q 2913 2066 3209 1816 
+Q 3506 1566 3506 1031 
+Q 3506 472 3093 190 
+Q 2681 -91 1863 -91 
+Q 1516 -91 1145 -36 
+Q 775 19 384 128 
+L 384 978 
+Q 719 816 1070 734 
+Q 1422 653 1784 653 
+Q 2113 653 2278 743 
+Q 2444 834 2444 1013 
+Q 2444 1163 2330 1236 
+Q 2216 1309 1875 1350 
+L 1678 1375 
+Q 931 1469 631 1722 
+Q 331 1975 331 2491 
+Q 331 3047 712 3315 
+Q 1094 3584 1881 3584 
+Q 2191 3584 2531 3537 
+Q 2872 3491 3272 3391 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-69" d="M 538 3500 
+L 1656 3500 
+L 1656 0 
+L 538 0 
+L 538 3500 
+z
+M 538 4863 
+L 1656 4863 
+L 1656 3950 
+L 538 3950 
+L 538 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-6e" d="M 4056 2131 
+L 4056 0 
+L 2931 0 
+L 2931 347 
+L 2931 1631 
+Q 2931 2084 2911 2256 
+Q 2891 2428 2841 2509 
+Q 2775 2619 2662 2680 
+Q 2550 2741 2406 2741 
+Q 2056 2741 1856 2470 
+Q 1656 2200 1656 1722 
+L 1656 0 
+L 538 0 
+L 538 3500 
+L 1656 3500 
+L 1656 2988 
+Q 1909 3294 2193 3439 
+Q 2478 3584 2822 3584 
+Q 3428 3584 3742 3212 
+Q 4056 2841 4056 2131 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-74" d="M 1759 4494 
+L 1759 3500 
+L 2913 3500 
+L 2913 2700 
+L 1759 2700 
+L 1759 1216 
+Q 1759 972 1856 886 
+Q 1953 800 2241 800 
+L 2816 800 
+L 2816 0 
+L 1856 0 
+Q 1194 0 917 276 
+Q 641 553 641 1216 
+L 641 2700 
+L 84 2700 
+L 84 3500 
+L 641 3500 
+L 641 4494 
+L 1759 4494 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-79" d="M 78 3500 
+L 1197 3500 
+L 2138 1125 
+L 2938 3500 
+L 4056 3500 
+L 2584 -331 
+Q 2363 -916 2067 -1148 
+Q 1772 -1381 1288 -1381 
+L 641 -1381 
+L 641 -647 
+L 991 -647 
+Q 1275 -647 1404 -556 
+Q 1534 -466 1606 -231 
+L 1638 -134 
+L 78 3500 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-28" d="M 2413 -844 
+L 1484 -844 
+Q 1006 -72 778 623 
+Q 550 1319 550 2003 
+Q 550 2688 779 3389 
+Q 1009 4091 1484 4856 
+L 2413 4856 
+Q 2013 4116 1813 3408 
+Q 1613 2700 1613 2009 
+Q 1613 1319 1811 609 
+Q 2009 -100 2413 -844 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-53" d="M 3834 4519 
+L 3834 3531 
+Q 3450 3703 3084 3790 
+Q 2719 3878 2394 3878 
+Q 1963 3878 1756 3759 
+Q 1550 3641 1550 3391 
+Q 1550 3203 1689 3098 
+Q 1828 2994 2194 2919 
+L 2706 2816 
+Q 3484 2659 3812 2340 
+Q 4141 2022 4141 1434 
+Q 4141 663 3683 286 
+Q 3225 -91 2284 -91 
+Q 1841 -91 1394 -6 
+Q 947 78 500 244 
+L 500 1259 
+Q 947 1022 1364 901 
+Q 1781 781 2169 781 
+Q 2563 781 2772 912 
+Q 2981 1044 2981 1288 
+Q 2981 1506 2839 1625 
+Q 2697 1744 2272 1838 
+L 1806 1941 
+Q 1106 2091 782 2419 
+Q 459 2747 459 3303 
+Q 459 4000 909 4375 
+Q 1359 4750 2203 4750 
+Q 2588 4750 2994 4692 
+Q 3400 4634 3834 4519 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-48" d="M 588 4666 
+L 1791 4666 
+L 1791 2888 
+L 3566 2888 
+L 3566 4666 
+L 4769 4666 
+L 4769 0 
+L 3566 0 
+L 3566 1978 
+L 1791 1978 
+L 1791 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-41" d="M 3419 850 
+L 1538 850 
+L 1241 0 
+L 31 0 
+L 1759 4666 
+L 3194 4666 
+L 4922 0 
+L 3713 0 
+L 3419 850 
+z
+M 1838 1716 
+L 3116 1716 
+L 2478 3572 
+L 1838 1716 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-63" d="M 3366 3391 
+L 3366 2478 
+Q 3138 2634 2908 2709 
+Q 2678 2784 2431 2784 
+Q 1963 2784 1702 2511 
+Q 1441 2238 1441 1747 
+Q 1441 1256 1702 982 
+Q 1963 709 2431 709 
+Q 2694 709 2930 787 
+Q 3166 866 3366 1019 
+L 3366 103 
+Q 3103 6 2833 -42 
+Q 2563 -91 2291 -91 
+Q 1344 -91 809 395 
+Q 275 881 275 1747 
+Q 275 2613 809 3098 
+Q 1344 3584 2291 3584 
+Q 2566 3584 2833 3536 
+Q 3100 3488 3366 3391 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-6f" d="M 2203 2784 
+Q 1831 2784 1636 2517 
+Q 1441 2250 1441 1747 
+Q 1441 1244 1636 976 
+Q 1831 709 2203 709 
+Q 2569 709 2762 976 
+Q 2956 1244 2956 1747 
+Q 2956 2250 2762 2517 
+Q 2569 2784 2203 2784 
+z
+M 2203 3584 
+Q 3106 3584 3614 3096 
+Q 4122 2609 4122 1747 
+Q 4122 884 3614 396 
+Q 3106 -91 2203 -91 
+Q 1297 -91 786 396 
+Q 275 884 275 1747 
+Q 275 2609 786 3096 
+Q 1297 3584 2203 3584 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-72" d="M 3138 2547 
+Q 2991 2616 2845 2648 
+Q 2700 2681 2553 2681 
+Q 2122 2681 1889 2404 
+Q 1656 2128 1656 1613 
+L 1656 0 
+L 538 0 
+L 538 3500 
+L 1656 3500 
+L 1656 2925 
+Q 1872 3269 2151 3426 
+Q 2431 3584 2822 3584 
+Q 2878 3584 2943 3579 
+Q 3009 3575 3134 3559 
+L 3138 2547 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-65" d="M 4031 1759 
+L 4031 1441 
+L 1416 1441 
+Q 1456 1047 1700 850 
+Q 1944 653 2381 653 
+Q 2734 653 3104 758 
+Q 3475 863 3866 1075 
+L 3866 213 
+Q 3469 63 3072 -14 
+Q 2675 -91 2278 -91 
+Q 1328 -91 801 392 
+Q 275 875 275 1747 
+Q 275 2603 792 3093 
+Q 1309 3584 2216 3584 
+Q 3041 3584 3536 3087 
+Q 4031 2591 4031 1759 
+z
+M 2881 2131 
+Q 2881 2450 2695 2645 
+Q 2509 2841 2209 2841 
+Q 1884 2841 1681 2658 
+Q 1478 2475 1428 2131 
+L 2881 2131 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-29" d="M 513 -844 
+Q 913 -100 1113 609 
+Q 1313 1319 1313 2009 
+Q 1313 2700 1113 3408 
+Q 913 4116 513 4856 
+L 1441 4856 
+Q 1916 4091 2145 3389 
+Q 2375 2688 2375 2003 
+Q 2375 1319 2147 623 
+Q 1919 -72 1441 -844 
+L 513 -844 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-Bold-52"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="77.001953"/>
+     <use xlink:href="#DejaVuSans-Bold-77" x="144.482422"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="236.865234"/>
+     <use xlink:href="#DejaVuSans-Bold-6b" x="271.679688"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="338.183594"/>
+     <use xlink:href="#DejaVuSans-Bold-70" x="405.664062"/>
+     <use xlink:href="#DejaVuSans-Bold-70" x="477.246094"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="548.828125"/>
+     <use xlink:href="#DejaVuSans-Bold-2d" x="616.308594"/>
+     <use xlink:href="#DejaVuSans-Bold-45" x="657.8125"/>
+     <use xlink:href="#DejaVuSans-Bold-42" x="726.123047"/>
+     <use xlink:href="#DejaVuSans-Bold-45" x="802.34375"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="870.654297"/>
+     <use xlink:href="#DejaVuSans-Bold-47" x="905.46875"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="987.548828"/>
+     <use xlink:href="#DejaVuSans-Bold-75" x="1055.029297"/>
+     <use xlink:href="#DejaVuSans-Bold-73" x="1126.220703"/>
+     <use xlink:href="#DejaVuSans-Bold-73" x="1185.742188"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="1245.263672"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="1279.541016"/>
+     <use xlink:href="#DejaVuSans-Bold-6e" x="1347.021484"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="1418.212891"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="1452.490234"/>
+     <use xlink:href="#DejaVuSans-Bold-79" x="1500.292969"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="1565.478516"/>
+     <use xlink:href="#DejaVuSans-Bold-28" x="1600.292969"/>
+     <use xlink:href="#DejaVuSans-Bold-53" x="1645.996094"/>
+     <use xlink:href="#DejaVuSans-Bold-48" x="1718.017578"/>
+     <use xlink:href="#DejaVuSans-Bold-41" x="1801.708984"/>
+     <use xlink:href="#DejaVuSans-Bold-53" x="1879.101562"/>
+     <use xlink:href="#DejaVuSans-Bold-48" x="1951.123047"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="2034.814453"/>
+     <use xlink:href="#DejaVuSans-Bold-73" x="2069.628906"/>
+     <use xlink:href="#DejaVuSans-Bold-63" x="2129.150391"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="2188.427734"/>
+     <use xlink:href="#DejaVuSans-Bold-72" x="2257.128906"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="2306.445312"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="2374.267578"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="2409.082031"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="2456.884766"/>
+     <use xlink:href="#DejaVuSans-Bold-73" x="2524.707031"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="2584.228516"/>
+     <use xlink:href="#DejaVuSans-Bold-29" x="2632.03125"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_10">
+    <path d="M 587.155987 378.75375 
+L 1069.2 378.75375 
+L 1069.2 84.16 
+L 587.155987 84.16 
+z
+" style="fill: #111827"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 609.067078 378.75375 
+L 734.273316 378.75375 
+L 734.273316 134.616929 
+L 609.067078 134.616929 
+z
+" clip-path="url(#pdc797793a3)" style="fill: #2dd4bf"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 765.574875 378.75375 
+L 890.781112 378.75375 
+L 890.781112 134.413262 
+L 765.574875 134.413262 
+z
+" clip-path="url(#pdc797793a3)" style="fill: #facc15"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 922.082671 378.75375 
+L 1047.288908 378.75375 
+L 1047.288908 133.258958 
+L 922.082671 133.258958 
+z
+" clip-path="url(#pdc797793a3)" style="fill: #a78bfa"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_4">
+     <g id="line2d_24">
+      <path d="M 671.670197 378.75375 
+L 671.670197 84.16 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_25">
+      <g>
+       <use xlink:href="#m7881c6c898" x="671.670197" y="378.75375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_18">
+      <!-- shash (occasion) -->
+      <g style="fill: #94a3b8" transform="translate(638.113947 391.8325) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-73"/>
+       <use xlink:href="#DejaVuSans-68" x="52.099609"/>
+       <use xlink:href="#DejaVuSans-61" x="115.478516"/>
+       <use xlink:href="#DejaVuSans-73" x="176.757812"/>
+       <use xlink:href="#DejaVuSans-68" x="228.857422"/>
+       <use xlink:href="#DejaVuSans-20" x="292.236328"/>
+       <use xlink:href="#DejaVuSans-28" x="324.023438"/>
+       <use xlink:href="#DejaVuSans-6f" x="363.037109"/>
+       <use xlink:href="#DejaVuSans-63" x="424.21875"/>
+       <use xlink:href="#DejaVuSans-63" x="479.199219"/>
+       <use xlink:href="#DejaVuSans-61" x="534.179688"/>
+       <use xlink:href="#DejaVuSans-73" x="595.458984"/>
+       <use xlink:href="#DejaVuSans-69" x="647.558594"/>
+       <use xlink:href="#DejaVuSans-6f" x="675.341797"/>
+       <use xlink:href="#DejaVuSans-6e" x="736.523438"/>
+       <use xlink:href="#DejaVuSans-29" x="799.902344"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_26">
+      <path d="M 828.177993 378.75375 
+L 828.177993 84.16 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_27">
+      <g>
+       <use xlink:href="#m7881c6c898" x="828.177993" y="378.75375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_19">
+      <!-- tukey_g_h (occasion) -->
+      <g style="fill: #94a3b8" transform="translate(786.132993 391.8325) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-74"/>
+       <use xlink:href="#DejaVuSans-75" x="39.208984"/>
+       <use xlink:href="#DejaVuSans-6b" x="102.587891"/>
+       <use xlink:href="#DejaVuSans-65" x="156.873047"/>
+       <use xlink:href="#DejaVuSans-79" x="218.396484"/>
+       <use xlink:href="#DejaVuSans-5f" x="277.576172"/>
+       <use xlink:href="#DejaVuSans-67" x="327.576172"/>
+       <use xlink:href="#DejaVuSans-5f" x="391.052734"/>
+       <use xlink:href="#DejaVuSans-68" x="441.052734"/>
+       <use xlink:href="#DejaVuSans-20" x="504.431641"/>
+       <use xlink:href="#DejaVuSans-28" x="536.21875"/>
+       <use xlink:href="#DejaVuSans-6f" x="575.232422"/>
+       <use xlink:href="#DejaVuSans-63" x="636.414062"/>
+       <use xlink:href="#DejaVuSans-63" x="691.394531"/>
+       <use xlink:href="#DejaVuSans-61" x="746.375"/>
+       <use xlink:href="#DejaVuSans-73" x="807.654297"/>
+       <use xlink:href="#DejaVuSans-69" x="859.753906"/>
+       <use xlink:href="#DejaVuSans-6f" x="887.537109"/>
+       <use xlink:href="#DejaVuSans-6e" x="948.71875"/>
+       <use xlink:href="#DejaVuSans-29" x="1012.097656"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_28">
+      <path d="M 984.68579 378.75375 
+L 984.68579 84.16 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_29">
+      <g>
+       <use xlink:href="#m7881c6c898" x="984.68579" y="378.75375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_20">
+      <!-- shash (iov_lumped) -->
+      <g style="fill: #94a3b8" transform="translate(945.59579 391.8325) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-6d" d="M 3328 2828 
+Q 3544 3216 3844 3400 
+Q 4144 3584 4550 3584 
+Q 5097 3584 5394 3201 
+Q 5691 2819 5691 2113 
+L 5691 0 
+L 5113 0 
+L 5113 2094 
+Q 5113 2597 4934 2840 
+Q 4756 3084 4391 3084 
+Q 3944 3084 3684 2787 
+Q 3425 2491 3425 1978 
+L 3425 0 
+L 2847 0 
+L 2847 2094 
+Q 2847 2600 2669 2842 
+Q 2491 3084 2119 3084 
+Q 1678 3084 1418 2786 
+Q 1159 2488 1159 1978 
+L 1159 0 
+L 581 0 
+L 581 3500 
+L 1159 3500 
+L 1159 2956 
+Q 1356 3278 1631 3431 
+Q 1906 3584 2284 3584 
+Q 2666 3584 2933 3390 
+Q 3200 3197 3328 2828 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-73"/>
+       <use xlink:href="#DejaVuSans-68" x="52.099609"/>
+       <use xlink:href="#DejaVuSans-61" x="115.478516"/>
+       <use xlink:href="#DejaVuSans-73" x="176.757812"/>
+       <use xlink:href="#DejaVuSans-68" x="228.857422"/>
+       <use xlink:href="#DejaVuSans-20" x="292.236328"/>
+       <use xlink:href="#DejaVuSans-28" x="324.023438"/>
+       <use xlink:href="#DejaVuSans-69" x="363.037109"/>
+       <use xlink:href="#DejaVuSans-6f" x="390.820312"/>
+       <use xlink:href="#DejaVuSans-76" x="452.001953"/>
+       <use xlink:href="#DejaVuSans-5f" x="511.181641"/>
+       <use xlink:href="#DejaVuSans-6c" x="561.181641"/>
+       <use xlink:href="#DejaVuSans-75" x="588.964844"/>
+       <use xlink:href="#DejaVuSans-6d" x="652.34375"/>
+       <use xlink:href="#DejaVuSans-70" x="749.755859"/>
+       <use xlink:href="#DejaVuSans-65" x="813.232422"/>
+       <use xlink:href="#DejaVuSans-64" x="874.755859"/>
+       <use xlink:href="#DejaVuSans-29" x="938.232422"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_9">
+     <g id="line2d_30">
+      <path d="M 587.155987 378.75375 
+L 1069.2 378.75375 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_31">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="378.75375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_21">
+      <!-- 0 -->
+      <g style="fill: #94a3b8" transform="translate(575.065987 381.793125) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-30"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_32">
+      <path d="M 587.155987 324.12128 
+L 1069.2 324.12128 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_33">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="324.12128" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_22">
+      <!-- 10 -->
+      <g style="fill: #94a3b8" transform="translate(569.975987 327.160655) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_11">
+     <g id="line2d_34">
+      <path d="M 587.155987 269.48881 
+L 1069.2 269.48881 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_35">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="269.48881" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_23">
+      <!-- 20 -->
+      <g style="fill: #94a3b8" transform="translate(569.975987 272.528185) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-32"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_12">
+     <g id="line2d_36">
+      <path d="M 587.155987 214.85634 
+L 1069.2 214.85634 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_37">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="214.85634" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_24">
+      <!-- 30 -->
+      <g style="fill: #94a3b8" transform="translate(569.975987 217.895715) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-33"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_13">
+     <g id="line2d_38">
+      <path d="M 587.155987 160.22387 
+L 1069.2 160.22387 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_39">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="160.22387" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_25">
+      <!-- 40 -->
+      <g style="fill: #94a3b8" transform="translate(569.975987 163.263245) scale(0.08 -0.08)">
+       <defs>
+        <path id="DejaVuSans-34" d="M 2419 4116 
+L 825 1625 
+L 2419 1625 
+L 2419 4116 
+z
+M 2253 4666 
+L 3047 4666 
+L 3047 1625 
+L 3713 1625 
+L 3713 1100 
+L 3047 1100 
+L 3047 0 
+L 2419 0 
+L 2419 1100 
+L 313 1100 
+L 313 1709 
+L 2253 4666 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-34"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_14">
+     <g id="line2d_40">
+      <path d="M 587.155987 105.5914 
+L 1069.2 105.5914 
+" clip-path="url(#pdc797793a3)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_41">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="105.5914" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_26">
+      <!-- 50 -->
+      <g style="fill: #94a3b8" transform="translate(569.975987 108.630775) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-35"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_27">
+     <!-- identity objective - arm objective -->
+     <g style="fill: #94a3b8" transform="translate(564.104268 305.983203) rotate(-90) scale(0.09 -0.09)">
+      <defs>
+       <path id="DejaVuSans-62" d="M 3116 1747 
+Q 3116 2381 2855 2742 
+Q 2594 3103 2138 3103 
+Q 1681 3103 1420 2742 
+Q 1159 2381 1159 1747 
+Q 1159 1113 1420 752 
+Q 1681 391 2138 391 
+Q 2594 391 2855 752 
+Q 3116 1113 3116 1747 
+z
+M 1159 2969 
+Q 1341 3281 1617 3432 
+Q 1894 3584 2278 3584 
+Q 2916 3584 3314 3078 
+Q 3713 2572 3713 1747 
+Q 3713 922 3314 415 
+Q 2916 -91 2278 -91 
+Q 1894 -91 1617 61 
+Q 1341 213 1159 525 
+L 1159 0 
+L 581 0 
+L 581 4863 
+L 1159 4863 
+L 1159 2969 
+z
+" transform="scale(0.015625)"/>
+       <path id="DejaVuSans-6a" d="M 603 3500 
+L 1178 3500 
+L 1178 -63 
+Q 1178 -731 923 -1031 
+Q 669 -1331 103 -1331 
+L -116 -1331 
+L -116 -844 
+L 38 -844 
+Q 366 -844 484 -692 
+Q 603 -541 603 -63 
+L 603 3500 
+z
+M 603 4863 
+L 1178 4863 
+L 1178 4134 
+L 603 4134 
+L 603 4863 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#DejaVuSans-69"/>
+      <use xlink:href="#DejaVuSans-64" x="27.783203"/>
+      <use xlink:href="#DejaVuSans-65" x="91.259766"/>
+      <use xlink:href="#DejaVuSans-6e" x="152.783203"/>
+      <use xlink:href="#DejaVuSans-74" x="216.162109"/>
+      <use xlink:href="#DejaVuSans-69" x="255.371094"/>
+      <use xlink:href="#DejaVuSans-74" x="283.154297"/>
+      <use xlink:href="#DejaVuSans-79" x="322.363281"/>
+      <use xlink:href="#DejaVuSans-20" x="381.542969"/>
+      <use xlink:href="#DejaVuSans-6f" x="413.330078"/>
+      <use xlink:href="#DejaVuSans-62" x="474.511719"/>
+      <use xlink:href="#DejaVuSans-6a" x="537.988281"/>
+      <use xlink:href="#DejaVuSans-65" x="565.771484"/>
+      <use xlink:href="#DejaVuSans-63" x="627.294922"/>
+      <use xlink:href="#DejaVuSans-74" x="682.275391"/>
+      <use xlink:href="#DejaVuSans-69" x="721.484375"/>
+      <use xlink:href="#DejaVuSans-76" x="749.267578"/>
+      <use xlink:href="#DejaVuSans-65" x="808.447266"/>
+      <use xlink:href="#DejaVuSans-20" x="869.970703"/>
+      <use xlink:href="#DejaVuSans-2d" x="901.757812"/>
+      <use xlink:href="#DejaVuSans-20" x="937.841797"/>
+      <use xlink:href="#DejaVuSans-61" x="969.628906"/>
+      <use xlink:href="#DejaVuSans-72" x="1030.908203"/>
+      <use xlink:href="#DejaVuSans-6d" x="1070.271484"/>
+      <use xlink:href="#DejaVuSans-20" x="1167.683594"/>
+      <use xlink:href="#DejaVuSans-6f" x="1199.470703"/>
+      <use xlink:href="#DejaVuSans-62" x="1260.652344"/>
+      <use xlink:href="#DejaVuSans-6a" x="1324.128906"/>
+      <use xlink:href="#DejaVuSans-65" x="1351.912109"/>
+      <use xlink:href="#DejaVuSans-63" x="1413.435547"/>
+      <use xlink:href="#DejaVuSans-74" x="1468.416016"/>
+      <use xlink:href="#DejaVuSans-69" x="1507.625"/>
+      <use xlink:href="#DejaVuSans-76" x="1535.408203"/>
+      <use xlink:href="#DejaVuSans-65" x="1594.587891"/>
+     </g>
+    </g>
+   </g>
+   <g id="patch_14">
+    <path d="M 587.155987 378.75375 
+L 587.155987 84.16 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 1069.2 378.75375 
+L 1069.2 84.16 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 587.155987 378.75375 
+L 1069.2 378.75375 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 587.155987 84.16 
+L 1069.2 84.16 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_28">
+    <!-- not converged -->
+    <g style="fill: #f8fafc" transform="translate(642.723322 122.927056) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-6e"/>
+     <use xlink:href="#DejaVuSans-6f" x="63.378906"/>
+     <use xlink:href="#DejaVuSans-74" x="124.560547"/>
+     <use xlink:href="#DejaVuSans-20" x="163.769531"/>
+     <use xlink:href="#DejaVuSans-63" x="195.556641"/>
+     <use xlink:href="#DejaVuSans-6f" x="250.537109"/>
+     <use xlink:href="#DejaVuSans-6e" x="311.71875"/>
+     <use xlink:href="#DejaVuSans-76" x="375.097656"/>
+     <use xlink:href="#DejaVuSans-65" x="434.277344"/>
+     <use xlink:href="#DejaVuSans-72" x="495.800781"/>
+     <use xlink:href="#DejaVuSans-67" x="535.164062"/>
+     <use xlink:href="#DejaVuSans-65" x="598.640625"/>
+     <use xlink:href="#DejaVuSans-64" x="660.164062"/>
+    </g>
+    <!-- (grad 0.015) -->
+    <g style="fill: #f8fafc" transform="translate(646.652072 131.885306) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-28"/>
+     <use xlink:href="#DejaVuSans-67" x="39.013672"/>
+     <use xlink:href="#DejaVuSans-72" x="102.490234"/>
+     <use xlink:href="#DejaVuSans-61" x="143.603516"/>
+     <use xlink:href="#DejaVuSans-64" x="204.882812"/>
+     <use xlink:href="#DejaVuSans-20" x="268.359375"/>
+     <use xlink:href="#DejaVuSans-30" x="300.146484"/>
+     <use xlink:href="#DejaVuSans-2e" x="363.769531"/>
+     <use xlink:href="#DejaVuSans-30" x="395.556641"/>
+     <use xlink:href="#DejaVuSans-31" x="459.179688"/>
+     <use xlink:href="#DejaVuSans-35" x="522.802734"/>
+     <use xlink:href="#DejaVuSans-29" x="586.425781"/>
+    </g>
+   </g>
+   <g id="text_29">
+    <!-- converged -->
+    <g style="fill: #f8fafc" transform="translate(807.052993 131.681639) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-63"/>
+     <use xlink:href="#DejaVuSans-6f" x="54.980469"/>
+     <use xlink:href="#DejaVuSans-6e" x="116.162109"/>
+     <use xlink:href="#DejaVuSans-76" x="179.541016"/>
+     <use xlink:href="#DejaVuSans-65" x="238.720703"/>
+     <use xlink:href="#DejaVuSans-72" x="300.244141"/>
+     <use xlink:href="#DejaVuSans-67" x="339.607422"/>
+     <use xlink:href="#DejaVuSans-65" x="403.083984"/>
+     <use xlink:href="#DejaVuSans-64" x="464.607422"/>
+    </g>
+   </g>
+   <g id="text_30">
+    <!-- converged -->
+    <g style="fill: #f8fafc" transform="translate(963.56079 130.527335) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-63"/>
+     <use xlink:href="#DejaVuSans-6f" x="54.980469"/>
+     <use xlink:href="#DejaVuSans-6e" x="116.162109"/>
+     <use xlink:href="#DejaVuSans-76" x="179.541016"/>
+     <use xlink:href="#DejaVuSans-65" x="238.720703"/>
+     <use xlink:href="#DejaVuSans-72" x="300.244141"/>
+     <use xlink:href="#DejaVuSans-67" x="339.607422"/>
+     <use xlink:href="#DejaVuSans-65" x="403.083984"/>
+     <use xlink:href="#DejaVuSans-64" x="464.607422"/>
+    </g>
+   </g>
+   <g id="text_31">
+    <!-- Objective improvement over the identity fit -->
+    <g style="fill: #f8fafc" transform="translate(692.734478 74.16) scale(0.11 -0.11)">
+     <defs>
+      <path id="DejaVuSans-Bold-4f" d="M 2719 3878 
+Q 2169 3878 1866 3472 
+Q 1563 3066 1563 2328 
+Q 1563 1594 1866 1187 
+Q 2169 781 2719 781 
+Q 3272 781 3575 1187 
+Q 3878 1594 3878 2328 
+Q 3878 3066 3575 3472 
+Q 3272 3878 2719 3878 
+z
+M 2719 4750 
+Q 3844 4750 4481 4106 
+Q 5119 3463 5119 2328 
+Q 5119 1197 4481 553 
+Q 3844 -91 2719 -91 
+Q 1597 -91 958 553 
+Q 319 1197 319 2328 
+Q 319 3463 958 4106 
+Q 1597 4750 2719 4750 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-62" d="M 2400 722 
+Q 2759 722 2948 984 
+Q 3138 1247 3138 1747 
+Q 3138 2247 2948 2509 
+Q 2759 2772 2400 2772 
+Q 2041 2772 1848 2508 
+Q 1656 2244 1656 1747 
+Q 1656 1250 1848 986 
+Q 2041 722 2400 722 
+z
+M 1656 2988 
+Q 1888 3294 2169 3439 
+Q 2450 3584 2816 3584 
+Q 3463 3584 3878 3070 
+Q 4294 2556 4294 1747 
+Q 4294 938 3878 423 
+Q 3463 -91 2816 -91 
+Q 2450 -91 2169 54 
+Q 1888 200 1656 506 
+L 1656 0 
+L 538 0 
+L 538 4863 
+L 1656 4863 
+L 1656 2988 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-6a" d="M 538 3500 
+L 1656 3500 
+L 1656 63 
+Q 1656 -641 1318 -1011 
+Q 981 -1381 341 -1381 
+L -213 -1381 
+L -213 -647 
+L -19 -647 
+Q 300 -647 419 -503 
+Q 538 -359 538 63 
+L 538 3500 
+z
+M 538 4863 
+L 1656 4863 
+L 1656 3950 
+L 538 3950 
+L 538 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-76" d="M 97 3500 
+L 1216 3500 
+L 2088 1081 
+L 2956 3500 
+L 4078 3500 
+L 2700 0 
+L 1472 0 
+L 97 3500 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-6d" d="M 3781 2919 
+Q 3994 3244 4286 3414 
+Q 4578 3584 4928 3584 
+Q 5531 3584 5847 3212 
+Q 6163 2841 6163 2131 
+L 6163 0 
+L 5038 0 
+L 5038 1825 
+Q 5041 1866 5042 1909 
+Q 5044 1953 5044 2034 
+Q 5044 2406 4934 2573 
+Q 4825 2741 4581 2741 
+Q 4263 2741 4089 2478 
+Q 3916 2216 3909 1719 
+L 3909 0 
+L 2784 0 
+L 2784 1825 
+Q 2784 2406 2684 2573 
+Q 2584 2741 2328 2741 
+Q 2006 2741 1831 2477 
+Q 1656 2213 1656 1722 
+L 1656 0 
+L 531 0 
+L 531 3500 
+L 1656 3500 
+L 1656 2988 
+Q 1863 3284 2130 3434 
+Q 2397 3584 2719 3584 
+Q 3081 3584 3359 3409 
+Q 3638 3234 3781 2919 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-68" d="M 4056 2131 
+L 4056 0 
+L 2931 0 
+L 2931 347 
+L 2931 1625 
+Q 2931 2084 2911 2256 
+Q 2891 2428 2841 2509 
+Q 2775 2619 2662 2680 
+Q 2550 2741 2406 2741 
+Q 2056 2741 1856 2470 
+Q 1656 2200 1656 1722 
+L 1656 0 
+L 538 0 
+L 538 4863 
+L 1656 4863 
+L 1656 2988 
+Q 1909 3294 2193 3439 
+Q 2478 3584 2822 3584 
+Q 3428 3584 3742 3212 
+Q 4056 2841 4056 2131 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-64" d="M 2919 2988 
+L 2919 4863 
+L 4044 4863 
+L 4044 0 
+L 2919 0 
+L 2919 506 
+Q 2688 197 2409 53 
+Q 2131 -91 1766 -91 
+Q 1119 -91 703 423 
+Q 288 938 288 1747 
+Q 288 2556 703 3070 
+Q 1119 3584 1766 3584 
+Q 2128 3584 2408 3439 
+Q 2688 3294 2919 2988 
+z
+M 2181 722 
+Q 2541 722 2730 984 
+Q 2919 1247 2919 1747 
+Q 2919 2247 2730 2509 
+Q 2541 2772 2181 2772 
+Q 1825 2772 1636 2509 
+Q 1447 2247 1447 1747 
+Q 1447 1247 1636 984 
+Q 1825 722 2181 722 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-66" d="M 2841 4863 
+L 2841 4128 
+L 2222 4128 
+Q 1984 4128 1890 4042 
+Q 1797 3956 1797 3744 
+L 1797 3500 
+L 2753 3500 
+L 2753 2700 
+L 1797 2700 
+L 1797 0 
+L 678 0 
+L 678 2700 
+L 122 2700 
+L 122 3500 
+L 678 3500 
+L 678 3744 
+Q 678 4316 997 4589 
+Q 1316 4863 1984 4863 
+L 2841 4863 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-Bold-4f"/>
+     <use xlink:href="#DejaVuSans-Bold-62" x="85.009766"/>
+     <use xlink:href="#DejaVuSans-Bold-6a" x="156.591797"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="190.869141"/>
+     <use xlink:href="#DejaVuSans-Bold-63" x="258.691406"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="317.96875"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="365.771484"/>
+     <use xlink:href="#DejaVuSans-Bold-76" x="400.048828"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="465.234375"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="533.056641"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="567.871094"/>
+     <use xlink:href="#DejaVuSans-Bold-6d" x="602.148438"/>
+     <use xlink:href="#DejaVuSans-Bold-70" x="706.347656"/>
+     <use xlink:href="#DejaVuSans-Bold-72" x="777.929688"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="827.246094"/>
+     <use xlink:href="#DejaVuSans-Bold-76" x="895.947266"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="961.132812"/>
+     <use xlink:href="#DejaVuSans-Bold-6d" x="1028.955078"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="1133.154297"/>
+     <use xlink:href="#DejaVuSans-Bold-6e" x="1200.976562"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="1272.167969"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="1319.970703"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="1354.785156"/>
+     <use xlink:href="#DejaVuSans-Bold-76" x="1423.486328"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="1488.671875"/>
+     <use xlink:href="#DejaVuSans-Bold-72" x="1556.494141"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="1605.810547"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="1640.625"/>
+     <use xlink:href="#DejaVuSans-Bold-68" x="1688.427734"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="1759.619141"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="1827.441406"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="1862.255859"/>
+     <use xlink:href="#DejaVuSans-Bold-64" x="1896.533203"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="1968.115234"/>
+     <use xlink:href="#DejaVuSans-Bold-6e" x="2035.9375"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="2107.128906"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="2154.931641"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="2189.208984"/>
+     <use xlink:href="#DejaVuSans-Bold-79" x="2237.011719"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="2302.197266"/>
+     <use xlink:href="#DejaVuSans-Bold-66" x="2337.011719"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="2380.517578"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="2414.794922"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_18">
+    <path d="M 54.272159 717.64 
+L 536.316172 717.64 
+L 536.316172 423.04625 
+L 54.272159 423.04625 
+z
+" style="fill: #111827"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 76.183251 587.256439 
+L 168.440478 587.256439 
+L 168.440478 436.436875 
+L 76.183251 436.436875 
+z
+" clip-path="url(#p7d0f93e7b9)" style="fill: #f87171"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 191.504785 587.256439 
+L 283.762012 587.256439 
+L 283.762012 567.430945 
+L 191.504785 567.430945 
+z
+" clip-path="url(#p7d0f93e7b9)" style="fill: #2dd4bf"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 306.826319 587.256439 
+L 399.083546 587.256439 
+L 399.083546 565.38855 
+L 306.826319 565.38855 
+z
+" clip-path="url(#p7d0f93e7b9)" style="fill: #facc15"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 422.147853 587.256439 
+L 514.405081 587.256439 
+L 514.405081 571.966367 
+L 422.147853 571.966367 
+z
+" clip-path="url(#p7d0f93e7b9)" style="fill: #a78bfa"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 54.272159 704.249375 
+L 536.316172 704.249375 
+L 536.316172 470.263503 
+L 54.272159 470.263503 
+z
+" clip-path="url(#p7d0f93e7b9)" style="fill: #4ade80; opacity: 0.08; stroke: #4ade80; stroke-linejoin: miter"/>
+   </g>
+   <g id="matplotlib.axis_5">
+    <g id="xtick_7">
+     <g id="line2d_42">
+      <path d="M 122.311864 717.64 
+L 122.311864 423.04625 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_43">
+      <g>
+       <use xlink:href="#m7881c6c898" x="122.311864" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_32">
+      <!-- identity -->
+      <g style="fill: #94a3b8" transform="translate(108.957724 729.958906) scale(0.07 -0.07)">
+       <use xlink:href="#DejaVuSans-69"/>
+       <use xlink:href="#DejaVuSans-64" x="27.783203"/>
+       <use xlink:href="#DejaVuSans-65" x="91.259766"/>
+       <use xlink:href="#DejaVuSans-6e" x="152.783203"/>
+       <use xlink:href="#DejaVuSans-74" x="216.162109"/>
+       <use xlink:href="#DejaVuSans-69" x="255.371094"/>
+       <use xlink:href="#DejaVuSans-74" x="283.154297"/>
+       <use xlink:href="#DejaVuSans-79" x="322.363281"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_44">
+      <path d="M 237.633398 717.64 
+L 237.633398 423.04625 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_45">
+      <g>
+       <use xlink:href="#m7881c6c898" x="237.633398" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_33">
+      <!-- shash (occasion) -->
+      <g style="fill: #94a3b8" transform="translate(208.27168 729.958906) scale(0.07 -0.07)">
+       <use xlink:href="#DejaVuSans-73"/>
+       <use xlink:href="#DejaVuSans-68" x="52.099609"/>
+       <use xlink:href="#DejaVuSans-61" x="115.478516"/>
+       <use xlink:href="#DejaVuSans-73" x="176.757812"/>
+       <use xlink:href="#DejaVuSans-68" x="228.857422"/>
+       <use xlink:href="#DejaVuSans-20" x="292.236328"/>
+       <use xlink:href="#DejaVuSans-28" x="324.023438"/>
+       <use xlink:href="#DejaVuSans-6f" x="363.037109"/>
+       <use xlink:href="#DejaVuSans-63" x="424.21875"/>
+       <use xlink:href="#DejaVuSans-63" x="479.199219"/>
+       <use xlink:href="#DejaVuSans-61" x="534.179688"/>
+       <use xlink:href="#DejaVuSans-73" x="595.458984"/>
+       <use xlink:href="#DejaVuSans-69" x="647.558594"/>
+       <use xlink:href="#DejaVuSans-6f" x="675.341797"/>
+       <use xlink:href="#DejaVuSans-6e" x="736.523438"/>
+       <use xlink:href="#DejaVuSans-29" x="799.902344"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_46">
+      <path d="M 352.954933 717.64 
+L 352.954933 423.04625 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_47">
+      <g>
+       <use xlink:href="#m7881c6c898" x="352.954933" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_34">
+      <!-- tukey_g_h (occasion) -->
+      <g style="fill: #94a3b8" transform="translate(316.165558 729.958906) scale(0.07 -0.07)">
+       <use xlink:href="#DejaVuSans-74"/>
+       <use xlink:href="#DejaVuSans-75" x="39.208984"/>
+       <use xlink:href="#DejaVuSans-6b" x="102.587891"/>
+       <use xlink:href="#DejaVuSans-65" x="156.873047"/>
+       <use xlink:href="#DejaVuSans-79" x="218.396484"/>
+       <use xlink:href="#DejaVuSans-5f" x="277.576172"/>
+       <use xlink:href="#DejaVuSans-67" x="327.576172"/>
+       <use xlink:href="#DejaVuSans-5f" x="391.052734"/>
+       <use xlink:href="#DejaVuSans-68" x="441.052734"/>
+       <use xlink:href="#DejaVuSans-20" x="504.431641"/>
+       <use xlink:href="#DejaVuSans-28" x="536.21875"/>
+       <use xlink:href="#DejaVuSans-6f" x="575.232422"/>
+       <use xlink:href="#DejaVuSans-63" x="636.414062"/>
+       <use xlink:href="#DejaVuSans-63" x="691.394531"/>
+       <use xlink:href="#DejaVuSans-61" x="746.375"/>
+       <use xlink:href="#DejaVuSans-73" x="807.654297"/>
+       <use xlink:href="#DejaVuSans-69" x="859.753906"/>
+       <use xlink:href="#DejaVuSans-6f" x="887.537109"/>
+       <use xlink:href="#DejaVuSans-6e" x="948.71875"/>
+       <use xlink:href="#DejaVuSans-29" x="1012.097656"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_48">
+      <path d="M 468.276467 717.64 
+L 468.276467 423.04625 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_49">
+      <g>
+       <use xlink:href="#m7881c6c898" x="468.276467" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_35">
+      <!-- shash (iov_lumped) -->
+      <g style="fill: #94a3b8" transform="translate(434.072717 729.958906) scale(0.07 -0.07)">
+       <use xlink:href="#DejaVuSans-73"/>
+       <use xlink:href="#DejaVuSans-68" x="52.099609"/>
+       <use xlink:href="#DejaVuSans-61" x="115.478516"/>
+       <use xlink:href="#DejaVuSans-73" x="176.757812"/>
+       <use xlink:href="#DejaVuSans-68" x="228.857422"/>
+       <use xlink:href="#DejaVuSans-20" x="292.236328"/>
+       <use xlink:href="#DejaVuSans-28" x="324.023438"/>
+       <use xlink:href="#DejaVuSans-69" x="363.037109"/>
+       <use xlink:href="#DejaVuSans-6f" x="390.820312"/>
+       <use xlink:href="#DejaVuSans-76" x="452.001953"/>
+       <use xlink:href="#DejaVuSans-5f" x="511.181641"/>
+       <use xlink:href="#DejaVuSans-6c" x="561.181641"/>
+       <use xlink:href="#DejaVuSans-75" x="588.964844"/>
+       <use xlink:href="#DejaVuSans-6d" x="652.34375"/>
+       <use xlink:href="#DejaVuSans-70" x="749.755859"/>
+       <use xlink:href="#DejaVuSans-65" x="813.232422"/>
+       <use xlink:href="#DejaVuSans-64" x="874.755859"/>
+       <use xlink:href="#DejaVuSans-29" x="938.232422"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_6">
+    <g id="ytick_15">
+     <g id="line2d_50">
+      <path d="M 54.272159 704.249375 
+L 536.316172 704.249375 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_51">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="704.249375" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_36">
+      <!-- −10 -->
+      <g style="fill: #94a3b8" transform="translate(30.388409 707.28875) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-2212"/>
+       <use xlink:href="#DejaVuSans-31" x="83.789062"/>
+       <use xlink:href="#DejaVuSans-30" x="147.412109"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_16">
+     <g id="line2d_52">
+      <path d="M 54.272159 645.752907 
+L 536.316172 645.752907 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_53">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="645.752907" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_37">
+      <!-- −5 -->
+      <g style="fill: #94a3b8" transform="translate(35.478409 648.792282) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-2212"/>
+       <use xlink:href="#DejaVuSans-35" x="83.789062"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_17">
+     <g id="line2d_54">
+      <path d="M 54.272159 587.256439 
+L 536.316172 587.256439 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_55">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="587.256439" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_38">
+      <!-- 0 -->
+      <g style="fill: #94a3b8" transform="translate(42.182159 590.295814) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-30"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_18">
+     <g id="line2d_56">
+      <path d="M 54.272159 528.759971 
+L 536.316172 528.759971 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_57">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="528.759971" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_39">
+      <!-- 5 -->
+      <g style="fill: #94a3b8" transform="translate(42.182159 531.799346) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-35"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_19">
+     <g id="line2d_58">
+      <path d="M 54.272159 470.263503 
+L 536.316172 470.263503 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_59">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="54.272159" y="470.263503" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_40">
+      <!-- 10 -->
+      <g style="fill: #94a3b8" transform="translate(37.092159 473.302878) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_41">
+     <!-- relative error (%) -->
+     <g style="fill: #94a3b8" transform="translate(24.51669 608.854687) rotate(-90) scale(0.09 -0.09)">
+      <defs>
+       <path id="DejaVuSans-25" d="M 4653 2053 
+Q 4381 2053 4226 1822 
+Q 4072 1591 4072 1178 
+Q 4072 772 4226 539 
+Q 4381 306 4653 306 
+Q 4919 306 5073 539 
+Q 5228 772 5228 1178 
+Q 5228 1588 5073 1820 
+Q 4919 2053 4653 2053 
+z
+M 4653 2450 
+Q 5147 2450 5437 2106 
+Q 5728 1763 5728 1178 
+Q 5728 594 5436 251 
+Q 5144 -91 4653 -91 
+Q 4153 -91 3862 251 
+Q 3572 594 3572 1178 
+Q 3572 1766 3864 2108 
+Q 4156 2450 4653 2450 
+z
+M 1428 4353 
+Q 1159 4353 1004 4120 
+Q 850 3888 850 3481 
+Q 850 3069 1003 2837 
+Q 1156 2606 1428 2606 
+Q 1700 2606 1854 2837 
+Q 2009 3069 2009 3481 
+Q 2009 3884 1853 4118 
+Q 1697 4353 1428 4353 
+z
+M 4250 4750 
+L 4750 4750 
+L 1831 -91 
+L 1331 -91 
+L 4250 4750 
+z
+M 1428 4750 
+Q 1922 4750 2215 4408 
+Q 2509 4066 2509 3481 
+Q 2509 2891 2217 2550 
+Q 1925 2209 1428 2209 
+Q 931 2209 642 2551 
+Q 353 2894 353 3481 
+Q 353 4063 643 4406 
+Q 934 4750 1428 4750 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#DejaVuSans-72"/>
+      <use xlink:href="#DejaVuSans-65" x="38.863281"/>
+      <use xlink:href="#DejaVuSans-6c" x="100.386719"/>
+      <use xlink:href="#DejaVuSans-61" x="128.169922"/>
+      <use xlink:href="#DejaVuSans-74" x="189.449219"/>
+      <use xlink:href="#DejaVuSans-69" x="228.658203"/>
+      <use xlink:href="#DejaVuSans-76" x="256.441406"/>
+      <use xlink:href="#DejaVuSans-65" x="315.621094"/>
+      <use xlink:href="#DejaVuSans-20" x="377.144531"/>
+      <use xlink:href="#DejaVuSans-65" x="408.931641"/>
+      <use xlink:href="#DejaVuSans-72" x="470.455078"/>
+      <use xlink:href="#DejaVuSans-72" x="509.818359"/>
+      <use xlink:href="#DejaVuSans-6f" x="548.681641"/>
+      <use xlink:href="#DejaVuSans-72" x="609.863281"/>
+      <use xlink:href="#DejaVuSans-20" x="650.976562"/>
+      <use xlink:href="#DejaVuSans-28" x="682.763672"/>
+      <use xlink:href="#DejaVuSans-25" x="721.777344"/>
+      <use xlink:href="#DejaVuSans-29" x="816.796875"/>
+     </g>
+    </g>
+   </g>
+   <g id="line2d_60">
+    <path d="M 54.272159 587.256439 
+L 536.316172 587.256439 
+" clip-path="url(#p7d0f93e7b9)" style="fill: none; stroke: #94a3b8; stroke-width: 0.8; stroke-linecap: square"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 54.272159 717.64 
+L 54.272159 423.04625 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_25">
+    <path d="M 536.316172 717.64 
+L 536.316172 423.04625 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 54.272159 717.64 
+L 536.316172 717.64 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_27">
+    <path d="M 54.272159 423.04625 
+L 536.316172 423.04625 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_42">
+    <!-- +12.9% -->
+    <g style="fill: #f8fafc" transform="translate(106.253114 427.07744) scale(0.08 -0.08)">
+     <defs>
+      <path id="DejaVuSans-2b" d="M 2944 4013 
+L 2944 2272 
+L 4684 2272 
+L 4684 1741 
+L 2944 1741 
+L 2944 0 
+L 2419 0 
+L 2419 1741 
+L 678 1741 
+L 678 2272 
+L 2419 2272 
+L 2419 4013 
+L 2944 4013 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-2b"/>
+     <use xlink:href="#DejaVuSans-31" x="83.789062"/>
+     <use xlink:href="#DejaVuSans-32" x="147.412109"/>
+     <use xlink:href="#DejaVuSans-2e" x="211.035156"/>
+     <use xlink:href="#DejaVuSans-39" x="242.822266"/>
+     <use xlink:href="#DejaVuSans-25" x="306.445312"/>
+    </g>
+   </g>
+   <g id="text_43">
+    <!-- +1.7% -->
+    <g style="fill: #f8fafc" transform="translate(224.119648 558.07151) scale(0.08 -0.08)">
+     <defs>
+      <path id="DejaVuSans-37" d="M 525 4666 
+L 3525 4666 
+L 3525 4397 
+L 1831 0 
+L 1172 0 
+L 2766 4134 
+L 525 4134 
+L 525 4666 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-2b"/>
+     <use xlink:href="#DejaVuSans-31" x="83.789062"/>
+     <use xlink:href="#DejaVuSans-2e" x="147.412109"/>
+     <use xlink:href="#DejaVuSans-37" x="179.199219"/>
+     <use xlink:href="#DejaVuSans-25" x="242.822266"/>
+    </g>
+   </g>
+   <g id="text_44">
+    <!-- +1.9% -->
+    <g style="fill: #f8fafc" transform="translate(339.441183 556.029115) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-2b"/>
+     <use xlink:href="#DejaVuSans-31" x="83.789062"/>
+     <use xlink:href="#DejaVuSans-2e" x="147.412109"/>
+     <use xlink:href="#DejaVuSans-39" x="179.199219"/>
+     <use xlink:href="#DejaVuSans-25" x="242.822266"/>
+    </g>
+   </g>
+   <g id="text_45">
+    <!-- +1.3% -->
+    <g style="fill: #f8fafc" transform="translate(454.762717 562.606932) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-2b"/>
+     <use xlink:href="#DejaVuSans-31" x="83.789062"/>
+     <use xlink:href="#DejaVuSans-2e" x="147.412109"/>
+     <use xlink:href="#DejaVuSans-33" x="179.199219"/>
+     <use xlink:href="#DejaVuSans-25" x="242.822266"/>
+    </g>
+   </g>
+   <g id="text_46">
+    <!-- Population median CL vs generator's (12.71) -->
+    <g style="fill: #f8fafc" transform="translate(156.705337 413.04625) scale(0.11 -0.11)">
+     <defs>
+      <path id="DejaVuSans-Bold-50" d="M 588 4666 
+L 2584 4666 
+Q 3475 4666 3951 4270 
+Q 4428 3875 4428 3144 
+Q 4428 2409 3951 2014 
+Q 3475 1619 2584 1619 
+L 1791 1619 
+L 1791 0 
+L 588 0 
+L 588 4666 
+z
+M 1791 3794 
+L 1791 2491 
+L 2456 2491 
+Q 2806 2491 2997 2661 
+Q 3188 2831 3188 3144 
+Q 3188 3456 2997 3625 
+Q 2806 3794 2456 3794 
+L 1791 3794 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-6c" d="M 538 4863 
+L 1656 4863 
+L 1656 0 
+L 538 0 
+L 538 4863 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-43" d="M 4288 256 
+Q 3956 84 3597 -3 
+Q 3238 -91 2847 -91 
+Q 1681 -91 1000 561 
+Q 319 1213 319 2328 
+Q 319 3447 1000 4098 
+Q 1681 4750 2847 4750 
+Q 3238 4750 3597 4662 
+Q 3956 4575 4288 4403 
+L 4288 3438 
+Q 3953 3666 3628 3772 
+Q 3303 3878 2944 3878 
+Q 2300 3878 1931 3465 
+Q 1563 3053 1563 2328 
+Q 1563 1606 1931 1193 
+Q 2300 781 2944 781 
+Q 3303 781 3628 887 
+Q 3953 994 4288 1222 
+L 4288 256 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-4c" d="M 588 4666 
+L 1791 4666 
+L 1791 909 
+L 3903 909 
+L 3903 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-67" d="M 2919 594 
+Q 2688 288 2409 144 
+Q 2131 0 1766 0 
+Q 1125 0 706 504 
+Q 288 1009 288 1791 
+Q 288 2575 706 3076 
+Q 1125 3578 1766 3578 
+Q 2131 3578 2409 3434 
+Q 2688 3291 2919 2981 
+L 2919 3500 
+L 4044 3500 
+L 4044 353 
+Q 4044 -491 3511 -936 
+Q 2978 -1381 1966 -1381 
+Q 1638 -1381 1331 -1331 
+Q 1025 -1281 716 -1178 
+L 716 -306 
+Q 1009 -475 1290 -558 
+Q 1572 -641 1856 -641 
+Q 2406 -641 2662 -400 
+Q 2919 -159 2919 353 
+L 2919 594 
+z
+M 2181 2772 
+Q 1834 2772 1640 2515 
+Q 1447 2259 1447 1791 
+Q 1447 1309 1634 1061 
+Q 1822 813 2181 813 
+Q 2531 813 2725 1069 
+Q 2919 1325 2919 1791 
+Q 2919 2259 2725 2515 
+Q 2531 2772 2181 2772 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-27" d="M 1350 4666 
+L 1350 2931 
+L 609 2931 
+L 609 4666 
+L 1350 4666 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-31" d="M 750 831 
+L 1813 831 
+L 1813 3847 
+L 722 3622 
+L 722 4441 
+L 1806 4666 
+L 2950 4666 
+L 2950 831 
+L 4013 831 
+L 4013 0 
+L 750 0 
+L 750 831 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-32" d="M 1844 884 
+L 3897 884 
+L 3897 0 
+L 506 0 
+L 506 884 
+L 2209 2388 
+Q 2438 2594 2547 2791 
+Q 2656 2988 2656 3200 
+Q 2656 3528 2436 3728 
+Q 2216 3928 1850 3928 
+Q 1569 3928 1234 3808 
+Q 900 3688 519 3450 
+L 519 4475 
+Q 925 4609 1322 4679 
+Q 1719 4750 2100 4750 
+Q 2938 4750 3402 4381 
+Q 3866 4013 3866 3353 
+Q 3866 2972 3669 2642 
+Q 3472 2313 2841 1759 
+L 1844 884 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-2e" d="M 653 1209 
+L 1778 1209 
+L 1778 0 
+L 653 0 
+L 653 1209 
+z
+" transform="scale(0.015625)"/>
+      <path id="DejaVuSans-Bold-37" d="M 428 4666 
+L 3944 4666 
+L 3944 3988 
+L 2125 0 
+L 953 0 
+L 2675 3781 
+L 428 3781 
+L 428 4666 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#DejaVuSans-Bold-50"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="73.291016"/>
+     <use xlink:href="#DejaVuSans-Bold-70" x="141.992188"/>
+     <use xlink:href="#DejaVuSans-Bold-75" x="213.574219"/>
+     <use xlink:href="#DejaVuSans-Bold-6c" x="284.765625"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="319.042969"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="386.523438"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="434.326172"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="468.603516"/>
+     <use xlink:href="#DejaVuSans-Bold-6e" x="537.304688"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="608.496094"/>
+     <use xlink:href="#DejaVuSans-Bold-6d" x="643.310547"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="747.509766"/>
+     <use xlink:href="#DejaVuSans-Bold-64" x="815.332031"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="886.914062"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="921.191406"/>
+     <use xlink:href="#DejaVuSans-Bold-6e" x="988.671875"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="1059.863281"/>
+     <use xlink:href="#DejaVuSans-Bold-43" x="1094.677734"/>
+     <use xlink:href="#DejaVuSans-Bold-4c" x="1168.066406"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="1231.787109"/>
+     <use xlink:href="#DejaVuSans-Bold-76" x="1266.601562"/>
+     <use xlink:href="#DejaVuSans-Bold-73" x="1331.787109"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="1391.308594"/>
+     <use xlink:href="#DejaVuSans-Bold-67" x="1426.123047"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="1497.705078"/>
+     <use xlink:href="#DejaVuSans-Bold-6e" x="1565.527344"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="1636.71875"/>
+     <use xlink:href="#DejaVuSans-Bold-72" x="1704.541016"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="1753.857422"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="1821.337891"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="1869.140625"/>
+     <use xlink:href="#DejaVuSans-Bold-72" x="1937.841797"/>
+     <use xlink:href="#DejaVuSans-Bold-27" x="1987.158203"/>
+     <use xlink:href="#DejaVuSans-Bold-73" x="2017.773438"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="2077.294922"/>
+     <use xlink:href="#DejaVuSans-Bold-28" x="2112.109375"/>
+     <use xlink:href="#DejaVuSans-Bold-31" x="2157.8125"/>
+     <use xlink:href="#DejaVuSans-Bold-32" x="2227.392578"/>
+     <use xlink:href="#DejaVuSans-Bold-2e" x="2296.972656"/>
+     <use xlink:href="#DejaVuSans-Bold-37" x="2334.960938"/>
+     <use xlink:href="#DejaVuSans-Bold-31" x="2404.541016"/>
+     <use xlink:href="#DejaVuSans-Bold-29" x="2474.121094"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="patch_28">
+    <path d="M 587.155987 717.64 
+L 1069.2 717.64 
+L 1069.2 423.04625 
+L 587.155987 423.04625 
+z
+" style="fill: #111827"/>
+   </g>
+   <g id="matplotlib.axis_7">
+    <g id="xtick_11">
+     <g id="line2d_61">
+      <path d="M 609.067078 717.64 
+L 609.067078 423.04625 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_62">
+      <g>
+       <use xlink:href="#m7881c6c898" x="609.067078" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_47">
+      <!-- 0 -->
+      <g style="fill: #94a3b8" transform="translate(606.522078 730.71875) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-30"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_12">
+     <g id="line2d_63">
+      <path d="M 696.887084 717.64 
+L 696.887084 423.04625 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_64">
+      <g>
+       <use xlink:href="#m7881c6c898" x="696.887084" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_48">
+      <!-- 100 -->
+      <g style="fill: #94a3b8" transform="translate(689.252084 730.71875) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+       <use xlink:href="#DejaVuSans-30" x="127.246094"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_13">
+     <g id="line2d_65">
+      <path d="M 784.707091 717.64 
+L 784.707091 423.04625 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_66">
+      <g>
+       <use xlink:href="#m7881c6c898" x="784.707091" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_49">
+      <!-- 200 -->
+      <g style="fill: #94a3b8" transform="translate(777.072091 730.71875) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-32"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+       <use xlink:href="#DejaVuSans-30" x="127.246094"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_14">
+     <g id="line2d_67">
+      <path d="M 872.527097 717.64 
+L 872.527097 423.04625 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_68">
+      <g>
+       <use xlink:href="#m7881c6c898" x="872.527097" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_50">
+      <!-- 300 -->
+      <g style="fill: #94a3b8" transform="translate(864.892097 730.71875) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-33"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+       <use xlink:href="#DejaVuSans-30" x="127.246094"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_15">
+     <g id="line2d_69">
+      <path d="M 960.347103 717.64 
+L 960.347103 423.04625 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_70">
+      <g>
+       <use xlink:href="#m7881c6c898" x="960.347103" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_51">
+      <!-- 400 -->
+      <g style="fill: #94a3b8" transform="translate(952.712103 730.71875) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-34"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+       <use xlink:href="#DejaVuSans-30" x="127.246094"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_16">
+     <g id="line2d_71">
+      <path d="M 1048.167109 717.64 
+L 1048.167109 423.04625 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_72">
+      <g>
+       <use xlink:href="#m7881c6c898" x="1048.167109" y="717.64" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_52">
+      <!-- 500 -->
+      <g style="fill: #94a3b8" transform="translate(1040.532109 730.71875) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-35"/>
+       <use xlink:href="#DejaVuSans-30" x="63.623047"/>
+       <use xlink:href="#DejaVuSans-30" x="127.246094"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_53">
+     <!-- outer iteration -->
+     <g style="fill: #94a3b8" transform="translate(795.749165 743.221094) scale(0.09 -0.09)">
+      <use xlink:href="#DejaVuSans-6f"/>
+      <use xlink:href="#DejaVuSans-75" x="61.181641"/>
+      <use xlink:href="#DejaVuSans-74" x="124.560547"/>
+      <use xlink:href="#DejaVuSans-65" x="163.769531"/>
+      <use xlink:href="#DejaVuSans-72" x="225.292969"/>
+      <use xlink:href="#DejaVuSans-20" x="266.40625"/>
+      <use xlink:href="#DejaVuSans-69" x="298.193359"/>
+      <use xlink:href="#DejaVuSans-74" x="325.976562"/>
+      <use xlink:href="#DejaVuSans-65" x="365.185547"/>
+      <use xlink:href="#DejaVuSans-72" x="426.708984"/>
+      <use xlink:href="#DejaVuSans-61" x="467.822266"/>
+      <use xlink:href="#DejaVuSans-74" x="529.101562"/>
+      <use xlink:href="#DejaVuSans-69" x="568.310547"/>
+      <use xlink:href="#DejaVuSans-6f" x="596.09375"/>
+      <use xlink:href="#DejaVuSans-6e" x="657.275391"/>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_8">
+    <g id="ytick_20">
+     <g id="line2d_73">
+      <path d="M 587.155987 694.41613 
+L 1069.2 694.41613 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_74">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="694.41613" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_54">
+      <!-- $\mathdefault{10^{-5}}$ -->
+      <g style="fill: #94a3b8" transform="translate(561.355987 697.455505) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.684375)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.684375)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 38.965625) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-35" transform="translate(186.855469 38.965625) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_21">
+     <g id="line2d_75">
+      <path d="M 587.155987 659.546071 
+L 1069.2 659.546071 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_76">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="659.546071" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_55">
+      <!-- $\mathdefault{10^{-4}}$ -->
+      <g style="fill: #94a3b8" transform="translate(561.355987 662.585446) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.684375)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.684375)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 38.965625) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-34" transform="translate(186.855469 38.965625) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_22">
+     <g id="line2d_77">
+      <path d="M 587.155987 624.676012 
+L 1069.2 624.676012 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_78">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="624.676012" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_56">
+      <!-- $\mathdefault{10^{-3}}$ -->
+      <g style="fill: #94a3b8" transform="translate(561.355987 627.715387) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-33" transform="translate(186.855469 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_23">
+     <g id="line2d_79">
+      <path d="M 587.155987 589.805954 
+L 1069.2 589.805954 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_80">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="589.805954" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_57">
+      <!-- $\mathdefault{10^{-2}}$ -->
+      <g style="fill: #94a3b8" transform="translate(561.355987 592.845329) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 39.046875) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-32" transform="translate(186.855469 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_24">
+     <g id="line2d_81">
+      <path d="M 587.155987 554.935895 
+L 1069.2 554.935895 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_82">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="554.935895" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_58">
+      <!-- $\mathdefault{10^{-1}}$ -->
+      <g style="fill: #94a3b8" transform="translate(561.355987 557.97527) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.684375)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.684375)"/>
+       <use xlink:href="#DejaVuSans-2212" transform="translate(128.203125 38.965625) scale(0.7)"/>
+       <use xlink:href="#DejaVuSans-31" transform="translate(186.855469 38.965625) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_25">
+     <g id="line2d_83">
+      <path d="M 587.155987 520.065836 
+L 1069.2 520.065836 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_84">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="520.065836" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_59">
+      <!-- $\mathdefault{10^{0}}$ -->
+      <g style="fill: #94a3b8" transform="translate(566.075987 523.105211) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(128.203125 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_26">
+     <g id="line2d_85">
+      <path d="M 587.155987 485.195777 
+L 1069.2 485.195777 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_86">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="485.195777" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_60">
+      <!-- $\mathdefault{10^{1}}$ -->
+      <g style="fill: #94a3b8" transform="translate(566.075987 488.235152) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.684375)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.684375)"/>
+       <use xlink:href="#DejaVuSans-31" transform="translate(128.203125 38.965625) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_27">
+     <g id="line2d_87">
+      <path d="M 587.155987 450.325719 
+L 1069.2 450.325719 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #1e293b; stroke-opacity: 0.6; stroke-width: 0.5; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_88">
+      <g>
+       <use xlink:href="#m7c4e6748e9" x="587.155987" y="450.325719" style="fill: #94a3b8; stroke: #94a3b8; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_61">
+      <!-- $\mathdefault{10^{2}}$ -->
+      <g style="fill: #94a3b8" transform="translate(566.075987 453.365094) scale(0.08 -0.08)">
+       <use xlink:href="#DejaVuSans-31" transform="translate(0 0.765625)"/>
+       <use xlink:href="#DejaVuSans-30" transform="translate(63.623047 0.765625)"/>
+       <use xlink:href="#DejaVuSans-32" transform="translate(128.203125 39.046875) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_28">
+     <g id="line2d_89">
+      <defs>
+       <path id="m7487fa3d08" d="M 0 0 
+L -2 0 
+" style="stroke: #ffffff; stroke-width: 0.6"/>
+      </defs>
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="712.648942" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_29">
+     <g id="line2d_90">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="708.292321" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_30">
+     <g id="line2d_91">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="704.913063" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_31">
+     <g id="line2d_92">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="702.152009" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_32">
+     <g id="line2d_93">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="699.81757" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_33">
+     <g id="line2d_94">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="697.795388" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_34">
+     <g id="line2d_95">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="696.011696" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_35">
+     <g id="line2d_96">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="683.919196" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_36">
+     <g id="line2d_97">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="677.778884" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_37">
+     <g id="line2d_98">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="673.422263" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_38">
+     <g id="line2d_99">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="670.043005" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_39">
+     <g id="line2d_100">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="667.28195" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_40">
+     <g id="line2d_101">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="664.947511" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_41">
+     <g id="line2d_102">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="662.925329" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_42">
+     <g id="line2d_103">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="661.141637" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_43">
+     <g id="line2d_104">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="649.049137" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_44">
+     <g id="line2d_105">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="642.908825" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_45">
+     <g id="line2d_106">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="638.552204" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_46">
+     <g id="line2d_107">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="635.172946" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_47">
+     <g id="line2d_108">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="632.411891" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_48">
+     <g id="line2d_109">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="630.077453" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_49">
+     <g id="line2d_110">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="628.05527" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_50">
+     <g id="line2d_111">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="626.271579" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_51">
+     <g id="line2d_112">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="614.179079" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_52">
+     <g id="line2d_113">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="608.038766" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_53">
+     <g id="line2d_114">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="603.682145" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_54">
+     <g id="line2d_115">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="600.302887" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_55">
+     <g id="line2d_116">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="597.541833" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_56">
+     <g id="line2d_117">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="595.207394" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_57">
+     <g id="line2d_118">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="593.185211" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_58">
+     <g id="line2d_119">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="591.40152" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_59">
+     <g id="line2d_120">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="579.30902" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_60">
+     <g id="line2d_121">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="573.168707" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_61">
+     <g id="line2d_122">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="568.812086" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_62">
+     <g id="line2d_123">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="565.432828" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_63">
+     <g id="line2d_124">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="562.671774" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_64">
+     <g id="line2d_125">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="560.337335" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_65">
+     <g id="line2d_126">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="558.315153" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_66">
+     <g id="line2d_127">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="556.531461" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_67">
+     <g id="line2d_128">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="544.438961" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_68">
+     <g id="line2d_129">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="538.298649" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_69">
+     <g id="line2d_130">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="533.942028" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_70">
+     <g id="line2d_131">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="530.56277" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_71">
+     <g id="line2d_132">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="527.801715" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_72">
+     <g id="line2d_133">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="525.467277" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_73">
+     <g id="line2d_134">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="523.445094" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_74">
+     <g id="line2d_135">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="521.661403" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_75">
+     <g id="line2d_136">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="509.568902" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_76">
+     <g id="line2d_137">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="503.42859" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_77">
+     <g id="line2d_138">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="499.071969" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_78">
+     <g id="line2d_139">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="495.692711" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_79">
+     <g id="line2d_140">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="492.931656" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_80">
+     <g id="line2d_141">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="490.597218" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_81">
+     <g id="line2d_142">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="488.575035" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_82">
+     <g id="line2d_143">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="486.791344" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_83">
+     <g id="line2d_144">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="474.698844" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_84">
+     <g id="line2d_145">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="468.558531" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_85">
+     <g id="line2d_146">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="464.20191" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_86">
+     <g id="line2d_147">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="460.822652" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_87">
+     <g id="line2d_148">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="458.061598" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_88">
+     <g id="line2d_149">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="455.727159" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_89">
+     <g id="line2d_150">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="453.704977" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_90">
+     <g id="line2d_151">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="451.921285" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_91">
+     <g id="line2d_152">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="439.828785" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_92">
+     <g id="line2d_153">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="433.688472" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_93">
+     <g id="line2d_154">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="429.331851" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_94">
+     <g id="line2d_155">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="425.952594" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_95">
+     <g id="line2d_156">
+      <g>
+       <use xlink:href="#m7487fa3d08" x="587.155987" y="423.191539" style="fill: #ffffff; stroke: #ffffff; stroke-width: 0.6"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_62">
+     <!-- Riemannian gradient norm (log) -->
+     <g style="fill: #94a3b8" transform="translate(555.484268 642.571641) rotate(-90) scale(0.09 -0.09)">
+      <defs>
+       <path id="DejaVuSans-52" d="M 2841 2188 
+Q 3044 2119 3236 1894 
+Q 3428 1669 3622 1275 
+L 4263 0 
+L 3584 0 
+L 2988 1197 
+Q 2756 1666 2539 1819 
+Q 2322 1972 1947 1972 
+L 1259 1972 
+L 1259 0 
+L 628 0 
+L 628 4666 
+L 2053 4666 
+Q 2853 4666 3247 4331 
+Q 3641 3997 3641 3322 
+Q 3641 2881 3436 2590 
+Q 3231 2300 2841 2188 
+z
+M 1259 4147 
+L 1259 2491 
+L 2053 2491 
+Q 2509 2491 2742 2702 
+Q 2975 2913 2975 3322 
+Q 2975 3731 2742 3939 
+Q 2509 4147 2053 4147 
+L 1259 4147 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#DejaVuSans-52"/>
+      <use xlink:href="#DejaVuSans-69" x="69.482422"/>
+      <use xlink:href="#DejaVuSans-65" x="97.265625"/>
+      <use xlink:href="#DejaVuSans-6d" x="158.789062"/>
+      <use xlink:href="#DejaVuSans-61" x="256.201172"/>
+      <use xlink:href="#DejaVuSans-6e" x="317.480469"/>
+      <use xlink:href="#DejaVuSans-6e" x="380.859375"/>
+      <use xlink:href="#DejaVuSans-69" x="444.238281"/>
+      <use xlink:href="#DejaVuSans-61" x="472.021484"/>
+      <use xlink:href="#DejaVuSans-6e" x="533.300781"/>
+      <use xlink:href="#DejaVuSans-20" x="596.679688"/>
+      <use xlink:href="#DejaVuSans-67" x="628.466797"/>
+      <use xlink:href="#DejaVuSans-72" x="691.943359"/>
+      <use xlink:href="#DejaVuSans-61" x="733.056641"/>
+      <use xlink:href="#DejaVuSans-64" x="794.335938"/>
+      <use xlink:href="#DejaVuSans-69" x="857.8125"/>
+      <use xlink:href="#DejaVuSans-65" x="885.595703"/>
+      <use xlink:href="#DejaVuSans-6e" x="947.119141"/>
+      <use xlink:href="#DejaVuSans-74" x="1010.498047"/>
+      <use xlink:href="#DejaVuSans-20" x="1049.707031"/>
+      <use xlink:href="#DejaVuSans-6e" x="1081.494141"/>
+      <use xlink:href="#DejaVuSans-6f" x="1144.873047"/>
+      <use xlink:href="#DejaVuSans-72" x="1206.054688"/>
+      <use xlink:href="#DejaVuSans-6d" x="1245.417969"/>
+      <use xlink:href="#DejaVuSans-20" x="1342.830078"/>
+      <use xlink:href="#DejaVuSans-28" x="1374.617188"/>
+      <use xlink:href="#DejaVuSans-6c" x="1413.630859"/>
+      <use xlink:href="#DejaVuSans-6f" x="1441.414062"/>
+      <use xlink:href="#DejaVuSans-67" x="1502.595703"/>
+      <use xlink:href="#DejaVuSans-29" x="1566.072266"/>
+     </g>
+    </g>
+   </g>
+   <g id="line2d_157">
+    <path d="M 609.067078 436.436875 
+L 609.945279 437.83877 
+L 610.823479 440.78796 
+L 611.701679 446.953349 
+L 612.579879 459.839654 
+L 613.458079 473.298431 
+L 614.336279 476.816195 
+L 615.214479 501.657975 
+L 616.092679 502.467165 
+L 616.970879 489.516878 
+L 617.849079 500.333579 
+L 618.727279 505.095897 
+L 619.605479 551.101347 
+L 620.483679 575.805243 
+L 621.361879 617.255339 
+L 622.240079 656.144928 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #f87171; stroke-width: 1.4; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_158">
+    <path d="M 609.067078 445.654188 
+L 609.945279 447.25134 
+L 610.823479 450.558131 
+L 611.701679 457.215841 
+L 612.579879 467.563252 
+L 613.458079 479.403843 
+L 614.336279 481.792188 
+L 615.214479 483.393594 
+L 616.092679 500.325868 
+L 616.970879 493.286123 
+L 617.849079 487.960602 
+L 618.727279 487.960602 
+L 619.605479 503.167045 
+L 620.483679 507.902081 
+L 621.361879 516.027953 
+L 622.240079 509.937283 
+L 623.118279 518.071939 
+L 623.996479 518.071939 
+L 624.87468 516.209816 
+L 625.75288 522.030068 
+L 626.63108 521.886688 
+L 627.50928 527.22595 
+L 629.26568 527.22595 
+L 630.14388 527.494275 
+L 631.02208 541.375723 
+L 631.90028 536.274579 
+L 632.77848 543.748291 
+L 633.65668 542.090387 
+L 634.53488 544.011918 
+L 636.29128 544.011918 
+L 637.16948 542.101842 
+L 638.925881 549.994989 
+L 639.804081 547.640604 
+L 640.682281 546.320321 
+L 641.560481 546.320321 
+L 642.438681 541.602459 
+L 643.316881 552.246095 
+L 644.195081 548.101193 
+L 645.073281 545.685864 
+L 645.951481 545.685864 
+L 646.829681 542.34407 
+L 647.707881 551.604653 
+L 648.586081 550.722594 
+L 649.464281 552.117364 
+L 650.342481 533.921342 
+L 651.220681 547.967126 
+L 652.098881 547.967126 
+L 652.977081 552.564231 
+L 653.855282 554.460417 
+L 654.733482 553.337006 
+L 655.611682 548.922671 
+L 656.489882 552.736438 
+L 657.368082 551.540291 
+L 658.246282 547.768291 
+L 659.124482 538.417358 
+L 660.002682 553.312042 
+L 660.880882 546.293451 
+L 661.759082 557.431818 
+L 662.637282 551.702837 
+L 663.515482 557.973312 
+L 664.393682 557.973312 
+L 665.271882 540.71348 
+L 666.150082 544.313589 
+L 667.028282 554.386544 
+L 667.906482 548.522265 
+L 668.784683 555.891408 
+L 669.662883 550.485251 
+L 670.541083 553.177742 
+L 671.419283 552.240272 
+L 672.297483 550.868858 
+L 673.175683 553.655118 
+L 674.053883 549.066578 
+L 674.932083 554.706758 
+L 675.810283 547.774692 
+L 676.688483 555.523691 
+L 677.566683 546.856203 
+L 678.444883 556.18296 
+L 679.323083 546.160359 
+L 680.201283 558.828391 
+L 681.079483 554.738236 
+L 681.957683 560.218205 
+L 682.835884 555.216404 
+L 683.714084 555.216404 
+L 684.592284 547.571618 
+L 685.470484 561.047269 
+L 686.348684 553.275007 
+L 687.226884 562.00554 
+L 688.105084 555.796311 
+L 689.861484 555.769764 
+L 690.739684 552.013065 
+L 691.617884 561.931896 
+L 692.496084 558.014861 
+L 693.374284 556.261855 
+L 694.252484 556.261855 
+L 695.130684 552.774383 
+L 696.008884 563.204851 
+L 696.887084 557.967459 
+L 697.765285 560.310402 
+L 698.643485 560.310402 
+L 699.521685 548.065486 
+L 700.399885 562.469585 
+L 701.278085 553.221423 
+L 702.156285 564.690887 
+L 703.034485 557.204063 
+L 703.912685 563.340531 
+L 706.547285 563.32878 
+L 707.425485 556.840713 
+L 708.303685 564.663034 
+L 709.181885 559.346197 
+L 710.060085 550.760215 
+L 710.938285 553.641159 
+L 712.694686 562.394772 
+L 713.572886 560.969944 
+L 714.451086 562.598272 
+L 715.329286 562.598272 
+L 716.207486 555.517053 
+L 717.085686 566.561793 
+L 717.963886 555.61285 
+L 718.842086 559.22913 
+L 719.720286 559.22913 
+L 720.598486 563.526763 
+L 721.476686 563.288267 
+L 722.354886 556.048005 
+L 723.233086 566.286727 
+L 724.111286 554.232711 
+L 724.989486 555.154904 
+L 725.867686 564.747167 
+L 726.745887 557.215392 
+L 727.624087 564.85801 
+L 728.502287 560.845923 
+L 729.380487 563.496615 
+L 731.136887 562.069422 
+L 732.015087 564.045444 
+L 732.893287 560.82764 
+L 733.771487 564.93176 
+L 734.649687 559.865525 
+L 735.527887 565.610274 
+L 736.406087 559.177385 
+L 737.284287 566.164974 
+L 738.162487 553.01257 
+L 739.040687 551.286906 
+L 739.918887 565.979084 
+L 740.797087 569.188329 
+L 741.675288 560.322098 
+L 742.553488 562.904186 
+L 743.431688 551.844786 
+L 744.309888 553.647325 
+L 745.188088 560.350756 
+L 746.066288 569.607424 
+L 746.944488 560.489952 
+L 747.822688 561.060045 
+L 748.700888 561.060045 
+L 749.579088 563.842461 
+L 750.457288 562.869593 
+L 751.335488 565.617945 
+L 752.213688 567.627128 
+L 753.091888 566.652823 
+L 753.970088 566.914088 
+L 754.848288 566.914088 
+L 755.726489 557.671026 
+L 756.604689 570.083176 
+L 757.482889 553.347158 
+L 758.361089 554.956185 
+L 759.239289 565.61821 
+L 760.117489 557.916652 
+L 760.995689 571.121262 
+L 761.873889 563.562238 
+L 762.752089 570.465324 
+L 763.630289 566.916228 
+L 764.508489 552.09106 
+L 765.386689 553.160158 
+L 767.143089 569.13882 
+L 768.021289 556.672965 
+L 768.899489 569.493874 
+L 769.777689 566.228951 
+L 770.65589 571.279418 
+L 771.53409 566.752134 
+L 772.41229 566.752134 
+L 773.29049 558.713406 
+L 774.16869 572.418432 
+L 775.04689 564.987323 
+L 775.92509 572.5802 
+L 776.80329 566.960024 
+L 777.68149 567.485913 
+L 778.55969 567.485913 
+L 779.43789 562.903682 
+L 780.31609 573.02317 
+L 781.19429 567.411406 
+L 782.07249 569.142457 
+L 782.95069 569.142457 
+L 783.82889 563.479568 
+L 784.707091 573.855197 
+L 785.585291 566.987616 
+L 786.463491 569.961957 
+L 787.341691 569.961957 
+L 788.219891 562.994865 
+L 789.098091 574.419071 
+L 789.976291 567.109245 
+L 790.854491 570.716698 
+L 791.732691 570.716698 
+L 792.610891 563.066026 
+L 793.489091 574.887618 
+L 794.367291 567.423968 
+L 795.245491 569.785232 
+L 796.123691 569.785232 
+L 797.001891 562.235341 
+L 797.880091 575.143781 
+L 798.758291 568.313248 
+L 799.636492 570.741492 
+L 800.514692 570.741492 
+L 801.392892 563.572975 
+L 802.271092 575.387764 
+L 803.149292 568.921214 
+L 804.027492 566.163087 
+L 804.905692 566.163087 
+L 805.783892 562.133746 
+L 806.662092 574.212036 
+L 807.540292 571.645831 
+L 808.418492 573.087928 
+L 809.296692 564.391763 
+L 810.174892 564.391763 
+L 811.053092 562.628502 
+L 811.931292 571.36026 
+L 812.809492 571.629432 
+L 813.687692 573.801647 
+L 814.565893 569.141256 
+L 815.444093 565.104753 
+L 816.322293 556.830004 
+L 817.200493 571.136115 
+L 818.078693 565.429106 
+L 818.956893 576.413993 
+L 819.835093 568.435463 
+L 820.713293 556.380541 
+L 821.591493 566.803774 
+L 822.469693 564.59579 
+L 823.347893 567.472247 
+L 824.226093 576.995678 
+L 825.104293 571.143593 
+L 825.982493 566.460217 
+L 826.860693 566.460217 
+L 827.738893 562.073577 
+L 828.617094 575.431674 
+L 829.495294 574.178995 
+L 830.373494 574.830991 
+L 831.251694 567.993196 
+L 832.129894 567.993196 
+L 833.008094 561.8869 
+L 833.886294 570.036875 
+L 834.764494 574.542746 
+L 835.642694 566.785698 
+L 836.520894 577.335336 
+L 837.399094 563.799108 
+L 838.277294 565.03716 
+L 839.155494 575.742607 
+L 840.033694 569.42364 
+L 840.911894 575.261884 
+L 841.790094 571.663743 
+L 842.668294 573.420619 
+L 843.546495 573.327254 
+L 844.424695 571.948179 
+L 845.302895 574.456537 
+L 846.181095 570.674729 
+L 847.059295 575.343917 
+L 847.937495 569.698968 
+L 848.815695 576.035038 
+L 849.693895 569.049629 
+L 850.572095 576.61567 
+L 851.450295 568.631692 
+L 852.328495 577.10495 
+L 853.206695 568.373336 
+L 854.084895 577.515286 
+L 854.963095 562.263454 
+L 855.841295 579.63032 
+L 856.719495 580.434492 
+L 857.597695 569.017755 
+L 858.475896 573.577896 
+L 859.354096 560.216673 
+L 860.232296 564.483778 
+L 861.110496 562.750269 
+L 861.988696 569.404247 
+L 862.866896 578.704885 
+L 863.745096 574.83694 
+L 864.623296 557.689966 
+L 865.501496 566.733834 
+L 866.379696 562.685347 
+L 867.257896 572.115638 
+L 868.136096 579.372578 
+L 869.014296 572.912094 
+L 869.892496 572.912094 
+L 870.770696 569.0595 
+L 871.648896 577.370065 
+L 872.527097 567.991623 
+L 873.405297 577.792673 
+L 874.283497 567.286079 
+L 875.161697 578.234961 
+L 876.039897 566.845225 
+L 876.918097 578.61458 
+L 877.796297 566.594019 
+L 878.674497 578.963206 
+L 879.552697 566.41145 
+L 880.430897 579.224365 
+L 881.309097 566.292021 
+L 882.187297 579.452369 
+L 883.065497 566.163545 
+L 883.943697 579.590655 
+L 884.821897 566.080027 
+L 885.700097 579.748919 
+L 886.578297 565.937122 
+L 887.456498 579.783529 
+L 888.334698 565.898452 
+L 889.212898 577.535793 
+L 890.091098 578.359715 
+L 890.969298 578.785734 
+L 891.847498 577.558002 
+L 892.725698 577.558002 
+L 893.603898 567.479411 
+L 894.482098 579.994732 
+L 895.360298 575.077914 
+L 896.238498 581.309302 
+L 897.116698 577.072002 
+L 897.994898 566.685664 
+L 898.873098 561.89939 
+L 899.751298 570.462175 
+L 900.629498 577.204305 
+L 901.507699 569.121522 
+L 902.385899 574.39921 
+L 903.264099 571.326298 
+L 904.142299 571.87362 
+L 905.020499 573.090809 
+L 905.898699 569.771209 
+L 906.776899 583.135912 
+L 907.655099 577.49556 
+L 908.533299 581.450606 
+L 909.411499 578.652783 
+L 910.289699 581.856872 
+L 911.167899 573.475266 
+L 913.802499 573.475266 
+L 914.680699 580.181295 
+L 915.558899 584.679654 
+L 916.4371 583.684896 
+L 917.3153 576.563001 
+L 918.1935 581.851867 
+L 919.0717 575.561887 
+L 919.9499 575.561887 
+L 920.8281 573.428048 
+L 921.7063 583.081753 
+L 922.5845 576.333739 
+L 923.4627 572.760403 
+L 924.3409 572.760403 
+L 925.2191 574.145249 
+L 926.0973 575.761405 
+L 926.9755 577.961228 
+L 927.8537 583.364117 
+L 928.7319 577.598821 
+L 929.6101 575.736921 
+L 930.4883 575.736921 
+L 931.366501 573.515793 
+L 932.244701 579.697541 
+L 933.122901 580.024415 
+L 934.001101 582.56123 
+L 934.879301 579.185144 
+L 935.757501 574.540991 
+L 936.635701 574.540991 
+L 937.513901 573.526004 
+L 938.392101 579.06176 
+L 939.270301 579.625026 
+L 940.148501 583.119817 
+L 941.026701 578.531977 
+L 941.904901 572.88217 
+L 942.783101 572.88217 
+L 943.661301 574.119543 
+L 945.417702 578.715273 
+L 946.295902 584.171955 
+L 947.174102 577.871759 
+L 948.052302 574.062134 
+L 949.808702 573.98111 
+L 950.686902 577.468009 
+L 951.565102 579.485355 
+L 952.443302 584.073757 
+L 954.199702 572.503313 
+L 955.077902 574.359147 
+L 955.956102 575.464486 
+L 956.834302 578.553523 
+L 957.712502 585.016156 
+L 958.590702 578.406345 
+L 959.468902 575.747695 
+L 960.347103 575.747695 
+L 961.225303 573.763814 
+L 962.103503 579.649561 
+L 962.981703 581.190047 
+L 963.859903 583.573256 
+L 964.738103 579.296342 
+L 965.616303 576.59496 
+L 966.494503 567.076264 
+L 967.372703 580.79021 
+L 968.250903 575.558366 
+L 969.129103 586.121338 
+L 970.885503 570.407147 
+L 971.763703 575.2212 
+L 972.641903 574.584069 
+L 974.398304 585.148894 
+L 975.276504 580.849318 
+L 976.154704 567.875442 
+L 977.032904 577.014054 
+L 977.911104 573.19784 
+L 979.667504 585.869816 
+L 980.545704 581.066193 
+L 981.423904 570.994439 
+L 982.302104 574.859622 
+L 983.180304 577.304754 
+L 984.058504 581.779175 
+L 984.936704 582.915232 
+L 985.814904 583.401283 
+L 986.693104 578.996513 
+L 987.571304 572.354927 
+L 988.449504 586.747125 
+L 989.327705 588.346685 
+L 990.205905 576.588988 
+L 991.084105 581.291711 
+L 991.962305 576.66751 
+L 992.840505 560.024968 
+L 993.718705 572.174927 
+L 994.596905 577.766137 
+L 995.475105 577.02478 
+L 996.353305 569.318833 
+L 997.231505 584.856169 
+L 998.109705 574.359336 
+L 998.987905 587.2562 
+L 999.866105 581.02456 
+L 1000.744305 567.074313 
+L 1001.622505 577.582329 
+L 1002.500705 574.459661 
+L 1003.378905 578.962796 
+L 1004.257106 587.8842 
+L 1006.013506 576.479648 
+L 1006.891706 576.479648 
+L 1007.769906 572.576426 
+L 1008.648106 585.356966 
+L 1009.526306 585.722449 
+L 1010.404506 583.862453 
+L 1011.282706 572.23958 
+L 1013.039106 576.563479 
+L 1013.917306 580.207378 
+L 1014.795506 587.465973 
+L 1015.673706 575.41744 
+L 1016.551906 574.037931 
+L 1017.430106 586.863011 
+L 1018.308307 585.985115 
+L 1019.186507 582.873718 
+L 1020.064707 584.940397 
+L 1020.942907 580.541899 
+L 1021.821107 585.209922 
+L 1022.699307 579.56265 
+L 1023.577507 585.921588 
+L 1024.455707 579.019823 
+L 1025.333907 586.563488 
+L 1026.212107 578.69288 
+L 1027.090307 587.1067 
+L 1027.968507 578.525242 
+L 1028.846707 587.563412 
+L 1029.724907 572.542825 
+L 1030.603107 589.828363 
+L 1031.481307 590.007817 
+L 1032.359507 580.313525 
+L 1033.237708 582.970397 
+L 1034.115908 577.488627 
+L 1034.994108 577.488627 
+L 1035.872308 575.886818 
+L 1036.750508 586.829085 
+L 1037.628708 577.599721 
+L 1038.506908 588.007058 
+L 1039.385108 580.439969 
+L 1040.263308 576.498779 
+L 1041.141508 586.647895 
+L 1042.019708 576.673082 
+L 1042.897908 589.125281 
+L 1043.776108 579.930772 
+L 1044.654308 572.308138 
+L 1045.532508 587.926539 
+L 1046.410708 590.026341 
+L 1047.288908 583.432952 
+L 1047.288908 583.432952 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #2dd4bf; stroke-width: 1.4; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_159">
+    <path d="M 609.067078 437.521346 
+L 609.945279 439.260224 
+L 610.823479 442.881205 
+L 611.701679 450.23343 
+L 612.579879 463.363064 
+L 613.458079 474.4382 
+L 614.336279 472.197467 
+L 615.214479 489.052273 
+L 616.092679 488.260193 
+L 616.970879 486.201111 
+L 617.849079 501.752481 
+L 618.727279 494.821774 
+L 619.605479 513.791387 
+L 620.483679 513.791387 
+L 621.361879 516.370832 
+L 622.240079 519.398108 
+L 623.118279 526.18664 
+L 623.996479 539.700833 
+L 624.87468 539.700833 
+L 625.75288 548.303652 
+L 626.63108 557.898774 
+L 627.50928 552.153818 
+L 628.38748 577.196796 
+L 629.26568 577.196796 
+L 630.14388 576.004319 
+L 631.02208 585.755536 
+L 631.90028 585.755536 
+L 632.77848 586.876505 
+L 633.65668 581.212052 
+L 634.53488 583.75419 
+L 635.41308 595.767348 
+L 636.29128 595.767348 
+L 637.16948 587.510883 
+L 638.04768 604.294813 
+L 638.925881 604.294813 
+L 639.804081 599.495847 
+L 640.682281 606.021356 
+L 641.560481 591.462712 
+L 642.438681 606.800213 
+L 643.316881 613.431803 
+L 644.195081 596.788832 
+L 645.073281 625.201229 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #facc15; stroke-width: 1.4; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_160">
+    <path d="M 609.067078 445.326548 
+L 609.945279 446.981706 
+L 610.823479 450.37495 
+L 611.701679 457.105965 
+L 612.579879 467.409895 
+L 613.458079 479.273429 
+L 614.336279 483.210099 
+L 615.214479 490.97308 
+L 616.092679 490.97308 
+L 616.970879 490.97308 
+L 617.849079 510.972195 
+L 618.727279 501.827731 
+L 619.605479 502.778296 
+L 620.483679 502.006789 
+L 621.361879 529.987193 
+L 622.240079 520.190417 
+L 623.118279 520.190417 
+L 623.996479 520.190417 
+L 624.87468 507.478681 
+L 625.75288 520.443344 
+L 626.63108 537.734658 
+L 627.50928 554.933723 
+L 628.38748 544.312715 
+L 629.26568 546.560874 
+L 630.14388 553.497065 
+L 631.02208 553.497065 
+L 631.90028 539.087168 
+L 632.77848 571.235094 
+L 633.65668 601.550335 
+L 634.53488 596.460842 
+L 635.41308 593.319161 
+L 636.29128 621.14748 
+L 637.16948 665.224935 
+L 638.04768 665.224935 
+L 638.925881 665.224935 
+L 639.804081 665.224935 
+L 640.682281 665.224935 
+L 641.560481 665.224935 
+L 642.438681 665.224935 
+L 643.316881 665.224935 
+L 644.195081 693.349634 
+L 645.073281 693.349634 
+L 645.951481 689.819323 
+L 646.829681 689.819323 
+L 647.707881 704.249375 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke: #a78bfa; stroke-width: 1.4; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_161">
+    <path d="M 587.155987 694.41613 
+L 1069.2 694.41613 
+" clip-path="url(#p94b1bacc47)" style="fill: none; stroke-dasharray: 3.7,1.6; stroke-dashoffset: 0; stroke: #94a3b8"/>
+   </g>
+   <g id="patch_29">
+    <path d="M 587.155987 717.64 
+L 587.155987 423.04625 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_30">
+    <path d="M 1069.2 717.64 
+L 1069.2 423.04625 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_31">
+    <path d="M 587.155987 717.64 
+L 1069.2 717.64 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_32">
+    <path d="M 587.155987 423.04625 
+L 1069.2 423.04625 
+" style="fill: none; stroke: #243047; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_63">
+    <!-- gradient tolerance 1e-5 -->
+    <g style="fill: #94a3b8" transform="translate(974.6675 689.320637) scale(0.08 -0.08)">
+     <use xlink:href="#DejaVuSans-67"/>
+     <use xlink:href="#DejaVuSans-72" x="63.476562"/>
+     <use xlink:href="#DejaVuSans-61" x="104.589844"/>
+     <use xlink:href="#DejaVuSans-64" x="165.869141"/>
+     <use xlink:href="#DejaVuSans-69" x="229.345703"/>
+     <use xlink:href="#DejaVuSans-65" x="257.128906"/>
+     <use xlink:href="#DejaVuSans-6e" x="318.652344"/>
+     <use xlink:href="#DejaVuSans-74" x="382.03125"/>
+     <use xlink:href="#DejaVuSans-20" x="421.240234"/>
+     <use xlink:href="#DejaVuSans-74" x="453.027344"/>
+     <use xlink:href="#DejaVuSans-6f" x="492.236328"/>
+     <use xlink:href="#DejaVuSans-6c" x="553.417969"/>
+     <use xlink:href="#DejaVuSans-65" x="581.201172"/>
+     <use xlink:href="#DejaVuSans-72" x="642.724609"/>
+     <use xlink:href="#DejaVuSans-61" x="683.837891"/>
+     <use xlink:href="#DejaVuSans-6e" x="745.117188"/>
+     <use xlink:href="#DejaVuSans-63" x="808.496094"/>
+     <use xlink:href="#DejaVuSans-65" x="863.476562"/>
+     <use xlink:href="#DejaVuSans-20" x="925"/>
+     <use xlink:href="#DejaVuSans-31" x="956.787109"/>
+     <use xlink:href="#DejaVuSans-65" x="1020.410156"/>
+     <use xlink:href="#DejaVuSans-2d" x="1081.933594"/>
+     <use xlink:href="#DejaVuSans-35" x="1118.017578"/>
+    </g>
+   </g>
+   <g id="text_64">
+    <!-- Outer-loop gradient norm -->
+    <g style="fill: #f8fafc" transform="translate(748.428853 413.04625) scale(0.11 -0.11)">
+     <use xlink:href="#DejaVuSans-Bold-4f"/>
+     <use xlink:href="#DejaVuSans-Bold-75" x="85.009766"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="156.201172"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="204.003906"/>
+     <use xlink:href="#DejaVuSans-Bold-72" x="271.826172"/>
+     <use xlink:href="#DejaVuSans-Bold-2d" x="321.142578"/>
+     <use xlink:href="#DejaVuSans-Bold-6c" x="362.646484"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="396.923828"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="465.625"/>
+     <use xlink:href="#DejaVuSans-Bold-70" x="534.326172"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="605.908203"/>
+     <use xlink:href="#DejaVuSans-Bold-67" x="640.722656"/>
+     <use xlink:href="#DejaVuSans-Bold-72" x="712.304688"/>
+     <use xlink:href="#DejaVuSans-Bold-61" x="761.621094"/>
+     <use xlink:href="#DejaVuSans-Bold-64" x="829.101562"/>
+     <use xlink:href="#DejaVuSans-Bold-69" x="900.683594"/>
+     <use xlink:href="#DejaVuSans-Bold-65" x="934.960938"/>
+     <use xlink:href="#DejaVuSans-Bold-6e" x="1002.783203"/>
+     <use xlink:href="#DejaVuSans-Bold-74" x="1073.974609"/>
+     <use xlink:href="#DejaVuSans-Bold-20" x="1121.777344"/>
+     <use xlink:href="#DejaVuSans-Bold-6e" x="1156.591797"/>
+     <use xlink:href="#DejaVuSans-Bold-6f" x="1227.783203"/>
+     <use xlink:href="#DejaVuSans-Bold-72" x="1296.484375"/>
+     <use xlink:href="#DejaVuSans-Bold-6d" x="1345.800781"/>
+    </g>
+   </g>
+   <g id="legend_1">
+    <g id="patch_33">
+     <path d="M 953.91 476.86125 
+L 1063.6 476.86125 
+Q 1065.2 476.86125 1065.2 475.26125 
+L 1065.2 428.64625 
+Q 1065.2 427.04625 1063.6 427.04625 
+L 953.91 427.04625 
+Q 952.31 427.04625 952.31 428.64625 
+L 952.31 475.26125 
+Q 952.31 476.86125 953.91 476.86125 
+z
+" style="fill: #111827; opacity: 0.8; stroke: #243047; stroke-linejoin: miter"/>
+    </g>
+    <g id="line2d_162">
+     <path d="M 955.51 433.525 
+L 963.51 433.525 
+L 971.51 433.525 
+" style="fill: none; stroke: #f87171; stroke-width: 1.4; stroke-linecap: square"/>
+    </g>
+    <g id="text_65">
+     <!-- identity -->
+     <g style="fill: #f8fafc" transform="translate(977.91 436.325) scale(0.08 -0.08)">
+      <use xlink:href="#DejaVuSans-69"/>
+      <use xlink:href="#DejaVuSans-64" x="27.783203"/>
+      <use xlink:href="#DejaVuSans-65" x="91.259766"/>
+      <use xlink:href="#DejaVuSans-6e" x="152.783203"/>
+      <use xlink:href="#DejaVuSans-74" x="216.162109"/>
+      <use xlink:href="#DejaVuSans-69" x="255.371094"/>
+      <use xlink:href="#DejaVuSans-74" x="283.154297"/>
+      <use xlink:href="#DejaVuSans-79" x="322.363281"/>
+     </g>
+    </g>
+    <g id="line2d_163">
+     <path d="M 955.51 445.2675 
+L 963.51 445.2675 
+L 971.51 445.2675 
+" style="fill: none; stroke: #2dd4bf; stroke-width: 1.4; stroke-linecap: square"/>
+    </g>
+    <g id="text_66">
+     <!-- shash (occasion) -->
+     <g style="fill: #f8fafc" transform="translate(977.91 448.0675) scale(0.08 -0.08)">
+      <use xlink:href="#DejaVuSans-73"/>
+      <use xlink:href="#DejaVuSans-68" x="52.099609"/>
+      <use xlink:href="#DejaVuSans-61" x="115.478516"/>
+      <use xlink:href="#DejaVuSans-73" x="176.757812"/>
+      <use xlink:href="#DejaVuSans-68" x="228.857422"/>
+      <use xlink:href="#DejaVuSans-20" x="292.236328"/>
+      <use xlink:href="#DejaVuSans-28" x="324.023438"/>
+      <use xlink:href="#DejaVuSans-6f" x="363.037109"/>
+      <use xlink:href="#DejaVuSans-63" x="424.21875"/>
+      <use xlink:href="#DejaVuSans-63" x="479.199219"/>
+      <use xlink:href="#DejaVuSans-61" x="534.179688"/>
+      <use xlink:href="#DejaVuSans-73" x="595.458984"/>
+      <use xlink:href="#DejaVuSans-69" x="647.558594"/>
+      <use xlink:href="#DejaVuSans-6f" x="675.341797"/>
+      <use xlink:href="#DejaVuSans-6e" x="736.523438"/>
+      <use xlink:href="#DejaVuSans-29" x="799.902344"/>
+     </g>
+    </g>
+    <g id="line2d_164">
+     <path d="M 955.51 457.01 
+L 963.51 457.01 
+L 971.51 457.01 
+" style="fill: none; stroke: #facc15; stroke-width: 1.4; stroke-linecap: square"/>
+    </g>
+    <g id="text_67">
+     <!-- tukey_g_h (occasion) -->
+     <g style="fill: #f8fafc" transform="translate(977.91 459.81) scale(0.08 -0.08)">
+      <use xlink:href="#DejaVuSans-74"/>
+      <use xlink:href="#DejaVuSans-75" x="39.208984"/>
+      <use xlink:href="#DejaVuSans-6b" x="102.587891"/>
+      <use xlink:href="#DejaVuSans-65" x="156.873047"/>
+      <use xlink:href="#DejaVuSans-79" x="218.396484"/>
+      <use xlink:href="#DejaVuSans-5f" x="277.576172"/>
+      <use xlink:href="#DejaVuSans-67" x="327.576172"/>
+      <use xlink:href="#DejaVuSans-5f" x="391.052734"/>
+      <use xlink:href="#DejaVuSans-68" x="441.052734"/>
+      <use xlink:href="#DejaVuSans-20" x="504.431641"/>
+      <use xlink:href="#DejaVuSans-28" x="536.21875"/>
+      <use xlink:href="#DejaVuSans-6f" x="575.232422"/>
+      <use xlink:href="#DejaVuSans-63" x="636.414062"/>
+      <use xlink:href="#DejaVuSans-63" x="691.394531"/>
+      <use xlink:href="#DejaVuSans-61" x="746.375"/>
+      <use xlink:href="#DejaVuSans-73" x="807.654297"/>
+      <use xlink:href="#DejaVuSans-69" x="859.753906"/>
+      <use xlink:href="#DejaVuSans-6f" x="887.537109"/>
+      <use xlink:href="#DejaVuSans-6e" x="948.71875"/>
+      <use xlink:href="#DejaVuSans-29" x="1012.097656"/>
+     </g>
+    </g>
+    <g id="line2d_165">
+     <path d="M 955.51 468.975 
+L 963.51 468.975 
+L 971.51 468.975 
+" style="fill: none; stroke: #a78bfa; stroke-width: 1.4; stroke-linecap: square"/>
+    </g>
+    <g id="text_68">
+     <!-- shash (iov_lumped) -->
+     <g style="fill: #f8fafc" transform="translate(977.91 471.775) scale(0.08 -0.08)">
+      <use xlink:href="#DejaVuSans-73"/>
+      <use xlink:href="#DejaVuSans-68" x="52.099609"/>
+      <use xlink:href="#DejaVuSans-61" x="115.478516"/>
+      <use xlink:href="#DejaVuSans-73" x="176.757812"/>
+      <use xlink:href="#DejaVuSans-68" x="228.857422"/>
+      <use xlink:href="#DejaVuSans-20" x="292.236328"/>
+      <use xlink:href="#DejaVuSans-28" x="324.023438"/>
+      <use xlink:href="#DejaVuSans-69" x="363.037109"/>
+      <use xlink:href="#DejaVuSans-6f" x="390.820312"/>
+      <use xlink:href="#DejaVuSans-76" x="452.001953"/>
+      <use xlink:href="#DejaVuSans-5f" x="511.181641"/>
+      <use xlink:href="#DejaVuSans-6c" x="561.181641"/>
+      <use xlink:href="#DejaVuSans-75" x="588.964844"/>
+      <use xlink:href="#DejaVuSans-6d" x="652.34375"/>
+      <use xlink:href="#DejaVuSans-70" x="749.755859"/>
+      <use xlink:href="#DejaVuSans-65" x="813.232422"/>
+      <use xlink:href="#DejaVuSans-64" x="874.755859"/>
+      <use xlink:href="#DejaVuSans-29" x="938.232422"/>
+     </g>
+    </g>
+   </g>
+  </g>
+  <g id="text_69">
+   <!-- Issue #191: transforms on an occasion-level kappa - - truth-recovery dashboard -->
+   <g style="fill: #f8fafc" transform="translate(225.911094 21.977813) scale(0.14 -0.14)">
+    <defs>
+     <path id="DejaVuSans-Bold-49" d="M 588 4666 
+L 1791 4666 
+L 1791 0 
+L 588 0 
+L 588 4666 
+z
+" transform="scale(0.015625)"/>
+     <path id="DejaVuSans-Bold-23" d="M 2847 4594 
+L 2547 3391 
+L 3372 3391 
+L 3675 4594 
+L 4366 4594 
+L 4063 3391 
+L 4928 3391 
+L 4928 2725 
+L 3897 2725 
+L 3681 1869 
+L 4569 1869 
+L 4569 1197 
+L 3519 1197 
+L 3219 0 
+L 2528 0 
+L 2828 1197 
+L 2003 1197 
+L 1703 0 
+L 1006 0 
+L 1306 1197 
+L 434 1197 
+L 434 1869 
+L 1459 1869 
+L 1678 2725 
+L 794 2725 
+L 794 3391 
+L 1850 3391 
+L 2150 4594 
+L 2847 4594 
+z
+M 3200 2725 
+L 2375 2725 
+L 2156 1869 
+L 2981 1869 
+L 3200 2725 
+z
+" transform="scale(0.015625)"/>
+     <path id="DejaVuSans-Bold-39" d="M 641 103 
+L 641 966 
+Q 928 831 1190 764 
+Q 1453 697 1709 697 
+Q 2247 697 2547 995 
+Q 2847 1294 2900 1881 
+Q 2688 1725 2447 1647 
+Q 2206 1569 1925 1569 
+Q 1209 1569 770 1986 
+Q 331 2403 331 3084 
+Q 331 3838 820 4291 
+Q 1309 4744 2131 4744 
+Q 3044 4744 3544 4128 
+Q 4044 3513 4044 2388 
+Q 4044 1231 3459 570 
+Q 2875 -91 1856 -91 
+Q 1528 -91 1228 -42 
+Q 928 6 641 103 
+z
+M 2125 2350 
+Q 2441 2350 2600 2554 
+Q 2759 2759 2759 3169 
+Q 2759 3575 2600 3781 
+Q 2441 3988 2125 3988 
+Q 1809 3988 1650 3781 
+Q 1491 3575 1491 3169 
+Q 1491 2759 1650 2554 
+Q 1809 2350 2125 2350 
+z
+" transform="scale(0.015625)"/>
+     <path id="DejaVuSans-Bold-3a" d="M 716 3500 
+L 1844 3500 
+L 1844 2291 
+L 716 2291 
+L 716 3500 
+z
+M 716 1209 
+L 1844 1209 
+L 1844 0 
+L 716 0 
+L 716 1209 
+z
+" transform="scale(0.015625)"/>
+    </defs>
+    <use xlink:href="#DejaVuSans-Bold-49"/>
+    <use xlink:href="#DejaVuSans-Bold-73" x="37.207031"/>
+    <use xlink:href="#DejaVuSans-Bold-73" x="96.728516"/>
+    <use xlink:href="#DejaVuSans-Bold-75" x="156.25"/>
+    <use xlink:href="#DejaVuSans-Bold-65" x="227.441406"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="295.263672"/>
+    <use xlink:href="#DejaVuSans-Bold-23" x="330.078125"/>
+    <use xlink:href="#DejaVuSans-Bold-31" x="413.867188"/>
+    <use xlink:href="#DejaVuSans-Bold-39" x="483.447266"/>
+    <use xlink:href="#DejaVuSans-Bold-31" x="553.027344"/>
+    <use xlink:href="#DejaVuSans-Bold-3a" x="622.607422"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="662.597656"/>
+    <use xlink:href="#DejaVuSans-Bold-74" x="697.412109"/>
+    <use xlink:href="#DejaVuSans-Bold-72" x="745.214844"/>
+    <use xlink:href="#DejaVuSans-Bold-61" x="794.53125"/>
+    <use xlink:href="#DejaVuSans-Bold-6e" x="862.011719"/>
+    <use xlink:href="#DejaVuSans-Bold-73" x="933.203125"/>
+    <use xlink:href="#DejaVuSans-Bold-66" x="992.724609"/>
+    <use xlink:href="#DejaVuSans-Bold-6f" x="1036.230469"/>
+    <use xlink:href="#DejaVuSans-Bold-72" x="1104.931641"/>
+    <use xlink:href="#DejaVuSans-Bold-6d" x="1154.248047"/>
+    <use xlink:href="#DejaVuSans-Bold-73" x="1258.447266"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="1317.96875"/>
+    <use xlink:href="#DejaVuSans-Bold-6f" x="1352.783203"/>
+    <use xlink:href="#DejaVuSans-Bold-6e" x="1421.484375"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="1492.675781"/>
+    <use xlink:href="#DejaVuSans-Bold-61" x="1527.490234"/>
+    <use xlink:href="#DejaVuSans-Bold-6e" x="1594.970703"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="1666.162109"/>
+    <use xlink:href="#DejaVuSans-Bold-6f" x="1700.976562"/>
+    <use xlink:href="#DejaVuSans-Bold-63" x="1769.677734"/>
+    <use xlink:href="#DejaVuSans-Bold-63" x="1828.955078"/>
+    <use xlink:href="#DejaVuSans-Bold-61" x="1888.232422"/>
+    <use xlink:href="#DejaVuSans-Bold-73" x="1955.712891"/>
+    <use xlink:href="#DejaVuSans-Bold-69" x="2015.234375"/>
+    <use xlink:href="#DejaVuSans-Bold-6f" x="2049.511719"/>
+    <use xlink:href="#DejaVuSans-Bold-6e" x="2118.212891"/>
+    <use xlink:href="#DejaVuSans-Bold-2d" x="2189.404297"/>
+    <use xlink:href="#DejaVuSans-Bold-6c" x="2230.908203"/>
+    <use xlink:href="#DejaVuSans-Bold-65" x="2265.185547"/>
+    <use xlink:href="#DejaVuSans-Bold-76" x="2333.007812"/>
+    <use xlink:href="#DejaVuSans-Bold-65" x="2398.193359"/>
+    <use xlink:href="#DejaVuSans-Bold-6c" x="2466.015625"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="2500.292969"/>
+    <use xlink:href="#DejaVuSans-Bold-6b" x="2535.107422"/>
+    <use xlink:href="#DejaVuSans-Bold-61" x="2601.611328"/>
+    <use xlink:href="#DejaVuSans-Bold-70" x="2669.091797"/>
+    <use xlink:href="#DejaVuSans-Bold-70" x="2740.673828"/>
+    <use xlink:href="#DejaVuSans-Bold-61" x="2812.255859"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="2879.736328"/>
+    <use xlink:href="#DejaVuSans-Bold-2d" x="2914.550781"/>
+    <use xlink:href="#DejaVuSans-Bold-2d" x="2956.054688"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="2997.558594"/>
+    <use xlink:href="#DejaVuSans-Bold-74" x="3032.373047"/>
+    <use xlink:href="#DejaVuSans-Bold-72" x="3080.175781"/>
+    <use xlink:href="#DejaVuSans-Bold-75" x="3129.492188"/>
+    <use xlink:href="#DejaVuSans-Bold-74" x="3200.683594"/>
+    <use xlink:href="#DejaVuSans-Bold-68" x="3248.486328"/>
+    <use xlink:href="#DejaVuSans-Bold-2d" x="3319.677734"/>
+    <use xlink:href="#DejaVuSans-Bold-72" x="3361.181641"/>
+    <use xlink:href="#DejaVuSans-Bold-65" x="3410.498047"/>
+    <use xlink:href="#DejaVuSans-Bold-63" x="3478.320312"/>
+    <use xlink:href="#DejaVuSans-Bold-6f" x="3537.597656"/>
+    <use xlink:href="#DejaVuSans-Bold-76" x="3606.298828"/>
+    <use xlink:href="#DejaVuSans-Bold-65" x="3671.484375"/>
+    <use xlink:href="#DejaVuSans-Bold-72" x="3739.306641"/>
+    <use xlink:href="#DejaVuSans-Bold-79" x="3788.623047"/>
+    <use xlink:href="#DejaVuSans-Bold-20" x="3853.808594"/>
+    <use xlink:href="#DejaVuSans-Bold-64" x="3888.623047"/>
+    <use xlink:href="#DejaVuSans-Bold-61" x="3960.205078"/>
+    <use xlink:href="#DejaVuSans-Bold-73" x="4027.685547"/>
+    <use xlink:href="#DejaVuSans-Bold-68" x="4087.207031"/>
+    <use xlink:href="#DejaVuSans-Bold-62" x="4158.398438"/>
+    <use xlink:href="#DejaVuSans-Bold-6f" x="4229.980469"/>
+    <use xlink:href="#DejaVuSans-Bold-61" x="4298.681641"/>
+    <use xlink:href="#DejaVuSans-Bold-72" x="4366.162109"/>
+    <use xlink:href="#DejaVuSans-Bold-64" x="4415.478516"/>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p28933d7f5a">
+   <rect x="54.272159" y="84.16" width="482.044013" height="294.59375"/>
+  </clipPath>
+  <clipPath id="pdc797793a3">
+   <rect x="587.155987" y="84.16" width="482.044013" height="294.59375"/>
+  </clipPath>
+  <clipPath id="p7d0f93e7b9">
+   <rect x="54.272159" y="423.04625" width="482.044013" height="294.59375"/>
+  </clipPath>
+  <clipPath id="p94b1bacc47">
+   <rect x="587.155987" y="423.04625" width="482.044013" height="294.59375"/>
+  </clipPath>
+ </defs>
+</svg>

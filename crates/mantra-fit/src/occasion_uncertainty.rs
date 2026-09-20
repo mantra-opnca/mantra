@@ -435,7 +435,7 @@ pub fn estimate_occasion_parameter_uncertainty(
             context: BTreeMap::new(),
         });
     }
-    let metric_provenance = field.provenance();
+    let metric_provenance = field.provenance()?;
     Ok(OccasionParameterUncertaintyReport {
         schema_version: OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA.into(),
         status: if qualified { Status::Ok } else { Status::Warning },
