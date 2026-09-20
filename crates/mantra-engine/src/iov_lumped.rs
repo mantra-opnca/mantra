@@ -28,8 +28,11 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result};
 
+use crate::dose_events::{self, DoseContext};
 use crate::initial_state;
-use crate::occasions::{build_subject_schedule, lower_for_execution, SubjectOccasionSchedule};
+use crate::occasions::{
+    build_subject_schedule, group_dose_contexts, OccasionFeed, SubjectOccasionSchedule,
+};
 use crate::{
     propagate, Prediction, PredictionJointHigherOrderSensitivity,
     PredictionJointSecondOrderSensitivity, PredictionRecordState, PredictionSecondOrderSensitivity,
@@ -117,6 +120,7 @@ fn iov_lumped_forward<T: DualNumber>(
     subject: &SubjectEvents,
     mut seed: impl FnMut(usize) -> Result<(T, T, Option<T>)>,
     mut baseline: impl FnMut(usize) -> Result<Vec<Option<T>>>,
+    dose_context: impl FnMut(usize) -> Result<Option<DoseContext<T>>>,
 ) -> Result<Vec<(Prediction, T)>> {
     if model.iov_lumped.is_empty() {
         return Err(MantraError::Validation(
@@ -136,11 +140,15 @@ crate::simulate_subject_forward for a model without one"
         }
     };
     let schedule = resolve_iov_lumped_schedule(&model.iov_lumped[0], subject)?;
-    let lowered = lower_for_execution(subject, &schedule)?;
-    if lowered.events.events.is_empty() {
+    // A model with `dose_values` keeps each dose at its nominal time and resolves it from the
+    // pre-dose amounts under its own occasion group's masked parameters (issue #99).
+    let stream = dose_events::events_for_execution(model, subject)?;
+    if stream.events.is_empty() {
         return Ok(Vec::new());
     }
-    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+    let contexts = group_dose_contexts(schedule.group_count(), dose_context)?;
+    let mut feed = OccasionFeed::<T>::new(model, &stream, subject, &schedule)?;
+    let mut active_group = feed.first_group()?;
     let (mut cl, mut v, mut ka) = seed(active_group)?;
     let dimension = cl.dimension();
     let initial = baseline(active_group)?;
@@ -152,18 +160,35 @@ crate::simulate_subject_forward for a model without one"
         dual_time: None,
     };
     let mut predictions = Vec::new();
-    for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
+    while let Some((step, group)) = feed.pop()? {
         if group != active_group {
             // The interval ending at the switch belongs to the *outgoing* group: integrate it
             // under that group's parameters before reseeding, so a group's masked eta acts on
             // the whole of its own occasion (including the stretch after its last record) and
             // reaches later records only through carried-over state — mirroring
             // `occasion_execution::simulate_subject_occasion_aware`'s own group-switch handling.
-            propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+            propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
             active_group = group;
             (cl, v, ka) = seed(active_group)?;
         }
-        propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+        propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+        let has_depot = ka.is_some();
+        let Some(slot) = feed.settle(group, &contexts, step.slot, &step.time, &mut || {
+            crate::one_compartment_amounts(&state, has_depot)
+        })?
+        else {
+            continue;
+        };
+        let record = match slot {
+            dose_events::Slot::Action(action) => {
+                crate::apply_one_compartment_action(&mut state, administration, action)?;
+                continue;
+            }
+            dose_events::Slot::Record(record) => record,
+            dose_events::Slot::Deferred(_) => {
+                unreachable!("deferred doses are resolved before the record match")
+            }
+        };
         match &record.event {
             mantra_data::EventKind::OccasionSwitch { .. } => {}
             mantra_data::EventKind::Dose { .. } | mantra_data::EventKind::SeriesEvent { .. } => {
@@ -341,6 +366,10 @@ pub fn simulate_subject_with_iov_lumped(
             let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
             model.initial_state_masked_value(&masked, &masked_indices)
         },
+        |group| {
+            let masked_indices = masked_eta_indices_for_group(&model.iov_lumped, group);
+            dose_events::styles::masked_value(model, eta, &masked_indices)
+        },
     )?
     .into_iter()
     .map(|(prediction, _)| prediction)
@@ -388,6 +417,10 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
         |group| {
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
             model.initial_state_masked_second_order(eta, &masked)
+        },
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            dose_events::styles::masked_second_order(model, eta, &masked, false)
         },
     )?
     .into_iter()
@@ -438,6 +471,10 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
         |group| {
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
             model.joint_initial_state_masked_second_order(eta, &masked)
+        },
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            dose_events::styles::masked_second_order(model, eta, &masked, true)
         },
     )?
     .into_iter()
@@ -544,6 +581,10 @@ pub fn simulate_subject_with_iov_lumped_joint_derivatives_through_order(
                 .into_iter()
                 .map(|amount| amount.map(&truncate))
                 .collect())
+        },
+        |group| {
+            let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
+            dose_events::styles::masked_higher_order(model, eta, &masked, &seeding)
         },
     )?
     .into_iter()
@@ -1843,6 +1884,131 @@ when OCC1 is the masked/inactive group, not sinh(epsilon/delta)"
                     );
                 }
             }
+        }
+    }
+
+    /// Issue #99 (with #110): a dose is resolved under its occasion group's *masked* parameters,
+    /// including the transform-masked definitions. `ETA_CL_OCC3` carries a SHASH transform with a
+    /// nonzero `epsilon`, so `sinh(epsilon/delta) != 0` at eta = 0. In occasions 1 and 2 that
+    /// group is inactive: its transform must contribute exactly zero to `F_i` as well as to
+    /// `CL_i`, so every prediction before occasion 3 begins is bit-identical to the model without
+    /// the transform. A dose context evaluated against the unmasked plan leaks the constant into
+    /// `F_i` and fails here.
+    #[test]
+    fn a_dose_resolves_under_the_masked_transform_definitions_of_its_group() {
+        let build = |transformed: bool| {
+            let mut model = test_model().model;
+            for (id, value, unit, domain) in [
+                ("F0", 0.9, "1", ParameterDomain::Positive),
+                ("D50", 30.0, "mg", ParameterDomain::Positive),
+            ] {
+                model.parameters.push(PopulationParameter {
+                    id: SemanticId(id.into()),
+                    value,
+                    unit: Unit::new(unit).unwrap(),
+                    domain,
+                    role: ParameterRole::Structural,
+                });
+            }
+            model.individual_parameters.push(IndividualParameter {
+                id: SemanticId("F_i".into()),
+                unit: Unit::new("1").unwrap(),
+                expression: Expression::Divide {
+                    numerator: Box::new(Expression::Multiply {
+                        args: vec![
+                            fixed("F0"),
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        random("ETA_CL_OCC1"),
+                                        random("ETA_CL_OCC2"),
+                                        random("ETA_CL_OCC3"),
+                                    ],
+                                }),
+                            },
+                        ],
+                    }),
+                    denominator: Box::new(Expression::Add {
+                        args: vec![
+                            Expression::Constant { value: 1.0 },
+                            Expression::Divide {
+                                numerator: Box::new(Expression::State {
+                                    id: SemanticId("central".into()),
+                                }),
+                                denominator: Box::new(fixed("D50")),
+                            },
+                        ],
+                    }),
+                },
+            });
+            model.dose_values = Some(mantra_model::DoseValueSources {
+                bioavailability: Some(mantra_model::DoseValueSource::Individual {
+                    id: SemanticId("F_i".into()),
+                }),
+                ..Default::default()
+            });
+            if transformed {
+                model.parameters.push(PopulationParameter {
+                    id: SemanticId("ETA_CL_OCC3_EPSILON".into()),
+                    value: 0.3,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Real,
+                    role: ParameterRole::Structural,
+                });
+                model.parameters.push(PopulationParameter {
+                    id: SemanticId("ETA_CL_OCC3_DELTA".into()),
+                    value: 1.2,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                });
+                model.random_effect_transforms = vec![RandomEffectTransformDeclaration {
+                    id: SemanticId("ETA_CL_OCC3_SHASH".into()),
+                    effect: SemanticId("ETA_CL_OCC3".into()),
+                    transform: RandomEffectTransform::Shash {
+                        epsilon: SemanticId("ETA_CL_OCC3_EPSILON".into()),
+                        delta: SemanticId("ETA_CL_OCC3_DELTA".into()),
+                        mu: None,
+                        sigma: None,
+                    },
+                }];
+            }
+            model.compile().unwrap()
+        };
+        let (plain, transformed) = (build(false), build(true));
+        let subject = subject_three_occasions();
+        let eta = [0.1, 0.3, -0.4, 0.2];
+        let plain_values = simulate_subject_with_iov_lumped(&plain, &subject, &eta).unwrap();
+        let transformed_values =
+            simulate_subject_with_iov_lumped(&transformed, &subject, &eta).unwrap();
+        // Observations at 5 (occasion 1), 15 (occasion 2) and 25 (occasion 3).
+        for index in 0..2 {
+            assert_eq!(
+                plain_values[index].prediction.to_bits(),
+                transformed_values[index].prediction.to_bits(),
+                "observation {index} precedes occasion 3, where the transformed eta is masked"
+            );
+        }
+        assert!(
+            (plain_values[2].prediction - transformed_values[2].prediction).abs() > 1e-6,
+            "the transform must be live in its own occasion"
+        );
+        // The same at second order (the dose context is built per derivative style).
+        let plain_second =
+            simulate_subject_with_iov_lumped_second_order_sensitivities(&plain, &subject, &eta)
+                .unwrap();
+        let transformed_second = simulate_subject_with_iov_lumped_second_order_sensitivities(
+            &transformed,
+            &subject,
+            &eta,
+        )
+        .unwrap();
+        for index in 0..2 {
+            assert_eq!(
+                plain_second[index].prediction.prediction.to_bits(),
+                transformed_second[index].prediction.prediction.to_bits(),
+                "second order, observation {index}"
+            );
         }
     }
 }

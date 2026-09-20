@@ -175,6 +175,10 @@ pub(crate) enum Slot<'a, T: DualNumber> {
 
 pub(crate) struct Step<'a, T: DualNumber> {
     pub time: EventTime<T>,
+    /// The source row of the record this step came from: for a queued (lagged or infusion-stop)
+    /// action, the nominal dose record's row, which is how an occasion loop finds the occasion the
+    /// dose belongs to.
+    pub source_row: usize,
     pub slot: Slot<'a, T>,
 }
 
@@ -212,6 +216,10 @@ pub(crate) struct DoseContext<T: DualNumber> {
     fixed: BTreeMap<SemanticId, T>,
     random: BTreeMap<SemanticId, T>,
     dimension: usize,
+    /// A plan whose individual-parameter definitions differ from the scheduler's own: the
+    /// transform-masked plan of an `iov_lumped` occasion group (issue #110), whose inactive
+    /// groups' transformed etas are hard-zeroed. `None` evaluates against the scheduler's plan.
+    plan: Option<ExecutableModelPlan>,
 }
 
 impl<T: DualNumber> DoseContext<T> {
@@ -224,7 +232,29 @@ impl<T: DualNumber> DoseContext<T> {
             fixed,
             random,
             dimension,
+            plan: None,
         }
+    }
+
+    /// Evaluate against `plan` (an owned, transform-masked copy) instead of the scheduler's plan.
+    /// A borrowed `Cow` means the masking changed nothing, so nothing is stored.
+    pub fn with_plan(mut self, plan: std::borrow::Cow<'_, ExecutableModelPlan>) -> Self {
+        if let std::borrow::Cow::Owned(plan) = plan {
+            self.plan = Some(plan);
+        }
+        self
+    }
+
+    /// Re-expresses every seeded value at a wider coordinate (`embed` maps one value from the
+    /// local coordinate the seeds were built in to the subject's global one). An occasion loop
+    /// seeds each group's parameters locally and embeds them, so its dose context must take the
+    /// same route to carry sensitivities in the same coordinate as the state it reads.
+    pub fn embedded(mut self, dimension: usize, embed: impl Fn(T) -> T) -> Self {
+        for value in self.fixed.values_mut().chain(self.random.values_mut()) {
+            *value = embed(value.clone());
+        }
+        self.dimension = dimension;
+        self
     }
 
     /// Evaluates an individual parameter with `state` in scope. Used for both event-scoped
@@ -235,7 +265,10 @@ impl<T: DualNumber> DoseContext<T> {
         id: &SemanticId,
         state: &BTreeMap<SemanticId, T>,
     ) -> Result<T> {
-        model.evaluate_individual_with_state(id, &self.fixed, &self.random, state)
+        self.plan
+            .as_ref()
+            .unwrap_or(model)
+            .evaluate_individual_with_state(id, &self.fixed, &self.random, state)
     }
 }
 
@@ -308,10 +341,14 @@ pub(crate) struct EventScheduler<'a, T: DualNumber> {
     context: Option<&'a DoseContext<T>>,
     heap: BinaryHeap<Reverse<Entry<'a, T>>>,
     next_sequence: usize,
-    /// Values of non-event-scoped individual sources, evaluated once per subject.
-    static_values: BTreeMap<SemanticId, T>,
+    /// Values of non-event-scoped individual sources, evaluated once per subject and occasion
+    /// group (a group's own kappa and masked etas can change them).
+    static_values: BTreeMap<(usize, SemanticId), T>,
     /// Event-scoped individual parameters to evaluate alongside each dose (depot dose fractions).
     extra_ids: Vec<SemanticId>,
+    /// The loop driving this scheduler propagates over fixed data times, so a dose whose stop
+    /// time would depend on a model-sourced value cannot be represented (occasion loops).
+    fixed_timing: bool,
 }
 
 impl<'a, T: DualNumber> EventScheduler<'a, T> {
@@ -328,6 +365,22 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                 "this execution path does not resolve model dose_values (issue #99)".into(),
             ));
         }
+        Ok(Self::build(model, events, context, false))
+    }
+
+    /// A scheduler for a loop that supplies the dose context per call
+    /// ([`Self::settle_in`]) because the parameters change with the occasion group, and whose
+    /// event times are fixed data (occasion-aware and `iov_lumped` loops).
+    pub fn for_groups(model: &'a ExecutableModelPlan, events: &'a SubjectEvents) -> Self {
+        Self::build(model, events, None, true)
+    }
+
+    fn build(
+        model: &'a ExecutableModelPlan,
+        events: &'a SubjectEvents,
+        context: Option<&'a DoseContext<T>>,
+        fixed_timing: bool,
+    ) -> Self {
         let defer = resolves_doses_at_execution(model);
         let mut heap = BinaryHeap::with_capacity(events.events.len());
         for (sequence, record) in events.events.iter().enumerate() {
@@ -345,14 +398,15 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                 slot,
             }));
         }
-        Ok(Self {
+        Self {
             model,
             context,
             heap,
             next_sequence: events.events.len(),
             static_values: BTreeMap::new(),
             extra_ids: Vec::new(),
-        })
+            fixed_timing,
+        }
     }
 
     /// Asks `resolve` to also evaluate these event-scoped parameters at each nominal dose time and
@@ -364,8 +418,14 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     pub fn pop(&mut self) -> Option<Step<'a, T>> {
         self.heap.pop().map(|Reverse(entry)| Step {
             time: entry.time,
+            source_row: entry.source_row,
             slot: entry.slot,
         })
+    }
+
+    /// The source row of the step [`Self::pop`] would return next.
+    pub fn peek_source_row(&self) -> Option<usize> {
+        self.heap.peek().map(|Reverse(entry)| entry.source_row)
     }
 
     /// Turns a popped slot into something the kernel can apply: a deferred dose is resolved
@@ -377,10 +437,25 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         time: &EventTime<T>,
         state: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
     ) -> Result<Option<Slot<'a, T>>> {
+        let context = self.context;
+        self.settle_in(0, context, slot, time, state)
+    }
+
+    /// [`Self::settle`] with the dose context of occasion group `group` supplied by the caller.
+    pub fn settle_in(
+        &mut self,
+        group: usize,
+        context: Option<&DoseContext<T>>,
+        slot: Slot<'a, T>,
+        time: &EventTime<T>,
+        state: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
+    ) -> Result<Option<Slot<'a, T>>> {
         match slot {
-            Slot::Deferred(dose) => Ok(self.resolve(dose, time, state)?.map(Slot::Action)),
+            Slot::Deferred(dose) => Ok(self
+                .resolve_in(group, context, dose, time, state)?
+                .map(Slot::Action)),
             Slot::Record(record) => {
-                self.trace_event_scoped(record, state)?;
+                self.trace_event_scoped(context, record, state)?;
                 Ok(Some(Slot::Record(record)))
             }
             other => Ok(Some(other)),
@@ -390,10 +465,11 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     /// Records every event-scoped parameter's value at a non-dose event while a trace is active.
     fn trace_event_scoped(
         &self,
+        context: Option<&DoseContext<T>>,
         record: &EventRecord,
         state: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
     ) -> Result<()> {
-        let Some(context) = self.context else {
+        let Some(context) = context else {
             return Ok(());
         };
         if self.model.event_scoped_parameters.is_empty() || !tracing() {
@@ -447,15 +523,20 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
     }
 
     /// Resolves the `Dose` record `record`, reached at nominal time `time`, against the current
-    /// compartment amounts. Returns the action to apply now, or `None` when the dose starts
-    /// later (positive lag) and has been queued.
-    pub fn resolve(
+    /// compartment amounts and the dose context of occasion group `group` (`0` and the
+    /// scheduler's own context for a loop with one set of parameters). Returns the action to
+    /// apply now, or `None` when the dose starts later (positive lag) and has been queued. A dose
+    /// belongs to the group of its *nominal* record, so the caller passes that group's context
+    /// however late the dose is applied.
+    pub fn resolve_in(
         &mut self,
+        group: usize,
+        context: Option<&DoseContext<T>>,
         record: &'a EventRecord,
         time: &EventTime<T>,
         state: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
     ) -> Result<Option<Action<T>>> {
-        let context = self.context.ok_or_else(|| {
+        let context = context.ok_or_else(|| {
             MantraError::Unsupported("dose resolution requires a dose context".into())
         })?;
         let EventKind::Dose {
@@ -492,11 +573,12 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
                     if self.model.event_scoped_parameters.contains(id) {
                         let state = current_state.get_or_insert_with(&mut *state);
                         context.evaluate(self.model, id, state)?
-                    } else if let Some(cached) = self.static_values.get(id) {
+                    } else if let Some(cached) = self.static_values.get(&(group, id.clone())) {
                         cached.clone()
                     } else {
                         let value = context.evaluate(self.model, id, &BTreeMap::new())?;
-                        self.static_values.insert(id.clone(), value.clone());
+                        self.static_values
+                            .insert((group, id.clone()), value.clone());
                         value
                     }
                 }
@@ -550,6 +632,16 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             let (rate, duration) = match (amount, rate, duration) {
                 (_, Some(rate), Some(duration)) => (rate, duration),
                 (Some(amount), Some(rate), None) => {
+                    if self.fixed_timing
+                        && matches!(sources.amount, Some(DoseValueSource::Individual { .. }))
+                    {
+                        return Err(MantraError::Unsupported(format!(
+                            "dose at source row {} records a rate but no duration while the model \
+sources its amount: the infusion would stop at a model-dependent time, which occasion-aware and \
+iov_lumped execution cannot represent (record the duration instead; issue #99)",
+                            record.source_row
+                        )));
+                    }
                     let duration = amount.divide(&rate);
                     (rate, duration)
                 }
@@ -637,7 +729,9 @@ fn check_slot<T: DualNumber>(name: &str, value: &T) -> Result<()> {
 pub(crate) mod styles {
     use super::*;
     use crate::ode;
-    use mantra_model::{ForwardValue, GradingPolicy, HigherOrderDual, SecondOrderDual};
+    use mantra_model::{
+        ForwardValue, GradingPolicy, HigherOrderDual, JointJetSeeding, SecondOrderDual,
+    };
 
     /// A context over already-seeded maps, for kernels whose caller seeds `fixed`/`random`
     /// itself (`generic_ode`-style seeding).
@@ -752,6 +846,138 @@ pub(crate) mod styles {
             + usize::from(fixed_direction.is_some());
         Some(DoseContext::new(fixed, random, dimension))
     }
+
+    fn dimension_of<T: DualNumber>(
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> usize {
+        fixed
+            .values()
+            .chain(random.values())
+            .next()
+            .map_or(0, DualNumber::dimension)
+    }
+
+    // Occasion-aware contexts (issue #99). Each is seeded by the same `ExecutableModelPlan`
+    // seed builder as that loop's baseline (`initial_state_*_with_kappa_*`), in the loop's *local*
+    // coordinate, and then `embed`-ded into the subject's global one exactly like the loop's own
+    // individual parameters, so a resolved dose quantity carries its sensitivities to the group's
+    // own kappa slots and to earlier groups' carried state alike. `None` when the model declares
+    // no `dose_values`.
+
+    pub fn occasion_value(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<Option<DoseContext<ForwardValue>>> {
+        if !resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        let (fixed, random) = model.seeds_with_kappa_value(eta, kappa)?;
+        Ok(Some(DoseContext::new(fixed, random, 0)))
+    }
+
+    /// `joint` selects the `[fixed_log; eta; kappa]` local coordinate over the latent-only one.
+    pub fn occasion_second_order(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        kappa: &[f64],
+        joint: bool,
+        width: usize,
+        embed: impl Fn(SecondOrderDual) -> SecondOrderDual,
+    ) -> Result<Option<DoseContext<SecondOrderDual>>> {
+        if !resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        let (fixed, random) = if joint {
+            model.joint_seeds_with_kappa_second_order(eta, kappa)?
+        } else {
+            model.seeds_with_kappa_second_order(eta, kappa)?
+        };
+        let local = dimension_of(&fixed, &random);
+        Ok(Some(
+            DoseContext::new(fixed, random, local).embedded(width, embed),
+        ))
+    }
+
+    pub fn occasion_higher_order(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        kappa: &[f64],
+        seeding: &JointJetSeeding<'_>,
+        latent_direction: Option<&[f64]>,
+        width: usize,
+        embed: impl Fn(HigherOrderDual) -> HigherOrderDual,
+    ) -> Result<Option<DoseContext<HigherOrderDual>>> {
+        if !resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        let (fixed, random) =
+            model.joint_higher_order_seeds_with_kappa(eta, kappa, seeding, latent_direction)?;
+        let local = dimension_of(&fixed, &random);
+        Ok(Some(
+            DoseContext::new(fixed, random, local).embedded(width, embed),
+        ))
+    }
+
+    // `iov_lumped` contexts: an inactive occasion group's etas are hard-zero constants and the
+    // individual-parameter definitions are the transform-masked ones (issues #110, #183).
+
+    pub fn masked_value(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        masked: &[usize],
+    ) -> Result<Option<DoseContext<ForwardValue>>> {
+        if !resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        let (fixed, random) = model.seeds_masked_value(eta, masked)?;
+        Ok(Some(DoseContext::new(fixed, random, 0).with_plan(
+            model.with_transform_masked_definitions(masked),
+        )))
+    }
+
+    pub fn masked_second_order(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        masked: &[usize],
+        joint: bool,
+    ) -> Result<Option<DoseContext<SecondOrderDual>>> {
+        if !resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        let (fixed, random) = if joint {
+            model.joint_seeds_masked_second_order(eta, masked)?
+        } else {
+            model.seeds_masked_second_order(eta, masked)?
+        };
+        let dimension = dimension_of(&fixed, &random);
+        Ok(Some(DoseContext::new(fixed, random, dimension).with_plan(
+            model.with_transform_masked_definitions(masked),
+        )))
+    }
+
+    pub fn masked_higher_order(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        masked: &[usize],
+        seeding: &JointJetSeeding<'_>,
+    ) -> Result<Option<DoseContext<HigherOrderDual>>> {
+        if !resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        let (mut fixed, mut random) =
+            model.joint_higher_order_seeds_masked(eta, seeding, masked)?;
+        if seeding.max_order == 3 {
+            for value in fixed.values_mut().chain(random.values_mut()) {
+                *value = value.clone().truncate_to_third_order();
+            }
+        }
+        let dimension = dimension_of(&fixed, &random);
+        Ok(Some(DoseContext::new(fixed, random, dimension).with_plan(
+            model.with_transform_masked_definitions(masked),
+        )))
+    }
 }
 
 /// Guard for execution paths that cannot resolve model-sourced doses (the checkpointed adjoint,
@@ -776,6 +1002,26 @@ pub(crate) fn amounts_by_name<T: DualNumber>(
     names.iter().cloned().zip(amounts.iter().cloned()).collect()
 }
 
+/// Where a dose is resolved: the scheduler, and the occasion group and its dose context when the
+/// loop's parameters change with the group (issue #99).
+pub(crate) struct DoseSite<'s, 'a, T: DualNumber> {
+    pub scheduler: &'s mut EventScheduler<'a, T>,
+    pub group: usize,
+    pub context: Option<&'s DoseContext<T>>,
+}
+
+impl<'s, 'a, T: DualNumber> DoseSite<'s, 'a, T> {
+    /// The subject-wide site of a loop with one set of parameters: the scheduler's own context.
+    pub fn subject(scheduler: &'s mut EventScheduler<'a, T>) -> Self {
+        let context = scheduler.context;
+        Self {
+            scheduler,
+            group: 0,
+            context,
+        }
+    }
+}
+
 /// Resolves one nominal `Dose` record of a bolus-only kernel that applies it at its own time (no
 /// lag, no infusion): returns the bolus amount to add, evaluated against the pre-dose `amounts`.
 pub(crate) fn resolve_immediate_bolus<'a, T: DualNumber>(
@@ -784,8 +1030,21 @@ pub(crate) fn resolve_immediate_bolus<'a, T: DualNumber>(
     amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
     kernel: &str,
 ) -> Result<T> {
+    resolve_immediate_bolus_in(DoseSite::subject(scheduler), record, amounts, kernel)
+}
+
+/// [`resolve_immediate_bolus`] at `site`.
+pub(crate) fn resolve_immediate_bolus_in<'a, T: DualNumber>(
+    site: DoseSite<'_, 'a, T>,
+    record: &'a EventRecord,
+    amounts: &mut dyn FnMut() -> BTreeMap<SemanticId, T>,
+    kernel: &str,
+) -> Result<T> {
     let time = EventTime::fixed(record.time);
-    match scheduler.resolve(record, &time, amounts)? {
+    match site
+        .scheduler
+        .resolve_in(site.group, site.context, record, &time, amounts)?
+    {
         Some(Action::Bolus { amount }) => Ok(amount),
         Some(Action::Extravascular { .. }) => Err(MantraError::Validation(format!(
             "extravascular dose used with a {kernel} model; declare a depot compartment and dose \

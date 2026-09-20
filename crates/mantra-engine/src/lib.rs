@@ -262,6 +262,84 @@ struct State<T: DualNumber> {
     dual_time: Option<T>,
 }
 
+/// Applies a resolved dose action (issue #99) to a one-compartment state. Shared by every loop of
+/// this kernel — plain, occasion-aware and `iov_lumped` — so a resolved dose changes the state
+/// identically wherever it is executed.
+pub(crate) fn apply_one_compartment_action<T: DualNumber>(
+    state: &mut State<T>,
+    administration: AdministrationRoute,
+    action: dose_events::Action<T>,
+) -> Result<()> {
+    match action {
+        dose_events::Action::Bolus { amount } => {
+            if administration == AdministrationRoute::ExtravascularFirstOrder {
+                return Err(MantraError::Validation(
+                    "bolus event used with extravascular model".into(),
+                ));
+            }
+            state.central = state.central.add(&amount);
+        }
+        dose_events::Action::Extravascular { amount, .. } => {
+            if administration != AdministrationRoute::ExtravascularFirstOrder {
+                return Err(MantraError::Validation(
+                    "extravascular event used with non-extravascular model".into(),
+                ));
+            }
+            state.gut = state.gut.add(&amount);
+        }
+        dose_events::Action::InfusionStart {
+            rate,
+            administration: event_administration,
+            ..
+        } => {
+            match event_administration {
+                DoseAdministration::Iv => {
+                    if administration != AdministrationRoute::Infusion {
+                        return Err(MantraError::Validation(
+                            "infusion event used with non-infusion model".into(),
+                        ));
+                    }
+                }
+                DoseAdministration::Extravascular => {
+                    return Err(MantraError::Validation(
+                        "finite-duration extravascular dose is not supported for \
+one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an \
+instantaneous extravascular dose"
+                            .into(),
+                    ))
+                }
+            }
+            state.infusion_rate = state.infusion_rate.add(&rate);
+        }
+        dose_events::Action::InfusionStop { rate, .. } => {
+            if state.infusion_rate.value() + 1e-12 < rate.value() {
+                return Err(MantraError::Validation(
+                    "infusion stop exceeds active rate".into(),
+                ));
+            }
+            state.infusion_rate = state.infusion_rate.subtract(&rate);
+        }
+    }
+    Ok(())
+}
+
+/// The compartment amounts an event-scoped dose quantity reads on a one-compartment state:
+/// `central`, plus `depot` (the kernel's `gut`) for an extravascular component.
+pub(crate) fn one_compartment_amounts<T: DualNumber>(
+    state: &State<T>,
+    has_depot: bool,
+) -> std::collections::BTreeMap<mantra_model::SemanticId, T> {
+    let mut amounts = std::collections::BTreeMap::new();
+    amounts.insert(
+        mantra_model::SemanticId("central".into()),
+        state.central.clone(),
+    );
+    if has_depot {
+        amounts.insert(mantra_model::SemanticId("depot".into()), state.gut.clone());
+    }
+    amounts
+}
+
 fn propagate<T: DualNumber>(
     state: &mut State<T>,
     target: f64,
@@ -534,6 +612,7 @@ pub fn simulate_subject(
                 transit_shape,
                 bioavailability,
                 &initial,
+                dose_events::styles::value_style(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, _)| prediction)
@@ -742,6 +821,7 @@ pub fn simulate_subject_with_sensitivities(
                 transit_shape,
                 bioavailability,
                 &initial,
+                dose_events::styles::first_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSensitivity {
@@ -1384,6 +1464,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
                 transit_shape,
                 bioavailability,
                 &initial,
+                dose_events::styles::second_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1614,6 +1695,7 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
                 transit_shape,
                 bioavailability,
                 &initial,
+                dose_events::styles::joint_second_order(model, eta).as_ref(),
             )?
             .into_iter()
             .map(
@@ -2015,6 +2097,14 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
                 values.transit_shape,
                 values.bioavailability,
                 &initial,
+                dose_events::styles::joint_higher_order(
+                    model,
+                    eta,
+                    max_order,
+                    policy,
+                    fixed_direction,
+                )
+                .as_ref(),
             )?
             .into_iter()
             .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -2101,71 +2191,14 @@ fn simulate_subject_forward<T: DualNumber>(
         propagate_to(&mut state, &step.time, &cl, &v, ka.as_ref())?;
         let has_depot = ka.is_some();
         let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
-            let mut amounts = std::collections::BTreeMap::new();
-            amounts.insert(
-                mantra_model::SemanticId("central".into()),
-                state.central.clone(),
-            );
-            if has_depot {
-                amounts.insert(mantra_model::SemanticId("depot".into()), state.gut.clone());
-            }
-            amounts
+            one_compartment_amounts(&state, has_depot)
         })?
         else {
             continue;
         };
         let record = match slot {
             dose_events::Slot::Action(action) => {
-                match action {
-                    dose_events::Action::Bolus { amount } => {
-                        if administration == AdministrationRoute::ExtravascularFirstOrder {
-                            return Err(MantraError::Validation(
-                                "bolus event used with extravascular model".into(),
-                            ));
-                        }
-                        state.central = state.central.add(&amount);
-                    }
-                    dose_events::Action::Extravascular { amount, .. } => {
-                        if administration != AdministrationRoute::ExtravascularFirstOrder {
-                            return Err(MantraError::Validation(
-                                "extravascular event used with non-extravascular model".into(),
-                            ));
-                        }
-                        state.gut = state.gut.add(&amount);
-                    }
-                    dose_events::Action::InfusionStart {
-                        rate,
-                        administration: event_administration,
-                        ..
-                    } => {
-                        match event_administration {
-                            DoseAdministration::Iv => {
-                                if administration != AdministrationRoute::Infusion {
-                                    return Err(MantraError::Validation(
-                                        "infusion event used with non-infusion model".into(),
-                                    ));
-                                }
-                            }
-                            DoseAdministration::Extravascular => {
-                                return Err(MantraError::Validation(
-                                    "finite-duration extravascular dose is not supported for \
-one_compartment_linear (no zero-order absorption kernel); use an iv infusion or an \
-instantaneous extravascular dose"
-                                        .into(),
-                                ))
-                            }
-                        }
-                        state.infusion_rate = state.infusion_rate.add(&rate);
-                    }
-                    dose_events::Action::InfusionStop { rate, .. } => {
-                        if state.infusion_rate.value() + 1e-12 < rate.value() {
-                            return Err(MantraError::Validation(
-                                "infusion stop exceeds active rate".into(),
-                            ));
-                        }
-                        state.infusion_rate = state.infusion_rate.subtract(&rate);
-                    }
-                }
+                apply_one_compartment_action(&mut state, administration, action)?;
                 continue;
             }
             dose_events::Slot::Record(record) => record,

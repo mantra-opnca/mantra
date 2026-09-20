@@ -12,6 +12,12 @@ eta sensitivities. Draws
   marked, residual strip under each panel;
 - assets/state-dependent-dosing-mechanism.{png,svg}: the IV-bolus scenario against a naive control
   (F = 1, lag = 0), with the resolved bioavailability and lag of each dose;
+- assets/state-dependent-dosing-absorption.{png,svg} and assets/state-dependent-dosing-stages.{png,svg}:
+  the absorption-history kernels (`mammillary_linear` absorption models, `transit_absorption_linear`),
+  every prediction and every readable absorption stage against an independent ODE chain or quadrature;
+- assets/state-dependent-dosing-occasion.{png,svg}: the occasion-level and `iov_lumped` scenarios
+  (a dose resolved under its own occasion's parameters) against a control that seeds one dose
+  context for the whole subject, with the bioavailability each dose resolved;
 
 and rewrites the tables between the `evidence:begin/end` markers of the directory's README.md.
 Exits nonzero if any residual exceeds its stated tolerance, so the figures are evidence, not
@@ -35,7 +41,13 @@ ASSETS.mkdir(parents=True, exist_ok=True)
 
 ORDER = ["one_compartment_bolus", "iv_infusion", "mammillary_depot", "depot_dose_fraction",
          "michaelis_menten", "zero_order", "matrix_exponential", "generic_ode"]
+OCCASION = ["occasion_one_compartment", "occasion_generic_ode", "iov_lumped"]
 scenarios = [json.loads((REPORTS / f"{name}.json").read_text()) for name in ORDER]
+occasion_scenarios = [json.loads((REPORTS / f"{name}.json").read_text()) for name in OCCASION]
+ABSORPTION = ["absorption_first_order", "absorption_zero_order", "absorption_parallel",
+              "absorption_k0ka", "absorption_k0ka_star", "transit_integer_n",
+              "transit_continuous_n", "transit_savic"]
+absorption_scenarios = [json.loads((REPORTS / f"{name}.json").read_text()) for name in ABSORPTION]
 
 ORACLE, ENGINE, CONTROL = "#2a78d6", "#eb6834", "#8a8984"
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e6e5e1"
@@ -150,17 +162,135 @@ def fmt(x):
     return f"{x:.2e}" if x else "0"
 
 
+def occasion():
+    fig = plt.figure(figsize=(11.2, 6.6))
+    grid = fig.add_gridspec(2, len(occasion_scenarios), height_ratios=[2.2, 1], hspace=0.62,
+                            wspace=0.36)
+    for i, s in enumerate(occasion_scenarios):
+        ax, bx = fig.add_subplot(grid[0, i]), fig.add_subplot(grid[1, i])
+        t = s["times"]
+        for d in s["dose_times"]:
+            ax.axvline(d, color=MUTED, linewidth=0.7, alpha=0.6)
+        ax.plot(t, s["control"], color=CONTROL, linestyle="--", linewidth=1.3,
+                label="one context for the subject")
+        ax.plot(t, s["oracle"], color=ORACLE, linewidth=1.7, label="independent oracle")
+        ax.plot(t[::3], s["engine"][::3], "o", color=ENGINE, markersize=3.2, label="MANTRA")
+        ax.set_title(s["kernel"].replace(", ", ",\n"), fontsize=8.5, loc="left", color=INK)
+        ax.set_xlabel("time (h); lines: dose opening an occasion", fontsize=7.5)
+        ax.set_ylabel("amount (mg)" if s["name"] == "occasion_generic_ode" else "conc. (mg/L)")
+        style(ax)
+        check(s)
+        doses = s["resolved_doses"]
+        idx = list(range(len(doses)))
+        top = max(d["bioavailability"] for d in doses)
+        bx.bar(idx, [d["bioavailability"] for d in doses], 0.5, color=ORACLE)
+        for j, d in enumerate(doses):
+            bx.text(j, d["bioavailability"] + 0.03 * top, f"F = {d['bioavailability']:.2f}\n"
+                    f"A_pre = {d['pre_dose_amount_mg']:.1f} mg", ha="center", va="bottom",
+                    fontsize=7, color=MUTED)
+        bx.set_xticks(idx, [f"occasion {d['occasion']}\nt = {d['time']:g} h" for d in doses])
+        bx.set_xlim(-0.7, len(doses) - 0.3)
+        bx.set_ylim(0, top * 1.45)
+        bx.set_ylabel("resolved F")
+        bx.spines["top"].set_visible(False)
+        bx.spines["right"].set_visible(False)
+        if i == 0:
+            ax.legend(frameon=False, fontsize=7.2, loc="upper right")
+    for ext in ("png", "svg"):
+        fig.savefig(ASSETS / f"state-dependent-dosing-occasion.{ext}", dpi=170,
+                    bbox_inches="tight")
+    plt.close(fig)
+
+
+STAGE_COLORS = ["#2a78d6", "#eb6834", "#3a9e6f", "#8a5cc7", "#0b0b0b"]
+
+
+def absorption():
+    fig = plt.figure(figsize=(10.4, 5.4))
+    outer = fig.add_gridspec(2, 4, hspace=0.75, wspace=0.34)
+    for i, s in enumerate(absorption_scenarios):
+        inner = outer[i // 4, i % 4].subgridspec(2, 1, height_ratios=[4, 1], hspace=0.1)
+        ax, rs = fig.add_subplot(inner[0]), fig.add_subplot(inner[1])
+        t = s["times"]
+        for d in s["dose_times"]:
+            ax.axvline(d, color=MUTED, linewidth=0.7, alpha=0.6)
+            rs.axvline(d, color=MUTED, linewidth=0.7, alpha=0.6)
+        ax.plot(t, s["oracle"], color=ORACLE, linewidth=1.5, label="independent oracle")
+        ax.plot(t[::3], s["engine"][::3], "o", color=ENGINE, markersize=2.8, label="MANTRA")
+        res = residual(s)
+        peak = max(abs(r) for r in res)
+        unit = 10 ** (int(f"{peak:.0e}".split("e")[1]) if peak > 0 else 0)
+        rs.plot(t, [r / unit for r in res], color=ENGINE, linewidth=0.8)
+        rs.axhline(0, color=MUTED, linewidth=0.5)
+        ax.set_title(s["name"].replace("absorption_", "mammillary ").replace("_", " "),
+                     fontsize=8, loc="left", color=INK)
+        ax.set_ylabel("conc. (mg/L)", fontsize=7.5)
+        rs.set_ylabel(f"resid. ×{unit:g}" if peak > 0 else "resid. = 0", fontsize=7)
+        rs.set_xlabel("time (h)", fontsize=7.5)
+        ax.tick_params(labelbottom=False, labelsize=7)
+        rs.tick_params(labelsize=7)
+        rs.set_xlim(ax.get_xlim())
+        style(ax), style(rs)
+        if i == 0:
+            ax.legend(frameon=False, fontsize=7, loc="upper right")
+        check(s)
+    for ext in ("png", "svg"):
+        fig.savefig(ASSETS / f"state-dependent-dosing-absorption.{ext}", dpi=170,
+                    bbox_inches="tight")
+    plt.close(fig)
+
+
+def stages():
+    shown = ["absorption_first_order", "absorption_parallel", "absorption_k0ka",
+             "transit_integer_n", "transit_continuous_n", "transit_savic"]
+    fig, axes = plt.subplots(2, 3, figsize=(10.4, 5.6), sharex=True)
+    for ax, name in zip(axes.flat, shown):
+        s = next(x for x in absorption_scenarios if x["name"] == name)
+        t = s["times"]
+        for d in s["dose_times"]:
+            ax.axvline(d, color=MUTED, linewidth=0.7, alpha=0.5)
+        for k, stage in enumerate(s["stage_reads"]):
+            color = STAGE_COLORS[k % len(STAGE_COLORS)]
+            ax.plot(t, stage["oracle"], color=color, linewidth=1.5, label=stage["name"])
+            ax.plot(t[::3], stage["engine"][::3], "o", markerfacecolor="white",
+                    markeredgecolor=color, markersize=3.2)
+        ax.set_title(name.replace("_", " "), fontsize=8.5, loc="left", color=INK)
+        ax.set_ylabel("amount (mg)", fontsize=8)
+        ax.legend(frameon=False, fontsize=7, loc="upper right")
+        style(ax)
+    for ax in axes[-1]:
+        ax.set_xlabel("time (h)")
+    fig.suptitle("Readable absorption stages: lines = independent oracle, open dots = MANTRA "
+                 "(vertical lines: nominal dose times)", fontsize=8.5, x=0.01, ha="left",
+                 color=MUTED)
+    fig.tight_layout()
+    for ext in ("png", "svg"):
+        fig.savefig(ASSETS / f"state-dependent-dosing-stages.{ext}", dpi=170, bbox_inches="tight")
+    plt.close(fig)
+
+
 def tables():
     out = ["**Engine vs independent oracle** (dense grid, 96 observations per scenario; scaled "
            "residual is `|engine − oracle| / (1 + |oracle|)`):", "",
            "| Scenario | Kernel | Oracle | Points | Max abs error | Max scaled error | Gate |",
            "|---|---|---|---:|---:|---:|---:|"]
-    oracle = {"generic_ode": "closed-form piecewise solution (amounts)",
+    oracle = {"absorption_first_order": "explicit ODE chain, RK4 step 1e-3 h",
+              "absorption_zero_order": "explicit ODE chain, RK4 step 1e-3 h",
+              "absorption_parallel": "explicit ODE chain, RK4 step 1e-3 h",
+              "absorption_k0ka": "explicit ODE chain, RK4 step 1e-3 h",
+              "absorption_k0ka_star": "explicit ODE chain, RK4 step 1e-3 h",
+              "transit_integer_n": "explicit 3-stage ODE chain, RK4 step 1e-3 h",
+              "transit_continuous_n": "adaptive Simpson quadrature (Γ density)",
+              "transit_savic": "adaptive Simpson quadrature (Γ density)",
+              "occasion_one_compartment": "hand-derived closed form (per-occasion mono-exponential)",
+              "occasion_generic_ode": "hand-derived closed form (amounts)",
+              "iov_lumped": "hand-derived closed form (per-occasion mono-exponential)",
+              "generic_ode": "closed-form piecewise solution (amounts)",
               "zero_order": "exact clamped depletion", "michaelis_menten": "RK4, step 1e-3 h",
               "one_compartment_bolus": "RK4, step 1e-3 h", "iv_infusion": "RK4, step 1e-3 h",
               "mammillary_depot": "RK4, step 1e-3 h", "depot_dose_fraction": "RK4, step 1e-3 h",
               "matrix_exponential": "RK4, step 1e-3 h"}
-    for s in scenarios:
+    for s in scenarios + occasion_scenarios + absorption_scenarios:
         r = [abs(x) for x in residual(s)]
         out.append(f"| `{s['name']}` | {s['kernel']} | {oracle[s['name']]} | {len(r)} | "
                    f"{fmt(max(r))} | {fmt(check(s))} | {s['tolerance']:.0e} |")
@@ -168,7 +298,7 @@ def tables():
             "flow through the state-dependent magnitude *and* the dose timing):", "",
             "| Scenario | Derivative | Points | FD step | Max abs deviation | Max abs derivative |",
             "|---|---|---:|---:|---:|---:|"]
-    for s in scenarios:
+    for s in scenarios + occasion_scenarios + absorption_scenarios:
         for row in s["sensitivities"]:
             out.append(f"| `{s['name']}` | {row['label']} | {row['points']} | "
                        f"{row['finite_difference_step']:.0e} | {fmt(row['max_abs_deviation'])} | "
@@ -196,6 +326,36 @@ def tables():
                    f"{d['fraction_depot_1']:.4f} | {d['fraction_depot_2']:.4f} |")
     cg = max(abs(a - c) for a, c in zip(dsc["oracle"], dsc["control"]))
     out += ["", f"Largest difference from a fixed 50/50 split: {cg:.4f} mg/L.", ""]
+    o = next(x for x in occasion_scenarios if x["name"] == "occasion_one_compartment")
+    out += ["**Resolved doses under occasion-level effects** (`F = F0·exp(κ_F)/(1 + A_pre/D50)`, "
+            "`amount = AMT·exp(κ_A)`, each read under the occasion the dose opens):", "",
+            "| Occasion | Dose time (h) | κ_F | κ_A | Pre-dose amount (mg) | F | Dose (mg) | "
+            "Absorbed (mg) |", "|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for d in o["resolved_doses"]:
+        out.append(f"| {d['occasion']} | {d['time']:g} | {d['kappa_f']:+.2f} | {d['kappa_a']:+.2f} | "
+                   f"{d['pre_dose_amount_mg']:.3f} | {d['bioavailability']:.4f} | "
+                   f"{d['dose_amount_mg']:.3f} | {d['absorbed_amount_mg']:.3f} |")
+    for x in occasion_scenarios:
+        gap = max(abs(a - c) for a, c in zip(x["oracle"], x["control"]))
+        peak = max(x["oracle"])
+        out.append("")
+        out.append(f"`{x['name']}`: largest difference from {x['control_label']}: {gap:.3f} "
+                   f"(peak {peak:.2f}), so the tests fail under an implementation that seeds one "
+                   "dose context for the whole subject.")
+    out.append("")
+    out += ["**Readable absorption stages vs the oracle** (each name a dose can read; the oracle's "
+            "chain state or quadrature, at 96 observation times):", "",
+            "| Scenario | Read | Peak (mg) | Max abs error (mg) | Max scaled error |",
+            "|---|---|---:|---:|---:|"]
+    for x in absorption_scenarios:
+        for stage in x["stage_reads"]:
+            err = [abs(a - b) for a, b in zip(stage["engine"], stage["oracle"])]
+            scaled = max(e / (1 + abs(o)) for e, o in zip(err, stage["oracle"]))
+            out.append(f"| `{x['name']}` | `{stage['name']}` | {max(stage['oracle']):.2f} | "
+                       f"{fmt(max(err))} | {fmt(scaled)} |")
+            if scaled > 1e-3:
+                failures.append(f"{x['name']}/{stage['name']}: stage read {scaled:.2e} > 1e-3")
+    out.append("")
     return "\n".join(out)
 
 
@@ -209,6 +369,9 @@ def rewrite_readme(block):
 
 trajectories()
 mechanism()
+occasion()
+absorption()
+stages()
 block = tables()
 rewrite_readme(block)
 (REPORTS / "tables.md").write_text(block + "\n")

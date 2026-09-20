@@ -1048,7 +1048,66 @@ pub enum AbsorptionModel {
     },
 }
 
+/// The readable transit stages of an integer-`N` chain (`transit_1..transit_N`); a continuous
+/// shape has no per-stage amounts (issue #99 Part B).
+fn transit_stage_names(shape: &TransitShape) -> Vec<String> {
+    match shape {
+        TransitShape::Fixed(n) if n.fract() == 0.0 && *n >= 1.0 && *n <= 4096.0 => (1..=(*n
+            as usize))
+            .map(|j| format!("transit_{j}"))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 impl AbsorptionModel {
+    /// The absorption-stage amounts an event-scoped parameter may read (issue #99 Part B), in a
+    /// fixed order, ending with the derived aggregate `unabsorbed` (the sum of the stages). These
+    /// are *readable*, never resettable or declarable as an initial amount: stages are dose
+    /// history, and [`CompiledComponent::compartment_names`] does not list them. A dose still in
+    /// its lag is not yet in any stage. A continuous-shape transit has only the aggregate.
+    pub fn stage_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = match self {
+            Self::FirstOrder { .. } | Self::ZeroOrder { .. } => vec!["absorption".into()],
+            Self::Parallel { pathways, .. } => (1..=pathways.len())
+                .map(|k| format!("absorption_{k}"))
+                .collect(),
+            Self::SequentialZeroThenFirstOrder { .. }
+            | Self::SequentialLinkedZeroThenFirstOrder { .. } => {
+                vec!["absorption_zero".into(), "absorption_first".into()]
+            }
+            Self::Transit { n, .. } => transit_stage_names(n),
+        };
+        names.push("unabsorbed".into());
+        names
+    }
+
+    /// Ids of the individual parameters this model reads once per dose, at the dose's nominal
+    /// time, that are event-scoped (issue #99 Part B).
+    pub fn event_scoped_sources(
+        &self,
+        event_scoped: &BTreeSet<SemanticId>,
+    ) -> BTreeSet<SemanticId> {
+        let mut ids: BTreeSet<SemanticId> = self
+            .dose_value_sources()
+            .into_iter()
+            .filter_map(|source| match source {
+                DoseValueSource::Individual { id } if event_scoped.contains(id) => Some(id.clone()),
+                _ => None,
+            })
+            .collect();
+        if let Self::Transit {
+            bioavailability: Some(id),
+            ..
+        } = self
+        {
+            if event_scoped.contains(id) {
+                ids.insert(id.clone());
+            }
+        }
+        ids
+    }
+
     pub fn dose_value_sources(&self) -> Vec<&DoseValueSource> {
         match self {
             Self::Transit { .. } => Vec::new(),
@@ -1653,6 +1712,11 @@ pub struct CompiledMammillaryLinear {
     /// the compartments at each dose's nominal time, so they are not part of the up-front
     /// individual-value list (`mammillary_component_ids`) and the engine resolves them per dose.
     pub event_scoped_fractions: BTreeSet<SemanticId>,
+    /// `Absorption` dosing sources (amount, rate, lag, bioavailability, pathway fractions, ...)
+    /// that are event-scoped (issue #99 Part B): read from the pre-dose amounts at each dose's
+    /// nominal time and stored in that dose's history entry, so they are not part of the up-front
+    /// individual-value list (`mammillary_component_ids`).
+    pub event_scoped_absorption: BTreeSet<SemanticId>,
 }
 
 /// The compiled component kernel: exactly one structural-component kind, resolved from the
@@ -1694,6 +1758,32 @@ pub struct CompiledInitialValue {
 }
 
 impl CompiledComponent {
+    /// Every amount an event-scoped parameter may read (issue #99): the addressable compartments
+    /// of [`Self::compartment_names`], then, for the absorption-history kernels, their absorption
+    /// stages and the derived `unabsorbed` aggregate. Readable is not resettable: `initial_state`
+    /// and `reset` still use [`Self::compartment_names`] alone. Must equal
+    /// `StructuralComponent::declared_state_read_names`; a test pins that.
+    pub fn state_read_names(&self) -> Vec<String> {
+        let mut names = self.compartment_names();
+        match self {
+            Self::MammillaryLinear(kernel) => {
+                if let MammillaryDosing::Absorption { model } = &kernel.dosing {
+                    names.extend(model.stage_names());
+                }
+            }
+            Self::TransitAbsorptionLinear(kernel) => {
+                let CompiledAbsorptionModel::Transit { n, .. } = &kernel.absorption;
+                names.extend(match n {
+                    CompiledTransitShape::Fixed(v) => transit_stage_names(&TransitShape::Fixed(*v)),
+                    CompiledTransitShape::Parameter(_) => Vec::new(),
+                });
+                names.push("unabsorbed".into());
+            }
+            _ => {}
+        }
+        names
+    }
+
     /// The addressable state compartments of this kernel, in a fixed order (issue #105).
     /// `generic_ode` and `matrix_exponential` use their declared compartment ids. The analytical
     /// kernels use fixed names: `central`; `peripheral_1..N` (in declared order); and, for a
@@ -1739,6 +1829,7 @@ pub fn dose_values_supported(kernel: &CompiledComponent) -> bool {
     matches!(
         kernel,
         CompiledComponent::OneCompartmentLinear(_)
+            | CompiledComponent::TransitAbsorptionLinear(_)
             | CompiledComponent::MammillaryLinear(_)
             | CompiledComponent::OneCompartmentMichaelisMenten(_)
             | CompiledComponent::OneCompartmentZeroOrderElimination(_)
@@ -1771,6 +1862,10 @@ pub struct CompiledTransitAbsorptionLinear {
     pub central_volume: SemanticId,
     pub peripherals: Vec<CompiledPeripheralCompartment>,
     pub absorption: CompiledAbsorptionModel,
+    /// The event-scoped parameter that supplies each dose's bioavailability (issue #99 Part B).
+    /// The compiled `absorption`'s own `bioavailability` is then `None`, so no up-front
+    /// individual-value evaluation reads it; the engine resolves it per dose instead.
+    pub event_scoped_bioavailability: Option<SemanticId>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2576,11 +2671,16 @@ impl ExecutableModelPlan {
             .dose_values
             .as_ref()
             .is_some_and(|values| !values.is_empty())
-            || matches!(
-                &self.kernel,
-                CompiledComponent::MammillaryLinear(mammillary)
-                    if !mammillary.event_scoped_fractions.is_empty()
-            )
+            || match &self.kernel {
+                CompiledComponent::MammillaryLinear(mammillary) => {
+                    !mammillary.event_scoped_fractions.is_empty()
+                        || !mammillary.event_scoped_absorption.is_empty()
+                }
+                CompiledComponent::TransitAbsorptionLinear(transit) => {
+                    transit.event_scoped_bioavailability.is_some()
+                }
+                _ => false,
+            }
     }
 
     /// Evaluates one individual parameter with the current compartment amounts in scope
@@ -3591,6 +3691,24 @@ impl ExecutableModelPlan {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
+        let (fixed, random) = self.seeds_with_kappa_value(eta, kappa)?;
+        self.initial_state_forward(&fixed, &random, 0)
+    }
+
+    /// The fixed-effect and random-effect maps [`Self::individual_values_with_kappa`]'s scope
+    /// seeds, value style: eta and one occasion group's own kappa are zero-derivative constants.
+    /// Shared by the baseline above and by execution-time dose resolution (issue #99), so an
+    /// event-scoped dose quantity sees exactly the parameters the group's own individual
+    /// values do.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_with_kappa_value(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
         let fixed = self
             .model
@@ -3618,7 +3736,7 @@ impl ExecutableModelPlan {
                     .zip(kappa.iter().map(|value| ForwardValue::constant(*value, 0))),
             );
         }
-        self.initial_state_forward(&fixed, &random, 0)
+        Ok((fixed, random))
     }
 
     /// As [`Self::initial_state_with_kappa_value`], second order, in the *local* `[eta;
@@ -3633,6 +3751,22 @@ impl ExecutableModelPlan {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
+        let (fixed, random) = self.seeds_with_kappa_second_order(eta, kappa)?;
+        let dimension = self.eta_ids.len() + kappa.len();
+        self.initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// The maps [`Self::second_order_individual_values_with_kappa`] seeds: local `[eta;
+    /// kappa_local]` coordinate (dimension `q + r`), fixed effects held constant.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_with_kappa_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
         let dimension = self.eta_ids.len() + kappa.len();
         let fixed = self
@@ -3664,7 +3798,7 @@ impl ExecutableModelPlan {
                 },
             ));
         }
-        self.initial_state_forward(&fixed, &random, dimension)
+        Ok((fixed, random))
     }
 
     /// As [`Self::initial_state_with_kappa_second_order`] in the *local joint* `[fixed_log; eta;
@@ -3678,6 +3812,22 @@ impl ExecutableModelPlan {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
+        let (fixed, random) = self.joint_seeds_with_kappa_second_order(eta, kappa)?;
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len() + kappa.len();
+        self.initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// The maps [`Self::joint_second_order_individual_values_with_kappa`] seeds: local joint
+    /// `[fixed_log; eta; kappa_local]` coordinate (dimension `p + q + r`).
+    #[allow(clippy::type_complexity)]
+    pub fn joint_seeds_with_kappa_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
         let p = self.fixed_parameter_ids.len();
         let q = self.eta_ids.len();
@@ -3705,7 +3855,7 @@ impl ExecutableModelPlan {
                 },
             ));
         }
-        self.initial_state_forward(&fixed, &random, dimension)
+        Ok((fixed, random))
     }
 
     /// As [`Self::initial_state_with_kappa_value`] for `iov_lumped`'s masking contract (issue
@@ -3721,6 +3871,23 @@ impl ExecutableModelPlan {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
+        let (fixed, random) = self.seeds_masked_value(eta, masked_indices)?;
+        self.with_transform_masked_definitions(masked_indices)
+            .initial_state_forward(&fixed, &random, 0)
+    }
+
+    /// The maps [`Self::initial_state_masked_value`] evaluates against (issue #99 reuses them to
+    /// resolve doses): every eta in `masked_indices` is a hard-zero constant. Evaluate them
+    /// against [`Self::with_transform_masked_definitions`], never the unmasked plan.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_masked_value(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<(
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
         let fixed = self
             .model
@@ -3747,8 +3914,7 @@ impl ExecutableModelPlan {
                 (id, ForwardValue::constant(value, 0))
             })
             .collect();
-        self.with_transform_masked_definitions(masked_indices)
-            .initial_state_forward(&fixed, &random, 0)
+        Ok((fixed, random))
     }
 
     /// As [`Self::second_order_individual_values_masked`], for the initial-amount baseline
@@ -3761,6 +3927,22 @@ impl ExecutableModelPlan {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
+        let (fixed, random) = self.seeds_masked_second_order(eta, masked_indices)?;
+        self.with_transform_masked_definitions(masked_indices)
+            .initial_state_forward(&fixed, &random, self.eta_ids.len())
+    }
+
+    /// The maps [`Self::initial_state_masked_second_order`] evaluates against: eta-only
+    /// coordinate (dimension `q`), masked etas seeded as constants, fixed effects constant.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_masked_second_order(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<(
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
         let dimension = self.eta_ids.len();
         let fixed = self
@@ -3788,8 +3970,7 @@ impl ExecutableModelPlan {
                 (id, dual)
             })
             .collect();
-        self.with_transform_masked_definitions(masked_indices)
-            .initial_state_forward(&fixed, &random, dimension)
+        Ok((fixed, random))
     }
 
     /// As [`Self::joint_second_order_individual_values_masked`], for the initial-amount baseline
@@ -3802,6 +3983,23 @@ impl ExecutableModelPlan {
         if self.initial_state.is_empty() {
             return Ok(Vec::new());
         }
+        let (fixed, random) = self.joint_seeds_masked_second_order(eta, masked_indices)?;
+        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        self.with_transform_masked_definitions(masked_indices)
+            .initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// The maps [`Self::joint_initial_state_masked_second_order`] evaluates against: joint
+    /// `[fixed_log; eta]` coordinate (dimension `p + q`), masked etas as constants.
+    #[allow(clippy::type_complexity)]
+    pub fn joint_seeds_masked_second_order(
+        &self,
+        eta: &[f64],
+        masked_indices: &[usize],
+    ) -> Result<(
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len();
@@ -3820,8 +4018,7 @@ impl ExecutableModelPlan {
                 (id, dual)
             })
             .collect();
-        self.with_transform_masked_definitions(masked_indices)
-            .initial_state_forward(&fixed, &random, dimension)
+        Ok((fixed, random))
     }
 
     /// Exact gradient/Hessian/third-order/fourth-order tensors of each compiled individual
@@ -6216,7 +6413,11 @@ matrix_exponential_values family instead (see issue #37)"
             MammillaryDosing::Absorption { model: absorption } => {
                 for source in absorption.dose_value_sources() {
                     if let DoseValueSource::Individual { id } = source {
-                        ids.push(id.clone());
+                        // An event-scoped source has no value up front (issue #99 Part B): the
+                        // engine resolves it from the pre-dose amounts at each dose.
+                        if !kernel.event_scoped_absorption.contains(id) {
+                            ids.push(id.clone());
+                        }
                     }
                 }
             }
@@ -8584,7 +8785,8 @@ impl ScientificModel {
         &self,
         kernel: &CompiledComponent,
         definitions: &BTreeMap<SemanticId, Expression>,
-        occasion_or_iov: bool,
+        occasion: bool,
+        iov_lumped: bool,
     ) -> Result<()> {
         let Some(values) = &self.dose_values else {
             return Ok(());
@@ -8593,8 +8795,23 @@ impl ScientificModel {
         if declared.is_empty() {
             return Ok(());
         }
+        // The transit model declares neither an amount nor a lag, so the top-level block may
+        // source those two (issue #99 Part B); its bioavailability is the model's own field, and
+        // it has no rate or duration of a dose. A mammillary `absorption` model declares every
+        // slot itself.
+        if matches!(kernel, CompiledComponent::TransitAbsorptionLinear(_)) {
+            if let Some((name, _)) = declared
+                .iter()
+                .find(|(name, _)| !matches!(*name, "amount" | "lag"))
+            {
+                return Err(MantraError::Validation(format!(
+                    "dose_values.{name} cannot be combined with the transit_absorption_linear \
+component: only amount and lag may be model-sourced (its bioavailability is the transit model's own \
+field, and a transit input has no rate or duration of a dose)"
+                )));
+            }
+        }
         let owns_dose_values = match kernel {
-            CompiledComponent::TransitAbsorptionLinear(_) => true,
             CompiledComponent::MammillaryLinear(mammillary) => {
                 matches!(mammillary.dosing, MammillaryDosing::Absorption { .. })
             }
@@ -8626,12 +8843,33 @@ duration would change event timing or the infusion terms inside the right-hand s
                 )));
             }
         }
-        if occasion_or_iov {
-            return Err(MantraError::Unsupported(
-                "dose_values is not yet supported together with occasion-level random effects or \
-iov_lumped (issue #99 follow-up)"
-                    .into(),
-            ));
+        if occasion || iov_lumped {
+            // A dose belongs to the occasion of its nominal record and its *magnitude* is resolved
+            // under that occasion's parameters; lag, rate and duration would move event times with
+            // occasion-level derivatives, which the occasion loops (fixed data times) cannot
+            // represent, so they stay rejected rather than being approximated.
+            let reason = if occasion {
+                "occasion-level random effects"
+            } else {
+                "iov_lumped"
+            };
+            if iov_lumped && !matches!(kernel, CompiledComponent::OneCompartmentLinear(_)) {
+                return Err(MantraError::Unsupported(format!(
+                    "dose_values together with iov_lumped is only supported for the \
+one_compartment_linear kernel (issue #99); this package compiles a {} kernel",
+                    kernel_kind_name(kernel)
+                )));
+            }
+            if let Some((name, _)) = declared
+                .iter()
+                .find(|(name, _)| !matches!(*name, "amount" | "bioavailability"))
+            {
+                return Err(MantraError::Unsupported(format!(
+                    "dose_values.{name} cannot be model-sourced together with {reason}: only the \
+magnitude quantities (amount, bioavailability) are resolved under an occasion's parameters, and a \
+model-sourced {name} would make event times depend on them (issue #99)"
+                )));
+            }
         }
         for (name, source) in declared {
             match source {
@@ -8766,7 +9004,7 @@ iov_lumped (issue #99 follow-up)"
             .first()
             .map(|component| {
                 component
-                    .declared_compartment_names()
+                    .declared_state_read_names()
                     .into_iter()
                     .map(SemanticId)
                     .collect()
@@ -9023,6 +9261,12 @@ each needs an explicit dose_fraction to split the dose between them",
                         .filter_map(|depot| depot.dose_fraction.clone())
                         .filter(|id| event_scoped_parameters.contains(id))
                         .collect(),
+                    event_scoped_absorption: match dosing {
+                        MammillaryDosing::Absorption { model } => {
+                            model.event_scoped_sources(&event_scoped_parameters)
+                        }
+                        _ => BTreeSet::new(),
+                    },
                 })
             }
             StructuralComponent::OneCompartmentMichaelisMenten {
@@ -9109,7 +9353,7 @@ compartments were declared. Use generic_ode instead, which solves this structure
                         }
                     }
                 }
-                let compiled_absorption = match absorption {
+                let (compiled_absorption, event_scoped_bioavailability) = match absorption {
                     AbsorptionModel::Transit {
                         rate,
                         n,
@@ -9148,11 +9392,21 @@ compartments were declared. Use generic_ode instead, which solves this structure
                                 )));
                             }
                         }
-                        CompiledAbsorptionModel::Transit {
+                        // An event-scoped bioavailability is read once per dose, so it is kept out of
+                        // the compiled model that up-front value evaluation walks (issue #99).
+                        let event_scoped_bio = bioavailability
+                            .clone()
+                            .filter(|id| event_scoped_parameters.contains(id));
+                        let compiled = CompiledAbsorptionModel::Transit {
                             rate: rate.clone(),
                             n: compiled_n,
-                            bioavailability: bioavailability.clone(),
-                        }
+                            bioavailability: if event_scoped_bio.is_some() {
+                                None
+                            } else {
+                                bioavailability.clone()
+                            },
+                        };
+                        (compiled, event_scoped_bio)
                     }
                     _ => {
                         return Err(MantraError::Validation(
@@ -9172,6 +9426,7 @@ compartments were declared. Use generic_ode instead, which solves this structure
                         })
                         .collect(),
                     absorption: compiled_absorption,
+                    event_scoped_bioavailability,
                 })
             }
             StructuralComponent::MatrixExponential {
@@ -9528,7 +9783,8 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
         self.validate_dose_values(
             &kernel,
             &individual_parameter_definitions,
-            occasion.is_some() || !iov_lumped.is_empty(),
+            occasion.is_some(),
+            !iov_lumped.is_empty(),
         )?;
         let consumed_by_dose_values = self.dose_values.as_ref().is_some_and(|values| {
             values.declared().iter().any(|(_, source)| {
@@ -9541,13 +9797,24 @@ residual parameters (residual scales are log-charted); use positive or nonnegati
             CompiledComponent::MammillaryLinear(mammillary)
                 if !mammillary.event_scoped_fractions.is_empty()
         );
+        // An absorption model's own per-dose sources (issue #99 Part B).
+        let consumed_by_absorption = match &kernel {
+            CompiledComponent::MammillaryLinear(mammillary) => {
+                !mammillary.event_scoped_absorption.is_empty()
+            }
+            CompiledComponent::TransitAbsorptionLinear(transit) => {
+                transit.event_scoped_bioavailability.is_some()
+            }
+            _ => false,
+        };
         if !event_scoped_parameters.is_empty()
             && !consumed_by_dose_values
             && !consumed_by_depot_fractions
+            && !consumed_by_absorption
         {
             return Err(MantraError::Validation(format!(
                 "individual parameter(s) {} read compartment state (event-scoped, issue #99) but \
-no dose_values source or depot dose_fraction consumes them",
+no dose_values source, depot dose_fraction or absorption-model dose value consumes them",
                 event_scoped_parameters
                     .iter()
                     .map(|id| id.0.as_str())
@@ -10283,6 +10550,28 @@ impl StructuralComponent {
         }
     }
 
+    /// The amounts an event-scoped parameter may read, computed from the declaration alone
+    /// (issue #99): [`Self::declared_compartment_names`] plus, for the absorption-history kernels,
+    /// their absorption stages and `unabsorbed`. Must equal
+    /// `CompiledComponent::state_read_names`; a test pins that.
+    pub fn declared_state_read_names(&self) -> Vec<String> {
+        let mut names = self.declared_compartment_names();
+        match self {
+            Self::MammillaryLinear {
+                dosing: MammillaryDosing::Absorption { model },
+                ..
+            } => names.extend(model.stage_names()),
+            Self::TransitAbsorptionLinear { absorption, .. } => {
+                if let AbsorptionModel::Transit { n, .. } = absorption {
+                    names.extend(transit_stage_names(n));
+                }
+                names.push("unabsorbed".into());
+            }
+            _ => {}
+        }
+        names
+    }
+
     /// The addressable compartment names, computed from the declaration alone so that individual
     /// parameters can be validated before the kernel is compiled (issue #99). Must equal
     /// `CompiledComponent::compartment_names` of the compiled kernel; a test pins that.
@@ -10377,12 +10666,10 @@ impl StructuralComponent {
                             // per dose, at the nominal dose time, not continuously.
                         }
                     }
-                    MammillaryDosing::Absorption { model } => {
-                        for source in model.dose_value_sources() {
-                            if let DoseValueSource::Individual { id } = source {
-                                push("an absorption-model dose value", id);
-                            }
-                        }
+                    MammillaryDosing::Absorption { .. } => {
+                        // The absorption model's dose values (amount, rate, lag, bioavailability,
+                        // pathway fractions, ...) are read once per dose, at its nominal time, so
+                        // an event-scoped one is legal there (issue #99 Part B).
                     }
                 }
             }
@@ -10420,9 +10707,9 @@ impl StructuralComponent {
                     if let TransitShape::Parameter(id) = n {
                         push("the transit shape", id);
                     }
-                    if let Some(id) = bioavailability {
-                        push("the transit bioavailability", id);
-                    }
+                    // `bioavailability` is a per-dose quantity and may be event-scoped (issue #99
+                    // Part B); the rate and the shape are read continuously.
+                    let _ = bioavailability;
                 }
             }
             Self::MatrixExponential {

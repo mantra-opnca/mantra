@@ -151,8 +151,10 @@ Compartment names are fixed per kernel and resolved by `CompiledComponent::compa
 `central`, `peripheral_1..P` (declared order), and `depot` (`one_compartment_linear`, extravascular)
 or `depot_1..M` (`mammillary_linear` with `depot` dosing). Absorption-model stages
 (`mammillary_linear` `absorption` dosing, `transit_absorption_linear`) are dose *history*, not
-compartments, and are not addressable; naming one, an unknown name, a negative or non-finite literal,
-or an unresolved individual parameter is an explicit compile error, never a silent zero start.
+compartments, and are not addressable here; naming one, an unknown name, a negative or non-finite literal,
+or an unresolved individual parameter is an explicit compile error, never a silent zero start. (They are
+*readable* by an event-scoped parameter — see the model-sourced dose values below — which is a different
+authority: `CompiledComponent::state_read_names` extends `compartment_names`.)
 
 A `reset` event (`mantra.events/v1alpha5`, `{"kind": "reset", "compartments": [...]}`) sets the named
 compartments (empty list: every compartment) back to their declared initial amounts, **evaluated at
@@ -195,23 +197,59 @@ applies to `one_compartment_linear`, `mammillary_linear` with `direct` or `depot
 and `generic_ode` — where it is limited to instantaneous **bolus magnitude** (`amount` and
 `bioavailability`; a model-sourced `lag`, `rate` or `duration` is a compile error because it would
 change event timing or the infusion terms inside the right-hand side, and the value, first-, second- and
-higher-order forward paths resolve it while the checkpointed adjoint, directional and occasion-aware
-paths reject it with a path-named error). It is rejected explicitly with the absorption-model kernels
-(which already own these slots) and with occasion-level effects or `iov_lumped` (follow-ups tracked on
-the issue).
+higher-order forward paths resolve it while the checkpointed adjoint and directional paths reject it with
+a path-named error). It cannot be combined with a `mammillary_linear` `absorption` model, which already
+declares every slot itself; a `transit_absorption_linear` component takes only `amount` and `lag` there
+(its bioavailability is the transit model's own field). The absorption models' *own* dose values
+(`first_order`, `zero_order`, `parallel`, `k0ka`, `k0ka_star`: amount, rate, duration, lag, bioavailability,
+pathway fractions; and the transit model's `bioavailability`) may name an event-scoped parameter, resolved
+once per dose (below).
+
+Under **occasion-level random effects** (`one_compartment_linear`, `generic_ode`) and `iov_lumped`
+(`one_compartment_linear`) only the *magnitude* slots `amount` and `bioavailability` may be
+model-sourced: a dose belongs to the occasion of its *nominal* record and is resolved from the pre-dose
+amounts under that occasion's own parameters (its kappas, or its group's masked eta and
+transform-masked definitions — never a stale earlier occasion's), at every derivative order those loops
+support. A model-sourced `lag`, `rate` or `duration` is a compile error there (it would make event times
+depend on occasion-level effects, which the occasion loops' fixed data times cannot carry), and so is an
+`iov_lumped` model of any other kernel; an amount-sourced dose whose event records a rate but no
+duration is rejected at run time for the same reason.
 
 An individual-parameter expression may read `{"op": "state", "id": ...}`, naming an addressable
 compartment of the component (`CompiledComponent::compartment_names`, the same authority
-`initial_state` uses — amounts, never concentrations; write `state / V` for a concentration). Such a
+`initial_state` uses — amounts, never concentrations; write `state / V` for a concentration) or, for the
+absorption-history kernels, a readable absorption stage (below). Such a
 parameter, and any parameter reaching it through `individual` links, is **event-scoped**: it has no
 value until an event supplies the compartment amounts, so it is evaluated at the *nominal* time of the
 event that consumes it, from the state *after every earlier event and before this one*, with a fresh
-evaluation at every event (a value is never cached across events). It may only feed `dose_values` or a `mammillary_linear` depot's `dose_fraction` (the split of a dose
+evaluation at every event (a value is never cached across events). It may only feed `dose_values`, an absorption model's own per-dose values, or a `mammillary_linear` depot's `dose_fraction` (the split of a dose
 between parallel depots, fixed at the dose's nominal time and shared by an infusion's start and stop, so a
 dose can be routed by how much of earlier doses is still in another depot); reaching it from a rate, volume, fraction, absorption parameter, `initial_state`, ODE right-hand side or
 likelihood expression is a compile error, as is an event-scoped parameter that no dose source
 consumes. A `lag` is evaluated at the nominal dose time and the dose is applied at `nominal + lag`
 with every quantity fixed at that moment; an infusion's stop is scheduled at `start + duration`.
+
+**Absorption-history kernels (issue #99).** `mammillary_linear` `absorption` dosing and
+`transit_absorption_linear` keep a dose *history*. Each dose is resolved **once at its nominal time** into
+its own history entry — F, amount, lag, rate or duration, and pathway fractions, each a derivative-carrying
+value — so one subject's doses can carry different values; pathway fractions must sum to 1 *for each dose*
+(an error, never a renormalization). The amounts a dose (or an observation-time evaluation) may read are
+`central`, `peripheral_1..P` — each the propagated baseline plus every earlier dose's contribution, the same
+sum a prediction is built from — and the absorption stages still unabsorbed at that time, summed over the
+doses that have started absorbing (`e = t − nominal − lag ≥ 0`; a dose still in its lag is not yet in any
+stage, like a lagged dose entering a depot at nominal + lag): `first_order` and `zero_order`: `absorption`
+(`Δe^{-ka·e}`; `Δ(1 − e/dur)⁺`); `parallel`: `absorption_1..K` per pathway in declared order; `k0ka` and
+`k0ka_star`: `absorption_zero` (`Δf0(1 − e/dur)⁺`) and `absorption_first` (`Δ(1−f0)`, committed from the
+dose start but not decaying until `e = dur`, then `Δ(1−f0)e^{-ka(e−dur)}`); transit with an integer
+literal `N`: `transit_1..transit_N` (`Δe^{-x}x^{j−1}/(j−1)!`, `x = ktr·e`). Every model also has the aggregate
+`unabsorbed`, the sum of its stages; for a continuous transit shape (`Parameter`, or a non-integer literal) it
+is the only name, `Δ·Q(N, x)` with `Q` the regularized upper incomplete gamma, differentiable in `N`.
+**Readable is not resettable**: `initial_state` and `reset` still address only `central` and
+`peripheral_k` (a stage name there is an unknown-compartment error). A full reset discards every earlier
+dose, including one still in its lag; a partial reset of a mammillary absorption model keeps its documented
+behavior (it resets the baseline-carried vector only), and transit rejects a partial reset. A model that
+resolves doses at execution time reads the whole transit history (no pruning), so a read and a prediction are
+exact where the lowered path's pruning is not (`ktr` much below the elimination rate).
 
 Dose event **times** are differentiable: when a lag or duration is a model quantity, the event time
 carries its own derivative, so first-, second- and third-order sensitivities of every later

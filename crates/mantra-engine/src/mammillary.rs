@@ -105,9 +105,9 @@ use std::f64::consts::{FRAC_PI_2, PI};
 
 type Matrix<T> = Vec<Vec<T>>;
 
-#[derive(Clone)]
-struct DoseHistory {
-    time: f64,
+/// The event-recorded values of one dose (the slots a model may leave to the event, issue #99).
+#[derive(Clone, Copy, Default)]
+struct EventValues {
     amount: Option<f64>,
     rate: Option<f64>,
     duration: Option<f64>,
@@ -115,13 +115,62 @@ struct DoseHistory {
     bioavailability: Option<f64>,
 }
 
+/// One pathway of a resolved `parallel` dose.
+enum ResolvedPathway<T: DualNumber> {
+    First { fraction: T, rate: T, lag: T },
+    Zero { fraction: T, duration: T, lag: T },
+}
+
+/// A dose's absorption quantities, resolved **once at its nominal time** (issue #99 Part B): an
+/// event-supplied value as a constant, a literal, the shared individual value, or — for an
+/// event-scoped source — the value evaluated from the pre-dose amounts. Every quantity is a
+/// derivative-carrying `T`, so sensitivities flow through a state-dependent value exactly.
+enum ResolvedModel<T: DualNumber> {
+    FirstOrder {
+        amount: T,
+        rate: T,
+        lag: T,
+        bio: T,
+    },
+    /// `duration` is already derived from `rate` where the model declares a rate.
+    ZeroOrder {
+        amount: T,
+        duration: T,
+        lag: T,
+        bio: T,
+    },
+    Parallel {
+        amount: T,
+        bio: T,
+        pathways: Vec<ResolvedPathway<T>>,
+    },
+    /// `k0ka` and `k0ka_star` (whose first-order `rate` is derived at resolve time).
+    Sequential {
+        amount: T,
+        fraction: T,
+        duration: T,
+        rate: T,
+        lag: T,
+        bio: T,
+    },
+}
+
+struct ResolvedDose<T: DualNumber> {
+    time: f64,
+    model: ResolvedModel<T>,
+}
+
 struct SourceCursor<'a, T: DualNumber> {
     individual: &'a [T],
     index: usize,
     dimension: usize,
+    /// Sources read from the pre-dose amounts at this dose (issue #99 Part B): never part of
+    /// `individual`, resolved through `evaluate`.
+    event_scoped: &'a std::collections::BTreeSet<mantra_model::SemanticId>,
+    evaluate: &'a mut dyn FnMut(&mantra_model::SemanticId) -> Result<T>,
 }
 
-impl<'a, T: DualNumber> SourceCursor<'a, T> {
+impl<T: DualNumber> SourceCursor<'_, T> {
     fn resolve(&mut self, source: &DoseValueSource, event: Option<f64>, name: &str) -> Result<T> {
         let value = match source {
             DoseValueSource::Event => T::constant(
@@ -132,6 +181,9 @@ impl<'a, T: DualNumber> SourceCursor<'a, T> {
                 })?,
                 self.dimension,
             ),
+            DoseValueSource::Individual { id } if self.event_scoped.contains(id) => {
+                (self.evaluate)(id)?
+            }
             DoseValueSource::Individual { .. } => {
                 let value = self.individual.get(self.index).cloned().ok_or_else(|| {
                     MantraError::Validation(
@@ -164,9 +216,220 @@ impl<'a, T: DualNumber> SourceCursor<'a, T> {
     }
 }
 
+/// Resolves one dose's quantities from `cursor`, in the fixed order the individual-value layout
+/// (`AbsorptionModel::dose_value_sources`) is written in.
+fn resolve_dose<T: DualNumber>(
+    absorption: &AbsorptionModel,
+    cursor: &mut SourceCursor<'_, T>,
+    event: &EventValues,
+    time: f64,
+) -> Result<ResolvedDose<T>> {
+    let dimension = cursor.dimension;
+    let model = match absorption {
+        AbsorptionModel::Transit { .. } => {
+            return Err(MantraError::Validation(
+                "transit absorption cannot execute through mammillary_linear".into(),
+            ))
+        }
+        AbsorptionModel::FirstOrder {
+            amount,
+            rate,
+            lag,
+            bioavailability,
+        } => {
+            let amount = cursor.resolve(amount, event.amount, "amount")?;
+            let rate = cursor.resolve(rate, event.rate, "rate")?;
+            let lag = cursor.resolve(lag, event.lag, "lag")?;
+            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            if rate.value() <= 0.0
+                || lag.value() < 0.0
+                || !(0.0 < bio.value() && bio.value() <= 1.0)
+            {
+                return Err(MantraError::Validation(
+                    "invalid first-order dose parameters".into(),
+                ));
+            }
+            ResolvedModel::FirstOrder {
+                amount,
+                rate,
+                lag,
+                bio,
+            }
+        }
+        AbsorptionModel::ZeroOrder {
+            amount,
+            rate,
+            duration,
+            lag,
+            bioavailability,
+        } => {
+            let nominal_amount = cursor.resolve(amount, event.amount, "amount")?;
+            let resolved_rate = rate
+                .as_ref()
+                .map(|source| cursor.resolve(source, event.rate, "rate"))
+                .transpose()?;
+            let resolved_duration = duration
+                .as_ref()
+                .map(|source| cursor.resolve(source, event.duration, "duration"))
+                .transpose()?;
+            let lag = cursor.resolve(lag, event.lag, "lag")?;
+            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            let duration = match (resolved_rate, resolved_duration) {
+                (Some(rate), None) if rate.value() > 0.0 => nominal_amount.divide(&rate),
+                (None, Some(duration)) => duration,
+                _ => {
+                    return Err(MantraError::Validation(
+                        "zero-order input needs rate or duration".into(),
+                    ))
+                }
+            };
+            ResolvedModel::ZeroOrder {
+                amount: nominal_amount,
+                duration,
+                lag,
+                bio,
+            }
+        }
+        AbsorptionModel::Parallel {
+            amount,
+            pathways,
+            bioavailability,
+        } => {
+            let amount = cursor.resolve(amount, event.amount, "amount")?;
+            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            let mut resolved = Vec::with_capacity(pathways.len());
+            let mut fraction_sum = 0.0;
+            for pathway in pathways {
+                match pathway {
+                    ParallelAbsorptionPathway::FirstOrder {
+                        fraction,
+                        rate,
+                        lag,
+                    } => {
+                        let fraction = cursor.resolve(fraction, None, "fraction")?;
+                        let rate = cursor.resolve(rate, event.rate, "rate")?;
+                        let lag = cursor.resolve(lag, event.lag, "lag")?;
+                        fraction_sum += fraction.value();
+                        resolved.push(ResolvedPathway::First {
+                            fraction,
+                            rate,
+                            lag,
+                        });
+                    }
+                    ParallelAbsorptionPathway::ZeroOrder {
+                        fraction,
+                        duration,
+                        lag,
+                    } => {
+                        let fraction = cursor.resolve(fraction, None, "fraction")?;
+                        let duration = cursor.resolve(duration, event.duration, "duration")?;
+                        let lag = cursor.resolve(lag, event.lag, "lag")?;
+                        fraction_sum += fraction.value();
+                        resolved.push(ResolvedPathway::Zero {
+                            fraction,
+                            duration,
+                            lag,
+                        });
+                    }
+                }
+            }
+            if (fraction_sum - 1.0).abs() > 1e-9 {
+                return Err(MantraError::Validation(format!(
+                    "parallel absorption fractions sum to {fraction_sum}, not 1"
+                )));
+            }
+            ResolvedModel::Parallel {
+                amount,
+                bio,
+                pathways: resolved,
+            }
+        }
+        AbsorptionModel::SequentialZeroThenFirstOrder {
+            amount,
+            zero_order_fraction,
+            duration,
+            rate,
+            lag,
+            bioavailability,
+        } => {
+            let amount = cursor.resolve(amount, event.amount, "amount")?;
+            let fraction = cursor.resolve(zero_order_fraction, None, "zero_order_fraction")?;
+            let duration = cursor.resolve(duration, event.duration, "duration")?;
+            let rate = cursor.resolve(rate, event.rate, "rate")?;
+            let lag = cursor.resolve(lag, event.lag, "lag")?;
+            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            check_sequential(&fraction, &duration, &rate, &lag, &bio)?;
+            ResolvedModel::Sequential {
+                amount,
+                fraction,
+                duration,
+                rate,
+                lag,
+                bio,
+            }
+        }
+        AbsorptionModel::SequentialLinkedZeroThenFirstOrder {
+            amount,
+            zero_order_fraction,
+            duration,
+            lag,
+            bioavailability,
+        } => {
+            let amount = cursor.resolve(amount, event.amount, "amount")?;
+            let fraction = cursor.resolve(zero_order_fraction, None, "zero_order_fraction")?;
+            let duration = cursor.resolve(duration, event.duration, "duration")?;
+            let lag = cursor.resolve(lag, event.lag, "lag")?;
+            let bio = cursor.resolve(bioavailability, event.bioavailability, "bioavailability")?;
+            let one = T::constant(1.0, dimension);
+            let rate = fraction.divide(&one.subtract(&fraction).multiply(&duration));
+            check_sequential(&fraction, &duration, &rate, &lag, &bio)?;
+            ResolvedModel::Sequential {
+                amount,
+                fraction,
+                duration,
+                rate,
+                lag,
+                bio,
+            }
+        }
+    };
+    Ok(ResolvedDose { time, model })
+}
+
+fn check_sequential<T: DualNumber>(
+    fraction: &T,
+    duration: &T,
+    rate: &T,
+    lag: &T,
+    bio: &T,
+) -> Result<()> {
+    if !(0.0 < fraction.value() && fraction.value() < 1.0)
+        || duration.value() <= 0.0
+        || rate.value() <= 0.0
+        || lag.value() < 0.0
+        || !(0.0 < bio.value() && bio.value() <= 1.0)
+    {
+        return Err(MantraError::Validation(
+            "invalid sequential absorption parameters".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn positive_elapsed<T: DualNumber>(time: f64, dose_time: f64, lag: &T) -> Option<T> {
     let elapsed = T::constant(time - dose_time, lag.dimension()).subtract_owned(lag);
     (elapsed.value() > 0.0).then_some(elapsed)
+}
+
+/// `time − dose_time − lag` when the dose has started absorbing by `time` (`≥ 0`), else `None`:
+/// the elapsed time a stage read uses. A dose still in its lag is not yet in any stage, like a
+/// lagged dose entering a depot at nominal + lag (issue #99 Part B).
+fn started_elapsed<T: DualNumber>(time: f64, dose_time: f64, lag: &T) -> Option<T> {
+    // The start `dose_time + lag` is formed first, exactly as a lagged dose's start is elsewhere,
+    // so a stage that starts at an instant is visible at that very instant.
+    let start = lag.clone().add_scalar_owned(dose_time);
+    let elapsed = T::constant(time, lag.dimension()).subtract_owned(&start);
+    (elapsed.value() >= 0.0).then_some(elapsed)
 }
 
 fn modal_first_order<T: DualNumber>(lambda: &T, elapsed: &T, amount: &T, rate: &T) -> T {
@@ -202,266 +465,302 @@ fn modal_zero_order<T: DualNumber>(lambda: &T, elapsed: &T, amount: &T, duration
     Ok(rate.multiply(&numerator.divide(lambda)))
 }
 
-fn absorption_central_response<T: DualNumber>(
-    absorption: &AbsorptionModel,
-    individual_values: &[T],
-    dose: &DoseHistory,
+/// One dose's contribution to disposition compartment `row` (`0` is central) at
+/// `observation_time`: the spectral convolution of the dose's absorption input with the
+/// disposition, `Σ_j P_j[row][0]·modal_j`. Row `0` is the amount every prediction is built from,
+/// so a read of any compartment and an observation of it can never disagree.
+fn absorption_response<T: DualNumber>(
+    dose: &ResolvedDose<T>,
     observation_time: f64,
     eigenvalues: &[T],
     projectors: &[Matrix<T>],
+    row: usize,
 ) -> Result<T> {
     let dimension = eigenvalues[0].dimension();
-    let mut cursor = SourceCursor {
-        individual: individual_values,
-        index: 0,
-        dimension,
-    };
     let zero = T::constant(0.0, dimension);
-    let mut modal_sum = |modal: &dyn Fn(&T, &Matrix<T>) -> Result<T>| -> Result<T> {
+    let modal_sum = |modal: &dyn Fn(&T, &Matrix<T>) -> Result<T>| -> Result<T> {
         let mut total = zero.clone();
         for (lambda, projector) in eigenvalues.iter().zip(projectors) {
-            total = total.add_owned(&projector[0][0].multiply(&modal(lambda, projector)?));
+            total = total.add_owned(&projector[row][0].multiply(&modal(lambda, projector)?));
         }
         Ok(total)
     };
-    match absorption {
-        AbsorptionModel::Transit { .. } => Err(MantraError::Validation(
-            "transit absorption cannot execute through mammillary_linear".into(),
-        )),
-        AbsorptionModel::FirstOrder {
+    match &dose.model {
+        ResolvedModel::FirstOrder {
             amount,
             rate,
             lag,
-            bioavailability,
+            bio,
         } => {
-            let amount = cursor.resolve(amount, dose.amount, "amount")?;
-            let rate = cursor.resolve(rate, dose.rate, "rate")?;
-            let lag = cursor.resolve(lag, dose.lag, "lag")?;
-            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
-            if rate.value() <= 0.0
-                || lag.value() < 0.0
-                || !(0.0 < bio.value() && bio.value() <= 1.0)
-            {
-                return Err(MantraError::Validation(
-                    "invalid first-order dose parameters".into(),
-                ));
-            }
-            let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) else {
+            let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) else {
                 return Ok(zero);
             };
-            let delivered = amount.multiply(&bio);
-            modal_sum(&|lambda, _| Ok(modal_first_order(lambda, &elapsed, &delivered, &rate)))
+            let delivered = amount.multiply(bio);
+            modal_sum(&|lambda, _| Ok(modal_first_order(lambda, &elapsed, &delivered, rate)))
         }
-        AbsorptionModel::ZeroOrder {
+        ResolvedModel::ZeroOrder {
             amount,
-            rate,
             duration,
             lag,
-            bioavailability,
+            bio,
         } => {
-            let nominal_amount = cursor.resolve(amount, dose.amount, "amount")?;
-            let resolved_rate = rate
-                .as_ref()
-                .map(|source| cursor.resolve(source, dose.rate, "rate"))
-                .transpose()?;
-            let resolved_duration = duration
-                .as_ref()
-                .map(|source| cursor.resolve(source, dose.duration, "duration"))
-                .transpose()?;
-            let lag = cursor.resolve(lag, dose.lag, "lag")?;
-            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
-            let duration = match (resolved_rate, resolved_duration) {
-                (Some(rate), None) if rate.value() > 0.0 => nominal_amount.divide(&rate),
-                (None, Some(duration)) => duration,
-                _ => {
-                    return Err(MantraError::Validation(
-                        "zero-order input needs rate or duration".into(),
-                    ))
-                }
-            };
-            let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) else {
+            let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) else {
                 return Ok(zero);
             };
-            let delivered = nominal_amount.multiply(&bio);
-            modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &delivered, &duration))
+            let delivered = amount.multiply(bio);
+            modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &delivered, duration))
         }
-        AbsorptionModel::Parallel {
+        ResolvedModel::Parallel {
             amount,
+            bio,
             pathways,
-            bioavailability,
         } => {
-            let amount = cursor.resolve(amount, dose.amount, "amount")?;
-            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
-            let delivered = amount.multiply(&bio);
+            let delivered = amount.multiply(bio);
             let mut total = zero.clone();
-            let mut fraction_sum = 0.0;
             for pathway in pathways {
                 match pathway {
-                    ParallelAbsorptionPathway::FirstOrder {
+                    ResolvedPathway::First {
                         fraction,
                         rate,
                         lag,
                     } => {
-                        let fraction = cursor.resolve(fraction, None, "fraction")?;
-                        let rate = cursor.resolve(rate, dose.rate, "rate")?;
-                        let lag = cursor.resolve(lag, dose.lag, "lag")?;
-                        fraction_sum += fraction.value();
-                        if let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) {
-                            let pathway_amount = delivered.multiply(&fraction);
+                        if let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) {
+                            let pathway_amount = delivered.multiply(fraction);
                             total = total.add(&modal_sum(&|lambda, _| {
-                                Ok(modal_first_order(lambda, &elapsed, &pathway_amount, &rate))
+                                Ok(modal_first_order(lambda, &elapsed, &pathway_amount, rate))
                             })?);
                         }
                     }
-                    ParallelAbsorptionPathway::ZeroOrder {
+                    ResolvedPathway::Zero {
                         fraction,
                         duration,
                         lag,
                     } => {
-                        let fraction = cursor.resolve(fraction, None, "fraction")?;
-                        let duration = cursor.resolve(duration, dose.duration, "duration")?;
-                        let lag = cursor.resolve(lag, dose.lag, "lag")?;
-                        fraction_sum += fraction.value();
-                        if let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) {
-                            let pathway_amount = delivered.multiply(&fraction);
+                        if let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) {
+                            let pathway_amount = delivered.multiply(fraction);
                             total = total.add(&modal_sum(&|lambda, _| {
-                                modal_zero_order(lambda, &elapsed, &pathway_amount, &duration)
+                                modal_zero_order(lambda, &elapsed, &pathway_amount, duration)
                             })?);
                         }
                     }
                 }
             }
-            if (fraction_sum - 1.0).abs() > 1e-9 {
-                return Err(MantraError::Validation(format!(
-                    "parallel absorption fractions sum to {fraction_sum}, not 1"
-                )));
-            }
             Ok(total)
         }
-        AbsorptionModel::SequentialZeroThenFirstOrder {
+        ResolvedModel::Sequential {
             amount,
-            zero_order_fraction,
+            fraction,
             duration,
             rate,
             lag,
-            bioavailability,
+            bio,
         } => {
-            let amount = cursor.resolve(amount, dose.amount, "amount")?;
-            let fraction = cursor.resolve(zero_order_fraction, None, "zero_order_fraction")?;
-            let duration = cursor.resolve(duration, dose.duration, "duration")?;
-            let rate = cursor.resolve(rate, dose.rate, "rate")?;
-            let lag = cursor.resolve(lag, dose.lag, "lag")?;
-            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
-            sequential_response(
-                &mut modal_sum,
-                dose,
-                observation_time,
-                amount,
-                fraction,
-                duration,
-                rate,
-                lag,
-                bio,
-            )
-        }
-        AbsorptionModel::SequentialLinkedZeroThenFirstOrder {
-            amount,
-            zero_order_fraction,
-            duration,
-            lag,
-            bioavailability,
-        } => {
-            let amount = cursor.resolve(amount, dose.amount, "amount")?;
-            let fraction = cursor.resolve(zero_order_fraction, None, "zero_order_fraction")?;
-            let duration = cursor.resolve(duration, dose.duration, "duration")?;
-            let lag = cursor.resolve(lag, dose.lag, "lag")?;
-            let bio = cursor.resolve(bioavailability, dose.bioavailability, "bioavailability")?;
-            let one = T::constant(1.0, dimension);
-            let rate = fraction.divide(&one.subtract(&fraction).multiply(&duration));
-            sequential_response(
-                &mut modal_sum,
-                dose,
-                observation_time,
-                amount,
-                fraction,
-                duration,
-                rate,
-                lag,
-                bio,
-            )
+            let Some(elapsed) = positive_elapsed(observation_time, dose.time, lag) else {
+                return Ok(T::constant(0.0, dimension));
+            };
+            let delivered = amount.multiply(bio);
+            let zero_amount = delivered.multiply(fraction);
+            let mut total =
+                modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &zero_amount, duration))?;
+            let first_elapsed = elapsed.subtract(duration);
+            if first_elapsed.value() > 0.0 {
+                let first_amount =
+                    delivered.multiply(&T::constant(1.0, dimension).subtract(fraction));
+                total = total.add(&modal_sum(&|lambda, _| {
+                    Ok(modal_first_order(
+                        lambda,
+                        &first_elapsed,
+                        &first_amount,
+                        rate,
+                    ))
+                })?);
+            }
+            Ok(total)
         }
     }
 }
 
+/// `amount·(1 − elapsed/duration)` while `elapsed < duration`, else zero: what is left in a
+/// zero-order input's reservoir.
+fn zero_order_remaining<T: DualNumber>(amount: &T, elapsed: &T, duration: &T, zero: &T) -> T {
+    if elapsed.value() < duration.value() {
+        amount.multiply(&T::constant(1.0, zero.dimension()).subtract(&elapsed.divide(duration)))
+    } else {
+        zero.clone()
+    }
+}
+
+/// The absorption-stage amounts still unabsorbed at `time`, one per name of
+/// `AbsorptionModel::stage_names` (without the trailing `unabsorbed` aggregate), summed over every
+/// dose that has started absorbing (issue #99 Part B).
+fn absorption_stage_amounts<T: DualNumber>(
+    absorption: &AbsorptionModel,
+    doses: &[ResolvedDose<T>],
+    time: f64,
+    dimension: usize,
+) -> Vec<T> {
+    let zero = T::constant(0.0, dimension);
+    let one = T::constant(1.0, dimension);
+    let width = absorption.stage_names().len() - 1;
+    let mut stages = vec![zero.clone(); width];
+    for dose in doses {
+        match &dose.model {
+            ResolvedModel::FirstOrder {
+                amount,
+                rate,
+                lag,
+                bio,
+            } => {
+                if let Some(elapsed) = started_elapsed(time, dose.time, lag) {
+                    let delivered = amount.multiply(bio);
+                    stages[0] = stages[0]
+                        .add(&delivered.multiply(&rate.multiply(&elapsed).scale(-1.0).exp()));
+                }
+            }
+            ResolvedModel::ZeroOrder {
+                amount,
+                duration,
+                lag,
+                bio,
+            } => {
+                if let Some(elapsed) = started_elapsed(time, dose.time, lag) {
+                    let delivered = amount.multiply(bio);
+                    stages[0] =
+                        stages[0].add(&zero_order_remaining(&delivered, &elapsed, duration, &zero));
+                }
+            }
+            ResolvedModel::Parallel {
+                amount,
+                bio,
+                pathways,
+            } => {
+                let delivered = amount.multiply(bio);
+                for (index, pathway) in pathways.iter().enumerate() {
+                    match pathway {
+                        ResolvedPathway::First {
+                            fraction,
+                            rate,
+                            lag,
+                        } => {
+                            if let Some(elapsed) = started_elapsed(time, dose.time, lag) {
+                                let path = delivered.multiply(fraction);
+                                stages[index] = stages[index].add(
+                                    &path.multiply(&rate.multiply(&elapsed).scale(-1.0).exp()),
+                                );
+                            }
+                        }
+                        ResolvedPathway::Zero {
+                            fraction,
+                            duration,
+                            lag,
+                        } => {
+                            if let Some(elapsed) = started_elapsed(time, dose.time, lag) {
+                                let path = delivered.multiply(fraction);
+                                stages[index] = stages[index]
+                                    .add(&zero_order_remaining(&path, &elapsed, duration, &zero));
+                            }
+                        }
+                    }
+                }
+            }
+            ResolvedModel::Sequential {
+                amount,
+                fraction,
+                duration,
+                rate,
+                lag,
+                bio,
+            } => {
+                if let Some(elapsed) = started_elapsed(time, dose.time, lag) {
+                    let delivered = amount.multiply(bio);
+                    let zero_part = delivered.multiply(fraction);
+                    stages[0] =
+                        stages[0].add(&zero_order_remaining(&zero_part, &elapsed, duration, &zero));
+                    // The first-order share is committed from the start but does not decay until
+                    // the zero-order phase has ended.
+                    let first_part = delivered.multiply(&one.subtract(fraction));
+                    let first = if elapsed.value() <= duration.value() {
+                        first_part
+                    } else {
+                        first_part
+                            .multiply(&rate.multiply(&elapsed.subtract(duration)).scale(-1.0).exp())
+                    };
+                    stages[1] = stages[1].add(&first);
+                }
+            }
+        }
+    }
+    stages
+}
+
+/// Every amount an event-scoped parameter may read at `time`, before the dose being resolved:
+/// each disposition compartment (`central`, `peripheral_1..P`) as the propagated baseline plus
+/// every earlier dose's contribution — the same sum a prediction is built from — then the
+/// absorption stages and their `unabsorbed` sum (issue #99 Part B).
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::type_complexity)]
-fn sequential_response<T: DualNumber>(
-    modal_sum: &mut dyn FnMut(&dyn Fn(&T, &Matrix<T>) -> Result<T>) -> Result<T>,
-    dose: &DoseHistory,
-    observation_time: f64,
-    amount: T,
-    fraction: T,
-    duration: T,
-    rate: T,
-    lag: T,
-    bio: T,
-) -> Result<T> {
-    let dimension = amount.dimension();
-    if !(0.0 < fraction.value() && fraction.value() < 1.0)
-        || duration.value() <= 0.0
-        || rate.value() <= 0.0
-        || lag.value() < 0.0
-        || !(0.0 < bio.value() && bio.value() <= 1.0)
+fn pre_dose_amounts<T: DualNumber>(
+    absorption: &AbsorptionModel,
+    state: &MammillaryState<T>,
+    doses: &[ResolvedDose<T>],
+    time: f64,
+    central_clearance: &T,
+    central_volume: &T,
+    peripherals: &[(T, T)],
+    compartment_names: &[String],
+) -> Result<std::collections::BTreeMap<mantra_model::SemanticId, T>> {
+    let dimension = central_clearance.dimension();
+    let (eigenvalues, projectors) =
+        mammillary_spectral_decomposition(central_clearance, central_volume, peripherals)?;
+    let mut amounts = std::collections::BTreeMap::new();
+    for (row, name) in compartment_names
+        .iter()
+        .enumerate()
+        .take(state.compartments.len())
     {
-        return Err(MantraError::Validation(
-            "invalid sequential absorption parameters".into(),
-        ));
+        let mut amount = state.compartments[row].clone();
+        for dose in doses {
+            amount = amount.add(&absorption_response(
+                dose,
+                time,
+                &eigenvalues,
+                &projectors,
+                row,
+            )?);
+        }
+        amounts.insert(mantra_model::SemanticId(name.clone()), amount);
     }
-    let Some(elapsed) = positive_elapsed(observation_time, dose.time, &lag) else {
-        return Ok(T::constant(0.0, dimension));
-    };
-    let delivered = amount.multiply(&bio);
-    let zero_amount = delivered.multiply(&fraction);
-    let mut total =
-        modal_sum(&|lambda, _| modal_zero_order(lambda, &elapsed, &zero_amount, &duration))?;
-    let first_elapsed = elapsed.subtract(&duration);
-    if first_elapsed.value() > 0.0 {
-        let first_amount = delivered.multiply(&T::constant(1.0, dimension).subtract(&fraction));
-        total = total.add(&modal_sum(&|lambda, _| {
-            Ok(modal_first_order(
-                lambda,
-                &first_elapsed,
-                &first_amount,
-                &rate,
-            ))
-        })?);
+    let names = absorption.stage_names();
+    let stages = absorption_stage_amounts(absorption, doses, time, dimension);
+    let mut unabsorbed = T::constant(0.0, dimension);
+    for (name, stage) in names.iter().zip(&stages) {
+        unabsorbed = unabsorbed.add(stage);
+        amounts.insert(mantra_model::SemanticId(name.clone()), stage.clone());
     }
-    Ok(total)
+    amounts.insert(mantra_model::SemanticId("unabsorbed".into()), unabsorbed);
+    Ok(amounts)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn concentration_with_absorption<T: DualNumber>(
     state: &MammillaryState<T>,
     absorption: Option<&AbsorptionModel>,
-    absorption_values: &[T],
-    histories: &[DoseHistory],
+    histories: &[ResolvedDose<T>],
     time: f64,
     central_clearance: &T,
     central_volume: &T,
     peripherals: &[(T, T)],
 ) -> Result<T> {
     let mut central = state.compartments[0].clone();
-    if let Some(absorption) = absorption {
+    if absorption.is_some() {
         let (eigenvalues, projectors) =
             mammillary_spectral_decomposition(central_clearance, central_volume, peripherals)?;
         for dose in histories {
-            central = central.add(&absorption_central_response(
-                absorption,
-                absorption_values,
+            central = central.add(&absorption_response(
                 dose,
                 time,
                 &eigenvalues,
                 &projectors,
+                0,
             )?);
         }
     }
@@ -928,6 +1227,74 @@ fn propagate_to<T: DualNumber>(
     Ok(())
 }
 
+/// Resolves one `Dose` record of an `absorption` model into its history entry, at the dose's
+/// nominal time (issue #99 Part B). Event-scoped sources read the pre-dose amounts, computed once
+/// and only if a source needs them.
+#[allow(clippy::too_many_arguments)]
+fn resolve_history_entry<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    absorption: &AbsorptionModel,
+    kernel: &CompiledMammillaryLinear,
+    context: Option<&crate::dose_events::DoseContext<T>>,
+    shared: &[T],
+    record: &mantra_data::EventRecord,
+    state: &MammillaryState<T>,
+    histories: &[ResolvedDose<T>],
+    compartment_names: &[String],
+    central_clearance: &T,
+    central_volume: &T,
+    peripherals: &[(T, T)],
+) -> Result<ResolvedDose<T>> {
+    let EventKind::Dose {
+        administration: DoseAdministration::Extravascular,
+        amount,
+        rate,
+        duration,
+        lag,
+        bioavailability,
+        ..
+    } = &record.event
+    else {
+        return Err(MantraError::Validation(
+            "dose administration is incompatible with the mammillary absorption model".into(),
+        ));
+    };
+    let event = EventValues {
+        amount: *amount,
+        rate: *rate,
+        duration: *duration,
+        lag: *lag,
+        bioavailability: *bioavailability,
+    };
+    let mut amounts: Option<std::collections::BTreeMap<mantra_model::SemanticId, T>> = None;
+    let mut evaluate = |id: &mantra_model::SemanticId| -> Result<T> {
+        let context = context.ok_or_else(|| {
+            MantraError::Unsupported("dose resolution requires a dose context".into())
+        })?;
+        if amounts.is_none() {
+            amounts = Some(pre_dose_amounts(
+                absorption,
+                state,
+                histories,
+                record.time,
+                central_clearance,
+                central_volume,
+                peripherals,
+                compartment_names,
+            )?);
+        }
+        context.evaluate(model, id, amounts.as_ref().expect("computed above"))
+    };
+    let mut cursor = SourceCursor {
+        individual: shared,
+        index: 0,
+        dimension: central_clearance.dimension(),
+        event_scoped: &kernel.event_scoped_absorption,
+        evaluate: &mut evaluate,
+    };
+    resolve_dose(absorption, &mut cursor, &event, record.time)
+}
+
 /// The `mammillary_linear` analogue of `crate::simulate_subject_forward`: the same event-loop
 /// shape (bolus/extravascular dosing into central or a depot, infusion accumulation, five
 /// observation-like event kinds all reading `central / central_volume`), generic over
@@ -945,6 +1312,11 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     let compartment_names = model.kernel.compartment_names();
+    let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+        return Err(MantraError::Unsupported(
+            "mammillary::simulate_subject_forward requires a mammillary_linear component".into(),
+        ));
+    };
     let (administration, absorption) = match &model.kernel {
         CompiledComponent::MammillaryLinear(kernel) => match &kernel.dosing {
             MammillaryDosing::Direct { route } => (Some(*route), None),
@@ -1020,7 +1392,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         // A model with `dose_values` resolves each dose against the pre-dose amounts (issue #99).
         crate::dose_events::events_for_execution(model, subject)?
     };
-    let mut dose_histories = Vec::new();
+    let mut dose_histories: Vec<ResolvedDose<T>> = Vec::new();
     let mut scheduler = crate::dose_events::EventScheduler::new(model, &lowered, dose_context)?;
     if let CompiledComponent::MammillaryLinear(kernel) = &model.kernel {
         scheduler.request_extras(kernel.event_scoped_fractions.iter().cloned());
@@ -1047,7 +1419,48 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             &peripherals,
             &depots,
         )?;
-        let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
+        // An absorption model keeps the dose in its history with the lag as part of the response,
+        // so a dose it must resolve at execution time is never lag-shifted or queued by the
+        // scheduler: its quantities are resolved here, against the pre-dose amounts (issue #99).
+        let step_slot = match (absorption, step.slot) {
+            (Some(absorption), crate::dose_events::Slot::Deferred(record)) => {
+                let entry = resolve_history_entry(
+                    model,
+                    absorption,
+                    kernel,
+                    dose_context,
+                    &absorption_values,
+                    record,
+                    &state,
+                    &dose_histories,
+                    &compartment_names,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
+                dose_histories.push(entry);
+                continue;
+            }
+            (_, slot) => slot,
+        };
+        let Some(slot) = scheduler.settle(step_slot, &step.time, &mut || {
+            if let Some(absorption) = absorption {
+                // An absorption model's amounts include its dose history: each disposition
+                // compartment as a prediction sees it, plus the absorption stages (issue #99).
+                // A failure leaves the map empty, so the reading parameter reports an
+                // unresolved `State` reference.
+                return pre_dose_amounts(
+                    absorption,
+                    &state,
+                    &dose_histories,
+                    step.time.value,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                    &compartment_names,
+                )
+                .unwrap_or_default();
+            }
             let mut amounts = std::collections::BTreeMap::new();
             for (name, amount) in compartment_names
                 .iter()
@@ -1162,20 +1575,24 @@ zero-order-dosed depot"
         match record.event {
             EventKind::Dose {
                 administration: DoseAdministration::Extravascular,
-                amount,
-                rate,
-                duration,
-                lag,
-                bioavailability,
                 ..
-            } if absorption.is_some() => dose_histories.push(DoseHistory {
-                time: record.time,
-                amount,
-                rate,
-                duration,
-                lag,
-                bioavailability,
-            }),
+            } if absorption.is_some() => {
+                let entry = resolve_history_entry(
+                    model,
+                    absorption.expect("guarded above"),
+                    kernel,
+                    dose_context,
+                    &absorption_values,
+                    record,
+                    &state,
+                    &dose_histories,
+                    &compartment_names,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
+                dose_histories.push(entry);
+            }
             EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
                 unreachable!("series events and occasion switches are removed before execution")
             }
@@ -1288,7 +1705,6 @@ zero-order-dosed depot"
                 let ratio = concentration_with_absorption(
                     &state,
                     absorption,
-                    &absorption_values,
                     &dose_histories,
                     record.time,
                     &central_clearance,
@@ -1313,7 +1729,6 @@ zero-order-dosed depot"
                 let ratio = concentration_with_absorption(
                     &state,
                     absorption,
-                    &absorption_values,
                     &dose_histories,
                     record.time,
                     &central_clearance,
@@ -1338,7 +1753,6 @@ zero-order-dosed depot"
                 let ratio = concentration_with_absorption(
                     &state,
                     absorption,
-                    &absorption_values,
                     &dose_histories,
                     record.time,
                     &central_clearance,
@@ -1363,7 +1777,6 @@ zero-order-dosed depot"
                 let ratio = concentration_with_absorption(
                     &state,
                     absorption,
-                    &absorption_values,
                     &dose_histories,
                     record.time,
                     &central_clearance,

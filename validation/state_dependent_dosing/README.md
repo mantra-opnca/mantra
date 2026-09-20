@@ -19,6 +19,12 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 
 ![State-dependent dosing against a naive control](assets/state-dependent-dosing-mechanism.png)
 
+![Doses resolved under their own occasion's parameters](assets/state-dependent-dosing-occasion.png)
+
+![Absorption-history kernels against an independent oracle](assets/state-dependent-dosing-absorption.png)
+
+![Readable absorption stages against the oracle](assets/state-dependent-dosing-stages.png)
+
 <!-- evidence:begin -->
 **Engine vs independent oracle** (dense grid, 96 observations per scenario; scaled residual is `|engine − oracle| / (1 + |oracle|)`):
 
@@ -32,6 +38,17 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `zero_order` | one_compartment_zero_order_elimination | exact clamped depletion | 96 | 0 | 0 | 1e-07 |
 | `matrix_exponential` | matrix_exponential (two compartments; bolus and infusion doses) | RK4, step 1e-3 h | 96 | 3.34e-13 | 6.10e-15 | 1e-08 |
 | `generic_ode` | generic_ode (diffsol BDF; bolus magnitude) | closed-form piecewise solution (amounts) | 96 | 3.24e-06 | 2.51e-07 | 1e-05 |
+| `occasion_one_compartment` | one_compartment_linear, occasion-level effects | hand-derived closed form (per-occasion mono-exponential) | 96 | 8.88e-16 | 1.67e-16 | 1e-08 |
+| `occasion_generic_ode` | generic_ode, occasion-level effects (diffsol BDF) | hand-derived closed form (amounts) | 96 | 2.67e-06 | 2.40e-07 | 1e-05 |
+| `iov_lumped` | one_compartment_linear, iov_lumped | hand-derived closed form (per-occasion mono-exponential) | 96 | 0 | 0 | 1e-08 |
+| `absorption_first_order` | mammillary_linear absorption: first_order (F reads the unabsorbed stage, lag reads central) | explicit ODE chain, RK4 step 1e-3 h | 96 | 2.84e-14 | 6.04e-15 | 1e-04 |
+| `absorption_zero_order` | mammillary_linear absorption: zero_order (duration, amount and F read the state) | explicit ODE chain, RK4 step 1e-3 h | 96 | 1.91e-14 | 5.09e-15 | 1e-04 |
+| `absorption_parallel` | mammillary_linear absorption: parallel (pathway fractions read a stage; FR2 = 1 - FR1) | explicit ODE chain, RK4 step 1e-3 h | 96 | 1.69e-14 | 3.82e-15 | 1e-04 |
+| `absorption_k0ka` | mammillary_linear absorption: k0ka (fraction and duration read the two stages) | explicit ODE chain, RK4 step 1e-3 h | 96 | 2.13e-14 | 4.27e-15 | 1e-04 |
+| `absorption_k0ka_star` | mammillary_linear absorption: k0ka_star (derived first-order rate) | explicit ODE chain, RK4 step 1e-3 h | 96 | 5.33e-14 | 6.88e-15 | 1e-04 |
+| `transit_integer_n` | transit_absorption_linear, N = 3 (explicit stages; amount and lag from dose_values) | explicit 3-stage ODE chain, RK4 step 1e-3 h | 96 | 7.58e-14 | 7.03e-14 | 1e-04 |
+| `transit_continuous_n` | transit_absorption_linear, N = 2.5 (aggregate read through the incomplete gamma) | adaptive Simpson quadrature (Γ density) | 96 | 2.14e-11 | 3.53e-12 | 1e-04 |
+| `transit_savic` | transit_absorption_linear, Savic N (aggregate read, differentiable in N) | adaptive Simpson quadrature (Γ density) | 96 | 1.44e-11 | 2.80e-12 | 1e-04 |
 
 **First-order sensitivities vs central finite differences** (automatic derivatives flow through the state-dependent magnitude *and* the dose timing):
 
@@ -51,6 +68,35 @@ tolerance). The tables between the markers are rewritten by that script; the raw
 | `matrix_exponential` | d prediction / d eta_1 | 96 | 1e-06 | 9.44e-08 | 21.3 |
 | `generic_ode` | d prediction / d eta_1 | 96 | 1e-04 | 6.20e-05 | 36.8 |
 | `generic_ode` | d prediction / d eta_2 | 96 | 1e-04 | 6.20e-05 | 40.6 |
+| `occasion_one_compartment` | d prediction / d eta_CL | 96 | 1e-06 | 1.05e-09 | 1.43 |
+| `occasion_one_compartment` | d prediction / d kappa_CL (occasion 1) | 96 | 1e-06 | 5.42e-10 | 1.42 |
+| `occasion_one_compartment` | d prediction / d kappa_F (occasion 2) | 96 | 1e-06 | 6.12e-10 | 3.99 |
+| `occasion_one_compartment` | d prediction / d kappa_A (occasion 2) | 96 | 1e-06 | 6.12e-10 | 3.99 |
+| `occasion_one_compartment` | d prediction / d kappa_F (occasion 3) | 96 | 1e-06 | 6.06e-10 | 2.97 |
+| `occasion_generic_ode` | d prediction / d eta_CL | 96 | 1e-04 | 5.66e-05 | 28.7 |
+| `occasion_generic_ode` | d prediction / d kappa_CL (occasion 1) | 96 | 1e-04 | 5.66e-05 | 28.5 |
+| `occasion_generic_ode` | d prediction / d kappa_F (occasion 2) | 96 | 1e-04 | 2.98e-06 | 79.7 |
+| `occasion_generic_ode` | d prediction / d kappa_A (occasion 2) | 96 | 1e-04 | 2.98e-06 | 79.7 |
+| `occasion_generic_ode` | d prediction / d kappa_F (occasion 3) | 96 | 1e-04 | 2.61e-06 | 59.3 |
+| `iov_lumped` | d prediction / d eta_F (occasion 1) | 96 | 1e-06 | 9.41e-10 | 3.08 |
+| `iov_lumped` | d prediction / d eta_F (occasion 2) | 96 | 1e-06 | 4.74e-10 | 5.57 |
+| `iov_lumped` | d prediction / d eta_F (occasion 3) | 96 | 1e-06 | 3.60e-10 | 1.82 |
+| `absorption_first_order` | d prediction / d eta_KA | 96 | 1e-06 | 1.04e-09 | 4.39 |
+| `absorption_first_order` | d prediction / d eta_F | 96 | 1e-06 | 1.32e-09 | 4.79 |
+| `absorption_zero_order` | d prediction / d eta_KA | 96 | 1e-06 | 0 | 0 |
+| `absorption_zero_order` | d prediction / d eta_F | 96 | 1e-06 | 4.91e-10 | 4.16 |
+| `absorption_parallel` | d prediction / d eta_KA | 96 | 1e-06 | 1.16e-09 | 1.06 |
+| `absorption_parallel` | d prediction / d eta_F | 96 | 1e-06 | 1.14e-09 | 5.26 |
+| `absorption_k0ka` | d prediction / d eta_KA | 96 | 1e-06 | 8.42e-10 | 1.25 |
+| `absorption_k0ka` | d prediction / d eta_F | 96 | 1e-06 | 9.50e-10 | 4.8 |
+| `absorption_k0ka_star` | d prediction / d eta_KA | 96 | 1e-06 | 0 | 0 |
+| `absorption_k0ka_star` | d prediction / d eta_F | 96 | 1e-06 | 1.48e-09 | 7.69 |
+| `transit_integer_n` | d prediction / d eta_KTR | 96 | 1e-06 | 2.08e-09 | 2.5 |
+| `transit_integer_n` | d prediction / d eta_shape | 96 | 1e-06 | 0 | 0 |
+| `transit_continuous_n` | d prediction / d eta_KTR | 96 | 1e-06 | 2.02e-09 | 4.5 |
+| `transit_continuous_n` | d prediction / d eta_shape | 96 | 1e-06 | 0 | 0 |
+| `transit_savic` | d prediction / d eta_KTR | 96 | 1e-06 | 1.48e-09 | 3.25 |
+| `transit_savic` | d prediction / d eta_shape | 96 | 1e-06 | 3.24e-09 | 3.25 |
 
 **Resolved doses, IV bolus scenario** (each dose's F and lag come from the concentration just before it; the control applies F = 1, lag = 0):
 
@@ -72,6 +118,44 @@ Largest difference from the naive control: 5.236 mg/L (peak control concentratio
 | 5 | 1.311 | 0.4791 | 0.5209 |
 
 Largest difference from a fixed 50/50 split: 0.3244 mg/L.
+
+**Resolved doses under occasion-level effects** (`F = F0·exp(κ_F)/(1 + A_pre/D50)`, `amount = AMT·exp(κ_A)`, each read under the occasion the dose opens):
+
+| Occasion | Dose time (h) | κ_F | κ_A | Pre-dose amount (mg) | F | Dose (mg) | Absorbed (mg) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0 | -0.35 | +0.20 | 0.000 | 0.6342 | 122.140 | 77.464 |
+| 2 | 8 | +0.40 | -0.30 | 6.785 | 1.0950 | 74.082 | 81.120 |
+| 3 | 16 | -0.20 | +0.35 | 21.570 | 0.4287 | 141.907 | 60.829 |
+
+`occasion_one_compartment`: largest difference from one dose context for the whole subject (occasion 1's kappa_F and kappa_A at every dose): 0.882 (peak 4.32), so the tests fail under an implementation that seeds one dose context for the whole subject.
+
+`occasion_generic_ode`: largest difference from one dose context for the whole subject (occasion 1's kappa_F and kappa_A at every dose): 17.631 (peak 86.37), so the tests fail under an implementation that seeds one dose context for the whole subject.
+
+`iov_lumped`: largest difference from occasion 1's eta_F used for every dose: 2.937 (peak 5.84), so the tests fail under an implementation that seeds one dose context for the whole subject.
+
+**Readable absorption stages vs the oracle** (each name a dose can read; the oracle's chain state or quadrature, at 96 observation times):
+
+| Scenario | Read | Peak (mg) | Max abs error (mg) | Max scaled error |
+|---|---|---:|---:|---:|
+| `absorption_first_order` | `absorption` | 101.22 | 1.14e-13 | 6.82e-15 |
+| `absorption_first_order` | `unabsorbed` | 101.22 | 1.14e-13 | 6.82e-15 |
+| `absorption_zero_order` | `absorption` | 82.23 | 2.14e-12 | 1.15e-12 |
+| `absorption_zero_order` | `unabsorbed` | 82.23 | 2.14e-12 | 1.15e-12 |
+| `absorption_parallel` | `absorption_1` | 62.78 | 1.24e-12 | 2.16e-13 |
+| `absorption_parallel` | `absorption_2` | 31.10 | 4.62e-14 | 5.30e-15 |
+| `absorption_parallel` | `unabsorbed` | 75.51 | 1.27e-12 | 8.12e-14 |
+| `absorption_k0ka` | `absorption_zero` | 58.23 | 1.06e-12 | 9.01e-13 |
+| `absorption_k0ka` | `absorption_first` | 37.35 | 7.11e-14 | 6.36e-15 |
+| `absorption_k0ka` | `unabsorbed` | 88.48 | 1.06e-12 | 5.14e-14 |
+| `absorption_k0ka_star` | `absorption_zero` | 81.13 | 2.68e-12 | 1.60e-13 |
+| `absorption_k0ka_star` | `absorption_first` | 44.07 | 3.80e-13 | 4.49e-14 |
+| `absorption_k0ka_star` | `unabsorbed` | 125.20 | 2.61e-12 | 4.49e-14 |
+| `transit_integer_n` | `transit_1` | 66.44 | 4.41e-13 | 3.00e-14 |
+| `transit_integer_n` | `transit_2` | 33.31 | 1.24e-12 | 4.28e-14 |
+| `transit_integer_n` | `transit_3` | 26.06 | 1.85e-12 | 4.54e-13 |
+| `transit_integer_n` | `unabsorbed` | 97.86 | 1.15e-12 | 1.21e-14 |
+| `transit_continuous_n` | `unabsorbed` | 126.53 | 3.66e-10 | 3.65e-10 |
+| `transit_savic` | `unabsorbed` | 88.29 | 2.88e-10 | 2.88e-10 |
 
 <!-- evidence:end -->
 
@@ -98,10 +182,32 @@ noise. The zero-order scenario is exactly 0 because both sides use the exact cla
 | Second-order Hessian, and the joint second/third-order paths, agree with the lower orders | Finite differences of the first-order gradient; eta block of the joint path | `second_order_sensitivities_match_finite_differences_of_the_gradient`, `third_order_path_agrees_with_first_order_through_dual_timing` |
 | A literal model lag equals the same lag recorded on events | The unchanged static-lowering path | `a_literal_model_lag_equals_the_same_lag_recorded_on_events` |
 | A recorded value for a model-sourced slot is an error, not a merge | — | `a_recorded_value_for_a_model_sourced_slot_is_an_error_not_a_merge` |
+| A dose after an occasion switch reads the **new** occasion's kappa, for a state-dependent F and for a κ-dependent amount (a subject-wide dose context, or a per-subject cache of the amount, is stale) | Hand-derived per-occasion closed form; the stale variants must differ | `state_dependent_dosing_occasion::a_dose_after_a_switch_reads_the_new_occasions_kappa` |
+| A recorded amount with model-sourced F is not silently lowered with F = 1 under occasions | Closed form with and without the model's F | `…::a_recorded_amount_with_model_sourced_bioavailability_is_not_lowered_with_f_one` |
+| A reset inside an occasion restarts the state the next dose reads and re-seeds with the active group | Closed form with the reset | `…::a_reset_inside_an_occasion_restarts_the_state_the_next_dose_reads` |
+| Occasion sensitivities (eta and every occasion's kappas; Hessian; joint `[fixed_log; latent]` block) flow through the state-dependent magnitude | Central finite differences of the value pass / of the gradient | `…::second_order_sensitivities_match_finite_differences_in_every_latent_coordinate`, `…::fixed_effect_sensitivities_flow_through_the_state_dependent_dose` |
+| The directed third-order occasion pass carries the resolved dose (the dose context is embedded through the pass's own slot map and grading) | Finite difference of the joint Hessian along the direction | `…::directional_third_order_contraction_matches_a_finite_difference_of_the_hessian` |
+| Truncated scope places a resolved dose's kappas in the active (last) kappa block | Full pass restricted to the same coordinates, after a reset that wipes carry-over | `occasion_execution::tests::truncated_scope_places_a_resolved_doses_kappas_in_the_active_block` |
+| κ = 0 reproduces the non-occasion path; the analytical and generic_ode occasion kernels agree | The twin model without kappa terms, plain path | `…::kappa_zero_reproduces_the_non_occasion_path`, `…::analytical_and_generic_ode_kernels_agree_under_occasions` |
+| `iov_lumped`: a dose reads only its own group's (masked) eta, at value, first, second, joint second and higher order | Hand-derived closed form; finite differences; a later group's eta perturbation must leave earlier predictions bit-identical | `…::iov_lumped_dose_reads_only_its_own_groups_eta`, `…::iov_lumped_derivatives_agree_across_entry_points_and_with_finite_differences`, `…::iov_lumped_amount_sourced_from_the_group_eta_differs_per_occasion` |
+| `iov_lumped`: a dose resolves under the transform-masked definitions (a nonzero-at-origin SHASH transform of an inactive group contributes exactly zero to F) | The model without the transform, bit for bit before the transformed group's occasion | `iov_lumped::tests::a_dose_resolves_under_the_masked_transform_definitions_of_its_group` |
+| Existing occasion/`iov_lumped` models are unchanged by the scheduler-driven loops | Hashes of every result (six loops, every derivative order, group ping-pong from a lagged dose, resets, infusions), recorded from the code before the change | `occasion_dose_paths_golden::occasion_and_iov_loops_reproduce_the_recorded_results_bit_for_bit` |
+| **Absorption-history kernels.** Every dose of a `mammillary_linear` `absorption` model (`first_order`, `zero_order` by rate and by duration, `parallel`, `k0ka`, `k0ka_star`) resolves F, amount, lag, rate/duration and pathway fractions at its nominal time from the pre-dose amounts; each dose keeps its own resolved values | An explicit ODE chain (one stage compartment per dose, hand-applied events, RK4), independent of the spectral kernel, the history superposition and the scheduler | `state_dependent_dosing_absorption::predictions_match_the_ode_chain_when_doses_read_the_pre_dose_amounts` |
+| Every readable name — `central`, `peripheral_k`, each absorption stage and `unabsorbed` — equals the chain state at each observation (through probe parameters), including the `k0ka` first-order share held from dose start and a stage that starts at exactly the observation time | The same chain; a stage formula, a stale read or a mis-timed start fails a specific name | `…::every_readable_amount_agrees_with_the_chain_state_at_each_observation`, `…::a_stage_that_starts_at_an_observation_instant_is_visible_at_that_instant` |
+| `transit_absorption_linear`: per-dose F (event-scoped `bioavailability`), amount and lag (top-level `dose_values.amount`/`.lag`); integer literal `N` reads `transit_1..N`, any other shape reads the aggregate `unabsorbed` through the regularized upper incomplete gamma | A 3-stage ODE chain (integer `N`); adaptive Simpson quadrature of the Γ density (non-integer literal and Savic `N`) | `…::transit_predictions_match_the_independent_oracle_when_doses_read_the_pre_dose_amounts`, `…::transit_stage_and_aggregate_reads_agree_with_the_oracle` |
+| The incomplete-gamma tail and its derivatives in the shape and in `x`, on both branches, including integer shapes (where the continued fraction's terms vanish and the derivative tail must still be carried) | Quadrature; central finite differences | `transit_absorption::tests::regularized_upper_incomplete_gamma_matches_quadrature_and_finite_differences`, `…::a_savic_shape_that_is_exactly_an_integer_still_differentiates_through_the_tail` |
+| Sensitivities flow through the state-dependent quantities (dual lag, dual duration, dual fractions, dual shape) at first, second and joint orders | Central finite differences of the value path and of the gradient; the joint blocks against the eta block and against log-parameter differences | `…::sensitivities_flow_through_the_state_dependent_quantities`, `…::transit_sensitivities_flow_through_the_state_dependent_quantities_including_the_shape`, `…::joint_derivative_styles_agree_for_state_dependent_absorption` |
+| Doses at the same time see each other in `order`: a dose that has started (elapsed exactly 0, e.g. zero lag) is visible to the next | Closed forms (one-compartment first-order input; quadrature for transit) | `…::doses_at_the_same_time_see_each_other_in_order_because_a_started_dose_is_visible_at_e_zero`, `…::transit_doses_at_the_same_time_also_see_each_other` |
+| A full reset discards every earlier dose (including one still in its lag); a partial reset of transit stays rejected | The chain with a hand-applied reset | `…::a_full_reset_discards_the_history_and_the_next_dose_reads_the_baseline`, `…::transit_full_reset_discards_the_history_and_a_partial_reset_stays_rejected` |
+| A stage name is *readable* but not resettable and not an initial amount; the declared and compiled read-name authorities agree; unknown or shape-inapplicable names list the readable ones | `CompiledComponent::compartment_names` vs `state_read_names` | `…::a_stage_name_is_readable_but_not_resettable_or_declarable_as_an_initial_amount`, `…::transit_stage_reads_follow_the_shape_and_the_readable_names_are_pinned` |
+| Pathway fractions must sum to 1 per dose (an error, not a renormalization); a recorded amount for a model-sourced transit amount is an error; transit `dose_values` admit only amount and lag; `dose_values` still cannot combine with a mammillary absorption model | — | `…::pathway_fractions_that_do_not_sum_to_one_for_a_dose_are_an_error_not_a_renormalization`, `…::a_recorded_amount_for_a_model_sourced_transit_amount_is_an_error_not_a_merge`, `…::transit_dose_values_admit_only_amount_and_lag`, `…::model_sourced_values_still_cannot_combine_with_the_absorption_models_own_slots` |
+| A model that resolves doses at execution time reads the whole transit history, so it is exact where the statically lowered path's pruning (`32.23/μ_min`, 50 doses) is not (`ktr = 0.1·μ`: the lowered path is 7%–24% off, measured) | The matrix-exponential transit oracle | `…::the_resolving_transit_path_is_exact_where_the_pruned_legacy_history_is_not` |
+| Existing absorption models are unchanged by the per-dose history: bitwise, at every derivative order (first-order, zero-order by rate and duration, parallel, k0ka, k0ka*, fixed/non-integer/Savic transit, peripherals, resets, overlapping doses) | Hashes of every result, recorded from the code before the change | `absorption_history_golden::absorption_history_kernels_reproduce_the_recorded_results_bit_for_bit` |
+| Model-sourced lag/rate/duration stay rejected with occasion effects and `iov_lumped`; `iov_lumped` dose values are limited to `one_compartment_linear`; an amount-sourced dose that records a rate without a duration is rejected | — | `…::model_sourced_timing_stays_rejected_with_occasion_effects`, `…::iov_lumped_dose_values_are_limited_to_the_one_compartment_kernel`, `…::a_model_sourced_amount_with_a_recorded_rate_but_no_duration_is_rejected` |
 | Event-scoped parameters are rejected in continuous contexts, when no dose consumes them, and for unknown compartments; unsupported kernels reject explicitly | — | the `…_rejected…` tests |
 | The declared compartment-name authority never drifts from the compiled kernel's | `CompiledComponent::compartment_names` | `declared_compartment_names_agree_with_the_compiled_kernel` |
 
-Every commit: `cargo test -p mantra-engine --test state_dependent_dosing --test state_dependent_dosing_kernels`.
+Every commit: `cargo test -p mantra-engine --test state_dependent_dosing --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption --test occasion_dose_paths_golden --test absorption_history_golden`.
 `just validation` also simulates [`fixtures/iv_state_dependent_dose.model.json`](fixtures/) through the CLI
 into `reports/predictions.json`.
 
@@ -113,11 +219,36 @@ value, first, second (eta-only and joint) and third order, with differentiable d
 infusion duration). `generic_ode` supports state-dependent bolus **magnitude** (`amount`,
 `bioavailability`) on the value/first/second/higher-order forward paths; lag, rate, duration and
 infusion sources are rejected there because event-time sensitivity and infusion terms do not reduce to a
-boundary jump. A `mammillary_linear` depot's `dose_fraction` may also be event-scoped (per-dose routing between depots). Rejected with a path- or kernel-named error, never silently ignored: the `generic_ode`
-checkpointed adjoint and directional paths, `mammillary_linear` `absorption` dosing and
-`transit_absorption_linear` (their state is a superposed dose history that already owns these slots; the
-absorption-stage amounts are not yet addressable compartments), and occasion-level random effects /
-`iov_lumped`.
+boundary jump. A `mammillary_linear` depot's `dose_fraction` may also be event-scoped (per-dose routing between depots). **Occasion-level random effects and `iov_lumped`** are supported for the *magnitude* quantities only
+(`amount`, `bioavailability`; `one_compartment_linear` and `generic_ode` under occasion effects,
+`one_compartment_linear` under `iov_lumped`): a dose belongs to the occasion of its *nominal* record and is
+resolved from the pre-dose amounts under that occasion's own parameters (its kappas, or its group's masked
+eta and transform-masked definitions), at every derivative order those loops support — value, first, second
+(latent-only and joint, full and truncated scope) and, for the analytical kernel, the directed third-order
+pass. Rejected at compile time with a `dose_values.<slot>`-named error: any model-sourced `lag`, `rate` or
+`duration` (they would move event times with occasion-level derivatives, which the loops' fixed data times
+cannot carry), and `iov_lumped` with any other kernel; at run time: an amount-sourced dose that records a
+rate but no duration (the stop time would depend on the model). The `generic_ode` occasion loops resolve
+bolus magnitudes only, and the `generic_ode` directed third-order occasion pass stays rejected (#193).
+
+**Absorption-history kernels** (`mammillary_linear` `absorption`, `transit_absorption_linear`; design in
+[`absorption_history_design.md`](absorption_history_design.md)): the absorption model's own
+`DoseValueSource` fields (amount, rate, lag, bioavailability, pathway fractions, duration) may name an
+event-scoped parameter, and each dose is resolved **once at its nominal time** into its own history entry,
+so different doses of one subject carry different F, lag, duration and fractions. Readable amounts:
+`central`, `peripheral_k`, each absorption stage (`absorption`; `absorption_1..K`;
+`absorption_zero`/`absorption_first`; `transit_1..N` for an integer literal `N`) and the derived aggregate
+`unabsorbed`, all computed by the same function that produces predictions. A dose still in its lag is not yet
+in any stage; a started dose (`e ≥ 0`) is. Readable is not resettable: `initial_state` and `reset` still
+address only `central` and `peripheral_k`. A full reset discards every earlier dose; a partial reset of a
+mammillary absorption model keeps its documented behavior (it resets the baseline-carried vector only), and a
+partial reset of transit stays rejected. A continuous shape (`Parameter`, or a non-integer literal) has only
+the aggregate, `Δ·Q(N, ktr·e)`, differentiable in `N`. Transit also takes top-level `dose_values.amount` and
+`.lag`. Not part of this: occasion effects and `iov_lumped` with these kernels (neither is an occasion kernel).
+
+Rejected with a path- or kernel-named error, never silently ignored: the `generic_ode`
+checkpointed adjoint and directional paths (generic_ode-only primitives), and top-level `dose_values`
+combined with a `mammillary_linear` `absorption` model (which declares every slot itself).
 
 Observation-time and reset-time evaluation of an event-scoped parameter is available through
 `mantra_engine::simulate_subject_with_event_scoped_values` (analytical kernels, value-level; a

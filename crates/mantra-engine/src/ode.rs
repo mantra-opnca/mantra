@@ -72,7 +72,7 @@ use mantra_model::{
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
-use crate::occasions::{lower_for_execution, SubjectOccasionSchedule};
+use crate::occasions::SubjectOccasionSchedule;
 use crate::shared_block_solver::{SharedBlockLU, SharedBlockLayoutGuard};
 use crate::{telemetry, Prediction, PredictionRecordState};
 
@@ -2293,7 +2293,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 dimension,
                 &mut state,
                 record,
-                Some(&mut scheduler),
+                Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
             )?;
             push_forward_value_prediction(
                 &mut predictions,
@@ -2361,7 +2361,7 @@ pub(crate) fn simulate_subject_ode_forward(
             dimension,
             &mut state,
             record,
-            Some(&mut scheduler),
+            Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
         )?;
         i += 1;
     }
@@ -2459,8 +2459,19 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             .collect()
     };
 
-    let lowered = lower_for_execution(subject, schedule)?;
-    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+    // A model with `dose_values` keeps each dose at its nominal time and resolves its bolus against
+    // the pre-dose amounts under the parameters of the dose's own occasion group (issue #99).
+    let lowered = crate::occasions::grouped_execution_stream(model, subject, schedule)?;
+    let contexts = crate::occasions::group_dose_contexts(k, |group| {
+        Ok(crate::dose_events::styles::seeded(
+            model,
+            &fixed,
+            &seed_random(group),
+        ))
+    })?;
+    let mut scheduler =
+        crate::dose_events::EventScheduler::<ForwardValue>::for_groups(model, &lowered.events);
+    let mut active_group = lowered.groups.first().copied().unwrap_or(0);
     let mut random = seed_random(active_group);
     // The baseline is re-evaluated with the active group's kappa at time zero and at every reset
     // (issue #105), never carried from an earlier occasion.
@@ -2475,7 +2486,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
     let mut predictions: Vec<(Prediction, ForwardValue)> = Vec::new();
 
     let events = &lowered.events.events;
-    let groups = &lowered.record_group;
+    let groups = &lowered.groups;
     let mut i = 0usize;
     while i < events.len() {
         if groups[i] != active_group {
@@ -2539,7 +2550,19 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             } else {
                 Vec::new()
             };
-            apply_ode_boundary_effect(ode, model, &baseline, 0, &mut state, record, None)?;
+            apply_ode_boundary_effect(
+                ode,
+                model,
+                &baseline,
+                0,
+                &mut state,
+                record,
+                Some(crate::dose_events::DoseSite {
+                    scheduler: &mut scheduler,
+                    group: active_group,
+                    context: contexts.get(active_group).and_then(Option::as_ref),
+                }),
+            )?;
             push_forward_value_prediction(
                 &mut predictions,
                 subject,
@@ -2572,7 +2595,7 @@ fn apply_ode_boundary_effect<'a>(
     dimension: usize,
     state: &mut OdeState,
     record: &'a mantra_data::EventRecord,
-    scheduler: Option<&mut crate::dose_events::EventScheduler<'a, ForwardValue>>,
+    scheduler: Option<crate::dose_events::DoseSite<'_, 'a, ForwardValue>>,
 ) -> Result<()> {
     match record.event {
         EventKind::Dose { .. } => {
@@ -2590,7 +2613,7 @@ fn apply_ode_boundary_effect<'a>(
                 .iter()
                 .position(|id| *id == ode.dose_compartment)
                 .expect("dose_compartment validated at compile time");
-            let amount = crate::dose_events::resolve_immediate_bolus(
+            let amount = crate::dose_events::resolve_immediate_bolus_in(
                 scheduler,
                 record,
                 &mut || crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments),
@@ -6092,8 +6115,19 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
         random
     };
 
-    let lowered = lower_for_execution(subject, schedule)?;
-    let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+    // Each group's dose context is seeded exactly like the group's own `random` map, already at
+    // this pass's global width (issue #99).
+    let lowered = crate::occasions::grouped_execution_stream(model, subject, schedule)?;
+    let contexts = crate::occasions::group_dose_contexts(k, |group| {
+        Ok(crate::dose_events::styles::seeded(
+            model,
+            &fixed,
+            &seed_random(group),
+        ))
+    })?;
+    let mut scheduler =
+        crate::dose_events::EventScheduler::<SecondOrderDual>::for_groups(model, &lowered.events);
+    let mut active_group = lowered.groups.first().copied().unwrap_or(0);
     let mut random = seed_random(active_group);
     // The baseline is re-evaluated with the active group's kappa at time zero and at every reset
     // (issue #105). `random` is already at the pass's global width, so no embedding is needed.
@@ -6117,7 +6151,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     };
 
     let events = &lowered.events.events;
-    let groups = &lowered.record_group;
+    let groups = &lowered.groups;
     let mut i = 0usize;
     while i < events.len() {
         if groups[i] != active_group {
@@ -6192,7 +6226,28 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
         )?;
         match &record.event {
             EventKind::OccasionSwitch { .. } => {}
-            EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+            EventKind::Dose { .. } => {
+                // Only a model with `dose_values` keeps a nominal dose in the stream (issue #99).
+                let dose_index = ode
+                    .compartments
+                    .iter()
+                    .position(|id| *id == ode.dose_compartment)
+                    .expect("dose_compartment validated at compile time");
+                let amount = crate::dose_events::resolve_immediate_bolus_in(
+                    crate::dose_events::DoseSite {
+                        scheduler: &mut scheduler,
+                        group: active_group,
+                        context: contexts.get(active_group).and_then(Option::as_ref),
+                    },
+                    record,
+                    &mut || {
+                        crate::dose_events::amounts_by_name(&ode.compartments, &state.compartments)
+                    },
+                    "generic_ode",
+                )?;
+                state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
+            }
+            EventKind::SeriesEvent { .. } => {
                 unreachable!(
                     "unified doses, series events, and occasion switches are lowered before execution"
                 )

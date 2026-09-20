@@ -110,6 +110,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     transit_shape: T,
     bioavailability: Option<T>,
     initial: &[Option<T>],
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
 ) -> Result<Vec<(Prediction, T)>> {
     match &model.kernel {
         CompiledComponent::TransitAbsorptionLinear(_) => {}
@@ -124,6 +125,24 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     .into(),
             ));
         }
+    }
+
+    // A model that sources a dose quantity from the model, or reads state, resolves each dose at
+    // its nominal time (issue #99 Part B); every other model keeps the statically lowered path
+    // below, bit for bit.
+    if crate::dose_events::resolves_doses_at_execution(model) {
+        return simulate_subject_resolving(
+            model,
+            subject,
+            central_clearance,
+            central_volume,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+            initial,
+            dose_context,
+        );
     }
 
     let dimension = central_clearance.dimension();
@@ -418,6 +437,576 @@ fn evaluate_dose_concentration_at_time<T: DualNumber>(
     }
 
     Ok(central_amount.divide(central_volume))
+}
+
+// ------------------------------------------------------------------------------------------
+// Execution-time dose resolution (issue #99 Part B)
+// ------------------------------------------------------------------------------------------
+
+/// [`transit_mode_convolution`] with the elapsed time a derivative-carrying value (a dose whose
+/// lag is a model quantity starts absorbing at a parameter-dependent time). The same branches
+/// and series; only `dt` is `T` instead of `f64`.
+pub(crate) fn transit_mode_convolution_with_time<T: DualNumber>(
+    ktr: &T,
+    n: &T,
+    mu_j: &T,
+    dt: &T,
+) -> Result<T> {
+    let dimension = ktr.dimension();
+    if dt.value() <= 1e-15 {
+        return Ok(T::constant(0.0, dimension));
+    }
+    let x = ktr.multiply(dt);
+    if x.value() <= 1e-15 {
+        return Ok(T::constant(0.0, dimension));
+    }
+    let ln_x = x.log()?;
+    let n_plus_1 = n.add(&T::constant(1.0, dimension));
+    let ln_gamma_n_plus_1 = n_plus_1.lgamma()?;
+
+    let delta = ktr.subtract(mu_j).multiply(dt);
+    let delta_val = delta.value();
+    let n_val = n.value();
+    let asymp_thresh = 40.0 + 2.0 * n_val;
+
+    if delta_val >= asymp_thresh {
+        let ratio = ktr.divide(&ktr.subtract(mu_j));
+        let log_ratio = ratio.log()?;
+        let log_result = n.multiply(&log_ratio).subtract(&mu_j.multiply(dt));
+        return Ok(log_result.exp());
+    }
+
+    if delta_val >= 0.0 {
+        let y = delta;
+        let mut t_term = T::constant(1.0, dimension);
+        let mut sum = t_term.clone();
+        for m in 1..=150 {
+            let denom = n.add(&T::constant(m as f64, dimension));
+            t_term = t_term.multiply(&y).divide(&denom);
+            sum = sum.add(&t_term);
+            if t_term.value() < 1e-16 * sum.value() && m >= 3 {
+                break;
+            }
+        }
+        let branch1_log = n.multiply(&ln_x).subtract(&ln_gamma_n_plus_1).subtract(&x);
+        Ok(branch1_log.exp().multiply(&sum))
+    } else {
+        let beta = delta.scale(-1.0);
+        let mut u = T::constant(1.0, dimension);
+        let mut sum = T::constant(1.0, dimension);
+        for m in 1..=150 {
+            u = u.multiply(&beta).scale(1.0 / m as f64);
+            let denom = n.add(&T::constant(m as f64, dimension));
+            let w_term = u.multiply(n).divide(&denom);
+            sum = sum.add(&w_term);
+            if w_term.value() < 1e-16 * sum.value() && m >= 3 {
+                break;
+            }
+        }
+        let branch2_log = n
+            .multiply(&ln_x)
+            .subtract(&ln_gamma_n_plus_1)
+            .subtract(&mu_j.multiply(dt));
+        Ok(branch2_log.exp().multiply(&sum))
+    }
+}
+
+/// The regularized upper incomplete gamma function `Q(a, x) = Γ(a, x)/Γ(a)`, generic over the
+/// derivative type, differentiable in both `a` and `x` (issue #99 Part B): the fraction of a dose
+/// still in a `Gamma(a, ktr)` transit chain after `x/ktr`. Series for the lower function where
+/// `x < a + 1`, the Legendre continued fraction (modified Lentz) beyond, each converged on primal
+/// values while every step carries its derivative.
+pub(crate) fn upper_incomplete_gamma_regularized<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    let dimension = a.dimension();
+    if x.value() <= 0.0 {
+        return Ok(T::constant(1.0, dimension));
+    }
+    // ln( x^a e^{-x} / Γ(a) )
+    let log_prefactor = a.multiply(&x.log()?).subtract(x).subtract(&a.lgamma()?);
+    if x.value() < a.value() + 1.0 {
+        // P(a, x) = prefactor · Σ_m x^m / (a (a+1) ... (a+m)).
+        let mut denominator = a.clone();
+        let mut term = T::constant(1.0, dimension).divide(a);
+        let mut sum = term.clone();
+        for _ in 0..1000 {
+            denominator = denominator.add_scalar_owned(1.0);
+            term = term.multiply(x).divide(&denominator);
+            sum = sum.add(&term);
+            if term.value().abs() < sum.value().abs() * 1e-17 {
+                break;
+            }
+        }
+        let lower = log_prefactor.exp().multiply(&sum);
+        Ok(T::constant(1.0, dimension).subtract(&lower))
+    } else {
+        // Q(a, x) = prefactor · 1 / (x + 1 − a − 1(1−a)/(x + 3 − a − 2(2−a)/(x + 5 − a − …))).
+        const TINY: f64 = 1e-300;
+        const MIN_CONTINUED_FRACTION_ITERATIONS: f64 = 64.0;
+        let mut b = x.clone().add_scalar_owned(1.0).subtract(a);
+        let mut c = T::constant(1.0 / TINY, dimension);
+        let mut d = T::constant(1.0, dimension).divide(&b);
+        let mut h = d.clone();
+        for i in 1..1000 {
+            let i = i as f64;
+            // a_i = −i (i − a) = i (a − i)
+            let an = a.clone().add_scalar_owned(-i).scale(i);
+            b = b.add_scalar_owned(2.0);
+            d = an.multiply(&d).add(&b);
+            if d.value().abs() < TINY {
+                d = T::constant(TINY, dimension);
+            }
+            c = b.add(&an.divide(&c));
+            if c.value().abs() < TINY {
+                c = T::constant(TINY, dimension);
+            }
+            d = T::constant(1.0, dimension).divide(&d);
+            let delta = d.multiply(&c);
+            h = h.multiply(&delta);
+            // The value can converge while the derivative has not: at an integer `a` the term
+            // `a_i = i (a − i)` is exactly zero at `i = a`, every later `delta` is exactly 1, yet
+            // `da_i/da ≠ 0` still feeds the derivative through the tail. There is no derivative
+            // accessor on `DualNumber` to test, so a minimum iteration count carries the tail
+            // far enough, and the value test only ends the loop after it.
+            if i >= MIN_CONTINUED_FRACTION_ITERATIONS && (delta.value() - 1.0).abs() < 1e-16 {
+                break;
+            }
+        }
+        Ok(log_prefactor.exp().multiply(&h))
+    }
+}
+
+/// One dose of the resolving path: its nominal time, lag and delivered amount (recorded
+/// bioavailability and the model's own applied), each derivative-carrying.
+struct ResolvedTransitDose<T: DualNumber> {
+    time: f64,
+    lag: T,
+    delivered: T,
+}
+
+/// Evaluates individual parameters for one dose's sources: an event-scoped one from the pre-dose
+/// amounts (computed once, on first use), an ordinary one from the seeded parameters.
+struct DoseEvaluator<'a, T: DualNumber> {
+    model: &'a ExecutableModelPlan,
+    context: Option<&'a crate::dose_events::DoseContext<T>>,
+    amounts: &'a mut dyn FnMut() -> Result<std::collections::BTreeMap<mantra_model::SemanticId, T>>,
+    cache: Option<std::collections::BTreeMap<mantra_model::SemanticId, T>>,
+}
+
+impl<T: DualNumber> DoseEvaluator<'_, T> {
+    fn evaluate(&mut self, id: &mantra_model::SemanticId) -> Result<T> {
+        let context = self.context.ok_or_else(|| {
+            MantraError::Unsupported("dose resolution requires a dose context".into())
+        })?;
+        if self.model.event_scoped_parameters.contains(id) {
+            if self.cache.is_none() {
+                self.cache = Some((self.amounts)()?);
+            }
+            context.evaluate(self.model, id, self.cache.as_ref().expect("computed above"))
+        } else {
+            context.evaluate(self.model, id, &std::collections::BTreeMap::new())
+        }
+    }
+
+    /// One `dose_values` slot: the event's recorded value, a literal, or an individual source. A
+    /// recorded value for a model-sourced slot is an error: a quantity has exactly one source.
+    fn slot(
+        &mut self,
+        name: &str,
+        source: &Option<mantra_model::DoseValueSource>,
+        recorded: Option<f64>,
+        record: &mantra_data::EventRecord,
+        dimension: usize,
+    ) -> Result<Option<T>> {
+        let reject_recorded = || -> Result<()> {
+            if recorded.is_some() {
+                return Err(MantraError::Validation(format!(
+                    "dose at source row {} carries a recorded {name}, but the model declares \
+dose_values.{name}; a quantity has exactly one source and there is no override precedence",
+                    record.source_row
+                )));
+            }
+            Ok(())
+        };
+        match source {
+            None | Some(mantra_model::DoseValueSource::Event) => {
+                Ok(recorded.map(|value| T::constant(value, dimension)))
+            }
+            Some(mantra_model::DoseValueSource::Literal { value }) => {
+                reject_recorded()?;
+                Ok(Some(T::constant(*value, dimension)))
+            }
+            Some(mantra_model::DoseValueSource::Individual { id }) => {
+                reject_recorded()?;
+                Ok(Some(self.evaluate(id)?))
+            }
+        }
+    }
+}
+
+/// How a transit shape reads its stages: an integer literal `N` has `N` explicit stages; any other
+/// shape has only the aggregate.
+fn integer_stage_count(shape: &mantra_model::CompiledTransitShape) -> Option<usize> {
+    match shape {
+        mantra_model::CompiledTransitShape::Fixed(n) if n.fract() == 0.0 && *n >= 1.0 => {
+            Some(*n as usize)
+        }
+        _ => None,
+    }
+}
+
+/// The amount in disposition compartment `row` (`0` is central) at `t`: the dose-history
+/// superposition, every dose (no pruning: a read must be exact and agree with an observation).
+#[allow(clippy::too_many_arguments)]
+fn history_row_amount<T: DualNumber>(
+    t: f64,
+    doses: &[ResolvedTransitDose<T>],
+    ktr: &T,
+    n: &T,
+    eigenvalues: &[T],
+    projectors: &[Vec<Vec<T>>],
+    row: usize,
+) -> Result<T> {
+    let dimension = ktr.dimension();
+    let mut amount = T::constant(0.0, dimension);
+    for dose in doses {
+        let dt = T::constant(t - dose.time, dimension).subtract(&dose.lag);
+        if dt.value() <= 1e-15 {
+            continue;
+        }
+        for (j, lambda_j) in eigenvalues.iter().enumerate() {
+            let mu_j = lambda_j.scale(-1.0);
+            let c_j = &projectors[j][row][0];
+            let mode = transit_mode_convolution_with_time(ktr, n, &mu_j, &dt)?;
+            amount = amount.add(&c_j.multiply(&mode).multiply(&dose.delivered));
+        }
+    }
+    Ok(amount)
+}
+
+/// The baseline's contribution to disposition compartment `row` at `t`.
+fn baseline_row_amount<T: DualNumber>(
+    t: f64,
+    baseline: &Baseline<T>,
+    eigenvalues: &[T],
+    projectors: &[Vec<Vec<T>>],
+    row: usize,
+    dimension: usize,
+) -> T {
+    let mut total = T::constant(0.0, dimension);
+    if baseline.amounts.is_empty() || t < baseline.time {
+        return total;
+    }
+    let dt = t - baseline.time;
+    for (j, lambda_j) in eigenvalues.iter().enumerate() {
+        let mut projected = T::constant(0.0, dimension);
+        for (i, amount) in baseline.amounts.iter().enumerate() {
+            projected = projected.add(&projectors[j][row][i].multiply(amount));
+        }
+        total = total.add(&projected.multiply(&lambda_j.scale(dt).exp()));
+    }
+    total
+}
+
+/// Every amount an event-scoped parameter may read at `t`, before the dose being resolved
+/// (issue #99 Part B): the disposition compartments (baseline plus every earlier dose), and the
+/// transit stages still unabsorbed with their `unabsorbed` sum.
+#[allow(clippy::too_many_arguments)]
+fn transit_pre_dose_amounts<T: DualNumber>(
+    t: f64,
+    doses: &[ResolvedTransitDose<T>],
+    baseline: &Baseline<T>,
+    ktr: &T,
+    n: &T,
+    shape: &mantra_model::CompiledTransitShape,
+    eigenvalues: &[T],
+    projectors: &[Vec<Vec<T>>],
+    compartment_names: &[String],
+) -> Result<std::collections::BTreeMap<mantra_model::SemanticId, T>> {
+    let dimension = ktr.dimension();
+    let mut amounts = std::collections::BTreeMap::new();
+    for (row, name) in compartment_names.iter().enumerate() {
+        let from_doses = history_row_amount(t, doses, ktr, n, eigenvalues, projectors, row)?;
+        let from_baseline =
+            baseline_row_amount(t, baseline, eigenvalues, projectors, row, dimension);
+        amounts.insert(
+            mantra_model::SemanticId(name.clone()),
+            from_doses.add(&from_baseline),
+        );
+    }
+    let stages = integer_stage_count(shape);
+    let mut stage_sums = vec![T::constant(0.0, dimension); stages.unwrap_or(0)];
+    let mut unabsorbed = T::constant(0.0, dimension);
+    for dose in doses {
+        // The start `time + lag` is formed first, so a dose that starts at an instant is visible
+        // at that very instant.
+        let start = dose.lag.clone().add_scalar_owned(dose.time);
+        let elapsed = T::constant(t, dimension).subtract(&start);
+        if elapsed.value() < 0.0 {
+            continue;
+        }
+        let x = ktr.multiply(&elapsed);
+        match stages {
+            Some(count) => {
+                // stage_j = Δ e^{-x} x^{j−1}/(j−1)!
+                let mut stage = dose.delivered.multiply(&x.scale(-1.0).exp());
+                for (j, sum) in stage_sums.iter_mut().enumerate().take(count) {
+                    *sum = sum.add(&stage);
+                    stage = stage.multiply(&x).scale(1.0 / (j as f64 + 1.0));
+                }
+            }
+            None => {
+                let survival = upper_incomplete_gamma_regularized(n, &x)?;
+                unabsorbed = unabsorbed.add(&dose.delivered.multiply(&survival));
+            }
+        }
+    }
+    if stages.is_some() {
+        for (j, sum) in stage_sums.iter().enumerate() {
+            unabsorbed = unabsorbed.add(sum);
+            amounts.insert(
+                mantra_model::SemanticId(format!("transit_{}", j + 1)),
+                sum.clone(),
+            );
+        }
+    }
+    amounts.insert(mantra_model::SemanticId("unabsorbed".into()), unabsorbed);
+    Ok(amounts)
+}
+
+/// The resolving path of [`simulate_subject_forward`], taken when a dose quantity is model-sourced
+/// or event-scoped (issue #99 Part B): each nominal `Dose` is resolved once, at its nominal time,
+/// into a history entry (delivered amount and lag as derivative-carrying values), and every
+/// observation and every event-scoped read is computed from the same unpruned history.
+#[allow(clippy::too_many_arguments)]
+fn simulate_subject_resolving<T: DualNumber>(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    central_clearance: T,
+    central_volume: T,
+    peripherals: Vec<(T, T)>,
+    transit_rate: T,
+    transit_shape: T,
+    bioavailability: Option<T>,
+    initial: &[Option<T>],
+    dose_context: Option<&crate::dose_events::DoseContext<T>>,
+) -> Result<Vec<(Prediction, T)>> {
+    let CompiledComponent::TransitAbsorptionLinear(kernel) = &model.kernel else {
+        return Err(MantraError::Unsupported(
+            "transit_absorption::simulate_subject_forward requires a transit_absorption_linear component"
+                .into(),
+        ));
+    };
+    let mantra_model::CompiledAbsorptionModel::Transit { n: shape_kind, .. } = &kernel.absorption;
+    let dimension = central_clearance.dimension();
+    let (eigenvalues, projectors) =
+        mammillary_spectral_decomposition(&central_clearance, &central_volume, &peripherals)?;
+    let disposition = 1 + peripherals.len();
+    let compartment_names = model.kernel.compartment_names();
+    let declared_baseline = |initial: &[Option<T>]| -> Vec<T> {
+        if initial.is_empty() {
+            Vec::new()
+        } else {
+            (0..disposition)
+                .map(|index| crate::initial_state::amount_or_zero(initial, index, dimension))
+                .collect()
+        }
+    };
+    let mut baseline = Baseline {
+        amounts: declared_baseline(initial),
+        time: 0.0,
+    };
+    let events = crate::dose_events::events_for_execution(model, subject)?;
+    let mut scheduler = crate::dose_events::EventScheduler::new(model, &events, dose_context)?;
+    let mut histories: Vec<ResolvedTransitDose<T>> = Vec::new();
+    let mut predictions = Vec::new();
+    let concentration =
+        |t: f64, histories: &[ResolvedTransitDose<T>], baseline: &Baseline<T>| -> Result<T> {
+            let from_doses = history_row_amount(
+                t,
+                histories,
+                &transit_rate,
+                &transit_shape,
+                &eigenvalues,
+                &projectors,
+                0,
+            )?
+            .divide(&central_volume);
+            if baseline.amounts.is_empty() || t < baseline.time {
+                return Ok(from_doses);
+            }
+            let from_baseline =
+                baseline_row_amount(t, baseline, &eigenvalues, &projectors, 0, dimension);
+            Ok(from_doses.add(&from_baseline.divide(&central_volume)))
+        };
+    while let Some(step) = scheduler.pop() {
+        let time = step.time.value;
+        let amounts_at = |histories: &[ResolvedTransitDose<T>], baseline: &Baseline<T>| {
+            transit_pre_dose_amounts(
+                time,
+                histories,
+                baseline,
+                &transit_rate,
+                &transit_shape,
+                shape_kind,
+                &eigenvalues,
+                &projectors,
+                &compartment_names,
+            )
+        };
+        let record = match step.slot {
+            crate::dose_events::Slot::Deferred(record) => {
+                let EventKind::Dose {
+                    amount,
+                    rate,
+                    duration,
+                    lag,
+                    bioavailability: recorded_bio,
+                    ..
+                } = &record.event
+                else {
+                    unreachable!("only doses are deferred");
+                };
+                if rate.is_some() || duration.is_some() {
+                    return Err(MantraError::Validation(
+                        "infusion event used with transit_absorption_linear component (use generic_ode instead)"
+                            .into(),
+                    ));
+                }
+                let sources = model.model.dose_values.clone().unwrap_or_default();
+                let mut amounts = || amounts_at(&histories, &baseline);
+                let mut evaluator = DoseEvaluator {
+                    model,
+                    context: dose_context,
+                    amounts: &mut amounts,
+                    cache: None,
+                };
+                let dose_amount = evaluator
+                    .slot("amount", &sources.amount, *amount, record, dimension)?
+                    .ok_or_else(|| {
+                        MantraError::Validation("instantaneous dose requires amount".into())
+                    })?;
+                let dose_lag = evaluator
+                    .slot("lag", &sources.lag, *lag, record, dimension)?
+                    .unwrap_or_else(|| T::constant(0.0, dimension));
+                let model_bioavailability = match &kernel.event_scoped_bioavailability {
+                    Some(id) => Some(evaluator.evaluate(id)?),
+                    None => bioavailability.clone(),
+                };
+                if !dose_amount.value().is_finite() || dose_amount.value() <= 0.0 {
+                    return Err(MantraError::Numerical(format!(
+                        "resolved dose amount {} is outside its admissible range",
+                        dose_amount.value()
+                    )));
+                }
+                if !dose_lag.value().is_finite() || dose_lag.value() < 0.0 {
+                    return Err(MantraError::Numerical(format!(
+                        "resolved dose lag {} is outside its admissible range",
+                        dose_lag.value()
+                    )));
+                }
+                if let Some(f) = &model_bioavailability {
+                    if !f.value().is_finite() || f.value() <= 0.0 {
+                        return Err(MantraError::Numerical(format!(
+                            "resolved bioavailability {} is outside its admissible range",
+                            f.value()
+                        )));
+                    }
+                }
+                let mut delivered = dose_amount.scale(recorded_bio.unwrap_or(1.0));
+                if let Some(f) = &model_bioavailability {
+                    delivered = delivered.multiply(f);
+                }
+                histories.push(ResolvedTransitDose {
+                    time: record.time,
+                    lag: dose_lag,
+                    delivered,
+                });
+                continue;
+            }
+            crate::dose_events::Slot::Record(record) => record,
+            crate::dose_events::Slot::Action(_) => {
+                unreachable!("resolving transit never asks the scheduler for actions")
+            }
+        };
+        // Records pass through the scheduler so an active event-scoped trace sees them.
+        let state_map = || {
+            transit_pre_dose_amounts(
+                time,
+                &histories,
+                &baseline,
+                &transit_rate,
+                &transit_shape,
+                shape_kind,
+                &eigenvalues,
+                &projectors,
+                &compartment_names,
+            )
+            .unwrap_or_default()
+        };
+        scheduler.settle(crate::dose_events::Slot::Record(record), &step.time, &mut {
+            state_map
+        })?;
+        let (record_state, observation, lloq, exclusion_reason) = match &record.event {
+            EventKind::Reset { compartments } => {
+                // A dose-history superposition has no persistent state, so only a reset of
+                // *everything* is exact (issue #105).
+                if !compartments.is_empty() {
+                    return Err(MantraError::Unsupported(
+                        "transit_absorption_linear supports only a reset of every compartment (no \
+compartment names): absorption-stage state is dose history and cannot be partially reset (issue #105)"
+                            .into(),
+                    ));
+                }
+                histories.clear();
+                baseline = Baseline {
+                    amounts: declared_baseline(initial),
+                    time: record.time,
+                };
+                continue;
+            }
+            EventKind::Observation { value } => {
+                (PredictionRecordState::Observed, Some(*value), None, None)
+            }
+            EventKind::CensoredObservation { lloq } => {
+                (PredictionRecordState::Censored, None, Some(*lloq), None)
+            }
+            EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
+            EventKind::ExcludedObservation { value, reason } => (
+                PredictionRecordState::Excluded,
+                *value,
+                None,
+                Some(reason.clone()),
+            ),
+            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } => {
+                return Err(MantraError::Validation(
+                    "infusion event used with transit_absorption_linear component (use generic_ode instead)"
+                        .into(),
+                ));
+            }
+            EventKind::Dose { .. }
+            | EventKind::BolusDose { .. }
+            | EventKind::ExtravascularDose { .. }
+            | EventKind::SeriesEvent { .. }
+            | EventKind::OccasionSwitch { .. } => {
+                unreachable!("doses are deferred; series events and occasion switches are removed")
+            }
+        };
+        let conc = concentration(record.time, &histories, &baseline)?;
+        predictions.push((
+            Prediction {
+                subject: subject.subject.clone(),
+                time: record.time,
+                source_row: record.source_row,
+                prediction: conc.value(),
+                record_state,
+                observation,
+                lloq,
+                exclusion_reason,
+            },
+            conc,
+        ));
+    }
+    Ok(predictions)
 }
 
 #[cfg(test)]
@@ -769,5 +1358,67 @@ mod tests {
                 "100 doses t={t}: pred={pred_val}, ref={ref_val}, rel={rel}"
             );
         }
+    }
+
+    /// Issue #99 Part B: `upper_incomplete_gamma_regularized` against an independent adaptive
+    /// Simpson quadrature of the gamma density, on both of its branches (series below `a + 1`,
+    /// continued fraction beyond), with its derivatives in `a` and in `x` against central finite
+    /// differences of the value. A wrong branch switch, a dropped derivative in the continued
+    /// fraction, or a series that stops early fails here.
+    #[test]
+    fn regularized_upper_incomplete_gamma_matches_quadrature_and_finite_differences() {
+        use super::upper_incomplete_gamma_regularized;
+        use mantra_model::{DualNumber, ForwardValue};
+        let q = |a: f64, x: f64| -> f64 {
+            upper_incomplete_gamma_regularized(
+                &ForwardValue::constant(a, 0),
+                &ForwardValue::constant(x, 0),
+            )
+            .unwrap()
+            .value
+        };
+        for a in [1.0_f64, 1.7, 2.5, 3.0, 7.3, 15.0] {
+            for x in [0.05_f64, 0.9, 2.05, 2.4, 3.6, 4.05, 6.01, 8.0, 25.0, 60.0] {
+                let log_prefactor = -mantra_reference::independent_lgamma(a);
+                let integrand = |tau: f64| {
+                    if tau <= 0.0 {
+                        0.0
+                    } else {
+                        (log_prefactor + (a - 1.0) * tau.ln() - tau).exp()
+                    }
+                };
+                let upper = x.min(a + 60.0);
+                let lower = mantra_reference::adaptive_simpson(&integrand, 0.0, upper, 1e-14, 50);
+                let expected = 1.0 - lower;
+                let got = q(a, x);
+                assert!(
+                    (got - expected).abs() < 1e-10,
+                    "Q({a}, {x}): got {got}, quadrature {expected}"
+                );
+                // Derivatives through the dual arithmetic against finite differences of the value.
+                let seeded = |value: f64, index: usize| {
+                    let mut derivatives = vec![0.0; 2];
+                    derivatives[index] = 1.0;
+                    ForwardValue { value, derivatives }
+                };
+                let dual =
+                    upper_incomplete_gamma_regularized(&seeded(a, 0), &seeded(x, 1)).unwrap();
+                let h = 1e-6;
+                let d_a = (q(a + h, x) - q(a - h, x)) / (2.0 * h);
+                let d_x = (q(a, x + h) - q(a, x - h)) / (2.0 * h);
+                assert!(
+                    (dual.derivatives[0] - d_a).abs() < 1e-7 * (1.0 + d_a.abs()),
+                    "dQ/da at ({a}, {x}): got {}, fd {d_a}",
+                    dual.derivatives[0]
+                );
+                assert!(
+                    (dual.derivatives[1] - d_x).abs() < 1e-7 * (1.0 + d_x.abs()),
+                    "dQ/dx at ({a}, {x}): got {}, fd {d_x}",
+                    dual.derivatives[1]
+                );
+            }
+        }
+        // Boundary: nothing has been absorbed at the start.
+        assert_eq!(q(2.5, 0.0), 1.0);
     }
 }

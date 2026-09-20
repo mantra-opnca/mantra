@@ -21,9 +21,12 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::dose_events;
 use crate::initial_state;
 use crate::latent_prior::LatentPrior;
-use crate::occasions::{kappa_slot_map, lower_for_execution, SubjectOccasionSchedule};
+use crate::occasions::{
+    group_dose_contexts, kappa_slot_map, OccasionFeed, SubjectOccasionSchedule,
+};
 use crate::ode::{
     shift_kappa_blocks, CarryOverTracker, DerivativeScope, LiveSegments, OccasionSecondOrderPass,
     OccasionSecondOrderRecord,
@@ -85,8 +88,10 @@ pub fn simulate_subject_occasion_aware(
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
-            let lowered = lower_for_execution(subject, schedule)?;
-            if lowered.events.events.is_empty() {
+            // A model with `dose_values` keeps each dose at its nominal time and resolves it from
+            // the pre-dose amounts (issue #99); every other model is statically lowered.
+            let stream = dose_events::events_for_execution(model, subject)?;
+            if stream.events.is_empty() {
                 // A subject with no records at all (issue #52 Stage 2, `structural_marginalization`
                 // can truncate a subject down to this) has nothing to seed or propagate — the
                 // eager `seed(active_group)` below would otherwise call
@@ -100,7 +105,11 @@ pub fn simulate_subject_occasion_aware(
             let group_kappa = |group: usize| -> &[f64] {
                 kappa_by_group.get(group).copied().unwrap_or(&empty_kappa)
             };
-            let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+            let mut feed = OccasionFeed::<ForwardValue>::new(model, &stream, subject, schedule)?;
+            let contexts = group_dose_contexts(schedule.group_count(), |group| {
+                dose_events::styles::occasion_value(model, eta, group_kappa(group))
+            })?;
+            let mut active_group = feed.first_group()?;
             let seed =
                 |group: usize| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
                     let individual = model.individual_values_with_kappa(eta, group_kappa(group))?;
@@ -124,17 +133,35 @@ pub fn simulate_subject_occasion_aware(
                 dual_time: None,
             };
             let mut predictions = Vec::new();
-            for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
+            while let Some((step, group)) = feed.pop()? {
                 if group != active_group {
                     // The interval ending at the switch belongs to the *outgoing* group: integrate
                     // it under that group's parameters before reseeding, so a group's kappa acts
                     // on the whole of its own occasion (including the stretch after its last
                     // record) and reaches later records through carried-over state.
-                    propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                    propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                     active_group = group;
                     (cl, v, ka) = seed(active_group)?;
                 }
-                propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+                let has_depot = ka.is_some();
+                let Some(slot) =
+                    feed.settle(group, &contexts, step.slot, &step.time, &mut || {
+                        crate::one_compartment_amounts(&state, has_depot)
+                    })?
+                else {
+                    continue;
+                };
+                let record = match slot {
+                    dose_events::Slot::Action(action) => {
+                        crate::apply_one_compartment_action(&mut state, administration, action)?;
+                        continue;
+                    }
+                    dose_events::Slot::Record(record) => record,
+                    dose_events::Slot::Deferred(_) => {
+                        unreachable!("deferred doses are resolved before the record match")
+                    }
+                };
                 match &record.event {
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
@@ -420,8 +447,8 @@ derivative scope; truncated passes are latent-only"
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
-            let lowered = lower_for_execution(subject, schedule)?;
-            if lowered.events.events.is_empty() {
+            let stream = dose_events::events_for_execution(model, subject)?;
+            if stream.events.is_empty() {
                 // See the matching guard in `simulate_subject_occasion_aware`: nothing to seed or
                 // propagate when a subject (post-`structural_marginalization` truncation) has no
                 // records at all.
@@ -505,7 +532,33 @@ derivative scope; truncated passes are latent-only"
                     local.absorption_rate.map(|value| embed_value(value, &slot_map)),
                 ))
             };
-            let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+            // Each group's dose context is seeded like that group's own individual parameters and
+            // embedded through the same slot map (issue #99), so a resolved dose quantity carries
+            // its sensitivities to the group's own kappa and to earlier groups' carried state.
+            let contexts = group_dose_contexts(schedule.group_count(), |group| {
+                let slot_map = kappa_slot_map(group, fixed_dim, q, r);
+                if fixed_dim > 0 {
+                    dose_events::styles::occasion_second_order(
+                        model,
+                        eta,
+                        group_kappa(group),
+                        true,
+                        width,
+                        |dual| dual.embed(&slot_map, width),
+                    )
+                } else {
+                    dose_events::styles::occasion_second_order(
+                        model,
+                        eta,
+                        group_kappa(group),
+                        false,
+                        width,
+                        |dual| embed_local(dual, &slot_map),
+                    )
+                }
+            })?;
+            let mut feed = OccasionFeed::<SecondOrderDual>::new(model, &stream, subject, schedule)?;
+            let mut active_group = feed.first_group()?;
             let (mut cl, mut v, mut ka) = seed(active_group)?;
             let initial = baseline(active_group)?;
             let mut state = State {
@@ -551,13 +604,13 @@ derivative scope; truncated passes are latent-only"
                         .unwrap_or_default(),
                 });
             };
-            for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
+            while let Some((step, group)) = feed.pop()? {
                 if group != active_group {
                     // The interval ending at the switch belongs to the *outgoing* group: integrate
                     // it under that group's parameters before reseeding, so a group's kappa acts
                     // on the whole of its own occasion (including the stretch after its last
                     // record) and reaches later records through carried-over state.
-                    propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                    propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                     carry_over.observe([&state.gut, &state.central]);
                     if let Some(live) = &mut live {
                         let dropped =
@@ -569,7 +622,25 @@ derivative scope; truncated passes are latent-only"
                     active_group = group;
                     (cl, v, ka) = seed(active_group)?;
                 }
-                propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+                let has_depot = ka.is_some();
+                let Some(slot) =
+                    feed.settle(group, &contexts, step.slot, &step.time, &mut || {
+                        crate::one_compartment_amounts(&state, has_depot)
+                    })?
+                else {
+                    continue;
+                };
+                let record = match slot {
+                    dose_events::Slot::Action(action) => {
+                        crate::apply_one_compartment_action(&mut state, administration, action)?;
+                        continue;
+                    }
+                    dose_events::Slot::Record(record) => record,
+                    dose_events::Slot::Deferred(_) => {
+                        unreachable!("deferred doses are resolved before the record match")
+                    }
+                };
                 match &record.event {
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
@@ -933,8 +1004,8 @@ fn occasion_aware_directed_third_order_pass(
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
-            let lowered = lower_for_execution(subject, schedule)?;
-            if lowered.events.events.is_empty() {
+            let stream = dose_events::events_for_execution(model, subject)?;
+            if stream.events.is_empty() {
                 // See the matching guard in `simulate_subject_occasion_aware`.
                 return Ok(Vec::new());
             }
@@ -1047,7 +1118,36 @@ fn occasion_aware_directed_third_order_pass(
                     })
                     .collect())
             };
-            let mut active_group = lowered.record_group.first().copied().unwrap_or(0);
+            // Each group's dose context is the group's local jet, embedded through the same slot
+            // map and grading as its individual parameters and baseline (issue #99).
+            let contexts = group_dose_contexts(schedule.group_count(), |group| {
+                let seeding = JointJetSeeding {
+                    policy: local_policy,
+                    fixed_direction: fixed_residual_direction,
+                    max_order,
+                };
+                let group_direction = group_latent_direction(group);
+                let mut slot_map = kappa_slot_map(group, p, q, r);
+                slot_map.push(w_global);
+                dose_events::styles::occasion_higher_order(
+                    model,
+                    eta,
+                    group_kappa(group),
+                    &seeding,
+                    Some(&group_direction),
+                    dimension,
+                    |dual| {
+                        zero().add(&dual.embed_graded(
+                            &slot_map,
+                            dimension,
+                            global_policy.tensor3_grading(p),
+                            global_policy.tensor4_grading(p),
+                        ))
+                    },
+                )
+            })?;
+            let mut feed = OccasionFeed::<HigherOrderDual>::new(model, &stream, subject, schedule)?;
+            let mut active_group = feed.first_group()?;
             let (mut cl, mut v, mut ka) = seed(active_group)?;
             let initial = baseline(active_group)?;
             let amount_at = |initial: &[Option<HigherOrderDual>], index: usize| {
@@ -1065,13 +1165,31 @@ fn occasion_aware_directed_third_order_pass(
                 dual_time: None,
             };
             let mut sensitivities = Vec::new();
-            for (record, &group) in lowered.events.events.iter().zip(&lowered.record_group) {
+            while let Some((step, group)) = feed.pop()? {
                 if group != active_group {
-                    propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                    propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                     active_group = group;
                     (cl, v, ka) = seed(active_group)?;
                 }
-                propagate(&mut state, record.time, &cl, &v, ka.as_ref())?;
+                propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
+                let has_depot = ka.is_some();
+                let Some(slot) =
+                    feed.settle(group, &contexts, step.slot, &step.time, &mut || {
+                        crate::one_compartment_amounts(&state, has_depot)
+                    })?
+                else {
+                    continue;
+                };
+                let record = match slot {
+                    dose_events::Slot::Action(action) => {
+                        crate::apply_one_compartment_action(&mut state, administration, action)?;
+                        continue;
+                    }
+                    dose_events::Slot::Record(record) => record,
+                    dose_events::Slot::Deferred(_) => {
+                        unreachable!("deferred doses are resolved before the record match")
+                    }
+                };
                 match &record.event {
                     EventKind::OccasionSwitch { .. } => {}
                     EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
@@ -4189,6 +4307,173 @@ mod tests {
             // The baseline's kappa is genuinely live here (not silently zero).
             assert!(
                 local.gradient[q + 1].abs() > 1e-3,
+                "d/d kappa_A at {record}"
+            );
+        }
+    }
+
+    /// Issue #99: a model-sourced dose is resolved under the active group's parameters in a
+    /// truncated pass too, with the group's kappas embedded in the *last* kappa block. A reset
+    /// wipes the carried-over state, so at records after a post-reset dose the truncated
+    /// (`lookahead = 0`) gradient over `[eta; kappa_active]` is exact: it must equal the full
+    /// pass's gradient in those coordinates, and the dose's own kappas (bioavailability from the
+    /// pre-dose amount, amount from an occasion parameter) must be live in it.
+    #[test]
+    fn truncated_scope_places_a_resolved_doses_kappas_in_the_active_block() {
+        use serde_json::json;
+        let fixed = |id: &str| json!({"op": "fixed", "id": id});
+        let random = |id: &str| json!({"op": "random_effect", "id": id});
+        let exp_of = |base: &str, effects: &[&str]| {
+            let exponent = if effects.len() == 1 {
+                random(effects[0])
+            } else {
+                json!({"op": "add", "args": effects.iter().map(|e| random(e)).collect::<Vec<_>>()})
+            };
+            json!({"op": "multiply", "args": [fixed(base), {"op": "exp", "arg": exponent}]})
+        };
+        let package = json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "truncated-dose-values",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "F0", "value": 0.9, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
+                    {"id": "D50", "value": 30.0, "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"},
+                    {"id": "AMT", "value": 100.0, "unit": {"symbol": "mg"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL", "KAPPA_F", "KAPPA_A"],
+                     "covariance": [[0.04, 0.0, 0.0], [0.0, 0.03, 0.0], [0.0, 0.0, 0.02]],
+                     "level": {"occasion": {
+                         "trigger": {"kind": "dose"},
+                         "sharing": {"mode": "independent"},
+                         "before_first_boundary": "own_occasion"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": exp_of("CL", &["ETA_CL", "KAPPA_CL"])},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": fixed("V")},
+                    {"id": "F_i", "unit": {"symbol": "1"}, "expression": {"op": "divide",
+                        "numerator": exp_of("F0", &["KAPPA_F"]),
+                        "denominator": {"op": "add", "args": [
+                            {"op": "constant", "value": 1.0},
+                            {"op": "divide", "numerator": {"op": "state", "id": "central"},
+                             "denominator": fixed("D50")}]}}},
+                    {"id": "AMT_i", "unit": {"symbol": "mg"}, "expression": exp_of("AMT", &["KAPPA_A"])}
+                ],
+                "components": [
+                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                     "clearance": "CL_i", "volume": "V_i"}
+                ],
+                "dose_values": {
+                    "bioavailability": {"source": "individual", "id": "F_i"},
+                    "amount": {"source": "individual", "id": "AMT_i"}},
+                "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration",
+                               "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        let plan = mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        let event = |row: usize, time: f64, event: EventKind| mantra_data::EventRecord {
+            subject: SubjectId("s1".into()),
+            time,
+            order: None,
+            source_row: row,
+            event,
+        };
+        let dose = |row, time| {
+            event(
+                row,
+                time,
+                EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: None,
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: BTreeMap::new(),
+                },
+            )
+        };
+        let observe = |row, time| event(row, time, EventKind::Observation { value: 1.0 });
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                dose(0, 0.0),
+                observe(1, 1.0),
+                event(
+                    2,
+                    3.0,
+                    EventKind::Reset {
+                        compartments: Vec::new(),
+                    },
+                ),
+                dose(3, 8.0),
+                observe(4, 9.0),
+                observe(5, 12.0),
+            ],
+        };
+        let schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let (q, r) = (plan.eta_dimension(), plan.kappa_dimension());
+        let latent = vec![0.12, 0.30, -0.35, 0.20, -0.25, 0.40, -0.30];
+        assert_eq!(latent.len(), q + r * schedule.group_count());
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let full = occasion_aware_second_order_pass(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            solver,
+            DerivativeScope::Full,
+        )
+        .unwrap();
+        let truncated = occasion_aware_second_order_pass(
+            &plan,
+            &subject,
+            &schedule,
+            &latent,
+            solver,
+            DerivativeScope::Truncated { lookahead: 0 },
+        )
+        .unwrap();
+        // Observations at t = 1 (occasion 0), 9 and 12 (occasion 1, after the reset and the dose).
+        let group = 1;
+        let map: Vec<usize> = (0..q).chain(q + group * r..q + (group + 1) * r).collect();
+        for record in [1usize, 2] {
+            let local = &truncated.records[record].dual;
+            let global = &full.records[record].dual;
+            assert!((local.value - global.value).abs() < 1e-12);
+            for (a, &ga) in map.iter().enumerate() {
+                assert!(
+                    (local.gradient[a] - global.gradient[ga]).abs()
+                        < 1e-9 * (1.0 + global.gradient[ga].abs()),
+                    "gradient[{record}][{a}]: {} vs {}",
+                    local.gradient[a],
+                    global.gradient[ga]
+                );
+                for (b, &gb) in map.iter().enumerate() {
+                    assert!(
+                        (local.hessian[a][b] - global.hessian[ga][gb]).abs()
+                            < 1e-9 * (1.0 + global.hessian[ga][gb].abs()),
+                        "hessian[{record}][{a}][{b}]"
+                    );
+                }
+            }
+            // kappa_F and kappa_A of the dose's occasion are genuinely live, not silently zero.
+            assert!(
+                local.gradient[q + 1].abs() > 1e-3,
+                "d/d kappa_F at {record}"
+            );
+            assert!(
+                local.gradient[q + 2].abs() > 1e-3,
                 "d/d kappa_A at {record}"
             );
         }

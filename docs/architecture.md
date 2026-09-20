@@ -168,3 +168,30 @@ existing bitwise behaviour. `DoseContext` is seeded per derivative style exactly
 `ExecutableModelPlan::evaluate_individual_with_state` with the kernel's compartment amounts as the
 `State` map. The plan records which parameters are event-scoped (`event_scoped_parameters`) so every
 up-front evaluation sweep skips them.
+
+The occasion-aware and `iov_lumped` loops run through the same scheduler
+(`occasions::OccasionFeed`, over `dose_events::events_for_execution`: the lowered stream for a model
+without `dose_values`, the nominal one otherwise). A popped step's occasion group is looked up by its
+source row in the *nominal* schedule, so a dose, its lagged start and its infusion stop all belong to the
+dose record's own occasion; the loop still owns the group switch (integrate the outgoing interval under the
+outgoing group, then reseed). Each group has its own `DoseContext`, built by the seed builder that also
+serves that group's baseline (`ExecutableModelPlan::seeds_with_kappa_*` / `seeds_masked_*`) in the loop's
+local coordinate and then embedded through the loop's own slot map and grading (`DoseContext::embedded`);
+an `iov_lumped` group's context also evaluates against the transform-masked plan
+(`DoseContext::with_plan`). The scheduler's cache of non-event-scoped individual values is keyed by
+`(group, id)`. Only the magnitude slots (`amount`, `bioavailability`) are resolved this way; lag, rate and
+duration are compile errors under occasion effects.
+
+The absorption-history kernels take a different route because their state is a dose *history*, not
+compartments. `mammillary_linear` `absorption` dosing resolves each `Dose` record into a `ResolvedDose`
+(`mammillary::resolve_history_entry`: the absorption model's own sources, an event-scoped one evaluated from
+`pre_dose_amounts`) that is pushed onto the history and never re-resolved; `transit_absorption_linear` has a
+separate resolving path (`transit_absorption::simulate_subject_resolving`, taken when
+`resolves_doses_at_execution`) over the unpruned history, so a model without an event-scoped or model-sourced
+dose quantity keeps the statically lowered path bit for bit (pinned by
+`tests/absorption_history_golden.rs`). The scheduler only orders records here (`Slot::Deferred`); the lag is
+part of the response, not a delayed event. `CompiledComponent::state_read_names` extends `compartment_names`
+with the readable absorption stages and `unabsorbed`; the readable-not-resettable split keeps `reset` and
+`initial_state` on `compartment_names`. The stage amounts are the closed forms of
+`mammillary::absorption_stage_amounts` and, for transit, explicit `transit_1..N` or the regularized upper
+incomplete gamma (`transit_absorption::upper_incomplete_gamma_regularized`, generic over the derivative type).

@@ -808,6 +808,151 @@ pub fn lower_for_execution(
     })
 }
 
+/// The event stream of an occasion-aware or `iov_lumped` loop (issue #99): the scheduler over the
+/// subject's execution stream — statically lowered boundary actions for a model without
+/// `dose_values`, nominal `Dose` records for one with them — plus the occasion group of every
+/// popped step.
+///
+/// A step's group is looked up by its source row in the *nominal* schedule, so a dose, its lagged
+/// start and its infusion stop all belong to the occasion of the dose record itself, exactly as
+/// [`lower_for_execution`] assigns them. The loop owns the group switch (integrate the outgoing
+/// interval under the outgoing group's parameters, then reseed) because it is that loop's own
+/// derivative bookkeeping; the feed only says which group each step is in.
+pub(crate) struct OccasionFeed<'a, T: mantra_model::DualNumber> {
+    scheduler: crate::dose_events::EventScheduler<'a, T>,
+    group_by_source_row: BTreeMap<usize, usize>,
+    subject: SubjectId,
+}
+
+impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
+    /// `stream` is `dose_events::events_for_execution(model, subject)`; `subject` and `schedule`
+    /// are the compiled subject and the schedule resolved from that same record list.
+    pub fn new(
+        model: &'a mantra_model::ExecutableModelPlan,
+        stream: &'a SubjectEvents,
+        subject: &SubjectEvents,
+        schedule: &SubjectOccasionSchedule,
+    ) -> Result<Self> {
+        if subject.events.len() != schedule.record_group.len() {
+            return Err(MantraError::Validation(format!(
+                "subject {}: schedule was not resolved from this exact compiled record list ({} records vs {} schedule entries)",
+                subject.subject.0,
+                subject.events.len(),
+                schedule.record_group.len()
+            )));
+        }
+        let group_by_source_row = subject
+            .events
+            .iter()
+            .zip(schedule.record_group.iter())
+            .map(|(record, &group)| (record.source_row, group))
+            .collect();
+        Ok(Self {
+            scheduler: crate::dose_events::EventScheduler::for_groups(model, stream),
+            group_by_source_row,
+            subject: subject.subject.clone(),
+        })
+    }
+
+    fn group_of(&self, source_row: usize) -> Result<usize> {
+        self.group_by_source_row
+            .get(&source_row)
+            .copied()
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "subject {}: execution record at source row {source_row} has no occasion schedule entry",
+                    self.subject.0
+                ))
+            })
+    }
+
+    /// The group of the first step, i.e. the occasion active at time zero (`0` for an empty
+    /// stream, which the caller has already returned early for).
+    pub fn first_group(&self) -> Result<usize> {
+        match self.scheduler.peek_source_row() {
+            Some(row) => self.group_of(row),
+            None => Ok(0),
+        }
+    }
+
+    pub fn pop(&mut self) -> Result<Option<(crate::dose_events::Step<'a, T>, usize)>> {
+        let Some(step) = self.scheduler.pop() else {
+            return Ok(None);
+        };
+        let group = self.group_of(step.source_row)?;
+        Ok(Some((step, group)))
+    }
+
+    /// Resolves the popped step against the dose context of its own group.
+    pub fn settle(
+        &mut self,
+        group: usize,
+        contexts: &[Option<crate::dose_events::DoseContext<T>>],
+        slot: crate::dose_events::Slot<'a, T>,
+        time: &crate::dose_events::EventTime<T>,
+        state: &mut dyn FnMut() -> BTreeMap<mantra_model::SemanticId, T>,
+    ) -> Result<Option<crate::dose_events::Slot<'a, T>>> {
+        let context = contexts.get(group).and_then(Option::as_ref);
+        self.scheduler.settle_in(group, context, slot, time, state)
+    }
+}
+
+/// The execution stream of a slice-driven loop (the `generic_ode` occasion passes, which batch
+/// observation runs) with the occasion group of every record: statically lowered boundary actions
+/// for a model without `dose_values`, nominal `Dose` records for one with them (issue #99).
+/// Groups come from the record's source row in the nominal schedule, as [`OccasionFeed`]'s do.
+pub(crate) struct GroupedStream {
+    pub events: SubjectEvents,
+    pub groups: Vec<usize>,
+}
+
+pub(crate) fn grouped_execution_stream(
+    model: &mantra_model::ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+) -> Result<GroupedStream> {
+    if subject.events.len() != schedule.record_group.len() {
+        return Err(MantraError::Validation(format!(
+            "subject {}: schedule was not resolved from this exact compiled record list ({} records vs {} schedule entries)",
+            subject.subject.0,
+            subject.events.len(),
+            schedule.record_group.len()
+        )));
+    }
+    let group_by_source_row: BTreeMap<usize, usize> = subject
+        .events
+        .iter()
+        .zip(schedule.record_group.iter())
+        .map(|(record, &group)| (record.source_row, group))
+        .collect();
+    let events = crate::dose_events::events_for_execution(model, subject)?;
+    let groups = events
+        .events
+        .iter()
+        .map(|record| {
+            group_by_source_row
+                .get(&record.source_row)
+                .copied()
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "subject {}: execution record at source row {} has no occasion schedule entry",
+                        subject.subject.0, record.source_row
+                    ))
+                })
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(GroupedStream { events, groups })
+}
+
+/// One dose context per occasion group, built with `build`, or none at all for a model that
+/// resolves no doses at execution time (those keep the static lowering's arithmetic exactly).
+pub(crate) fn group_dose_contexts<T: mantra_model::DualNumber>(
+    groups: usize,
+    mut build: impl FnMut(usize) -> Result<Option<crate::dose_events::DoseContext<T>>>,
+) -> Result<Vec<Option<crate::dose_events::DoseContext<T>>>> {
+    (0..groups).map(&mut build).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
