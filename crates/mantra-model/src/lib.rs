@@ -14,7 +14,7 @@ pub use tensor::{
 };
 
 pub use mantra_types::{
-    CensoringDirection, CensoringLimits, MantraError, Result, SemanticId, Unit,
+    CensoringDirection, CensoringLimits, MantraError, ObservedLag, Result, SemanticId, Unit,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -572,6 +572,16 @@ pub enum Expression {
     Lloq,
     /// The upper limit of a right- or interval-censored record (legal only inside likelihood expressions).
     Uloq,
+    /// The previous observed value of the same subject and endpoint (issue #82, stage 6). Data, never
+    /// a function of the parameters. Defined only where `has_lag` is 1: reading it on a record with
+    /// no lag is an explicit error, so an initial record must take a `select` branch that does not
+    /// read it. Legal only inside likelihood expressions.
+    Lag,
+    /// 1 when the record has a lag (its immediately preceding record of the same subject and
+    /// endpoint is an observation), else 0. Always defined inside a likelihood expression.
+    HasLag,
+    /// Time elapsed since that previous observation (same definedness as `lag`).
+    Dt,
     Add {
         args: Vec<Expression>,
     },
@@ -2467,6 +2477,10 @@ pub struct CompiledEndpoint {
     /// This endpoint's slice of `ExecutableModelPlan::residual_parameter_ids()`; endpoints own
     /// disjoint residual parameters, laid out in declared endpoint order.
     pub residual_range: std::ops::Range<usize>,
+    /// True when this endpoint's likelihood reads the `lag`, `has_lag` or `dt` leaf (issue #82,
+    /// stage 6). Only then does execution derive each record's [`ObservedLag`]; every other model
+    /// is scored and reported exactly as before.
+    pub reads_observed_lag: bool,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
@@ -7978,6 +7992,13 @@ fn evaluate_individual_forward<T: DualNumber>(
     Ok(value)
 }
 
+const NO_LAG_MESSAGE: &str = "the lag leaf was read on a record with no lag (its immediately \
+preceding record of the same subject and endpoint is not an observation); guard it with \
+`select` on `has_lag`";
+const NO_DT_MESSAGE: &str = "the dt leaf was read on a record with no lag (its immediately \
+preceding record of the same subject and endpoint is not an observation); guard it with \
+`select` on `has_lag`";
+
 /// Dynamic leaf values for evaluating likelihood expressions.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LikelihoodLeaves<T> {
@@ -7985,6 +8006,9 @@ pub struct LikelihoodLeaves<T> {
     pub observation: Option<T>,
     pub lloq: Option<T>,
     pub uloq: Option<T>,
+    pub lag: Option<T>,
+    pub dt: Option<T>,
+    pub has_lag: Option<T>,
 }
 
 /// `-x`, shared by the `Negate` arm itself and the internal `Sinh`/`Cosh`/`Tanh`/`Expit`
@@ -8300,7 +8324,13 @@ fn lower_tape_expression(
                 slot
             }
         }
-        Expression::Prediction | Expression::Observation | Expression::Lloq | Expression::Uloq => {
+        Expression::Prediction
+        | Expression::Observation
+        | Expression::Lloq
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt => {
             // Defensive only: `validate_ode_component_references` already rejects these leaves
             // inside a `generic_ode` component's `derivatives`.
             return Err(MantraError::Validation(
@@ -8733,6 +8763,20 @@ fn evaluate_expression_forward<T: DualNumber>(
             .ok_or_else(|| {
                 MantraError::Validation("uloq leaf evaluated outside likelihood context".into())
             })?,
+        Expression::Lag => leaves
+            .and_then(|l| l.lag.as_ref())
+            .cloned()
+            .ok_or_else(|| MantraError::Validation(NO_LAG_MESSAGE.into()))?,
+        Expression::Dt => leaves
+            .and_then(|l| l.dt.as_ref())
+            .cloned()
+            .ok_or_else(|| MantraError::Validation(NO_DT_MESSAGE.into()))?,
+        Expression::HasLag => leaves
+            .and_then(|l| l.has_lag.as_ref())
+            .cloned()
+            .ok_or_else(|| {
+                MantraError::Validation("has_lag leaf evaluated outside likelihood context".into())
+            })?,
         Expression::Individual { id } => {
             evaluate_individual_forward(id, definitions, fixed, random, state, cache, visiting)?
         }
@@ -9041,6 +9085,15 @@ fn evaluate_expression(
         Expression::Uloq => leaves.and_then(|l| l.uloq).ok_or_else(|| {
             MantraError::Validation("uloq leaf evaluated outside likelihood context".into())
         })?,
+        Expression::Lag => leaves
+            .and_then(|l| l.lag)
+            .ok_or_else(|| MantraError::Validation(NO_LAG_MESSAGE.into()))?,
+        Expression::Dt => leaves
+            .and_then(|l| l.dt)
+            .ok_or_else(|| MantraError::Validation(NO_DT_MESSAGE.into()))?,
+        Expression::HasLag => leaves.and_then(|l| l.has_lag).ok_or_else(|| {
+            MantraError::Validation("has_lag leaf evaluated outside likelihood context".into())
+        })?,
         Expression::Individual { id } => {
             evaluate_individual(id, definitions, fixed, random, cache, visiting)?
         }
@@ -9279,11 +9332,36 @@ pub fn evaluate_likelihood_expression(
     observation: Option<f64>,
     censoring: CensoringLimits,
 ) -> Result<f64> {
+    evaluate_likelihood_expression_with_lag(
+        expression,
+        definitions,
+        parameters,
+        prediction,
+        observation,
+        censoring,
+        None,
+    )
+}
+
+/// [`evaluate_likelihood_expression`] for a record that may carry an [`ObservedLag`] (issue #82,
+/// stage 6): `has_lag` is 1 with a lag and 0 without, and `lag`/`dt` are errors without one.
+pub fn evaluate_likelihood_expression_with_lag(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+    parameters: &BTreeMap<SemanticId, f64>,
+    prediction: f64,
+    observation: Option<f64>,
+    censoring: CensoringLimits,
+    lag: Option<ObservedLag>,
+) -> Result<f64> {
     let leaves = LikelihoodLeaves {
         prediction: Some(prediction),
         observation,
         lloq: censoring.lloq,
         uloq: censoring.uloq,
+        lag: lag.map(|lag| lag.value),
+        dt: lag.map(|lag| lag.dt),
+        has_lag: Some(if lag.is_some() { 1.0 } else { 0.0 }),
     };
     let random = BTreeMap::new();
     let mut cache = BTreeMap::new();
@@ -9307,12 +9385,39 @@ pub fn evaluate_likelihood_expression_forward<T: DualNumber>(
     observation: Option<f64>,
     censoring: CensoringLimits,
 ) -> Result<T> {
+    evaluate_likelihood_expression_forward_with_lag(
+        expression,
+        definitions,
+        parameters,
+        prediction,
+        observation,
+        censoring,
+        None,
+    )
+}
+
+/// Forward-mode [`evaluate_likelihood_expression_with_lag`]; the lag leaves are constants.
+pub fn evaluate_likelihood_expression_forward_with_lag<T: DualNumber>(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+    parameters: &BTreeMap<SemanticId, T>,
+    prediction: &T,
+    observation: Option<f64>,
+    censoring: CensoringLimits,
+    lag: Option<ObservedLag>,
+) -> Result<T> {
     let dimension = prediction.dimension();
     let leaves = LikelihoodLeaves {
         prediction: Some(prediction.clone()),
         observation: observation.map(|v| T::constant(v, dimension)),
         lloq: censoring.lloq.map(|v| T::constant(v, dimension)),
         uloq: censoring.uloq.map(|v| T::constant(v, dimension)),
+        lag: lag.map(|lag| T::constant(lag.value, dimension)),
+        dt: lag.map(|lag| T::constant(lag.dt, dimension)),
+        has_lag: Some(T::constant(
+            if lag.is_some() { 1.0 } else { 0.0 },
+            dimension,
+        )),
     };
     let random = BTreeMap::new();
     let state = BTreeMap::new();
@@ -10494,6 +10599,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 compartment_index,
                 residual,
                 residual_range: residual_offset..residual_offset + residual_ids.len(),
+                reads_observed_lag: likelihood_reads_observed_lag(&endpoint.likelihood),
             });
             residual_offset += residual_ids.len();
         }
@@ -10954,7 +11060,10 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
-        | Expression::Uloq => false,
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt => false,
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => args.iter().any(contains_transformed_random_effect),
@@ -11039,7 +11148,10 @@ fn mask_transformed_random_effects(
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
-        | Expression::Uloq => expression.clone(),
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt => expression.clone(),
         Expression::Add { args } => Expression::Add {
             args: args
                 .iter()
@@ -11217,7 +11329,10 @@ fn substitute_random_effect_transforms(
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
-        | Expression::Uloq => {}
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt => {}
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => {
@@ -11710,13 +11825,16 @@ fn require_likelihood_only_operator(name: &str, allowed: bool) -> Result<()> {
 }
 
 /// True when every leaf of `expression` is a constant or one of the record's data leaves
-/// (`observation`, `lloq`, `uloq`) — the only operands `Expression::Select` may compare.
+/// (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`) — the only operands `Expression::Select` may compare.
 fn expression_reads_only_data(expression: &Expression) -> bool {
     match expression {
         Expression::Constant { .. }
         | Expression::Observation
         | Expression::Lloq
-        | Expression::Uloq => true,
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt => true,
         Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -11801,12 +11919,18 @@ fn visit_expression_references(
         Expression::Constant { .. } => Err(MantraError::Validation(
             "expression constant must be finite".into(),
         )),
-        Expression::Prediction | Expression::Observation | Expression::Lloq | Expression::Uloq => {
+        Expression::Prediction
+        | Expression::Observation
+        | Expression::Lloq
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt => {
             if allow_likelihood_leaves {
                 Ok(())
             } else {
                 Err(MantraError::Validation(
-                    "likelihood leaves (prediction, observation, lloq, uloq) are only valid inside likelihood expressions".into(),
+                    "likelihood leaves (prediction, observation, lloq, uloq, lag, has_lag, dt) are only valid inside likelihood expressions".into(),
                 ))
             }
         }
@@ -11988,7 +12112,7 @@ fn visit_expression_references(
             for condition_operand in [lhs, rhs] {
                 if !expression_reads_only_data(condition_operand) {
                     return Err(MantraError::Validation(
-                        "select compares only data (observation, lloq, uloq) and constants: a comparison \
+                        "select compares only data (observation, lloq, uloq, lag, has_lag, dt) and constants: a comparison \
 that read a parameter, random effect, prediction or state would make the branch a \
 discontinuous function of the parameters, which the derivative contract does not cover"
                             .into(),
@@ -12271,6 +12395,56 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         ObservationLikelihood::MixedLikelihood { components } => {
             distributions::mixed::residual_ids(components)
         }
+    }
+}
+
+/// True when `likelihood` reads a lag leaf (`lag`, `has_lag`, `dt`) in any of its expressions.
+/// Compile-time only: it walks the serialized expression tree rather than every variant.
+fn likelihood_reads_observed_lag(likelihood: &ObservationLikelihood) -> bool {
+    fn json_reads_lag(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(map) => {
+                matches!(
+                    map.get("op").and_then(serde_json::Value::as_str),
+                    Some("lag" | "has_lag" | "dt")
+                ) || map.values().any(json_reads_lag)
+            }
+            serde_json::Value::Array(items) => items.iter().any(json_reads_lag),
+            _ => false,
+        }
+    }
+    match likelihood {
+        ObservationLikelihood::Custom {
+            observed_nll,
+            censored_nll,
+            right_censored_nll,
+            interval_censored_nll,
+            fisher_weight,
+            expected_observation,
+            ..
+        } => {
+            let reads = |expression: &Expression| {
+                serde_json::to_value(expression)
+                    .map(|value| json_reads_lag(&value))
+                    .unwrap_or(false)
+            };
+            reads(observed_nll)
+                || censored_nll.as_ref().is_some_and(&reads)
+                || right_censored_nll.as_deref().is_some_and(&reads)
+                || interval_censored_nll.as_deref().is_some_and(&reads)
+                || fisher_weight.as_ref().is_some_and(&reads)
+                || expected_observation.as_ref().is_some_and(reads)
+        }
+        _ => false,
+    }
+}
+
+impl ExecutableModelPlan {
+    /// True when any endpoint's likelihood conditions on the previous observed value.
+    pub fn uses_observed_lag(&self) -> bool {
+        self.endpoints
+            .iter()
+            .any(|endpoint| endpoint.reads_observed_lag)
     }
 }
 

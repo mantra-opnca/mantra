@@ -185,6 +185,16 @@ pub struct CensoringLimits {
     pub uloq: Option<f64>,
 }
 
+/// The previous observed value of a record's subject and endpoint, and the time elapsed since it
+/// (issue #82, stage 6). Present only when the immediately preceding record of that subject and
+/// endpoint is an observation; a first record, or one preceded by a missing, excluded or censored
+/// record, has no lag and takes the likelihood's explicit initial branch.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ObservedLag {
+    pub value: f64,
+    pub dt: f64,
+}
+
 impl CensoringLimits {
     pub const NONE: Self = Self {
         lloq: None,

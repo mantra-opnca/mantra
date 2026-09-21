@@ -8,7 +8,9 @@
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
-use mantra_model::{CensoringDirection, CensoringLimits, Expression, ResidualError, SemanticId};
+use mantra_model::{
+    CensoringDirection, CensoringLimits, Expression, ObservedLag, ResidualError, SemanticId,
+};
 
 /// Evaluates the standard normal probability density function:
 /// phi(t) = (1 / sqrt(2 * pi)) * exp(-0.5 * t^2)
@@ -139,6 +141,19 @@ pub fn reference_evaluate_expression(
     limits: CensoringLimits,
     params: &BTreeMap<SemanticId, f64>,
 ) -> std::result::Result<f64, String> {
+    reference_evaluate_expression_with_lag(expr, pred, obs, limits, None, params)
+}
+
+/// [`reference_evaluate_expression`] for a record that may carry an observed lag (issue #82,
+/// stage 6): `has_lag` is 1 with a lag and 0 without, and `lag`/`dt` are errors without one.
+pub fn reference_evaluate_expression_with_lag(
+    expr: &Expression,
+    pred: f64,
+    obs: Option<f64>,
+    limits: CensoringLimits,
+    lag: Option<ObservedLag>,
+    params: &BTreeMap<SemanticId, f64>,
+) -> std::result::Result<f64, String> {
     match expr {
         Expression::Constant { value } => Ok(*value),
         Expression::Prediction => Ok(pred),
@@ -151,6 +166,13 @@ pub fn reference_evaluate_expression(
         Expression::Uloq => limits
             .uloq
             .ok_or_else(|| "uloq leaf used but record has no uloq".into()),
+        Expression::Lag => lag
+            .map(|lag| lag.value)
+            .ok_or_else(|| "lag leaf used but record has no lag".into()),
+        Expression::Dt => lag
+            .map(|lag| lag.dt)
+            .ok_or_else(|| "dt leaf used but record has no lag".into()),
+        Expression::HasLag => Ok(if lag.is_some() { 1.0 } else { 0.0 }),
         Expression::Fixed { id } => params
             .get(id)
             .copied()
@@ -158,46 +180,55 @@ pub fn reference_evaluate_expression(
         Expression::Add { args } => {
             let mut sum = 0.0;
             for arg in args {
-                sum += reference_evaluate_expression(arg, pred, obs, limits, params)?;
+                sum += reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             }
             Ok(sum)
         }
         Expression::Multiply { args } => {
             let mut prod = 1.0;
             for arg in args {
-                prod *= reference_evaluate_expression(arg, pred, obs, limits, params)?;
+                prod *=
+                    reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             }
             Ok(prod)
         }
         Expression::Subtract { left, right } => {
-            let l = reference_evaluate_expression(left, pred, obs, limits, params)?;
-            let r = reference_evaluate_expression(right, pred, obs, limits, params)?;
+            let l = reference_evaluate_expression_with_lag(left, pred, obs, limits, lag, params)?;
+            let r = reference_evaluate_expression_with_lag(right, pred, obs, limits, lag, params)?;
             Ok(l - r)
         }
         Expression::Divide {
             numerator,
             denominator,
         } => {
-            let n = reference_evaluate_expression(numerator, pred, obs, limits, params)?;
-            let d = reference_evaluate_expression(denominator, pred, obs, limits, params)?;
+            let n =
+                reference_evaluate_expression_with_lag(numerator, pred, obs, limits, lag, params)?;
+            let d = reference_evaluate_expression_with_lag(
+                denominator,
+                pred,
+                obs,
+                limits,
+                lag,
+                params,
+            )?;
             if d == 0.0 {
                 return Err("division by zero in reference expression evaluation".into());
             }
             Ok(n / d)
         }
         Expression::Log { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a <= 0.0 {
                 return Err("log of non-positive value".into());
             }
             Ok(a.ln())
         }
         Expression::Exp { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             Ok(a.exp())
         }
         Expression::Softplus { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a > 30.0 {
                 Ok(a)
             } else if a < -30.0 {
@@ -207,42 +238,43 @@ pub fn reference_evaluate_expression(
             }
         }
         Expression::Expit { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             Ok(1.0 / (1.0 + (-a).exp()))
         }
         Expression::Logit { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a <= 0.0 || a >= 1.0 {
                 return Err("logit input out of bounds (0, 1)".into());
             }
             Ok((a / (1.0 - a)).ln())
         }
         Expression::Lgamma { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             Ok(reference_ln_gamma(a))
         }
         Expression::Pow { base, exponent } => {
-            let b = reference_evaluate_expression(base, pred, obs, limits, params)?;
-            let e = reference_evaluate_expression(exponent, pred, obs, limits, params)?;
+            let b = reference_evaluate_expression_with_lag(base, pred, obs, limits, lag, params)?;
+            let e =
+                reference_evaluate_expression_with_lag(exponent, pred, obs, limits, lag, params)?;
             Ok(b.powf(e))
         }
         Expression::Negate { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             Ok(-a)
         }
         Expression::Sqrt { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a < 0.0 {
                 return Err("sqrt of negative value".into());
             }
             Ok(a.sqrt())
         }
         Expression::Abs { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             Ok(a.abs())
         }
         Expression::Log1p { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a <= -1.0 {
                 return Err("log1p of a value at or below -1".into());
             }
@@ -254,7 +286,7 @@ pub fn reference_evaluate_expression(
             }
         }
         Expression::Expm1 { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a.abs() < 1e-4 {
                 Ok(a + a * a / 2.0 + a * a * a / 6.0 + a.powi(4) / 24.0)
             } else {
@@ -263,11 +295,11 @@ pub fn reference_evaluate_expression(
         }
         Expression::Erf { arg } => {
             // erf(x) = 2 Phi(sqrt(2) x) - 1, through this module's quadrature normal CDF.
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             Ok(2.0 * reference_normal_cdf(a * std::f64::consts::SQRT_2) - 1.0)
         }
         Expression::LogNdtr { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
             if a <= -37.0 {
                 return Err("log_ndtr below the reference normal-CDF tail range".into());
             }
@@ -278,8 +310,8 @@ pub fn reference_evaluate_expression(
             }
         }
         Expression::Lbeta { left, right } => {
-            let a = reference_evaluate_expression(left, pred, obs, limits, params)?;
-            let b = reference_evaluate_expression(right, pred, obs, limits, params)?;
+            let a = reference_evaluate_expression_with_lag(left, pred, obs, limits, lag, params)?;
+            let b = reference_evaluate_expression_with_lag(right, pred, obs, limits, lag, params)?;
             if a <= 0.0 || b <= 0.0 {
                 return Err("lbeta of a non-positive argument".into());
             }
@@ -291,7 +323,8 @@ pub fn reference_evaluate_expression(
             }
             let mut sum = 0.0;
             for arg in args {
-                let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
+                let a =
+                    reference_evaluate_expression_with_lag(arg, pred, obs, limits, lag, params)?;
                 if a.abs() > 600.0 {
                     return Err("logsumexp argument outside the reference's naive range".into());
                 }
@@ -306,17 +339,17 @@ pub fn reference_evaluate_expression(
             then,
             otherwise,
         } => {
-            let l = reference_evaluate_expression(lhs, pred, obs, limits, params)?;
-            let r = reference_evaluate_expression(rhs, pred, obs, limits, params)?;
+            let l = reference_evaluate_expression_with_lag(lhs, pred, obs, limits, lag, params)?;
+            let r = reference_evaluate_expression_with_lag(rhs, pred, obs, limits, lag, params)?;
             let holds = match cmp {
                 mantra_model::SelectComparison::Eq => l == r,
                 mantra_model::SelectComparison::Gt => l > r,
                 mantra_model::SelectComparison::Ge => l >= r,
             };
             if holds {
-                reference_evaluate_expression(then, pred, obs, limits, params)
+                reference_evaluate_expression_with_lag(then, pred, obs, limits, lag, params)
             } else {
-                reference_evaluate_expression(otherwise, pred, obs, limits, params)
+                reference_evaluate_expression_with_lag(otherwise, pred, obs, limits, lag, params)
             }
         }
         _ => Err("unsupported expression variant in reference evaluation".into()),
@@ -335,6 +368,17 @@ pub fn reference_record_nll(
     observation: Option<f64>,
     limits: CensoringLimits,
 ) -> std::result::Result<f64, String> {
+    reference_record_nll_with_lag(residual, prediction, observation, limits, None)
+}
+
+/// [`reference_record_nll`] for a record that may carry an observed lag (issue #82, stage 6).
+pub fn reference_record_nll_with_lag(
+    residual: &ResidualError,
+    prediction: f64,
+    observation: Option<f64>,
+    limits: CensoringLimits,
+    lag: Option<ObservedLag>,
+) -> std::result::Result<f64, String> {
     if let Some(y) = observation {
         match residual {
             ResidualError::Custom(c) => {
@@ -342,7 +386,14 @@ pub fn reference_record_nll(
                 for (id, val) in c.parameter_ids.iter().zip(&c.parameter_values) {
                     params.insert(id.clone(), *val);
                 }
-                reference_evaluate_expression(&c.observed_nll, prediction, Some(y), limits, &params)
+                reference_evaluate_expression_with_lag(
+                    &c.observed_nll,
+                    prediction,
+                    Some(y),
+                    limits,
+                    lag,
+                    &params,
+                )
             }
             ResidualError::LogNormal { sigma_log } => {
                 if y <= 0.0 || prediction <= 0.0 {
@@ -366,7 +417,14 @@ pub fn reference_record_nll(
                 for (id, val) in c.parameter_ids.iter().zip(&c.parameter_values) {
                     params.insert(id.clone(), *val);
                 }
-                reference_evaluate_expression(censored_expr, prediction, None, limits, &params)
+                reference_evaluate_expression_with_lag(
+                    censored_expr,
+                    prediction,
+                    None,
+                    limits,
+                    lag,
+                    &params,
+                )
             }
             _ if direction != CensoringDirection::Left => Err(format!(
                 "the built-in Gaussian reference implements only left censoring, got {}",

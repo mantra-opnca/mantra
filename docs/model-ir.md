@@ -76,7 +76,7 @@ branch, so a domain error in the branch that does not apply (for instance the `l
 quantity that is only meaningful when the condition fails) never surfaces. The comparison is
 decided on plain values and is not differentiated. That is exact rather than a subgradient
 convention only because `lhs` and `rhs` may read nothing but constants and the record's data
-(`observation`, `lloq`, `uloq`), which the compiler enforces: a condition that read a parameter, random
+(`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`), which the compiler enforces: a condition that read a parameter, random
 effect, prediction, or state would make the likelihood a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
 exact floating-point equality, intended for integer-valued data (zero inflation). `select`,
@@ -102,6 +102,21 @@ with another direction. The built-in Gaussian errors implement only left (BLQ) c
 right and interval records the same way, pointing at the `distribution` family `normal`, which has
 all three. `exponential_tte` right-censors on `uloq` (`-ln S(t) = h * uloq`); it no longer reads
 `lloq`.
+
+**Observed lag (issue #82, stage 6).** A likelihood expression may condition a record on the previous
+observed value of the same subject and endpoint through three data leaves: `lag` (that value), `dt`
+(the time elapsed since it) and `has_lag` (1 when the record has a lag, else 0). The lag rule is strict:
+a record's lag is its **immediately preceding record** of that subject and endpoint, and only if that
+record is an observation (included, uncensored). A first record, or one whose predecessor is missing,
+excluded or censored, has no lag, so the chain restarts rather than skipping a record whose value is
+unknown; nothing is merged or dropped. Reading `lag` or `dt` on a record without one is an explicit
+error, never zero, so a likelihood must guard it with `select` on `has_lag` (`select` evaluates only the
+taken branch). The chain runs over the whole subject, across occasions and resets, and is derived from
+the subject's records before any kernel or adjoint chunk splits them. The lag is *data*: it never
+depends on a parameter, prediction or random effect, so every eta derivative of a record's contribution
+stays per-record. Only a plan whose likelihoods read a lag leaf derives lags; every other model, and
+its reports, are unchanged. Conditioning on a previous *prediction* or a latent state is a different
+(hidden-Markov) construction and is not provided.
 
 **Likelihood families, samplers and expected information (issue #82).** A compiled
 non-Gaussian likelihood carries a typed `LikelihoodFamily` tag (`poisson`, `negative_binomial`,

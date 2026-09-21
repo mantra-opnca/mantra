@@ -664,6 +664,48 @@
         },
         {
           "additionalProperties": false,
+          "description": "The previous observed value of the same subject and endpoint (issue #82, stage 6). Data, never\na function of the parameters. Defined only where `has_lag` is 1: reading it on a record with\nno lag is an explicit error, so an initial record must take a `select` branch that does not\nread it. Legal only inside likelihood expressions.",
+          "properties": {
+            "op": {
+              "const": "lag",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1 when the record has a lag (its immediately preceding record of the same subject and\nendpoint is an observation), else 0. Always defined inside a likelihood expression.",
+          "properties": {
+            "op": {
+              "const": "has_lag",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Time elapsed since that previous observation (same definedness as `lag`).",
+          "properties": {
+            "op": {
+              "const": "dt",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {

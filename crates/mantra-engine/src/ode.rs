@@ -2311,6 +2311,11 @@ pub(crate) fn simulate_subject_ode_forward(
             push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
             i += 1;
         }
+        crate::observed_lag::attach_observed_lags(
+            model,
+            subject,
+            predictions.iter_mut().map(|(prediction, _)| prediction),
+        )?;
         return Ok(predictions);
     }
 
@@ -2366,6 +2371,11 @@ pub(crate) fn simulate_subject_ode_forward(
         )?;
         i += 1;
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 
@@ -2547,6 +2557,11 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
         }
         i += 1;
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -2700,6 +2715,7 @@ fn push_forward_value_prediction(
             lloq,
             uloq,
             exclusion_reason,
+            lag: None,
         },
         dual,
     ));
@@ -3396,6 +3412,11 @@ pub(crate) fn simulate_subject_ode_forward_directional(
         apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record, None)?;
         i += 1;
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 
@@ -3451,6 +3472,7 @@ fn value_only_prediction(
         lloq,
         uloq,
         exclusion_reason,
+        lag: None,
     })
 }
 
@@ -3465,6 +3487,11 @@ struct AdjointChunkLink {
     terminal: Option<AdjointTerminal>,
     /// Stop after the forward solve and return only the end state (no `dgdu`, no backward pass).
     forward_only: bool,
+    /// The subject's observed lags (issue #82, stage 6), derived from the whole subject before it
+    /// is split at resets: a chunk holds only its own records and shifted times, so it could not
+    /// derive a lag that crosses a reset. `None` for a plan whose likelihoods read no lag leaf.
+    lags:
+        Option<std::collections::BTreeMap<crate::observed_lag::LagKey, mantra_types::ObservedLag>>,
 }
 
 struct AdjointTerminal {
@@ -3507,6 +3534,10 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
 ) -> Result<(Vec<Prediction>, Vec<f64>)> {
     crate::dose_events::reject_resolving_doses(model, "simulate_subject_ode_forward_adjoint")?;
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
+    let lags = model
+        .uses_observed_lag()
+        .then(|| crate::observed_lag::observed_lags(model, subject))
+        .transpose()?;
     let events = &lowered.events;
     let split_at: Vec<usize> = events
         .iter()
@@ -3522,7 +3553,10 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
             random,
             &dgdu,
             solver,
-            &AdjointChunkLink::default(),
+            &AdjointChunkLink {
+                lags: lags.clone(),
+                ..AdjointChunkLink::default()
+            },
         )?;
         return Ok((result.predictions, result.gradient));
     }
@@ -3603,6 +3637,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
                 seed: vec![0.0; n],
             }),
             forward_only: true,
+            lags: lags.clone(),
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
@@ -3628,6 +3663,7 @@ pub(crate) fn simulate_subject_ode_forward_adjoint(
                 seed,
             }),
             forward_only: false,
+            lags: lags.clone(),
         };
         let result = simulate_subject_ode_forward_adjoint_chunk(
             model,
@@ -4403,9 +4439,13 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
     for (record, &column) in observation_records.iter().copied().zip(&record_columns) {
         let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
         let pred = forward_soln.get_index(endpoint, column);
-        let Some(prediction) = value_only_prediction(subject, record, endpoint, pred) else {
+        let Some(mut prediction) = value_only_prediction(subject, record, endpoint, pred) else {
             continue;
         };
+        prediction.lag = link
+            .lags
+            .as_ref()
+            .and_then(|lags| lags.get(&(prediction.source_row, endpoint)).copied());
         // Records of one endpoint that share a time share a cell; their seeds add.
         let contribution = dgdu(&prediction)?;
         let seeded = dgdu_mat.get_index(endpoint, column);
@@ -5763,6 +5803,11 @@ dose it with bolus/infusion instead"
         }
         i += 1;
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 
@@ -6244,6 +6289,11 @@ and dose it with bolus/infusion instead"
         carry_over.observe(&state.compartments);
         i += 1;
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     let normalized_dropped_carry_over_sensitivity = carry_over.normalized();
     Ok(OccasionSecondOrderPass {
         records: predictions
@@ -6356,6 +6406,7 @@ fn push_second_order_prediction(
             lloq,
             uloq,
             exclusion_reason,
+            lag: None,
         },
         dual,
     ));
@@ -7368,6 +7419,11 @@ dose it with bolus/infusion instead"
         }
         i += 1;
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 
@@ -7431,6 +7487,7 @@ fn push_observation_prediction(
             lloq,
             uloq,
             exclusion_reason,
+            lag: None,
         },
         dual.clone(),
     ));

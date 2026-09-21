@@ -1723,6 +1723,7 @@ zero-order-dosed depot"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -1749,6 +1750,7 @@ zero-order-dosed depot"
                         lloq,
                         uloq,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -1775,6 +1777,7 @@ zero-order-dosed depot"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -1801,12 +1804,18 @@ zero-order-dosed depot"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
+                        lag: None,
                     },
                     ratio,
                 ));
             }
         }
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 

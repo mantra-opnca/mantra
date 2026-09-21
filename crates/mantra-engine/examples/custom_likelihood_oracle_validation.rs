@@ -54,6 +54,7 @@ fn make_pred(val: f64, obs: Option<f64>, censoring: CensoringLimits) -> Predicti
         lloq: censoring.lloq,
         uloq: censoring.uloq,
         exclusion_reason: None,
+        lag: None,
     }
 }
 

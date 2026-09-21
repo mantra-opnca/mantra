@@ -297,7 +297,8 @@ impl EventKind {
         }
     }
 
-    fn is_observation(&self) -> bool {
+    /// True for the four observation-class records: observed, censored, missing and excluded.
+    pub fn is_observation(&self) -> bool {
         matches!(
             self,
             Self::Observation { .. }

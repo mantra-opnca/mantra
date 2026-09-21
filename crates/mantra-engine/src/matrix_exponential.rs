@@ -651,6 +651,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     pred_dual,
                 ));
@@ -671,6 +672,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         lloq: *lloq,
                         uloq: *uloq,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     pred_dual,
                 ));
@@ -691,6 +693,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     pred_dual,
                 ));
@@ -711,6 +714,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         lloq: None,
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
+                        lag: None,
                     },
                     pred_dual,
                 ));
@@ -723,6 +727,11 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         }
     }
 
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 

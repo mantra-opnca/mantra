@@ -103,6 +103,7 @@ fn clean_room_likelihood_reference_matches_engine_observation_nll() {
                 lloq: None,
                 uloq: None,
                 exclusion_reason: None,
+                lag: None,
             };
 
             let engine_nll = observation_nll(&[row], residual).unwrap();
@@ -135,6 +136,7 @@ fn clean_room_likelihood_reference_matches_engine_observation_nll() {
                 lloq: Some(lloq),
                 uloq: None,
                 exclusion_reason: None,
+                lag: None,
             };
 
             let engine_nll = observation_nll(&[row], residual).unwrap();

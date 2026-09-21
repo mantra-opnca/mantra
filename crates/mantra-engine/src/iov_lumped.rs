@@ -266,6 +266,7 @@ extravascular dose"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -284,6 +285,7 @@ extravascular dose"
                         lloq: *lloq,
                         uloq: *uloq,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -302,6 +304,7 @@ extravascular dose"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -320,12 +323,18 @@ extravascular dose"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
+                        lag: None,
                     },
                     ratio,
                 ));
             }
         }
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 

@@ -241,6 +241,7 @@ extravascular dose"
                             lloq: None,
                             uloq: None,
                             exclusion_reason: None,
+                            lag: None,
                         });
                     }
                     EventKind::CensoredObservation { lloq, uloq, .. } => {
@@ -255,6 +256,7 @@ extravascular dose"
                             lloq: *lloq,
                             uloq: *uloq,
                             exclusion_reason: None,
+                            lag: None,
                         });
                     }
                     EventKind::MissingObservation => {
@@ -269,6 +271,7 @@ extravascular dose"
                             lloq: None,
                             uloq: None,
                             exclusion_reason: None,
+                            lag: None,
                         });
                     }
                     EventKind::ExcludedObservation { value, reason } => {
@@ -283,10 +286,12 @@ extravascular dose"
                             lloq: None,
                             uloq: None,
                             exclusion_reason: Some(reason.clone()),
+                            lag: None,
                         });
                     }
                 }
             }
+            crate::observed_lag::attach_observed_lags(model, subject, predictions.iter_mut())?;
             Ok(predictions)
         }
         CompiledComponent::GenericOde(_) => {
@@ -608,6 +613,7 @@ derivative scope; truncated passes are latent-only"
                         lloq,
                         uloq,
                         exclusion_reason,
+                        lag: None,
                     },
                     dual: ratio.clone(),
                     live_groups: live
@@ -787,6 +793,13 @@ extravascular dose"
                 }
                 carry_over.observe([&state.gut, &state.central]);
             }
+            crate::observed_lag::attach_observed_lags(
+                model,
+                subject,
+                sensitivities
+                    .iter_mut()
+                    .map(|record| &mut record.prediction),
+            )?;
             Ok(OccasionSecondOrderPass {
                 records: sensitivities,
                 dropped_carry_over_sensitivity,
@@ -1288,6 +1301,7 @@ extravascular dose"
                                 lloq: None,
                                 uloq: None,
                                 exclusion_reason: None,
+                                lag: None,
                             },
                             dual: ratio,
                         });
@@ -1306,6 +1320,7 @@ extravascular dose"
                                 lloq: *lloq,
                                 uloq: *uloq,
                                 exclusion_reason: None,
+                                lag: None,
                             },
                             dual: ratio,
                         });
@@ -1324,6 +1339,7 @@ extravascular dose"
                                 lloq: None,
                                 uloq: None,
                                 exclusion_reason: None,
+                                lag: None,
                             },
                             dual: ratio,
                         });
@@ -1342,12 +1358,20 @@ extravascular dose"
                                 lloq: None,
                                 uloq: None,
                                 exclusion_reason: Some(reason.clone()),
+                                lag: None,
                             },
                             dual: ratio,
                         });
                     }
                 }
             }
+            crate::observed_lag::attach_observed_lags(
+                model,
+                subject,
+                sensitivities
+                    .iter_mut()
+                    .map(|record| &mut record.prediction),
+            )?;
             Ok(sensitivities)
         }
         CompiledComponent::GenericOde(_) => Err(MantraError::Unsupported(

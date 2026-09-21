@@ -61,6 +61,7 @@ fn main() {
         lloq: None,
         uloq: None,
         exclusion_reason: None,
+        lag: None,
     };
 
     let warmup = 1_000;

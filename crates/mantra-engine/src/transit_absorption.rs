@@ -283,6 +283,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     conc,
                 ));
@@ -312,6 +313,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         lloq,
                         uloq,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     conc,
                 ));
@@ -341,6 +343,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     conc,
                 ));
@@ -370,6 +373,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         lloq: None,
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
+                        lag: None,
                     },
                     conc,
                 ));
@@ -377,6 +381,11 @@ compartment names): absorption-stage state is dose history and cannot be partial
         }
     }
 
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 
@@ -1042,10 +1051,16 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 lloq,
                 uloq,
                 exclusion_reason,
+                lag: None,
             },
             conc,
         ));
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 

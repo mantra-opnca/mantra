@@ -13,6 +13,7 @@ pub mod linearized_kappa;
 mod mammillary;
 pub mod matrix_exponential;
 mod michaelis_menten;
+pub mod observed_lag;
 pub mod occasion_diagnostics;
 pub mod occasion_execution;
 pub mod occasion_population;
@@ -114,6 +115,11 @@ pub struct Prediction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uloq: Option<f64>,
     pub exclusion_reason: Option<String>,
+    /// The previous observed value of this record's subject and endpoint and the time since it
+    /// (issue #82, stage 6); see [`observed_lag`]. Populated only for a plan whose likelihood reads
+    /// a lag leaf, so every other report is byte-for-byte what it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lag: Option<mantra_types::ObservedLag>,
 }
 
 impl Prediction {
@@ -2334,6 +2340,7 @@ instantaneous extravascular dose"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -2352,6 +2359,7 @@ instantaneous extravascular dose"
                         lloq,
                         uloq,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -2370,6 +2378,7 @@ instantaneous extravascular dose"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -2388,12 +2397,18 @@ instantaneous extravascular dose"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
+                        lag: None,
                     },
                     ratio,
                 ));
             }
         }
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 
@@ -6436,6 +6451,7 @@ mod tests {
                 lloq: Some(1.0),
                 uloq: None,
                 exclusion_reason: None,
+                lag: None,
             };
             let below_lloq = observation_nll(&[prediction(low_prediction)], &residual).unwrap();
             let above_lloq = observation_nll(&[prediction(high_prediction)], &residual).unwrap();

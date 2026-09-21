@@ -262,6 +262,7 @@ closed form; use generic_ode instead)"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -280,6 +281,7 @@ closed form; use generic_ode instead)"
                         lloq,
                         uloq,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -298,6 +300,7 @@ closed form; use generic_ode instead)"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: None,
+                        lag: None,
                     },
                     ratio,
                 ));
@@ -316,12 +319,18 @@ closed form; use generic_ode instead)"
                         lloq: None,
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
+                        lag: None,
                     },
                     ratio,
                 ));
             }
         }
     }
+    crate::observed_lag::attach_observed_lags(
+        model,
+        subject,
+        predictions.iter_mut().map(|(prediction, _)| prediction),
+    )?;
     Ok(predictions)
 }
 

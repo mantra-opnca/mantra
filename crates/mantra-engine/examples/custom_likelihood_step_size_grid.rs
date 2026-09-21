@@ -60,6 +60,7 @@ fn main() {
         lloq: None,
         uloq: None,
         exclusion_reason: None,
+        lag: None,
     };
 
     // Exact AD derivatives

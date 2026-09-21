@@ -7,10 +7,11 @@
 use std::collections::BTreeMap;
 
 use mantra_model::{
-    evaluate_likelihood_expression, evaluate_likelihood_expression_forward, CensoringLimits,
-    CompiledCustomLikelihood, DualNumber, Expression, HigherOrderDual, SecondOrderDual,
+    evaluate_likelihood_expression_forward_with_lag, evaluate_likelihood_expression_with_lag,
+    CensoringLimits, CompiledCustomLikelihood, DualNumber, Expression, HigherOrderDual,
+    SecondOrderDual,
 };
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, ObservedLag, Result};
 
 use crate::Prediction;
 
@@ -20,21 +21,36 @@ fn second_order_variable(value: f64, index: usize, dimension: usize) -> SecondOr
     dual
 }
 
-/// The expression that scores a record, its observation leaf and its censoring limits: the
+/// The expression that scores a record, its observation leaf, its censoring limits and its lag: the
 /// observed contribution for an observed record, otherwise the branch of the record's censoring
 /// direction. A record with neither is an error, never a silent zero.
 fn record_branch<'a>(
     prediction: &Prediction,
     custom: &'a CompiledCustomLikelihood,
-) -> Result<(&'a Expression, Option<f64>, CensoringLimits)> {
+) -> Result<(
+    &'a Expression,
+    Option<f64>,
+    CensoringLimits,
+    Option<ObservedLag>,
+)> {
     let limits = prediction.censoring();
     if let Some(observation) = prediction.observation {
-        return Ok((&custom.observed_nll, Some(observation), limits));
+        return Ok((
+            &custom.observed_nll,
+            Some(observation),
+            limits,
+            prediction.lag,
+        ));
     }
     let direction = limits.direction().ok_or_else(|| {
         MantraError::Validation("record has neither observation nor a censoring limit".into())
     })?;
-    Ok((custom.censored_slot(direction)?, None, limits))
+    Ok((
+        custom.censored_slot(direction)?,
+        None,
+        limits,
+        prediction.lag,
+    ))
 }
 
 /// Evaluates the scalar NLL contribution of a single record under a compiled custom likelihood.
@@ -47,14 +63,15 @@ pub fn evaluate_custom_nll(
         params.insert(id.clone(), val);
     }
     let defs = BTreeMap::new();
-    let (expression, observation, limits) = record_branch(prediction, custom)?;
-    evaluate_likelihood_expression(
+    let (expression, observation, limits, lag) = record_branch(prediction, custom)?;
+    evaluate_likelihood_expression_with_lag(
         expression,
         &defs,
         &params,
         prediction.prediction,
         observation,
         limits,
+        lag,
     )
 }
 
@@ -73,14 +90,15 @@ pub fn evaluate_custom_nll_derivatives(
         params.insert(id.clone(), SecondOrderDual::constant(val, 1));
     }
     let defs = BTreeMap::new();
-    let (expression, observation, limits) = record_branch(prediction, custom)?;
-    let res = evaluate_likelihood_expression_forward(
+    let (expression, observation, limits, lag) = record_branch(prediction, custom)?;
+    let res = evaluate_likelihood_expression_forward_with_lag(
         expression,
         &defs,
         &params,
         &pred_dual,
         observation,
         limits,
+        lag,
     )?;
     Ok((res.value, res.gradient[0], res.hessian[0][0]))
 }
@@ -106,14 +124,15 @@ pub fn evaluate_custom_nll_joint_derivatives(
         params.insert(id.clone(), second_order_variable(val, 1 + k, dim));
     }
     let defs = BTreeMap::new();
-    let (expression, observation, limits) = record_branch(prediction, custom)?;
-    let res = evaluate_likelihood_expression_forward(
+    let (expression, observation, limits, lag) = record_branch(prediction, custom)?;
+    let res = evaluate_likelihood_expression_forward_with_lag(
         expression,
         &defs,
         &params,
         &pred_dual,
         observation,
         limits,
+        lag,
     )?;
     Ok((res.value, res.gradient, res.hessian))
 }
@@ -139,6 +158,14 @@ pub fn evaluate_custom_nll_dual(
         params.insert(id.clone(), dual.clone());
     }
     let defs = BTreeMap::new();
-    let (expression, observation, limits) = record_branch(prediction, custom)?;
-    evaluate_likelihood_expression_forward(expression, &defs, &params, pred, observation, limits)
+    let (expression, observation, limits, lag) = record_branch(prediction, custom)?;
+    evaluate_likelihood_expression_forward_with_lag(
+        expression,
+        &defs,
+        &params,
+        pred,
+        observation,
+        limits,
+        lag,
+    )
 }
