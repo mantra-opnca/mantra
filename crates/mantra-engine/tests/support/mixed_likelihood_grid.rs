@@ -705,7 +705,7 @@ pub fn production_fisher_weight(scenario: &Scenario) -> f64 {
 
 /// [`production_fisher_weight`] at an arbitrary `prediction`.
 pub fn production_fisher_weight_at(scenario: &Scenario, prediction: f64) -> f64 {
-    compile(scenario, &scenario.params).fisher_weight(prediction)
+    compile(scenario, &scenario.params).fisher_weight(prediction, None)
 }
 
 pub const SCIPY_GRID: &str =

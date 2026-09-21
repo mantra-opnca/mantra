@@ -7,7 +7,7 @@ use mantra_model::{
     cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, ResidualError,
     RuntimePolicy,
 };
-use mantra_types::{CensoringDirection, MantraError, Result, SemanticId, SubjectId};
+use mantra_types::{CensoringDirection, MantraError, ObservedLag, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -148,6 +148,17 @@ pub fn sample_observation_noise(
     prediction: f64,
     rng: &mut KeyedRng,
 ) -> Result<f64> {
+    sample_observation_noise_with_lag(residual, prediction, None, rng)
+}
+
+/// [`sample_observation_noise`] for a record that may carry an observed lag (issue #82, stage 6):
+/// an `observed_lag_likelihood` draws from the branch the lag selects.
+pub fn sample_observation_noise_with_lag(
+    residual: &ResidualError,
+    prediction: f64,
+    lag: Option<ObservedLag>,
+    rng: &mut KeyedRng,
+) -> Result<f64> {
     match residual {
         ResidualError::Additive { sigma_add } => {
             let z = rng.sample_standard_normal();
@@ -206,12 +217,15 @@ pub fn sample_observation_noise(
             LikelihoodFamily::MixedLikelihood => {
                 crate::distribution_sampler::sample_mixed(custom, prediction, rng)
             }
+            LikelihoodFamily::ObservedLagLikelihood => {
+                crate::distribution_sampler::sample_observed_lag(custom, prediction, lag, rng)
+            }
             // A user-authored likelihood has no declared sampler. This Gaussian draw around the
             // prediction with the model's Fisher-weight variance has always been the behaviour for
             // plain `custom`, and is kept unchanged here; it is not the distribution the
             // likelihood expressions encode. Built-in and library families never reach this arm.
             LikelihoodFamily::UserDefined => {
-                let variance = residual.variance(prediction);
+                let variance = residual.variance(prediction, lag);
                 let z = rng.sample_standard_normal();
                 Ok(prediction + variance.sqrt() * z)
             }
@@ -269,14 +283,27 @@ fn add_residual_noise(
         None
     };
 
+    // A lagged endpoint conditions each draw on the previous *simulated* observation of its subject
+    // and endpoint, by the same strict rule the data lag uses (issue #82, stage 6): only an
+    // observation is a lag, so a simulated-censored, missing or excluded record restarts the chain.
+    // The data lags the predictions arrive with came from the template records, not this draw.
+    let uses_lag = model.uses_observed_lag();
+    let mut chain: Vec<Option<(f64, f64)>> = vec![None; model.endpoint_count()];
     let mut records = Vec::with_capacity(predictions.len());
-    for pred in predictions {
+    for mut pred in predictions {
+        if uses_lag {
+            pred.lag = chain[pred.endpoint].map(|(value, time)| ObservedLag {
+                value,
+                dt: pred.time - time,
+            });
+        }
         let (simulated_observation, record_state) = match pred.record_state {
             PredictionRecordState::Observed | PredictionRecordState::Censored => {
                 if let Some(rng) = residual_rng.as_mut() {
-                    let noisy = sample_observation_noise(
+                    let noisy = sample_observation_noise_with_lag(
                         model.endpoint_residual(pred.endpoint),
                         pred.prediction,
+                        pred.lag,
                         rng,
                     )?;
                     let limits = pred.censoring();
@@ -300,6 +327,12 @@ fn add_residual_noise(
             PredictionRecordState::Missing => (None, PredictionRecordState::Missing),
             PredictionRecordState::Excluded => (None, PredictionRecordState::Excluded),
         };
+        if uses_lag {
+            chain[pred.endpoint] = match (record_state, simulated_observation) {
+                (PredictionRecordState::Observed, Some(value)) => Some((value, pred.time)),
+                _ => None,
+            };
+        }
 
         records.push(SimulatedRecord {
             replicate,

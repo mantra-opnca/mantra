@@ -9,7 +9,7 @@ use crate::rng::KeyedRng;
 use mantra_model::{
     CompiledCustomLikelihood, CompiledMixedSource, DistributionFamily as F, LikelihoodFamily,
 };
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, ObservedLag, Result};
 
 /// The most rejection draws a hurdle component makes before the excluded mass is judged too close
 /// to one to simulate.
@@ -46,8 +46,8 @@ pub fn sample_mixed(
         CompiledMixedSource::Distribution { family, bindings } => {
             let params: Vec<f64> = bindings
                 .iter()
-                .map(|binding| custom.binding_value(*binding, prediction))
-                .collect();
+                .map(|binding| custom.binding_value(binding, prediction, None))
+                .collect::<Result<_>>()?;
             for _ in 0..MAX_HURDLE_DRAWS {
                 let draw = sample_distribution(*family, &params, rng)?;
                 if !component.exclude.contains(&draw) {
@@ -60,6 +60,30 @@ pub fn sample_mixed(
             )))
         }
     }
+}
+
+/// Draws one observation from a compiled `observed_lag_likelihood`: the record's lag selects the
+/// branch (the initial one without a lag), and that library distribution is drawn at the record's
+/// prediction and lag.
+pub fn sample_observed_lag(
+    custom: &CompiledCustomLikelihood,
+    prediction: f64,
+    lag: Option<ObservedLag>,
+    rng: &mut KeyedRng,
+) -> Result<f64> {
+    let lagged = custom.observed_lag.as_ref().ok_or_else(|| {
+        MantraError::Numerical(format!(
+            "likelihood {} was compiled without lag branches",
+            LikelihoodFamily::ObservedLagLikelihood.name()
+        ))
+    })?;
+    let branch = lagged.branch_for(lag)?;
+    let params: Vec<f64> = branch
+        .bindings
+        .iter()
+        .map(|binding| custom.binding_value(binding, prediction, lag))
+        .collect::<Result<_>>()?;
+    sample_distribution(branch.family, &params, rng)
 }
 
 /// Draws one observation from `family(params)`.

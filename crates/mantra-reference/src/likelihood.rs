@@ -404,7 +404,7 @@ pub fn reference_record_nll_with_lag(
                 Ok(0.5 * ((2.0 * PI * variance).ln() + diff.powi(2) / variance) + y.ln())
             }
             _ => {
-                let variance = residual.variance(prediction).max(1e-24);
+                let variance = residual.variance(prediction, lag).max(1e-24);
                 let diff = y - prediction;
                 Ok(0.5 * ((2.0 * PI * variance).ln() + diff.powi(2) / variance))
             }
@@ -441,7 +441,7 @@ pub fn reference_record_nll_with_lag(
             }
             _ => {
                 let l = limits.lloq.expect("left censoring carries lloq");
-                let sd = residual.variance(prediction).sqrt();
+                let sd = residual.variance(prediction, lag).sqrt();
                 if sd <= 0.0 {
                     return Err("residual standard deviation must be positive".into());
                 }
@@ -972,6 +972,7 @@ mod tests {
             expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             bindings: None,
             mixed: None,
+            observed_lag: None,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Add {
@@ -1031,6 +1032,7 @@ mod tests {
             expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             bindings: None,
             mixed: None,
+            observed_lag: None,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Subtract {

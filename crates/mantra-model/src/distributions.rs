@@ -25,6 +25,7 @@ use std::ops::{Add, Div, Mul, Neg, Sub};
 use std::rc::Rc;
 
 pub mod mixed;
+pub mod observed_lag;
 
 /// A distribution family, named as Stan names it where Stan has it.
 #[derive(
@@ -190,10 +191,60 @@ pub enum ParameterBinding {
         #[serde(default)]
         link: ParameterLink,
     },
+    /// The endpoint prediction plus covariate terms on the previous observation (issue #82, stage 6):
+    /// `parameter = link^-1(prediction + sum_i coefficient_i * g_i(source_i))`. Legal only inside an
+    /// `observed_lag_likelihood` transition branch, where the record has a lag.
+    Lagged {
+        #[serde(default)]
+        link: ParameterLink,
+        terms: Vec<LagTerm>,
+    },
     /// A fitted `role: residual` population parameter.
     Residual { id: SemanticId },
     /// A fixed model constant (required for `n`, `y_min`, `lower`, `upper`, which shape the support).
     Constant { value: f64 },
+}
+
+/// The data a lag term reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LagSource {
+    /// The previous observed value.
+    Lag,
+    /// The time elapsed since it.
+    Dt,
+}
+
+/// A transform applied to a lag term's source before its coefficient multiplies it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LagTransform {
+    #[default]
+    Identity,
+    /// `ln(source)`; a non-positive source is a record error.
+    Log,
+    /// `ln(1 + source)`, for a count or a gap that may be zero; a source at or below -1 is a record error.
+    Log1p,
+}
+
+/// A lag term's coefficient.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum TermCoefficient {
+    /// A fitted `role: residual` parameter with a `real` domain.
+    Residual { id: SemanticId },
+    /// A fixed coefficient.
+    Constant { value: f64 },
+}
+
+/// One covariate term of a [`ParameterBinding::Lagged`] parameter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LagTerm {
+    pub source: LagSource,
+    #[serde(default)]
+    pub transform: LagTransform,
+    pub coefficient: TermCoefficient,
 }
 
 /// The admissible set of one family parameter.
@@ -361,6 +412,8 @@ pub struct BuiltDistribution {
     pub residual_ids: Vec<SemanticId>,
     /// Whether any parameter is bound to the prediction.
     pub uses_prediction: bool,
+    /// Whether any parameter carries a lag term.
+    pub uses_lag: bool,
 }
 
 impl BuiltDistribution {
@@ -680,6 +733,7 @@ pub fn build(
         params,
         residual_ids,
         prediction_bound,
+        uses_lag,
     } = bind(family, bindings)?;
     let (density_nll, cdf, expected_observation) = formulas(family, &params);
     let (censored_nll, right_censored_nll, interval_censored_nll) = match cdf {
@@ -707,6 +761,7 @@ pub fn build(
         fisher_weight: fisher_weight.map(|e| e.0),
         residual_ids,
         uses_prediction: !prediction_bound.is_empty(),
+        uses_lag,
     })
 }
 
@@ -715,6 +770,8 @@ struct Bound {
     params: Params,
     residual_ids: Vec<SemanticId>,
     prediction_bound: Vec<(String, ParameterLink)>,
+    /// Whether any parameter reads a lag term.
+    uses_lag: bool,
 }
 
 /// Validates `bindings` against `family`'s parameters and turns each into an expression.
@@ -743,6 +800,7 @@ fn bind(
     };
     let mut residual_ids = Vec::new();
     let mut prediction_bound: Vec<(String, ParameterLink)> = Vec::new();
+    let mut uses_lag = false;
     for spec in &specs {
         let binding = bindings.get(&spec.name).ok_or_else(|| {
             MantraError::Validation(format!(
@@ -753,7 +811,12 @@ residual parameter or a constant",
             ))
         })?;
         let expr = match binding {
-            ParameterBinding::Prediction { link } => {
+            ParameterBinding::Prediction { .. } | ParameterBinding::Lagged { .. } => {
+                let (link, terms): (&ParameterLink, &[LagTerm]) = match binding {
+                    ParameterBinding::Prediction { link } => (link, &[]),
+                    ParameterBinding::Lagged { link, terms } => (link, terms),
+                    _ => unreachable!("matched a prediction-based binding"),
+                };
                 if spec.constant_only {
                     return Err(MantraError::Validation(format!(
                         "distribution {}: parameter {} shapes the support and must be a constant",
@@ -776,10 +839,49 @@ must be {}",
                     }
                 }
                 prediction_bound.push((spec.name.clone(), *link));
+                let mut linear = E(Expression::Prediction);
+                if let ParameterBinding::Lagged { .. } = binding {
+                    if terms.is_empty() {
+                        return Err(MantraError::Validation(format!(
+                            "distribution {}: parameter {} is bound `lagged` with no terms; bind \
+it to `prediction` instead",
+                            family.name(),
+                            spec.name
+                        )));
+                    }
+                    uses_lag = true;
+                }
+                for term in terms {
+                    let source = E(match term.source {
+                        LagSource::Lag => Expression::Lag,
+                        LagSource::Dt => Expression::Dt,
+                    });
+                    let x = match term.transform {
+                        LagTransform::Identity => source,
+                        LagTransform::Log => source.ln(),
+                        LagTransform::Log1p => source.log1p(),
+                    };
+                    let coefficient = match &term.coefficient {
+                        TermCoefficient::Residual { id } => {
+                            residual_ids.push(id.clone());
+                            E(Expression::Fixed { id: id.clone() })
+                        }
+                        TermCoefficient::Constant { value } => {
+                            if !value.is_finite() {
+                                return Err(MantraError::Validation(format!(
+                                    "distribution {}: a lag-term coefficient must be finite",
+                                    family.name()
+                                )));
+                            }
+                            c(*value)
+                        }
+                    };
+                    linear = linear + coefficient * x;
+                }
                 match link {
-                    ParameterLink::Identity => E(Expression::Prediction),
-                    ParameterLink::Log => E(Expression::Prediction).exp(),
-                    ParameterLink::Logit => E(Expression::Prediction).expit(),
+                    ParameterLink::Identity => linear,
+                    ParameterLink::Log => linear.exp(),
+                    ParameterLink::Logit => linear.expit(),
                 }
             }
             ParameterBinding::Residual { id } => {
@@ -825,6 +927,7 @@ d3, ... for more)"
         params,
         residual_ids,
         prediction_bound,
+        uses_lag,
     })
 }
 
@@ -1333,6 +1436,36 @@ pub fn validate_residual_bindings(
 ) -> Result<()> {
     let specs = family.param_specs(bindings)?;
     for spec in specs {
+        if let Some(ParameterBinding::Lagged { terms, .. }) = bindings.get(&spec.name) {
+            for term in terms {
+                let TermCoefficient::Residual { id } = &term.coefficient else {
+                    continue;
+                };
+                let parameter = parameters.iter().find(|p| p.id == *id).ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "distribution {} parameter {} has a lag term referencing undeclared \
+parameter {}",
+                        family.name(),
+                        spec.name,
+                        id.0
+                    ))
+                })?;
+                if parameter.role != ParameterRole::Residual {
+                    return Err(MantraError::Validation(format!(
+                        "lag-term coefficient {} must have role 'residual'",
+                        id.0
+                    )));
+                }
+                if parameter.domain != ParameterDomain::Real {
+                    return Err(MantraError::Validation(format!(
+                        "lag-term coefficient {} is a real number and must declare domain 'real', \
+not {:?}",
+                        id.0, parameter.domain
+                    )));
+                }
+            }
+            continue;
+        }
         // A support-shaping parameter bound to a residual is reported by `build`, with the reason.
         let Some(ParameterBinding::Residual { id }) =
             bindings.get(&spec.name).filter(|_| !spec.constant_only)
@@ -1371,20 +1504,34 @@ domain {:?}",
 }
 
 /// The residual parameter ids a distribution binds, in canonical family-parameter order (the
-/// order `resolve_likelihood` lays residual coordinates out in).
+/// order `resolve_likelihood` lays residual coordinates out in): a `residual` binding's id, or a
+/// `lagged` binding's coefficient ids in term order.
 pub fn residual_ids(
     family: DistributionFamily,
     bindings: &BTreeMap<String, ParameterBinding>,
 ) -> Vec<SemanticId> {
-    family
-        .param_specs(bindings)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|spec| match bindings.get(&spec.name) {
-            Some(ParameterBinding::Residual { id }) => Some(id.clone()),
-            _ => None,
-        })
-        .collect()
+    let mut ids = Vec::new();
+    for spec in family.param_specs(bindings).unwrap_or_default() {
+        match bindings.get(&spec.name) {
+            Some(ParameterBinding::Residual { id }) => ids.push(id.clone()),
+            Some(ParameterBinding::Lagged { terms, .. }) => {
+                for term in terms {
+                    if let TermCoefficient::Residual { id } = &term.coefficient {
+                        ids.push(id.clone());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    ids
+}
+
+/// True when any binding carries a lag term.
+pub fn has_lagged_binding(bindings: &BTreeMap<String, ParameterBinding>) -> bool {
+    bindings
+        .values()
+        .any(|binding| matches!(binding, ParameterBinding::Lagged { .. }))
 }
 
 /// The canonical-order binding list of a validated distribution, resolved against `residual_ids`.
@@ -1392,16 +1539,43 @@ pub(crate) fn compiled_bindings(
     family: DistributionFamily,
     bindings: &BTreeMap<String, ParameterBinding>,
 ) -> Vec<crate::CompiledBinding> {
-    let ids = residual_ids(family, bindings);
+    compiled_bindings_at(family, bindings, &residual_ids(family, bindings), 0)
+}
+
+/// [`compiled_bindings`] with residual indices measured in `ids` (a wider residual layout that
+/// contains this distribution's own ids) and shifted by `offset`.
+pub(crate) fn compiled_bindings_at(
+    family: DistributionFamily,
+    bindings: &BTreeMap<String, ParameterBinding>,
+    ids: &[SemanticId],
+    offset: usize,
+) -> Vec<crate::CompiledBinding> {
+    let index_of = |id: &SemanticId| offset + ids.iter().position(|r| r == id).unwrap();
     family
         .param_specs(bindings)
         .unwrap_or_default()
         .iter()
         .map(|spec| match &bindings[&spec.name] {
             ParameterBinding::Prediction { link } => crate::CompiledBinding::Prediction(*link),
-            ParameterBinding::Residual { id } => {
-                crate::CompiledBinding::Residual(ids.iter().position(|r| r == id).unwrap())
-            }
+            ParameterBinding::Lagged { link, terms } => crate::CompiledBinding::Lagged {
+                link: *link,
+                terms: terms
+                    .iter()
+                    .map(|term| crate::CompiledLagTerm {
+                        source: term.source,
+                        transform: term.transform,
+                        coefficient: match &term.coefficient {
+                            TermCoefficient::Residual { id } => {
+                                crate::CompiledLagCoefficient::Residual(index_of(id))
+                            }
+                            TermCoefficient::Constant { value } => {
+                                crate::CompiledLagCoefficient::Constant(*value)
+                            }
+                        },
+                    })
+                    .collect(),
+            },
+            ParameterBinding::Residual { id } => crate::CompiledBinding::Residual(index_of(id)),
             ParameterBinding::Constant { value } => crate::CompiledBinding::Constant(*value),
         })
         .collect()

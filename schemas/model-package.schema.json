@@ -1533,6 +1533,111 @@
       ],
       "type": "object"
     },
+    "LagBranch": {
+      "description": "A library distribution a lag state selects.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A library distribution; its parameters bind exactly as for a `distribution` endpoint, and a\ntransition (not the initial) branch may also use `lagged` bindings.",
+          "properties": {
+            "family": {
+              "$ref": "#/$defs/DistributionFamily"
+            },
+            "kind": {
+              "const": "distribution",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": {
+                "$ref": "#/$defs/ParameterBinding"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "family",
+            "parameters"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "LagSource": {
+      "description": "The data a lag term reads.",
+      "oneOf": [
+        {
+          "const": "lag",
+          "description": "The previous observed value.",
+          "type": "string"
+        },
+        {
+          "const": "dt",
+          "description": "The time elapsed since it.",
+          "type": "string"
+        }
+      ]
+    },
+    "LagTerm": {
+      "additionalProperties": false,
+      "description": "One covariate term of a [`ParameterBinding::Lagged`] parameter.",
+      "properties": {
+        "coefficient": {
+          "$ref": "#/$defs/TermCoefficient"
+        },
+        "source": {
+          "$ref": "#/$defs/LagSource"
+        },
+        "transform": {
+          "$ref": "#/$defs/LagTransform",
+          "default": "identity"
+        }
+      },
+      "required": [
+        "source",
+        "coefficient"
+      ],
+      "type": "object"
+    },
+    "LagTransform": {
+      "description": "A transform applied to a lag term's source before its coefficient multiplies it.",
+      "oneOf": [
+        {
+          "enum": [
+            "identity"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "log",
+          "description": "`ln(source)`; a non-positive source is a record error.",
+          "type": "string"
+        },
+        {
+          "const": "log1p",
+          "description": "`ln(1 + source)`, for a count or a gap that may be zero; a source at or below -1 is a record error.",
+          "type": "string"
+        }
+      ]
+    },
+    "LagTransition": {
+      "additionalProperties": false,
+      "description": "The branch used when the previous observed value equals `from`.",
+      "properties": {
+        "from": {
+          "format": "double",
+          "type": "number"
+        },
+        "to": {
+          "$ref": "#/$defs/LagBranch"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
     "LinearElimination": {
       "additionalProperties": false,
       "properties": {
@@ -2044,6 +2149,40 @@
             "components"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A library distribution chosen by the previous observed value of the same subject and\nendpoint (issue #82, stage 6): an `initial` branch for a record with no lag, one branch per\nlisted previous value and an optional `otherwise` branch. See `docs/likelihood-library.md`.",
+          "properties": {
+            "initial": {
+              "$ref": "#/$defs/LagBranch"
+            },
+            "kind": {
+              "const": "observed_lag_likelihood",
+              "type": "string"
+            },
+            "otherwise": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LagBranch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "transitions": {
+              "items": {
+                "$ref": "#/$defs/LagTransition"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "initial"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2328,6 +2467,35 @@
           },
           "required": [
             "prediction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The endpoint prediction plus covariate terms on the previous observation (issue #82, stage 6):\n`parameter = link^-1(prediction + sum_i coefficient_i * g_i(source_i))`. Legal only inside an\n`observed_lag_likelihood` transition branch, where the record has a lag.",
+          "properties": {
+            "lagged": {
+              "additionalProperties": false,
+              "properties": {
+                "link": {
+                  "$ref": "#/$defs/ParameterLink",
+                  "default": "identity"
+                },
+                "terms": {
+                  "items": {
+                    "$ref": "#/$defs/LagTerm"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "terms"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "lagged"
           ],
           "type": "object"
         },
@@ -3165,6 +3333,56 @@
             "compartments",
             "transfers",
             "dose_compartment"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TermCoefficient": {
+      "description": "A lag term's coefficient.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A fitted `role: residual` parameter with a `real` domain.",
+          "properties": {
+            "residual": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "residual"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A fixed coefficient.",
+          "properties": {
+            "constant": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "constant"
           ],
           "type": "object"
         }

@@ -77,11 +77,11 @@ fn variance_and_derivative(residual: &ResidualError, prediction: f64) -> Result<
     match residual {
         ResidualError::Additive { sigma_add } => Ok((sigma_add.powi(2), 0.0)),
         ResidualError::Proportional { sigma_prop } => Ok((
-            residual.variance(prediction).max(1e-24),
+            residual.variance(prediction, None).max(1e-24),
             2.0 * sigma_prop.powi(2) * prediction,
         )),
         ResidualError::Combined { sigma_prop, .. } => Ok((
-            residual.variance(prediction).max(1e-24),
+            residual.variance(prediction, None).max(1e-24),
             2.0 * sigma_prop.powi(2) * prediction,
         )),
         ResidualError::LogNormal { .. } => Err(MantraError::Unsupported(

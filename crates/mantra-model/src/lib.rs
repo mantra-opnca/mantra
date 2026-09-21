@@ -6,7 +6,11 @@ mod special_functions;
 mod tensor;
 
 pub use distributions::mixed::{MixedComponent, MixedWeight, PredictionTransform};
-pub use distributions::{DistributionFamily, ParameterBinding, ParameterLink};
+pub use distributions::observed_lag::{LagBranch, LagTransition};
+pub use distributions::{
+    DistributionFamily, LagSource, LagTerm, LagTransform, ParameterBinding, ParameterLink,
+    TermCoefficient,
+};
 pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
 pub use tensor::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, Grading, Tensor2, Tensor3,
@@ -1328,6 +1332,16 @@ pub enum ObservationLikelihood {
     MixedLikelihood {
         components: Vec<MixedComponent>,
     },
+    /// A library distribution chosen by the previous observed value of the same subject and
+    /// endpoint (issue #82, stage 6): an `initial` branch for a record with no lag, one branch per
+    /// listed previous value and an optional `otherwise` branch. See `docs/likelihood-library.md`.
+    ObservedLagLikelihood {
+        initial: LagBranch,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        transitions: Vec<LagTransition>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        otherwise: Option<LagBranch>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1636,6 +1650,8 @@ pub enum LikelihoodFamily {
     Distribution(DistributionFamily),
     /// A finite mixture of library distributions and point masses.
     MixedLikelihood,
+    /// A library distribution chosen by the previous observed value (issue #82, stage 6).
+    ObservedLagLikelihood,
     /// A user-authored `custom` likelihood: its distribution is whatever its expressions say.
     UserDefined,
 }
@@ -1650,6 +1666,7 @@ impl LikelihoodFamily {
             Self::ExponentialTte => "exponential_tte",
             Self::Distribution(family) => family.name(),
             Self::MixedLikelihood => "mixed_likelihood",
+            Self::ObservedLagLikelihood => "observed_lag_likelihood",
             Self::UserDefined => "custom",
         }
     }
@@ -1702,6 +1719,8 @@ pub struct CompiledCustomLikelihood {
     pub bindings: Option<Vec<CompiledBinding>>,
     /// For a `mixed_likelihood`: the components and weights a sampler evaluates numerically.
     pub mixed: Option<CompiledMixed>,
+    /// For an `observed_lag_likelihood`: the branch each lag state selects, which a sampler draws from.
+    pub observed_lag: Option<CompiledObservedLag>,
 }
 
 impl CompiledCustomLikelihood {
@@ -1725,12 +1744,75 @@ impl CompiledCustomLikelihood {
 }
 
 /// One family parameter's source, resolved against the endpoint's residual parameters.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum CompiledBinding {
     Prediction(ParameterLink),
+    /// The prediction plus lag terms (issue #82, stage 6), through `link`.
+    Lagged {
+        link: ParameterLink,
+        terms: Vec<CompiledLagTerm>,
+    },
     /// An index into `CompiledCustomLikelihood::parameter_values`.
     Residual(usize),
     Constant(f64),
+}
+
+/// A resolved lag term: `coefficient * transform(source)`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledLagTerm {
+    pub source: LagSource,
+    pub transform: LagTransform,
+    pub coefficient: CompiledLagCoefficient,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CompiledLagCoefficient {
+    /// An index into `CompiledCustomLikelihood::parameter_values`.
+    Residual(usize),
+    Constant(f64),
+}
+
+/// A compiled `observed_lag_likelihood`: the library distribution each lag state selects.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledObservedLag {
+    /// Used when the record has no lag.
+    pub initial: CompiledLagBranch,
+    /// Used when the record's lag equals `from` exactly.
+    pub transitions: Vec<(f64, CompiledLagBranch)>,
+    /// Used when the record has a lag that no transition names.
+    pub otherwise: Option<CompiledLagBranch>,
+    /// How the exact expected score-squared is evaluated when no closed form exists.
+    pub expectation: Option<MixedExpectation>,
+}
+
+/// One branch of a compiled `observed_lag_likelihood`: family parameters in canonical order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledLagBranch {
+    pub family: DistributionFamily,
+    pub bindings: Vec<CompiledBinding>,
+}
+
+impl CompiledObservedLag {
+    /// The branch a record with `lag` is scored and simulated from: the initial branch without a
+    /// lag, else the transition whose `from` equals the lag value, else `otherwise`. A lag value
+    /// nothing names is an explicit error, never a silent fallback.
+    pub fn branch_for(&self, lag: Option<ObservedLag>) -> Result<&CompiledLagBranch> {
+        let Some(lag) = lag else {
+            return Ok(&self.initial);
+        };
+        self.transitions
+            .iter()
+            .find(|(from, _)| *from == lag.value)
+            .map(|(_, branch)| branch)
+            .or(self.otherwise.as_ref())
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "observed_lag_likelihood has no transition for the previous value {} and no \
+`otherwise` branch",
+                    lag.value
+                ))
+            })
+    }
 }
 
 /// A compiled `mixed_likelihood` likelihood, resolved against the endpoint's residual parameters.
@@ -1785,15 +1867,49 @@ pub enum CompiledMixedWeight {
 }
 
 impl CompiledCustomLikelihood {
-    /// The numeric value of one binding at `prediction`.
-    pub fn binding_value(&self, binding: CompiledBinding, prediction: f64) -> f64 {
-        match binding {
-            CompiledBinding::Prediction(ParameterLink::Identity) => prediction,
-            CompiledBinding::Prediction(ParameterLink::Log) => prediction.exp(),
-            CompiledBinding::Prediction(ParameterLink::Logit) => 1.0 / (1.0 + (-prediction).exp()),
-            CompiledBinding::Residual(index) => self.parameter_values[index],
-            CompiledBinding::Constant(value) => value,
-        }
+    /// The numeric value of one binding at `prediction` for a record with `lag`. A lagged binding on
+    /// a record with no lag is an error; validation keeps lagged bindings out of the initial branch.
+    pub fn binding_value(
+        &self,
+        binding: &CompiledBinding,
+        prediction: f64,
+        lag: Option<ObservedLag>,
+    ) -> Result<f64> {
+        let link = |link: ParameterLink, x: f64| match link {
+            ParameterLink::Identity => x,
+            ParameterLink::Log => x.exp(),
+            ParameterLink::Logit => 1.0 / (1.0 + (-x).exp()),
+        };
+        Ok(match binding {
+            CompiledBinding::Prediction(l) => link(*l, prediction),
+            CompiledBinding::Lagged { link: l, terms } => {
+                let lag = lag.ok_or_else(|| {
+                    MantraError::Validation(
+                        "a lagged parameter binding was evaluated on a record with no lag".into(),
+                    )
+                })?;
+                let mut linear = prediction;
+                for term in terms {
+                    let source = match term.source {
+                        LagSource::Lag => lag.value,
+                        LagSource::Dt => lag.dt,
+                    };
+                    let x = match term.transform {
+                        LagTransform::Identity => source,
+                        LagTransform::Log => source.ln(),
+                        LagTransform::Log1p => source.ln_1p(),
+                    };
+                    let coefficient = match term.coefficient {
+                        CompiledLagCoefficient::Residual(index) => self.parameter_values[index],
+                        CompiledLagCoefficient::Constant(value) => value,
+                    };
+                    linear += coefficient * x;
+                }
+                link(*l, linear)
+            }
+            CompiledBinding::Residual(index) => self.parameter_values[*index],
+            CompiledBinding::Constant(value) => *value,
+        })
     }
 
     /// The mixing weights `w_k = exp(eta_k) / sum_j exp(eta_j)` at `prediction` for a `mixed_likelihood`
@@ -1834,20 +1950,10 @@ impl CompiledCustomLikelihood {
     /// `distribution`; `None` for any other likelihood.
     pub fn distribution_parameters(&self, prediction: f64) -> Option<Vec<f64>> {
         let bindings = self.bindings.as_ref()?;
-        Some(
-            bindings
-                .iter()
-                .map(|binding| match *binding {
-                    CompiledBinding::Prediction(ParameterLink::Identity) => prediction,
-                    CompiledBinding::Prediction(ParameterLink::Log) => prediction.exp(),
-                    CompiledBinding::Prediction(ParameterLink::Logit) => {
-                        1.0 / (1.0 + (-prediction).exp())
-                    }
-                    CompiledBinding::Residual(index) => self.parameter_values[index],
-                    CompiledBinding::Constant(value) => value,
-                })
-                .collect(),
-        )
+        bindings
+            .iter()
+            .map(|binding| self.binding_value(binding, prediction, None).ok())
+            .collect()
     }
 }
 
@@ -1861,21 +1967,22 @@ pub enum ResidualError {
 }
 
 impl CompiledCustomLikelihood {
-    /// Computes the expected observation value E[Y | pred, sigma] for diagnostics (PRED / IPRED).
-    pub fn expected_observation(&self, prediction: f64) -> f64 {
+    /// Computes the expected observation value E[Y | pred, sigma, lag] for diagnostics (PRED / IPRED).
+    pub fn expected_observation(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
         if let Some(expr) = &self.expected_observation {
             let mut params = BTreeMap::new();
             for (id, val) in self.parameter_ids.iter().zip(&self.parameter_values) {
                 params.insert(id.clone(), *val);
             }
             let defs = BTreeMap::new();
-            evaluate_likelihood_expression(
+            evaluate_likelihood_expression_with_lag(
                 expr,
                 &defs,
                 &params,
                 prediction,
                 None,
                 CensoringLimits::NONE,
+                lag,
             )
             .unwrap_or(prediction)
         } else {
@@ -1884,7 +1991,11 @@ impl CompiledCustomLikelihood {
     }
 
     /// Computes d(E[Y])/d(pred) via 1st-order forward AD.
-    pub fn expected_observation_derivative(&self, prediction: f64) -> f64 {
+    pub fn expected_observation_derivative(
+        &self,
+        prediction: f64,
+        lag: Option<ObservedLag>,
+    ) -> f64 {
         if let Some(expr) = &self.expected_observation {
             let mut params = BTreeMap::new();
             for (id, val) in self.parameter_ids.iter().zip(&self.parameter_values) {
@@ -1893,13 +2004,14 @@ impl CompiledCustomLikelihood {
             let mut pred_dual = SecondOrderDual::constant(prediction, 1);
             pred_dual.gradient[0] = 1.0;
             let defs = BTreeMap::new();
-            evaluate_likelihood_expression_forward(
+            evaluate_likelihood_expression_forward_with_lag(
                 expr,
                 &defs,
                 &params,
                 &pred_dual,
                 None,
                 CensoringLimits::NONE,
+                lag,
             )
             .map(|d| d.gradient[0])
             .unwrap_or(1.0)
@@ -1910,14 +2022,14 @@ impl CompiledCustomLikelihood {
 }
 
 impl ResidualError {
-    /// Computes the expected observation value E[Y | pred, sigma] for diagnostics (PRED / IPRED).
-    pub fn expected_observation(&self, prediction: f64) -> f64 {
+    /// Computes the expected observation value E[Y | pred, sigma, lag] for diagnostics (PRED / IPRED).
+    pub fn expected_observation(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
         match self {
             Self::Additive { .. }
             | Self::Proportional { .. }
             | Self::Combined { .. }
             | Self::LogNormal { .. } => prediction,
-            Self::Custom(custom) => custom.expected_observation(prediction),
+            Self::Custom(custom) => custom.expected_observation(prediction, lag),
         }
     }
 
@@ -1934,17 +2046,21 @@ impl ResidualError {
     }
 
     /// Computes the derivative of the expected observation w.r.t. prediction: d(E[Y])/d(pred).
-    pub fn expected_observation_derivative(&self, prediction: f64) -> f64 {
+    pub fn expected_observation_derivative(
+        &self,
+        prediction: f64,
+        lag: Option<ObservedLag>,
+    ) -> f64 {
         match self {
             Self::Additive { .. }
             | Self::Proportional { .. }
             | Self::Combined { .. }
             | Self::LogNormal { .. } => 1.0,
-            Self::Custom(custom) => custom.expected_observation_derivative(prediction),
+            Self::Custom(custom) => custom.expected_observation_derivative(prediction, lag),
         }
     }
 
-    pub fn variance(&self, prediction: f64) -> f64 {
+    pub fn variance(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
         match self {
             Self::Additive { sigma_add } => sigma_add.powi(2),
             Self::Proportional { sigma_prop } => (sigma_prop * prediction).powi(2).max(1e-24),
@@ -1955,12 +2071,12 @@ impl ResidualError {
             Self::LogNormal { sigma_log } => sigma_log.powi(2),
             Self::Custom(custom) => match custom.family {
                 LikelihoodFamily::BernoulliLogit => {
-                    let p = custom.expected_observation(prediction);
+                    let p = custom.expected_observation(prediction, lag);
                     (p * (1.0 - p)).max(1e-12)
                 }
                 LikelihoodFamily::ExponentialTte => (1.0 / prediction.powi(2)).max(1e-12),
                 _ => {
-                    let fw = self.fisher_weight(prediction);
+                    let fw = self.fisher_weight(prediction, lag);
                     if fw > 1e-24 {
                         1.0 / fw
                     } else {
@@ -1978,22 +2094,27 @@ impl ResidualError {
     /// prediction-dependent variance itself, not just the leading `1/variance` term, so it
     /// matches the true expected information rather than a Gauss-Newton approximation that
     /// drops it.
-    pub fn fisher_weight(&self, prediction: f64) -> f64 {
+    pub fn fisher_weight(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
         match self {
             Self::LogNormal { sigma_log } => 1.0 / (sigma_log * prediction.max(1e-12)).powi(2),
-            Self::Additive { .. } => 1.0 / self.variance(prediction),
+            Self::Additive { .. } => 1.0 / self.variance(prediction, lag),
             Self::Proportional { sigma_prop } => {
-                let variance = self.variance(prediction).max(1e-24);
+                let variance = self.variance(prediction, lag).max(1e-24);
                 let derivative = 2.0 * sigma_prop.powi(2) * prediction;
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
             }
             Self::Combined { sigma_prop, .. } => {
-                let variance = self.variance(prediction).max(1e-24);
+                let variance = self.variance(prediction, lag).max(1e-24);
                 let derivative = 2.0 * sigma_prop.powi(2) * prediction;
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
             }
-            Self::Custom(custom) if custom.family == LikelihoodFamily::MixedLikelihood => {
-                distributions::mixed::expected_score_squared(custom, prediction).unwrap_or(f64::NAN)
+            Self::Custom(custom)
+                if custom.family == LikelihoodFamily::MixedLikelihood
+                    || (custom.family == LikelihoodFamily::ObservedLagLikelihood
+                        && custom.fisher_weight.is_none()) =>
+            {
+                distributions::mixed::expected_score_squared(custom, prediction, lag)
+                    .unwrap_or(f64::NAN)
             }
             Self::Custom(custom) => {
                 if let Some(fw_expr) = &custom.fisher_weight {
@@ -2002,13 +2123,14 @@ impl ResidualError {
                         params.insert(id.clone(), *val);
                     }
                     let defs = BTreeMap::new();
-                    evaluate_likelihood_expression(
+                    evaluate_likelihood_expression_with_lag(
                         fw_expr,
                         &defs,
                         &params,
                         prediction,
                         None,
                         CensoringLimits::NONE,
+                        lag,
                     )
                     .unwrap_or(1.0)
                     .max(0.0)
@@ -9889,6 +10011,13 @@ transit_absorption_linear component"
                 }
             }
             ObservationLikelihood::Distribution { family, parameters } => {
+                if distributions::has_lagged_binding(parameters) {
+                    return Err(MantraError::Validation(
+                        "a `lagged` parameter binding is legal only inside an \
+`observed_lag_likelihood` transition"
+                            .into(),
+                    ));
+                }
                 distributions::validate_residual_bindings(*family, parameters, &self.parameters)?;
                 let built = distributions::build(*family, parameters)?;
                 if !built.uses_prediction {
@@ -9901,6 +10030,45 @@ structural prediction would never enter the likelihood",
                 for expression in [
                     Some(&built.observed_nll),
                     built.censored_nll.as_ref(),
+                    built.fisher_weight.as_ref().ok(),
+                    built.expected_observation.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    visit_expression_references(
+                        expression,
+                        definitions,
+                        fixed,
+                        &BTreeSet::new(),
+                        None,
+                        true,
+                    )?;
+                }
+            }
+            ObservationLikelihood::ObservedLagLikelihood {
+                initial,
+                transitions,
+                otherwise,
+            } => {
+                distributions::observed_lag::validate_residual_bindings(
+                    initial,
+                    transitions,
+                    otherwise.as_ref(),
+                    &self.parameters,
+                )?;
+                let built =
+                    distributions::observed_lag::build(initial, transitions, otherwise.as_ref())?
+                        .built;
+                if !built.uses_prediction {
+                    return Err(MantraError::Validation(
+                        "observed_lag_likelihood binds no distribution parameter to the \
+prediction, so the endpoint's structural prediction would never enter the likelihood"
+                            .into(),
+                    ));
+                }
+                for expression in [
+                    Some(&built.observed_nll),
                     built.fisher_weight.as_ref().ok(),
                     built.expected_observation.as_ref(),
                 ]
@@ -10632,6 +10800,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 ObservationLikelihood::Custom { .. }
                     | ObservationLikelihood::Distribution { .. }
                     | ObservationLikelihood::MixedLikelihood { .. }
+                    | ObservationLikelihood::ObservedLagLikelihood { .. }
             ) {
                 continue;
             }
@@ -12370,6 +12539,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::BernoulliLogit => "bernoulli_logit",
         ObservationLikelihood::Distribution { .. } => "distribution",
         ObservationLikelihood::MixedLikelihood { .. } => "mixed_likelihood",
+        ObservationLikelihood::ObservedLagLikelihood { .. } => "observed_lag_likelihood",
     }
 }
 
@@ -12395,6 +12565,11 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         ObservationLikelihood::MixedLikelihood { components } => {
             distributions::mixed::residual_ids(components)
         }
+        ObservationLikelihood::ObservedLagLikelihood {
+            initial,
+            transitions,
+            otherwise,
+        } => distributions::observed_lag::residual_ids(initial, transitions, otherwise.as_ref()),
     }
 }
 
@@ -12414,6 +12589,7 @@ fn likelihood_reads_observed_lag(likelihood: &ObservationLikelihood) -> bool {
         }
     }
     match likelihood {
+        ObservationLikelihood::ObservedLagLikelihood { .. } => true,
         ObservationLikelihood::Custom {
             observed_nll,
             censored_nll,
@@ -12507,6 +12683,7 @@ pub fn resolve_likelihood(
                 expected_observation: expected_observation.clone(),
                 bindings: None,
                 mixed: None,
+                observed_lag: None,
             }))
         }
         ObservationLikelihood::Distribution { family, parameters } => {
@@ -12528,6 +12705,35 @@ pub fn resolve_likelihood(
                 expected_observation: built.expected_observation,
                 bindings: Some(distributions::compiled_bindings(*family, parameters)),
                 mixed: None,
+                observed_lag: None,
+            }))
+        }
+        ObservationLikelihood::ObservedLagLikelihood {
+            initial,
+            transitions,
+            otherwise,
+        } => {
+            let built =
+                distributions::observed_lag::build(initial, transitions, otherwise.as_ref())?;
+            let expected_information = built.expected_information();
+            let mut values = Vec::with_capacity(built.built.residual_ids.len());
+            for id in &built.built.residual_ids {
+                values.push(value(id)?);
+            }
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                family: LikelihoodFamily::ObservedLagLikelihood,
+                expected_information,
+                parameter_ids: built.built.residual_ids.clone(),
+                parameter_values: values,
+                observed_nll: built.built.observed_nll,
+                censored_nll: None,
+                right_censored_nll: None,
+                interval_censored_nll: None,
+                fisher_weight: built.built.fisher_weight.ok(),
+                expected_observation: built.built.expected_observation,
+                bindings: None,
+                mixed: None,
+                observed_lag: Some(built.compiled),
             }))
         }
         ObservationLikelihood::MixedLikelihood { components } => {
@@ -12550,6 +12756,7 @@ pub fn resolve_likelihood(
                 expected_observation: built.built.expected_observation,
                 bindings: None,
                 mixed: Some(built.compiled),
+                observed_lag: None,
             }))
         }
         ObservationLikelihood::Poisson => {
@@ -12591,6 +12798,7 @@ pub fn resolve_likelihood(
                 expected_observation: Some(Expression::Prediction),
                 bindings: None,
                 mixed: None,
+                observed_lag: None,
             }))
         }
         ObservationLikelihood::NegativeBinomial { alpha } => {
@@ -12669,6 +12877,7 @@ pub fn resolve_likelihood(
                 expected_observation: Some(Expression::Prediction),
                 bindings: None,
                 mixed: None,
+                observed_lag: None,
             }))
         }
         ObservationLikelihood::ExponentialTte => {
@@ -12702,6 +12911,7 @@ pub fn resolve_likelihood(
                 }),
                 bindings: None,
                 mixed: None,
+                observed_lag: None,
             }))
         }
         ObservationLikelihood::BernoulliLogit => {
@@ -12739,6 +12949,7 @@ pub fn resolve_likelihood(
                 }),
                 bindings: None,
                 mixed: None,
+                observed_lag: None,
             }))
         }
     };

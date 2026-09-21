@@ -23,7 +23,7 @@ use crate::{
     ExpectedInformationSupport, Expression, ForwardValue, MixedExpectation, ParameterDomain,
     ParameterRole, PopulationParameter, SelectComparison,
 };
-use mantra_types::{MantraError, Result, SemanticId};
+use mantra_types::{MantraError, ObservedLag, Result, SemanticId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -220,6 +220,16 @@ fn check_structure(components: &[MixedComponent]) -> Result<()> {
 comparable; use point masses for the atoms of a continuous mixture",
         ));
     }
+    for component in components {
+        if let MixedComponent::Distribution { parameters, .. } = component {
+            if super::has_lagged_binding(parameters) {
+                return Err(structure_error(
+                    "a `lagged` parameter binding is legal only inside an \
+`observed_lag_likelihood` transition",
+                ));
+            }
+        }
+    }
     let mut point_values: Vec<f64> = Vec::new();
     for component in components {
         match component {
@@ -363,6 +373,9 @@ belong to one component or weight",
                     .iter()
                     .map(|spec| match &parameters[&spec.name] {
                         ParameterBinding::Prediction { link } => CompiledBinding::Prediction(*link),
+                        ParameterBinding::Lagged { .. } => {
+                            unreachable!("check_structure rejects lagged bindings")
+                        }
                         ParameterBinding::Residual { id } => {
                             CompiledBinding::Residual(position(id))
                         }
@@ -488,6 +501,7 @@ belong to one component or weight",
             fisher_weight: Err("a mixture has no closed-form expected information"),
             residual_ids: ids,
             uses_prediction,
+            uses_lag: false,
         },
         compiled: CompiledMixed {
             components: compiled_components,
@@ -588,10 +602,15 @@ struct ScoreEvaluator<'a> {
     custom: &'a CompiledCustomLikelihood,
     parameters: BTreeMap<SemanticId, ForwardValue>,
     seed: ForwardValue,
+    lag: Option<ObservedLag>,
 }
 
 impl<'a> ScoreEvaluator<'a> {
-    fn new(custom: &'a CompiledCustomLikelihood, prediction: f64) -> Self {
+    fn new(
+        custom: &'a CompiledCustomLikelihood,
+        prediction: f64,
+        lag: Option<ObservedLag>,
+    ) -> Self {
         let mut seed = ForwardValue::constant(prediction, 1);
         seed.derivatives[0] = 1.0;
         Self {
@@ -608,18 +627,20 @@ impl<'a> ScoreEvaluator<'a> {
                 )
                 .collect(),
             seed,
+            lag,
         }
     }
 
     /// `(score, mass)` at `y`; `None` where `y` has no mass (the nll is a domain error).
     fn at(&self, y: f64) -> Option<(f64, f64)> {
-        let nll = crate::evaluate_likelihood_expression_forward(
+        let nll = crate::evaluate_likelihood_expression_forward_with_lag(
             &self.custom.observed_nll,
             &BTreeMap::new(),
             &self.parameters,
             &self.seed,
             Some(y),
             CensoringLimits::NONE,
+            self.lag,
         )
         .ok()?;
         let (mass, score) = ((-nll.value).exp(), nll.derivatives[0]);
@@ -644,23 +665,37 @@ const MASS_TOLERANCE: f64 = 1e-6;
 /// score. The quadrature also integrates the probability itself and refuses a result whose total
 /// mass is not one, so a peak the scan missed is an error rather than a silently small weight.
 /// Nothing here is estimated from data.
-pub fn expected_score_squared(custom: &CompiledCustomLikelihood, prediction: f64) -> Result<f64> {
-    let mixture = custom.mixed.as_ref().ok_or_else(|| {
-        structure_error("a likelihood compiled without a mixture has no mixture expectation")
-    })?;
-    let atoms: Vec<f64> = mixture
-        .components
-        .iter()
-        .filter_map(|component| match component.source {
-            CompiledMixedSource::PointMass(value) => Some(value),
-            CompiledMixedSource::Distribution { .. } => None,
-        })
-        .collect();
-    let evaluator = ScoreEvaluator::new(custom, prediction);
-    match mixture
-        .expectation
-        .ok_or_else(|| structure_error("expected information is not evaluated for this mixture"))?
-    {
+pub fn expected_score_squared(
+    custom: &CompiledCustomLikelihood,
+    prediction: f64,
+    lag: Option<ObservedLag>,
+) -> Result<f64> {
+    // A mixture carries its atoms and expectation; an observed-lag likelihood has no atoms and a
+    // single expectation for the union of its branches, evaluated conditional on the record's lag.
+    let (atoms, expectation): (Vec<f64>, Option<MixedExpectation>) =
+        if let Some(mixture) = custom.mixed.as_ref() {
+            (
+                mixture
+                    .components
+                    .iter()
+                    .filter_map(|component| match component.source {
+                        CompiledMixedSource::PointMass(value) => Some(value),
+                        CompiledMixedSource::Distribution { .. } => None,
+                    })
+                    .collect(),
+                mixture.expectation,
+            )
+        } else if let Some(lagged) = custom.observed_lag.as_ref() {
+            (Vec::new(), lagged.expectation)
+        } else {
+            return Err(structure_error(
+                "a likelihood compiled without a mixture or a lag has no enumerated expectation",
+            ));
+        };
+    let evaluator = ScoreEvaluator::new(custom, prediction, lag);
+    match expectation.ok_or_else(|| {
+        structure_error("expected information is not evaluated for this likelihood")
+    })? {
         MixedExpectation::Enumerate { start } => {
             let (mut total, mut information) = (0.0, 0.0);
             for atom in atoms.iter().filter(|a| a.fract() != 0.0) {
@@ -685,7 +720,7 @@ pub fn expected_score_squared(custom: &CompiledCustomLikelihood, prediction: f64
             ))
         }
         MixedExpectation::Unit | MixedExpectation::PositiveLine => {
-            let unit = mixture.expectation == Some(MixedExpectation::Unit);
+            let unit = expectation == Some(MixedExpectation::Unit);
             let (mut atom_mass, mut atom_information) = (0.0, 0.0);
             for atom in &atoms {
                 if let Some((score, mass)) = evaluator.at(*atom) {

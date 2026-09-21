@@ -2474,7 +2474,7 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
                         + value.ln();
                 }
                 _ => {
-                    let variance = residual.variance(row.prediction).max(1e-24);
+                    let variance = residual.variance(row.prediction, row.lag).max(1e-24);
                     nll += 0.5
                         * ((2.0 * PI * variance).ln()
                             + (value - row.prediction).powi(2) / variance);
@@ -2491,7 +2491,7 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
                     ((lloq.ln() - row.prediction.ln()) / sigma_log, 0.0)
                 }
                 _ => (
-                    (lloq - row.prediction) / residual.variance(row.prediction).sqrt(),
+                    (lloq - row.prediction) / residual.variance(row.prediction, row.lag).sqrt(),
                     0.0,
                 ),
             };
@@ -3531,7 +3531,7 @@ pub fn subject_data_fisher_information(
         }
         let weight = model
             .endpoint_residual(prediction.endpoint)
-            .fisher_weight(prediction.prediction);
+            .fisher_weight(prediction.prediction, prediction.lag);
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_derivatives) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_derivatives) {
                 *cell += weight * left * right;
@@ -5652,9 +5652,10 @@ mod tests {
             ) {
                 continue;
             }
-            let weight = model
-                .primary_residual()
-                .fisher_weight(sensitivity.prediction.prediction);
+            let weight = model.primary_residual().fisher_weight(
+                sensitivity.prediction.prediction,
+                sensitivity.prediction.lag,
+            );
             for (row, left) in expected.iter_mut().zip(&sensitivity.eta_gradient) {
                 for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
                     *cell += weight * left * right;
@@ -6923,9 +6924,10 @@ mod tests {
             else {
                 continue;
             };
-            let fisher_weight = plan
-                .primary_residual()
-                .fisher_weight(sensitivity.prediction.prediction);
+            let fisher_weight = plan.primary_residual().fisher_weight(
+                sensitivity.prediction.prediction,
+                sensitivity.prediction.lag,
+            );
             for i in 0..q {
                 for j in 0..q {
                     mismatch[i][j] += (d2 - fisher_weight)

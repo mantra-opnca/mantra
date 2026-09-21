@@ -22,10 +22,10 @@ use super::normal_cdf;
 fn variance_derivatives(residual: &ResidualError, prediction: f64) -> (f64, f64, f64) {
     match residual {
         ResidualError::Additive { .. } | ResidualError::LogNormal { .. } => {
-            (residual.variance(prediction), 0.0, 0.0)
+            (residual.variance(prediction, None), 0.0, 0.0)
         }
         ResidualError::Proportional { sigma_prop } | ResidualError::Combined { sigma_prop, .. } => {
-            let v = residual.variance(prediction);
+            let v = residual.variance(prediction, None);
             (
                 v,
                 2.0 * sigma_prop.powi(2) * prediction,
@@ -144,13 +144,13 @@ fn variance_joint_derivatives(
 ) -> (f64, Vec<f64>, Vec<Vec<f64>>) {
     match residual {
         ResidualError::Additive { sigma_add } => {
-            let v = residual.variance(prediction);
+            let v = residual.variance(prediction, None);
             let dv = vec![0.0, 2.0 * sigma_add];
             let d2v = vec![vec![0.0, 0.0], vec![0.0, 2.0]];
             (v, dv, d2v)
         }
         ResidualError::Proportional { sigma_prop } => {
-            let v = residual.variance(prediction);
+            let v = residual.variance(prediction, None);
             let dv = vec![
                 2.0 * sigma_prop.powi(2) * prediction,
                 2.0 * sigma_prop * prediction.powi(2),
@@ -165,7 +165,7 @@ fn variance_joint_derivatives(
             sigma_add,
             sigma_prop,
         } => {
-            let v = residual.variance(prediction);
+            let v = residual.variance(prediction, None);
             // Joint order matches `residual_parameter_ids`: [pred, sigma_add, sigma_prop].
             let dv = vec![
                 2.0 * sigma_prop.powi(2) * prediction,

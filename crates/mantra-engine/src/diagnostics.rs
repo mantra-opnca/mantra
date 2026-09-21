@@ -689,16 +689,17 @@ pub fn compute_population_diagnostics(
                     y_obs.push(y);
                     let pred_raw = row.prediction.prediction;
                     let residual = model.endpoint_residual(row.prediction.endpoint);
-                    let ipred_val = residual.expected_observation(pred_raw);
+                    let ipred_val = residual.expected_observation(pred_raw, row.prediction.lag);
                     ipred_obs.push(ipred_val);
-                    let d_mu_d_pred = residual.expected_observation_derivative(pred_raw);
+                    let d_mu_d_pred =
+                        residual.expected_observation_derivative(pred_raw, row.prediction.lag);
                     let eta_sens: Vec<f64> = row
                         .eta_derivatives
                         .iter()
                         .map(|&d| d * d_mu_d_pred)
                         .collect();
                     j_obs.push(eta_sens);
-                    let v = residual.variance(pred_raw);
+                    let v = residual.variance(pred_raw, row.prediction.lag);
                     var_obs.push(v);
                 }
             }
@@ -810,8 +811,8 @@ pub fn compute_population_diagnostics(
             let pred_raw = p_row.prediction;
             let ipred_raw = ip_row.prediction.prediction;
             let residual = model.endpoint_residual(ip_row.prediction.endpoint);
-            let pred_val = residual.expected_observation(pred_raw);
-            let ipred_val = residual.expected_observation(ipred_raw);
+            let pred_val = residual.expected_observation(pred_raw, p_row.lag);
+            let ipred_val = residual.expected_observation(ipred_raw, ip_row.prediction.lag);
             let state = ip_row.prediction.record_state;
             let obs = ip_row.prediction.observation;
 
@@ -823,8 +824,8 @@ pub fn compute_population_diagnostics(
                     };
                     let res_val = y - pred_val;
                     let ires_val = y - ipred_val;
-                    let pred_sd = residual.variance(pred_raw).sqrt();
-                    let ipred_sd = residual.variance(ipred_raw).sqrt();
+                    let pred_sd = residual.variance(pred_raw, p_row.lag).sqrt();
+                    let ipred_sd = residual.variance(ipred_raw, ip_row.prediction.lag).sqrt();
                     let wres_val = if pred_sd > 0.0 {
                         res_val / pred_sd
                     } else {
@@ -1798,8 +1799,8 @@ one no subject ever realizes (OCC3): OCC1={}, OCC3={}",
             assert!((res.ires.unwrap() - expected_ires).abs() < 1e-12);
 
             // Pearson weighted residuals match (obs - expected) / sqrt(variance)
-            let pred_sd = model.primary_residual().variance(pred).sqrt();
-            let ipred_sd = model.primary_residual().variance(ipred).sqrt();
+            let pred_sd = model.primary_residual().variance(pred, None).sqrt();
+            let ipred_sd = model.primary_residual().variance(ipred, None).sqrt();
             assert!((res.wres.unwrap() - expected_res / pred_sd).abs() < 1e-12);
             assert!((res.iwres.unwrap() - expected_ires / ipred_sd).abs() < 1e-12);
         }
@@ -1811,16 +1812,16 @@ one no subject ever realizes (OCC3): OCC1={}, OCC3={}",
         let bernoulli_res = resolve_likelihood(&bernoulli_spec, &BTreeMap::new()).unwrap();
         let logit_val = 1.25_f64;
         let expected_p = 1.0 / (1.0 + (-logit_val).exp());
-        assert!((bernoulli_res.expected_observation(logit_val) - expected_p).abs() < 1e-12);
-        assert!((0.0..=1.0).contains(&bernoulli_res.expected_observation(logit_val)));
+        assert!((bernoulli_res.expected_observation(logit_val, None) - expected_p).abs() < 1e-12);
+        assert!((0.0..=1.0).contains(&bernoulli_res.expected_observation(logit_val, None)));
 
         // Derivative d(p)/d(logit) = p * (1 - p)
         let expected_deriv = expected_p * (1.0 - expected_p);
         assert!(
-            (bernoulli_res.expected_observation_derivative(logit_val) - expected_deriv).abs()
+            (bernoulli_res.expected_observation_derivative(logit_val, None) - expected_deriv).abs()
                 < 1e-12
         );
-        assert!((bernoulli_res.variance(logit_val) - expected_deriv).abs() < 1e-12);
+        assert!((bernoulli_res.variance(logit_val, None) - expected_deriv).abs() < 1e-12);
     }
 
     #[test]

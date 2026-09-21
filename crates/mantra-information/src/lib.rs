@@ -74,7 +74,7 @@ use mantra_model::{
     cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LaplaceGradientBackend, ResidualError,
     RuntimePolicy,
 };
-use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -205,8 +205,8 @@ pub fn fixed_log_coordinates(model: &ExecutableModelPlan) -> Vec<f64> {
     model.fixed_log_coordinates()
 }
 
-fn fisher_weight(error: &ResidualError, prediction: f64) -> f64 {
-    error.fisher_weight(prediction)
+fn fisher_weight(error: &ResidualError, prediction: f64, lag: Option<ObservedLag>) -> f64 {
+    error.fisher_weight(prediction, lag)
 }
 
 /// The observation-model label of a plan: the single endpoint's error model name, or one
@@ -374,6 +374,7 @@ where
                     let weight = fisher_weight(
                         model.endpoint_residual(base[row].endpoint),
                         base[row].prediction,
+                        base[row].lag,
                     );
                     for (values_row, left) in record_values
                         .iter_mut()
@@ -956,6 +957,9 @@ struct SubjectLinearization {
     /// Index into `ExecutableModelPlan::endpoints` of each included record (issue #46): selects
     /// the record's own error model in `R` and in its derivative w.r.t. residual coordinates.
     included_endpoints: Vec<usize>,
+    /// Each included record's observed lag (issue #82, stage 6), which a lagged likelihood's
+    /// weight is conditional on.
+    included_lags: Vec<Option<ObservedLag>>,
     jacobian: Vec<Vec<f64>>,
     covariance: Vec<Vec<f64>>,
 }
@@ -986,6 +990,8 @@ fn subject_linearization(
         .collect();
     let included_predictions: Vec<f64> = included.iter().map(|&row| base[row].prediction).collect();
     let included_endpoints: Vec<usize> = included.iter().map(|&row| base[row].endpoint).collect();
+    let included_lags: Vec<Option<ObservedLag>> =
+        included.iter().map(|&row| base[row].lag).collect();
     let jacobian: Vec<Vec<f64>> = included
         .iter()
         .map(|&row| sensitivities[row].eta_derivatives.clone())
@@ -1005,6 +1011,7 @@ fn subject_linearization(
                     / fisher_weight(
                         model.endpoint_residual(included_endpoints[r]),
                         included_predictions[r],
+                        included_lags[r],
                     );
             }
             covariance[r][c] = value;
@@ -1013,6 +1020,7 @@ fn subject_linearization(
     Ok(SubjectLinearization {
         included_predictions,
         included_endpoints,
+        included_lags,
         jacobian,
         covariance,
     })
@@ -1409,8 +1417,9 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                                 // Only the endpoint that owns coordinate `b` changes; every other
                                 // record's plus/minus weights are identical, so its entry is 0.
                                 let endpoint = linearization.included_endpoints[row];
-                                let r_plus = 1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction);
-                                let r_minus = 1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction);
+                                let lag = linearization.included_lags[row];
+                                let r_plus = 1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction, lag);
+                                let r_minus = 1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction, lag);
                                 derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                             }
                             derivatives.push(derivative);
@@ -1473,8 +1482,9 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                                 // Only the endpoint that owns coordinate `b` changes; every other
                                 // record's plus/minus weights are identical, so its entry is 0.
                                 let endpoint = linearization.included_endpoints[row];
-                                let r_plus = 1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction);
-                                let r_minus = 1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction);
+                                let lag = linearization.included_lags[row];
+                                let r_plus = 1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction, lag);
+                                let r_minus = 1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction, lag);
                                 derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                             }
                             derivatives.push(derivative);
@@ -2482,6 +2492,7 @@ mod tests {
                 expected_observation: None,
                 bindings: None,
                 mixed: None,
+                observed_lag: None,
             }),
             other => panic!("unexpected residual {other:?}"),
         };
@@ -2710,10 +2721,19 @@ mod tests {
                     for (row, &prediction) in linearization.included_predictions.iter().enumerate()
                     {
                         let endpoint = linearization.included_endpoints[row];
-                        let r_plus =
-                            1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction);
+                        let lag = linearization.included_lags[row];
+                        let r_plus = 1.0
+                            / fisher_weight(
+                                model_plus.endpoint_residual(endpoint),
+                                prediction,
+                                lag,
+                            );
                         let r_minus = 1.0
-                            / fisher_weight(model_minus.endpoint_residual(endpoint), prediction);
+                            / fisher_weight(
+                                model_minus.endpoint_residual(endpoint),
+                                prediction,
+                                lag,
+                            );
                         derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
                     }
                     derivatives.push(derivative);

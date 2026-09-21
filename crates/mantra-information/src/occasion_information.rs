@@ -50,7 +50,7 @@ use mantra_engine::occasions::{build_subject_schedule, SubjectOccasionSchedule};
 use mantra_engine::PredictionRecordState;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, ObservedLag, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
@@ -62,6 +62,8 @@ struct OccasionSubjectLinearization {
     included_predictions: Vec<f64>,
     /// Endpoint index of each included record (issue #46).
     included_endpoints: Vec<usize>,
+    /// Each included record's observed lag (issue #82, stage 6).
+    included_lags: Vec<Option<ObservedLag>>,
     /// `records x (q + r*K)`, `[eta; kappa_group_0; ...]` order.
     latent_jacobian: Vec<Vec<f64>>,
     /// `V = J * Sigma_latent * J^T + R`.
@@ -89,6 +91,8 @@ fn occasion_linearization_from_sensitivities(
         .collect();
     let included_predictions: Vec<f64> = included.iter().map(|s| s.prediction.prediction).collect();
     let included_endpoints: Vec<usize> = included.iter().map(|s| s.prediction.endpoint).collect();
+    let included_lags: Vec<Option<ObservedLag>> =
+        included.iter().map(|s| s.prediction.lag).collect();
     let latent_jacobian: Vec<Vec<f64>> =
         included.iter().map(|s| s.latent_gradient.clone()).collect();
     let pi = model.occasion_block.as_ref().map(|block| &block.pi);
@@ -119,6 +123,7 @@ fn occasion_linearization_from_sensitivities(
                     / fisher_weight(
                         model.endpoint_residual(included_endpoints[row]),
                         included_predictions[row],
+                        included_lags[row],
                     );
             }
             covariance[row][col] = value;
@@ -127,6 +132,7 @@ fn occasion_linearization_from_sensitivities(
     Ok(OccasionSubjectLinearization {
         included_predictions,
         included_endpoints,
+        included_lags,
         latent_jacobian,
         covariance,
         group_count,
@@ -193,6 +199,7 @@ fn accumulate_fixed_information(
         let weight = fisher_weight(
             model.endpoint_residual(sensitivity.prediction.endpoint),
             sensitivity.prediction.prediction,
+            sensitivity.prediction.lag,
         );
         for a in 0..p {
             for b in 0..p {
@@ -429,10 +436,11 @@ pub fn occasion_expected_information_blocks_cached(
             let mut derivative = vec![vec![0.0; m]; m];
             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                 let endpoint = linearization.included_endpoints[row];
+                let lag = linearization.included_lags[row];
                 let r_plus =
-                    1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction);
+                    1.0 / fisher_weight(model_plus.endpoint_residual(endpoint), prediction, lag);
                 let r_minus =
-                    1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction);
+                    1.0 / fisher_weight(model_minus.endpoint_residual(endpoint), prediction, lag);
                 derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
             }
             derivatives.push(derivative);

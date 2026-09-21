@@ -2194,7 +2194,7 @@ pub(crate) fn subject_occasion_aware_data_fisher_information(
         }
         let weight = model
             .endpoint_residual(prediction.endpoint)
-            .fisher_weight(prediction.prediction);
+            .fisher_weight(prediction.prediction, prediction.lag);
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_gradient) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
                 *cell += weight * left * right;
@@ -2238,7 +2238,7 @@ pub(crate) fn subject_occasion_aware_screening_inputs(
         }
         let weight = model
             .endpoint_residual(prediction.endpoint)
-            .fisher_weight(prediction.prediction);
+            .fisher_weight(prediction.prediction, prediction.lag);
         for (cell, g) in information_diagonal
             .iter_mut()
             .zip(&sensitivity.eta_gradient)

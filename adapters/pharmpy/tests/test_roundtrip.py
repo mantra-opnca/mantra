@@ -212,6 +212,26 @@ def test_mixed_likelihood_stops_translation():
         raise AssertionError("a mixed_likelihood was silently translated")
 
 
+def test_observed_lag_likelihood_stops_translation():
+    """Issue #82, stage 6: an `observed_lag_likelihood` (a Markov chain on the previous observation)
+    has no PharmPy equivalent, so translation must stop with an explicit unsupported error rather
+    than emit a model that ignores the lag."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    branch = {"kind": "distribution", "family": "bernoulli", "parameters": {"theta": {"prediction": {"link": "logit"}}}}
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "observed_lag_likelihood",
+        "initial": branch,
+        "transitions": [{"from": 0.0, "to": branch}, {"from": 1.0, "to": branch}],
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: observed_lag_likelihood" in str(error)
+    else:
+        raise AssertionError("an observed_lag_likelihood was silently translated")
+
+
 def test_occasion_level_block_stops_export():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
