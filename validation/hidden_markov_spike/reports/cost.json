@@ -1,0 +1,254 @@
+[
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 10,
+    "seconds": 0.000256792,
+    "states": 2
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 10,
+    "seconds": 0.000213417,
+    "states": 2
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 10,
+    "seconds": 0.000426958,
+    "states": 2
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 10,
+    "seconds": 0.001509541,
+    "states": 2
+  },
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 50,
+    "seconds": 0.000415667,
+    "states": 2
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 50,
+    "seconds": 0.000836958,
+    "states": 2
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 50,
+    "seconds": 0.001731792,
+    "states": 2
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 50,
+    "seconds": 0.007046792,
+    "states": 2
+  },
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 200,
+    "seconds": 0.000721708,
+    "states": 2
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 200,
+    "seconds": 0.0020775,
+    "states": 2
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 200,
+    "seconds": 0.003995959,
+    "states": 2
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 200,
+    "seconds": 0.021212208,
+    "states": 2
+  },
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 10,
+    "seconds": 0.000045083,
+    "states": 3
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 10,
+    "seconds": 0.000141083,
+    "states": 3
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 10,
+    "seconds": 0.000379458,
+    "states": 3
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 10,
+    "seconds": 0.001964417,
+    "states": 3
+  },
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 50,
+    "seconds": 0.00023125,
+    "states": 3
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 50,
+    "seconds": 0.000735834,
+    "states": 3
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 50,
+    "seconds": 0.002051708,
+    "states": 3
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 50,
+    "seconds": 0.010307208,
+    "states": 3
+  },
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 200,
+    "seconds": 0.000881917,
+    "states": 3
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 200,
+    "seconds": 0.003001333,
+    "states": 3
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 200,
+    "seconds": 0.007887,
+    "states": 3
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 200,
+    "seconds": 0.03999225,
+    "states": 3
+  },
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 10,
+    "seconds": 0.000093417,
+    "states": 5
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 10,
+    "seconds": 0.000342417,
+    "states": 5
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 10,
+    "seconds": 0.000915833,
+    "states": 5
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 10,
+    "seconds": 0.004716125,
+    "states": 5
+  },
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 50,
+    "seconds": 0.0004705,
+    "states": 5
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 50,
+    "seconds": 0.001800875,
+    "states": 5
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 50,
+    "seconds": 0.004935167,
+    "states": 5
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 50,
+    "seconds": 0.025405791,
+    "states": 5
+  },
+  {
+    "dimension": 3,
+    "order": 2,
+    "records": 200,
+    "seconds": 0.001893708,
+    "states": 5
+  },
+  {
+    "dimension": 12,
+    "order": 2,
+    "records": 200,
+    "seconds": 0.00731625,
+    "states": 5
+  },
+  {
+    "dimension": 6,
+    "order": 3,
+    "records": 200,
+    "seconds": 0.019644084,
+    "states": 5
+  },
+  {
+    "dimension": 6,
+    "order": 4,
+    "records": 200,
+    "seconds": 0.102222125,
+    "states": 5
+  }
+]
