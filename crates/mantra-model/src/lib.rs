@@ -514,6 +514,28 @@ impl OccasionRule {
 }
 
 /// A small estimator-independent expression grammar, never embedded executable text.
+/// The comparison a [`Expression::Select`] applies to its `lhs` and `rhs`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectComparison {
+    /// `lhs == rhs` (exact floating-point equality; intended for integer-valued data).
+    Eq,
+    /// `lhs > rhs`.
+    Gt,
+    /// `lhs >= rhs`.
+    Ge,
+}
+
+impl SelectComparison {
+    fn holds(self, lhs: f64, rhs: f64) -> bool {
+        match self {
+            SelectComparison::Eq => lhs == rhs,
+            SelectComparison::Gt => lhs > rhs,
+            SelectComparison::Ge => lhs >= rhs,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Expression {
@@ -610,6 +632,46 @@ pub enum Expression {
     },
     Digamma {
         arg: Box<Expression>,
+    },
+    /// `ln(1 + x)`, exact near `x = 0`; requires `x > -1`.
+    Log1p {
+        arg: Box<Expression>,
+    },
+    /// `exp(x) - 1`, exact near `x = 0`.
+    Expm1 {
+        arg: Box<Expression>,
+    },
+    /// The error function.
+    Erf {
+        arg: Box<Expression>,
+    },
+    /// `ln Phi(x)` for the standard normal CDF `Phi`, stable in both tails (the lower tail does not
+    /// underflow or cancel, the upper tail does not round to `0`).
+    LogNdtr {
+        arg: Box<Expression>,
+    },
+    /// `ln B(left, right) = lgamma(left) + lgamma(right) - lgamma(left + right)`; both arguments
+    /// must be positive.
+    Lbeta {
+        left: Box<Expression>,
+        right: Box<Expression>,
+    },
+    /// `ln(sum_i exp(args_i))`, evaluated with the maximum subtracted so it neither overflows nor
+    /// underflows; its derivative is the softmax of the arguments. Requires at least one argument.
+    Logsumexp {
+        args: Vec<Expression>,
+    },
+    /// Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided
+    /// on plain values, so it is not differentiated: only the chosen branch contributes derivatives.
+    /// That is exact — not a subgradient convention — because `lhs` and `rhs` may only read data
+    /// (`observation`, `lloq`) and constants, never a parameter, so the condition cannot change
+    /// under a parameter perturbation. Legal only inside likelihood expressions.
+    Select {
+        cmp: SelectComparison,
+        lhs: Box<Expression>,
+        rhs: Box<Expression>,
+        then: Box<Expression>,
+        otherwise: Box<Expression>,
     },
     Sqrt {
         arg: Box<Expression>,
@@ -1538,7 +1600,7 @@ pub enum ResidualError {
     Proportional { sigma_prop: f64 },
     Combined { sigma_add: f64, sigma_prop: f64 },
     LogNormal { sigma_log: f64 },
-    Custom(CompiledCustomLikelihood),
+    Custom(Box<CompiledCustomLikelihood>),
 }
 
 impl CompiledCustomLikelihood {
@@ -6793,6 +6855,7 @@ pub trait DualNumber: Clone {
     fn abs(&self) -> Self;
     fn lgamma(&self) -> Result<Self>;
     fn digamma(&self) -> Result<Self>;
+    fn special_unary(&self, op: SpecialUnary) -> Result<Self>;
     fn min(&self, other: &Self) -> Self;
     fn max(&self, other: &Self) -> Self;
     fn is_finite(&self) -> bool;
@@ -6843,6 +6906,9 @@ pub trait DualNumber: Clone {
     }
     fn digamma_owned(self) -> Result<Self> {
         self.digamma()
+    }
+    fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+        self.special_unary(op)
     }
     fn min_owned(self, other: &Self) -> Self {
         self.min(other)
@@ -6976,6 +7042,89 @@ pub(crate) fn digamma_outer(x0: f64) -> Result<[f64; 5]> {
         special_functions::polygamma(3, x0),
         special_functions::polygamma(4, x0),
     ])
+}
+
+/// The grammar's accuracy-critical unary special functions (`log1p`, `expm1`, `erf`,
+/// `log_ndtr`). Unlike the operators composed from `exp`/`log`/arithmetic, composing these from
+/// the other primitives would lose precision (`log(1 + x)` near `0`, `1 - erfc` in a tail,
+/// `log(Phi(x))` for very negative `x`), so each carries its own closed-form derivative sequence
+/// through [`DualNumber::special_unary`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpecialUnary {
+    Log1p,
+    Expm1,
+    Erf,
+    LogNdtr,
+}
+
+/// The value of a [`SpecialUnary`] alone, with the grammar's domain rules: `log1p` requires
+/// `x > -1`; the others are defined on the whole real line.
+pub(crate) fn special_unary_value(op: SpecialUnary, x0: f64) -> Result<f64> {
+    match op {
+        SpecialUnary::Log1p => {
+            if x0 <= -1.0 {
+                return Err(MantraError::Numerical(
+                    "log1p expression received a value at or below -1".into(),
+                ));
+            }
+            Ok(x0.ln_1p())
+        }
+        SpecialUnary::Expm1 => Ok(x0.exp_m1()),
+        SpecialUnary::Erf => Ok(special_functions::erf(x0)),
+        SpecialUnary::LogNdtr => Ok(special_functions::ln_ndtr(x0)),
+    }
+}
+
+/// Closed-form derivative sequence `[phi, phi', phi'', phi''', phi'''']` at `x0` for a
+/// [`SpecialUnary`].
+pub(crate) fn special_unary_outer(op: SpecialUnary, x0: f64) -> Result<[f64; 5]> {
+    let value = special_unary_value(op, x0)?;
+    Ok(match op {
+        SpecialUnary::Log1p => {
+            let inv = 1.0 / (1.0 + x0);
+            [
+                value,
+                inv,
+                -inv * inv,
+                2.0 * inv.powi(3),
+                -6.0 * inv.powi(4),
+            ]
+        }
+        SpecialUnary::Expm1 => {
+            let e = x0.exp();
+            [value, e, e, e, e]
+        }
+        SpecialUnary::Erf => {
+            // erf' = (2/sqrt(pi)) exp(-x^2) =: g, and g' = -2x g, so the higher derivatives are
+            // the Hermite-polynomial multiples of g below.
+            let g = 2.0 / std::f64::consts::PI.sqrt() * (-x0 * x0).exp();
+            [
+                value,
+                g,
+                -2.0 * x0 * g,
+                (4.0 * x0 * x0 - 2.0) * g,
+                (12.0 * x0 - 8.0 * x0.powi(3)) * g,
+            ]
+        }
+        SpecialUnary::LogNdtr => {
+            // r = phi(x)/Phi(x) = exp(-x^2/2 - ln sqrt(2 pi) - ln Phi(x)) is the inverse Mills
+            // ratio; phi' = -x phi gives r' = -r (x + r), and the remaining derivatives follow
+            // by differentiating that recurrence.
+            let u = -x0 / std::f64::consts::SQRT_2;
+            let r = if u >= 1.0 {
+                // Far lower tail: `r = sqrt(2/pi) / erfcx(u)` with no exponential of a large
+                // quantity, so the rounding error of `ln Phi` cannot leak into `r` (and, through
+                // the recurrence below, into every higher derivative).
+                (2.0 / std::f64::consts::PI).sqrt() / special_functions::erfcx_continued_fraction(u)
+            } else {
+                (-0.5 * x0 * x0 - 0.5 * (2.0 * std::f64::consts::PI).ln() - value).exp()
+            };
+            let f2 = -r * (x0 + r);
+            let f3 = -r - x0 * f2 - 2.0 * r * f2;
+            let f4 = -2.0 * f2 - x0 * f3 - 2.0 * f2 * f2 - 2.0 * r * f3;
+            [value, r, f2, f3, f4]
+        }
+    })
 }
 
 /// First-order forward-mode dual number: `value` plus its exact gradient with respect to a
@@ -7146,6 +7295,11 @@ impl DualNumber for ForwardValue {
 
     fn digamma(&self) -> Result<Self> {
         let outer = digamma_outer(self.value)?;
+        Ok(self.compose1(outer[0], outer[1]))
+    }
+
+    fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        let outer = special_unary_outer(op, self.value)?;
         Ok(self.compose1(outer[0], outer[1]))
     }
 
@@ -7433,6 +7587,11 @@ impl DualNumber for SecondOrderDual {
         Ok(self.compose1(outer[0], outer[1], outer[2]))
     }
 
+    fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        let outer = special_unary_outer(op, self.value)?;
+        Ok(self.compose1(outer[0], outer[1], outer[2]))
+    }
+
     fn min(&self, other: &Self) -> Self {
         if self.value < other.value {
             self.clone()
@@ -7679,6 +7838,7 @@ pub(crate) enum TapeOp {
     Expit(usize),
     Lgamma(usize),
     Digamma(usize),
+    Special(usize, SpecialUnary),
     Sqrt(usize),
     Abs(usize),
     Negate(usize),
@@ -7946,6 +8106,30 @@ fn lower_tape_expression(
             let arg = lower!(arg);
             push!(TapeOp::Digamma(arg))
         }
+        Expression::Log1p { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Special(arg, SpecialUnary::Log1p))
+        }
+        Expression::Expm1 { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Special(arg, SpecialUnary::Expm1))
+        }
+        Expression::Erf { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Special(arg, SpecialUnary::Erf))
+        }
+        Expression::LogNdtr { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Special(arg, SpecialUnary::LogNdtr))
+        }
+        Expression::Lbeta { .. } | Expression::Logsumexp { .. } | Expression::Select { .. } => {
+            // Defensive only: these operators are likelihood-only, and
+            // `validate_ode_component_references` rejects them inside a `generic_ode`
+            // component's `derivatives`.
+            return Err(MantraError::Validation(
+                "lbeta, logsumexp and select are only valid inside likelihood expressions".into(),
+            ));
+        }
         Expression::Sqrt { arg } => {
             let arg = lower!(arg);
             push!(TapeOp::Sqrt(arg))
@@ -8121,6 +8305,7 @@ fn execute_tape_op<T: DualNumber>(
         }
         TapeOp::Lgamma(a) => scratch[*a].clone().lgamma_owned()?,
         TapeOp::Digamma(a) => scratch[*a].clone().digamma_owned()?,
+        TapeOp::Special(a, op) => scratch[*a].clone().special_unary_owned(*op)?,
         TapeOp::Sqrt(a) => scratch[*a].clone().sqrt_owned()?,
         TapeOp::Abs(a) => scratch[*a].clone().abs_owned(),
         TapeOp::Negate(a) => negate(&scratch[*a]),
@@ -8336,6 +8521,76 @@ fn evaluate_expression_forward<T: DualNumber>(
         }
         Expression::Lgamma { arg } => evaluate(arg, cache, visiting)?.lgamma_owned()?,
         Expression::Digamma { arg } => evaluate(arg, cache, visiting)?.digamma_owned()?,
+        Expression::Log1p { arg } => {
+            evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Log1p)?
+        }
+        Expression::Expm1 { arg } => {
+            evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Expm1)?
+        }
+        Expression::Erf { arg } => {
+            evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Erf)?
+        }
+        Expression::LogNdtr { arg } => {
+            evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::LogNdtr)?
+        }
+        Expression::Lbeta { left, right } => {
+            let a = evaluate(left, cache, visiting)?;
+            let b = evaluate(right, cache, visiting)?;
+            if a.value() <= 0.0 || b.value() <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lbeta expression received a non-positive argument".into(),
+                ));
+            }
+            let sum = a.add(&b);
+            a.lgamma_owned()?
+                .add_owned(&b.lgamma_owned()?)
+                .subtract_owned(&sum.lgamma_owned()?)
+        }
+        Expression::Logsumexp { args } => {
+            if args.is_empty() {
+                return Err(MantraError::Validation(
+                    "logsumexp requires at least one argument".into(),
+                ));
+            }
+            let values = args
+                .iter()
+                .map(|arg| evaluate(arg, cache, visiting))
+                .collect::<Result<Vec<T>>>()?;
+            let shift = values
+                .iter()
+                .map(|value| value.value())
+                .fold(f64::NEG_INFINITY, f64::max);
+            if !shift.is_finite() {
+                return Err(MantraError::Numerical(
+                    "logsumexp received a non-finite maximum".into(),
+                ));
+            }
+            let shift_constant = T::constant(shift, dimension);
+            let mut terms = values
+                .into_iter()
+                .map(|value| value.subtract_owned(&shift_constant).exp_owned());
+            let first = terms.next().expect("checked non-empty");
+            let sum = terms.fold(first, |total, term| total.add_owned(&term));
+            sum.log_owned()?.add_scalar_owned(shift)
+        }
+        Expression::Select {
+            cmp,
+            lhs,
+            rhs,
+            then,
+            otherwise,
+        } => {
+            let lhs = evaluate(lhs, cache, visiting)?.value();
+            let rhs = evaluate(rhs, cache, visiting)?.value();
+            // Only the chosen branch is evaluated, so a domain error in the branch that does not
+            // apply (e.g. the `log` of a quantity that is only meaningful when the condition
+            // fails) can never surface.
+            if cmp.holds(lhs, rhs) {
+                evaluate(then, cache, visiting)?
+            } else {
+                evaluate(otherwise, cache, visiting)?
+            }
+        }
         Expression::Sqrt { arg } => evaluate(arg, cache, visiting)?.sqrt_owned()?,
         Expression::Abs { arg } => evaluate(arg, cache, visiting)?.abs_owned(),
         Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?),
@@ -8574,6 +8829,62 @@ fn evaluate_expression(
                 ));
             }
             special_functions::polygamma(0, v)
+        }
+        Expression::Log1p { arg } => {
+            special_unary_value(SpecialUnary::Log1p, eval(arg, cache, visiting)?)?
+        }
+        Expression::Expm1 { arg } => {
+            special_unary_value(SpecialUnary::Expm1, eval(arg, cache, visiting)?)?
+        }
+        Expression::Erf { arg } => {
+            special_unary_value(SpecialUnary::Erf, eval(arg, cache, visiting)?)?
+        }
+        Expression::LogNdtr { arg } => {
+            special_unary_value(SpecialUnary::LogNdtr, eval(arg, cache, visiting)?)?
+        }
+        Expression::Lbeta { left, right } => {
+            let a = eval(left, cache, visiting)?;
+            let b = eval(right, cache, visiting)?;
+            if a <= 0.0 || b <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lbeta expression received a non-positive argument".into(),
+                ));
+            }
+            special_functions::ln_gamma(a) + special_functions::ln_gamma(b)
+                - special_functions::ln_gamma(a + b)
+        }
+        Expression::Logsumexp { args } => {
+            if args.is_empty() {
+                return Err(MantraError::Validation(
+                    "logsumexp requires at least one argument".into(),
+                ));
+            }
+            let mut values = Vec::with_capacity(args.len());
+            for arg in args {
+                values.push(eval(arg, cache, visiting)?);
+            }
+            let shift = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            if !shift.is_finite() {
+                return Err(MantraError::Numerical(
+                    "logsumexp received a non-finite maximum".into(),
+                ));
+            }
+            shift + values.iter().map(|v| (v - shift).exp()).sum::<f64>().ln()
+        }
+        Expression::Select {
+            cmp,
+            lhs,
+            rhs,
+            then,
+            otherwise,
+        } => {
+            let l = eval(lhs, cache, visiting)?;
+            let r = eval(rhs, cache, visiting)?;
+            if cmp.holds(l, r) {
+                eval(then, cache, visiting)?
+            } else {
+                eval(otherwise, cache, visiting)?
+            }
         }
         Expression::Sqrt { arg } => {
             let v = eval(arg, cache, visiting)?;
@@ -10231,9 +10542,18 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq => false,
-        Expression::Add { args } | Expression::Multiply { args } => {
-            args.iter().any(contains_transformed_random_effect)
-        }
+        Expression::Add { args }
+        | Expression::Multiply { args }
+        | Expression::Logsumexp { args } => args.iter().any(contains_transformed_random_effect),
+        Expression::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            ..
+        } => [lhs, rhs, then, otherwise]
+            .into_iter()
+            .any(|child| contains_transformed_random_effect(child)),
         Expression::Subtract { left, right }
         | Expression::Divide {
             numerator: left,
@@ -10245,6 +10565,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         }
         | Expression::Min { left, right }
         | Expression::Max { left, right }
+        | Expression::Lbeta { left, right }
         | Expression::BoxCox {
             lambda: left,
             arg: right,
@@ -10267,6 +10588,10 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Expit { arg }
         | Expression::Lgamma { arg }
         | Expression::Digamma { arg }
+        | Expression::Log1p { arg }
+        | Expression::Expm1 { arg }
+        | Expression::Erf { arg }
+        | Expression::LogNdtr { arg }
         | Expression::Sqrt { arg }
         | Expression::Abs { arg }
         | Expression::Negate { arg }
@@ -10390,6 +10715,41 @@ fn mask_transformed_random_effects(
         Expression::Digamma { arg } => Expression::Digamma {
             arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
         },
+        Expression::Log1p { arg } => Expression::Log1p {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Expm1 { arg } => Expression::Expm1 {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Erf { arg } => Expression::Erf {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::LogNdtr { arg } => Expression::LogNdtr {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
+        Expression::Lbeta { left, right } => Expression::Lbeta {
+            left: Box::new(mask_transformed_random_effects(left, masked_effects)),
+            right: Box::new(mask_transformed_random_effects(right, masked_effects)),
+        },
+        Expression::Logsumexp { args } => Expression::Logsumexp {
+            args: args
+                .iter()
+                .map(|arg| mask_transformed_random_effects(arg, masked_effects))
+                .collect(),
+        },
+        Expression::Select {
+            cmp,
+            lhs,
+            rhs,
+            then,
+            otherwise,
+        } => Expression::Select {
+            cmp: *cmp,
+            lhs: Box::new(mask_transformed_random_effects(lhs, masked_effects)),
+            rhs: Box::new(mask_transformed_random_effects(rhs, masked_effects)),
+            then: Box::new(mask_transformed_random_effects(then, masked_effects)),
+            otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
+        },
         Expression::Sqrt { arg } => Expression::Sqrt {
             arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
         },
@@ -10443,10 +10803,24 @@ fn substitute_random_effect_transforms(
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq => {}
-        Expression::Add { args } | Expression::Multiply { args } => {
+        Expression::Add { args }
+        | Expression::Multiply { args }
+        | Expression::Logsumexp { args } => {
             for arg in args {
                 substitute_random_effect_transforms(arg, substitutions);
             }
+        }
+        Expression::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            ..
+        } => {
+            substitute_random_effect_transforms(lhs, substitutions);
+            substitute_random_effect_transforms(rhs, substitutions);
+            substitute_random_effect_transforms(then, substitutions);
+            substitute_random_effect_transforms(otherwise, substitutions);
         }
         Expression::Subtract { left, right }
         | Expression::Divide {
@@ -10459,6 +10833,7 @@ fn substitute_random_effect_transforms(
         }
         | Expression::Min { left, right }
         | Expression::Max { left, right }
+        | Expression::Lbeta { left, right }
         | Expression::BoxCox {
             lambda: left,
             arg: right,
@@ -10484,6 +10859,10 @@ fn substitute_random_effect_transforms(
         | Expression::Expit { arg }
         | Expression::Lgamma { arg }
         | Expression::Digamma { arg }
+        | Expression::Log1p { arg }
+        | Expression::Expm1 { arg }
+        | Expression::Erf { arg }
+        | Expression::LogNdtr { arg }
         | Expression::Sqrt { arg }
         | Expression::Abs { arg }
         | Expression::Negate { arg }
@@ -10905,6 +11284,85 @@ fn require_unique(ids: &mut BTreeSet<SemanticId>, id: &SemanticId, kind: &str) -
     Ok(())
 }
 
+fn require_likelihood_only_operator(name: &str, allowed: bool) -> Result<()> {
+    if allowed {
+        Ok(())
+    } else {
+        Err(MantraError::Validation(format!(
+            "{name} is only valid inside likelihood expressions"
+        )))
+    }
+}
+
+/// True when every leaf of `expression` is a constant or one of the record's data leaves
+/// (`observation`, `lloq`) — the only operands `Expression::Select` may compare.
+fn expression_reads_only_data(expression: &Expression) -> bool {
+    match expression {
+        Expression::Constant { .. } | Expression::Observation | Expression::Lloq => true,
+        Expression::Fixed { .. }
+        | Expression::RandomEffect { .. }
+        | Expression::Individual { .. }
+        | Expression::State { .. }
+        | Expression::Prediction => false,
+        Expression::Add { args }
+        | Expression::Multiply { args }
+        | Expression::Logsumexp { args } => args.iter().all(expression_reads_only_data),
+        Expression::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            ..
+        } => [lhs, rhs, then, otherwise]
+            .into_iter()
+            .all(|child| expression_reads_only_data(child)),
+        Expression::Subtract { left, right }
+        | Expression::Divide {
+            numerator: left,
+            denominator: right,
+        }
+        | Expression::Pow {
+            base: left,
+            exponent: right,
+        }
+        | Expression::Min { left, right }
+        | Expression::Max { left, right }
+        | Expression::Lbeta { left, right }
+        | Expression::BoxCox {
+            lambda: left,
+            arg: right,
+        } => expression_reads_only_data(left) && expression_reads_only_data(right),
+        Expression::TransformedRandomEffect { .. } => false,
+        Expression::Exp { arg }
+        | Expression::Log { arg }
+        | Expression::Sin { arg }
+        | Expression::Cos { arg }
+        | Expression::Tan { arg }
+        | Expression::Asin { arg }
+        | Expression::Acos { arg }
+        | Expression::Atan { arg }
+        | Expression::Sinh { arg }
+        | Expression::Cosh { arg }
+        | Expression::Tanh { arg }
+        | Expression::Asinh { arg }
+        | Expression::Acosh { arg }
+        | Expression::Atanh { arg }
+        | Expression::Logit { arg }
+        | Expression::Expit { arg }
+        | Expression::Lgamma { arg }
+        | Expression::Digamma { arg }
+        | Expression::Log1p { arg }
+        | Expression::Expm1 { arg }
+        | Expression::Erf { arg }
+        | Expression::LogNdtr { arg }
+        | Expression::Sqrt { arg }
+        | Expression::Abs { arg }
+        | Expression::Negate { arg }
+        | Expression::Softplus { arg }
+        | Expression::Relu { arg } => expression_reads_only_data(arg),
+    }
+}
+
 /// Walks `expression`'s reference graph, checking every `Fixed`/`RandomEffect`/`Individual`/
 /// `State` leaf resolves. `compartments` is `None` when validating an `individual_parameters`
 /// definition (where `Expression::State` is never legal) and `Some(set)` when validating a
@@ -11029,6 +11487,10 @@ fn visit_expression_references(
         | Expression::Expit { arg }
         | Expression::Lgamma { arg }
         | Expression::Digamma { arg }
+        | Expression::Log1p { arg }
+        | Expression::Expm1 { arg }
+        | Expression::Erf { arg }
+        | Expression::LogNdtr { arg }
         | Expression::Sqrt { arg }
         | Expression::Abs { arg }
         | Expression::Negate { arg }
@@ -11058,6 +11520,74 @@ fn visit_expression_references(
                 compartments,
                 allow_likelihood_leaves,
             )
+        }
+        Expression::Lbeta { left, right } => {
+            require_likelihood_only_operator("lbeta", allow_likelihood_leaves)?;
+            visit_expression_references(
+                left,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                right,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
+        Expression::Logsumexp { args } => {
+            require_likelihood_only_operator("logsumexp", allow_likelihood_leaves)?;
+            if args.is_empty() {
+                return Err(MantraError::Validation(
+                    "logsumexp requires at least one argument".into(),
+                ));
+            }
+            for arg in args {
+                visit_expression_references(
+                    arg,
+                    definitions,
+                    fixed,
+                    random,
+                    compartments,
+                    allow_likelihood_leaves,
+                )?;
+            }
+            Ok(())
+        }
+        Expression::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            ..
+        } => {
+            require_likelihood_only_operator("select", allow_likelihood_leaves)?;
+            for condition_operand in [lhs, rhs] {
+                if !expression_reads_only_data(condition_operand) {
+                    return Err(MantraError::Validation(
+                        "select compares only data (observation, lloq) and constants: a comparison \
+that read a parameter, random effect, prediction or state would make the branch a \
+discontinuous function of the parameters, which the derivative contract does not cover"
+                            .into(),
+                    ));
+                }
+            }
+            for child in [lhs, rhs, then, otherwise] {
+                visit_expression_references(
+                    child,
+                    definitions,
+                    fixed,
+                    random,
+                    compartments,
+                    allow_likelihood_leaves,
+                )?;
+            }
+            Ok(())
         }
         Expression::Pow { base, exponent } => {
             visit_expression_references(
@@ -11343,7 +11873,7 @@ pub fn resolve_likelihood(
             for id in param_ids {
                 values.push(value(id)?);
             }
-            ResidualError::Custom(CompiledCustomLikelihood {
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
                 name: "custom".into(),
                 parameter_ids: param_ids.clone(),
                 parameter_values: values,
@@ -11351,42 +11881,44 @@ pub fn resolve_likelihood(
                 censored_nll: censored_nll.clone(),
                 fisher_weight: fisher_weight.clone(),
                 expected_observation: expected_observation.clone(),
-            })
+            }))
         }
-        ObservationLikelihood::Poisson => ResidualError::Custom(CompiledCustomLikelihood {
-            name: "poisson".into(),
-            parameter_ids: vec![],
-            parameter_values: vec![],
-            observed_nll: Expression::Add {
-                args: vec![
-                    Expression::Subtract {
-                        left: Box::new(Expression::Prediction),
-                        right: Box::new(Expression::Multiply {
-                            args: vec![
-                                Expression::Observation,
-                                Expression::Log {
-                                    arg: Box::new(Expression::Prediction),
-                                },
-                            ],
-                        }),
-                    },
-                    Expression::Lgamma {
-                        arg: Box::new(Expression::Add {
-                            args: vec![
-                                Expression::Observation,
-                                Expression::Constant { value: 1.0 },
-                            ],
-                        }),
-                    },
-                ],
-            },
-            censored_nll: None,
-            fisher_weight: Some(Expression::Divide {
-                numerator: Box::new(Expression::Constant { value: 1.0 }),
-                denominator: Box::new(Expression::Prediction),
-            }),
-            expected_observation: Some(Expression::Prediction),
-        }),
+        ObservationLikelihood::Poisson => {
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                name: "poisson".into(),
+                parameter_ids: vec![],
+                parameter_values: vec![],
+                observed_nll: Expression::Add {
+                    args: vec![
+                        Expression::Subtract {
+                            left: Box::new(Expression::Prediction),
+                            right: Box::new(Expression::Multiply {
+                                args: vec![
+                                    Expression::Observation,
+                                    Expression::Log {
+                                        arg: Box::new(Expression::Prediction),
+                                    },
+                                ],
+                            }),
+                        },
+                        Expression::Lgamma {
+                            arg: Box::new(Expression::Add {
+                                args: vec![
+                                    Expression::Observation,
+                                    Expression::Constant { value: 1.0 },
+                                ],
+                            }),
+                        },
+                    ],
+                },
+                censored_nll: None,
+                fisher_weight: Some(Expression::Divide {
+                    numerator: Box::new(Expression::Constant { value: 1.0 }),
+                    denominator: Box::new(Expression::Prediction),
+                }),
+                expected_observation: Some(Expression::Prediction),
+            }))
+        }
         ObservationLikelihood::NegativeBinomial { alpha } => {
             let alpha_val = value(alpha)?;
             let alpha_expr = Expression::Fixed { id: alpha.clone() };
@@ -11450,7 +11982,7 @@ pub fn resolve_likelihood(
                     args: vec![Expression::Prediction, one_plus_alpha_pred],
                 }),
             });
-            ResidualError::Custom(CompiledCustomLikelihood {
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
                 name: "negative_binomial".into(),
                 parameter_ids: vec![alpha.clone()],
                 parameter_values: vec![alpha_val],
@@ -11458,64 +11990,68 @@ pub fn resolve_likelihood(
                 censored_nll: None,
                 fisher_weight,
                 expected_observation: Some(Expression::Prediction),
-            })
+            }))
         }
-        ObservationLikelihood::ExponentialTte => ResidualError::Custom(CompiledCustomLikelihood {
-            name: "exponential_tte".into(),
-            parameter_ids: vec![],
-            parameter_values: vec![],
-            observed_nll: Expression::Subtract {
-                left: Box::new(Expression::Multiply {
-                    args: vec![Expression::Prediction, Expression::Observation],
-                }),
-                right: Box::new(Expression::Log {
-                    arg: Box::new(Expression::Prediction),
-                }),
-            },
-            censored_nll: Some(Expression::Multiply {
-                args: vec![Expression::Prediction, Expression::Lloq],
-            }),
-            fisher_weight: Some(Expression::Divide {
-                numerator: Box::new(Expression::Constant { value: 1.0 }),
-                denominator: Box::new(Expression::Multiply {
-                    args: vec![Expression::Prediction, Expression::Prediction],
-                }),
-            }),
-            expected_observation: Some(Expression::Divide {
-                numerator: Box::new(Expression::Constant { value: 1.0 }),
-                denominator: Box::new(Expression::Prediction),
-            }),
-        }),
-        ObservationLikelihood::BernoulliLogit => ResidualError::Custom(CompiledCustomLikelihood {
-            name: "bernoulli_logit".into(),
-            parameter_ids: vec![],
-            parameter_values: vec![],
-            observed_nll: Expression::Subtract {
-                left: Box::new(Expression::Softplus {
-                    arg: Box::new(Expression::Prediction),
-                }),
-                right: Box::new(Expression::Multiply {
-                    args: vec![Expression::Observation, Expression::Prediction],
-                }),
-            },
-            censored_nll: None,
-            fisher_weight: Some(Expression::Multiply {
-                args: vec![
-                    Expression::Expit {
+        ObservationLikelihood::ExponentialTte => {
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                name: "exponential_tte".into(),
+                parameter_ids: vec![],
+                parameter_values: vec![],
+                observed_nll: Expression::Subtract {
+                    left: Box::new(Expression::Multiply {
+                        args: vec![Expression::Prediction, Expression::Observation],
+                    }),
+                    right: Box::new(Expression::Log {
                         arg: Box::new(Expression::Prediction),
-                    },
-                    Expression::Subtract {
-                        left: Box::new(Expression::Constant { value: 1.0 }),
-                        right: Box::new(Expression::Expit {
+                    }),
+                },
+                censored_nll: Some(Expression::Multiply {
+                    args: vec![Expression::Prediction, Expression::Lloq],
+                }),
+                fisher_weight: Some(Expression::Divide {
+                    numerator: Box::new(Expression::Constant { value: 1.0 }),
+                    denominator: Box::new(Expression::Multiply {
+                        args: vec![Expression::Prediction, Expression::Prediction],
+                    }),
+                }),
+                expected_observation: Some(Expression::Divide {
+                    numerator: Box::new(Expression::Constant { value: 1.0 }),
+                    denominator: Box::new(Expression::Prediction),
+                }),
+            }))
+        }
+        ObservationLikelihood::BernoulliLogit => {
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                name: "bernoulli_logit".into(),
+                parameter_ids: vec![],
+                parameter_values: vec![],
+                observed_nll: Expression::Subtract {
+                    left: Box::new(Expression::Softplus {
+                        arg: Box::new(Expression::Prediction),
+                    }),
+                    right: Box::new(Expression::Multiply {
+                        args: vec![Expression::Observation, Expression::Prediction],
+                    }),
+                },
+                censored_nll: None,
+                fisher_weight: Some(Expression::Multiply {
+                    args: vec![
+                        Expression::Expit {
                             arg: Box::new(Expression::Prediction),
-                        }),
-                    },
-                ],
-            }),
-            expected_observation: Some(Expression::Expit {
-                arg: Box::new(Expression::Prediction),
-            }),
-        }),
+                        },
+                        Expression::Subtract {
+                            left: Box::new(Expression::Constant { value: 1.0 }),
+                            right: Box::new(Expression::Expit {
+                                arg: Box::new(Expression::Prediction),
+                            }),
+                        },
+                    ],
+                }),
+                expected_observation: Some(Expression::Expit {
+                    arg: Box::new(Expression::Prediction),
+                }),
+            }))
+        }
     };
     match &residual {
         ResidualError::Custom(c) => {
@@ -16492,6 +17028,263 @@ exactly zero",
             expected_observation: None,
         };
         assert!(bad_custom.compile().is_err());
+    }
+
+    #[test]
+    fn special_unary_outer_sequences_are_successive_derivatives() {
+        // Each entry of a derivative sequence must be the derivative of the entry before it: a
+        // sign or coefficient slip at any order breaks exactly one link of this chain.
+        let cases: [(SpecialUnary, &[f64]); 4] = [
+            (SpecialUnary::Log1p, &[-0.9, -0.3, 0.0, 0.7, 5.0]),
+            (SpecialUnary::Expm1, &[-3.0, -0.2, 0.0, 0.4, 2.5]),
+            (SpecialUnary::Erf, &[-2.5, -0.6, 0.0, 0.3, 1.7, 3.0]),
+            (
+                SpecialUnary::LogNdtr,
+                &[-30.0, -8.0, -2.0, -0.4, 0.0, 1.5, 6.0],
+            ),
+        ];
+        for (op, points) in cases {
+            for &x in points {
+                let h = 1e-5 * x.abs().max(1.0);
+                let here = special_unary_outer(op, x).unwrap();
+                let up = special_unary_outer(op, x + h).unwrap();
+                let down = special_unary_outer(op, x - h).unwrap();
+                for k in 0..4 {
+                    let finite_difference = (up[k] - down[k]) / (2.0 * h);
+                    let scale = here[k + 1].abs().max(here[k].abs()).max(1.0);
+                    assert!(
+                        (finite_difference - here[k + 1]).abs() < 1e-6 * scale,
+                        "{op:?} at {x}: d/dx of order-{k} entry is {finite_difference}, \
+but the order-{} entry is {}",
+                        k + 1,
+                        here[k + 1]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn log1p_expm1_erf_log_ndtr_match_finite_differences_and_respect_the_boundary() {
+        let arg = || add_expr(scale_expr(0.3, fixed("CL")), random("ETA_CL"));
+        assert_new_operator_matches_finite_differences(Expression::Log1p {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Expm1 {
+            arg: Box::new(arg()),
+        });
+        assert_new_operator_matches_finite_differences(Expression::Erf {
+            arg: Box::new(arg()),
+        });
+        // `ln Phi` is negative, so it goes through `exp` to satisfy the positive-clearance rule
+        // (this checks `Phi = exp(log_ndtr)` and the composition's chain rule).
+        assert_new_operator_matches_finite_differences(Expression::Exp {
+            arg: Box::new(Expression::LogNdtr {
+                arg: Box::new(arg()),
+            }),
+        });
+        assert_expression_is_a_domain_error(Expression::Log1p {
+            arg: Box::new(const_expr(-1.0)),
+        });
+        assert_expression_is_a_domain_error(Expression::Log1p {
+            arg: Box::new(const_expr(-2.0)),
+        });
+    }
+
+    fn likelihood_dual(value: f64, dimension: usize, index: usize) -> HigherOrderDual {
+        let mut dual = HigherOrderDual::constant(value, dimension);
+        dual.d1[index] = 1.0;
+        dual
+    }
+
+    fn eval_likelihood_dual(
+        expression: &Expression,
+        prediction: f64,
+        parameter: f64,
+        observation: Option<f64>,
+    ) -> HigherOrderDual {
+        let parameters =
+            BTreeMap::from([(SemanticId("A".into()), likelihood_dual(parameter, 2, 1))]);
+        evaluate_likelihood_expression_forward(
+            expression,
+            &BTreeMap::new(),
+            &parameters,
+            &likelihood_dual(prediction, 2, 0),
+            observation,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn logsumexp_has_softmax_derivatives_and_does_not_overflow() {
+        let expression = Expression::Logsumexp {
+            args: vec![Expression::Prediction, fixed("A"), const_expr(0.3)],
+        };
+        let (p, a) = (0.4, -0.7);
+        let dual = eval_likelihood_dual(&expression, p, a, None);
+        let total = p.exp() + a.exp() + 0.3_f64.exp();
+        assert!((dual.value - total.ln()).abs() < 1e-14);
+        let (wp, wa) = (p.exp() / total, a.exp() / total);
+        assert!((dual.d1[0] - wp).abs() < 1e-14);
+        assert!((dual.d1[1] - wa).abs() < 1e-14);
+        // The Hessian of logsumexp is diag(w) - w w^T.
+        assert!((dual.d2[0][0] - wp * (1.0 - wp)).abs() < 1e-14);
+        assert!((dual.d2[0][1] + wp * wa).abs() < 1e-14);
+        // A naive `ln(sum(exp(x)))` overflows here; the shifted form does not.
+        let large = eval_likelihood_dual(&expression, 1000.0, 1001.0, None);
+        assert!((large.value - (1001.0 + (-1.0_f64).exp().ln_1p())).abs() < 1e-12);
+        assert!((large.d1[0] + large.d1[1] - 1.0).abs() < 1e-12);
+        // The plain-f64 evaluator agrees with the dual evaluator.
+        let plain = evaluate_likelihood_expression(
+            &expression,
+            &BTreeMap::new(),
+            &BTreeMap::from([(SemanticId("A".into()), a)]),
+            p,
+            None,
+            None,
+        )
+        .unwrap();
+        assert!((plain - dual.value).abs() < 1e-14);
+        // An empty argument list is rejected, not treated as `-inf`.
+        assert!(evaluate_likelihood_expression(
+            &Expression::Logsumexp { args: vec![] },
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            0.0,
+            None,
+            None,
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn lbeta_matches_lgamma_composition_and_digamma_derivatives() {
+        let expression = Expression::Lbeta {
+            left: Box::new(Expression::Prediction),
+            right: Box::new(fixed("A")),
+        };
+        let (a, b) = (2.3, 4.1);
+        let dual = eval_likelihood_dual(&expression, a, b, None);
+        let expected = special_functions::ln_gamma(a) + special_functions::ln_gamma(b)
+            - special_functions::ln_gamma(a + b);
+        assert!((dual.value - expected).abs() < 1e-13);
+        let psi_sum = special_functions::polygamma(0, a + b);
+        assert!((dual.d1[0] - (special_functions::polygamma(0, a) - psi_sum)).abs() < 1e-12);
+        assert!((dual.d1[1] - (special_functions::polygamma(0, b) - psi_sum)).abs() < 1e-12);
+        assert!(evaluate_likelihood_expression(
+            &expression,
+            &BTreeMap::new(),
+            &BTreeMap::from([(SemanticId("A".into()), 0.0)]),
+            1.0,
+            None,
+            None,
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn select_chooses_by_data_value_and_evaluates_only_the_chosen_branch() {
+        // `select(observation == 0, prediction, log(-1))`: the `otherwise` branch is a domain
+        // error, so it must never be evaluated while the condition holds.
+        let expression = Expression::Select {
+            cmp: SelectComparison::Eq,
+            lhs: Box::new(Expression::Observation),
+            rhs: Box::new(const_expr(0.0)),
+            then: Box::new(Expression::Prediction),
+            otherwise: Box::new(Expression::Log {
+                arg: Box::new(const_expr(-1.0)),
+            }),
+        };
+        let chosen = eval_likelihood_dual(&expression, 3.5, 1.0, Some(0.0));
+        assert_eq!(chosen.value, 3.5);
+        assert_eq!(chosen.d1[0], 1.0);
+        let parameters = BTreeMap::from([(SemanticId("A".into()), likelihood_dual(1.0, 2, 1))]);
+        assert!(evaluate_likelihood_expression_forward(
+            &expression,
+            &BTreeMap::new(),
+            &parameters,
+            &likelihood_dual(3.5, 2, 0),
+            Some(2.0),
+            None,
+        )
+        .is_err());
+        // Each comparison, checked at equality and on either side of it.
+        for (cmp, on_equal, on_greater, on_less) in [
+            (SelectComparison::Eq, 1.0, 0.0, 0.0),
+            (SelectComparison::Gt, 0.0, 1.0, 0.0),
+            (SelectComparison::Ge, 1.0, 1.0, 0.0),
+        ] {
+            let select = Expression::Select {
+                cmp,
+                lhs: Box::new(Expression::Observation),
+                rhs: Box::new(const_expr(2.0)),
+                then: Box::new(const_expr(1.0)),
+                otherwise: Box::new(const_expr(0.0)),
+            };
+            for (observation, expected) in [(2.0, on_equal), (3.0, on_greater), (1.0, on_less)] {
+                let value = evaluate_likelihood_expression(
+                    &select,
+                    &BTreeMap::new(),
+                    &BTreeMap::new(),
+                    0.0,
+                    Some(observation),
+                    None,
+                )
+                .unwrap();
+                assert_eq!(value, expected, "{cmp:?} at observation {observation}");
+            }
+        }
+    }
+
+    #[test]
+    fn select_compiles_only_on_data_and_only_in_likelihoods() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let select_on = |lhs: Expression| Expression::Select {
+            cmp: SelectComparison::Eq,
+            lhs: Box::new(lhs),
+            rhs: Box::new(const_expr(0.0)),
+            then: Box::new(Expression::Prediction),
+            otherwise: Box::new(Expression::Multiply {
+                args: vec![Expression::Prediction, Expression::Prediction],
+            }),
+        };
+        let custom = |observed_nll: Expression| ObservationLikelihood::Custom {
+            parameters: vec![],
+            observed_nll,
+            censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        let mut good = base.clone();
+        good.scientific_model.endpoints[0].likelihood = custom(select_on(Expression::Observation));
+        good.compile().expect("a data-only select compiles");
+
+        // A comparison on the prediction would make the branch a discontinuous function of the
+        // parameters: rejected rather than given a subgradient convention.
+        let mut on_prediction = base.clone();
+        on_prediction.scientific_model.endpoints[0].likelihood =
+            custom(select_on(Expression::Prediction));
+        assert!(on_prediction.compile().is_err());
+        let mut on_parameter = base.clone();
+        on_parameter.scientific_model.endpoints[0].likelihood = custom(select_on(fixed("CL")));
+        assert!(on_parameter.compile().is_err());
+
+        // Likelihood-only operators are rejected in individual-parameter definitions.
+        for expression in [
+            select_on(Expression::Observation),
+            Expression::Logsumexp {
+                args: vec![fixed("CL")],
+            },
+            Expression::Lbeta {
+                left: Box::new(fixed("CL")),
+                right: Box::new(fixed("CL")),
+            },
+        ] {
+            let mut package = base.clone();
+            package.scientific_model.individual_parameters[0].expression = expression;
+            assert!(package.compile().is_err());
+        }
     }
 
     #[test]

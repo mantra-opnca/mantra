@@ -12,8 +12,13 @@ references; arithmetic (`add`, `subtract`, `multiply`, `divide`); `exp` and `log
 trigonometric (`sin`, `cos`, `tan`) and inverse trigonometric (`asin`, `acos`,
 `atan`) functions; hyperbolic (`sinh`, `cosh`, `tanh`) and inverse hyperbolic
 (`asinh`, `acosh`, `atanh`) functions; `logit` and `expit` (inverse logit);
-the log-gamma family (`lgamma`, `digamma`); `sqrt`, `abs`, `negate`, `pow`,
-`softplus`, `relu`, and the binary `min`/`max`; `box_cox` (issue #110's
+the log-gamma family (`lgamma`, `digamma`); the accuracy-critical special functions
+`log1p`, `expm1`, `erf`, and `log_ndtr` (`ln Phi(x)` for the standard normal CDF, stable in
+both tails); `sqrt`, `abs`, `negate`, `pow`,
+`softplus`, `relu`, and the binary `min`/`max`; the likelihood-only operators `lbeta`
+(`ln B(a, b)`), the n-ary `logsumexp` (`ln sum exp(x_i)`, evaluated with the maximum
+subtracted so it cannot overflow, with softmax derivatives) and `select` (see below);
+`box_cox` (issue #110's
 random-effect-transform primitive — see below; never authored directly, produced only
 by desugaring a `random_effect_transforms` declaration); and, inside
 a `generic_ode` component's own `derivatives` only, a `state` reference to that
@@ -41,7 +46,8 @@ example `asin(1)` is accepted (its value is defined; its derivative, which is no
 requested by every caller, is infinite) while `asin(1.5)` is rejected. The specific
 domain requirements are: `asin`/`acos` need `[-1, 1]`; `acosh` needs `x >= 1`;
 `atanh`/`logit` need the open interval `(-1, 1)`/`(0, 1)`; `sqrt` needs `x >= 0`;
-`lgamma`/`digamma` need `x > 0`; `pow(base, exponent)` needs `base > 0` (a variable,
+`lgamma`/`digamma` need `x > 0`; `log1p` needs `x > -1`; `lbeta` needs both arguments
+positive; `logsumexp` needs at least one argument; `pow(base, exponent)` needs `base > 0` (a variable,
 possibly negative, integer exponent is not specially handled). Plain `gamma` is
 intentionally absent from the grammar — it overflows `f64` past `x ≈ 171.6`, and the
 issue this grammar was extended for explicitly allows `lgamma` as the log-gamma
@@ -55,6 +61,19 @@ close), the result's derivative at every order is the elementwise average of bot
 operands'. `softplus` is the literal `ln(1 + exp(x))`, not a numerically-stabilized
 form, so it overflows for large `x` sooner than the true function value would — a
 narrower-but-exact implementation, not an approximation.
+
+`select` — `{"op": "select", "cmp": "eq"|"gt"|"ge", "lhs", "rhs", "then", "otherwise"}` — picks
+`then` when `lhs <cmp> rhs` holds and `otherwise` otherwise, and evaluates **only** the chosen
+branch, so a domain error in the branch that does not apply (for instance the `log` of a
+quantity that is only meaningful when the condition fails) never surfaces. The comparison is
+decided on plain values and is not differentiated. That is exact rather than a subgradient
+convention only because `lhs` and `rhs` may read nothing but constants and the record's data
+(`observation`, `lloq`), which the compiler enforces: a condition that read a parameter, random
+effect, prediction, or state would make the likelihood a discontinuous function of the
+parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
+exact floating-point equality, intended for integer-valued data (zero inflation). `select`,
+`lbeta`, and `logsumexp` are legal only inside likelihood expressions, not in
+individual-parameter definitions or a `generic_ode` component's `derivatives`.
 
 Compilation resolves the graph into an `ExecutableModelPlan`. The current executable
 subset is exactly one structural component — the analytical linear one-compartment

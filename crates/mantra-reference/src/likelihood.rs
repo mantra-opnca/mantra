@@ -236,6 +236,84 @@ pub fn reference_evaluate_expression(
             let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
             Ok(a.abs())
         }
+        Expression::Log1p { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            if a <= -1.0 {
+                return Err("log1p of a value at or below -1".into());
+            }
+            // Taylor series where `ln(1 + a)` would cancel; the direct logarithm elsewhere.
+            if a.abs() < 1e-4 {
+                Ok(a - a * a / 2.0 + a * a * a / 3.0 - a.powi(4) / 4.0)
+            } else {
+                Ok((1.0 + a).ln())
+            }
+        }
+        Expression::Expm1 { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            if a.abs() < 1e-4 {
+                Ok(a + a * a / 2.0 + a * a * a / 6.0 + a.powi(4) / 24.0)
+            } else {
+                Ok(a.exp() - 1.0)
+            }
+        }
+        Expression::Erf { arg } => {
+            // erf(x) = 2 Phi(sqrt(2) x) - 1, through this module's quadrature normal CDF.
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            Ok(2.0 * reference_normal_cdf(a * std::f64::consts::SQRT_2) - 1.0)
+        }
+        Expression::LogNdtr { arg } => {
+            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            if a <= -37.0 {
+                return Err("log_ndtr below the reference normal-CDF tail range".into());
+            }
+            if a > 5.0 {
+                Ok((-normal_tail_continued_fraction(a)).ln_1p())
+            } else {
+                Ok(reference_normal_cdf(a).ln())
+            }
+        }
+        Expression::Lbeta { left, right } => {
+            let a = reference_evaluate_expression(left, pred, obs, lloq, params)?;
+            let b = reference_evaluate_expression(right, pred, obs, lloq, params)?;
+            if a <= 0.0 || b <= 0.0 {
+                return Err("lbeta of a non-positive argument".into());
+            }
+            Ok(reference_ln_gamma(a) + reference_ln_gamma(b) - reference_ln_gamma(a + b))
+        }
+        Expression::Logsumexp { args } => {
+            if args.is_empty() {
+                return Err("logsumexp with no arguments".into());
+            }
+            let mut sum = 0.0;
+            for arg in args {
+                let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+                if a.abs() > 600.0 {
+                    return Err("logsumexp argument outside the reference's naive range".into());
+                }
+                sum += a.exp();
+            }
+            Ok(sum.ln())
+        }
+        Expression::Select {
+            cmp,
+            lhs,
+            rhs,
+            then,
+            otherwise,
+        } => {
+            let l = reference_evaluate_expression(lhs, pred, obs, lloq, params)?;
+            let r = reference_evaluate_expression(rhs, pred, obs, lloq, params)?;
+            let holds = match cmp {
+                mantra_model::SelectComparison::Eq => l == r,
+                mantra_model::SelectComparison::Gt => l > r,
+                mantra_model::SelectComparison::Ge => l >= r,
+            };
+            if holds {
+                reference_evaluate_expression(then, pred, obs, lloq, params)
+            } else {
+                reference_evaluate_expression(otherwise, pred, obs, lloq, params)
+            }
+        }
         _ => Err("unsupported expression variant in reference evaluation".into()),
     }
 }
@@ -687,6 +765,82 @@ mod tests {
         assert!((reference_normal_cdf(-3.0) - 0.0013498980316300946).abs() < 1e-8);
     }
 
+    /// The production evaluator (`mantra_model::evaluate_likelihood_expression`) and this
+    /// module's independently written evaluator must agree on every new operator. The two share
+    /// the `Expression` type and nothing else: production uses series/continued-fraction special
+    /// functions, the reference uses Taylor branches and adaptive-quadrature normal CDF.
+    #[test]
+    fn reference_evaluator_agrees_with_production_on_the_new_operators() {
+        let boxed = |e: Expression| Box::new(e);
+        let pred = Expression::Prediction;
+        let constant = |value: f64| Expression::Constant { value };
+        let cases: Vec<(&str, Expression, Vec<f64>)> = vec![
+            (
+                "log1p",
+                Expression::Log1p {
+                    arg: boxed(pred.clone()),
+                },
+                vec![-0.95, -0.3, 1e-9, 0.5, 40.0],
+            ),
+            (
+                "expm1",
+                Expression::Expm1 {
+                    arg: boxed(pred.clone()),
+                },
+                vec![-5.0, -1e-9, 1e-9, 0.7, 6.0],
+            ),
+            (
+                "erf",
+                Expression::Erf {
+                    arg: boxed(pred.clone()),
+                },
+                vec![-3.0, -0.4, 0.0, 0.9, 2.2],
+            ),
+            (
+                "log_ndtr",
+                Expression::LogNdtr {
+                    arg: boxed(pred.clone()),
+                },
+                vec![-30.0, -6.0, -1.0, 0.0, 2.0, 8.0],
+            ),
+            (
+                "lbeta",
+                Expression::Lbeta {
+                    left: boxed(pred.clone()),
+                    right: boxed(constant(2.5)),
+                },
+                vec![0.3, 1.0, 7.5],
+            ),
+            (
+                "logsumexp",
+                Expression::Logsumexp {
+                    args: vec![pred.clone(), constant(-1.0), constant(0.5)],
+                },
+                vec![-20.0, 0.0, 12.0],
+            ),
+        ];
+        for (name, expression, points) in cases {
+            for x in points {
+                let production = mantra_model::evaluate_likelihood_expression(
+                    &expression,
+                    &BTreeMap::new(),
+                    &BTreeMap::new(),
+                    x,
+                    None,
+                    None,
+                )
+                .unwrap();
+                let reference =
+                    reference_evaluate_expression(&expression, x, None, None, &BTreeMap::new())
+                        .unwrap();
+                assert!(
+                    (production - reference).abs() <= 1e-9 * production.abs().max(1.0),
+                    "{name}({x}): production {production}, reference {reference}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn reference_matrix_inverse_and_determinant_match_identity() {
         let mat = vec![vec![2.0, 1.0], vec![1.0, 3.0]];
@@ -772,7 +926,7 @@ mod tests {
             fisher_weight: None,
             expected_observation: None,
         };
-        let res = ResidualError::Custom(custom);
+        let res = ResidualError::Custom(Box::new(custom));
         let (_, d1_fd, d2_fd, d3_fd, d4_fd) =
             reference_custom_higher_order_derivatives(&res, lambda, Some(y), None, 1e-3).unwrap();
 
@@ -805,7 +959,7 @@ mod tests {
             fisher_weight: None,
             expected_observation: None,
         };
-        let res = ResidualError::Custom(custom);
+        let res = ResidualError::Custom(Box::new(custom));
         let (_, d1_fd, d2_fd, d3_fd, d4_fd) =
             reference_custom_higher_order_derivatives(&res, eta, Some(y), None, 1e-3).unwrap();
 

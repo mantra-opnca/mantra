@@ -39,9 +39,9 @@ use mantra_types::{MantraError, Result};
 
 use crate::{
     abs_outer, asin_outer, atan_outer, cos_outer, digamma_outer, lgamma_outer, sin_outer,
-    sqrt_outer,
+    special_unary_outer, sqrt_outer,
     tensor::{retained_indices_order3, retained_indices_order4, Grading},
-    DualNumber, Tensor2, Tensor3, Tensor4,
+    DualNumber, SpecialUnary, Tensor2, Tensor3, Tensor4,
 };
 
 /// Which slots of a fresh `HigherOrderDual`'s `d3`/`d4` are retained (issue #119, "theta-graded
@@ -640,6 +640,10 @@ impl DualNumber for HigherOrderDual {
         Ok(compose_scalar(self, &digamma_outer(self.value)?))
     }
 
+    fn special_unary(&self, op: SpecialUnary) -> Result<Self> {
+        Ok(compose_scalar(self, &special_unary_outer(op, self.value)?))
+    }
+
     fn min(&self, other: &Self) -> Self {
         if self.value < other.value {
             self.clone()
@@ -958,6 +962,11 @@ impl DualNumber for HigherOrderDual {
 
     fn digamma_owned(self) -> Result<Self> {
         let outer = digamma_outer(self.value)?;
+        Ok(compose_scalar_owned(self, &outer))
+    }
+
+    fn special_unary_owned(self, op: SpecialUnary) -> Result<Self> {
+        let outer = special_unary_outer(op, self.value)?;
         Ok(compose_scalar_owned(self, &outer))
     }
 

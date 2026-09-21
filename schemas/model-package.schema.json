@@ -453,7 +453,6 @@
       "type": "object"
     },
     "Expression": {
-      "description": "A small estimator-independent expression grammar, never embedded executable text.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -969,6 +968,155 @@
           "required": [
             "op",
             "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln(1 + x)`, exact near `x = 0`; requires `x > -1`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "log1p",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`exp(x) - 1`, exact near `x = 0`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "expm1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The error function.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "erf",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln Phi(x)` for the standard normal CDF `Phi`, stable in both tails (the lower tail does not\nunderflow or cancel, the upper tail does not round to `0`).",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "log_ndtr",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln B(left, right) = lgamma(left) + lgamma(right) - lgamma(left + right)`; both arguments\nmust be positive.",
+          "properties": {
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lbeta",
+              "type": "string"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln(sum_i exp(args_i))`, evaluated with the maximum subtracted so it neither overflows nor\nunderflows; its derivative is the softmax of the arguments. Requires at least one argument.",
+          "properties": {
+            "args": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "type": "array"
+            },
+            "op": {
+              "const": "logsumexp",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided\non plain values, so it is not differentiated: only the chosen branch contributes derivatives.\nThat is exact — not a subgradient convention — because `lhs` and `rhs` may only read data\n(`observation`, `lloq`) and constants, never a parameter, so the condition cannot change\nunder a parameter perturbation. Legal only inside likelihood expressions.",
+          "properties": {
+            "cmp": {
+              "$ref": "#/$defs/SelectComparison"
+            },
+            "lhs": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "select",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "rhs": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "cmp",
+            "lhs",
+            "rhs",
+            "then",
+            "otherwise"
           ],
           "type": "object"
         },
@@ -2255,6 +2403,26 @@
         "endpoints"
       ],
       "type": "object"
+    },
+    "SelectComparison": {
+      "description": "A small estimator-independent expression grammar, never embedded executable text.\nThe comparison a [`Expression::Select`] applies to its `lhs` and `rhs`.",
+      "oneOf": [
+        {
+          "const": "eq",
+          "description": "`lhs == rhs` (exact floating-point equality; intended for integer-valued data).",
+          "type": "string"
+        },
+        {
+          "const": "gt",
+          "description": "`lhs > rhs`.",
+          "type": "string"
+        },
+        {
+          "const": "ge",
+          "description": "`lhs >= rhs`.",
+          "type": "string"
+        }
+      ]
     },
     "StructuralComponent": {
       "oneOf": [

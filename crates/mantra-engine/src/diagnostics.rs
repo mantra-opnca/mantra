@@ -1278,9 +1278,20 @@ fn collect_expression_ids(
     match expr {
         Fixed { id } => fixed.push(id.clone()),
         RandomEffect { id } => random.push(id.clone()),
-        Add { args } | Multiply { args } => {
+        Add { args } | Multiply { args } | Logsumexp { args } => {
             for a in args {
                 collect_expression_ids(a, fixed, random);
+            }
+        }
+        Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            ..
+        } => {
+            for child in [lhs, rhs, then, otherwise] {
+                collect_expression_ids(child, fixed, random);
             }
         }
         Subtract { left, right }
@@ -1293,7 +1304,8 @@ fn collect_expression_ids(
             exponent: right,
         }
         | Min { left, right }
-        | Max { left, right } => {
+        | Max { left, right }
+        | Lbeta { left, right } => {
             collect_expression_ids(left, fixed, random);
             collect_expression_ids(right, fixed, random);
         }
@@ -1315,6 +1327,10 @@ fn collect_expression_ids(
         | Expit { arg }
         | Lgamma { arg }
         | Digamma { arg }
+        | Log1p { arg }
+        | Expm1 { arg }
+        | Erf { arg }
+        | LogNdtr { arg }
         | Sqrt { arg }
         | Abs { arg }
         | Negate { arg }
