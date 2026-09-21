@@ -65,7 +65,10 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
 - Continuous built-in likelihoods, censored contributions, convenience
   discrete/TTE likelihoods, the `distribution` library (31 Stan-named and survival families,
   `docs/likelihood-library.md`, issue #82), and typed custom likelihood
-  expressions are supported within their documented contracts. Every compiled
+  expressions are supported within their documented contracts. The `mixed_likelihood` kind (#82, stage 5)
+  covers value inflation, hurdles and finite mixtures such as CUB; its Fisher weight is evaluated exactly at
+  run time (`ExpectedInformationSupport::Enumerated`), so expected-information consumers and the default
+  `Rtr` optimizer work on it, and a censored record on a mixture is an explicit error. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.

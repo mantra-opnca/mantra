@@ -1,21 +1,21 @@
 //! Issue #82, stage 5: inflation, hurdle and finite-mixture likelihoods.
 //!
-//! The production expressions (`mantra_model::distributions::mixture::build`) are checked against an
+//! The production expressions (`mantra_model::distributions::mixed::build`) are checked against an
 //! independent natural-scale oracle in `mantra-reference` (a plain weighted sum of component
 //! probabilities), against its finite-difference derivatives, by normalisation, by reduction to the
 //! plain families, and through the production simulator. Each test names the wrong implementation it
 //! fails under.
 
-use mantra_model::distributions::mixture::build;
+use mantra_model::distributions::mixed::build;
 use mantra_model::distributions::{build as build_family, ParameterBinding};
 use mantra_model::{
-    DistributionFamily as F, ExpectedInformationSupport, MixtureComponent, MixtureWeight,
+    DistributionFamily as F, ExpectedInformationSupport, MixedComponent, MixedWeight,
     ParameterLink, ResidualError,
 };
 use mantra_types::{CensoringDirection, CensoringLimits};
 use std::collections::BTreeMap;
 
-#[path = "support/mixture_grid.rs"]
+#[path = "support/mixed_likelihood_grid.rs"]
 mod support;
 use support::*;
 
@@ -43,6 +43,27 @@ fn production_matches_the_independent_oracle() {
         let (nll_error, mean_error) = oracle_errors(&s);
         assert!(nll_error < 1e-10, "{}: nll error {nll_error:e}", s.name);
         assert!(mean_error < 1e-10, "{}: mean error {mean_error:e}", s.name);
+    }
+}
+
+#[test]
+fn every_scenario_is_in_the_scipy_grid_and_matches_it() {
+    // A third-party reference (scipy.stats components, scipy.special.softmax weights), so a mistake
+    // shared by production and the in-repo oracle cannot pass.
+    let grid = scipy_cases();
+    for s in scenarios() {
+        let (_, y, logp, mean) = grid
+            .iter()
+            .find(|(name, ..)| name == s.name)
+            .unwrap_or_else(|| panic!("{} has no scipy grid case", s.name));
+        assert_eq!(*y, s.grid, "{}: grid mismatch", s.name);
+        let (nll_error, mean_error) = scipy_errors(&s, y, logp, *mean);
+        assert!(nll_error < 1e-10, "{}: nll vs scipy {nll_error:e}", s.name);
+        assert!(
+            mean_error < 1e-10,
+            "{}: mean vs scipy {mean_error:e}",
+            s.name
+        );
     }
 }
 
@@ -78,11 +99,11 @@ fn ad_derivatives_to_fourth_order_match_the_oracle() {
 
 #[test]
 fn a_vanishing_weight_reduces_to_the_base_family() {
-    // The zero-inflated Poisson at eta -> -inf is the Poisson; CUB at eta -> -inf is its binomial
+    // The zero-inflated Poisson at logit -> -inf is the Poisson; CUB at logit -> -inf is its binomial
     // component. Fails under an inflation that leaks mass when its weight is zero.
     let zip = scenario("zero_inflated_poisson");
     let mut params = zip.params.clone();
-    params.insert(pid("eta_zero"), -60.0);
+    params.insert(pid("logit_zero"), -60.0);
     let base = build_family(
         F::Poisson,
         &BTreeMap::from([(
@@ -112,7 +133,7 @@ fn a_vanishing_weight_reduces_to_the_base_family() {
 
     let cub = scenario("cub");
     let mut params = cub.params.clone();
-    params.insert(pid("eta_uniform"), -60.0);
+    params.insert(pid("logit_uniform"), -60.0);
     let base = build_family(
         F::ShiftedBinomial,
         &BTreeMap::from([
@@ -152,11 +173,11 @@ fn a_hurdle_is_the_zero_inflated_model_with_the_zero_mass_reparametrised() {
     let zip = scenario("zero_inflated_poisson");
     let hurdle = scenario("hurdle_poisson");
     let lambda = zip.prediction.exp();
-    let pi = 1.0 / (1.0 + (-zip.params[&pid("eta_zero")]).exp());
+    let pi = 1.0 / (1.0 + (-zip.params[&pid("logit_zero")]).exp());
     let zero_mass = pi + (1.0 - pi) * (-lambda).exp();
     let mut params = hurdle.params.clone();
-    // The hurdle's reference is the truncated Poisson, so eta is the logit of P(0) / (1 - P(0)).
-    params.insert(pid("eta_zero"), (zero_mass / (1.0 - zero_mass)).ln());
+    // The hurdle's reference is the truncated Poisson, so the weight logit is ln(P(0) / (1 - P(0))).
+    params.insert(pid("logit_zero"), (zero_mass / (1.0 - zero_mass)).ln());
     let mut hurdle_at_zip_prediction = hurdle;
     hurdle_at_zip_prediction.prediction = zip.prediction;
     for &y in &zip.grid {
@@ -168,11 +189,11 @@ fn a_hurdle_is_the_zero_inflated_model_with_the_zero_mass_reparametrised() {
 
 #[test]
 fn mixing_weights_are_a_softmax_with_the_reference_at_zero() {
-    // Three components: the reference has eta = 0, so w = (1, e^eta0, e^eta1) / sum. Fails under a
+    // Three components: the reference has logit = 0, so w = (1, e^logit0, e^logit1) / sum. Fails under a
     // weight that treats the reference as absent or a normaliser that omits it.
     let s = scenario("zero_one_inflated_beta");
     let w = weights(&s, &s.params);
-    let (e0, e1) = (s.params[&pid("eta_zero")], s.params[&pid("eta_one")]);
+    let (e0, e1) = (s.params[&pid("logit_zero")], s.params[&pid("logit_one")]);
     let total = 1.0 + e0.exp() + e1.exp();
     let expected = [1.0 / total, e0.exp() / total, e1.exp() / total];
     for (a, b) in w.iter().zip(expected) {
@@ -190,9 +211,9 @@ fn a_weight_that_depends_on_the_prediction_moves_with_it() {
     };
     let (a, b) = (s.params[&pid("a")], s.params[&pid("b")]);
     for pred in [-1.0, 0.0, 1.0, 2.5] {
-        let w = custom.mixture_weights(pred).unwrap();
-        let eta = a + b * pred;
-        assert!((w[1] - eta.exp() / (1.0 + eta.exp())).abs() < 1e-14);
+        let w = custom.mixed_weights(pred).unwrap();
+        let logit = a + b * pred;
+        assert!((w[1] - logit.exp() / (1.0 + logit.exp())).abs() < 1e-14);
     }
 }
 
@@ -218,8 +239,8 @@ fn the_sampler_check_rejects_a_sampler_with_swapped_weights() {
     // The negative control: the same statistic, computed on draws from the mixture with each weight
     // logit negated, must fail the limit the correct sampler passes.
     for (name, key) in [
-        ("zero_inflated_poisson", "eta_zero"),
-        ("cub", "eta_uniform"),
+        ("zero_inflated_poisson", "logit_zero"),
+        ("cub", "logit_uniform"),
     ] {
         let s = scenario(name);
         let mut wrong = s.params.clone();
@@ -240,7 +261,7 @@ fn the_hurdle_sampler_never_returns_an_excluded_value_from_its_base() {
     // has no zeros. Fails under a hurdle that redraws nothing.
     let s = scenario("hurdle_poisson");
     let mut params = s.params.clone();
-    params.insert(pid("eta_zero"), -60.0);
+    params.insert(pid("logit_zero"), -60.0);
     let residual = compile(&s, &params);
     let mut rng = mantra_engine::rng::KeyedRng::new(5, Some("hurdle"), 0, "S", "h");
     for _ in 0..20_000 {
@@ -283,7 +304,7 @@ fn a_censored_record_on_a_mixture_is_an_explicit_error() {
         CensoringDirection::Interval,
     ] {
         let error = custom.censored_slot(direction).unwrap_err().to_string();
-        assert!(error.contains("mixture"), "{error}");
+        assert!(error.contains("mixed_likelihood"), "{error}");
     }
 }
 
@@ -312,7 +333,7 @@ fn expected_information_is_the_exact_expected_score_squared() {
 
 #[test]
 fn a_continuous_mixture_beside_real_line_components_declares_itself_unsupported() {
-    let normal = MixtureComponent::Distribution {
+    let normal = MixedComponent::Distribution {
         family: F::Normal,
         parameters: BTreeMap::from([
             (
@@ -329,15 +350,15 @@ fn a_continuous_mixture_beside_real_line_components_declares_itself_unsupported(
         exclude: vec![],
         weight: None,
     };
-    let built = build(&[normal, point(0.0, eta_weight("a"))]).unwrap();
+    let built = build(&[normal, point(0.0, logit_weight("a"))]).unwrap();
     assert!(matches!(
         built.expected_information(),
         ExpectedInformationSupport::Unsupported(_)
     ));
 }
 
-fn poisson(weight: Option<MixtureWeight>) -> MixtureComponent {
-    MixtureComponent::Distribution {
+fn poisson(weight: Option<MixedWeight>) -> MixedComponent {
+    MixedComponent::Distribution {
         family: F::Poisson,
         parameters: BTreeMap::from([(
             "lambda".to_string(),
@@ -350,15 +371,15 @@ fn poisson(weight: Option<MixtureWeight>) -> MixtureComponent {
     }
 }
 
-fn point(value: f64, weight: Option<MixtureWeight>) -> MixtureComponent {
-    MixtureComponent::PointMass { value, weight }
+fn point(value: f64, weight: Option<MixedWeight>) -> MixedComponent {
+    MixedComponent::PointMass { value, weight }
 }
 
-fn eta_weight(name: &str) -> Option<MixtureWeight> {
-    Some(MixtureWeight::Residual { id: pid(name) })
+fn logit_weight(name: &str) -> Option<MixedWeight> {
+    Some(MixedWeight::Residual { id: pid(name) })
 }
 
-fn rejected(components: Vec<MixtureComponent>) -> String {
+fn rejected(components: Vec<MixedComponent>) -> String {
     match build(&components) {
         Ok(_) => panic!("the mixture was accepted"),
         Err(error) => error.to_string(),
@@ -369,32 +390,33 @@ fn rejected(components: Vec<MixtureComponent>) -> String {
 fn ill_formed_mixtures_are_rejected_with_a_reason() {
     assert!(rejected(vec![poisson(None)]).contains("at least two"));
     assert!(rejected(vec![poisson(None), point(0.0, None)]).contains("exactly one"));
+    assert!(rejected(vec![
+        poisson(logit_weight("a")),
+        point(0.0, logit_weight("b"))
+    ])
+    .contains("exactly one"));
     assert!(
-        rejected(vec![poisson(eta_weight("a")), point(0.0, eta_weight("b"))])
-            .contains("exactly one")
-    );
-    assert!(
-        rejected(vec![point(0.0, None), point(1.0, eta_weight("a")),])
+        rejected(vec![point(0.0, None), point(1.0, logit_weight("a")),])
             .contains("distribution component")
     );
     assert!(rejected(vec![
         poisson(None),
-        point(0.0, eta_weight("a")),
-        point(0.0, eta_weight("b")),
+        point(0.0, logit_weight("a")),
+        point(0.0, logit_weight("b")),
     ])
     .contains("point masses sit at"));
     // One residual coordinate feeding two weights would double-count its coordinate.
     assert!(rejected(vec![
         poisson(None),
-        point(0.0, eta_weight("a")),
-        point(1.0, eta_weight("a")),
+        point(0.0, logit_weight("a")),
+        point(1.0, logit_weight("a")),
     ])
     .contains("more than once"));
 }
 
 #[test]
 fn hurdles_need_a_discrete_family_and_a_value_it_can_produce() {
-    let normal = MixtureComponent::Distribution {
+    let normal = MixedComponent::Distribution {
         family: F::Normal,
         parameters: BTreeMap::from([
             (
@@ -411,17 +433,17 @@ fn hurdles_need_a_discrete_family_and_a_value_it_can_produce() {
         exclude: vec![0.0],
         weight: None,
     };
-    assert!(rejected(vec![normal, point(0.0, eta_weight("a"))]).contains("discrete family"));
+    assert!(rejected(vec![normal, point(0.0, logit_weight("a"))]).contains("discrete family"));
     let mut negative = poisson(None);
-    if let MixtureComponent::Distribution { exclude, .. } = &mut negative {
+    if let MixedComponent::Distribution { exclude, .. } = &mut negative {
         exclude.push(-1.0);
     }
-    assert!(rejected(vec![negative, point(0.0, eta_weight("a"))]).contains("outside the support"));
+    assert!(rejected(vec![negative, point(0.0, logit_weight("a"))]).contains("outside the support"));
 }
 
 #[test]
 fn a_mixture_cannot_mix_a_mass_with_a_density() {
-    let lognormal = MixtureComponent::Distribution {
+    let lognormal = MixedComponent::Distribution {
         family: F::Lognormal,
         parameters: BTreeMap::from([
             (
@@ -436,17 +458,17 @@ fn a_mixture_cannot_mix_a_mass_with_a_density() {
             ),
         ]),
         exclude: vec![],
-        weight: eta_weight("a"),
+        weight: logit_weight("a"),
     };
     assert!(rejected(vec![poisson(None), lognormal]).contains("discrete and continuous"));
 }
 
 #[test]
 fn a_mixture_serialises_and_round_trips() {
-    // The wire form is stable: a tagged `mixture` with `kind`-tagged components.
+    // The wire form is stable: a tagged `mixed_likelihood` with `kind`-tagged components.
     let s = scenario("inflation_log_prediction");
     let json = serde_json::to_value(likelihood(&s)).unwrap();
-    assert_eq!(json["kind"], "mixture");
+    assert_eq!(json["kind"], "mixed_likelihood");
     assert_eq!(json["components"][0]["kind"], "distribution");
     assert_eq!(json["components"][1]["kind"], "point_mass");
     assert_eq!(

@@ -5,7 +5,7 @@ mod higher_order_dual;
 mod special_functions;
 mod tensor;
 
-pub use distributions::mixture::{MixtureComponent, MixtureWeight, PredictionTransform};
+pub use distributions::mixed::{MixedComponent, MixedWeight, PredictionTransform};
 pub use distributions::{DistributionFamily, ParameterBinding, ParameterLink};
 pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
 pub use tensor::{
@@ -1315,8 +1315,8 @@ pub enum ObservationLikelihood {
     /// A finite mixture of library distributions and point masses (issue #82, stage 5): value
     /// inflation, hurdles and CUB-style rating models. Exactly one component omits `weight` (the
     /// reference); the rest carry a relative-logit weight. See `docs/likelihood-library.md`.
-    Mixture {
-        components: Vec<MixtureComponent>,
+    MixedLikelihood {
+        components: Vec<MixedComponent>,
     },
 }
 
@@ -1625,7 +1625,7 @@ pub enum LikelihoodFamily {
     /// A library distribution; its sampler, moments and reports are keyed by the family.
     Distribution(DistributionFamily),
     /// A finite mixture of library distributions and point masses.
-    Mixture,
+    MixedLikelihood,
     /// A user-authored `custom` likelihood: its distribution is whatever its expressions say.
     UserDefined,
 }
@@ -1639,7 +1639,7 @@ impl LikelihoodFamily {
             Self::BernoulliLogit => "bernoulli_logit",
             Self::ExponentialTte => "exponential_tte",
             Self::Distribution(family) => family.name(),
-            Self::Mixture => "mixture",
+            Self::MixedLikelihood => "mixed_likelihood",
             Self::UserDefined => "custom",
         }
     }
@@ -1659,7 +1659,7 @@ pub enum ExpectedInformationSupport {
     UnitWeightDefault,
     /// No closed-form weight, but the exact expectation `E[(d nll / d pred)^2]` is evaluated at run
     /// time by summing over a count support or by adaptive quadrature over a continuous one (a
-    /// `mixture`). Consumers see an ordinary numeric weight; it is exact up to the stated
+    /// `mixed_likelihood`). Consumers see an ordinary numeric weight; it is exact up to the stated
     /// truncation and quadrature tolerance, not an estimate from data.
     Enumerated,
     /// No closed form exists and none is evaluated. Expected-information consumers return an
@@ -1690,8 +1690,8 @@ pub struct CompiledCustomLikelihood {
     /// For a library `distribution`: how each family parameter (canonical order) is obtained, so a
     /// sampler can evaluate the parameters numerically. `None` for every other likelihood.
     pub bindings: Option<Vec<CompiledBinding>>,
-    /// For a `mixture`: the components and weights a sampler evaluates numerically.
-    pub mixture: Option<CompiledMixture>,
+    /// For a `mixed_likelihood`: the components and weights a sampler evaluates numerically.
+    pub mixed: Option<CompiledMixed>,
 }
 
 impl CompiledCustomLikelihood {
@@ -1723,17 +1723,17 @@ pub enum CompiledBinding {
     Constant(f64),
 }
 
-/// A compiled `mixture` likelihood, resolved against the endpoint's residual parameters.
+/// A compiled `mixed_likelihood` likelihood, resolved against the endpoint's residual parameters.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CompiledMixture {
-    pub components: Vec<CompiledMixtureComponent>,
+pub struct CompiledMixed {
+    pub components: Vec<CompiledMixedComponent>,
     /// How the exact expected score-squared is evaluated; `None` where it cannot be.
-    pub expectation: Option<MixtureExpectation>,
+    pub expectation: Option<MixedExpectation>,
 }
 
 /// The support over which a mixture's expected information is evaluated.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum MixtureExpectation {
+pub enum MixedExpectation {
     /// Integers from `start` upwards (plus any non-integer point masses).
     Enumerate { start: i64 },
     /// The open unit interval (logistic change of variable), atoms outside it.
@@ -1743,15 +1743,15 @@ pub enum MixtureExpectation {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct CompiledMixtureComponent {
-    pub source: CompiledMixtureSource,
-    pub weight: CompiledMixtureWeight,
+pub struct CompiledMixedComponent {
+    pub source: CompiledMixedSource,
+    pub weight: CompiledMixedWeight,
     /// Values removed from a discrete distribution component (a hurdle); empty otherwise.
     pub exclude: Vec<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum CompiledMixtureSource {
+pub enum CompiledMixedSource {
     /// Family parameters in canonical order, as for a `distribution`.
     Distribution {
         family: DistributionFamily,
@@ -1762,7 +1762,7 @@ pub enum CompiledMixtureSource {
 
 /// A component weight's relative logit `eta`; residual indices point into `parameter_values`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum CompiledMixtureWeight {
+pub enum CompiledMixedWeight {
     /// `eta = 0`.
     Reference,
     Constant(f64),
@@ -1786,18 +1786,18 @@ impl CompiledCustomLikelihood {
         }
     }
 
-    /// The mixing weights `w_k = exp(eta_k) / sum_j exp(eta_j)` at `prediction` for a `mixture`
+    /// The mixing weights `w_k = exp(eta_k) / sum_j exp(eta_j)` at `prediction` for a `mixed_likelihood`
     /// (component order); `None` for any other likelihood.
-    pub fn mixture_weights(&self, prediction: f64) -> Option<Vec<f64>> {
-        let mixture = self.mixture.as_ref()?;
-        let etas: Vec<f64> = mixture
+    pub fn mixed_weights(&self, prediction: f64) -> Option<Vec<f64>> {
+        let mixture = self.mixed.as_ref()?;
+        let logits: Vec<f64> = mixture
             .components
             .iter()
             .map(|component| match component.weight {
-                CompiledMixtureWeight::Reference => 0.0,
-                CompiledMixtureWeight::Constant(eta) => eta,
-                CompiledMixtureWeight::Residual(index) => self.parameter_values[index],
-                CompiledMixtureWeight::LinearInPrediction {
+                CompiledMixedWeight::Reference => 0.0,
+                CompiledMixedWeight::Constant(logit) => logit,
+                CompiledMixedWeight::Residual(index) => self.parameter_values[index],
+                CompiledMixedWeight::LinearInPrediction {
                     intercept,
                     slope,
                     transform,
@@ -1810,9 +1810,14 @@ impl CompiledCustomLikelihood {
                 }
             })
             .collect();
-        let max = etas.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        let total: f64 = etas.iter().map(|eta| (eta - max).exp()).sum();
-        Some(etas.iter().map(|eta| (eta - max).exp() / total).collect())
+        let max = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let total: f64 = logits.iter().map(|logit| (logit - max).exp()).sum();
+        Some(
+            logits
+                .iter()
+                .map(|logit| (logit - max).exp() / total)
+                .collect(),
+        )
     }
 
     /// The numeric value of each family parameter (canonical order) at `prediction`, for a library
@@ -1977,9 +1982,8 @@ impl ResidualError {
                 let derivative = 2.0 * sigma_prop.powi(2) * prediction;
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
             }
-            Self::Custom(custom) if custom.family == LikelihoodFamily::Mixture => {
-                distributions::mixture::expected_score_squared(custom, prediction)
-                    .unwrap_or(f64::NAN)
+            Self::Custom(custom) if custom.family == LikelihoodFamily::MixedLikelihood => {
+                distributions::mixed::expected_score_squared(custom, prediction).unwrap_or(f64::NAN)
             }
             Self::Custom(custom) => {
                 if let Some(fw_expr) = &custom.fisher_weight {
@@ -9808,9 +9812,9 @@ structural prediction would never enter the likelihood",
                     )?;
                 }
             }
-            ObservationLikelihood::Mixture { components } => {
-                distributions::mixture::validate_residual_bindings(components, &self.parameters)?;
-                let built = distributions::mixture::build(components)?.built;
+            ObservationLikelihood::MixedLikelihood { components } => {
+                distributions::mixed::validate_residual_bindings(components, &self.parameters)?;
+                let built = distributions::mixed::build(components)?.built;
                 if !built.uses_prediction {
                     return Err(MantraError::Validation(
                         "mixture binds no distribution parameter or weight to the prediction, so \
@@ -10521,7 +10525,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 endpoint.likelihood,
                 ObservationLikelihood::Custom { .. }
                     | ObservationLikelihood::Distribution { .. }
-                    | ObservationLikelihood::Mixture { .. }
+                    | ObservationLikelihood::MixedLikelihood { .. }
             ) {
                 continue;
             }
@@ -12241,7 +12245,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::ExponentialTte => "exponential_tte",
         ObservationLikelihood::BernoulliLogit => "bernoulli_logit",
         ObservationLikelihood::Distribution { .. } => "distribution",
-        ObservationLikelihood::Mixture { .. } => "mixture",
+        ObservationLikelihood::MixedLikelihood { .. } => "mixed_likelihood",
     }
 }
 
@@ -12264,8 +12268,8 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         ObservationLikelihood::Distribution { family, parameters } => {
             distributions::residual_ids(*family, parameters)
         }
-        ObservationLikelihood::Mixture { components } => {
-            distributions::mixture::residual_ids(components)
+        ObservationLikelihood::MixedLikelihood { components } => {
+            distributions::mixed::residual_ids(components)
         }
     }
 }
@@ -12328,7 +12332,7 @@ pub fn resolve_likelihood(
                 fisher_weight: fisher_weight.clone(),
                 expected_observation: expected_observation.clone(),
                 bindings: None,
-                mixture: None,
+                mixed: None,
             }))
         }
         ObservationLikelihood::Distribution { family, parameters } => {
@@ -12349,18 +12353,18 @@ pub fn resolve_likelihood(
                 fisher_weight: built.fisher_weight.ok(),
                 expected_observation: built.expected_observation,
                 bindings: Some(distributions::compiled_bindings(*family, parameters)),
-                mixture: None,
+                mixed: None,
             }))
         }
-        ObservationLikelihood::Mixture { components } => {
-            let built = distributions::mixture::build(components)?;
+        ObservationLikelihood::MixedLikelihood { components } => {
+            let built = distributions::mixed::build(components)?;
             let expected_information = built.expected_information();
             let mut values = Vec::with_capacity(built.built.residual_ids.len());
             for id in &built.built.residual_ids {
                 values.push(value(id)?);
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
-                family: LikelihoodFamily::Mixture,
+                family: LikelihoodFamily::MixedLikelihood,
                 expected_information,
                 parameter_ids: built.built.residual_ids.clone(),
                 parameter_values: values,
@@ -12371,7 +12375,7 @@ pub fn resolve_likelihood(
                 fisher_weight: None,
                 expected_observation: built.built.expected_observation,
                 bindings: None,
-                mixture: Some(built.compiled),
+                mixed: Some(built.compiled),
             }))
         }
         ObservationLikelihood::Poisson => {
@@ -12412,7 +12416,7 @@ pub fn resolve_likelihood(
                 }),
                 expected_observation: Some(Expression::Prediction),
                 bindings: None,
-                mixture: None,
+                mixed: None,
             }))
         }
         ObservationLikelihood::NegativeBinomial { alpha } => {
@@ -12490,7 +12494,7 @@ pub fn resolve_likelihood(
                 fisher_weight,
                 expected_observation: Some(Expression::Prediction),
                 bindings: None,
-                mixture: None,
+                mixed: None,
             }))
         }
         ObservationLikelihood::ExponentialTte => {
@@ -12523,7 +12527,7 @@ pub fn resolve_likelihood(
                     denominator: Box::new(Expression::Prediction),
                 }),
                 bindings: None,
-                mixture: None,
+                mixed: None,
             }))
         }
         ObservationLikelihood::BernoulliLogit => {
@@ -12560,7 +12564,7 @@ pub fn resolve_likelihood(
                     arg: Box::new(Expression::Prediction),
                 }),
                 bindings: None,
-                mixture: None,
+                mixed: None,
             }))
         }
     };

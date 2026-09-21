@@ -1,21 +1,21 @@
 //! Shared helpers for the mixture/inflation validation (issue #82, stage 5): named scenarios, the
 //! independent natural-scale oracle they are checked against, and the derivative, normalisation and
-//! sampler checks. Included by `tests/mixture_library.rs` and by the evidence example, so both use
+//! sampler checks. Included by `tests/mixed_likelihood_library.rs` and by the evidence example, so both use
 //! identical code.
 
 #![allow(dead_code)]
 
 use mantra_engine::rng::KeyedRng;
 use mantra_engine::simulate::sample_observation_noise;
-use mantra_model::distributions::mixture::build;
+use mantra_model::distributions::mixed::build;
 use mantra_model::{
     evaluate_likelihood_expression, evaluate_likelihood_expression_forward,
-    DistributionFamily as F, DualNumber, GradingPolicy, HigherOrderDual, MixtureComponent,
-    MixtureWeight, ObservationLikelihood, ParameterBinding, ParameterLink, PredictionTransform,
+    DistributionFamily as F, DualNumber, GradingPolicy, HigherOrderDual, MixedComponent,
+    MixedWeight, ObservationLikelihood, ParameterBinding, ParameterLink, PredictionTransform,
     ResidualError,
 };
 use mantra_reference::distributions::{
-    reference_mixture_mean, reference_mixture_probability, ReferenceComponent,
+    reference_mixed_mean, reference_mixed_probability, ReferenceComponent,
 };
 use mantra_types::{CensoringLimits, SemanticId};
 use std::collections::BTreeMap;
@@ -37,7 +37,7 @@ pub enum Sample {
 pub struct Scenario {
     pub name: &'static str,
     pub description: &'static str,
-    pub components: Vec<MixtureComponent>,
+    pub components: Vec<MixedComponent>,
     pub params: Params,
     /// The prediction the endpoint's prediction-bound parameter(s) are evaluated at.
     pub prediction: f64,
@@ -71,9 +71,9 @@ fn distribution(
     family: F,
     parameters: &[(&str, ParameterBinding)],
     exclude: &[f64],
-    weight: Option<MixtureWeight>,
-) -> MixtureComponent {
-    MixtureComponent::Distribution {
+    weight: Option<MixedWeight>,
+) -> MixedComponent {
+    MixedComponent::Distribution {
         family,
         parameters: parameters
             .iter()
@@ -84,15 +84,15 @@ fn distribution(
     }
 }
 
-fn atom(value: f64, weight: MixtureWeight) -> MixtureComponent {
-    MixtureComponent::PointMass {
+fn atom(value: f64, weight: MixedWeight) -> MixedComponent {
+    MixedComponent::PointMass {
         value,
         weight: Some(weight),
     }
 }
 
-fn eta(name: &str) -> MixtureWeight {
-    MixtureWeight::Residual { id: pid(name) }
+fn logit_weight(name: &str) -> MixedWeight {
+    MixedWeight::Residual { id: pid(name) }
 }
 
 fn params(pairs: &[(&str, f64)]) -> Params {
@@ -115,7 +115,7 @@ pub fn scenarios() -> Vec<Scenario> {
     vec![
         Scenario {
             name: "zero_inflated_poisson",
-            description: "Poisson(lambda = exp(pred)) with a point mass at 0, weight eta_zero",
+            description: "Poisson(lambda = exp(pred)) with a point mass at 0, weight logit_zero",
             components: vec![
                 distribution(
                     F::Poisson,
@@ -123,9 +123,9 @@ pub fn scenarios() -> Vec<Scenario> {
                     &[],
                     None,
                 ),
-                atom(0.0, eta("eta_zero")),
+                atom(0.0, logit_weight("logit_zero")),
             ],
-            params: params(&[("eta_zero", -0.7)]),
+            params: params(&[("logit_zero", -0.7)]),
             prediction: 3.2_f64.ln(),
             grid: count_grid(),
             sample: Sample::Discrete,
@@ -133,10 +133,10 @@ pub fn scenarios() -> Vec<Scenario> {
             reference: |p, pred| {
                 vec![
                     (dist_ref(F::Poisson, vec![pred.exp()], &[]), 0.0),
-                    (ReferenceComponent::PointMass(0.0), p[&pid("eta_zero")]),
+                    (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
                 ]
             },
-            wrt: "eta_zero",
+            wrt: "logit_zero",
         },
         Scenario {
             name: "zero_inflated_negative_binomial",
@@ -151,9 +151,9 @@ pub fn scenarios() -> Vec<Scenario> {
                     &[],
                     None,
                 ),
-                atom(0.0, eta("eta_zero")),
+                atom(0.0, logit_weight("logit_zero")),
             ],
-            params: params(&[("phi", 4.0), ("eta_zero", -0.4)]),
+            params: params(&[("phi", 4.0), ("logit_zero", -0.4)]),
             prediction: 5.0_f64.ln(),
             grid: count_grid(),
             sample: Sample::Discrete,
@@ -164,7 +164,7 @@ pub fn scenarios() -> Vec<Scenario> {
                         dist_ref(F::NegBinomial2, vec![pred.exp(), p[&pid("phi")]], &[]),
                         0.0,
                     ),
-                    (ReferenceComponent::PointMass(0.0), p[&pid("eta_zero")]),
+                    (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
                 ]
             },
             wrt: "phi",
@@ -179,9 +179,9 @@ pub fn scenarios() -> Vec<Scenario> {
                     &[0.0],
                     None,
                 ),
-                atom(0.0, eta("eta_zero")),
+                atom(0.0, logit_weight("logit_zero")),
             ],
-            params: params(&[("eta_zero", 0.3)]),
+            params: params(&[("logit_zero", 0.3)]),
             prediction: 2.4_f64.ln(),
             grid: count_grid(),
             sample: Sample::Discrete,
@@ -189,10 +189,10 @@ pub fn scenarios() -> Vec<Scenario> {
             reference: |p, pred| {
                 vec![
                     (dist_ref(F::Poisson, vec![pred.exp()], &[0.0]), 0.0),
-                    (ReferenceComponent::PointMass(0.0), p[&pid("eta_zero")]),
+                    (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
                 ]
             },
-            wrt: "eta_zero",
+            wrt: "logit_zero",
         },
         Scenario {
             name: "zero_one_inflated_beta",
@@ -207,10 +207,10 @@ pub fn scenarios() -> Vec<Scenario> {
                     &[],
                     None,
                 ),
-                atom(0.0, eta("eta_zero")),
-                atom(1.0, eta("eta_one")),
+                atom(0.0, logit_weight("logit_zero")),
+                atom(1.0, logit_weight("logit_one")),
             ],
-            params: params(&[("kappa", 6.0), ("eta_zero", -1.2), ("eta_one", -0.5)]),
+            params: params(&[("kappa", 6.0), ("logit_zero", -1.2), ("logit_one", -0.5)]),
             prediction: (0.4_f64 / 0.6).ln(),
             grid: vec![0.0, 0.05, 0.2, 0.4, 0.55, 0.8, 0.95, 1.0],
             sample: Sample::Unit,
@@ -222,11 +222,11 @@ pub fn scenarios() -> Vec<Scenario> {
                         dist_ref(F::BetaProportion, vec![mu, p[&pid("kappa")]], &[]),
                         0.0,
                     ),
-                    (ReferenceComponent::PointMass(0.0), p[&pid("eta_zero")]),
-                    (ReferenceComponent::PointMass(1.0), p[&pid("eta_one")]),
+                    (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
+                    (ReferenceComponent::PointMass(1.0), p[&pid("logit_one")]),
                 ]
             },
-            wrt: "eta_one",
+            wrt: "logit_one",
         },
         Scenario {
             name: "zero_inflated_beta_singular",
@@ -241,9 +241,9 @@ pub fn scenarios() -> Vec<Scenario> {
                     &[],
                     None,
                 ),
-                atom(0.0, eta("eta_zero")),
+                atom(0.0, logit_weight("logit_zero")),
             ],
-            params: params(&[("kappa", 6.0), ("eta_zero", -0.6)]),
+            params: params(&[("kappa", 6.0), ("logit_zero", -0.6)]),
             prediction: (0.1_f64 / 0.9).ln(),
             grid: vec![0.0, 0.001, 0.02, 0.1, 0.3, 0.7, 0.95],
             sample: Sample::Unit,
@@ -252,7 +252,7 @@ pub fn scenarios() -> Vec<Scenario> {
                 let mu = 1.0 / (1.0 + (-pred).exp());
                 vec![
                     (dist_ref(F::BetaProportion, vec![mu, p[&pid("kappa")]], &[]), 0.0),
-                    (ReferenceComponent::PointMass(0.0), p[&pid("eta_zero")]),
+                    (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
                 ]
             },
             wrt: "kappa",
@@ -275,10 +275,10 @@ pub fn scenarios() -> Vec<Scenario> {
                     F::DiscreteUniform,
                     &[("lower", constant(1.0)), ("upper", constant(5.0))],
                     &[],
-                    Some(eta("eta_uniform")),
+                    Some(logit_weight("logit_uniform")),
                 ),
             ],
-            params: params(&[("eta_uniform", -0.9)]),
+            params: params(&[("logit_uniform", -0.9)]),
             prediction: (0.3_f64 / 0.7).ln(),
             grid: (1..=5).map(f64::from).collect(),
             sample: Sample::Discrete,
@@ -289,11 +289,11 @@ pub fn scenarios() -> Vec<Scenario> {
                     (dist_ref(F::ShiftedBinomial, vec![4.0, theta], &[]), 0.0),
                     (
                         dist_ref(F::DiscreteUniform, vec![1.0, 5.0], &[]),
-                        p[&pid("eta_uniform")],
+                        p[&pid("logit_uniform")],
                     ),
                 ]
             },
-            wrt: "eta_uniform",
+            wrt: "logit_uniform",
         },
         Scenario {
             name: "inflation_rising_with_prediction",
@@ -307,7 +307,7 @@ pub fn scenarios() -> Vec<Scenario> {
                 ),
                 atom(
                     0.0,
-                    MixtureWeight::LinearInPrediction {
+                    MixedWeight::LinearInPrediction {
                         intercept: pid("a"),
                         slope: pid("b"),
                         transform: PredictionTransform::Identity,
@@ -342,7 +342,7 @@ pub fn scenarios() -> Vec<Scenario> {
                 ),
                 atom(
                     0.0,
-                    MixtureWeight::LinearInPrediction {
+                    MixedWeight::LinearInPrediction {
                         intercept: pid("a"),
                         slope: pid("b"),
                         transform: PredictionTransform::Log,
@@ -379,9 +379,9 @@ pub fn scenarios() -> Vec<Scenario> {
                     &[],
                     None,
                 ),
-                atom(0.0, eta("eta_zero")),
+                atom(0.0, logit_weight("logit_zero")),
             ],
-            params: params(&[("sigma", 0.6), ("eta_zero", -0.8)]),
+            params: params(&[("sigma", 0.6), ("logit_zero", -0.8)]),
             prediction: 0.2,
             grid: vec![0.0, 0.15, 0.4, 0.9, 1.5, 3.0, 7.0],
             sample: Sample::PositiveLine,
@@ -392,7 +392,7 @@ pub fn scenarios() -> Vec<Scenario> {
                         dist_ref(F::Lognormal, vec![pred, p[&pid("sigma")]], &[]),
                         0.0,
                     ),
-                    (ReferenceComponent::PointMass(0.0), p[&pid("eta_zero")]),
+                    (ReferenceComponent::PointMass(0.0), p[&pid("logit_zero")]),
                 ]
             },
             wrt: "sigma",
@@ -401,7 +401,7 @@ pub fn scenarios() -> Vec<Scenario> {
 }
 
 pub fn likelihood(scenario: &Scenario) -> ObservationLikelihood {
-    ObservationLikelihood::Mixture {
+    ObservationLikelihood::MixedLikelihood {
         components: scenario.components.clone(),
     }
 }
@@ -437,11 +437,11 @@ pub fn oracle_errors(scenario: &Scenario) -> (f64, f64) {
     let mut nll_error = 0.0_f64;
     for &y in &scenario.grid {
         let production = eval(&built.observed_nll, scenario, y).unwrap();
-        let oracle = -reference_mixture_probability(&reference, y).unwrap().ln();
+        let oracle = -reference_mixed_probability(&reference, y).unwrap().ln();
         nll_error = nll_error.max(rel(production, oracle));
     }
     let mean = eval(built.expected_observation.as_ref().unwrap(), scenario, 0.0).unwrap();
-    let mean_error = rel(mean, reference_mixture_mean(&reference).unwrap());
+    let mean_error = rel(mean, reference_mixed_mean(&reference).unwrap());
     (nll_error, mean_error)
 }
 
@@ -532,7 +532,7 @@ pub fn ad_errors(scenario: &Scenario, wrt: Option<&str>) -> [f64; 5] {
                     p.insert(pid(name), x);
                 }
             }
-            -reference_mixture_probability(&(scenario.reference)(&p, pred), y)
+            -reference_mixed_probability(&(scenario.reference)(&p, pred), y)
                 .unwrap()
                 .ln()
         };
@@ -585,7 +585,7 @@ pub struct SamplerCheck {
 /// fractions from their oracle masses and of the sample mean from the oracle mean.
 pub fn sampler_check(scenario: &Scenario, sampler_params: &Params, n: usize) -> SamplerCheck {
     let residual = compile(scenario, sampler_params);
-    let mut rng = KeyedRng::new(29, Some("mixture"), 0, "S", scenario.name);
+    let mut rng = KeyedRng::new(29, Some("mixed_likelihood"), 0, "S", scenario.name);
     let draws: Vec<f64> = (0..n)
         .map(|_| sample_observation_noise(&residual, scenario.prediction, &mut rng).unwrap())
         .collect();
@@ -599,7 +599,7 @@ pub fn sampler_check(scenario: &Scenario, sampler_params: &Params, n: usize) -> 
         }
         let (mut cells, mut o_acc, mut e_acc) = (Vec::new(), 0.0, 0.0);
         for (k, &o) in observed.iter().enumerate() {
-            let e = reference_mixture_probability(&reference, k as f64)
+            let e = reference_mixed_probability(&reference, k as f64)
                 .map(|p| nf * p)
                 .unwrap_or(0.0);
             o_acc += o;
@@ -624,13 +624,13 @@ pub fn sampler_check(scenario: &Scenario, sampler_params: &Params, n: usize) -> 
         let nf = n as f64;
         let mut worst = 0.0_f64;
         for &a in &scenario.atoms {
-            let p = reference_mixture_probability(&reference, a).unwrap();
+            let p = reference_mixed_probability(&reference, a).unwrap();
             let fraction = draws.iter().filter(|&&d| d == a).count() as f64 / nf;
             worst = worst.max((fraction - p).abs() / (p * (1.0 - p) / nf).sqrt());
         }
         let mean = draws.iter().sum::<f64>() / nf;
         let variance = draws.iter().map(|d| (d - mean).powi(2)).sum::<f64>() / (nf - 1.0);
-        let oracle_mean = reference_mixture_mean(&reference).unwrap();
+        let oracle_mean = reference_mixed_mean(&reference).unwrap();
         worst = worst.max((mean - oracle_mean).abs() / (variance / nf).sqrt());
         SamplerCheck {
             statistic_name: "max |z| of atom fractions and mean",
@@ -643,7 +643,7 @@ pub fn sampler_check(scenario: &Scenario, sampler_params: &Params, n: usize) -> 
 /// The mixing weights at `params`, from the compiled likelihood.
 pub fn weights(scenario: &Scenario, params: &Params) -> Vec<f64> {
     match compile(scenario, params) {
-        ResidualError::Custom(custom) => custom.mixture_weights(scenario.prediction).unwrap(),
+        ResidualError::Custom(custom) => custom.mixed_weights(scenario.prediction).unwrap(),
         _ => unreachable!(),
     }
 }
@@ -653,15 +653,20 @@ pub fn weights(scenario: &Scenario, params: &Params) -> Vec<f64> {
 /// continuous-plus-atom mixture, summed over the atoms and integrated (trapezoid after a smoothing
 /// change of variable) elsewhere.
 pub fn oracle_expected_score_squared(scenario: &Scenario) -> f64 {
+    oracle_expected_score_squared_at(scenario, scenario.prediction)
+}
+
+/// [`oracle_expected_score_squared`] at an arbitrary `prediction`.
+pub fn oracle_expected_score_squared_at(scenario: &Scenario, prediction: f64) -> f64 {
     let h = 1e-5;
     let at = |y: f64, pred: f64| {
-        reference_mixture_probability(&(scenario.reference)(&scenario.params, pred), y)
+        reference_mixed_probability(&(scenario.reference)(&scenario.params, pred), y)
     };
     let term = |y: f64| -> f64 {
         let (Ok(p), Ok(up), Ok(down)) = (
-            at(y, scenario.prediction),
-            at(y, scenario.prediction + h),
-            at(y, scenario.prediction - h),
+            at(y, prediction),
+            at(y, prediction + h),
+            at(y, prediction - h),
         ) else {
             return 0.0;
         };
@@ -695,5 +700,77 @@ pub fn oracle_expected_score_squared(scenario: &Scenario) -> f64 {
 
 /// The production Fisher weight of the compiled mixture at the scenario's prediction.
 pub fn production_fisher_weight(scenario: &Scenario) -> f64 {
-    compile(scenario, &scenario.params).fisher_weight(scenario.prediction)
+    production_fisher_weight_at(scenario, scenario.prediction)
+}
+
+/// [`production_fisher_weight`] at an arbitrary `prediction`.
+pub fn production_fisher_weight_at(scenario: &Scenario, prediction: f64) -> f64 {
+    compile(scenario, &scenario.params).fisher_weight(prediction)
+}
+
+pub const SCIPY_GRID: &str =
+    include_str!("../../../../validation/mixed_likelihoods/fixtures/scipy_grid.json");
+
+/// The committed scipy mixture grid: `(scenario name, observations, ln probability, mean)`.
+pub fn scipy_cases() -> Vec<(String, Vec<f64>, Vec<f64>, f64)> {
+    let doc: serde_json::Value = serde_json::from_str(SCIPY_GRID).unwrap();
+    let floats = |v: &serde_json::Value| -> Vec<f64> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect()
+    };
+    doc["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            (
+                c["scenario"].as_str().unwrap().to_string(),
+                floats(&c["y"]),
+                floats(&c["logp"]),
+                c["mean"].as_f64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// Largest relative error of the production nll and mean against scipy for `scenario`.
+pub fn scipy_errors(scenario: &Scenario, y: &[f64], logp: &[f64], mean: f64) -> (f64, f64) {
+    let built = build(&scenario.components).unwrap().built;
+    let mut nll_error = 0.0_f64;
+    for (&y, &logp) in y.iter().zip(logp) {
+        let production = eval(&built.observed_nll, scenario, y).unwrap();
+        nll_error = nll_error.max(rel(production, -logp));
+    }
+    let production_mean =
+        eval(built.expected_observation.as_ref().unwrap(), scenario, 0.0).unwrap();
+    (nll_error, rel(production_mean, mean))
+}
+
+/// The production probability (mass, or density beside an atom's mass) at `y`.
+pub fn production_probability(scenario: &Scenario, y: f64) -> f64 {
+    let built = build(&scenario.components).unwrap().built;
+    eval(&built.observed_nll, scenario, y)
+        .map(|nll| (-nll).exp())
+        .unwrap_or(0.0)
+}
+
+/// `n` draws through the production simulation path with the residual parameters `params`.
+pub fn sampler_draws(scenario: &Scenario, params: &Params, n: usize) -> Vec<f64> {
+    let residual = compile(scenario, params);
+    let mut rng = KeyedRng::new(29, Some("mixed_likelihood"), 0, "S", scenario.name);
+    (0..n)
+        .map(|_| sample_observation_noise(&residual, scenario.prediction, &mut rng).unwrap())
+        .collect()
+}
+
+/// The oracle probability at `y` (natural scale), or 0 outside the support.
+pub fn oracle_probability(scenario: &Scenario, y: f64) -> f64 {
+    reference_mixed_probability(
+        &(scenario.reference)(&scenario.params, scenario.prediction),
+        y,
+    )
+    .unwrap_or(0.0)
 }

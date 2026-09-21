@@ -2481,7 +2481,7 @@ mod tests {
                 fisher_weight: None,
                 expected_observation: None,
                 bindings: None,
-                mixture: None,
+                mixed: None,
             }),
             other => panic!("unexpected residual {other:?}"),
         };

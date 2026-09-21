@@ -190,6 +190,28 @@ def test_library_distribution_likelihood_stops_translation():
         raise AssertionError("a distribution likelihood was silently translated")
 
 
+def test_mixed_likelihood_stops_translation():
+    """Issue #82, stage 5: a `mixed_likelihood` (inflation, hurdle, CUB) has no PharmPy equivalent, so
+    translation must stop with an explicit unsupported error rather than emit a Gaussian model."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    residual = next(p["id"] for p in parameters if p["role"] == "residual")
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "mixed_likelihood",
+        "components": [
+            {"kind": "distribution", "family": "poisson", "parameters": {"lambda": {"prediction": {}}}},
+            {"kind": "point_mass", "value": 0.0, "weight": {"residual": {"id": residual}}},
+        ],
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: mixed_likelihood" in str(error)
+    else:
+        raise AssertionError("a mixed_likelihood was silently translated")
+
+
 def test_occasion_level_block_stops_export():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())

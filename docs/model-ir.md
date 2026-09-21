@@ -131,9 +131,10 @@ derivative attribution ambiguous. The endpoints are treated as **conditionally
 independent given the random effects**: the conditional objective is exactly
 `sum over records of nll_{endpoint(record)}(record) + prior(eta)`. Cross-endpoint
 residual correlation ("declared correlation blocks") is not supported — it would be a
-different, jointly-specified likelihood — and a per-record combined likelihood (mixtures,
-inflation, hidden-Markov conditioning) is a separate capability (#82), not a
-multi-endpoint feature. Each observation-class record (observed, censored, missing,
+different, jointly-specified likelihood — and a per-record combined likelihood is a
+property of one endpoint, not a multi-endpoint feature: mixtures, value inflation and
+hurdles are the `mixed_likelihood` likelihood kind (`docs/likelihood-library.md`, #82); hidden-Markov
+conditioning is a later stage of #82. Each observation-class record (observed, censored, missing,
 excluded) names its endpoint through the optional `endpoint` field of the events
 document (`docs/data-binding.md`); omitting it is legal only when the model declares
 exactly one endpoint, and an unknown id is an error in every case.

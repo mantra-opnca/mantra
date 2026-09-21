@@ -913,7 +913,7 @@ mod tests {
             family: mantra_model::LikelihoodFamily::Poisson,
             expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             bindings: None,
-            mixture: None,
+            mixed: None,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Add {
@@ -972,7 +972,7 @@ mod tests {
             family: mantra_model::LikelihoodFamily::BernoulliLogit,
             expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             bindings: None,
-            mixture: None,
+            mixed: None,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Subtract {

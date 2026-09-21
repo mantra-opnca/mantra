@@ -1,0 +1,124 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "zero-inflated-poisson-fixture",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "LOGIT_ZERO",
+        "value": -0.7,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL"
+        ],
+        "covariance": [
+          [
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "iv_bolus",
+        "clearance": "CL_i",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "Y",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "mixed_likelihood",
+          "components": [
+            {
+              "kind": "distribution",
+              "family": "poisson",
+              "parameters": {
+                "lambda": {
+                  "prediction": {}
+                }
+              }
+            },
+            {
+              "kind": "point_mass",
+              "value": 0.0,
+              "weight": {
+                "residual": {
+                  "id": "LOGIT_ZERO"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

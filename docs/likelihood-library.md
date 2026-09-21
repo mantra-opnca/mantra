@@ -73,7 +73,7 @@ the support is a **record error**. Counts and categories are checked to be integ
 | `geometric` | `p` | integer `y ≥ 0` | failures before the first success |
 | `shifted_binomial` | `n`, `theta` | integer `1 ≤ y ≤ n+1` | `y − 1 ~ Binomial(n, theta)`; a CUB rating component |
 | `discrete_uniform` | `lower`, `upper` | integer `lower ≤ y ≤ upper` | both constants |
-| `ordered_logistic` | `eta`, `c1`, `d2`, …, `d{K-1}` | integer `1 ≤ y ≤ K` | cutpoints `c1`, `c1+d2`, …; increments `d_j > 0`; `K ≥ 3` |
+| `ordered_logistic` | `logit`, `c1`, `d2`, …, `d{K-1}` | integer `1 ≤ y ≤ K` | cutpoints `c1`, `c1+d2`, …; increments `d_j > 0`; `K ≥ 3` |
 
 `weibull_ph`, `gompertz` and `log_logistic` are not Stan families; they exist for time-to-event models.
 The `distribution` kind covers a survival endpoint end to end: an observed record contributes the
@@ -107,9 +107,42 @@ multivariate support the grammar does not have): `von_mises`, `wiener`, multivar
   the location parameter of the location-scale families, and for the rate/scale/mean parameter of the
   positive and count families (verified against `E[score²]`); the table in the validation README lists
   every family and parameter. Everywhere else the likelihood declares `ExpectedInformationSupport::
-  Unsupported`, and expected-information consumers (expected FIM, natural-gradient and Fisher-scoring
+  Unsupported` (a `mixed_likelihood` instead declares `Enumerated`, below), and expected-information consumers (expected FIM, natural-gradient and Fisher-scoring
   optimizers) return an explicit error naming the reason; observed-curvature and gradient-only
   optimizers are unaffected.
+
+## Mixed likelihoods: inflation, hurdles and finite mixtures
+
+The `mixed_likelihood` endpoint kind (issue #82, stage 5) combines library distributions and point masses within
+one observation model (the name leaves `mixture` free for population mixture models). It is
+documented, with its evidence, in [`validation/mixed_likelihoods/README.md`](../validation/mixed_likelihoods/README.md); in
+short:
+
+```json
+{"kind": "mixed_likelihood", "components": [
+  {"kind": "distribution", "family": "poisson", "parameters": {"lambda": {"prediction": {}}}},
+  {"kind": "point_mass", "value": 0.0, "weight": {"residual": {"id": "LOGIT_ZERO"}}}]}
+```
+
+- Components are `distribution` (same `family`/`parameters` bindings as above, plus an optional `exclude`
+  list of integers for a discrete family, which truncates and renormalises it: a hurdle) or `point_mass`
+  (`value`). Zero/value inflation is a point mass beside a base distribution; a CUB rating model is
+  `shifted_binomial` beside `discrete_uniform`.
+- Exactly one component omits `weight` (the reference, `logit = 0`); every other weight is a relative logit
+  `logit_k`, so `w_k = exp(logit_k) / sum_j exp(logit_j)`. A weight is a `real`-domain `residual` parameter, a
+  `constant`, or `linear_in_prediction` (`logit = intercept + slope * pred`, or `* ln(pred)` with
+  `transform: "log"`), so inflation can depend on the individual prediction.
+- The likelihood is `-logsumexp_k(ln w_k - nll_k(y))`; a component that cannot produce the record
+  contributes no mass, and a record no component supports is a domain error. Discrete and continuous
+  distribution components cannot be mixed, and beside a point mass a continuous component has density but no
+  mass at the atom.
+- **Information.** The Fisher weight is not closed-form; it is evaluated exactly at run time
+  (`ExpectedInformationSupport::Enumerated`): summed over the count support, or integrated by adaptive
+  quadrature when every component lives on `(0, 1)` or the positive half line. Other continuous mixtures
+  declare `Unsupported`.
+- **Censoring.** A censored record on a mixture is an explicit error; a mixture CDF needs the same
+  incomplete gamma/beta functions as the families above.
+- `mixed_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
 ## Simulation
 
@@ -124,4 +157,5 @@ encode.
 [`validation/likelihood_library/`](../validation/likelihood_library/README.md): scipy.stats grid, an
 independent natural-scale oracle, AD derivatives through order 4, normalisation, Fisher-weight
 quadrature, sampler goodness of fit, and parameter-recovery fits through the production optimizers,
-with generated tables and figures.
+with generated tables and figures. The mixture kind has its own slice,
+[`validation/mixed_likelihoods/`](../validation/mixed_likelihoods/README.md).

@@ -1589,7 +1589,7 @@
         }
       ]
     },
-    "MixtureComponent": {
+    "MixedComponent": {
       "description": "One component of a mixture. Exactly one component omits `weight`; it is the reference.",
       "oneOf": [
         {
@@ -1619,7 +1619,7 @@
             "weight": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/MixtureWeight"
+                  "$ref": "#/$defs/MixedWeight"
                 },
                 {
                   "type": "null"
@@ -1649,7 +1649,7 @@
             "weight": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/MixtureWeight"
+                  "$ref": "#/$defs/MixedWeight"
                 },
                 {
                   "type": "null"
@@ -1665,12 +1665,12 @@
         }
       ]
     },
-    "MixtureWeight": {
-      "description": "The relative logit `eta` of one component's weight.",
+    "MixedWeight": {
+      "description": "The relative logit `logit` of one component's weight.",
       "oneOf": [
         {
           "additionalProperties": false,
-          "description": "A fitted `role: residual` parameter with a `real` domain, used directly as `eta`.",
+          "description": "A fitted `role: residual` parameter with a `real` domain, used directly as `logit`.",
           "properties": {
             "residual": {
               "additionalProperties": false,
@@ -1692,7 +1692,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A fixed `eta`.",
+          "description": "A fixed `logit`.",
           "properties": {
             "constant": {
               "additionalProperties": false,
@@ -1715,7 +1715,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "`eta` linear in the (transformed) prediction, so the mixing probability can rise or fall\nwith the individual prediction. Both coefficients are `real` residual parameters.",
+          "description": "`logit` linear in the (transformed) prediction, so the mixing probability can rise or fall\nwith the individual prediction. Both coefficients are `real` residual parameters.",
           "properties": {
             "linear_in_prediction": {
               "additionalProperties": false,
@@ -1988,12 +1988,12 @@
           "properties": {
             "components": {
               "items": {
-                "$ref": "#/$defs/MixtureComponent"
+                "$ref": "#/$defs/MixedComponent"
               },
               "type": "array"
             },
             "kind": {
-              "const": "mixture",
+              "const": "mixed_likelihood",
               "type": "string"
             }
           },
@@ -2524,12 +2524,12 @@
       "oneOf": [
         {
           "const": "identity",
-          "description": "`eta = intercept + slope * prediction`.",
+          "description": "`logit = intercept + slope * prediction`.",
           "type": "string"
         },
         {
           "const": "log",
-          "description": "`eta = intercept + slope * ln(prediction)` (a positive prediction is required).",
+          "description": "`logit = intercept + slope * ln(prediction)` (a positive prediction is required).",
           "type": "string"
         }
       ]

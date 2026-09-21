@@ -435,7 +435,7 @@ fn component_mass(component: &ReferenceComponent, y: f64, atoms: &[f64]) -> Opti
 /// `P(Y = y)` (or the density where every component is continuous) of the mixture, on the natural
 /// scale, or an error when no component supports `y`. `components` pairs each component with the
 /// relative logit of its weight.
-pub fn reference_mixture_probability(
+pub fn reference_mixed_probability(
     components: &[(ReferenceComponent, f64)],
     y: f64,
 ) -> Result<f64, String> {
@@ -463,7 +463,7 @@ pub fn reference_mixture_probability(
 }
 
 /// `E[Y]` of the mixture, where every component has a closed-form mean.
-pub fn reference_mixture_mean(components: &[(ReferenceComponent, f64)]) -> Option<f64> {
+pub fn reference_mixed_mean(components: &[(ReferenceComponent, f64)]) -> Option<f64> {
     let weights = softmax_weights(&components.iter().map(|(_, e)| *e).collect::<Vec<_>>());
     let mut total = 0.0;
     for ((component, _), weight) in components.iter().zip(weights) {

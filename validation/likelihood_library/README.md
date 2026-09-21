@@ -71,7 +71,8 @@ which also uses `Lbfgs` for a different, measured reason, is documented in
   `docs/model-ir.md` applies there.
 - Time-to-event behaviour of the survival families (hazard shapes, Kaplan–Meier agreement of the
   simulators, right-censored recovery) is documented in [`../tte/README.md`](../tte/README.md).
-  Inflation/mixtures and Markov/hidden-Markov likelihoods are later stages of issue #82.
+  Inflation, hurdles and finite mixtures (including CUB) are the `mixed_likelihood` kind, documented in
+  [`../mixed_likelihoods/README.md`](../mixed_likelihoods/README.md); Markov/hidden-Markov likelihoods are later stages of issue #82.
 - The interval-censored contribution is formed as `ln F(u) + ln(1 - F(l)/F(u))`; far in the upper
   tail (`F(l)` within rounding of 1) it loses relative precision (see `docs/likelihood-library.md`).
 

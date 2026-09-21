@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Add, Div, Mul, Neg, Sub};
 use std::rc::Rc;
 
-pub mod mixture;
+pub mod mixed;
 
 /// A distribution family, named as Stan names it where Stan has it.
 #[derive(

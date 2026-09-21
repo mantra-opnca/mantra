@@ -9,7 +9,7 @@
 #[path = "support/library_recovery.rs"]
 mod support;
 
-use support::{mixture_scenarios, run, scenarios};
+use support::{mixed_scenarios, run, scenarios};
 
 const SEEDS: [u64; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -25,7 +25,7 @@ fn library_distributions_recover_their_residual_parameters() {
 
 #[test]
 fn count_mixtures_recover_their_weight_and_component_parameters() {
-    let counts = mixture_scenarios()
+    let counts = mixed_scenarios()
         .into_iter()
         .filter(|s| s.family != "zero_inflated_beta")
         .collect();
@@ -36,7 +36,7 @@ fn count_mixtures_recover_their_weight_and_component_parameters() {
 fn a_continuous_mixture_recovers_through_the_quadrature_metric() {
     // The zero-inflated beta's Fisher weight is a quadrature per record, so it runs on three
     // datasets here (the validation README reports all nine).
-    let continuous = mixture_scenarios()
+    let continuous = mixed_scenarios()
         .into_iter()
         .filter(|s| s.family == "zero_inflated_beta")
         .collect();

@@ -1,13 +1,13 @@
 //! Finite mixtures and value inflation (issue #82, stage 5).
 //!
-//! A `mixture` endpoint likelihood is a finite mixture whose components are library
+//! A `mixed_likelihood` endpoint likelihood is a finite mixture whose components are library
 //! [`DistributionFamily`] distributions or point masses. Zero/value inflation is a point mass beside
 //! a base distribution, a hurdle is a base distribution with values `exclude`d, and a CUB rating
 //! model is a `shifted_binomial` beside a `discrete_uniform`.
 //!
-//! The weights are relative logits: with `eta_0 = 0` for the one component that carries no weight
-//! (the reference), `w_k = exp(eta_k) / sum_j exp(eta_j)`. Two components reduce to
-//! `pi = expit(eta)`, and K components need no sum-to-one constraint.
+//! The weights are relative logits: with `logit_0 = 0` for the one component that carries no weight
+//! (the reference), `w_k = exp(logit_k) / sum_j exp(logit_j)`. Two components reduce to
+//! `pi = expit(logit)`, and K components need no sum-to-one constraint.
 //!
 //! The likelihood is `-logsumexp_k(ln w_k - nll_k(y))`. A component whose support does not contain
 //! the record contributes zero mass rather than an error, so a gamma component beside a point mass at
@@ -18,9 +18,9 @@ use super::{
     DistributionFamily, ParameterBinding, E,
 };
 use crate::{
-    CensoringLimits, CompiledBinding, CompiledCustomLikelihood, CompiledMixture,
-    CompiledMixtureComponent, CompiledMixtureSource, CompiledMixtureWeight, DualNumber,
-    ExpectedInformationSupport, Expression, ForwardValue, MixtureExpectation, ParameterDomain,
+    CensoringLimits, CompiledBinding, CompiledCustomLikelihood, CompiledMixed,
+    CompiledMixedComponent, CompiledMixedSource, CompiledMixedWeight, DualNumber,
+    ExpectedInformationSupport, Expression, ForwardValue, MixedExpectation, ParameterDomain,
     ParameterRole, PopulationParameter, SelectComparison,
 };
 use mantra_types::{MantraError, Result, SemanticId};
@@ -36,22 +36,22 @@ const NO_MASS: f64 = -1e200;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PredictionTransform {
-    /// `eta = intercept + slope * prediction`.
+    /// `logit = intercept + slope * prediction`.
     #[default]
     Identity,
-    /// `eta = intercept + slope * ln(prediction)` (a positive prediction is required).
+    /// `logit = intercept + slope * ln(prediction)` (a positive prediction is required).
     Log,
 }
 
-/// The relative logit `eta` of one component's weight.
+/// The relative logit `logit` of one component's weight.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum MixtureWeight {
-    /// A fitted `role: residual` parameter with a `real` domain, used directly as `eta`.
+pub enum MixedWeight {
+    /// A fitted `role: residual` parameter with a `real` domain, used directly as `logit`.
     Residual { id: SemanticId },
-    /// A fixed `eta`.
+    /// A fixed `logit`.
     Constant { value: f64 },
-    /// `eta` linear in the (transformed) prediction, so the mixing probability can rise or fall
+    /// `logit` linear in the (transformed) prediction, so the mixing probability can rise or fall
     /// with the individual prediction. Both coefficients are `real` residual parameters.
     LinearInPrediction {
         intercept: SemanticId,
@@ -64,7 +64,7 @@ pub enum MixtureWeight {
 /// One component of a mixture. Exactly one component omits `weight`; it is the reference.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum MixtureComponent {
+pub enum MixedComponent {
     /// A library distribution. `exclude` (discrete families only) removes those values and
     /// renormalises, which makes the component a hurdle's positive part.
     Distribution {
@@ -73,18 +73,18 @@ pub enum MixtureComponent {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         exclude: Vec<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        weight: Option<MixtureWeight>,
+        weight: Option<MixedWeight>,
     },
     /// All the component's mass at one value.
     PointMass {
         value: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        weight: Option<MixtureWeight>,
+        weight: Option<MixedWeight>,
     },
 }
 
-impl MixtureComponent {
-    fn weight(&self) -> Option<&MixtureWeight> {
+impl MixedComponent {
+    fn weight(&self) -> Option<&MixedWeight> {
         match self {
             Self::Distribution { weight, .. } | Self::PointMass { weight, .. } => weight.as_ref(),
         }
@@ -93,24 +93,24 @@ impl MixtureComponent {
 
 /// The residual parameter ids of a mixture, in the order residual coordinates are laid out: for each
 /// component its distribution parameters (canonical family order), then its weight parameters.
-pub fn residual_ids(components: &[MixtureComponent]) -> Vec<SemanticId> {
+pub fn residual_ids(components: &[MixedComponent]) -> Vec<SemanticId> {
     let mut ids = Vec::new();
     for component in components {
-        if let MixtureComponent::Distribution {
+        if let MixedComponent::Distribution {
             family, parameters, ..
         } = component
         {
             ids.extend(super::residual_ids(*family, parameters));
         }
         match component.weight() {
-            Some(MixtureWeight::Residual { id }) => ids.push(id.clone()),
-            Some(MixtureWeight::LinearInPrediction {
+            Some(MixedWeight::Residual { id }) => ids.push(id.clone()),
+            Some(MixedWeight::LinearInPrediction {
                 intercept, slope, ..
             }) => {
                 ids.push(intercept.clone());
                 ids.push(slope.clone());
             }
-            Some(MixtureWeight::Constant { .. }) | None => {}
+            Some(MixedWeight::Constant { .. }) | None => {}
         }
     }
     ids
@@ -118,11 +118,11 @@ pub fn residual_ids(components: &[MixtureComponent]) -> Vec<SemanticId> {
 
 /// Checks each residual-bound coordinate exists, has `role: residual` and a compatible domain.
 pub fn validate_residual_bindings(
-    components: &[MixtureComponent],
+    components: &[MixedComponent],
     parameters: &[PopulationParameter],
 ) -> Result<()> {
     for component in components {
-        if let MixtureComponent::Distribution {
+        if let MixedComponent::Distribution {
             family,
             parameters: bindings,
             ..
@@ -131,11 +131,11 @@ pub fn validate_residual_bindings(
             super::validate_residual_bindings(*family, bindings, parameters)?;
         }
         let ids: Vec<&SemanticId> = match component.weight() {
-            Some(MixtureWeight::Residual { id }) => vec![id],
-            Some(MixtureWeight::LinearInPrediction {
+            Some(MixedWeight::Residual { id }) => vec![id],
+            Some(MixedWeight::LinearInPrediction {
                 intercept, slope, ..
             }) => vec![intercept, slope],
-            Some(MixtureWeight::Constant { .. }) | None => vec![],
+            Some(MixedWeight::Constant { .. }) | None => vec![],
         };
         for id in ids {
             let parameter = parameters.iter().find(|p| p.id == *id).ok_or_else(|| {
@@ -163,9 +163,9 @@ must declare domain 'real', not {:?}",
 }
 
 /// A mixture compiled to likelihood slots, plus what a sampler needs.
-pub struct BuiltMixture {
+pub struct BuiltMixed {
     pub built: BuiltDistribution,
-    pub compiled: CompiledMixture,
+    pub compiled: CompiledMixed,
     expected_information: ExpectedInformationSupport,
 }
 
@@ -189,19 +189,19 @@ fn structure_error(message: impl Into<String>) -> MantraError {
     MantraError::Validation(format!("mixture: {}", message.into()))
 }
 
-fn check_structure(components: &[MixtureComponent]) -> Result<()> {
+fn check_structure(components: &[MixedComponent]) -> Result<()> {
     if components.len() < 2 {
         return Err(structure_error("needs at least two components"));
     }
     let references = components.iter().filter(|c| c.weight().is_none()).count();
     if references != 1 {
         return Err(structure_error(format!(
-            "exactly one component must omit `weight` (the reference, eta = 0), found {references}"
+            "exactly one component must omit `weight` (the reference, logit = 0), found {references}"
         )));
     }
     if !components
         .iter()
-        .any(|c| matches!(c, MixtureComponent::Distribution { .. }))
+        .any(|c| matches!(c, MixedComponent::Distribution { .. }))
     {
         return Err(structure_error(
             "needs at least one distribution component; point masses alone would ignore the prediction",
@@ -210,8 +210,8 @@ fn check_structure(components: &[MixtureComponent]) -> Result<()> {
     let discrete_flags: BTreeSet<bool> = components
         .iter()
         .filter_map(|component| match component {
-            MixtureComponent::Distribution { family, .. } => Some(family.is_discrete()),
-            MixtureComponent::PointMass { .. } => None,
+            MixedComponent::Distribution { family, .. } => Some(family.is_discrete()),
+            MixedComponent::PointMass { .. } => None,
         })
         .collect();
     if discrete_flags.len() > 1 {
@@ -223,7 +223,7 @@ comparable; use point masses for the atoms of a continuous mixture",
     let mut point_values: Vec<f64> = Vec::new();
     for component in components {
         match component {
-            MixtureComponent::PointMass { value, .. } => {
+            MixedComponent::PointMass { value, .. } => {
                 if !value.is_finite() {
                     return Err(structure_error("a point mass value must be finite"));
                 }
@@ -234,7 +234,7 @@ comparable; use point masses for the atoms of a continuous mixture",
                 }
                 point_values.push(*value);
             }
-            MixtureComponent::Distribution {
+            MixedComponent::Distribution {
                 family, exclude, ..
             } => {
                 if !exclude.is_empty() && !family.is_discrete() {
@@ -254,7 +254,7 @@ comparable; use point masses for the atoms of a continuous mixture",
                 }
             }
         }
-        if let Some(MixtureWeight::Constant { value }) = component.weight() {
+        if let Some(MixedWeight::Constant { value }) = component.weight() {
             if !value.is_finite() {
                 return Err(structure_error("a constant weight must be finite"));
             }
@@ -296,7 +296,7 @@ fn in_support(family: DistributionFamily, p: &super::Params, value: f64) -> Resu
     Ok(at > 0.5)
 }
 
-pub fn build(components: &[MixtureComponent]) -> Result<BuiltMixture> {
+pub fn build(components: &[MixedComponent]) -> Result<BuiltMixed> {
     check_structure(components)?;
     let ids = residual_ids(components);
     let mut seen = BTreeSet::new();
@@ -311,21 +311,21 @@ belong to one component or weight",
     }
     let position = |id: &SemanticId| ids.iter().position(|r| r == id).unwrap();
 
-    let mut etas: Vec<E> = Vec::with_capacity(components.len());
+    let mut logits: Vec<E> = Vec::with_capacity(components.len());
     let mut compiled_components = Vec::with_capacity(components.len());
     let mut uses_prediction = false;
     for component in components {
         let weight = component.weight();
-        let (eta, compiled_weight) = match weight {
-            None => (c(0.0), CompiledMixtureWeight::Reference),
-            Some(MixtureWeight::Residual { id }) => (
+        let (logit, compiled_weight) = match weight {
+            None => (c(0.0), CompiledMixedWeight::Reference),
+            Some(MixedWeight::Residual { id }) => (
                 E(Expression::Fixed { id: id.clone() }),
-                CompiledMixtureWeight::Residual(position(id)),
+                CompiledMixedWeight::Residual(position(id)),
             ),
-            Some(MixtureWeight::Constant { value }) => {
-                (c(*value), CompiledMixtureWeight::Constant(*value))
+            Some(MixedWeight::Constant { value }) => {
+                (c(*value), CompiledMixedWeight::Constant(*value))
             }
-            Some(MixtureWeight::LinearInPrediction {
+            Some(MixedWeight::LinearInPrediction {
                 intercept,
                 slope,
                 transform,
@@ -339,7 +339,7 @@ belong to one component or weight",
                     E(Expression::Fixed {
                         id: intercept.clone(),
                     }) + E(Expression::Fixed { id: slope.clone() }) * x,
-                    CompiledMixtureWeight::LinearInPrediction {
+                    CompiledMixedWeight::LinearInPrediction {
                         intercept: position(intercept),
                         slope: position(slope),
                         transform: *transform,
@@ -347,12 +347,12 @@ belong to one component or weight",
                 )
             }
         };
-        etas.push(eta);
+        logits.push(logit);
         let (source, exclude) = match component {
-            MixtureComponent::PointMass { value, .. } => {
-                (CompiledMixtureSource::PointMass(*value), Vec::new())
+            MixedComponent::PointMass { value, .. } => {
+                (CompiledMixedSource::PointMass(*value), Vec::new())
             }
-            MixtureComponent::Distribution {
+            MixedComponent::Distribution {
                 family,
                 parameters,
                 exclude,
@@ -370,7 +370,7 @@ belong to one component or weight",
                     })
                     .collect();
                 (
-                    CompiledMixtureSource::Distribution {
+                    CompiledMixedSource::Distribution {
                         family: *family,
                         bindings,
                     },
@@ -378,7 +378,7 @@ belong to one component or weight",
                 )
             }
         };
-        compiled_components.push(CompiledMixtureComponent {
+        compiled_components.push(CompiledMixedComponent {
             source,
             weight: compiled_weight,
             exclude,
@@ -390,19 +390,19 @@ belong to one component or weight",
     let atoms: Vec<f64> = components
         .iter()
         .filter_map(|component| match component {
-            MixtureComponent::PointMass { value, .. } => Some(*value),
-            MixtureComponent::Distribution { .. } => None,
+            MixedComponent::PointMass { value, .. } => Some(*value),
+            MixedComponent::Distribution { .. } => None,
         })
         .collect();
     let expectation = expectation_of(components);
-    let log_norm = logsumexp(etas.clone());
+    let log_norm = logsumexp(logits.clone());
     let mut terms = Vec::with_capacity(components.len());
     let mut indicators = Vec::with_capacity(components.len());
     let mut means: Vec<Option<E>> = Vec::with_capacity(components.len());
-    for (component, eta) in components.iter().zip(&etas) {
-        let log_weight = eta.clone() - log_norm.clone();
+    for (component, logit) in components.iter().zip(&logits) {
+        let log_weight = logit.clone() - log_norm.clone();
         match component {
-            MixtureComponent::PointMass { value, .. } => {
+            MixedComponent::PointMass { value, .. } => {
                 indicators.push(select(SelectComparison::Eq, y(), c(*value), c(1.0), c(0.0)));
                 terms.push(select(
                     SelectComparison::Eq,
@@ -413,7 +413,7 @@ belong to one component or weight",
                 ));
                 means.push(Some(c(*value)));
             }
-            MixtureComponent::Distribution {
+            MixedComponent::Distribution {
                 family,
                 parameters,
                 exclude,
@@ -473,12 +473,12 @@ belong to one component or weight",
     let observed_nll = -logsumexp(terms) + union_supported;
     let expected_observation = means
         .into_iter()
-        .zip(&etas)
-        .map(|(mean, eta)| mean.map(|m| (eta.clone() - log_norm.clone()).exp() * m))
+        .zip(&logits)
+        .map(|(mean, logit)| mean.map(|m| (logit.clone() - log_norm.clone()).exp() * m))
         .collect::<Option<Vec<E>>>()
         .map(sum);
 
-    Ok(BuiltMixture {
+    Ok(BuiltMixed {
         built: BuiltDistribution {
             observed_nll: observed_nll.0,
             censored_nll: None,
@@ -489,7 +489,7 @@ belong to one component or weight",
             residual_ids: ids,
             uses_prediction,
         },
-        compiled: CompiledMixture {
+        compiled: CompiledMixed {
             components: compiled_components,
             expectation: expectation.ok(),
         },
@@ -500,7 +500,7 @@ belong to one component or weight",
     })
 }
 
-impl BuiltMixture {
+impl BuiltMixed {
     pub fn expected_information(&self) -> ExpectedInformationSupport {
         self.expected_information
     }
@@ -508,22 +508,22 @@ impl BuiltMixture {
 
 /// How the exact expected score-squared of a mixture can be evaluated, or why it cannot.
 fn expectation_of(
-    components: &[MixtureComponent],
-) -> std::result::Result<MixtureExpectation, &'static str> {
+    components: &[MixedComponent],
+) -> std::result::Result<MixedExpectation, &'static str> {
     let atoms: Vec<f64> = components
         .iter()
         .filter_map(|component| match component {
-            MixtureComponent::PointMass { value, .. } => Some(*value),
-            MixtureComponent::Distribution { .. } => None,
+            MixedComponent::PointMass { value, .. } => Some(*value),
+            MixedComponent::Distribution { .. } => None,
         })
         .collect();
     let families: Vec<(DistributionFamily, &BTreeMap<String, ParameterBinding>)> = components
         .iter()
         .filter_map(|component| match component {
-            MixtureComponent::Distribution {
+            MixedComponent::Distribution {
                 family, parameters, ..
             } => Some((*family, parameters)),
-            MixtureComponent::PointMass { .. } => None,
+            MixedComponent::PointMass { .. } => None,
         })
         .collect();
     if families.iter().all(|(family, _)| family.is_discrete()) {
@@ -535,7 +535,7 @@ fn expectation_of(
                 }
             }
         }
-        return Ok(MixtureExpectation::Enumerate {
+        return Ok(MixedExpectation::Enumerate {
             start: start as i64,
         });
     }
@@ -565,7 +565,7 @@ fn expectation_of(
 quadrature domain",
             );
         }
-        Ok(MixtureExpectation::Unit)
+        Ok(MixedExpectation::Unit)
     } else if families.iter().all(|(f, _)| positive(*f)) {
         if atoms.iter().any(|a| *a > 0.0) {
             return Err(
@@ -573,7 +573,7 @@ quadrature domain",
 quadrature domain",
             );
         }
-        Ok(MixtureExpectation::PositiveLine)
+        Ok(MixedExpectation::PositiveLine)
     } else {
         Err(
             "expected information of a continuous mixture is evaluated only when every \
@@ -645,15 +645,15 @@ const MASS_TOLERANCE: f64 = 1e-6;
 /// mass is not one, so a peak the scan missed is an error rather than a silently small weight.
 /// Nothing here is estimated from data.
 pub fn expected_score_squared(custom: &CompiledCustomLikelihood, prediction: f64) -> Result<f64> {
-    let mixture = custom.mixture.as_ref().ok_or_else(|| {
+    let mixture = custom.mixed.as_ref().ok_or_else(|| {
         structure_error("a likelihood compiled without a mixture has no mixture expectation")
     })?;
     let atoms: Vec<f64> = mixture
         .components
         .iter()
         .filter_map(|component| match component.source {
-            CompiledMixtureSource::PointMass(value) => Some(value),
-            CompiledMixtureSource::Distribution { .. } => None,
+            CompiledMixedSource::PointMass(value) => Some(value),
+            CompiledMixedSource::Distribution { .. } => None,
         })
         .collect();
     let evaluator = ScoreEvaluator::new(custom, prediction);
@@ -661,7 +661,7 @@ pub fn expected_score_squared(custom: &CompiledCustomLikelihood, prediction: f64
         .expectation
         .ok_or_else(|| structure_error("expected information is not evaluated for this mixture"))?
     {
-        MixtureExpectation::Enumerate { start } => {
+        MixedExpectation::Enumerate { start } => {
             let (mut total, mut information) = (0.0, 0.0);
             for atom in atoms.iter().filter(|a| a.fract() != 0.0) {
                 if let Some((score, mass)) = evaluator.at(*atom) {
@@ -684,8 +684,8 @@ pub fn expected_score_squared(custom: &CompiledCustomLikelihood, prediction: f64
                 "the count support did not close within the enumeration limit".into(),
             ))
         }
-        MixtureExpectation::Unit | MixtureExpectation::PositiveLine => {
-            let unit = mixture.expectation == Some(MixtureExpectation::Unit);
+        MixedExpectation::Unit | MixedExpectation::PositiveLine => {
+            let unit = mixture.expectation == Some(MixedExpectation::Unit);
             let (mut atom_mass, mut atom_information) = (0.0, 0.0);
             for atom in &atoms {
                 if let Some((score, mass)) = evaluator.at(*atom) {

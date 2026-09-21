@@ -7,7 +7,7 @@
 
 use crate::rng::KeyedRng;
 use mantra_model::{
-    CompiledCustomLikelihood, CompiledMixtureSource, DistributionFamily as F, LikelihoodFamily,
+    CompiledCustomLikelihood, CompiledMixedSource, DistributionFamily as F, LikelihoodFamily,
 };
 use mantra_types::{MantraError, Result};
 
@@ -15,20 +15,19 @@ use mantra_types::{MantraError, Result};
 /// to one to simulate.
 const MAX_HURDLE_DRAWS: usize = 100_000;
 
-/// Draws one observation from a compiled `mixture`: one uniform picks the component by its weight,
+/// Draws one observation from a compiled `mixed_likelihood`: one uniform picks the component by its weight,
 /// then the component is drawn (a point mass is its value; a hurdle redraws until it lands off the
 /// excluded values, which is exact sampling from the renormalised distribution).
-pub fn sample_mixture(
+pub fn sample_mixed(
     custom: &CompiledCustomLikelihood,
     prediction: f64,
     rng: &mut KeyedRng,
 ) -> Result<f64> {
-    let (Some(mixture), Some(weights)) =
-        (custom.mixture.as_ref(), custom.mixture_weights(prediction))
+    let (Some(mixture), Some(weights)) = (custom.mixed.as_ref(), custom.mixed_weights(prediction))
     else {
         return Err(MantraError::Numerical(format!(
             "likelihood {} was compiled without a mixture",
-            LikelihoodFamily::Mixture.name()
+            LikelihoodFamily::MixedLikelihood.name()
         )));
     };
     let u = rng.sample_uniform();
@@ -43,8 +42,8 @@ pub fn sample_mixture(
     }
     let component = &mixture.components[chosen];
     match &component.source {
-        CompiledMixtureSource::PointMass(value) => Ok(*value),
-        CompiledMixtureSource::Distribution { family, bindings } => {
+        CompiledMixedSource::PointMass(value) => Ok(*value),
+        CompiledMixedSource::Distribution { family, bindings } => {
             let params: Vec<f64> = bindings
                 .iter()
                 .map(|binding| custom.binding_value(*binding, prediction))
