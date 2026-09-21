@@ -4,7 +4,8 @@ use crate::rng::KeyedRng;
 use crate::{simulate_subject, PredictionRecordState};
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, ResidualError, RuntimePolicy,
+    cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, ResidualError,
+    RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
@@ -163,29 +164,14 @@ pub fn sample_observation_noise(
             let z = rng.sample_standard_normal();
             Ok((prediction.ln() + sigma_log * z).exp())
         }
-        ResidualError::Custom(custom) => match custom.name.as_str() {
-            "poisson" => {
-                let lambda = prediction.max(0.0);
-                if lambda < 30.0 {
-                    let l = (-lambda).exp();
-                    let mut k = 0;
-                    let mut p = 1.0;
-                    while p > l {
-                        k += 1;
-                        p *= rng.sample_uniform();
-                    }
-                    Ok((k - 1) as f64)
-                } else {
-                    let z = rng.sample_standard_normal();
-                    Ok((lambda + lambda.sqrt() * z).round().max(0.0))
-                }
-            }
-            "bernoulli_logit" => {
+        ResidualError::Custom(custom) => match custom.family {
+            LikelihoodFamily::Poisson => Ok(rng.sample_poisson(prediction.max(0.0)) as f64),
+            LikelihoodFamily::BernoulliLogit => {
                 let p = 1.0 / (1.0 + (-prediction).exp());
                 let u = rng.sample_uniform();
                 Ok(if u < p { 1.0 } else { 0.0 })
             }
-            "exponential_tte" => {
+            LikelihoodFamily::ExponentialTte => {
                 if prediction <= 0.0 {
                     return Err(MantraError::Numerical(
                         "exponential TTE hazard must be strictly positive".into(),
@@ -194,13 +180,15 @@ pub fn sample_observation_noise(
                 let u = rng.sample_uniform().max(1e-12);
                 Ok(-u.ln() / prediction)
             }
-            "negative_binomial" => {
+            LikelihoodFamily::NegativeBinomial => {
                 let alpha = custom.parameter_values.first().copied().unwrap_or(0.1);
-                let variance = (prediction + alpha * prediction.powi(2)).max(1e-12);
-                let z = rng.sample_standard_normal();
-                Ok((prediction + variance.sqrt() * z).round().max(0.0))
+                Ok(rng.sample_negative_binomial(prediction.max(0.0), alpha) as f64)
             }
-            _ => {
+            // A user-authored likelihood has no declared sampler. This Gaussian draw around the
+            // prediction with the model's Fisher-weight variance has always been the behaviour for
+            // plain `custom`, and is kept unchanged here; it is not the distribution the
+            // likelihood expressions encode. Built-in and library families never reach this arm.
+            LikelihoodFamily::UserDefined => {
                 let variance = residual.variance(prediction);
                 let z = rng.sample_standard_normal();
                 Ok(prediction + variance.sqrt() * z)

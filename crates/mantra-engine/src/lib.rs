@@ -3467,6 +3467,7 @@ pub fn subject_data_fisher_information(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Vec<f64>>> {
     reject_occasion_level_random_effects(model, "subject_data_fisher_information")?;
+    model.require_expected_information("subject_data_fisher_information")?;
     let q = eta.len();
     let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut information = vec![vec![0.0; q]; q];
@@ -5831,6 +5832,10 @@ mod tests {
     }
 
     fn model(route: AdministrationRoute) -> ExecutableModelPlan {
+        model_package(route).compile().unwrap()
+    }
+
+    fn model_package(route: AdministrationRoute) -> mantra_model::ModelPackage {
         let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
         let mut package = load_model_package(bytes).unwrap().package;
         if route != AdministrationRoute::ExtravascularFirstOrder {
@@ -5860,7 +5865,7 @@ mod tests {
         if route != AdministrationRoute::ExtravascularFirstOrder {
             *absorption_rate = None;
         }
-        package.compile().unwrap()
+        package
     }
 
     fn record(row: usize, time: f64, order: Option<i32>, event: EventKind) -> EventRecord {
@@ -7308,6 +7313,115 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The IV-bolus fixture with its endpoint likelihood replaced, simulated at one prediction
+    /// `many` times (one subject, `many` same-time observation rows), returning that prediction and
+    /// the simulated observations.
+    fn simulated_at_one_prediction(
+        likelihood: mantra_model::ObservationLikelihood,
+        dose: f64,
+        many: usize,
+    ) -> (f64, Vec<f64>) {
+        let mut package = model_package(AdministrationRoute::IvBolus);
+        package.scientific_model.endpoints[0].likelihood = likelihood;
+        let plan = package.compile().unwrap();
+        let mut records = vec![record(0, 0.0, None, EventKind::BolusDose { amount: dose })];
+        for row in 1..=many {
+            records.push(record(
+                row,
+                0.5,
+                None,
+                EventKind::Observation { value: 1.0 },
+            ));
+        }
+        let population = compile_events(&records).unwrap();
+        let config = SimulationConfig {
+            seed: 7,
+            replicates: 1,
+            with_random_effects: false,
+            with_residual_noise: true,
+            run_id: None,
+            capture_failures: false,
+            generic_ode_solver: GenericOdeSolverPolicy::default(),
+        };
+        let simulated =
+            simulate_subject_stochastic(&plan, &population.subjects[0], 0, &config).unwrap();
+        let prediction = simulated[0].prediction;
+        (
+            prediction,
+            simulated
+                .iter()
+                .filter_map(|r| r.simulated_observation)
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn simulation_dispatches_on_the_likelihood_family_with_exact_moments() {
+        use mantra_model::ObservationLikelihood;
+        let stats = |draws: &[f64]| {
+            let n = draws.len() as f64;
+            let mean = draws.iter().sum::<f64>() / n;
+            let variance = draws.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0);
+            (mean, variance)
+        };
+        // Skewness separates the exact samplers from the rounded-Gaussian ones they replaced,
+        // which match the mean and variance but have skewness ~0. Standard error ~ sqrt(6/n).
+        let skewness = |draws: &[f64]| {
+            let n = draws.len() as f64;
+            let (mean, variance) = stats(draws);
+            draws.iter().map(|x| (x - mean).powi(3)).sum::<f64>() / n / variance.powf(1.5)
+        };
+        // Poisson above the old rounded-Gaussian cutoff (30): variance equals the mean and every
+        // draw is a nonnegative integer.
+        let (lambda, draws) =
+            simulated_at_one_prediction(ObservationLikelihood::Poisson, 2000.0, 60_000);
+        assert!(
+            lambda > 30.0,
+            "test needs the large-mean branch, got {lambda}"
+        );
+        assert!(draws.iter().all(|d| *d >= 0.0 && d.fract() == 0.0));
+        let (mean, variance) = stats(&draws);
+        let se_mean = (lambda / draws.len() as f64).sqrt();
+        assert!(
+            (mean - lambda).abs() < 5.0 * se_mean,
+            "mean {mean} vs {lambda}"
+        );
+        assert!(
+            (variance / lambda - 1.0).abs() < 0.03,
+            "variance {variance} vs {lambda}"
+        );
+        let se_skew = (6.0 / draws.len() as f64).sqrt();
+        assert!(
+            (skewness(&draws) - 1.0 / lambda.sqrt()).abs() < 5.0 * se_skew,
+            "Poisson skewness {} vs {}",
+            skewness(&draws),
+            1.0 / lambda.sqrt()
+        );
+
+        // Negative binomial: variance mu + alpha mu^2 (the fixture's residual parameter is alpha).
+        let alpha_id = model(AdministrationRoute::IvBolus).residual_parameter_ids()[0].clone();
+        let alpha = model(AdministrationRoute::IvBolus).residual_parameter_values()[0].1;
+        let (mu, draws) = simulated_at_one_prediction(
+            ObservationLikelihood::NegativeBinomial { alpha: alpha_id },
+            2000.0,
+            60_000,
+        );
+        assert!(draws.iter().all(|d| *d >= 0.0 && d.fract() == 0.0));
+        let (mean, variance) = stats(&draws);
+        let expected_variance = mu + alpha * mu * mu;
+        assert!((mean - mu).abs() < 5.0 * (expected_variance / draws.len() as f64).sqrt());
+        assert!(
+            (variance / expected_variance - 1.0).abs() < 0.06,
+            "NB variance {variance} vs {expected_variance}"
+        );
+        let expected_skew = (1.0 + 2.0 * alpha * mu) / (mu * (1.0 + alpha * mu)).sqrt();
+        assert!(
+            (skewness(&draws) - expected_skew).abs() < 5.0 * se_skew,
+            "NB skewness {} vs {expected_skew}",
+            skewness(&draws)
+        );
     }
 
     #[test]

@@ -2136,6 +2136,7 @@ pub(crate) fn subject_occasion_aware_data_fisher_information(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<Vec<Vec<f64>>> {
+    model.require_expected_information("occasion-aware data Fisher information")?;
     let n = latent.len();
     let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
         model,
@@ -2178,6 +2179,7 @@ pub(crate) fn subject_occasion_aware_screening_inputs(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(Vec<f64>, Vec<f64>)> {
+    model.require_expected_information("occasion-aware screening")?;
     let n = latent.len();
     let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
         model,

@@ -236,13 +236,7 @@ pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
         ResidualError::Proportional { .. } => "continuous_proportional_normal",
         ResidualError::Combined { .. } => "continuous_combined_normal",
         ResidualError::LogNormal { .. } => "continuous_lognormal",
-        ResidualError::Custom(c) => match c.name.as_str() {
-            "poisson" => "poisson",
-            "negative_binomial" => "negative_binomial",
-            "exponential_tte" => "exponential_tte",
-            "bernoulli_logit" => "bernoulli_logit",
-            _ => "custom",
-        },
+        ResidualError::Custom(c) => c.family.name(),
     }
 }
 
@@ -333,6 +327,7 @@ fn weighted_jacobian_decomposition<F>(
 where
     F: Fn(&SubjectEvents) -> Result<Vec<f64>> + Sync + Send,
 {
+    model.require_expected_information("weighted-Jacobian expected information")?;
     validate_step(step)?;
     let p = model.fixed_parameter_ids.len();
     let mut values = zero_matrix(p);
@@ -971,6 +966,7 @@ fn subject_linearization(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<SubjectLinearization> {
+    model.require_expected_information("the conditional-mode linearization")?;
     let q = model.eta_dimension();
     let sensitivities = subject_sensitivities(model, subject, eta, generic_ode_solver)?;
     let base: Vec<_> = sensitivities
@@ -1383,6 +1379,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<InformationDecomposition> {
+    model.require_expected_information("residual expected information")?;
     validate_step(step)?;
     let coordinates = model.residual_log_coordinates();
     let dimension = coordinates.len();
@@ -2458,6 +2455,54 @@ mod tests {
             "expected a dense (non-diagonal) Omega expected-information matrix, distinguishing \
              it from a diagonal observed-curvature approximation"
         );
+    }
+
+    #[test]
+    fn expected_information_rejects_a_likelihood_without_a_closed_form() {
+        // A likelihood declared `Unsupported` must stop every expected-information consumer with an
+        // explicit error naming the reason — under the old behaviour it silently inherited weight
+        // 1.0 and returned a plausible-looking but meaningless matrix.
+        let supported = iv_model(0.1);
+        let population = multi_subject_population(6);
+        let policy = RuntimePolicy::default();
+        let mut unsupported = supported.clone();
+        let template = match &unsupported.endpoints[0].residual {
+            ResidualError::Additive { .. } => Box::new(mantra_model::CompiledCustomLikelihood {
+                family: mantra_model::LikelihoodFamily::UserDefined,
+                expected_information: mantra_model::ExpectedInformationSupport::Unsupported(
+                    "a finite mixture has no closed-form Fisher weight",
+                ),
+                parameter_ids: vec![],
+                parameter_values: vec![],
+                observed_nll: mantra_model::Expression::Prediction,
+                censored_nll: None,
+                fisher_weight: None,
+                expected_observation: None,
+            }),
+            other => panic!("unexpected residual {other:?}"),
+        };
+        unsupported.endpoints[0].residual = ResidualError::Custom(template);
+
+        let solver = GenericOdeSolverPolicy::default();
+        let errors = [
+            expected_fim_eta_zero(&unsupported, &population, 1e-4, solver).map(|_| ()),
+            expected_information_residual_log_positive(&unsupported, &population, &policy, 1e-4)
+                .map(|_| ()),
+            expected_information_omega_log_cholesky(&unsupported, &population, &policy, 1e-4)
+                .map(|_| ()),
+        ];
+        for error in errors {
+            match error {
+                Err(MantraError::Unsupported(message)) => assert!(
+                    message.contains("no closed-form Fisher weight")
+                        && message.contains("closed-form expected information"),
+                    "{message}"
+                ),
+                other => panic!("expected an Unsupported error, got {other:?}"),
+            }
+        }
+        // The same call on the supported model still succeeds, so the guard is not a blanket refusal.
+        expected_fim_eta_zero(&supported, &population, 1e-4, solver).unwrap();
     }
 
     #[test]

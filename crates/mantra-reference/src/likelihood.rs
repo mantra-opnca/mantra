@@ -358,7 +358,7 @@ pub fn reference_record_nll(
                 let censored_expr = c.censored_nll.as_ref().ok_or_else(|| {
                     format!(
                         "custom likelihood '{}' does not define censored_nll",
-                        c.name
+                        c.family.name()
                     )
                 })?;
                 let mut params = BTreeMap::new();
@@ -896,7 +896,8 @@ mod tests {
 
         // Verify with custom model
         let custom = mantra_model::CompiledCustomLikelihood {
-            name: "poisson".into(),
+            family: mantra_model::LikelihoodFamily::Poisson,
+            expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Add {
@@ -944,7 +945,8 @@ mod tests {
             reference_bernoulli_logit_analytical_derivatives(eta, y);
 
         let custom = mantra_model::CompiledCustomLikelihood {
-            name: "bernoulli_logit".into(),
+            family: mantra_model::LikelihoodFamily::BernoulliLogit,
+            expected_information: mantra_model::ExpectedInformationSupport::ClosedForm,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Subtract {

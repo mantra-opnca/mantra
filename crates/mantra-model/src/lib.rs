@@ -1583,9 +1583,60 @@ pub fn domain_lies_within(domain: &ParameterDomain, lower: Option<f64>, inclusiv
     }
 }
 
+/// The typed identity of a compiled non-Gaussian likelihood.
+///
+/// Built-in kinds desugar into expression trees (`resolve_likelihood`), so the expression alone
+/// cannot say which distribution it encodes; the tag carries that, and replaces the earlier
+/// name-string dispatch whose fallthrough arm silently treated any unknown name as Gaussian.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LikelihoodFamily {
+    Poisson,
+    NegativeBinomial,
+    BernoulliLogit,
+    ExponentialTte,
+    /// A user-authored `custom` likelihood: its distribution is whatever its expressions say.
+    UserDefined,
+}
+
+impl LikelihoodFamily {
+    /// The stable label reports and error messages use for this family.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Poisson => "poisson",
+            Self::NegativeBinomial => "negative_binomial",
+            Self::BernoulliLogit => "bernoulli_logit",
+            Self::ExponentialTte => "exponential_tte",
+            Self::UserDefined => "custom",
+        }
+    }
+}
+
+/// Whether, and how, expected (Fisher) information exists for a likelihood. A likelihood never
+/// inherits a default weight by omission: it either declares a closed form, declares the legacy
+/// unit weight explicitly, or is rejected by every expected-information consumer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExpectedInformationSupport {
+    /// A closed-form Fisher weight `E[-d² log f / d pred²]` is available (built-in families and any
+    /// `custom` likelihood that supplies a `fisher_weight` expression).
+    ClosedForm,
+    /// A `custom` likelihood that supplied no `fisher_weight`: consumers use weight `1.0`, the
+    /// behaviour every such model has always had. Kept for plain `custom` only; it is not an
+    /// estimate of the expected information.
+    UnitWeightDefault,
+    /// No closed form exists (e.g. a mixture). Expected-information consumers return an explicit
+    /// error naming `reason`; observed-curvature and Monte Carlo paths are unaffected.
+    Unsupported(&'static str),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledCustomLikelihood {
-    pub name: String,
+    /// Which likelihood this is. Every consumer that needs family-specific behaviour (simulation,
+    /// closed-form moments, the expected-information contract, reports) dispatches on this tag —
+    /// never on a display string.
+    pub family: LikelihoodFamily,
+    /// How expected (Fisher) information is available for this likelihood; see
+    /// [`ExpectedInformationSupport`].
+    pub expected_information: ExpectedInformationSupport,
     pub parameter_ids: Vec<SemanticId>,
     pub parameter_values: Vec<f64>,
     pub observed_nll: Expression,
@@ -1650,6 +1701,18 @@ impl ResidualError {
         }
     }
 
+    /// Whether expected (Fisher) information exists for this error model (the Gaussian kinds
+    /// always have a closed form).
+    pub fn expected_information_support(&self) -> ExpectedInformationSupport {
+        match self {
+            Self::Additive { .. }
+            | Self::Proportional { .. }
+            | Self::Combined { .. }
+            | Self::LogNormal { .. } => ExpectedInformationSupport::ClosedForm,
+            Self::Custom(custom) => custom.expected_information,
+        }
+    }
+
     /// Computes the derivative of the expected observation w.r.t. prediction: d(E[Y])/d(pred).
     pub fn expected_observation_derivative(&self, prediction: f64) -> f64 {
         match self {
@@ -1670,13 +1733,13 @@ impl ResidualError {
                 sigma_prop,
             } => sigma_add.powi(2) + (sigma_prop * prediction).powi(2),
             Self::LogNormal { sigma_log } => sigma_log.powi(2),
-            Self::Custom(custom) => {
-                if custom.name == "bernoulli_logit" {
+            Self::Custom(custom) => match custom.family {
+                LikelihoodFamily::BernoulliLogit => {
                     let p = custom.expected_observation(prediction);
                     (p * (1.0 - p)).max(1e-12)
-                } else if custom.name == "exponential_tte" {
-                    (1.0 / prediction.powi(2)).max(1e-12)
-                } else {
+                }
+                LikelihoodFamily::ExponentialTte => (1.0 / prediction.powi(2)).max(1e-12),
+                _ => {
                     let fw = self.fisher_weight(prediction);
                     if fw > 1e-24 {
                         1.0 / fw
@@ -1684,7 +1747,7 @@ impl ResidualError {
                         1.0
                     }
                 }
-            }
+            },
         }
     }
 
@@ -2586,6 +2649,24 @@ impl ExecutableModelPlan {
                 )
             })
             .collect()
+    }
+
+    /// Errors if any endpoint's likelihood has no closed-form expected information, naming the
+    /// endpoint and the reason. Every expected-information consumer calls this first so an
+    /// unsupported likelihood is an explicit rejection, never a silent default weight.
+    pub fn require_expected_information(&self, context: &str) -> Result<()> {
+        for endpoint in &self.endpoints {
+            if let ExpectedInformationSupport::Unsupported(reason) =
+                endpoint.residual.expected_information_support()
+            {
+                return Err(MantraError::Unsupported(format!(
+                    "{context} needs closed-form expected information, which endpoint {} does not \
+have: {reason}. Use an observed-curvature or Monte Carlo path instead",
+                    endpoint.id.0
+                )));
+            }
+        }
+        Ok(())
     }
 
     pub fn residual_parameter_values(&self) -> Vec<(String, f64)> {
@@ -11914,7 +11995,12 @@ pub fn resolve_likelihood(
                 values.push(value(id)?);
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
-                name: "custom".into(),
+                family: LikelihoodFamily::UserDefined,
+                expected_information: if fisher_weight.is_some() {
+                    ExpectedInformationSupport::ClosedForm
+                } else {
+                    ExpectedInformationSupport::UnitWeightDefault
+                },
                 parameter_ids: param_ids.clone(),
                 parameter_values: values,
                 observed_nll: observed_nll.clone(),
@@ -11925,7 +12011,8 @@ pub fn resolve_likelihood(
         }
         ObservationLikelihood::Poisson => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
-                name: "poisson".into(),
+                family: LikelihoodFamily::Poisson,
+                expected_information: ExpectedInformationSupport::ClosedForm,
                 parameter_ids: vec![],
                 parameter_values: vec![],
                 observed_nll: Expression::Add {
@@ -12023,7 +12110,8 @@ pub fn resolve_likelihood(
                 }),
             });
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
-                name: "negative_binomial".into(),
+                family: LikelihoodFamily::NegativeBinomial,
+                expected_information: ExpectedInformationSupport::ClosedForm,
                 parameter_ids: vec![alpha.clone()],
                 parameter_values: vec![alpha_val],
                 observed_nll,
@@ -12034,7 +12122,8 @@ pub fn resolve_likelihood(
         }
         ObservationLikelihood::ExponentialTte => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
-                name: "exponential_tte".into(),
+                family: LikelihoodFamily::ExponentialTte,
+                expected_information: ExpectedInformationSupport::ClosedForm,
                 parameter_ids: vec![],
                 parameter_values: vec![],
                 observed_nll: Expression::Subtract {
@@ -12062,7 +12151,8 @@ pub fn resolve_likelihood(
         }
         ObservationLikelihood::BernoulliLogit => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
-                name: "bernoulli_logit".into(),
+                family: LikelihoodFamily::BernoulliLogit,
+                expected_information: ExpectedInformationSupport::ClosedForm,
                 parameter_ids: vec![],
                 parameter_values: vec![],
                 observed_nll: Expression::Subtract {
@@ -17158,7 +17248,7 @@ exactly zero",
         assert!(plan_poisson.residual_log_coordinates().is_empty());
         match &plan_poisson.endpoints[0].residual {
             ResidualError::Custom(c) => {
-                assert_eq!(c.name, "poisson");
+                assert_eq!(c.family, LikelihoodFamily::Poisson);
                 assert_eq!(c.parameter_ids.len(), 0);
             }
             _ => panic!("expected Custom residual error"),
@@ -17178,7 +17268,7 @@ exactly zero",
         );
         match &plan_nb.endpoints[0].residual {
             ResidualError::Custom(c) => {
-                assert_eq!(c.name, "negative_binomial");
+                assert_eq!(c.family, LikelihoodFamily::NegativeBinomial);
                 assert_eq!(c.parameter_ids.len(), 1);
             }
             _ => panic!("expected Custom residual error"),
@@ -17201,6 +17291,91 @@ exactly zero",
             expected_observation: None,
         };
         assert!(bad_custom.compile().is_err());
+    }
+
+    #[test]
+    fn likelihood_families_are_typed_and_declare_their_expected_information_support() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let compile_with = |likelihood: ObservationLikelihood| {
+            let mut package = base.clone();
+            package.scientific_model.endpoints[0].likelihood = likelihood;
+            package.compile().unwrap()
+        };
+        let custom = |fisher_weight: Option<Expression>| ObservationLikelihood::Custom {
+            parameters: vec![],
+            observed_nll: Expression::Prediction,
+            censored_nll: None,
+            fisher_weight,
+            expected_observation: None,
+        };
+        let family_of = |plan: &ExecutableModelPlan| match &plan.endpoints[0].residual {
+            ResidualError::Custom(c) => (c.family, c.expected_information),
+            other => panic!("expected a custom residual, got {other:?}"),
+        };
+        for (likelihood, family) in [
+            (ObservationLikelihood::Poisson, LikelihoodFamily::Poisson),
+            (
+                ObservationLikelihood::ExponentialTte,
+                LikelihoodFamily::ExponentialTte,
+            ),
+            (
+                ObservationLikelihood::BernoulliLogit,
+                LikelihoodFamily::BernoulliLogit,
+            ),
+        ] {
+            assert_eq!(
+                family_of(&compile_with(likelihood)),
+                (family, ExpectedInformationSupport::ClosedForm)
+            );
+        }
+        // A plain `custom` is `UserDefined`, and its expected-information status follows what it
+        // supplied: an explicit `fisher_weight` is a closed form, its absence is the legacy unit
+        // weight — declared, not inherited silently.
+        assert_eq!(
+            family_of(&compile_with(custom(Some(const_expr(2.0))))),
+            (
+                LikelihoodFamily::UserDefined,
+                ExpectedInformationSupport::ClosedForm
+            )
+        );
+        let unit = compile_with(custom(None));
+        assert_eq!(
+            family_of(&unit),
+            (
+                LikelihoodFamily::UserDefined,
+                ExpectedInformationSupport::UnitWeightDefault
+            )
+        );
+        unit.require_expected_information("test").unwrap();
+
+        // `require_expected_information` names the endpoint and the reason for an unsupported one.
+        let mut unsupported = unit.clone();
+        if let ResidualError::Custom(c) = &mut unsupported.endpoints[0].residual {
+            c.expected_information = ExpectedInformationSupport::Unsupported("no closed form");
+        }
+        match unsupported.require_expected_information("residual information") {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.contains("residual information"), "{message}");
+                assert!(message.contains("no closed form"), "{message}");
+                assert!(
+                    message.contains(&unsupported.endpoints[0].id.0),
+                    "{message}"
+                );
+            }
+            other => panic!("expected Unsupported, got {other:?}"),
+        }
+        // The Gaussian kinds always have a closed form.
+        let gaussian = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert_eq!(
+            gaussian.endpoints[0]
+                .residual
+                .expected_information_support(),
+            ExpectedInformationSupport::ClosedForm
+        );
     }
 
     #[test]

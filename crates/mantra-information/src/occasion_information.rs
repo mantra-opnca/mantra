@@ -75,6 +75,7 @@ fn occasion_linearization_from_sensitivities(
     sensitivities: &[JointOccasionSensitivity],
     group_count: usize,
 ) -> Result<OccasionSubjectLinearization> {
+    model.require_expected_information("the occasion-level linearization")?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let included: Vec<&JointOccasionSensitivity> = sensitivities
@@ -317,6 +318,7 @@ pub fn occasion_expected_information_blocks_cached(
     step: f64,
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<OccasionExpectedInformationBlocks> {
+    model.require_expected_information("occasion expected information")?;
     let block = model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
             "occasion_expected_information_blocks_cached needs an occasion-level random-effect \

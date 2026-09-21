@@ -43,7 +43,7 @@ pub fn evaluate_custom_nll(
         let censored_expr = custom.censored_nll.as_ref().ok_or_else(|| {
             MantraError::Unsupported(format!(
                 "custom likelihood '{}' does not define a censored (BLQ) branch",
-                custom.name
+                custom.family.name()
             ))
         })?;
         evaluate_likelihood_expression(
@@ -89,7 +89,7 @@ pub fn evaluate_custom_nll_derivatives(
         let censored_expr = custom.censored_nll.as_ref().ok_or_else(|| {
             MantraError::Unsupported(format!(
                 "custom likelihood '{}' does not define a censored (BLQ) branch",
-                custom.name
+                custom.family.name()
             ))
         })?;
         evaluate_likelihood_expression_forward(
@@ -142,7 +142,7 @@ pub fn evaluate_custom_nll_joint_derivatives(
         let censored_expr = custom.censored_nll.as_ref().ok_or_else(|| {
             MantraError::Unsupported(format!(
                 "custom likelihood '{}' does not define a censored (BLQ) branch",
-                custom.name
+                custom.family.name()
             ))
         })?;
         evaluate_likelihood_expression_forward(
@@ -195,7 +195,7 @@ pub fn evaluate_custom_nll_dual(
         let censored_expr = custom.censored_nll.as_ref().ok_or_else(|| {
             MantraError::Unsupported(format!(
                 "custom likelihood '{}' does not define a censored (BLQ) branch",
-                custom.name
+                custom.family.name()
             ))
         })?;
         evaluate_likelihood_expression_forward(

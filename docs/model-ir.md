@@ -93,6 +93,23 @@ or a discrete/TTE/custom likelihood. The wire grammar uses arrays so future join
 models do not require another container redesign, but the compiler rejects multiple
 components as unsupported. It never drops them or executes only the first one.
 
+**Likelihood families, samplers and expected information (issue #82).** A compiled
+non-Gaussian likelihood carries a typed `LikelihoodFamily` tag (`poisson`, `negative_binomial`,
+`bernoulli_logit`, `exponential_tte`, or `custom` for a user-authored one). Simulation, closed-form
+moments and reports dispatch on that tag, never on a display string. Stochastic simulation draws
+each built-in family from its **exact** distribution (Poisson by Knuth multiplication below a mean
+of 10 and Ahrens–Dieter gamma splitting above; negative binomial as the gamma–Poisson mixture;
+gamma, beta and binomial samplers back them), not a rounded Gaussian. A plain `custom` likelihood
+declares no sampler, so its simulation keeps the historical Gaussian draw around the prediction
+and is **not** the distribution its expressions encode. Every compiled likelihood also declares an
+`ExpectedInformationSupport`: `ClosedForm` (built-ins, and a `custom` that supplies
+`fisher_weight`), `UnitWeightDefault` (a `custom` without `fisher_weight`, the legacy weight of
+`1.0`, explicitly labelled and not an information estimate), or `Unsupported(reason)`. Every
+expected-information consumer (eta=0 and conditional-mode expected FIM, residual/Omega expected
+information, matrix-free and occasion variants, data Fisher information) rejects an `Unsupported`
+endpoint with an error naming the endpoint and the reason; observed-curvature and Monte Carlo paths
+are unaffected.
+
 **Multiple endpoints (issue #46).** Every endpoint names the component it reads, its
 own `prediction` readout, and its own likelihood, so a parent/metabolite system can
 be observed on both compartments (or two assays of one analyte can carry different

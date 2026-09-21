@@ -82,6 +82,7 @@ fn collect_weighted_jacobian_records<F>(
 where
     F: Fn(&SubjectEvents) -> Result<Vec<f64>>,
 {
+    model.require_expected_information("matrix-free expected information")?;
     let p = model.fixed_parameter_ids.len();
     let mut records = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
