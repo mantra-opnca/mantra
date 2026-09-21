@@ -40,6 +40,13 @@ serde_json_canonicalizer = "0.3"
 sha2 = "0.10"
 thiserror = "2"
 
+# Unoptimised numerical kernels (AD tensors, ODE solves, Laplace/information closures) made the
+# workspace test suite take ~30 minutes. opt-level 1 keeps `debug-assertions` and `overflow-checks`
+# on (the tests still exercise them) and compiles far faster than opt-level 2.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

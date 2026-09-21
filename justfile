@@ -3,7 +3,17 @@ set shell := ["zsh", "-cu"]
 fmt:
     cargo fmt --all
 
+# Fast gate (target: a few minutes): formatting, clippy over every target, and the unit tests.
+# The integration-test binaries (CLI, golden, occasion/state-dependent suites) are the slow part —
+# each is its own link + first launch — and live in `check-full`.
 check:
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo test --workspace --lib
+
+# Everything `check` does plus every integration test. Run before merging changes that touch the
+# engine, fit, information, geometry or CLI surface.
+check-full:
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
