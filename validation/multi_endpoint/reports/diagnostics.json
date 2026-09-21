@@ -1,0 +1,5438 @@
+{
+  "schema_version": "mantra.diagnostics-report/v1alpha1",
+  "model_id": "parent-metabolite-two-endpoint",
+  "model_hash": "308577365eb1d3741944a4640c4dcc6a2a95b4a865e8458a2234d41210876545",
+  "eta_shrinkage": [
+    {
+      "name": "ETA_CL_RENAL",
+      "sd_shrinkage_fraction": 0.5184000180976508,
+      "sd_shrinkage_percent": 51.84000180976508,
+      "var_shrinkage_fraction": 0.768061457431657,
+      "var_shrinkage_percent": 76.8061457431657,
+      "empirical_mean": 0.015425051448324088,
+      "empirical_sd": 0.09631999638046984,
+      "population_sd": 0.2,
+      "mean_individual_shrinkage_percent": 55.80133767775961,
+      "sample_skewness": 0.30695568339939017,
+      "sample_excess_kurtosis": -0.7972440555803306,
+      "shash_epsilon": 0.0,
+      "shash_delta": 1.0,
+      "shash_deviance": 0.0,
+      "shash_p_value": 1.0,
+      "shash_score_statistic": 0.4657773287912797,
+      "shash_score_p_value": 0.7922417733309667,
+      "shash_score_rejects_gaussian": false,
+      "shash_decision_test": "rao_score",
+      "shash_optimization_status": "score_screened_gaussian",
+      "shash_optimizer_iterations": 0,
+      "shash_optimizer_evaluations": 0,
+      "shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+    }
+  ],
+  "epsilon_shrinkage": {
+    "sd_shrinkage_fraction": 0.015532067392612037,
+    "sd_shrinkage_percent": 1.5532067392612037,
+    "sd_iwres": 0.984467932607388,
+    "sd_npde": null,
+    "observation_count": 213,
+    "by_endpoint": [
+      {
+        "endpoint": "DV_Parent",
+        "sd_shrinkage_percent": -3.7304089534197615,
+        "sd_iwres": 1.0373040895341976,
+        "observation_count": 118
+      },
+      {
+        "endpoint": "DV_Metabolite",
+        "sd_shrinkage_percent": 9.31300695454178,
+        "sd_iwres": 0.9068699304545822,
+        "observation_count": 95
+      }
+    ]
+  },
+  "subjects": [
+    {
+      "subject": "subject-01",
+      "eta": [
+        -0.1429038051448438
+      ],
+      "eta_standard_errors": [
+        0.13835283031014564
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.6934699601503711
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.03467349800751855
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        52.14623586293011
+      ],
+      "information_distance": 0.699491638791524,
+      "mean_leverage": 0.02718742823537797
+    },
+    {
+      "subject": "subject-02",
+      "eta": [
+        0.10388206968767456
+      ],
+      "eta_standard_errors": [
+        0.1286033434927104
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.8875756856823931
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.044378784284119656
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        58.65295010623986
+      ],
+      "information_distance": 0.6402339268263089,
+      "mean_leverage": 0.033503961516324926
+    },
+    {
+      "subject": "subject-03",
+      "eta": [
+        -0.09673329767931417
+      ],
+      "eta_standard_errors": [
+        0.13674553805412634
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.7262384685651343
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.03631192342825672
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        53.25164455571871
+      ],
+      "information_distance": 0.49350143307694866,
+      "mean_leverage": 0.03000374848547028
+    },
+    {
+      "subject": "subject-04",
+      "eta": [
+        0.03474285986798126
+      ],
+      "eta_standard_errors": [
+        0.1320264196350991
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.8282827549169416
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.04141413774584708
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        56.4225612958418
+      ],
+      "information_distance": 0.20081845044674448,
+      "mean_leverage": 0.03177727123809629
+    },
+    {
+      "subject": "subject-05",
+      "eta": [
+        -0.012132987809759646
+      ],
+      "eta_standard_errors": [
+        0.14027949049699798
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.7903522560847702
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.03951761280423851
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        50.80416136475664
+      ],
+      "information_distance": 0.06125057314555038,
+      "mean_leverage": 0.02969432325002225
+    },
+    {
+      "subject": "subject-06",
+      "eta": [
+        0.03409455447781617
+      ],
+      "eta_standard_errors": [
+        0.13165439773177354
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.8277459487683094
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.041387297438415474
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        56.66779889470996
+      ],
+      "information_distance": 0.1969523461405118,
+      "mean_leverage": 0.03176086526270041
+    },
+    {
+      "subject": "subject-07",
+      "eta": [
+        -0.024918682919021377
+      ],
+      "eta_standard_errors": [
+        0.13452063945012294
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.7803113796864948
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.03901556898432474
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        54.76049390482507
+      ],
+      "information_distance": 0.13574323307954708,
+      "mean_leverage": 0.03192647338636005
+    },
+    {
+      "subject": "subject-08",
+      "eta": [
+        -0.021266951909572337
+      ],
+      "eta_standard_errors": [
+        0.13418517975895672
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.7831660760680577
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.039158303803402884
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        54.98584383264118
+      ],
+      "information_distance": 0.1166733755367856,
+      "mean_leverage": 0.030347799506991607
+    },
+    {
+      "subject": "subject-09",
+      "eta": [
+        -0.035876065899736624
+      ],
+      "eta_standard_errors": [
+        0.13487626612849363
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.7718078821748431
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.038590394108742154
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        54.52098208808942
+      ],
+      "information_distance": 0.19415272399449343,
+      "mean_leverage": 0.02997144444879681
+    },
+    {
+      "subject": "subject-10",
+      "eta": [
+        0.007495738232185571
+      ],
+      "eta_standard_errors": [
+        0.13328663165481075
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.8060191212819586
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.040300956064097934
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        55.586684555287015
+      ],
+      "information_distance": 0.04224103050100276,
+      "mean_leverage": 0.03108478356134136
+    },
+    {
+      "subject": "subject-11",
+      "eta": [
+        0.13742154802780404
+      ],
+      "eta_standard_errors": [
+        0.12685933343716066
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.9178493548609672
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.04589246774304836
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        59.766773799698235
+      ],
+      "information_distance": 0.8736052716917795,
+      "mean_leverage": 0.03432293473680402
+    },
+    {
+      "subject": "subject-12",
+      "eta": [
+        0.20129563844867543
+      ],
+      "eta_standard_errors": [
+        0.1232072694732299
+      ],
+      "individual_parameters": [
+        {
+          "name": "KA_i",
+          "value": 2.5
+        },
+        {
+          "name": "CL_RENAL_i",
+          "value": 0.9783890241195428
+        },
+        {
+          "name": "V_PARENT_i",
+          "value": 20.0
+        },
+        {
+          "name": "Q_TISSUE_i",
+          "value": 2.0
+        },
+        {
+          "name": "V_TISSUE_i",
+          "value": 40.0
+        },
+        {
+          "name": "CL_HEPATIC_i",
+          "value": 30.0
+        },
+        {
+          "name": "K_BILIARY_i",
+          "value": 0.5
+        },
+        {
+          "name": "K_GALLBLADDER_i",
+          "value": 0.4
+        },
+        {
+          "name": "K_EHC_i",
+          "value": 0.6
+        },
+        {
+          "name": "K_MET_i",
+          "value": 0.3
+        },
+        {
+          "name": "CL_MET_i",
+          "value": 4.0
+        },
+        {
+          "name": "V_MET_i",
+          "value": 20.0
+        },
+        {
+          "name": "k_a",
+          "value": 2.5
+        },
+        {
+          "name": "k_el_p",
+          "value": 0.04891945120597714
+        },
+        {
+          "name": "k_dist_p",
+          "value": 0.1
+        },
+        {
+          "name": "k_redist_p",
+          "value": 0.05
+        },
+        {
+          "name": "k_hep",
+          "value": 1.5
+        },
+        {
+          "name": "k_biliary",
+          "value": 0.5
+        },
+        {
+          "name": "k_gallbladder",
+          "value": 0.4
+        },
+        {
+          "name": "k_ehc",
+          "value": 0.6
+        },
+        {
+          "name": "k_met",
+          "value": 0.3
+        },
+        {
+          "name": "k_el_m",
+          "value": 0.2
+        }
+      ],
+      "individual_shrinkage_percent": [
+        62.049921872377276
+      ],
+      "information_distance": 1.3571663291016054,
+      "mean_leverage": 0.03584288263521517
+    }
+  ],
+  "residuals": [
+    {
+      "subject": "subject-01",
+      "time": 0.5,
+      "source_row": 1,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 44.46731262,
+      "pred": 44.760202059990924,
+      "ipred": 44.8241206370126,
+      "res": -0.29288943999092254,
+      "ires": -0.3568080170125967,
+      "wres": -0.5857788799818451,
+      "iwres": -0.7136160340251934,
+      "cwres": -0.5865038948802843,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.014170537749487162,
+      "geodesic_residual": -0.7164714528463534
+    },
+    {
+      "subject": "subject-01",
+      "time": 1.0,
+      "source_row": 2,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 6.04652047,
+      "pred": 5.5861812196224285,
+      "ipred": 5.592969159979694,
+      "res": 0.4603392503775714,
+      "ires": 0.45355131002030635,
+      "wres": 1.534464167925238,
+      "iwres": 1.511837700067688,
+      "cwres": 1.5350997155518664,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.00044399552573198906,
+      "geodesic_residual": 1.453662571760625
+    },
+    {
+      "subject": "subject-01",
+      "time": 1.0,
+      "source_row": 3,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 33.56836487,
+      "pred": 32.61887150978556,
+      "ipred": 32.71814360330111,
+      "res": 0.94949336021444,
+      "ires": 0.8502212666988953,
+      "wres": 1.89898672042888,
+      "iwres": 1.7004425333977906,
+      "cwres": 1.840005219482233,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.03424787694304591,
+      "geodesic_residual": 1.6787239390061435
+    },
+    {
+      "subject": "subject-01",
+      "time": 2.0,
+      "source_row": 4,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.20309548,
+      "pred": 15.332958953949404,
+      "ipred": 15.365812637248801,
+      "res": -0.12986347394940445,
+      "ires": -0.16271715724880131,
+      "wres": -0.4328782464980149,
+      "iwres": -0.5423905241626711,
+      "cwres": -0.4924031041107194,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01041833383586484,
+      "geodesic_residual": -0.5452827987246144
+    },
+    {
+      "subject": "subject-01",
+      "time": 2.0,
+      "source_row": 5,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 10.07786087,
+      "pred": 9.76566209073117,
+      "ipred": 9.829234905303768,
+      "res": 0.31219877926882944,
+      "ires": 0.24862596469623277,
+      "wres": 0.6243975585376589,
+      "iwres": 0.49725192939246554,
+      "cwres": 0.553859072921258,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.014102144434315652,
+      "geodesic_residual": 0.4910671278039223
+    },
+    {
+      "subject": "subject-01",
+      "time": 3.0,
+      "source_row": 6,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.23717294,
+      "pred": 4.277016961516958,
+      "ipred": 4.3083728144308715,
+      "res": -0.03984402151695843,
+      "ires": -0.07119987443087172,
+      "wres": -0.07968804303391686,
+      "iwres": -0.14239974886174345,
+      "cwres": -0.11742100102006456,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003439515595879917,
+      "geodesic_residual": -0.14358951937316117
+    },
+    {
+      "subject": "subject-01",
+      "time": 4.0,
+      "source_row": 7,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.47470431,
+      "pred": 21.329551267907053,
+      "ipred": 21.397997050383644,
+      "res": 0.14515304209294655,
+      "ires": 0.07670725961635583,
+      "wres": 0.48384347364315516,
+      "iwres": 0.2556908653878528,
+      "cwres": 0.3349302728177566,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.045318035899264024,
+      "geodesic_residual": 0.2552336590871966
+    },
+    {
+      "subject": "subject-01",
+      "time": 4.0,
+      "source_row": 8,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.26515645,
+      "pred": 4.320882494937337,
+      "ipred": 4.346815655319068,
+      "res": -0.05572604493733646,
+      "ires": -0.08165920531906767,
+      "wres": -0.11145208987467292,
+      "iwres": -0.16331841063813535,
+      "cwres": -0.1477805668559679,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.00235039024197655,
+      "geodesic_residual": -0.16487194631827443
+    },
+    {
+      "subject": "subject-01",
+      "time": 5.5,
+      "source_row": 9,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.70956518,
+      "pred": 5.241140496918466,
+      "ipred": 5.273578755478988,
+      "res": -0.5315753169184658,
+      "ires": -0.5640135754789881,
+      "wres": -1.0631506338369316,
+      "iwres": -1.1280271509579762,
+      "cwres": -1.1050616811779148,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003675493508062058,
+      "geodesic_residual": -1.1930272461204419
+    },
+    {
+      "subject": "subject-01",
+      "time": 6.0,
+      "source_row": 10,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 19.36691727,
+      "pred": 19.983786921730623,
+      "ipred": 20.060460529846132,
+      "res": -0.6168696517306245,
+      "ires": -0.693543259846134,
+      "wres": -2.056232172435415,
+      "iwres": -2.31181086615378,
+      "cwres": -2.116593922199725,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.056929834019084184,
+      "geodesic_residual": -2.3527192200648237
+    },
+    {
+      "subject": "subject-01",
+      "time": 7.5,
+      "source_row": 11,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.40978438,
+      "pred": 5.109314620177272,
+      "ipred": 5.145720775894612,
+      "res": 0.30046975982272794,
+      "ires": 0.2640636041053872,
+      "wres": 0.6009395196454559,
+      "iwres": 0.5281272082107744,
+      "cwres": 0.6070465768684481,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004634878179903692,
+      "geodesic_residual": 0.5150226808561268
+    },
+    {
+      "subject": "subject-01",
+      "time": 8.0,
+      "source_row": 12,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.66562434,
+      "pred": 18.4142231121835,
+      "ipred": 18.497325755556872,
+      "res": 0.2514012278165012,
+      "ires": 0.16829858444312862,
+      "wres": 0.8380040927216708,
+      "iwres": 0.5609952814770954,
+      "cwres": 0.8151938599188171,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06693555619754817,
+      "geodesic_residual": 0.5584585390769355
+    },
+    {
+      "subject": "subject-01",
+      "time": 10.0,
+      "source_row": 13,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.13459302,
+      "pred": 4.263531987045958,
+      "ipred": 4.298586657825357,
+      "res": -0.12893896704595864,
+      "ires": -0.16399363782535747,
+      "wres": -0.2578779340919173,
+      "iwres": -0.32798727565071495,
+      "cwres": -0.2719975603581278,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004302705872679871,
+      "geodesic_residual": -0.3344075520229862
+    },
+    {
+      "subject": "subject-01",
+      "time": 12.0,
+      "source_row": 14,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.64536618,
+      "pred": 15.360300596425716,
+      "ipred": 15.452251161591123,
+      "res": 0.28506558357428347,
+      "ires": 0.1931150184088768,
+      "wres": 0.9502186119142783,
+      "iwres": 0.6437167280295893,
+      "cwres": 0.8476445770166059,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08209331208335345,
+      "geodesic_residual": 0.6397274951723654
+    },
+    {
+      "subject": "subject-01",
+      "time": 14.0,
+      "source_row": 15,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.74879019,
+      "pred": 3.202221341557622,
+      "ipred": 3.2342547015256837,
+      "res": 0.5465688484423779,
+      "ires": 0.5145354884743161,
+      "wres": 1.0931376968847557,
+      "iwres": 1.0290709769486321,
+      "cwres": 1.060790108351779,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003599835926990379,
+      "geodesic_residual": 0.9549761634487143
+    },
+    {
+      "subject": "subject-01",
+      "time": 18.0,
+      "source_row": 16,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 11.15490862,
+      "pred": 10.855664727828067,
+      "ipred": 10.945678035280455,
+      "res": 0.29924389217193337,
+      "ires": 0.20923058471954548,
+      "wres": 0.9974796405731112,
+      "iwres": 0.697435282398485,
+      "cwres": 0.7995023662075489,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0788738791257545,
+      "geodesic_residual": 0.6908531662861933
+    },
+    {
+      "subject": "subject-01",
+      "time": 24.0,
+      "source_row": 17,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.91322949,
+      "pred": 7.450180113109029,
+      "ipred": 7.529799997860444,
+      "res": 0.4630493768909707,
+      "ires": 0.38342949213955624,
+      "wres": 1.5434979229699024,
+      "iwres": 1.2780983071318541,
+      "cwres": 1.2958746684505011,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0618677161272546,
+      "geodesic_residual": 1.2466210651766712
+    },
+    {
+      "subject": "subject-01",
+      "time": 24.0,
+      "source_row": 18,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 0.65348074,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6946246849295912,
+      "res": -1.0175014232795094,
+      "ires": -1.0411439449295912,
+      "wres": -2.035002846559019,
+      "iwres": -2.0822878898591823,
+      "cwres": -2.084341634629628,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.001969666970606535,
+      "geodesic_residual": -3.229627620531742
+    },
+    {
+      "subject": "subject-02",
+      "time": 0.5,
+      "source_row": 20,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 44.40832231,
+      "pred": 44.760202059990924,
+      "ipred": 44.70774407088567,
+      "res": -0.3518797499909212,
+      "ires": -0.2994217608856644,
+      "wres": -0.7037594999818424,
+      "iwres": -0.5988435217713288,
+      "cwres": -0.693729262835633,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.017924354996660914,
+      "geodesic_residual": -0.6008578417839971
+    },
+    {
+      "subject": "subject-02",
+      "time": 1.0,
+      "source_row": 21,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.97486869,
+      "pred": 5.5861812196224285,
+      "ipred": 5.58061120581749,
+      "res": 0.38868747037757156,
+      "ires": 0.3942574841825097,
+      "wres": 1.2956249012585719,
+      "iwres": 1.3141916139416991,
+      "cwres": 1.2992037869590183,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0005612684535508336,
+      "geodesic_residual": 1.2698460461354775
+    },
+    {
+      "subject": "subject-02",
+      "time": 1.0,
+      "source_row": 22,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 31.99085652,
+      "pred": 32.61887150978556,
+      "ipred": 32.53754357471299,
+      "res": -0.6280149897855622,
+      "ires": -0.5466870547129901,
+      "wres": -1.2560299795711245,
+      "iwres": -1.0933741094259801,
+      "cwres": -1.1730322594172198,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.043013340088042716,
+      "geodesic_residual": -1.1026635982674642
+    },
+    {
+      "subject": "subject-02",
+      "time": 2.0,
+      "source_row": 23,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.26658741,
+      "pred": 15.332958953949404,
+      "ipred": 15.306041137435681,
+      "res": -0.06637154394940481,
+      "ires": -0.03945372743568143,
+      "wres": -0.22123847983134937,
+      "iwres": -0.13151242478560476,
+      "cwres": -0.1423323897238491,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.013090023422598145,
+      "geodesic_residual": -0.1316822135955134
+    },
+    {
+      "subject": "subject-02",
+      "time": 2.0,
+      "source_row": 24,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.12055812,
+      "pred": 9.76566209073117,
+      "ipred": 9.713772895195678,
+      "res": -0.6451039707311708,
+      "ires": -0.593214775195678,
+      "wres": -1.2902079414623415,
+      "iwres": -1.186429550391356,
+      "cwres": -1.1750776261493108,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0174512821202221,
+      "geodesic_residual": -1.2242028038884665
+    },
+    {
+      "subject": "subject-02",
+      "time": 3.0,
+      "source_row": 25,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.39299965,
+      "pred": 4.277016961516958,
+      "ipred": 4.251483650460544,
+      "res": 0.11598268848304194,
+      "ires": 0.1415159995394557,
+      "wres": 0.23196537696608388,
+      "iwres": 0.2830319990789114,
+      "cwres": 0.2977322706572122,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004216693565375334,
+      "geodesic_residual": 0.2784234492654292
+    },
+    {
+      "subject": "subject-02",
+      "time": 4.0,
+      "source_row": 26,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.24042412,
+      "pred": 21.329551267907053,
+      "ipred": 21.273583176992773,
+      "res": -0.08912714790705323,
+      "ires": -0.03315905699277266,
+      "wres": -0.29709049302351076,
+      "iwres": -0.11053018997590888,
+      "cwres": -0.058153670674412974,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.056489205432258674,
+      "geodesic_residual": -0.11061642109623032
+    },
+    {
+      "subject": "subject-02",
+      "time": 4.0,
+      "source_row": 27,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.21858783,
+      "pred": 4.320882494937337,
+      "ipred": 4.299745634110375,
+      "res": -0.10229466493733685,
+      "ires": -0.08115780411037488,
+      "wres": -0.2045893298746737,
+      "iwres": -0.16231560822074975,
+      "cwres": -0.14937775032303052,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.00289200972381878,
+      "geodesic_residual": -0.16386701669484477
+    },
+    {
+      "subject": "subject-02",
+      "time": 5.5,
+      "source_row": 28,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.82519386,
+      "pred": 5.241140496918466,
+      "ipred": 5.214689050295519,
+      "res": -0.41594663691846634,
+      "ires": -0.38949519029551904,
+      "wres": -0.8318932738369327,
+      "iwres": -0.7789903805910381,
+      "cwres": -0.759199680889731,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0045310926958649226,
+      "geodesic_residual": -0.8096174829860481
+    },
+    {
+      "subject": "subject-02",
+      "time": 6.0,
+      "source_row": 29,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.25105485,
+      "pred": 19.983786921730623,
+      "ipred": 19.921152642309053,
+      "res": 0.2672679282693764,
+      "ires": 0.3299022076909459,
+      "wres": 0.8908930942312547,
+      "iwres": 1.0996740256364865,
+      "cwres": 1.1210630593980737,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07068444860050606,
+      "geodesic_residual": 1.0906678011945723
+    },
+    {
+      "subject": "subject-02",
+      "time": 7.5,
+      "source_row": 30,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.42463063,
+      "pred": 5.109314620177272,
+      "ipred": 5.079657986379903,
+      "res": -0.6846839901772714,
+      "ires": -0.655027356379903,
+      "wres": -1.3693679803545429,
+      "iwres": -1.310054712759806,
+      "cwres": -1.3164746129777385,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005690448998015416,
+      "geodesic_residual": -1.4025660291123707
+    },
+    {
+      "subject": "subject-02",
+      "time": 8.0,
+      "source_row": 31,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.29565561,
+      "pred": 18.4142231121835,
+      "ipred": 18.34639089314039,
+      "res": -0.11856750218349887,
+      "ires": -0.05073528314039066,
+      "wres": -0.3952250072783296,
+      "iwres": -0.1691176104679689,
+      "cwres": -0.16080906285489024,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08284398396240115,
+      "geodesic_residual": -0.1693518821933676
+    },
+    {
+      "subject": "subject-02",
+      "time": 10.0,
+      "source_row": 32,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.06653131,
+      "pred": 4.263531987045958,
+      "ipred": 4.235009856257733,
+      "res": -0.19700067704595803,
+      "ires": -0.16847854625773273,
+      "wres": -0.39400135409191606,
+      "iwres": -0.33695709251546546,
+      "cwres": -0.3312359092609406,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005257828565579776,
+      "geodesic_residual": -0.3438427993383865
+    },
+    {
+      "subject": "subject-02",
+      "time": 12.0,
+      "source_row": 33,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.10764518,
+      "pred": 15.360300596425716,
+      "ipred": 15.285367612643315,
+      "res": -0.252655416425716,
+      "ires": -0.17772243264331422,
+      "wres": -0.8421847214190533,
+      "iwres": -0.5924081088110474,
+      "cwres": -0.5264232117036914,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.10094899841328465,
+      "geodesic_residual": -0.5958789930836162
+    },
+    {
+      "subject": "subject-02",
+      "time": 14.0,
+      "source_row": 34,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.32965531,
+      "pred": 3.202221341557622,
+      "ipred": 3.1762027189809405,
+      "res": 0.1274339684423782,
+      "ires": 0.15345259101905961,
+      "wres": 0.2548679368847564,
+      "iwres": 0.30690518203811923,
+      "cwres": 0.32670519652569846,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004368488212069337,
+      "geodesic_residual": 0.2997218511048203
+    },
+    {
+      "subject": "subject-02",
+      "time": 18.0,
+      "source_row": 35,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 11.05009016,
+      "pred": 10.855664727828067,
+      "ipred": 10.7824826558215,
+      "res": 0.19442543217193275,
+      "ires": 0.26760750417849977,
+      "wres": 0.6480847739064426,
+      "iwres": 0.8920250139283326,
+      "cwres": 0.928375559176028,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09608280867525228,
+      "geodesic_residual": 0.8811353612581021
+    },
+    {
+      "subject": "subject-02",
+      "time": 24.0,
+      "source_row": 36,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.36169002,
+      "pred": 7.450180113109029,
+      "ipred": 7.385597409906222,
+      "res": -0.08849009310902911,
+      "ires": -0.023907389906221432,
+      "wres": -0.29496697703009706,
+      "iwres": -0.07969129968740478,
+      "cwres": -0.08792818430804368,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07467314674530133,
+      "geodesic_residual": -0.07982056021684987
+    },
+    {
+      "subject": "subject-02",
+      "time": 24.0,
+      "source_row": 37,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 1.46808707,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6518564036728782,
+      "res": -0.2028950932795095,
+      "ires": -0.1837693336728783,
+      "wres": -0.405790186559019,
+      "iwres": -0.3675386673457566,
+      "cwres": -0.3679716373106561,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002351884623046118,
+      "geodesic_residual": -0.38963826367317944
+    },
+    {
+      "subject": "subject-03",
+      "time": 0.5,
+      "source_row": 39,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 46.06041842,
+      "pred": 44.760202059990924,
+      "ipred": 44.80444685385635,
+      "res": 1.300216360009074,
+      "ires": 1.25597156614365,
+      "wres": 2.600432720018148,
+      "iwres": 2.5119431322873,
+      "cwres": 2.5576876645509925,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.014894811739832675,
+      "geodesic_residual": 2.477379803769059
+    },
+    {
+      "subject": "subject-03",
+      "time": 1.0,
+      "source_row": 40,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.52583184,
+      "pred": 5.5861812196224285,
+      "ipred": 5.590879748230361,
+      "res": -0.060349379622428145,
+      "ires": -0.065047908230361,
+      "wres": -0.20116459874142717,
+      "iwres": -0.21682636076786999,
+      "cwres": -0.2153585809084251,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0004666404358315237,
+      "geodesic_residual": -0.2180975795130402
+    },
+    {
+      "subject": "subject-03",
+      "time": 1.0,
+      "source_row": 41,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 33.30970457,
+      "pred": 32.61887150978556,
+      "ipred": 32.687567566560176,
+      "res": 0.6908330602144375,
+      "ires": 0.6221370034398248,
+      "wres": 1.381666120428875,
+      "iwres": 1.2442740068796496,
+      "cwres": 1.2155279241947947,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.035955131307199586,
+      "geodesic_residual": 1.232581110406051
+    },
+    {
+      "subject": "subject-03",
+      "time": 2.0,
+      "source_row": 42,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.39953584,
+      "pred": 15.332958953949404,
+      "ipred": 15.355694003286192,
+      "res": 0.06657688605059597,
+      "ires": 0.043841836713808036,
+      "wres": 0.2219229535019866,
+      "iwres": 0.14613945571269346,
+      "cwres": 0.10656153356257378,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01093840709465912,
+      "geodesic_residual": 0.14593123154714516
+    },
+    {
+      "subject": "subject-03",
+      "time": 2.0,
+      "source_row": 43,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.59443699,
+      "pred": 9.76566209073117,
+      "ipred": 9.809626803351968,
+      "res": -0.1712251007311707,
+      "ires": -0.21518981335196763,
+      "wres": -0.3424502014623414,
+      "iwres": -0.43037962670393526,
+      "cwres": -0.47133826749165547,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.014768165898648069,
+      "geodesic_residual": -0.43517034958328477
+    },
+    {
+      "subject": "subject-03",
+      "time": 3.0,
+      "source_row": 44,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.64809467,
+      "pred": 4.277016961516958,
+      "ipred": 4.2986929489532795,
+      "res": 0.37107770848304167,
+      "ires": 0.3494017210467204,
+      "wres": 0.7421554169660833,
+      "iwres": 0.6988034420934408,
+      "cwres": 0.6794892077222323,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003596245717883565,
+      "geodesic_residual": 0.6718545519352734
+    },
+    {
+      "subject": "subject-03",
+      "time": 4.0,
+      "source_row": 45,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.28504538,
+      "pred": 21.329551267907053,
+      "ipred": 21.37690045656604,
+      "res": -0.044505887907053676,
+      "ires": -0.0918550765660413,
+      "wres": -0.14835295969017892,
+      "iwres": -0.30618358855347105,
+      "cwres": -0.3691227951830445,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.04751634997649155,
+      "geodesic_residual": -0.30684330401701376
+    },
+    {
+      "subject": "subject-03",
+      "time": 4.0,
+      "source_row": 46,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.09971553,
+      "pred": 4.320882494937337,
+      "ipred": 4.33881258147519,
+      "res": -0.22116696493733645,
+      "ires": -0.23909705147518956,
+      "wres": -0.4423339298746729,
+      "iwres": -0.4781941029503791,
+      "cwres": -0.4882493775914633,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0024589912828369372,
+      "geodesic_residual": -0.4918748993413428
+    },
+    {
+      "subject": "subject-03",
+      "time": 5.5,
+      "source_row": 47,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.28108498,
+      "pred": 5.241140496918466,
+      "ipred": 5.263570002930843,
+      "res": 0.03994448308153409,
+      "ires": 0.01751497706915739,
+      "wres": 0.07988896616306818,
+      "iwres": 0.03502995413831478,
+      "cwres": 0.023591802598653136,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0038465713030153945,
+      "geodesic_residual": 0.034971800533411784
+    },
+    {
+      "subject": "subject-03",
+      "time": 6.0,
+      "source_row": 48,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 19.76876194,
+      "pred": 19.983786921730623,
+      "ipred": 20.036819071649752,
+      "res": -0.2150249817306218,
+      "ires": -0.2680571316497513,
+      "wres": -0.7167499391020726,
+      "iwres": -0.8935237721658378,
+      "cwres": -0.8969830729618303,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0596515729131021,
+      "geodesic_residual": -0.8995545018689213
+    },
+    {
+      "subject": "subject-03",
+      "time": 7.5,
+      "source_row": 49,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.49594406,
+      "pred": 5.109314620177272,
+      "ipred": 5.134483369286537,
+      "res": -0.6133705601772714,
+      "ires": -0.6385393092865366,
+      "wres": -1.2267411203545429,
+      "iwres": -1.2770786185730731,
+      "cwres": -1.262197110685254,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004847251859786323,
+      "geodesic_residual": -1.3637553228910202
+    },
+    {
+      "subject": "subject-03",
+      "time": 8.0,
+      "source_row": 50,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.23194886,
+      "pred": 18.4142231121835,
+      "ipred": 18.47169423732384,
+      "res": -0.18227425218350035,
+      "ires": -0.2397453773238425,
+      "wres": -0.6075808406116678,
+      "iwres": -0.7991512577461417,
+      "cwres": -0.6913213340822514,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07009792901485312,
+      "geodesic_residual": -0.8043826924412855
+    },
+    {
+      "subject": "subject-03",
+      "time": 10.0,
+      "source_row": 51,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.92260476,
+      "pred": 4.263531987045958,
+      "ipred": 4.2877615742946995,
+      "res": 0.6590727729540413,
+      "ires": 0.6348431857053001,
+      "wres": 1.3181455459080826,
+      "iwres": 1.2696863714106001,
+      "cwres": 1.3014278484186712,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004496274149857817,
+      "geodesic_residual": 1.18404815590496
+    },
+    {
+      "subject": "subject-03",
+      "time": 12.0,
+      "source_row": 52,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.42110568,
+      "pred": 15.360300596425716,
+      "ipred": 15.423873222515555,
+      "res": 0.060805083574283714,
+      "ires": -0.0027675425155546662,
+      "wres": 0.20268361191427905,
+      "iwres": -0.009225141718515555,
+      "cwres": 0.1068721218607985,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08587767054125436,
+      "geodesic_residual": -0.009225969462173276
+    },
+    {
+      "subject": "subject-03",
+      "time": 14.0,
+      "source_row": 53,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.9283591,
+      "pred": 3.202221341557622,
+      "ipred": 3.224356092640747,
+      "res": 0.7261377584423783,
+      "ires": 0.7040030073592534,
+      "wres": 1.4522755168847565,
+      "iwres": 1.4080060147185067,
+      "cwres": 1.4279748839249873,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003757362946545205,
+      "geodesic_residual": 1.2735467399563827
+    },
+    {
+      "subject": "subject-03",
+      "time": 18.0,
+      "source_row": 54,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 11.22970691,
+      "pred": 10.855664727828067,
+      "ipred": 10.917873169628303,
+      "res": 0.37404218217193375,
+      "ires": 0.3118337403716982,
+      "wres": 1.246807273906446,
+      "iwres": 1.039445801238994,
+      "cwres": 1.0678378214604682,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08237859731436852,
+      "geodesic_residual": 1.0248783287799899
+    },
+    {
+      "subject": "subject-03",
+      "time": 24.0,
+      "source_row": 55,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.57418508,
+      "pred": 7.450180113109029,
+      "ipred": 7.50518405685502,
+      "res": 0.12400496689097107,
+      "ires": 0.06900102314498024,
+      "wres": 0.41334988963657027,
+      "iwres": 0.2300034104832675,
+      "cwres": 0.2055913092595281,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06451575075682878,
+      "geodesic_residual": 0.22895254595606018
+    },
+    {
+      "subject": "subject-03",
+      "time": 24.0,
+      "source_row": 56,
+      "endpoint": "DV_Parent",
+      "record_state": "censored",
+      "observation": null,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6873077035572566,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "subject-04",
+      "time": 0.5,
+      "source_row": 58,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 44.15283018,
+      "pred": 44.760202059990924,
+      "ipred": 44.7432519785361,
+      "res": -0.6073718799909216,
+      "ires": -0.5904217985360987,
+      "wres": -1.2147437599818431,
+      "iwres": -1.1808435970721973,
+      "cwres": -1.1920671205685285,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.016866251540764435,
+      "geodesic_residual": -1.1887038941713584
+    },
+    {
+      "subject": "subject-04",
+      "time": 1.0,
+      "source_row": 59,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.63041048,
+      "pred": 5.5861812196224285,
+      "ipred": 5.584381368323722,
+      "res": 0.04422926037757158,
+      "ires": 0.04602911167627788,
+      "wres": 0.1474308679252386,
+      "iwres": 0.1534303722542596,
+      "cwres": 0.155389571142267,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0005282341162392081,
+      "geodesic_residual": 0.1528015026810095
+    },
+    {
+      "subject": "subject-04",
+      "time": 1.0,
+      "source_row": 60,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 31.93180261,
+      "pred": 32.61887150978556,
+      "ipred": 32.592578789672594,
+      "res": -0.6870688997855652,
+      "ires": -0.6607761796725953,
+      "wres": -1.3741377995711304,
+      "iwres": -1.3215523593451906,
+      "cwres": -1.249534817888388,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.040562160855494696,
+      "geodesic_residual": -1.3351326823271177
+    },
+    {
+      "subject": "subject-04",
+      "time": 2.0,
+      "source_row": 61,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.46924881,
+      "pred": 15.332958953949404,
+      "ipred": 15.32425688988802,
+      "res": 0.1362898560505954,
+      "ires": 0.14499192011198048,
+      "wres": 0.4542995201686514,
+      "iwres": 0.4833064003732683,
+      "cwres": 0.545540936654582,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.012342546205085802,
+      "geodesic_residual": 0.481034296117985
+    },
+    {
+      "subject": "subject-04",
+      "time": 2.0,
+      "source_row": 62,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 8.77553637,
+      "pred": 9.76566209073117,
+      "ipred": 9.74886775543792,
+      "res": -0.9901257207311716,
+      "ires": -0.9733313854379215,
+      "wres": -1.980251441462343,
+      "iwres": -1.946662770875843,
+      "cwres": -1.8520360647644851,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.016531315896171888,
+      "geodesic_residual": -2.0508353514573185
+    },
+    {
+      "subject": "subject-04",
+      "time": 3.0,
+      "source_row": 63,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.34789298,
+      "pred": 4.277016961516958,
+      "ipred": 4.268747020740012,
+      "res": 0.07087601848304192,
+      "ires": 0.07914595925998835,
+      "wres": 0.14175203696608385,
+      "iwres": 0.1582919185199767,
+      "cwres": 0.21877929334013135,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004005811810578683,
+      "geodesic_residual": 0.15684237925147623
+    },
+    {
+      "subject": "subject-04",
+      "time": 4.0,
+      "source_row": 64,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.39410335,
+      "pred": 21.329551267907053,
+      "ipred": 21.311446809789466,
+      "res": 0.06455208209294838,
+      "ires": 0.08265654021053592,
+      "wres": 0.21517360697649462,
+      "iwres": 0.27552180070178645,
+      "cwres": 0.4696879740252933,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.053392505773133356,
+      "geodesic_residual": 0.27498887197685823
+    },
+    {
+      "subject": "subject-04",
+      "time": 4.0,
+      "source_row": 65,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.06895797,
+      "pred": 4.320882494937337,
+      "ipred": 4.314038428496679,
+      "res": -0.25192452493733697,
+      "ires": -0.24508045849667948,
+      "wres": -0.5038490498746739,
+      "iwres": -0.49016091699335895,
+      "cwres": -0.4501523171816715,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0027442906379533684,
+      "geodesic_residual": -0.5046347844106659
+    },
+    {
+      "subject": "subject-04",
+      "time": 5.5,
+      "source_row": 66,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.50100708,
+      "pred": 5.241140496918466,
+      "ipred": 5.232576816561517,
+      "res": -0.7401334169184661,
+      "ires": -0.731569736561517,
+      "wres": -1.4802668338369322,
+      "iwres": -1.463139473123034,
+      "cwres": -1.4064831960944004,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0042971712886016155,
+      "geodesic_residual": -1.5760802737442674
+    },
+    {
+      "subject": "subject-04",
+      "time": 6.0,
+      "source_row": 67,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 19.52544346,
+      "pred": 19.983786921730623,
+      "ipred": 19.963520025095647,
+      "res": -0.458343461730621,
+      "ires": -0.4380765650956455,
+      "wres": -1.5278115391020701,
+      "iwres": -1.4602552169854852,
+      "cwres": -1.1514415380796619,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06688970669765662,
+      "geodesic_residual": -1.4765153438775256
+    },
+    {
+      "subject": "subject-04",
+      "time": 7.5,
+      "source_row": 68,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.55219171,
+      "pred": 5.109314620177272,
+      "ipred": 5.099710261669779,
+      "res": 0.4428770898227281,
+      "ires": 0.45248144833022064,
+      "wres": 0.8857541796454562,
+      "iwres": 0.9049628966604413,
+      "cwres": 1.00593808644786,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005403422243569519,
+      "geodesic_residual": 0.8670428027027192
+    },
+    {
+      "subject": "subject-04",
+      "time": 8.0,
+      "source_row": 69,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.54152618,
+      "pred": 18.4142231121835,
+      "ipred": 18.392268982214492,
+      "res": 0.12730306781650214,
+      "ires": 0.14925719778550928,
+      "wres": 0.42434355938834045,
+      "iwres": 0.4975239926183643,
+      "cwres": 0.8185107129218061,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07847237516951046,
+      "geodesic_residual": 0.4955160915127705
+    },
+    {
+      "subject": "subject-04",
+      "time": 10.0,
+      "source_row": 70,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.79963925,
+      "pred": 4.263531987045958,
+      "ipred": 4.254291732991387,
+      "res": -0.46389273704595846,
+      "ires": -0.45465248299138716,
+      "wres": -0.9277854740919169,
+      "iwres": -0.9093049659827743,
+      "cwres": -0.8368415898974438,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.00499978395098123,
+      "geodesic_residual": -0.9616585237592473
+    },
+    {
+      "subject": "subject-04",
+      "time": 12.0,
+      "source_row": 71,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.98873768,
+      "pred": 15.360300596425716,
+      "ipred": 15.336036334945975,
+      "res": 0.6284370835742834,
+      "ires": 0.6527013450540249,
+      "wres": 2.0947902785809447,
+      "iwres": 2.175671150180083,
+      "cwres": 2.3564863010845434,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09581068093962176,
+      "geodesic_residual": 2.130645976481176
+    },
+    {
+      "subject": "subject-04",
+      "time": 14.0,
+      "source_row": 72,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 2.98054261,
+      "pred": 3.202221341557622,
+      "ipred": 3.1937876894279897,
+      "res": -0.22167873155762186,
+      "ires": -0.21324507942798965,
+      "wres": -0.4433574631152437,
+      "iwres": -0.4264901588559793,
+      "cwres": -0.416945598215226,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004162891926937348,
+      "geodesic_residual": -0.4413955628327333
+    },
+    {
+      "subject": "subject-04",
+      "time": 18.0,
+      "source_row": 73,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 10.80215755,
+      "pred": 10.855664727828067,
+      "ipred": 10.831950485462523,
+      "res": -0.05350717782806669,
+      "ires": -0.029792935462522152,
+      "wres": -0.17835725942688896,
+      "iwres": -0.09930978487507384,
+      "cwres": -0.047179628771901926,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09145366230095073,
+      "geodesic_residual": -0.0994466100245958
+    },
+    {
+      "subject": "subject-04",
+      "time": 24.0,
+      "source_row": 74,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.62294198,
+      "pred": 7.450180113109029,
+      "ipred": 7.429237743127565,
+      "res": 0.17276186689097095,
+      "ires": 0.19370423687243488,
+      "wres": 0.5758728896365699,
+      "iwres": 0.6456807895747829,
+      "cwres": 0.6685703519459314,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07127580171602653,
+      "geodesic_residual": 0.6374068085687278
+    },
+    {
+      "subject": "subject-04",
+      "time": 24.0,
+      "source_row": 75,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 1.60834838,
+      "pred": 1.6709821632795094,
+      "ipred": 1.664775130137824,
+      "res": -0.06263378327950941,
+      "ires": -0.056426750137823944,
+      "wres": -0.12526756655901883,
+      "iwres": -0.11285350027564789,
+      "cwres": -0.11298080358910378,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0022522692164559767,
+      "geodesic_residual": -0.11481040383245014
+    },
+    {
+      "subject": "subject-05",
+      "time": 0.5,
+      "source_row": 77,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 45.3223448,
+      "pred": 44.760202059990924,
+      "ipred": 44.7659859214726,
+      "res": 0.5621427400090795,
+      "ires": 0.556358878527405,
+      "wres": 1.124285480018159,
+      "iwres": 1.11271775705481,
+      "cwres": 1.1045500378369801,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01779079838423804,
+      "geodesic_residual": 1.1058600004368866
+    },
+    {
+      "subject": "subject-05",
+      "time": 1.0,
+      "source_row": 78,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.56938807,
+      "pred": 5.5861812196224285,
+      "ipred": 5.5867953996148785,
+      "res": -0.01679314962242895,
+      "ires": -0.017407329614878897,
+      "wres": -0.055977165408096496,
+      "iwres": -0.05802443204959633,
+      "cwres": -0.06285555408262908,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0005572564304186227,
+      "geodesic_residual": -0.058115016484229065
+    },
+    {
+      "subject": "subject-05",
+      "time": 1.0,
+      "source_row": 79,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 33.12583015,
+      "pred": 32.61887150978556,
+      "ipred": 32.62784646791163,
+      "res": 0.5069586402144353,
+      "ires": 0.49798368208836763,
+      "wres": 1.0139172804288705,
+      "iwres": 0.9959673641767353,
+      "cwres": 0.9164413183916077,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.04284511011698169,
+      "geodesic_residual": 0.9884433309221994
+    },
+    {
+      "subject": "subject-05",
+      "time": 2.0,
+      "source_row": 80,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.95012771,
+      "pred": 15.332958953949404,
+      "ipred": 15.33592932514157,
+      "res": 0.6171687560505958,
+      "ires": 0.6141983848584296,
+      "wres": 2.0572291868353196,
+      "iwres": 2.047327949528099,
+      "cwres": 1.9607705041876673,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.013036201234019794,
+      "geodesic_residual": 2.0073933400276887
+    },
+    {
+      "subject": "subject-05",
+      "time": 2.0,
+      "source_row": 81,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.31129399,
+      "pred": 9.76566209073117,
+      "ipred": 9.771398942508608,
+      "res": -0.4543681007311715,
+      "ires": -0.4601049525086083,
+      "wres": -0.908736201462343,
+      "iwres": -0.9202099050172166,
+      "cwres": -1.0309642657052773,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.017512307406509636,
+      "geodesic_residual": -0.9425798726426058
+    },
+    {
+      "subject": "subject-05",
+      "time": 3.0,
+      "source_row": 82,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.4903823,
+      "pred": 4.277016961516958,
+      "ipred": 4.279843218909415,
+      "res": 0.21336533848304207,
+      "ires": 0.2105390810905856,
+      "wres": 0.42673067696608413,
+      "iwres": 0.4210781621811712,
+      "cwres": 0.3727964133636097,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004251288621403822,
+      "geodesic_residual": 0.4110486832741188
+    },
+    {
+      "subject": "subject-05",
+      "time": 4.0,
+      "source_row": 83,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.78520863,
+      "pred": 21.329551267907053,
+      "ipred": 21.335733457056794,
+      "res": -0.5443426379070537,
+      "ires": -0.550524827056794,
+      "wres": -1.814475459690179,
+      "iwres": -1.83508275685598,
+      "cwres": -1.9260543539489805,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.05648067149418461,
+      "geodesic_residual": -1.8591733384936053
+    },
+    {
+      "subject": "subject-05",
+      "time": 4.0,
+      "source_row": 84,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.99110771,
+      "pred": 4.320882494937337,
+      "ipred": 4.323221041216642,
+      "res": -0.3297747849373365,
+      "ires": -0.33211333121664177,
+      "wres": -0.659549569874673,
+      "iwres": -0.6642266624332835,
+      "cwres": -0.6638886204581281,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0029103800555016204,
+      "geodesic_residual": -0.6911267331832871
+    },
+    {
+      "subject": "subject-05",
+      "time": 5.5,
+      "source_row": 85,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.87437487,
+      "pred": 5.241140496918466,
+      "ipred": 5.24406634561891,
+      "res": 0.6332343730815335,
+      "ires": 0.63030852438109,
+      "wres": 1.266468746163067,
+      "iwres": 1.26061704876218,
+      "cwres": 1.2585013967760008,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004555551303646082,
+      "geodesic_residual": 1.1904285646694832
+    },
+    {
+      "subject": "subject-05",
+      "time": 6.0,
+      "source_row": 86,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 19.95736265,
+      "pred": 19.983786921730623,
+      "ipred": 19.990708856195226,
+      "res": -0.02642427173062245,
+      "ires": -0.0333462061952261,
+      "wres": -0.0880809057687415,
+      "iwres": -0.11115402065075368,
+      "cwres": -0.129934442444858,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07081295805105967,
+      "geodesic_residual": -0.11124683106565093
+    },
+    {
+      "subject": "subject-05",
+      "time": 7.5,
+      "source_row": 87,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.1266246,
+      "pred": 5.109314620177272,
+      "ipred": 5.1125966810990775,
+      "res": 0.01730997982272875,
+      "ires": 0.01402791890092292,
+      "wres": 0.0346199596454575,
+      "iwres": 0.02805583780184584,
+      "cwres": 0.02446520356238604,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0057329043188712675,
+      "geodesic_residual": 0.02801741832420961
+    },
+    {
+      "subject": "subject-05",
+      "time": 8.0,
+      "source_row": 88,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.3447218,
+      "pred": 18.4142231121835,
+      "ipred": 18.421722465518148,
+      "res": -0.06950131218350108,
+      "ires": -0.07700066551814899,
+      "wres": -0.2316710406116703,
+      "iwres": -0.2566688850604967,
+      "cwres": -0.25652712030820124,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08312653654189642,
+      "geodesic_residual": -0.25720680765383086
+    },
+    {
+      "subject": "subject-05",
+      "time": 10.0,
+      "source_row": 89,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.86177505,
+      "pred": 4.263531987045958,
+      "ipred": 4.266690349140516,
+      "res": -0.4017569370459584,
+      "ires": -0.40491529914051627,
+      "wres": -0.8035138740919168,
+      "iwres": -0.8098305982810325,
+      "cwres": -0.8037841445571612,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005309529317913086,
+      "geodesic_residual": -0.850876168455338
+    },
+    {
+      "subject": "subject-05",
+      "time": 12.0,
+      "source_row": 90,
+      "endpoint": "DV_Metabolite",
+      "record_state": "missing",
+      "observation": null,
+      "pred": 15.360300596425716,
+      "ipred": 15.36859168995243,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "subject-05",
+      "time": 14.0,
+      "source_row": 91,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.28185018,
+      "pred": 3.202221341557622,
+      "ipred": 3.205104980680272,
+      "res": 0.07962883844237822,
+      "ires": 0.07674519931972812,
+      "wres": 0.15925767688475645,
+      "iwres": 0.15349039863945624,
+      "cwres": 0.1609572072329344,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004426790219830914,
+      "geodesic_residual": 0.15168157726715223
+    },
+    {
+      "subject": "subject-05",
+      "time": 18.0,
+      "source_row": 92,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 10.7972374,
+      "pred": 10.855664727828067,
+      "ipred": 10.863771597809688,
+      "res": -0.05842732782806692,
+      "ires": -0.06653419780968761,
+      "wres": -0.19475775942688975,
+      "iwres": -0.22178065936562538,
+      "cwres": -0.17859218893441833,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09717838818639292,
+      "geodesic_residual": -0.2224625829539688
+    },
+    {
+      "subject": "subject-05",
+      "time": 24.0,
+      "source_row": 93,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.56042889,
+      "pred": 7.450180113109029,
+      "ipred": 7.457342628761809,
+      "res": 0.11024877689097057,
+      "ires": 0.10308626123819042,
+      "wres": 0.3674959229699019,
+      "iwres": 0.3436208707939681,
+      "cwres": 0.37519599230062045,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07587419903821424,
+      "geodesic_residual": 0.34126751932402616
+    },
+    {
+      "subject": "subject-05",
+      "time": 24.0,
+      "source_row": 94,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 2.30206065,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6731061516157457,
+      "res": 0.6310784867204906,
+      "ires": 0.6289544983842543,
+      "wres": 1.2621569734409812,
+      "iwres": 1.2579089967685086,
+      "cwres": 1.2594228640829925,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002402624529295992,
+      "geodesic_residual": 1.067852595284103
+    },
+    {
+      "subject": "subject-06",
+      "time": 0.5,
+      "source_row": 96,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 44.4734005,
+      "pred": 44.760202059990924,
+      "ipred": 44.7435736137991,
+      "res": -0.28680155999092705,
+      "ires": -0.27017311379910325,
+      "wres": -0.5736031199818541,
+      "iwres": -0.5403462275982065,
+      "cwres": -0.5631896996456159,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01685633071973389,
+      "geodesic_residual": -0.5419841987811643
+    },
+    {
+      "subject": "subject-06",
+      "time": 1.0,
+      "source_row": 97,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.44766018,
+      "pred": 5.5861812196224285,
+      "ipred": 5.584415520550658,
+      "res": -0.1385210396224288,
+      "ires": -0.13675534055065786,
+      "wres": -0.4617367987414293,
+      "iwres": -0.45585113516885956,
+      "cwres": -0.45771723653499535,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0005279242961174692,
+      "geodesic_residual": -0.46152557836440905
+    },
+    {
+      "subject": "subject-06",
+      "time": 1.0,
+      "source_row": 98,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 32.33858539,
+      "pred": 32.61887150978556,
+      "ipred": 32.593077578878614,
+      "res": -0.28028611978556484,
+      "ires": -0.2544921888786149,
+      "wres": -0.5605722395711297,
+      "iwres": -0.5089843777572298,
+      "cwres": -0.5006854900946955,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.040539098899856886,
+      "geodesic_residual": -0.5109819000232776
+    },
+    {
+      "subject": "subject-06",
+      "time": 2.0,
+      "source_row": 99,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.58024492,
+      "pred": 15.332958953949404,
+      "ipred": 15.324421975801027,
+      "res": 0.24728596605059572,
+      "ires": 0.25582294419897345,
+      "wres": 0.8242865535019858,
+      "iwres": 0.8527431473299115,
+      "cwres": 0.8582662891770904,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.012335515065776462,
+      "geodesic_residual": 0.8457036188561186
+    },
+    {
+      "subject": "subject-06",
+      "time": 2.0,
+      "source_row": 100,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.94050607,
+      "pred": 9.76566209073117,
+      "ipred": 9.749186185938722,
+      "res": 0.17484397926882878,
+      "ires": 0.19131988406127753,
+      "wres": 0.34968795853765755,
+      "iwres": 0.38263976812255507,
+      "cwres": 0.3705762387950246,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.016522592885327682,
+      "geodesic_residual": 0.3789336778689684
+    },
+    {
+      "subject": "subject-06",
+      "time": 3.0,
+      "source_row": 101,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.07361476,
+      "pred": 4.277016961516958,
+      "ipred": 4.268903771272865,
+      "res": 0.7965977984830417,
+      "ires": 0.8047109887271349,
+      "wres": 1.5931955969660834,
+      "iwres": 1.6094219774542697,
+      "cwres": 1.594349406251243,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004003801593243468,
+      "geodesic_residual": 1.4744492047862778
+    },
+    {
+      "subject": "subject-06",
+      "time": 4.0,
+      "source_row": 102,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.30974862,
+      "pred": 21.329551267907053,
+      "ipred": 21.311790170158517,
+      "res": -0.019802647907052773,
+      "ires": -0.0020415501585162588,
+      "wres": -0.06600882635684258,
+      "iwres": -0.006805167195054196,
+      "cwres": -0.08029634561763578,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.05336325974801571,
+      "geodesic_residual": -0.006805493164347184
+    },
+    {
+      "subject": "subject-06",
+      "time": 4.0,
+      "source_row": 103,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.55438019,
+      "pred": 4.320882494937337,
+      "ipred": 4.314168169635475,
+      "res": 0.23349769506266327,
+      "ires": 0.24021202036452483,
+      "wres": 0.46699539012532654,
+      "iwres": 0.48042404072904965,
+      "cwres": 0.46352249888457536,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002742885672181531,
+      "geodesic_residual": 0.4675257099601728
+    },
+    {
+      "subject": "subject-06",
+      "time": 5.5,
+      "source_row": 104,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.2204571,
+      "pred": 5.241140496918466,
+      "ipred": 5.232739166981652,
+      "res": -1.020683396918466,
+      "ires": -1.0122820669816521,
+      "wres": -2.041366793836932,
+      "iwres": -2.0245641339633043,
+      "cwres": -2.039498071031908,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004294948784946182,
+      "geodesic_residual": -2.2499882840088414
+    },
+    {
+      "subject": "subject-06",
+      "time": 6.0,
+      "source_row": 105,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.33474577,
+      "pred": 19.983786921730623,
+      "ipred": 19.963904343198095,
+      "res": 0.3509588482693786,
+      "ires": 0.37084142680190624,
+      "wres": 1.1698628275645955,
+      "iwres": 1.2361380893396876,
+      "cwres": 1.1429622538328992,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06685379418801708,
+      "geodesic_residual": 1.2247973141443358
+    },
+    {
+      "subject": "subject-06",
+      "time": 7.5,
+      "source_row": 106,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.01798037,
+      "pred": 5.109314620177272,
+      "ipred": 5.099892314638921,
+      "res": -0.09133425017727159,
+      "ires": -0.08191194463892071,
+      "wres": -0.18266850035454318,
+      "iwres": -0.16382388927784142,
+      "cwres": -0.20670405481623969,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005400688719178953,
+      "geodesic_residual": -0.1651537775954483
+    },
+    {
+      "subject": "subject-06",
+      "time": 8.0,
+      "source_row": 107,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.36131352,
+      "pred": 18.4142231121835,
+      "ipred": 18.392685247838166,
+      "res": -0.05290959218350011,
+      "ires": -0.03137172783816666,
+      "wres": -0.17636530727833372,
+      "iwres": -0.10457242612722221,
+      "cwres": -0.2500902455206112,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07843093217626941,
+      "geodesic_residual": -0.1046617103411822
+    },
+    {
+      "subject": "subject-06",
+      "time": 10.0,
+      "source_row": 108,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.64451345,
+      "pred": 4.263531987045958,
+      "ipred": 4.254466854843951,
+      "res": -0.6190185370459584,
+      "ires": -0.6099534048439512,
+      "wres": -1.2380370740919169,
+      "iwres": -1.2199068096879024,
+      "cwres": -1.2488854265248654,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004997319546818898,
+      "geodesic_residual": -1.3167284194400752
+    },
+    {
+      "subject": "subject-06",
+      "time": 12.0,
+      "source_row": 109,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.28481477,
+      "pred": 15.360300596425716,
+      "ipred": 15.33649629599047,
+      "res": -0.07548582642571589,
+      "ires": -0.05168152599046927,
+      "wres": -0.25161942141905297,
+      "iwres": -0.17227175330156425,
+      "cwres": -0.26385480564967934,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09576179216062368,
+      "geodesic_residual": -0.17256267110088735
+    },
+    {
+      "subject": "subject-06",
+      "time": 14.0,
+      "source_row": 110,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.77335288,
+      "pred": 3.202221341557622,
+      "ipred": 3.1939474848652827,
+      "res": 0.5711315384423781,
+      "ires": 0.5794053951347173,
+      "wres": 1.1422630768847561,
+      "iwres": 1.1588107902694347,
+      "cwres": 1.1401356435254721,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004160919840710732,
+      "geodesic_residual": 1.0649026958265027
+    },
+    {
+      "subject": "subject-06",
+      "time": 18.0,
+      "source_row": 111,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 10.95732988,
+      "pred": 10.855664727828067,
+      "ipred": 10.83239986930856,
+      "res": 0.1016651521719325,
+      "ires": 0.12493001069143972,
+      "wres": 0.3388838405731084,
+      "iwres": 0.41643336897146577,
+      "cwres": 0.29960066306559074,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09140936909390344,
+      "geodesic_residual": 0.41405031206484866
+    },
+    {
+      "subject": "subject-06",
+      "time": 24.0,
+      "source_row": 112,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.0654347,
+      "pred": 7.450180113109029,
+      "ipred": 7.429634469189425,
+      "res": -0.3847454131090293,
+      "ires": -0.3641997691894252,
+      "wres": -1.2824847103634311,
+      "iwres": -1.2139992306314173,
+      "cwres": -1.2821466761280116,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07124309852482993,
+      "geodesic_residual": -1.2447638813802089
+    },
+    {
+      "subject": "subject-06",
+      "time": 24.0,
+      "source_row": 113,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 0.81700315,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6648926690878867,
+      "res": -0.8539790132795094,
+      "ires": -0.8478895190878867,
+      "wres": -1.7079580265590188,
+      "iwres": -1.6957790381757734,
+      "cwres": -1.6976911233504335,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0022513028130558203,
+      "geodesic_residual": -2.3703842344387014
+    },
+    {
+      "subject": "subject-07",
+      "time": 0.5,
+      "source_row": 115,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 44.45437947,
+      "pred": 44.760202059990924,
+      "ipred": 44.77200648950957,
+      "res": -0.3058225899909246,
+      "ires": -0.3176270195095725,
+      "wres": -0.6116451799818492,
+      "iwres": -0.635254039019145,
+      "cwres": -0.6014892071588938,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.016018300301646433,
+      "geodesic_residual": -0.6375181016396192
+    },
+    {
+      "subject": "subject-07",
+      "time": 1.0,
+      "source_row": 116,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.67776461,
+      "pred": 5.5861812196224285,
+      "ipred": 5.587434725037079,
+      "res": 0.09158339037757113,
+      "ires": 0.09032988496292038,
+      "wres": 0.3052779679252371,
+      "iwres": 0.30109961654306794,
+      "cwres": 0.3087289225830671,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0005017527963841396,
+      "geodesic_residual": 0.2986916540527023
+    },
+    {
+      "subject": "subject-07",
+      "time": 1.0,
+      "source_row": 117,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 32.34837395,
+      "pred": 32.61887150978556,
+      "ipred": 32.637190413794016,
+      "res": -0.2704975597855608,
+      "ires": -0.2888164637940136,
+      "wres": -0.5409951195711216,
+      "iwres": -0.5776329275880272,
+      "cwres": -0.4924933064016995,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.03859064022018491,
+      "geodesic_residual": -0.5802039316384394
+    },
+    {
+      "subject": "subject-07",
+      "time": 2.0,
+      "source_row": 118,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.47475804,
+      "pred": 15.332958953949404,
+      "ipred": 15.33902178613349,
+      "res": 0.14179908605059488,
+      "ires": 0.13573625386650967,
+      "wres": 0.4726636201686496,
+      "iwres": 0.45245417955503225,
+      "cwres": 0.504104121534299,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.011741480373285445,
+      "geodesic_residual": 0.4504640097666057
+    },
+    {
+      "subject": "subject-07",
+      "time": 2.0,
+      "source_row": 119,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 10.44460118,
+      "pred": 9.76566209073117,
+      "ipred": 9.77737389558241,
+      "res": 0.6789390892688285,
+      "ires": 0.6672272844175886,
+      "wres": 1.357878178537657,
+      "iwres": 1.3344545688351772,
+      "cwres": 1.3673193299165278,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01578543617402756,
+      "geodesic_residual": 1.2908926206872346
+    },
+    {
+      "subject": "subject-07",
+      "time": 3.0,
+      "source_row": 120,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.90937916,
+      "pred": 4.277016961516958,
+      "ipred": 4.2827874759705535,
+      "res": -0.36763780151695835,
+      "ires": -0.3734083159705537,
+      "wres": -0.7352756030339167,
+      "iwres": -0.7468166319411074,
+      "cwres": -0.7379287378905058,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0038339307236189032,
+      "geodesic_residual": -0.781398842826071
+    },
+    {
+      "subject": "subject-07",
+      "time": 4.0,
+      "source_row": 121,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.19880144,
+      "pred": 21.329551267907053,
+      "ipred": 21.34217104573326,
+      "res": -0.13074982790705292,
+      "ires": -0.14336960573325896,
+      "wres": -0.43583275969017643,
+      "iwres": -0.4778986857775299,
+      "cwres": -0.4169447178235569,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.05089206061979024,
+      "geodesic_residual": -0.4795110931122483
+    },
+    {
+      "subject": "subject-07",
+      "time": 4.0,
+      "source_row": 122,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.31176582,
+      "pred": 4.320882494937337,
+      "ipred": 4.325656999184176,
+      "res": -0.00911667493733681,
+      "ires": -0.013891179184176039,
+      "wres": -0.01823334987467362,
+      "iwres": -0.027782358368352078,
+      "cwres": -0.009777352578983803,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002624166792988694,
+      "geodesic_residual": -0.027827063478955427
+    },
+    {
+      "subject": "subject-07",
+      "time": 5.5,
+      "source_row": 123,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 6.24969311,
+      "pred": 5.241140496918466,
+      "ipred": 5.2471139227116455,
+      "res": 1.0085526130815339,
+      "ires": 1.0025791872883545,
+      "wres": 2.0171052261630678,
+      "iwres": 2.005158374576709,
+      "cwres": 2.020773991185728,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.00410714312437141,
+      "geodesic_residual": 1.8349594336192918
+    },
+    {
+      "subject": "subject-07",
+      "time": 6.0,
+      "source_row": 124,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.03843395,
+      "pred": 19.983786921730623,
+      "ipred": 19.99791747055938,
+      "res": 0.05464702826937895,
+      "ires": 0.04051647944062253,
+      "wres": 0.18215676089792984,
+      "iwres": 0.13505493146874178,
+      "cwres": 0.1610314843403499,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06381920998993756,
+      "geodesic_residual": 0.1349183029756348
+    },
+    {
+      "subject": "subject-07",
+      "time": 7.5,
+      "source_row": 125,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.78336541,
+      "pred": 5.109314620177272,
+      "ipred": 5.1160156455796795,
+      "res": -0.32594921017727163,
+      "ires": -0.33265023557967943,
+      "wres": -0.6518984203545433,
+      "iwres": -0.6653004711593589,
+      "cwres": -0.6576107163637187,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005169703423420446,
+      "geodesic_residual": -0.6879156552803747
+    },
+    {
+      "subject": "subject-07",
+      "time": 8.0,
+      "source_row": 126,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.70741841,
+      "pred": 18.4142231121835,
+      "ipred": 18.429533042491844,
+      "res": 0.29319529781649933,
+      "ires": 0.27788536750815496,
+      "wres": 0.9773176593883312,
+      "iwres": 0.9262845583605166,
+      "cwres": 0.9154252349767008,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07492897056631558,
+      "geodesic_residual": 0.9193705905216828
+    },
+    {
+      "subject": "subject-07",
+      "time": 10.0,
+      "source_row": 127,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.78046824,
+      "pred": 4.263531987045958,
+      "ipred": 4.2699808475738354,
+      "res": -0.48306374704595845,
+      "ires": -0.48951260757383563,
+      "wres": -0.9661274940919169,
+      "iwres": -0.9790252151476713,
+      "cwres": -0.9905353647303208,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004789086559864426,
+      "geodesic_residual": -1.0398382633480832
+    },
+    {
+      "subject": "subject-07",
+      "time": 12.0,
+      "source_row": 128,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.47380591,
+      "pred": 15.360300596425716,
+      "ipred": 15.377228281257665,
+      "res": 0.11350531357428295,
+      "ires": 0.09657762874233455,
+      "wres": 0.3783510452476099,
+      "iwres": 0.3219254291411152,
+      "cwres": 0.26944819131561687,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09163068948857302,
+      "geodesic_residual": 0.3209187058971812
+    },
+    {
+      "subject": "subject-07",
+      "time": 14.0,
+      "source_row": 129,
+      "endpoint": "DV_Parent",
+      "record_state": "excluded",
+      "observation": 3.12015607,
+      "pred": 3.202221341557622,
+      "ipred": 3.2081097917286843,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "subject-07",
+      "time": 18.0,
+      "source_row": 130,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 10.61213744,
+      "pred": 10.855664727828067,
+      "ipred": 10.872218301692524,
+      "res": -0.24352728782806743,
+      "ires": -0.26008086169252387,
+      "wres": -0.8117576260935582,
+      "iwres": -0.8669362056417462,
+      "cwres": -0.8879285878456873,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08766703900620479,
+      "geodesic_residual": -0.877473847231452
+    },
+    {
+      "subject": "subject-07",
+      "time": 24.0,
+      "source_row": 131,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.57255551,
+      "pred": 7.450180113109029,
+      "ipred": 7.464807140186609,
+      "res": 0.12237539689097066,
+      "ires": 0.10774836981339053,
+      "wres": 0.4079179896365689,
+      "iwres": 0.3591612327113018,
+      "cwres": 0.365318433934555,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06848072531295989,
+      "geodesic_residual": 0.35659381004301016
+    },
+    {
+      "subject": "subject-07",
+      "time": 24.0,
+      "source_row": 132,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 1.40513732,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6753202990511014,
+      "res": -0.2658448432795095,
+      "ires": -0.27018297905110145,
+      "wres": -0.531689686559019,
+      "iwres": -0.5403659581022029,
+      "cwres": -0.54095319098696,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002169712094547426,
+      "geodesic_residual": -0.5892749359756616
+    },
+    {
+      "subject": "subject-08",
+      "time": 0.5,
+      "source_row": 134,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 45.75482519,
+      "pred": 44.760202059990924,
+      "ipred": 44.770294690844814,
+      "res": 0.9946231300090744,
+      "ires": 0.9845304991551842,
+      "wres": 1.9892462600181489,
+      "iwres": 1.9690609983103684,
+      "cwres": 1.9548457576724225,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.016010265920793475,
+      "geodesic_residual": 1.9477227374475468
+    },
+    {
+      "subject": "subject-08",
+      "time": 1.0,
+      "source_row": 135,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.73228168,
+      "pred": 5.5861812196224285,
+      "ipred": 5.587252947739132,
+      "res": 0.1461004603775713,
+      "ires": 0.14502873226086788,
+      "wres": 0.4870015345919043,
+      "iwres": 0.48342910753622625,
+      "cwres": 0.4747129053571002,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0005014966248227885,
+      "geodesic_residual": 0.47726140779929144
+    },
+    {
+      "subject": "subject-08",
+      "time": 1.0,
+      "source_row": 136,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 31.79301009,
+      "pred": 32.61887150978556,
+      "ipred": 32.63453352053792,
+      "res": -0.8258614197855643,
+      "ires": -0.8415234305379222,
+      "wres": -1.6517228395711285,
+      "iwres": -1.6830468610758444,
+      "cwres": -1.6936220385267517,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.03856725108742227,
+      "geodesic_residual": -1.7051270294320782
+    },
+    {
+      "subject": "subject-08",
+      "time": 2.0,
+      "source_row": 137,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.38233248,
+      "pred": 15.332958953949404,
+      "ipred": 15.338142467195636,
+      "res": 0.049373526050596084,
+      "ires": 0.04419001280436419,
+      "wres": 0.16457842016865362,
+      "iwres": 0.14730004268121397,
+      "cwres": 0.1755565393718038,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.011734432521666983,
+      "geodesic_residual": 0.14708825968598443
+    },
+    {
+      "subject": "subject-08",
+      "time": 2.0,
+      "source_row": 138,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.13082246,
+      "pred": 9.76566209073117,
+      "ipred": 9.77567472189156,
+      "res": -0.6348396307311717,
+      "ires": -0.6448522618915611,
+      "wres": -1.2696792614623433,
+      "iwres": -1.2897045237831222,
+      "cwres": -1.240597771754354,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.015772435303196535,
+      "geodesic_residual": -1.334210577243619
+    },
+    {
+      "subject": "subject-08",
+      "time": 3.0,
+      "source_row": 139,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.25044397,
+      "pred": 4.277016961516958,
+      "ipred": 4.281950107409179,
+      "res": -0.026572991516958133,
+      "ires": -0.031506137409178514,
+      "wres": -0.053145983033916266,
+      "iwres": -0.06301227481835703,
+      "cwres": -0.029650581623409732,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003830245266958378,
+      "geodesic_residual": -0.06324523710017793
+    },
+    {
+      "subject": "subject-08",
+      "time": 4.0,
+      "source_row": 140,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.16311618,
+      "pred": 21.329551267907053,
+      "ipred": 21.34034042938851,
+      "res": -0.16643508790705397,
+      "ires": -0.17722424938851233,
+      "wres": -0.5547836263568466,
+      "iwres": -0.5907474979617078,
+      "cwres": -0.4481766391902043,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.05085557259564249,
+      "geodesic_residual": -0.5932141421319996
+    },
+    {
+      "subject": "subject-08",
+      "time": 4.0,
+      "source_row": 141,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.50803247,
+      "pred": 4.320882494937337,
+      "ipred": 4.324964218038669,
+      "res": 0.1871499750626633,
+      "ires": 0.18306825196133047,
+      "wres": 0.3742999501253266,
+      "iwres": 0.36613650392266095,
+      "cwres": 0.40209354133765557,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0026217848227849954,
+      "geodesic_residual": 0.35859949358230614
+    },
+    {
+      "subject": "subject-08",
+      "time": 5.5,
+      "source_row": 142,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.74426807,
+      "pred": 5.241140496918466,
+      "ipred": 5.246247213711489,
+      "res": 0.5031275730815343,
+      "ires": 0.49802085628851156,
+      "wres": 1.0062551461630687,
+      "iwres": 0.9960417125770231,
+      "cwres": 1.0363385527696585,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004103530167384548,
+      "geodesic_residual": 0.9515590278450061
+    },
+    {
+      "subject": "subject-08",
+      "time": 6.0,
+      "source_row": 143,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 19.93020726,
+      "pred": 19.983786921730623,
+      "ipred": 19.995867527783286,
+      "res": -0.05357966173062323,
+      "ires": -0.06566026778328649,
+      "wres": -0.17859887243541078,
+      "iwres": -0.21886755927762164,
+      "cwres": -0.07040023399233643,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06376975810124777,
+      "geodesic_residual": -0.21922769468955086
+    },
+    {
+      "subject": "subject-08",
+      "time": 7.5,
+      "source_row": 144,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.6535513,
+      "pred": 5.109314620177272,
+      "ipred": 5.115043279814027,
+      "res": -0.4557633201772715,
+      "ires": -0.4614919798140269,
+      "wres": -0.911526640354543,
+      "iwres": -0.9229839596280538,
+      "cwres": -0.8763269127570212,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0051648445239558215,
+      "geodesic_residual": -0.9673080052263602
+    },
+    {
+      "subject": "subject-08",
+      "time": 8.0,
+      "source_row": 145,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.86853378,
+      "pred": 18.4142231121835,
+      "ipred": 18.427311851855304,
+      "res": 0.4543106678165003,
+      "ires": 0.44122192814469585,
+      "wres": 1.5143688927216679,
+      "iwres": 1.4707397604823196,
+      "cwres": 1.5752300454991146,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07486741039273734,
+      "geodesic_residual": 1.4534082401753348
+    },
+    {
+      "subject": "subject-08",
+      "time": 10.0,
+      "source_row": 146,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.95567581,
+      "pred": 4.263531987045958,
+      "ipred": 4.269044977256383,
+      "res": 0.6921438229540415,
+      "ires": 0.6866308327436164,
+      "wres": 1.384287645908083,
+      "iwres": 1.3732616654872327,
+      "cwres": 1.3746121114175407,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004784254195942999,
+      "geodesic_residual": 1.2733998036089411
+    },
+    {
+      "subject": "subject-08",
+      "time": 12.0,
+      "source_row": 147,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 14.88834722,
+      "pred": 15.360300596425716,
+      "ipred": 15.374772039592948,
+      "res": -0.47195337642571644,
+      "ires": -0.4864248195929477,
+      "wres": -1.5731779214190549,
+      "iwres": -1.6214160653098257,
+      "cwres": -1.5429192822360187,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09154669323223961,
+      "geodesic_residual": -1.6476192871406072
+    },
+    {
+      "subject": "subject-08",
+      "time": 14.0,
+      "source_row": 148,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.71876481,
+      "pred": 3.202221341557622,
+      "ipred": 3.2072551205309203,
+      "res": 0.5165434684423782,
+      "ires": 0.5115096894690798,
+      "wres": 1.0330869368847564,
+      "iwres": 1.0230193789381596,
+      "cwres": 1.0550036588766374,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003989870952607605,
+      "geodesic_residual": 0.9491942353750309
+    },
+    {
+      "subject": "subject-08",
+      "time": 18.0,
+      "source_row": 149,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 11.37618858,
+      "pred": 10.855664727828067,
+      "ipred": 10.869815854924397,
+      "res": 0.5205238521719338,
+      "ires": 0.5063727250756038,
+      "wres": 1.7350795072397793,
+      "iwres": 1.687909083585346,
+      "cwres": 1.737873529102395,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08757456623122124,
+      "geodesic_residual": 1.6497731713733668
+    },
+    {
+      "subject": "subject-08",
+      "time": 24.0,
+      "source_row": 150,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.37777646,
+      "pred": 7.450180113109029,
+      "ipred": 7.46268387116144,
+      "res": -0.07240365310902952,
+      "ires": -0.0849074111614403,
+      "wres": -0.24134551036343174,
+      "iwres": -0.28302470387146766,
+      "cwres": -0.30209663103294876,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06839919358738986,
+      "geodesic_residual": -0.284647092070063
+    },
+    {
+      "subject": "subject-08",
+      "time": 24.0,
+      "source_row": 151,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 1.32495133,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6746904253813781,
+      "res": -0.34603083327950945,
+      "ires": -0.34973909538137815,
+      "wres": -0.6920616665590189,
+      "iwres": -0.6994781907627563,
+      "cwres": -0.7002372654419367,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0021667855978342743,
+      "geodesic_residual": -0.7846011754937853
+    },
+    {
+      "subject": "subject-09",
+      "time": 0.5,
+      "source_row": 153,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 43.57290171,
+      "pred": 44.760202059990924,
+      "ipred": 44.77710605160003,
+      "res": -1.1873003499909274,
+      "ires": -1.2042043416000325,
+      "wres": -2.3746006999818547,
+      "iwres": -2.408408683200065,
+      "cwres": -2.33549940546209,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01578757837095188,
+      "geodesic_residual": -2.4413863131022175
+    },
+    {
+      "subject": "subject-09",
+      "time": 1.0,
+      "source_row": 154,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.37168018,
+      "pred": 5.5861812196224285,
+      "ipred": 5.5879762565387585,
+      "res": -0.21450103962242828,
+      "ires": -0.21629607653875826,
+      "wres": -0.7150034654080943,
+      "iwres": -0.7209869217958609,
+      "cwres": -0.7008108827245294,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0004945389621747338,
+      "geodesic_residual": -0.7353115530631632
+    },
+    {
+      "subject": "subject-09",
+      "time": 1.0,
+      "source_row": 155,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 32.66209913,
+      "pred": 32.61887150978556,
+      "ipred": 32.64510629886922,
+      "res": 0.043227620214437934,
+      "ires": 0.01699283113077854,
+      "wres": 0.08645524042887587,
+      "iwres": 0.03398566226155708,
+      "cwres": 0.20607761377179187,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.03804664346878366,
+      "geodesic_residual": 0.033976820013002035
+    },
+    {
+      "subject": "subject-09",
+      "time": 2.0,
+      "source_row": 156,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.06134333,
+      "pred": 15.332958953949404,
+      "ipred": 15.341641593036599,
+      "res": -0.27161562394940475,
+      "ires": -0.2802982630365989,
+      "wres": -0.9053854131646826,
+      "iwres": -0.9343275434553296,
+      "cwres": -0.8343562556541841,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.011575764539075488,
+      "geodesic_residual": -0.942968230433293
+    },
+    {
+      "subject": "subject-09",
+      "time": 2.0,
+      "source_row": 157,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.7214304,
+      "pred": 9.76566209073117,
+      "ipred": 9.78243746990094,
+      "res": -0.044231690731171724,
+      "ires": -0.06100706990094018,
+      "wres": -0.08846338146234345,
+      "iwres": -0.12201413980188036,
+      "cwres": 0.004572372742735792,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.015573009913618709,
+      "geodesic_residual": -0.12239619277316834
+    },
+    {
+      "subject": "subject-09",
+      "time": 3.0,
+      "source_row": 158,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.51489393,
+      "pred": 4.277016961516958,
+      "ipred": 4.2852831945172305,
+      "res": 0.23787696848304218,
+      "ires": 0.2296107354827699,
+      "wres": 0.47575393696608437,
+      "iwres": 0.4592214709655398,
+      "cwres": 0.5197755809736099,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0037838903907244045,
+      "geodesic_residual": 0.44734117711174065
+    },
+    {
+      "subject": "subject-09",
+      "time": 4.0,
+      "source_row": 159,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.84552196,
+      "pred": 21.329551267907053,
+      "ipred": 21.34762574300956,
+      "res": 0.5159706920929459,
+      "ires": 0.4978962169904406,
+      "wres": 1.7199023069764863,
+      "iwres": 1.6596540566348021,
+      "cwres": 1.7929893606669434,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.050191247207219014,
+      "geodesic_residual": 1.6405955541285535
+    },
+    {
+      "subject": "subject-09",
+      "time": 4.0,
+      "source_row": 160,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.10211598,
+      "pred": 4.320882494937337,
+      "ipred": 4.327721674945154,
+      "res": -0.2187665149373368,
+      "ires": -0.2256056949451546,
+      "wres": -0.4375330298746736,
+      "iwres": -0.4512113898903092,
+      "cwres": -0.4375026017172742,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002589502923586214,
+      "geodesic_residual": -0.4633977071719281
+    },
+    {
+      "subject": "subject-09",
+      "time": 5.5,
+      "source_row": 161,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 6.10291453,
+      "pred": 5.241140496918466,
+      "ipred": 5.249696878550601,
+      "res": 0.8617740330815336,
+      "ires": 0.8532176514493983,
+      "wres": 1.723548066163067,
+      "iwres": 1.7064353028987966,
+      "cwres": 1.718960805183461,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.00405255100119761,
+      "geodesic_residual": 1.5811678714427766
+    },
+    {
+      "subject": "subject-09",
+      "time": 6.0,
+      "source_row": 162,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.07382108,
+      "pred": 19.983786921730623,
+      "ipred": 20.00402604815213,
+      "res": 0.09003415826937555,
+      "ires": 0.0697950318478675,
+      "wres": 0.3001138608979185,
+      "iwres": 0.23265010615955836,
+      "cwres": 0.24663518213323984,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06295125102955704,
+      "geodesic_residual": 0.23224518391080548
+    },
+    {
+      "subject": "subject-09",
+      "time": 7.5,
+      "source_row": 163,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.22982551,
+      "pred": 5.109314620177272,
+      "ipred": 5.118913652176309,
+      "res": 0.12051088982272873,
+      "ires": 0.11091185782369184,
+      "wres": 0.24102177964545746,
+      "iwres": 0.22182371564738368,
+      "cwres": 0.22155451465271253,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005101903553574261,
+      "geodesic_residual": 0.21945473882509986
+    },
+    {
+      "subject": "subject-09",
+      "time": 8.0,
+      "source_row": 164,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.16085547,
+      "pred": 18.4142231121835,
+      "ipred": 18.436152225478512,
+      "res": -0.2533676421834983,
+      "ires": -0.27529675547851085,
+      "wres": -0.8445588072783277,
+      "iwres": -0.9176558515950362,
+      "cwres": -0.8749367967981391,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07392020975149174,
+      "geodesic_residual": -0.9245762512520947
+    },
+    {
+      "subject": "subject-09",
+      "time": 10.0,
+      "source_row": 165,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.9257104,
+      "pred": 4.263531987045958,
+      "ipred": 4.272770276460156,
+      "res": -0.33782158704595844,
+      "ires": -0.3470598764601558,
+      "wres": -0.6756431740919169,
+      "iwres": -0.6941197529203116,
+      "cwres": -0.6699234845778393,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004727253331293366,
+      "geodesic_residual": -0.7239360240579831
+    },
+    {
+      "subject": "subject-09",
+      "time": 12.0,
+      "source_row": 166,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.51360464,
+      "pred": 15.360300596425716,
+      "ipred": 15.384548613197165,
+      "res": 0.15330404357428407,
+      "ires": 0.1290560268028358,
+      "wres": 0.5110134785809469,
+      "iwres": 0.43018675600945266,
+      "cwres": 0.5150740076051357,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09042271512865212,
+      "geodesic_residual": 0.42839243456230736
+    },
+    {
+      "subject": "subject-09",
+      "time": 14.0,
+      "source_row": 167,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 2.01842073,
+      "pred": 3.202221341557622,
+      "ipred": 3.2106574597646524,
+      "res": -1.183800611557622,
+      "ires": -1.1922367297646526,
+      "wres": -2.367601223115244,
+      "iwres": -2.384473459529305,
+      "cwres": -2.3671493268407615,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003943937843242878,
+      "geodesic_residual": -2.980519738723905
+    },
+    {
+      "subject": "subject-09",
+      "time": 18.0,
+      "source_row": 168,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 10.91585083,
+      "pred": 10.855664727828067,
+      "ipred": 10.879379293878927,
+      "res": 0.06018610217193299,
+      "ires": 0.036471536121073456,
+      "wres": 0.20062034057310996,
+      "iwres": 0.12157178707024485,
+      "cwres": 0.21777766274181953,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08654696546937668,
+      "geodesic_residual": 0.12136846548388575
+    },
+    {
+      "subject": "subject-09",
+      "time": 24.0,
+      "source_row": 169,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.75710157,
+      "pred": 7.450180113109029,
+      "ipred": 7.4711368409406305,
+      "res": 0.3069214568909704,
+      "ires": 0.2859647290593692,
+      "wres": 1.0230715229699014,
+      "iwres": 0.9532157635312307,
+      "cwres": 0.9936008719848503,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06763316719145582,
+      "geodesic_residual": 0.9354256878200072
+    },
+    {
+      "subject": "subject-09",
+      "time": 24.0,
+      "source_row": 170,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 1.93085721,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6771983183799235,
+      "res": 0.25987504672049067,
+      "ires": 0.2536588916200766,
+      "wres": 0.5197500934409813,
+      "iwres": 0.5073177832401532,
+      "cwres": 0.5078624708890342,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002143870002366986,
+      "geodesic_residual": 0.47243094432283933
+    },
+    {
+      "subject": "subject-10",
+      "time": 0.5,
+      "source_row": 172,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 44.87162578,
+      "pred": 44.760202059990924,
+      "ipred": 44.75659405989331,
+      "res": 0.11142372000907841,
+      "ires": 0.1150317201066926,
+      "wres": 0.22284744001815682,
+      "iwres": 0.2300634402133852,
+      "cwres": 0.2187731389160215,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01644949841111778,
+      "geodesic_residual": 0.2297682956038585
+    },
+    {
+      "subject": "subject-10",
+      "time": 1.0,
+      "source_row": 173,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.35842573,
+      "pred": 5.5861812196224285,
+      "ipred": 5.5857980959622635,
+      "res": -0.2277554896224281,
+      "ires": -0.22737236596226307,
+      "wres": -0.7591849654080937,
+      "iwres": -0.7579078865408769,
+      "cwres": -0.7601808821982701,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0005152178662760383,
+      "geodesic_residual": -0.7737651844109669
+    },
+    {
+      "subject": "subject-10",
+      "time": 1.0,
+      "source_row": 174,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 31.4439183,
+      "pred": 32.61887150978556,
+      "ipred": 32.61327369164204,
+      "res": -1.1749532097855635,
+      "ires": -1.1693553916420427,
+      "wres": -2.349906419571127,
+      "iwres": -2.3387107832840854,
+      "cwres": -2.2591443765275807,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.039592167421602015,
+      "geodesic_residual": -2.3816682121855166
+    },
+    {
+      "subject": "subject-10",
+      "time": 2.0,
+      "source_row": 175,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.01032802,
+      "pred": 15.332958953949404,
+      "ipred": 15.3311062732841,
+      "res": -0.3226309339494051,
+      "ires": -0.32077825328410015,
+      "wres": -1.075436446498017,
+      "iwres": -1.069260844280334,
+      "cwres": -0.9631064185550051,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.012046836871172877,
+      "geodesic_residual": -1.0806056354592952
+    },
+    {
+      "subject": "subject-10",
+      "time": 2.0,
+      "source_row": 176,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.65368823,
+      "pred": 9.76566209073117,
+      "ipred": 9.762084997196204,
+      "res": -0.11197386073117066,
+      "ires": -0.10839676719620428,
+      "wres": -0.22394772146234132,
+      "iwres": -0.21679353439240856,
+      "cwres": -0.07930454943374902,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01616339742113289,
+      "geodesic_residual": -0.21800614103708144
+    },
+    {
+      "subject": "subject-10",
+      "time": 3.0,
+      "source_row": 177,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.49531756,
+      "pred": 4.277016961516958,
+      "ipred": 4.275255040916548,
+      "res": 0.21830059848304195,
+      "ires": 0.2200625190834522,
+      "wres": 0.4366011969660839,
+      "iwres": 0.4401250381669044,
+      "cwres": 0.5065597106059239,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.003920863260566076,
+      "geodesic_residual": 0.42917193482888316
+    },
+    {
+      "subject": "subject-10",
+      "time": 4.0,
+      "source_row": 178,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.79279044,
+      "pred": 21.329551267907053,
+      "ipred": 21.325695928800926,
+      "res": -0.5367608279070524,
+      "ires": -0.5329054888009246,
+      "wres": -1.7892027596901747,
+      "iwres": -1.7763516293364154,
+      "cwres": -1.4701418919809195,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.05216072586106387,
+      "geodesic_residual": -1.798922973404695
+    },
+    {
+      "subject": "subject-10",
+      "time": 4.0,
+      "source_row": 179,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.99282765,
+      "pred": 4.320882494937337,
+      "ipred": 4.319424511439115,
+      "res": 0.6719451550626632,
+      "ires": 0.673403138560885,
+      "wres": 1.3438903101253263,
+      "iwres": 1.34680627712177,
+      "cwres": 1.4283005363047765,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002684966463472443,
+      "geodesic_residual": 1.2515984693038074
+    },
+    {
+      "subject": "subject-10",
+      "time": 5.5,
+      "source_row": 180,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.6417214,
+      "pred": 5.241140496918466,
+      "ipred": 5.239316285434132,
+      "res": -0.5994190969184663,
+      "ires": -0.5975948854341322,
+      "wres": -1.1988381938369326,
+      "iwres": -1.1951897708682644,
+      "cwres": -1.0934086204947082,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004203362343649958,
+      "geodesic_residual": -1.2690223538836174
+    },
+    {
+      "subject": "subject-10",
+      "time": 6.0,
+      "source_row": 181,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.06427546,
+      "pred": 19.983786921730623,
+      "ipred": 19.979470605264737,
+      "res": 0.0804885382693783,
+      "ires": 0.084804854735264,
+      "wres": 0.26829512756459434,
+      "iwres": 0.2826828491175467,
+      "cwres": 0.6636117984163185,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06537602565243378,
+      "geodesic_residual": 0.28208460362835414
+    },
+    {
+      "subject": "subject-10",
+      "time": 7.5,
+      "source_row": 182,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.97240837,
+      "pred": 5.109314620177272,
+      "ipred": 5.107268486209888,
+      "res": -0.13690625017727154,
+      "ires": -0.1348601162098877,
+      "wres": -0.2738125003545431,
+      "iwres": -0.2697202324197754,
+      "cwres": -0.17038281611948303,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0052879459786012075,
+      "geodesic_residual": -0.27334524080315653
+    },
+    {
+      "subject": "subject-10",
+      "time": 8.0,
+      "source_row": 183,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.61848365,
+      "pred": 18.4142231121835,
+      "ipred": 18.409547033863753,
+      "res": 0.2042605378165021,
+      "ires": 0.20893661613624914,
+      "wres": 0.6808684593883404,
+      "iwres": 0.6964553871208305,
+      "cwres": 1.0197149921290953,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07672451042116059,
+      "geodesic_residual": 0.6925328756868301
+    },
+    {
+      "subject": "subject-10",
+      "time": 10.0,
+      "source_row": 184,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.54787347,
+      "pred": 4.263531987045958,
+      "ipred": 4.2615631574718975,
+      "res": 0.2843414829540416,
+      "ires": 0.28631031252810235,
+      "wres": 0.5686829659080832,
+      "iwres": 0.5726206250562047,
+      "cwres": 0.6383526584749979,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004895572201070597,
+      "geodesic_residual": 0.5542054057177589
+    },
+    {
+      "subject": "subject-10",
+      "time": 12.0,
+      "source_row": 185,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.71285537,
+      "pred": 15.360300596425716,
+      "ipred": 15.355131518349012,
+      "res": 0.35255477357428333,
+      "ires": 0.35772385165098797,
+      "wres": 1.1751825785809444,
+      "iwres": 1.1924128388366266,
+      "cwres": 1.3857040154150948,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09374610011126291,
+      "geodesic_residual": 1.178735219869517
+    },
+    {
+      "subject": "subject-10",
+      "time": 14.0,
+      "source_row": 186,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.77950157,
+      "pred": 3.202221341557622,
+      "ipred": 3.200424018007384,
+      "res": 0.5772802284423779,
+      "ires": 0.5790775519926159,
+      "wres": 1.1545604568847558,
+      "iwres": 1.1581551039852318,
+      "cwres": 1.1788721751059401,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004079369002509633,
+      "geodesic_residual": 1.0645175766426787
+    },
+    {
+      "subject": "subject-10",
+      "time": 18.0,
+      "source_row": 187,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 11.15334351,
+      "pred": 10.855664727828067,
+      "ipred": 10.850611461994866,
+      "res": 0.297678782171932,
+      "ires": 0.302732048005133,
+      "wres": 0.9922626072397733,
+      "iwres": 1.0091068266837766,
+      "cwres": 1.038646405972353,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08957938115854387,
+      "geodesic_residual": 0.9952862605848447
+    },
+    {
+      "subject": "subject-10",
+      "time": 24.0,
+      "source_row": 188,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.36389982,
+      "pred": 7.450180113109029,
+      "ipred": 7.445716324854368,
+      "res": -0.08628029310902896,
+      "ires": -0.08181650485436798,
+      "wres": -0.28760097703009657,
+      "iwres": -0.2727216828478933,
+      "cwres": -0.28162400878252564,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06988898874180317,
+      "geodesic_residual": -0.274231138087013
+    },
+    {
+      "subject": "subject-10",
+      "time": 24.0,
+      "source_row": 189,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 1.7153987,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6696587491716224,
+      "res": 0.04441653672049051,
+      "ires": 0.04573995082837756,
+      "wres": 0.08883307344098101,
+      "iwres": 0.09147990165675512,
+      "cwres": 0.09158120819721505,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002211174916704773,
+      "geodesic_residual": 0.09024928964240168
+    },
+    {
+      "subject": "subject-11",
+      "time": 0.5,
+      "source_row": 191,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 44.89545308,
+      "pred": 44.760202059990924,
+      "ipred": 44.68962850723894,
+      "res": 0.13525102000907907,
+      "ires": 0.2058245727610597,
+      "wres": 0.27050204001815814,
+      "iwres": 0.4116491455221194,
+      "cwres": 0.2546648880738864,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.018436810212304113,
+      "geodesic_residual": 0.4107040911801308
+    },
+    {
+      "subject": "subject-11",
+      "time": 1.0,
+      "source_row": 192,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.07861354,
+      "pred": 5.5861812196224285,
+      "ipred": 5.578687864520441,
+      "res": -0.5075676796224284,
+      "ires": -0.5000743245204413,
+      "wres": -1.6918922654080948,
+      "iwres": -1.6669144150681379,
+      "cwres": -1.6945210100962067,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0005772603305277022,
+      "geodesic_residual": -1.7464138122769177
+    },
+    {
+      "subject": "subject-11",
+      "time": 1.0,
+      "source_row": 193,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 32.25181116,
+      "pred": 32.61887150978556,
+      "ipred": 32.50948850495718,
+      "res": -0.3670603497855609,
+      "ires": -0.2576773449571803,
+      "wres": -0.7341206995711218,
+      "iwres": -0.5153546899143606,
+      "cwres": -0.7082460853223724,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.04419408109990617,
+      "geodesic_residual": -0.5174079540816873
+    },
+    {
+      "subject": "subject-11",
+      "time": 2.0,
+      "source_row": 194,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.54966286,
+      "pred": 15.332958953949404,
+      "ipred": 15.296754935319534,
+      "res": 0.2167039060505953,
+      "ires": 0.25290792468046597,
+      "wres": 0.7223463535019844,
+      "iwres": 0.8430264156015532,
+      "cwres": 0.7453338609409039,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.013450208116101859,
+      "geodesic_residual": 0.8361332287352349
+    },
+    {
+      "subject": "subject-11",
+      "time": 2.0,
+      "source_row": 195,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.0638905,
+      "pred": 9.76566209073117,
+      "ipred": 9.695913237308584,
+      "res": -0.7017715907311715,
+      "ires": -0.6320227373085849,
+      "wres": -1.403543181462343,
+      "iwres": -1.2640454746171699,
+      "cwres": -1.3630855559416888,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.017889031797364747,
+      "geodesic_residual": -1.3071261940962542
+    },
+    {
+      "subject": "subject-11",
+      "time": 3.0,
+      "source_row": 196,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.25862577,
+      "pred": 4.277016961516958,
+      "ipred": 4.2427078289324465,
+      "res": -0.018391191516958116,
+      "ires": 0.01591794106755362,
+      "wres": -0.03678238303391623,
+      "iwres": 0.03183588213510724,
+      "cwres": -0.004111719803313555,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004316190503861413,
+      "geodesic_residual": 0.03177630959938932
+    },
+    {
+      "subject": "subject-11",
+      "time": 4.0,
+      "source_row": 197,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.67273371,
+      "pred": 21.329551267907053,
+      "ipred": 21.254298303509508,
+      "res": -0.6568175579070541,
+      "ires": -0.5815645935095084,
+      "wres": -2.1893918596901805,
+      "iwres": -1.9385486450316947,
+      "cwres": -1.9557317540681498,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.05797204113523921,
+      "geodesic_residual": -1.9655640751367152
+    },
+    {
+      "subject": "subject-11",
+      "time": 4.0,
+      "source_row": 198,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.50776477,
+      "pred": 4.320882494937337,
+      "ipred": 4.29247680911377,
+      "res": 0.18688227506266308,
+      "ires": 0.21528796088622926,
+      "wres": 0.37376455012532617,
+      "iwres": 0.4305759217724585,
+      "cwres": 0.44990579735719677,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002961957936606207,
+      "geodesic_residual": 0.4201261945275877
+    },
+    {
+      "subject": "subject-11",
+      "time": 5.5,
+      "source_row": 199,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.19711707,
+      "pred": 5.241140496918466,
+      "ipred": 5.205589967243213,
+      "res": -0.04402342691846606,
+      "ires": -0.008472897243213318,
+      "wres": -0.08804685383693212,
+      "iwres": -0.016945794486426635,
+      "cwres": 0.005687581688940733,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004642044784368297,
+      "geodesic_residual": -0.016959600410991576
+    },
+    {
+      "subject": "subject-11",
+      "time": 6.0,
+      "source_row": 200,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.11045561,
+      "pred": 19.983786921730623,
+      "ipred": 19.899583657162413,
+      "res": 0.12666868826937616,
+      "ires": 0.21087195283758575,
+      "wres": 0.42222896089792056,
+      "iwres": 0.7029065094586192,
+      "cwres": 0.7444268655482815,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07249563270054121,
+      "geodesic_residual": 0.6992083317823284
+    },
+    {
+      "subject": "subject-11",
+      "time": 7.5,
+      "source_row": 201,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.1094616,
+      "pred": 5.109314620177272,
+      "ipred": 5.069462680787815,
+      "res": 0.00014697982272871002,
+      "ires": 0.039998919212185235,
+      "wres": 0.00029395964545742004,
+      "iwres": 0.07999783842437047,
+      "cwres": 0.07865903010915835,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005826075649421549,
+      "geodesic_residual": 0.07968389049708155
+    },
+    {
+      "subject": "subject-11",
+      "time": 8.0,
+      "source_row": 202,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.49513437,
+      "pred": 18.4142231121835,
+      "ipred": 18.32304316109063,
+      "res": 0.08091125781649922,
+      "ires": 0.17209120890936802,
+      "wres": 0.26970419272166407,
+      "iwres": 0.5736373630312268,
+      "cwres": 0.5321189862768689,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08492482615150367,
+      "geodesic_residual": 0.570960292478134
+    },
+    {
+      "subject": "subject-11",
+      "time": 10.0,
+      "source_row": 203,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.44180067,
+      "pred": 4.263531987045958,
+      "ipred": 4.225211552225897,
+      "res": 0.17826868295404186,
+      "ires": 0.21658911777410328,
+      "wres": 0.3565373659080837,
+      "iwres": 0.43317823554820656,
+      "cwres": 0.41290170997746684,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.005379213645623162,
+      "geodesic_residual": 0.4224410405330045
+    },
+    {
+      "subject": "subject-11",
+      "time": 12.0,
+      "source_row": 204,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 14.85401144,
+      "pred": 15.360300596425716,
+      "ipred": 15.259601069548598,
+      "res": -0.5062891564257157,
+      "ires": -0.40558962954859723,
+      "wres": -1.6876305214190523,
+      "iwres": -1.3519654318286576,
+      "cwres": -1.3531817977368203,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.10338067353267219,
+      "geodesic_residual": -1.3702574385061386
+    },
+    {
+      "subject": "subject-11",
+      "time": 14.0,
+      "source_row": 205,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 2.85766899,
+      "pred": 3.202221341557622,
+      "ipred": 3.1672738552581867,
+      "res": -0.34455235155762187,
+      "ires": -0.30960486525818665,
+      "wres": -0.6891047031152437,
+      "iwres": -0.6192097305163733,
+      "cwres": -0.599475079541956,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004464522276982162,
+      "geodesic_residual": -0.6516031316459153
+    },
+    {
+      "subject": "subject-11",
+      "time": 18.0,
+      "source_row": 206,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 11.02018665,
+      "pred": 10.855664727828067,
+      "ipred": 10.757353980218264,
+      "res": 0.1645219221719323,
+      "ires": 0.26283266978173536,
+      "wres": 0.5484064072397743,
+      "iwres": 0.8761088992724513,
+      "cwres": 0.9228007325678823,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.09825377771579323,
+      "geodesic_residual": 0.8655771881583004
+    },
+    {
+      "subject": "subject-11",
+      "time": 24.0,
+      "source_row": 207,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.32964375,
+      "pred": 7.450180113109029,
+      "ipred": 7.363452530665967,
+      "res": -0.12053636310902949,
+      "ires": -0.03380878066596704,
+      "wres": -0.40178787703009833,
+      "iwres": -0.11269593555322348,
+      "cwres": -0.1116044344980062,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07625092061681163,
+      "geodesic_residual": -0.11295544799232873
+    },
+    {
+      "subject": "subject-11",
+      "time": 24.0,
+      "source_row": 208,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 1.84605504,
+      "pred": 1.6709821632795094,
+      "ipred": 1.64530904640147,
+      "res": 0.17507287672049054,
+      "ires": 0.20074599359853007,
+      "wres": 0.3501457534409811,
+      "iwres": 0.40149198719706014,
+      "cwres": 0.4019741320330442,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.002397557056843991,
+      "geodesic_residual": 0.378824887980975
+    },
+    {
+      "subject": "subject-12",
+      "time": 0.5,
+      "source_row": 210,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 44.98113632,
+      "pred": 44.760202059990924,
+      "ipred": 44.65343031739052,
+      "res": 0.22093426000907357,
+      "ires": 0.32770600260947447,
+      "wres": 0.44186852001814714,
+      "iwres": 0.6554120052189489,
+      "cwres": 0.4089810148216705,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01940892334301745,
+      "geodesic_residual": 0.6530187136419968
+    },
+    {
+      "subject": "subject-12",
+      "time": 1.0,
+      "source_row": 211,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 5.50737433,
+      "pred": 5.5861812196224285,
+      "ipred": 5.574844951806551,
+      "res": -0.07880688962242832,
+      "ires": -0.06747062180655039,
+      "wres": -0.2626896320747611,
+      "iwres": -0.22490207268850132,
+      "cwres": -0.27018531057260947,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0006075824218362976,
+      "geodesic_residual": -0.22627411425332838
+    },
+    {
+      "subject": "subject-12",
+      "time": 1.0,
+      "source_row": 212,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 32.26681152,
+      "pred": 32.61887150978556,
+      "ipred": 32.45347593529106,
+      "res": -0.3520599897855661,
+      "ires": -0.18666441529106237,
+      "wres": -0.7041199795711321,
+      "iwres": -0.37332883058212474,
+      "cwres": -0.7237243983327053,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.04642132018225126,
+      "geodesic_residual": -0.37440661315699836
+    },
+    {
+      "subject": "subject-12",
+      "time": 2.0,
+      "source_row": 213,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 15.26261604,
+      "pred": 15.332958953949404,
+      "ipred": 15.278213936722047,
+      "res": -0.07034291394940517,
+      "ires": -0.015597896722047366,
+      "wres": -0.23447637983135058,
+      "iwres": -0.05199298907349122,
+      "cwres": -0.21902505534492756,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.014129872192479746,
+      "geodesic_residual": -0.052019547598830124
+    },
+    {
+      "subject": "subject-12",
+      "time": 2.0,
+      "source_row": 214,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 9.65497058,
+      "pred": 9.76566209073117,
+      "ipred": 9.66031761133063,
+      "res": -0.11069151073117034,
+      "ires": -0.005347031330629193,
+      "wres": -0.22138302146234068,
+      "iwres": -0.010694062661258386,
+      "cwres": -0.19461147420566235,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.01870416768021736,
+      "geodesic_residual": -0.010697023360859075
+    },
+    {
+      "subject": "subject-12",
+      "time": 3.0,
+      "source_row": 215,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.19821893,
+      "pred": 4.277016961516958,
+      "ipred": 4.225235978344812,
+      "res": -1.0787980315169583,
+      "ires": -1.027017048344812,
+      "wres": -2.1575960630339166,
+      "iwres": -2.054034096689624,
+      "cwres": -2.131720784194791,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004499800308442082,
+      "geodesic_residual": -2.353296232780949
+    },
+    {
+      "subject": "subject-12",
+      "time": 4.0,
+      "source_row": 216,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 21.04353865,
+      "pred": 21.329551267907053,
+      "ipred": 21.21582932108878,
+      "res": -0.2860126179070548,
+      "ires": -0.17229067108878127,
+      "wres": -0.953375393023516,
+      "iwres": -0.5743022369626043,
+      "cwres": -0.771704055635354,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.06075176251459734,
+      "geodesic_residual": -0.5766468516693741
+    },
+    {
+      "subject": "subject-12",
+      "time": 4.0,
+      "source_row": 217,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 3.69322382,
+      "pred": 4.320882494937337,
+      "ipred": 4.277998970673327,
+      "res": -0.6276586749373365,
+      "ires": -0.5847751506733267,
+      "wres": -1.255317349874673,
+      "iwres": -1.1695503013466535,
+      "cwres": -1.2000162113844397,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0030915430895963386,
+      "geodesic_residual": -1.2576087431015524
+    },
+    {
+      "subject": "subject-12",
+      "time": 5.5,
+      "source_row": 218,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.27333235,
+      "pred": 5.241140496918466,
+      "ipred": 5.187462705071102,
+      "res": -0.9678081469184665,
+      "ires": -0.9141303550711024,
+      "wres": -1.935616293836933,
+      "iwres": -1.8282607101422048,
+      "cwres": -1.8533796810052952,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.00484795649553411,
+      "geodesic_residual": -2.011187211305142
+    },
+    {
+      "subject": "subject-12",
+      "time": 6.0,
+      "source_row": 219,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 20.08815883,
+      "pred": 19.983786921730623,
+      "ipred": 19.85657804879688,
+      "res": 0.10437190826937837,
+      "ires": 0.23158078120312098,
+      "wres": 0.3479063608979279,
+      "iwres": 0.7719359373437367,
+      "cwres": 0.6604224401557449,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07587927729184968,
+      "geodesic_residual": 0.76746921478784
+    },
+    {
+      "subject": "subject-12",
+      "time": 7.5,
+      "source_row": 220,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 5.66107308,
+      "pred": 5.109314620177272,
+      "ipred": 5.049161211821234,
+      "res": 0.5517584598227288,
+      "ires": 0.6119118681787663,
+      "wres": 1.1035169196454575,
+      "iwres": 1.2238237363575326,
+      "cwres": 1.1742154386800479,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.006076766386052226,
+      "geodesic_residual": 1.155160548244967
+    },
+    {
+      "subject": "subject-12",
+      "time": 8.0,
+      "source_row": 221,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 18.35535933,
+      "pred": 18.4142231121835,
+      "ipred": 18.27650817372309,
+      "res": -0.058863782183500746,
+      "ires": 0.07885115627690809,
+      "wres": -0.19621260727833584,
+      "iwres": 0.26283718758969365,
+      "cwres": 0.04741840509694178,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.08880108067316782,
+      "geodesic_residual": 0.2622718279961412
+    },
+    {
+      "subject": "subject-12",
+      "time": 10.0,
+      "source_row": 222,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 4.23286646,
+      "pred": 4.263531987045958,
+      "ipred": 4.205711282995849,
+      "res": -0.03066552704595793,
+      "ires": 0.027155177004151376,
+      "wres": -0.06133105409191586,
+      "iwres": 0.05431035400830275,
+      "cwres": -0.0005791700802667086,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.00560250267093386,
+      "geodesic_residual": 0.054135771224907675
+    },
+    {
+      "subject": "subject-12",
+      "time": 12.0,
+      "source_row": 223,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 14.66489478,
+      "pred": 15.360300596425716,
+      "ipred": 15.208283713299657,
+      "res": -0.6954058164257173,
+      "ires": -0.5433889332996582,
+      "wres": -2.3180193880857245,
+      "iwres": -1.8112964443321942,
+      "cwres": -1.9108861547905125,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.10788271816474636,
+      "geodesic_residual": -1.8444471156395794
+    },
+    {
+      "subject": "subject-12",
+      "time": 14.0,
+      "source_row": 224,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 2.37708551,
+      "pred": 3.202221341557622,
+      "ipred": 3.1495182683956635,
+      "res": -0.8251358315576218,
+      "ires": -0.7724327583956634,
+      "wres": -1.6502716631152436,
+      "iwres": -1.5448655167913268,
+      "cwres": -1.5338607254247523,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.004639838056438667,
+      "geodesic_residual": -1.772387303775242
+    },
+    {
+      "subject": "subject-12",
+      "time": 18.0,
+      "source_row": 225,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 10.81544893,
+      "pred": 10.855664727828067,
+      "ipred": 10.707361677119444,
+      "res": -0.04021579782806661,
+      "ires": 0.10808725288055676,
+      "wres": -0.1340526594268887,
+      "iwres": 0.3602908429351892,
+      "cwres": 0.4076634984087643,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.1022343101392755,
+      "geodesic_residual": 0.35848448109805087
+    },
+    {
+      "subject": "subject-12",
+      "time": 24.0,
+      "source_row": 226,
+      "endpoint": "DV_Metabolite",
+      "record_state": "observed",
+      "observation": 7.43109612,
+      "pred": 7.450180113109029,
+      "ipred": 7.319443634890814,
+      "res": -0.019083993109028974,
+      "ires": 0.11165248510918602,
+      "wres": -0.06361331036342992,
+      "iwres": 0.3721749503639534,
+      "cwres": 0.37738081707023746,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.07911322252149508,
+      "geodesic_residual": 0.36936487004544444
+    },
+    {
+      "subject": "subject-12",
+      "time": 24.0,
+      "source_row": 227,
+      "endpoint": "DV_Parent",
+      "record_state": "observed",
+      "observation": 1.27375393,
+      "pred": 1.6709821632795094,
+      "ipred": 1.6323136904523163,
+      "res": -0.3972282332795094,
+      "ires": -0.3585597604523163,
+      "wres": -0.7944564665590188,
+      "iwres": -0.7171195209046326,
+      "cwres": -0.7180101341671025,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": 0.0024792433019417766,
+      "geodesic_residual": -0.8097257233045394
+    }
+  ],
+  "provenance": {
+    "cwres_linearization": "FOCE/Laplace first-order Jacobian around empirical Bayes mode eta_hat",
+    "npde_replicates": null,
+    "npde_seed": null,
+    "shrinkage_definition": "sd_shrinkage = 1 - SD(EBE)/omega; var_shrinkage = 1 - Var(EBE)/omega^2; epsilon_shrinkage = 1 - SD(IWRES)",
+    "geometry_metric": "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})"
+  },
+  "variability": [
+    {
+      "parameter_id": "CL_RENAL",
+      "eta_id": "ETA_CL_RENAL",
+      "domain": "positive",
+      "typical_value": 0.8,
+      "omega": 0.2,
+      "intrinsic_riemannian_dispersion": 0.2,
+      "conventional_integration_cv_percent": 20.20167671070602,
+      "conventional_delta_cv_percent": 20.000000000000004,
+      "natural_mean": 0.816161072021405,
+      "natural_variance": 0.027184827828845015,
+      "natural_standard_deviation": 0.16487822120839676,
+      "provenance": {
+        "chart": "log_positive",
+        "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
+        "quadrature_nodes": 32,
+        "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
+      }
+    }
+  ],
+  "eta_level_diagnostics_computed": true
+}
