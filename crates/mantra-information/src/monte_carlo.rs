@@ -14,7 +14,10 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::population_conditional_nll_closure::population_laplace_nll_implicit_function_theorem_closure;
+use crate::population_conditional_nll_closure::{
+    population_laplace_nll_implicit_adjoint_gradient_cached,
+    population_laplace_nll_implicit_function_theorem_closure,
+};
 use crate::{
     factorization_status, parameter_names, zero_matrix, InformationKind, InformationMatrix,
 };
@@ -244,6 +247,142 @@ pub fn monte_carlo_expected_fim(
         samples: config.samples,
         seed: config.seed,
     })
+}
+
+/// The Monte Carlo expected information over every `theta` coordinate, subject by subject.
+///
+/// `theta = [fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky]` (the closure's own
+/// layout). The value is `(1 / S) * sum_s sum_i score_i(Y^(s)) score_i(Y^(s))^T`: each simulated
+/// population replicate `s` contributes one independent score per subject, so `S` replicates give
+/// `S * N` draws and the estimate is positive semi-definite with rank up to `min(S * N, dim theta)`.
+/// Subjects are independent and each score has mean zero under the model, so this is the
+/// population expected information (cross-subject terms have zero expectation).
+///
+/// This is what a likelihood that is not a sum of independent records (a
+/// `hidden_markov_likelihood`) offers in place of per-record Fisher weights.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MonteCarloScoreInformation {
+    pub parameters: Vec<String>,
+    pub values: Vec<Vec<f64>>,
+    /// Population replicates simulated.
+    pub samples: usize,
+    pub seed: u64,
+    /// Subject scores averaged: `samples * subjects`.
+    pub subject_draws: usize,
+}
+
+#[allow(clippy::needless_range_loop)]
+pub fn monte_carlo_score_information(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    samples: usize,
+    seed: u64,
+) -> Result<MonteCarloScoreInformation> {
+    if samples == 0 {
+        return Err(MantraError::Validation(
+            "Monte Carlo score information requires at least 1 sample".into(),
+        ));
+    }
+    let sim_config = SimulationConfig {
+        seed,
+        replicates: samples,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: None,
+        capture_failures: false,
+        generic_ode_solver: policy.generic_ode_solver,
+    };
+    let report = simulate_population_stochastic(
+        model,
+        population,
+        &sim_config,
+        policy,
+        "monte_carlo_score_information",
+    )?;
+    let parameters = crate::population_conditional_nll_closure::theta_parameter_names(model);
+    let dimension = parameters.len();
+    let mut values = zero_matrix(dimension);
+    let mut subject_draws = 0usize;
+    for replicate in 0..samples {
+        let records: Vec<SimulatedRecord> = report
+            .records
+            .iter()
+            .filter(|r| r.replicate == replicate)
+            .cloned()
+            .collect();
+        let replicate_population = construct_replicate_population(population, &records)?;
+        // The implicit adjoint gives the same exact per-subject scores as the full closure at a
+        // fraction of the cost (no Hessian or log-determinant curvature is needed here).
+        let scores = population_laplace_nll_implicit_adjoint_gradient_cached(
+            model,
+            &replicate_population,
+            policy,
+            None,
+        )?;
+        for subject in &scores.gradient.subjects {
+            if subject.values.len() != dimension {
+                return Err(MantraError::Numerical(format!(
+                    "subject {} score has {} coordinates, expected {dimension}",
+                    subject.subject.0,
+                    subject.values.len()
+                )));
+            }
+            for i in 0..dimension {
+                for j in 0..dimension {
+                    values[i][j] += subject.values[i] * subject.values[j];
+                }
+            }
+            subject_draws += 1;
+        }
+    }
+    let s = samples as f64;
+    for row in &mut values {
+        for cell in row {
+            *cell /= s;
+        }
+    }
+    Ok(MonteCarloScoreInformation {
+        parameters,
+        values,
+        samples,
+        seed,
+        subject_draws,
+    })
+}
+
+/// The fixed-effect, Omega and residual diagonal blocks of a [`MonteCarloScoreInformation`], in
+/// the order and shape the fitters' block-diagonal metric uses (`fixed`, `omega`, `residual`;
+/// cross-block information is dropped, as the closed-form metric drops it).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MonteCarloMetricBlocks {
+    pub fixed: Vec<Vec<f64>>,
+    pub omega: Vec<Vec<f64>>,
+    pub residual: Vec<Vec<f64>>,
+}
+
+pub fn monte_carlo_metric_blocks(
+    model: &ExecutableModelPlan,
+    information: &MonteCarloScoreInformation,
+) -> MonteCarloMetricBlocks {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let o = model.omega_coordinate_dimension();
+    let block = |start: usize, len: usize| -> Vec<Vec<f64>> {
+        (0..len)
+            .map(|i| {
+                (0..len)
+                    .map(|j| information.values[start + i][start + j])
+                    .collect()
+            })
+            .collect()
+    };
+    MonteCarloMetricBlocks {
+        fixed: block(0, p),
+        residual: block(p, r),
+        omega: block(p + r, o),
+    }
 }
 
 #[cfg(test)]

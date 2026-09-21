@@ -1704,6 +1704,12 @@ pub enum ExpectedInformationSupport {
     /// `mixed_likelihood`). Consumers see an ordinary numeric weight; it is exact up to the stated
     /// truncation and quadrature tolerance, not an estimate from data.
     Enumerated,
+    /// No per-record weight exists (the likelihood is not a sum of independent records, as for a
+    /// `hidden_markov_likelihood`), but the expected information exists as a Monte Carlo score
+    /// outer product `E[score scoreᵀ]` over data simulated from the model. Consumers that need a
+    /// per-record weight reject it; the metric of the fitters and the `monte_carlo_expected_fim`
+    /// information kinds use it.
+    MonteCarloScore,
     /// No closed form exists and none is evaluated. Expected-information consumers return an
     /// explicit error naming `reason`; observed-curvature and Monte Carlo paths are unaffected.
     Unsupported(&'static str),
@@ -2132,6 +2138,8 @@ impl ResidualError {
                     (p * (1.0 - p)).max(1e-12)
                 }
                 LikelihoodFamily::ExponentialTte => (1.0 / prediction.powi(2)).max(1e-12),
+                // A latent chain has no per-record variance; NaN, never the unit fallback below.
+                LikelihoodFamily::HiddenMarkovLikelihood => f64::NAN,
                 _ => {
                     let fw = self.fisher_weight(prediction, lag);
                     if fw > 1e-24 {
@@ -3074,6 +3082,17 @@ impl ExecutableModelPlan {
     /// unsupported likelihood is an explicit rejection, never a silent default weight.
     pub fn require_expected_information(&self, context: &str) -> Result<()> {
         for endpoint in &self.endpoints {
+            if endpoint.residual.expected_information_support()
+                == ExpectedInformationSupport::MonteCarloScore
+            {
+                return Err(MantraError::Unsupported(format!(
+                    "{context} needs a per-record expected-information weight, which endpoint {} \
+does not have: a {} is not a sum of independent records and its expected information is a Monte \
+Carlo score outer product (the `monte_carlo_expected_fim` information kind)",
+                    endpoint.id.0,
+                    self.endpoint_residual_family_name(&endpoint.id)
+                )));
+            }
             if let ExpectedInformationSupport::Unsupported(reason) =
                 endpoint.residual.expected_information_support()
             {
@@ -3085,6 +3104,27 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             }
         }
         Ok(())
+    }
+
+    fn endpoint_residual_family_name(&self, id: &SemanticId) -> &'static str {
+        self.endpoints
+            .iter()
+            .find(|endpoint| endpoint.id == *id)
+            .and_then(|endpoint| match &endpoint.residual {
+                ResidualError::Custom(custom) => Some(custom.family.name()),
+                _ => None,
+            })
+            .unwrap_or("likelihood")
+    }
+
+    /// True when some endpoint's expected information exists only as a Monte Carlo score outer
+    /// product (a `hidden_markov_likelihood`), so a fitter's Fisher-type metric must take that
+    /// route instead of per-record weights.
+    pub fn uses_monte_carlo_information(&self) -> bool {
+        self.endpoints.iter().any(|endpoint| {
+            endpoint.residual.expected_information_support()
+                == ExpectedInformationSupport::MonteCarloScore
+        })
     }
 
     pub fn residual_parameter_values(&self) -> Vec<(String, f64)> {
@@ -12851,9 +12891,7 @@ pub fn resolve_likelihood(
             }
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {
                 family: LikelihoodFamily::HiddenMarkovLikelihood,
-                expected_information: ExpectedInformationSupport::Unsupported(
-                    "expected information of a hidden-Markov likelihood is not implemented yet",
-                ),
+                expected_information: ExpectedInformationSupport::MonteCarloScore,
                 parameter_ids: built.residual_ids.clone(),
                 parameter_values: values,
                 // A sentinel: scoring one record independently is meaningless for a latent chain,

@@ -92,10 +92,10 @@ fn a_valid_chain_compiles_to_the_documented_tables() {
         panic!("a hidden-Markov likelihood compiles to a custom likelihood");
     };
     assert_eq!(custom.family, LikelihoodFamily::HiddenMarkovLikelihood);
-    assert!(matches!(
+    assert_eq!(
         custom.expected_information,
-        ExpectedInformationSupport::Unsupported(_)
-    ));
+        ExpectedInformationSupport::MonteCarloScore
+    );
     // Emission coordinates first (the shift), then the initial logit, then each transition row.
     let ids: Vec<&str> = custom
         .parameter_ids

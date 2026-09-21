@@ -569,6 +569,18 @@ pub fn compute_population_diagnostics(
     // provenance/marginalization model the way occasion-level kappas do. `iov_lumped_groups`
     // below adds purely presentational grouping so a caller can tell which etas share one
     // declaration's occasion index, without any new statistics.
+    if model
+        .endpoints
+        .iter()
+        .any(|endpoint| crate::hidden_markov::is_hidden_markov(&endpoint.residual))
+    {
+        return Err(MantraError::Unsupported(
+            "compute_population_diagnostics does not support a hidden_markov_likelihood: IWRES, \
+             CWRES, NPDE and epsilon shrinkage are defined per record, and a record's residual \
+             under a latent chain depends on the smoothed state posterior, which is not provided"
+                .into(),
+        ));
+    }
     let q = model.eta_dimension();
     let omega = &model.omega;
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();

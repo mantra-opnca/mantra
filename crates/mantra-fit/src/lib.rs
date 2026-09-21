@@ -55,10 +55,10 @@ use mantra_information::{
     conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
     expected_information_omega_log_cholesky_cached,
     expected_information_residual_log_positive_cached, fixed_log_coordinates,
-    population_laplace_nll_implicit_adjoint_gradient_cached,
+    monte_carlo_score_information, population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
-    population_observed_hessian_decomposition, SubjectSensitivityMap,
+    population_observed_hessian_decomposition, MonteCarloMetricBlocks, SubjectSensitivityMap,
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
 use mantra_model::{
@@ -793,6 +793,58 @@ thread_local! {
     /// expected-information block is reported in `finalize_result` rather than silent. Cleared
     /// alongside the others at the start of every `fit_*` entry point.
     static RESIDUAL_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
+
+    /// The last Monte Carlo metric evaluation (issue #82, stage 7), keyed by the exact iterate and
+    /// population it was computed at, so the fixed, Omega and residual metric blocks of one
+    /// assembly share one set of simulated replicates instead of paying for it three times.
+    static MONTE_CARLO_METRIC: RefCell<Option<(Vec<u64>, MonteCarloMetricBlocks)>> = const { RefCell::new(None) };
+
+    /// Metric assemblies that came from the Monte Carlo score outer product (a likelihood with no
+    /// per-record Fisher weight), so `finalize_result` reports the metric's source.
+    static MONTE_CARLO_METRIC_ASSEMBLIES: RefCell<usize> = const { RefCell::new(0) };
+}
+
+/// Population replicates simulated per Monte Carlo metric assembly. Each replicate gives one
+/// independent score per subject, so a metric averages `samples * subjects` scores.
+pub const MONTE_CARLO_METRIC_SAMPLES: usize = 16;
+/// The fixed keyed-RNG seed of the Monte Carlo metric: the same iterate always gets the same metric.
+pub const MONTE_CARLO_METRIC_SEED: u64 = 20_260_921;
+
+/// The fixed, Omega and residual blocks of the Monte Carlo score-outer-product metric at `model`
+/// (issue #82, stage 7), for a plan whose likelihood has no per-record Fisher weight.
+pub(crate) fn monte_carlo_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<MonteCarloMetricBlocks> {
+    let mut key: Vec<u64> = model
+        .fixed_log_coordinates()
+        .into_iter()
+        .chain(model.residual_log_coordinates())
+        .chain(model.omega.iter().flatten().copied())
+        .map(f64::to_bits)
+        .collect();
+    key.push(population.subjects.len() as u64);
+    key.push(population.total_records as u64);
+    if let Some(blocks) = MONTE_CARLO_METRIC.with(|c| {
+        c.borrow()
+            .as_ref()
+            .filter(|(cached, _)| *cached == key)
+            .map(|(_, blocks)| blocks.clone())
+    }) {
+        return Ok(blocks);
+    }
+    let information = monte_carlo_score_information(
+        model,
+        population,
+        policy,
+        MONTE_CARLO_METRIC_SAMPLES,
+        MONTE_CARLO_METRIC_SEED,
+    )?;
+    let blocks = mantra_information::monte_carlo_metric_blocks(model, &information);
+    MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() += 1);
+    MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = Some((key, blocks.clone())));
+    Ok(blocks)
 }
 
 pub(crate) fn clear_closure_cache() {
@@ -803,6 +855,8 @@ pub(crate) fn clear_closure_cache() {
     DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().clear());
     AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
     RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
+    MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = None);
+    MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = 0);
 }
 
 fn record_auto_fixed_metric_assembly(switched: bool) {
@@ -832,6 +886,16 @@ pub(crate) fn fixed_effect_metric(
     config: &FitConfig,
     evaluation: Option<&PopulationEvaluation>,
 ) -> Result<Vec<Vec<f64>>> {
+    if model.uses_monte_carlo_information() {
+        if !config.fixed_effect_metric.is_default() {
+            return Err(MantraError::Validation(format!(
+                "fixed_effect_metric = {:?} does not apply to a plan whose likelihood has no \
+                 per-record Fisher weight: its metric is the Monte Carlo score outer product",
+                config.fixed_effect_metric
+            )));
+        }
+        return Ok(monte_carlo_metric(model, population, policy)?.fixed);
+    }
     let eta_zero = || {
         Ok(expected_fim_eta_zero(
             model,
@@ -967,6 +1031,9 @@ pub(crate) fn omega_expected_information_metric(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
+    if model.uses_monte_carlo_information() {
+        return Ok(monte_carlo_metric(model, population, policy)?.omega);
+    }
     let info =
         expected_information_omega_log_cholesky_cached(model, population, policy, step, cache)?;
     record_damped_metric_block("Omega expected-information metric", info.regularization);
@@ -1007,6 +1074,9 @@ pub(crate) fn residual_expected_information_metric(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
+    if model.uses_monte_carlo_information() {
+        return Ok(monte_carlo_metric(model, population, policy)?.residual);
+    }
     let info =
         expected_information_residual_log_positive_cached(model, population, policy, step, cache)?;
     record_damped_metric_block(
@@ -1797,7 +1867,24 @@ pub(crate) fn finalize_result(
         FixedEffectMetric::ConditionalGaussNewton => false,
         FixedEffectMetric::Auto => auto_fixed_metric_assemblies().1 == 0,
     };
-    let metric = if used_eta_zero_throughout {
+    let monte_carlo_assemblies = MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if monte_carlo_assemblies > 0 {
+        boundary_diagnostics.push(format!(
+            "the metric came from the Monte Carlo score outer product in {monte_carlo_assemblies} \
+             assemblies ({MONTE_CARLO_METRIC_SAMPLES} simulated population replicates each, seed \
+             {MONTE_CARLO_METRIC_SEED}): the likelihood is not a sum of independent records, so it \
+             has no per-record Fisher weight; the fixed, Omega and residual blocks are the diagonal \
+             blocks of that estimate (cross-block information dropped), a noisy preconditioner, \
+             not an exact expected information"
+        ));
+    }
+    let metric = if monte_carlo_assemblies > 0 {
+        format!(
+            "block_diagonal: Monte Carlo score outer product ({MONTE_CARLO_METRIC_SAMPLES} \
+             simulated population replicates per assembly) for fixed effects, Omega \
+             (log-Cholesky) and residual coordinates; cross-block information dropped"
+        )
+    } else if used_eta_zero_throughout {
         method.1.to_string()
     } else {
         format!(
