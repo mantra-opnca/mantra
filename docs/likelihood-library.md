@@ -178,6 +178,45 @@ value of the same subject and endpoint. It is documented, with its evidence, in
   A per-state hurdle or inflation (a mixed branch) is not provided.
 - `observed_lag_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
+## Hidden-Markov likelihoods: a latent state chain
+
+The `hidden_markov_likelihood` endpoint kind (issue #82, stage 7) puts a latent Markov chain behind an endpoint's
+records. It is documented, with its evidence and a seizure-count worked example, in
+[`validation/hidden_markov_likelihoods/README.md`](../validation/hidden_markov_likelihoods/README.md); in short:
+
+```json
+{"kind": "hidden_markov_likelihood",
+ "states": [
+   {"id": "calm",    "emission": {"kind": "distribution", "family": "poisson",
+       "parameters": {"lambda": {"shifted": {"link": "identity", "shift": {"constant": {"value": 0.0}}}}}}},
+   {"id": "cluster", "emission": {"kind": "distribution", "family": "poisson",
+       "parameters": {"lambda": {"shifted": {"link": "identity", "shift": {"residual": {"id": "BURST"}}}}}}}],
+ "initial": [{"state": "calm"}, {"state": "cluster", "logit": {"residual": {"id": "PI"}}}],
+ "transitions": [
+   {"from": "calm",    "to": [{"state": "calm"}, {"state": "cluster", "logit": {"residual": {"id": "T_CB"}}}]},
+   {"from": "cluster", "to": [{"state": "calm", "logit": {"residual": {"id": "T_BC"}}}, {"state": "cluster"}]}]}
+```
+
+- Each state emits a library `distribution` or a `mixed_likelihood`. The **`shifted`** parameter binding,
+  `parameter = link^-1(prediction + shift)` with a residual (any domain) or constant shift, lets states sit at their
+  own offsets from one structural prediction; it is legal wherever a `prediction` binding is.
+- Initial and transition probabilities are **relative logits** (`real` residual parameters or constants); in each
+  distribution exactly one target omits its `logit` and is the reference.
+- The chain steps once per scored record: a missing or excluded record contributes neither an emission nor a
+  transition; a censored record is an explicit error.
+- The subject likelihood is the forward-algorithm marginal over state paths, evaluated in log space at subject
+  level (it is not a sum of per-record terms), so every derivative path, the two-phase `generic_ode` adjoint and the
+  occasion-aware carrier have subject-level implementations. Simulation draws the latent path and records the
+  emitting state.
+- **Information.** There is no per-record Fisher weight: the kind declares
+  `ExpectedInformationSupport::MonteCarloScore`. The fitters' Fisher-type metric is a Monte Carlo score outer
+  product (fixed seed, 16 simulated population replicates per assembly, reported in the fit's diagnostics); the
+  `monte_carlo_expected_fim` information kind works; weighted-Jacobian consumers, the eta identifiability screen and
+  the `FisherScoring` eta optimizer are explicit errors.
+- **Not provided:** censoring, diagnostics (IWRES/CWRES/NPDE need the state posterior), state decoding, the
+  block-eliminated occasion carrier (a chain couples every pair of occasion blocks), time-dependent transitions.
+- `hidden_markov_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
+
 ## Simulation
 
 Each family is drawn from its own distribution: inverse-CDF where the quantile function is closed-form,
@@ -192,5 +231,6 @@ encode.
 independent natural-scale oracle, AD derivatives through order 4, normalisation, Fisher-weight
 quadrature, sampler goodness of fit, and parameter-recovery fits through the production optimizers,
 with generated tables and figures. The lagged kind has its own slice,
-[`validation/observed_lag_likelihoods/`](../validation/observed_lag_likelihoods/README.md), and the mixture kind has its own slice,
-[`validation/mixed_likelihoods/`](../validation/mixed_likelihoods/README.md).
+[`validation/observed_lag_likelihoods/`](../validation/observed_lag_likelihoods/README.md), the mixture kind has its own slice,
+[`validation/mixed_likelihoods/`](../validation/mixed_likelihoods/README.md), and the hidden-Markov kind has
+[`validation/hidden_markov_likelihoods/`](../validation/hidden_markov_likelihoods/README.md).

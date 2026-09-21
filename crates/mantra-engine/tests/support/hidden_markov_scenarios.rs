@@ -294,7 +294,7 @@ pub fn observed(counts: &[f64]) -> Vec<(&'static str, f64)> {
     counts.iter().map(|c| ("observation", *c)).collect()
 }
 
-pub const BURST: f64 = 3.0;
+pub const BURST: f64 = 6.0;
 pub const SEIZURE_PI: f64 = -0.7;
 pub const SEIZURE_T_CB: f64 = -1.4;
 pub const SEIZURE_T_BC: f64 = -0.6;
@@ -324,7 +324,7 @@ pub fn seizure_chain() -> Scenario {
     let parameters = science["parameters"].as_array_mut().unwrap();
     parameters.retain(|p| p["role"] != "residual");
     parameters.extend([
-        real("BURST", BURST),
+        json!({"id": "BURST", "value": BURST, "unit": {"symbol": "1"}, "domain": "positive", "role": "residual"}),
         real("PI", SEIZURE_PI),
         real("T_CB", SEIZURE_T_CB),
         real("T_BC", SEIZURE_T_BC),

@@ -1485,12 +1485,8 @@ pub fn validate_residual_bindings(
                     id.0
                 )));
             }
-            if parameter.domain != ParameterDomain::Real {
-                return Err(MantraError::Validation(format!(
-                    "shift {} is a real number and must declare domain 'real', not {:?}",
-                    id.0, parameter.domain
-                )));
-            }
+            // Any domain is legal: the shift is just a number added to the prediction, and its own
+            // chart (log for a positive shift, identity for a real one) carries the derivatives.
             continue;
         }
         if let Some(ParameterBinding::Shifted { .. }) = bindings.get(&spec.name) {

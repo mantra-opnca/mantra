@@ -31,7 +31,7 @@ fn joint_point(plan: &ExecutableModelPlan) -> (Vec<f64>, usize, usize) {
         .iter()
         .map(|(_, v)| v.ln())
         .collect();
-    x.extend(plan.residual_parameter_values().iter().map(|(_, v)| *v));
+    x.extend(plan.residual_log_coordinates());
     x.extend(ETA);
     (x, p, r)
 }

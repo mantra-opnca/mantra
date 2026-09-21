@@ -1,0 +1,526 @@
+{
+  "accuracy": [
+    {
+      "description": [
+        "quiet: poisson(lambda = exp(pred))",
+        "active: poisson(lambda = exp(pred + DELTA))",
+        "initial and transition probabilities are relative logits (PI_ACTIVE, T_QA, T_AQ)"
+      ],
+      "grid_cases": 24,
+      "max_relative_error_vs_oracle": 3.8277142903923397e-16,
+      "max_relative_error_vs_scipy": 5.74157143558851e-16,
+      "pipeline": [
+        {
+          "max_relative_error": 3.728435875938689e-16,
+          "pattern": "all observed",
+          "scored_records": 6
+        },
+        {
+          "max_relative_error": 1.9575172088670393e-16,
+          "pattern": "missing and excluded records",
+          "scored_records": 4
+        }
+      ],
+      "scenario": "two_state",
+      "states": 2,
+      "title": "Two states on a one-compartment prediction",
+      "transposed_chain_difference": 0.8238545313813921
+    },
+    {
+      "description": [
+        "quiet and active as above",
+        "burst: mixed_likelihood, a point mass at 0 beside poisson(lambda = exp(pred + DELTA_B)), weight logit Z"
+      ],
+      "grid_cases": 24,
+      "max_relative_error_vs_oracle": 3.395854145461799e-16,
+      "max_relative_error_vs_scipy": 1.0187562436385398e-15,
+      "pipeline": [
+        {
+          "max_relative_error": 3.215060884234822e-16,
+          "pattern": "all observed",
+          "scored_records": 6
+        },
+        {
+          "max_relative_error": 1.9726737138832156e-16,
+          "pattern": "missing and excluded records",
+          "scored_records": 4
+        }
+      ],
+      "scenario": "three_state_mixed",
+      "states": 3,
+      "title": "Three states, the third a zero-inflated Poisson",
+      "transposed_chain_difference": 1.031508861100992
+    }
+  ],
+  "derivatives": [
+    {
+      "gradient_error": 2.679294941935157e-10,
+      "hessian_error": 6.162321957408198e-8,
+      "quantity": "eta gradient and Hessian (3 coordinates)",
+      "scenario": "two_state"
+    },
+    {
+      "gradient_error": 2.82625758732827e-10,
+      "hessian_error": 4.103286457607133e-7,
+      "quantity": "joint fixed, residual and eta (10 coordinates)",
+      "scenario": "two_state"
+    },
+    {
+      "gradient_error": 2.0849932585890265e-10,
+      "hessian_error": 8.824347438943277e-8,
+      "quantity": "eta gradient and Hessian (3 coordinates)",
+      "scenario": "three_state_mixed"
+    },
+    {
+      "gradient_error": 2.2427052975649555e-10,
+      "hessian_error": 3.422463034626139e-7,
+      "quantity": "joint fixed, residual and eta (17 coordinates)",
+      "scenario": "three_state_mixed"
+    },
+    {
+      "fourth_order_error": 1.6785420609704484e-6,
+      "quantity": "orders 3 and 4 (10 coordinates, every entry)",
+      "scenario": "two_state",
+      "third_order_error": 4.6444764145620107e-7
+    },
+    {
+      "error": 5.229284950716379e-15,
+      "quantity": "Hessian-vector jet against the contracted Hessian",
+      "scenario": "two_state"
+    },
+    {
+      "adjoint_error": 5.002855417946871e-6,
+      "cross_error": 5.64764515998315e-10,
+      "directional_error": 1.0915279407425278e-9,
+      "quantity": "generic_ode: two-phase adjoint, directional, eta-theta cross",
+      "scenario": "seizure_chain"
+    }
+  ],
+  "implementation": {
+    "compiled": {
+      "expected_information": "MonteCarloScore",
+      "family": "hidden_markov_likelihood",
+      "initial": [
+        "constant 0",
+        "PI (residual coordinate 1)"
+      ],
+      "per_record_slot": "observed_nll is a sentinel ln(-1): a path that scores one record alone fails loudly",
+      "residual_parameter_layout": [
+        "BURST",
+        "PI",
+        "T_CB",
+        "T_BC"
+      ],
+      "states": [
+        {
+          "family": "poisson",
+          "id": "calm",
+          "own_parameters": []
+        },
+        {
+          "family": "poisson",
+          "id": "cluster",
+          "own_parameters": [
+            "BURST"
+          ]
+        }
+      ],
+      "transition": [
+        [
+          "constant 0",
+          "T_CB (residual coordinate 2)"
+        ],
+        [
+          "T_BC (residual coordinate 3)",
+          "constant 0"
+        ]
+      ]
+    },
+    "cost_subject_records": 26,
+    "path_cost": [
+      {
+        "hidden_markov_ms": 0.074309375,
+        "path": "objective value",
+        "plain_poisson_ms": 0.03516665
+      },
+      {
+        "hidden_markov_ms": 0.227708325,
+        "path": "eta gradient + Hessian",
+        "plain_poisson_ms": 0.157228125
+      },
+      {
+        "hidden_markov_ms": 1.066794775,
+        "path": "joint gradient + Hessian",
+        "plain_poisson_ms": 0.6905541749999999
+      },
+      {
+        "hidden_markov_ms": 46.541771875,
+        "path": "joint orders 3+4 (dense)",
+        "plain_poisson_ms": 4.8617698
+      },
+      {
+        "hidden_markov_ms": 4.787671875,
+        "path": "two-phase adjoint gradient",
+        "plain_poisson_ms": 2.45418645
+      }
+    ],
+    "theta": {
+      "fixed": 3,
+      "metric_layout": "block-diagonal [fixed | omega | residual]; the closure's theta is [fixed; residual; omega; pi]",
+      "monte_carlo_metric": {
+        "replicates": 16,
+        "seconds_per_assembly": 0.43176425,
+        "subject_scores": 320,
+        "subjects": 20
+      },
+      "names": [
+        "log_R0",
+        "log_K",
+        "log_RINF",
+        "log_BURST",
+        "PI",
+        "T_CB",
+        "T_BC",
+        "omega_log_cholesky_0_0"
+      ],
+      "omega_log_cholesky": 1,
+      "residual": 4
+    }
+  },
+  "information": {
+    "diagonal": [
+      {
+        "mean_observed_hessian": 32.21934288330433,
+        "monte_carlo_outer_product": 41.699745735704,
+        "parameter": "log_R0"
+      },
+      {
+        "mean_observed_hessian": 14.258211109231787,
+        "monte_carlo_outer_product": 13.578983223529201,
+        "parameter": "log_K"
+      },
+      {
+        "mean_observed_hessian": 109.81333999918701,
+        "monte_carlo_outer_product": 109.69418426732274,
+        "parameter": "log_RINF"
+      },
+      {
+        "mean_observed_hessian": 167.54083013620883,
+        "monte_carlo_outer_product": 169.6908426818377,
+        "parameter": "log_BURST"
+      },
+      {
+        "mean_observed_hessian": 0.755154639276183,
+        "monte_carlo_outer_product": 0.9692165657947454,
+        "parameter": "PI"
+      },
+      {
+        "mean_observed_hessian": 13.665937677264656,
+        "monte_carlo_outer_product": 12.2679470903285,
+        "parameter": "T_CB"
+      },
+      {
+        "mean_observed_hessian": 10.232086372219554,
+        "monte_carlo_outer_product": 10.081652344374556,
+        "parameter": "T_BC"
+      },
+      {
+        "mean_observed_hessian": 6.82910790913005,
+        "monte_carlo_outer_product": 3.3831266152711614,
+        "parameter": "omega_log_cholesky_0_0"
+      }
+    ],
+    "fraction_subject_hessians_indefinite": 0.9458333333333333,
+    "positive_semidefinite": true,
+    "samples": 60,
+    "seconds": 0.816305459,
+    "subject_draws": 480,
+    "subjects": 8
+  },
+  "recovery": {
+    "omega_r0": {
+      "estimates": [
+        0.1442778896252385,
+        0.0700098872243951,
+        0.031818468768538395,
+        0.10737721395237255,
+        0.07292058050872723,
+        0.030238810657668327,
+        0.02108156135805354,
+        8.351050821885718e-10
+      ],
+      "median": 0.0700098872243951,
+      "truth": 0.09
+    },
+    "optimizer": "rtr (default)",
+    "parameters": [
+      {
+        "estimates": [
+          6.251062854274889,
+          6.066559048706506,
+          5.952791659903316,
+          5.951078183355391,
+          6.339528407515177,
+          6.486646616050766,
+          5.003071411204978,
+          6.421106116315487
+        ],
+        "median": 6.251062854274889,
+        "parameter": "R0",
+        "q25": 5.952791659903316,
+        "q75": 6.339528407515177,
+        "relative_error": 0.04184380904581486,
+        "truth": 6.0
+      },
+      {
+        "estimates": [
+          0.1769274926932829,
+          0.16524172022878847,
+          0.1776379590000649,
+          0.137027563708648,
+          0.15218809476526934,
+          0.13193202613639943,
+          0.05071719306763293,
+          0.18712973524149248
+        ],
+        "median": 0.16524172022878847,
+        "parameter": "K",
+        "q25": 0.137027563708648,
+        "q75": 0.1769274926932829,
+        "relative_error": 0.10161146819192317,
+        "truth": 0.15
+      },
+      {
+        "estimates": [
+          2.444041944690228,
+          2.4504212966030487,
+          2.4874846119343452,
+          2.503285994437095,
+          2.410815197059968,
+          2.452477436947952,
+          1.1160351840402676,
+          2.635252997424667
+        ],
+        "median": 2.452477436947952,
+        "parameter": "RINF",
+        "q25": 2.444041944690228,
+        "q75": 2.4874846119343452,
+        "relative_error": 0.019009025220819174,
+        "truth": 2.5
+      },
+      {
+        "estimates": [
+          5.900163544696328,
+          5.112394010176001,
+          6.357938725009545,
+          5.893095624606193,
+          6.569368011261438,
+          5.279251084453576,
+          6.320400822510981,
+          6.382800951754348
+        ],
+        "median": 6.320400822510981,
+        "parameter": "BURST",
+        "q25": 5.893095624606193,
+        "q75": 6.357938725009545,
+        "relative_error": 0.05340013708516356,
+        "truth": 6.0
+      },
+      {
+        "estimates": [
+          -16.21945135268813,
+          -1.9998607890991627,
+          -0.6836175499679131,
+          0.44478450441568596,
+          -1.0453126619186799,
+          -0.9968496800373259,
+          -0.011803745206527671,
+          -0.0840154276175537
+        ],
+        "median": -0.6836175499679131,
+        "parameter": "PI",
+        "q25": -1.0453126619186799,
+        "q75": -0.0840154276175537,
+        "relative_error": 0.023403500045838323,
+        "truth": -0.7
+      },
+      {
+        "estimates": [
+          -0.981116021461738,
+          -1.4010891388582007,
+          -1.4573008428486787,
+          -1.449052662090318,
+          -1.579683173519627,
+          -1.4579687321975414,
+          -1.1280665026325538,
+          -1.5263498760703704
+        ],
+        "median": -1.449052662090318,
+        "parameter": "T_CB",
+        "q25": -1.4579687321975414,
+        "q75": -1.4010891388582007,
+        "relative_error": 0.035037615778798575,
+        "truth": -1.4
+      },
+      {
+        "estimates": [
+          -0.624202133849587,
+          -0.9832858869653428,
+          -0.4000079259005349,
+          -0.7108928430115798,
+          -0.8950722246894997,
+          -0.5177419443910346,
+          -0.5985401863145351,
+          -0.36538753648547606
+        ],
+        "median": -0.5985401863145351,
+        "parameter": "T_BC",
+        "q25": -0.7108928430115798,
+        "q75": -0.5177419443910346,
+        "relative_error": 0.0024330228091081394,
+        "truth": -0.6
+      }
+    ],
+    "runs": [
+      {
+        "converged": false,
+        "final_gradient_norm": 0.0007594013445938108,
+        "iterations": 40,
+        "objective": 1282.2468565005413,
+        "seconds": 8.96816225,
+        "seed": 1
+      },
+      {
+        "converged": false,
+        "final_gradient_norm": 0.000013223947397033466,
+        "iterations": 40,
+        "objective": 1229.8759191163747,
+        "seconds": 6.487561083,
+        "seed": 2
+      },
+      {
+        "converged": true,
+        "final_gradient_norm": 7.958977034001623e-7,
+        "iterations": 8,
+        "objective": 1243.8225269560912,
+        "seconds": 4.234481708,
+        "seed": 3
+      },
+      {
+        "converged": true,
+        "final_gradient_norm": 4.124312261564254e-6,
+        "iterations": 13,
+        "objective": 1274.6505629111718,
+        "seconds": 5.579172875,
+        "seed": 4
+      },
+      {
+        "converged": true,
+        "final_gradient_norm": 4.809736158499202e-6,
+        "iterations": 14,
+        "objective": 1284.6099196254206,
+        "seconds": 5.57681425,
+        "seed": 5
+      },
+      {
+        "converged": true,
+        "final_gradient_norm": 6.019592742281188e-7,
+        "iterations": 14,
+        "objective": 1243.409723486222,
+        "seconds": 6.081867208,
+        "seed": 6
+      },
+      {
+        "converged": true,
+        "final_gradient_norm": 4.013729674415298e-6,
+        "iterations": 26,
+        "objective": 1298.6193170480174,
+        "seconds": 8.262172417,
+        "seed": 7
+      },
+      {
+        "error": "numerical failure: subject P01 failed during ConditionalModeSearch: numerical failure: log expression received a non-positive value (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
+        "failed": true,
+        "seed": 8
+      },
+      {
+        "converged": true,
+        "final_gradient_norm": 8.392956345970352e-6,
+        "iterations": 23,
+        "objective": 1275.5392235175068,
+        "seconds": 10.367408459,
+        "seed": 9
+      }
+    ],
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "subjects": 20,
+    "weeks": 26.0
+  },
+  "sampler": [
+    {
+      "initial_frequencies": [
+        0.612,
+        0.388
+      ],
+      "initial_probabilities": [
+        0.6224593312018546,
+        0.37754066879814546
+      ],
+      "max_abs_z_initial": 1.1817542735552065,
+      "max_abs_z_transition": 1.152195564617119,
+      "replicates": 3000,
+      "scenario": "two_state",
+      "states": [
+        "quiet",
+        "active"
+      ]
+    },
+    {
+      "initial_frequencies": [
+        0.505,
+        0.30466666666666664,
+        0.19033333333333333
+      ],
+      "initial_probabilities": [
+        0.506480391055654,
+        0.3071958857184984,
+        0.1863237232258476
+      ],
+      "max_abs_z_initial": 0.5640308614673096,
+      "max_abs_z_transition": 2.3130195492442254,
+      "replicates": 3000,
+      "scenario": "three_state_mixed",
+      "states": [
+        "quiet",
+        "active",
+        "burst"
+      ]
+    },
+    {
+      "check": "score mean over simulated data",
+      "matched_worst_abs_z": 1.2375384540653702,
+      "mismatched_worst_abs_z": 27.76223477502619,
+      "scenario": "two_state"
+    }
+  ],
+  "schema": "mantra.hidden-markov-evidence/v1",
+  "truth": {
+    "BURST": 6.0,
+    "K": 0.15,
+    "PI": -0.7,
+    "R0": 6.0,
+    "RINF": 2.5,
+    "T_BC": -0.6,
+    "T_CB": -1.4
+  }
+}

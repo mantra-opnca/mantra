@@ -115,8 +115,9 @@ taken branch). The chain runs over the whole subject, across occasions and reset
 the subject's records before any kernel or adjoint chunk splits them. The lag is *data*: it never
 depends on a parameter, prediction or random effect, so every eta derivative of a record's contribution
 stays per-record. Only a plan whose likelihoods read a lag leaf derives lags; every other model, and
-its reports, are unchanged. Conditioning on a previous *prediction* or a latent state is a different
-(hidden-Markov) construction and is not provided.
+its reports, are unchanged. Conditioning on a latent state is the `hidden_markov_likelihood` kind (`docs/likelihood-library.md`, #82): there
+the conditioning variable is not data, the likelihood is a subject-level forward-algorithm marginal, and the
+lag leaves play no part. Conditioning on a previous *prediction* is not provided.
 
 **Likelihood families, samplers and expected information (issue #82).** A compiled
 non-Gaussian likelihood carries a typed `LikelihoodFamily` tag (`poisson`, `negative_binomial`,
@@ -149,7 +150,7 @@ residual correlation ("declared correlation blocks") is not supported — it wou
 different, jointly-specified likelihood — and a per-record combined likelihood is a
 property of one endpoint, not a multi-endpoint feature: mixtures, value inflation and
 hurdles are the `mixed_likelihood` likelihood kind and a chain on the previous observed value is the
-`observed_lag_likelihood` kind (`docs/likelihood-library.md`, #82); hidden-Markov conditioning is a later stage of #82. Each observation-class record (observed, censored, missing,
+`observed_lag_likelihood` kind (`docs/likelihood-library.md`, #82); a latent state chain is the `hidden_markov_likelihood` kind (#82, stage 7). Each observation-class record (observed, censored, missing,
 excluded) names its endpoint through the optional `endpoint` field of the events
 document (`docs/data-binding.md`); omitting it is legal only when the model declares
 exactly one endpoint, and an unknown id is an error in every case.

@@ -1,0 +1,314 @@
+# Hidden-Markov likelihoods: a latent state chain behind the observations
+
+The `hidden_markov_likelihood` endpoint kind (issue #82, stage 7) puts a latent Markov chain behind an
+endpoint's records. Each state emits from its own library distribution (or a `mixed_likelihood`), a record's
+state is never observed, and the subject's likelihood is the sum over all state paths. Stage 6
+(`observed_lag_likelihood`) conditions a record on the previous *observed* value, which is data; here the
+conditioning variable is latent, so the likelihood is **not a sum of per-record terms** and every derivative,
+the adjoint, the simulator and the information have subject-level implementations. The design decisions came
+from a spike whose findings are in [`../hidden_markov_spike/README.md`](../hidden_markov_spike/README.md).
+
+## The kind
+
+```json
+{"kind": "hidden_markov_likelihood",
+ "states": [
+   {"id": "calm",    "emission": {"kind": "distribution", "family": "poisson",
+       "parameters": {"lambda": {"shifted": {"link": "identity", "shift": {"constant": {"value": 0.0}}}}}}},
+   {"id": "cluster", "emission": {"kind": "distribution", "family": "poisson",
+       "parameters": {"lambda": {"shifted": {"link": "identity", "shift": {"residual": {"id": "BURST"}}}}}}}],
+ "initial": [{"state": "calm"}, {"state": "cluster", "logit": {"residual": {"id": "PI"}}}],
+ "transitions": [
+   {"from": "calm",    "to": [{"state": "calm"},    {"state": "cluster", "logit": {"residual": {"id": "T_CB"}}}]},
+   {"from": "cluster", "to": [{"state": "calm", "logit": {"residual": {"id": "T_BC"}}}, {"state": "cluster"}]}]}
+```
+
+- **States** are named and ordered. A state's `emission` is a library `distribution` or a `mixed_likelihood`
+  (inflation, hurdle, CUB), bound to the prediction, residual parameters and constants exactly as it is on its
+  own. A residual parameter shared between states (a common `sigma`) is one coordinate.
+- **The `shifted` binding** (new): `parameter = link^-1(prediction + shift)`, the shift a `residual` parameter
+  of any domain or a constant. It is how states sit at their own offsets from one structural prediction, and it
+  is legal wherever a `prediction` binding is.
+- **Probabilities are relative logits**, as in `mixed_likelihood`: in the initial distribution and in each
+  transition row exactly one target omits its `logit` and is the reference, so `p_k = exp(l_k) / sum_j exp(l_j)`
+  and no sum-to-one constraint is needed. A logit is a `real` residual parameter or a constant, never a function
+  of the prediction, and each logit is its own coordinate.
+- **The chain steps once per scored record.** A missing or excluded record contributes neither an emission nor a
+  transition (the chain continues across the gap); a censored record is an explicit error. Records are scored in
+  execution order, per subject and endpoint.
+- The likelihood is `-ln p(y_1..y_T)` from the forward recursion in log space, generic over the dual-number
+  types, so the value, eta gradient and Hessian, the joint `[fixed; residual; eta]` derivatives through order 4,
+  the Hessian-vector jet and the forward directional derivative all come from one function
+  (`crates/mantra-engine/src/hidden_markov.rs`).
+
+## What runs, and what is rejected
+
+| path | status |
+|---|---|
+| objective, eta gradient/Hessian, joint derivatives through order 4, Hessian-vector jet, directional and cross terms | exact (below) |
+| checkpointed `generic_ode` adjoint | two-phase: a forward pass gives the subject-level `d nll / d prediction`, the backward sweep is seeded with it |
+| occasion/IOV execution (dense carrier) | exact, the chain crosses occasion switches |
+| simulation | draws the latent path, records the emitting state (`hidden_state`) |
+| fitting: `Rtr` (default), `Rbfgs`, `Fisher`, `NaturalGradient`, `Euclidean`, `Lbfgs`, `Bfgs` | run; the Fisher-type metric is the Monte Carlo score outer product |
+| information kind `monte_carlo_expected_fim`, geometry with that kind, `uncertainty` | run |
+| weighted-Jacobian expected information, `individual_expected_fim_at_eta_zero`, the eta identifiability screen (`unidentifiable_eta_policy != ignore`), `FisherScoring` eta optimizer | explicit error: they need a per-record Fisher weight, which a chain does not have |
+| block-eliminated (arrow-structured) occasion carrier | explicit error: it assumes occasion blocks couple only through eta, and a chain couples every pair of records |
+| diagnostics (IWRES, CWRES, NPDE, epsilon shrinkage) | explicit error: a record's residual under a chain depends on the smoothed state posterior, which is not provided |
+| censored records | explicit error (as for every kind without a censored branch) |
+| PharmPy translation | explicit unsupported error |
+
+## A worked example with no PK in it: weekly seizure counts
+
+`fixtures/seizure_chain.model.json` and `fixtures/seizure_chain.events.json` model weekly seizure counts. A
+`generic_ode` baseline decays from `R0` to `RINF` at rate `K` (individual `R0` carries between-subject
+variability), and a hidden `calm` / `cluster` chain adds `BURST` expected seizures in a cluster week. The
+clinical picture is a slowly improving baseline with occasional bursts that persist for a week or two; the
+bursts are the latent state. The events are data simulated from the true chain (`R0 = 6`, `K = 0.15`,
+`RINF = 2.5`, `BURST = 6`, `P(calm -> cluster) = expit(-1.4) = 0.20`, `P(cluster -> calm) = expit(-0.6) = 0.35`,
+initial cluster probability `expit(-0.7) = 0.33`), with the true weekly states in
+`reports/seizure_chain_states.json`.
+
+```sh
+cargo run -p mantra-cli -- evaluate-population validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json
+cargo run -p mantra-cli -- fit validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json
+cargo run -p mantra-cli -- information --kind monte_carlo_expected_fim validation/hidden_markov_likelihoods/fixtures/seizure_chain.model.json validation/hidden_markov_likelihoods/fixtures/seizure_chain.events.json
+```
+
+## What is checked, and what each check catches
+
+| check | catches |
+|---|---|
+| value against a committed scipy brute-force grid (every state path, `scipy.stats.poisson`) and an independent Rust oracle | a wrong recursion, a transposed transition matrix, a dropped normalisation, a mishandled mixed emission; a mistake shared by production and the in-repo oracle |
+| pipeline with missing and excluded records | a chain that steps across a skipped record |
+| derivatives against finite differences, orders 3 and 4 entry by entry | a forward recursion that is right in value but wrong in a mixed partial |
+| adjoint against the joint gradient | a per-record cotangent seed used where the chain needs the subject-level one |
+| dense occasion path against finite differences | a chain that drops the coupling across an occasion switch |
+| sampler: drawn states against the declared probabilities; residual-coordinate score mean over simulated data, with a mismatched-scorer control | a sampler and a likelihood that disagree about the chain (transition orientation, initial state) |
+| Monte Carlo information against the observed curvature | a metric layout error (fixed, Omega and residual blocks) and a non-PSD metric |
+| recovery through the default `Rtr` | an objective that is exact but cannot be fitted |
+
+Mutation check (run for this stage): transposing the transition matrix inside the production recursion
+(`log_transition[k][j]` for `[j][k]`) fails exactly the three all-paths-oracle tests (`objective`, `occasions`,
+`paths`) and moves the scipy-grid errors from `1e-15` to order one. The finite-difference derivative tests still
+pass under that mutation, because they check the derivative of *whatever* value is produced; that is why every
+value is also checked against an independent oracle. The sampler test is a check of the sampler against the
+likelihood at the declared parameters (it stays green under this particular mutation, whose score mean happens to
+vanish there), not a value check.
+
+## Open problems
+
+1. **The Laplace approximation is shaky for a chain.** The conditional log-posterior of a subject's random
+   effect is not always log-concave (an ambiguous subject's data can be explained by several state paths), so its
+   observed Hessian can be nearly singular or indefinite, and the Laplace log-determinant then has a very large
+   gradient. Some fits therefore end without the strict gradient certificate although the estimates are good (see
+   the recovery table). A projected or expected curvature for the log-determinant, or quadrature over eta, is the
+   remedy to study; it is not done.
+2. **A trial step can leave the emission support.** An identity-link Poisson rate that a random-effect step drives
+   below zero is a record error, and it aborts that fit; a log-link baseline avoids it.
+3. **The fitter's metric is a Monte Carlo estimate** (16 simulated population replicates per assembly, a fixed
+   seed): a noisy preconditioner, not an exact expected information, with cross-block information dropped. It costs
+   about 16 extra gradient evaluations per outer iteration.
+4. **No diagnostics.** IWRES/CWRES/NPDE need the smoothed state posterior; decoding (per-record state
+   probabilities, the Viterbi path) is not provided either.
+5. **No censoring**, **no time-dependent transitions** (one step per scored record, whatever the gap) and **no
+   IOV block elimination**.
+
+<!-- evidence:start -->
+### Scenarios
+
+| scenario | states | what it is |
+|---|--:|---|
+| `two_state` | 2 | Two states on a one-compartment prediction: quiet: poisson(lambda = exp(pred)); active: poisson(lambda = exp(pred + DELTA)); initial and transition probabilities are relative logits (PI_ACTIVE, T_QA, T_AQ) |
+| `three_state_mixed` | 3 | Three states, the third a zero-inflated Poisson: quiet and active as above; burst: mixed_likelihood, a point mass at 0 beside poisson(lambda = exp(pred + DELTA_B)), weight logit Z |
+
+### Accuracy against scipy and the independent oracle
+
+The production subject-level forward algorithm scores every case of a committed scipy brute-force grid (`fixtures/scipy_grid.json`, written by `validation/scripts/generate_hidden_markov_grid.py`: every state path enumerated in natural scale with `scipy.stats.poisson`, no recursion) and the same cases against an independent Rust all-paths oracle. *Pipeline* rows push a subject with missing and excluded records through prediction, record states and the objective at three random-effect values. A transposed transition matrix moves the value by the *control* amount, so agreement is not vacuous.
+
+| scenario | grid cases | max rel. error vs scipy | vs Rust oracle | pipeline (all observed / missing+excluded) | transposed-chain control |
+|---|--:|--:|--:|---|--:|
+| `two_state` | 24 | 5.7e-16 | 3.8e-16 | 3.7e-16 / 2.0e-16 | 0.82 |
+| `three_state_mixed` | 24 | 1.0e-15 | 3.4e-16 | 3.2e-16 / 2.0e-16 | 1.03 |
+
+### Derivatives
+
+Automatic derivatives of the forward algorithm against finite differences of the production objective (orders 3 and 4: against finite differences of the next lower automatic order, every tensor entry). The Hessian-vector jet contracts the Hessian against the direction; on `generic_ode` the two-phase adjoint (forward pass, subject-level `d nll / d prediction`, backward sweep), the forward directional derivative and the conditional-mode cross term are checked against the joint gradient and finite differences.
+
+| scenario | quantity | errors |
+|---|---|---|
+| `two_state` | eta gradient and Hessian (3 coordinates) | gradient 2.7e-10, hessian 6.2e-08 |
+| `two_state` | joint fixed, residual and eta (10 coordinates) | gradient 2.8e-10, hessian 4.1e-07 |
+| `three_state_mixed` | eta gradient and Hessian (3 coordinates) | gradient 2.1e-10, hessian 8.8e-08 |
+| `three_state_mixed` | joint fixed, residual and eta (17 coordinates) | gradient 2.2e-10, hessian 3.4e-07 |
+| `two_state` | orders 3 and 4 (10 coordinates, every entry) | fourth_order 1.7e-06, third_order 4.6e-07 |
+| `two_state` | Hessian-vector jet against the contracted Hessian | error 5.2e-15 |
+| `seizure_chain` | generic_ode: two-phase adjoint, directional, eta-theta cross | adjoint 5.0e-06, cross 5.6e-10, directional 1.1e-09 |
+
+Limits: value `1e-12`; gradient `1e-07`; Hessian `1e-05`; order 3 `1e-05`; order 4 `0.0001` (finite-difference limited); adjoint `0.0001`.
+
+### Simulation
+
+Simulation draws the latent path (one step per scored record) and then each record from the state it reaches. Over 3000 simulated subjects the drawn first state and every transition follow the declared probabilities, and the residual-coordinate score of the objective has mean zero over simulated data. The same score with a different `T_QA` is decisively off zero.
+
+| scenario | states | max abs z, initial state | max abs z, transitions |
+|---|---|--:|--:|
+| `two_state` | quiet, active | 1.18 | 1.15 |
+| `three_state_mixed` | quiet, active, burst | 0.56 | 2.31 |
+
+Score-mean check (`two_state`): worst |z| `1.24` when the scorer is the sampler's model (limit `4.5`), `27.8` when `T_QA` is off by 0.8 (must exceed `8`).
+
+### Expected information: the Monte Carlo score outer product
+
+On the seizure chain at its true parameters (8 subjects, 60 simulated replicates, 480 subject scores, 0.8 s) the per-subject score outer product `(1/S) sum s s^T` is positive semi-definite and has the same diagonal scale as the mean observed Laplace Hessian of the same replicates (ratio within `3`x; they differ because the Laplace approximation is not exact). The observed curvature is not a usable metric on its own: **95%** of the subject Hessians are not positive definite.
+
+| coordinate | Monte Carlo outer product | mean observed Hessian |
+|---|--:|--:|
+| `log_R0` | 41.7 | 32.2 |
+| `log_K` | 13.6 | 14.3 |
+| `log_RINF` | 110 | 110 |
+| `log_BURST` | 170 | 168 |
+| `PI` | 0.969 | 0.755 |
+| `T_CB` | 12.3 | 13.7 |
+| `T_BC` | 10.1 | 10.2 |
+| `omega_log_cholesky_0_0` | 3.38 | 6.83 |
+
+### Parameter recovery through the default `Rtr`
+
+Each of 9 datasets simulates 20 subjects for 26 weeks from the true chain (random effects and latent path drawn), then refits from a perturbed start (fixed effects by `exp(+/-0.25)`, residual coordinates by +0.5 / -0.4) with the default `Rtr` (the metric is the Monte Carlo score outer product, reported in every fit's diagnostics). Failed and non-converged fits stay in the denominator; each estimate is the returned model.
+
+| parameter | truth | median | IQR | relative error |
+|---|--:|--:|---|--:|
+| `R0` | 6 | 6.25 | 5.95 to 6.34 | 4.2% |
+| `K` | 0.15 | 0.165 | 0.137 to 0.177 | 10.2% |
+| `RINF` | 2.5 | 2.45 | 2.44 to 2.49 | 1.9% |
+| `BURST` | 6 | 6.32 | 5.89 to 6.36 | 5.3% |
+| `PI` | -0.7 | -0.684 | -1.05 to -0.084 | 2.3% |
+| `T_CB` | -1.4 | -1.45 | -1.46 to -1.4 | 3.5% |
+| `T_BC` | -0.6 | -0.599 | -0.711 to -0.518 | 0.2% |
+| `omega R0` (variance) | 0.09 | 0.07 | | 22% |
+
+Of 9 fits, 6 met the strict `1e-5` gradient certificate, 2 returned without it (all below a final gradient norm of `8e-04`) and 1 raised an error (seed(s) 8: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `6.3` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
+
+
+### The worked example: simulated data and latent states
+
+The data in `fixtures/seizure_chain.events.json` are recovery dataset seed 3: 20 subjects, 500 scored weeks (20 missing weeks, which the chain steps across without a transition), simulated from the true chain. The true weekly states are in `reports/seizure_chain_states.json`; the figures below show them beside what the fitted chain implies.
+
+![The chain](assets/hidden-markov-model.png)
+
+![Simulated states, posterior and counts](assets/hidden-markov-states.png)
+
+![Four subjects](assets/hidden-markov-seizures.png)
+
+#### Per-subject summary of the simulated data
+
+| subject | scored weeks | missing weeks | total seizures | true cluster weeks | longest cluster run | conditional-mode eta(R0) |
+|---|--:|--:|--:|--:|--:|--:|
+| P00 | 24 | 2 | 115 | 8 | 3 | +0.03 |
+| P01 | 26 | 0 | 125 | 10 | 3 | +0.09 |
+| P02 | 24 | 2 | 120 | 8 | 4 | +0.09 |
+| P03 | 26 | 0 | 186 | 14 | 6 | +0.06 |
+| P04 | 24 | 2 | 97 | 5 | 3 | -0.08 |
+| P05 | 26 | 0 | 141 | 16 | 10 | -0.15 |
+| P06 | 24 | 2 | 141 | 9 | 4 | +0.06 |
+| P07 | 26 | 0 | 105 | 3 | 2 | -0.07 |
+| P08 | 24 | 2 | 114 | 5 | 2 | +0.05 |
+| P09 | 26 | 0 | 105 | 5 | 3 | -0.12 |
+| P10 | 24 | 2 | 118 | 8 | 6 | -0.08 |
+| P11 | 26 | 0 | 195 | 15 | 6 | +0.05 |
+| P12 | 24 | 2 | 116 | 6 | 3 | -0.00 |
+| P13 | 26 | 0 | 163 | 10 | 4 | -0.00 |
+| P14 | 24 | 2 | 110 | 4 | 3 | +0.09 |
+| P15 | 26 | 0 | 119 | 7 | 2 | -0.11 |
+| P16 | 24 | 2 | 137 | 8 | 3 | +0.11 |
+| P17 | 26 | 0 | 115 | 6 | 4 | -0.02 |
+| P18 | 24 | 2 | 142 | 11 | 9 | +0.06 |
+| P19 | 26 | 0 | 154 | 10 | 5 | +0.09 |
+
+#### Latent states: occupancy, transitions and emissions
+
+| | calm | cluster |
+|---|--:|--:|
+| weeks in the state (true) | 332 | 168 |
+| mean seizures per week (true state) | 3.19 | 9.29 |
+| initial probability, true / fitted | 0.668 / 0.665 | 0.332 / 0.335 |
+
+| transition | true | simulated (count) | fitted |
+|---|--:|--:|--:|
+| calm -> calm | 0.802 | 0.813 (256) | 0.811 |
+| calm -> cluster | 0.198 | 0.187 (59) | 0.189 |
+| cluster -> calm | 0.354 | 0.388 (64) | 0.401 |
+| cluster -> cluster | 0.646 | 0.612 (101) | 0.599 |
+
+`BURST` (extra weekly seizures in a cluster): true 6, fitted 6.36. The fit returned objective `1243.82` in 8 iterations (converged: True) against `1246.49` at the true parameters on the same data.
+
+![Counts by state](assets/hidden-markov-emissions.png)
+
+#### What the fitted chain implies about each week
+
+Smoothed `P(cluster)` by an independent forward-backward at the fitted parameters (an illustration computed by the evidence example; MANTRA does not decode states): mean `0.82` in true cluster weeks against `0.07` in true calm weeks, `92%` of the 500 weeks classified correctly at 0.5, mean log loss `0.23`.
+
+#### The first weeks of the first subject
+
+| week | count | true state | true baseline | fitted baseline | fitted P(cluster) |
+|--:|--:|---|--:|--:|--:|
+| 1 | 7 | calm | 4.20 | 5.54 | 0.09 |
+| 2 | 4 | calm | 3.96 | 5.04 | 0.01 |
+| 3 | 5 | calm | 3.76 | 4.63 | 0.09 |
+| 4 | 15 | cluster | 3.58 | 4.28 | 1.00 |
+| 5 | 5 | calm | 3.43 | 3.99 | 0.14 |
+| 6 | 4 | calm | 3.30 | 3.74 | 0.02 |
+| 9 | 2 | cluster | 3.01 | 3.22 | 0.01 |
+| 10 | 8 | cluster | 2.94 | 3.10 | 0.91 |
+| 11 | 16 | cluster | 2.88 | 3.00 | 1.00 |
+| 12 | 0 | calm | 2.83 | 2.92 | 0.00 |
+| 13 | 2 | calm | 2.78 | 2.85 | 0.00 |
+| 14 | 3 | cluster | 2.74 | 2.79 | 0.04 |
+
+### Implementation inside MANTRA
+
+#### The compiled chain
+
+The wire kind compiles to a `CompiledCustomLikelihood` with family `hidden_markov_likelihood` and expected-information support `MonteCarloScore`; each state keeps the stand-alone likelihood its emission would have on its own, and the initial and transition tables are relative logits indexed by declared state order. The per-record `observed_nll` slot is a sentinel (`ln(-1)`): a path that scores one record alone fails loudly.
+
+| state | emission family | emission's own residual parameters |
+|---|---|---|
+| `calm` | poisson | none |
+| `cluster` | poisson | `BURST` |
+
+| logit table | to `calm` | to `cluster` |
+|---|---|---|
+| initial | constant 0 | PI (residual coordinate 1) |
+| from `calm` | constant 0 | T_CB (residual coordinate 2) |
+| from `cluster` | T_BC (residual coordinate 3) | constant 0 |
+
+Residual coordinate layout (the chain's `parameter_ids`, emission parameters first, then the initial logits, then each transition row): `BURST`, `PI`, `T_CB`, `T_BC`.
+
+#### Coordinates and the fitters' metric
+
+The Laplace closure's `theta` is `[fixed_log; residual; omega_log_cholesky; pi]`: 3 fixed, 4 residual and 1 Omega coordinate(s) here (`log_R0`, `log_K`, `log_RINF`, `log_BURST`, `PI`, `T_CB`, `T_BC`, `omega_log_cholesky_0_0`). The fitters' Fisher-type metric is block-diagonal `[fixed | omega | residual]`. With no per-record Fisher weight it is the diagonal blocks of a Monte Carlo score outer product: 16 simulated population replicates of 20 subjects give 320 subject scores and cost `0.43` s per assembly (once per accepted iterate, shared by the three blocks).
+
+#### Which paths run the chain, and their cost
+
+| path | `hidden_markov_likelihood` (ms) | plain Poisson (ms) | ratio |
+|---|--:|--:|--:|
+| objective value | 0.0743 | 0.0352 | 2.1x |
+| eta gradient + Hessian | 0.228 | 0.157 | 1.4x |
+| joint gradient + Hessian | 1.07 | 0.691 | 1.5x |
+| joint orders 3+4 (dense) | 46.5 | 4.86 | 9.6x |
+| two-phase adjoint gradient | 4.79 | 2.45 | 2.0x |
+
+Timings are one call on a 26-record `generic_ode` subject on the same baseline (the chain against a plain per-record Poisson); the dense third/fourth-order tensors dominate. The forward recursion itself is linear in the record count and about `K^2` in the state count.
+
+![Cost](assets/hidden-markov-cost.png)
+
+### Figures
+
+![Accuracy](assets/hidden-markov-errors.png)
+
+![Sampler](assets/hidden-markov-sampler.png)
+
+![Information](assets/hidden-markov-information.png)
+
+![Recovery](assets/hidden-markov-recovery.png)
+<!-- evidence:end -->

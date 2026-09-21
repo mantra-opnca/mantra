@@ -343,10 +343,15 @@ fn an_undeclared_or_wrongly_domained_shift_is_rejected() {
         }),
         "undeclared parameter NOPE",
     );
+    // A positive shift is legal (a shift that must stay above zero); only the role is checked.
     let mut positive = residuals();
     positive[0] = json!({"id": "DELTA", "value": 1.0, "unit": {"symbol": "1"},
                          "domain": "positive", "role": "residual"});
-    rejects(&base(positive, two_state()), "must declare domain 'real'");
+    compile(&base(positive, two_state())).expect("a positive shift compiles");
+    let mut structural = residuals();
+    structural[0] = json!({"id": "DELTA", "value": 1.0, "unit": {"symbol": "1"},
+                           "domain": "real", "role": "structural"});
+    rejects(&base(structural, two_state()), "role 'residual'");
 }
 
 #[test]

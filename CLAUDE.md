@@ -72,8 +72,14 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `observed_lag_likelihood` kind (#82, stage 6) and the `lag`/`has_lag`/`dt` expression leaves condition a
   record on the previous observed value of its subject and endpoint, under a strict rule (the immediately
   preceding record must be an observation, else the record takes the explicit `initial` branch); the lag is
-  data, its expected information is conditional on the realised lag, and hidden-Markov conditioning is not
-  provided. Every compiled
+  data, its expected information is conditional on the realised lag. The `hidden_markov_likelihood` kind
+  (#82, stage 7) puts a latent Markov chain behind an endpoint: states emit library `distribution`s or
+  `mixed_likelihood`s (with the `shifted` binding `link^-1(prediction + shift)`), initial and transition
+  probabilities are relative logits, and the subject likelihood is a forward-algorithm marginal evaluated at
+  subject level (`mantra-engine/src/hidden_markov.rs`), not a sum of per-record terms; it has no per-record
+  Fisher weight (`ExpectedInformationSupport::MonteCarloScore`), so the fitters' metric is a Monte Carlo score
+  outer product, and the block-eliminated occasion carrier, diagnostics and censored records are explicit
+  errors. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.
