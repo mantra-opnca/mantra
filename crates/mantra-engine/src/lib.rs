@@ -956,10 +956,12 @@ pub fn conditional_nll_directional_derivative(
     reject_iov_lumped(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
+    // `d(residual)/d(coordinate)` per residual coordinate: `sigma` on the log chart, but the
+    // logit/identity/shifted-log Jacobian for a `bounded`/`real`/`greater_than` residual.
     let sigma: Vec<f64> = model
-        .residual_parameter_values()
+        .residual_chart_derivatives()
         .into_iter()
-        .map(|(_, value)| value)
+        .map(|(d1, ..)| d1)
         .collect();
     // The ODE-facing sub-direction drops each direction's residual slice: [fixed_log; eta], the
     // coordinate `simulate_subject_with_directional_sensitivities` itself takes.
@@ -1053,10 +1055,12 @@ pub fn conditional_nll_adjoint_gradient(
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = model.eta_ids.len();
+    // `d(residual)/d(coordinate)` per residual coordinate: `sigma` on the log chart, but the
+    // logit/identity/shifted-log Jacobian for a `bounded`/`real`/`greater_than` residual.
     let sigma: Vec<f64> = model
-        .residual_parameter_values()
+        .residual_chart_derivatives()
         .into_iter()
-        .map(|(_, value)| value)
+        .map(|(d1, ..)| d1)
         .collect();
     let (fixed, random) = ode::plain_fixed_and_random(model, eta);
     let residual_gradient = std::cell::RefCell::new(vec![0.0; r]);
@@ -2919,17 +2923,14 @@ pub fn conditional_nll_joint_gradient_hessian(
     let n = p + r + q;
     // Residual parameters, like fixed effects, are carried in log-positive coordinates
     // (`residual_log_coordinates`); `likelihood_derivatives`'s joint functions differentiate
-    // w.r.t. the *natural-scale* sigma directly, so the log-positive chart's own first- and
-    // second-order multipliers (`d(sigma)/d(log sigma) = d²(sigma)/d(log sigma)² = sigma`, the
-    // same identity `mantra_manifolds::log_positive_coordinate_jacobian` names) must be applied
-    // here — the same pattern `joint_second_order_individual_values` already applies to fixed
+    // w.r.t. the *natural-scale* sigma directly, so each residual coordinate's own first- and
+    // second-order chart multipliers (`residual_chart_derivatives`: `sigma`, `sigma` on the log
+    // chart — the identity `mantra_manifolds::log_positive_coordinate_jacobian` names — and the
+    // logit/identity/shifted-log values for `bounded`/`real`/`greater_than` residuals) must be
+    // applied here — the same pattern `joint_second_order_individual_values` already applies to fixed
     // effects at the AD-seeding step, just applied post hoc since residual parameters never flow
     // through the AD kernel.
-    let sigma: Vec<f64> = model
-        .residual_parameter_values()
-        .into_iter()
-        .map(|(_, value)| value)
-        .collect();
+    let chart = model.residual_chart_derivatives();
     let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
         model,
         subject,
@@ -2961,19 +2962,19 @@ pub fn conditional_nll_joint_gradient_hessian(
         let residual_start = endpoint.residual_range.start;
         for la in 0..endpoint.residual_range.len() {
             let a = residual_start + la;
-            gradient[p + a] += local_gradient[1 + la] * sigma[a];
+            gradient[p + a] += local_gradient[1 + la] * chart[a].0;
             for i in 0..(p + q) {
-                let cross = local_hessian[0][1 + la] * sigma[a] * sensitivity.gradient[i];
+                let cross = local_hessian[0][1 + la] * chart[a].0 * sensitivity.gradient[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
             for lb in 0..endpoint.residual_range.len() {
                 let b = residual_start + lb;
                 let value = if la == lb {
-                    local_hessian[1 + la][1 + la] * sigma[a] * sigma[a]
-                        + local_gradient[1 + la] * sigma[a]
+                    local_hessian[1 + la][1 + la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * chart[a].1
                 } else {
-                    local_hessian[1 + la][1 + lb] * sigma[a] * sigma[b]
+                    local_hessian[1 + la][1 + lb] * chart[a].0 * chart[b].0
                 };
                 hessian[p + a][p + b] += value;
             }
@@ -3037,9 +3038,11 @@ fn widen_structural(dual: &HigherOrderDual, p: usize, r: usize, q: usize) -> Hig
 ///
 /// `scale` (issue #146 round 2) is the residual coordinate's diagonal affine chart scale;
 /// `1.0` (every caller before round 2, and the `chart_scale: None` default) is an exact no-op.
+#[allow(clippy::too_many_arguments)]
 fn seed_residual_log_positive_through(
     n: usize,
     position: usize,
+    chart: (f64, f64, f64, f64),
     value: f64,
     max_order: u8,
     d3_grading: Grading,
@@ -3047,7 +3050,7 @@ fn seed_residual_log_positive_through(
     scale: f64,
 ) -> HigherOrderDual {
     seed_residual_log_positive_through_directed(
-        n, position, value, max_order, d3_grading, d4_grading, scale, None,
+        n, position, chart, value, max_order, d3_grading, d4_grading, scale, None,
     )
 }
 
@@ -3061,6 +3064,7 @@ fn seed_residual_log_positive_through(
 fn seed_residual_log_positive_through_directed(
     n: usize,
     position: usize,
+    chart: (f64, f64, f64, f64),
     value: f64,
     max_order: u8,
     d3_grading: Grading,
@@ -3075,17 +3079,17 @@ fn seed_residual_log_positive_through_directed(
         slots.push((t, scale * v));
     }
     for &(i, si) in &slots {
-        d.d1[i] = si * value;
+        d.d1[i] = si * chart.0;
         for &(j, sj) in &slots {
-            d.d2[i][j] = si * sj * value;
+            d.d2[i][j] = si * sj * chart.1;
             for &(k, sk) in &slots {
                 if d.d3.retains([i, j, k]) {
-                    d.d3[[i, j, k]] = si * sj * sk * value;
+                    d.d3[[i, j, k]] = si * sj * sk * chart.2;
                 }
                 if max_order >= 4 {
                     for &(l, sl) in &slots {
                         if d.d4.retains([i, j, k, l]) {
-                            d.d4[[i, j, k, l]] = si * sj * sk * sl * value;
+                            d.d4[[i, j, k, l]] = si * sj * sk * sl * chart.3;
                         }
                     }
                 }
@@ -3215,6 +3219,7 @@ fn conditional_nll_joint_derivatives_through_order(
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
     let n = p + r + q;
+    let chart = model.residual_chart_derivatives();
     let sigma: Vec<f64> = model
         .residual_parameter_values()
         .into_iter()
@@ -3253,12 +3258,14 @@ fn conditional_nll_joint_derivatives_through_order(
     };
     let sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
+        .zip(&chart)
         .enumerate()
-        .map(|(a, &value)| {
+        .map(|(a, (&value, &chart))| {
             let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
             seed_residual_log_positive_through(
                 n,
                 p + a,
+                chart,
                 value,
                 max_order,
                 total.d3.grading(),
@@ -3320,6 +3327,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
     }
     let n = p + r + q + 1;
     let t = n - 1;
+    let chart = model.residual_chart_derivatives();
     let sigma: Vec<f64> = model
         .residual_parameter_values()
         .into_iter()
@@ -3350,12 +3358,14 @@ pub fn conditional_nll_joint_hessian_vector_jet(
     };
     let sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
+        .zip(&chart)
         .enumerate()
-        .map(|(a, &value)| {
+        .map(|(a, (&value, &chart))| {
             let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
             seed_residual_log_positive_through_directed(
                 n,
                 p + a,
+                chart,
                 value,
                 4,
                 total.d3.grading(),

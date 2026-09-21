@@ -1350,8 +1350,10 @@ pub fn expected_information_omega_log_cholesky_cached(
     )
 }
 
-/// The analogous expected Fisher information for the residual-error log-positive coordinates:
-/// at the same conditional-mode linearization, `V = J*Omega*J^T + R` varies with the residual
+/// The analogous expected Fisher information for the residual-error coordinates (the name keeps
+/// its historical "log-positive": the stencil perturbs each residual coordinate on that
+/// parameter's own declared chart — log, shifted-log, logit or identity — through
+/// `with_residual_log_coordinates`): at the same conditional-mode linearization, `V = J*Omega*J^T + R` varies with the residual
 /// parameters only through `R`'s diagonal (each entry is `1/fisher_weight`, evaluated at the
 /// row's prediction at `eta_hat` — the residual parameters do not affect the mean prediction
 /// itself, only its weighting).

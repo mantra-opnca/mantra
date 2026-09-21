@@ -500,7 +500,7 @@ impl<'a> PopulationMetricField<'a> {
                     ("scaled_logit_bounded".into(), Some(lower), Some(upper))
                 }
                 ParameterDomain::Real => ("identity_euclidean".into(), None, None),
-                // Rejected for residual parameters by `compile()`; kept exhaustive regardless.
+                // Residual charts follow the declared domain (`residual_chart_derivatives`).
                 ParameterDomain::GreaterThan { lower } => {
                     ("shifted_log_greater_than".into(), Some(lower), None)
                 }

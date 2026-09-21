@@ -32,10 +32,18 @@ coordinate lives in: `real` (identity), `positive` (`ln p`), `bounded` `{"bounde
 (the open half-line `(L, inf)`, shifted log `ln(p-L)`; issue #190), and `nonnegative`
 (`[0, inf)`). A structural `nonnegative` parameter is charted by the square `p = theta^2`, so
 `p = 0` is the finite coordinate `0` rather than a boundary at infinity (issue #190); the chart is
-two-to-one and optimizers reflect onto the canonical `theta >= 0`. Residual scales are always
-log-charted (a residual `nonnegative` scale is therefore effectively positive), so only
-`positive` and `nonnegative` are accepted for residual parameters; `real`, `bounded`, and
-`greater_than` residual domains are rejected as unsupported.
+two-to-one and optimizers reflect onto the canonical `theta >= 0`. Residual parameters
+(`role: residual`) live on the chart their domain names — identity for `real`, scaled logit for
+`bounded`, shifted log for `greater_than`, log for `positive` — so a probability (a mixture or
+inflation weight), a bias or a shape parameter is a residual parameter, not only a scale. A
+residual `nonnegative` parameter stays log-charted (effectively positive), unlike a structural
+one. The engine differentiates residual coordinates through
+`ExecutableModelPlan::residual_chart_derivatives`, the same chart derivatives a fixed effect uses, never
+through an assumed `d sigma / d theta = sigma`. The built-in normal, log-normal and
+negative-binomial kinds need a scale in `[0, inf)`, so their residual parameters must declare a
+domain inside it (a `real` or negative-reaching `bounded` scale is a compile error); a `custom`
+likelihood owns its own admissibility, and a value outside its support is a record error, never a
+filtered record.
 
 Every operator has an exact closed-form derivative, validated through fourth order
 against an independent finite-difference oracle (see

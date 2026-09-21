@@ -887,11 +887,7 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
     let s = model.residual_parameter_ids().len();
     let n_latent = latent.len();
     let n = p + s + n_latent;
-    let sigma: Vec<f64> = model
-        .residual_parameter_values()
-        .into_iter()
-        .map(|(_, value)| value)
-        .collect();
+    let chart = model.residual_chart_derivatives();
     let pass = occasion_aware_second_order_pass_with_fixed(
         model,
         subject,
@@ -929,19 +925,19 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
         let residual_start = endpoint.residual_range.start;
         for la in 0..endpoint.residual_range.len() {
             let a = residual_start + la;
-            gradient[p + a] += local_gradient[1 + la] * sigma[a];
+            gradient[p + a] += local_gradient[1 + la] * chart[a].0;
             for i in 0..(p + n_latent) {
-                let cross = local_hessian[0][1 + la] * sigma[a] * g[i];
+                let cross = local_hessian[0][1 + la] * chart[a].0 * g[i];
                 hessian[struct_index(i)][p + a] += cross;
                 hessian[p + a][struct_index(i)] += cross;
             }
             for lb in 0..endpoint.residual_range.len() {
                 let b = residual_start + lb;
                 let value = if la == lb {
-                    local_hessian[1 + la][1 + la] * sigma[a] * sigma[a]
-                        + local_gradient[1 + la] * sigma[a]
+                    local_hessian[1 + la][1 + la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * chart[a].1
                 } else {
-                    local_hessian[1 + la][1 + lb] * sigma[a] * sigma[b]
+                    local_hessian[1 + la][1 + lb] * chart[a].0 * chart[b].0
                 };
                 hessian[p + a][p + b] += value;
             }
@@ -1418,6 +1414,7 @@ residual parameters (p + s = {})",
         .into_iter()
         .map(|(_, value)| value)
         .collect();
+    let chart = model.residual_chart_derivatives();
     let sensitivities = occasion_aware_directed_third_order_pass(
         model,
         subject,
@@ -1447,12 +1444,14 @@ residual parameters (p + s = {})",
     };
     let sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
+        .zip(&chart)
         .enumerate()
-        .map(|(a, &value)| {
+        .map(|(a, (&value, &chart))| {
             let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
             seed_residual_log_positive_through_directed(
                 n,
                 p + a,
+                chart,
                 value,
                 3,
                 total.d3.grading(),
@@ -1538,6 +1537,7 @@ residual parameters (p + s = {})",
         .into_iter()
         .map(|(_, value)| value)
         .collect();
+    let chart = model.residual_chart_derivatives();
     let local_policy = GradingPolicy::OccasionBlockGradient {
         shared_eta: q,
         block_width: r,
@@ -1579,12 +1579,14 @@ residual parameters (p + s = {})",
     };
     let sigma_duals: Vec<HigherOrderDual> = sigma
         .iter()
+        .zip(&chart)
         .enumerate()
-        .map(|(a, &value)| {
+        .map(|(a, (&value, &chart))| {
             let scale = model.chart_scale.as_ref().map_or(1.0, |cs| cs[p + a]);
             seed_residual_log_positive_through_directed(
                 n,
                 p + a,
+                chart,
                 value,
                 3,
                 total.d3.grading(),

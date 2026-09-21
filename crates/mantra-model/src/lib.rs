@@ -2569,6 +2569,25 @@ impl ExecutableModelPlan {
             .collect()
     }
 
+    /// The chart map of every residual coordinate at the current values: entry `a` is
+    /// `(dσ/dθ, d²σ/dθ², d³σ/dθ³, d⁴σ/dθ⁴)` for residual coordinate `θ_a`, in
+    /// `residual_parameter_ids` order. A `positive`/`nonnegative` scale is on the log chart (every
+    /// derivative is `σ`), a `bounded` parameter on the scaled-logit chart, a `greater_than` one on
+    /// the shifted-log chart and a `real` one on the identity chart — the same
+    /// `ParameterDomain::coordinate_derivatives` a fixed effect uses, so the engine never assumes
+    /// `dσ/dθ = σ`.
+    pub fn residual_chart_derivatives(&self) -> Vec<(f64, f64, f64, f64)> {
+        self.residual_parameter_ids()
+            .iter()
+            .map(|id| {
+                residual_chart_domain(self.compiled_parameter_domain(id)).coordinate_derivatives(
+                    self.parameter_value(id)
+                        .expect("compiled residual parameter"),
+                )
+            })
+            .collect()
+    }
+
     pub fn residual_parameter_values(&self) -> Vec<(String, f64)> {
         self.residual_parameter_ids()
             .iter()
@@ -10117,29 +10136,35 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 | ParameterDomain::Nonnegative => Ok(p.id.clone()),
             })
             .collect::<Result<Vec<_>>>()?;
-        // Residual scales are differentiated on a hard-coded log chart (`d sigma / d log sigma =
-        // sigma`) throughout the engine's residual-gradient paths, which would be silently wrong
-        // for any other chart. Only `positive` and `nonnegative` (log-charted, see
-        // `residual_chart_domain`) are supported; reject rather than differentiate the wrong
-        // coordinate.
-        if let Some(p) = self.parameters.iter().find(|p| {
-            p.role == ParameterRole::Residual
-                && !matches!(
-                    p.domain,
-                    ParameterDomain::Positive | ParameterDomain::Nonnegative
-                )
-        }) {
-            let domain_name = match p.domain {
-                ParameterDomain::Real => "real",
-                ParameterDomain::Bounded { .. } => "bounded",
-                ParameterDomain::GreaterThan { .. } => "greater_than",
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => unreachable!(),
-            };
-            return Err(MantraError::Unsupported(format!(
-                "residual parameter {} uses the {domain_name} domain, which is not supported for \
-residual parameters (residual scales are log-charted); use positive or nonnegative instead",
-                p.id.0
-            )));
+        // Every residual coordinate carries its own chart (`residual_chart_derivatives`): the log
+        // chart for `positive`/`nonnegative`, the shifted-log chart for `greater_than`, the scaled
+        // logit chart for `bounded` and the identity chart for `real`. The built-in Gaussian,
+        // log-normal and negative-binomial scales are nonnegative by definition, so their declared
+        // domain must lie in `[0, inf)`; a `custom` likelihood owns its own admissibility and a
+        // value outside its support surfaces as a record error, never a filtered record.
+        for endpoint in &self.endpoints {
+            if matches!(endpoint.likelihood, ObservationLikelihood::Custom { .. }) {
+                continue;
+            }
+            for id in likelihood_residual_parameter_ids(&endpoint.likelihood) {
+                let Some(p) = self
+                    .parameters
+                    .iter()
+                    .find(|p| p.id == id && p.role == ParameterRole::Residual)
+                else {
+                    continue;
+                };
+                if !domain_lies_within(&p.domain, Some(0.0), true) {
+                    return Err(MantraError::Validation(format!(
+                        "residual parameter {} is a scale of the built-in {} likelihood but \
+declares domain {:?}, which is not contained in [0, inf); declare positive, nonnegative, \
+greater_than with lower >= 0 or bounded with lower >= 0",
+                        p.id.0,
+                        likelihood_kind_name(&endpoint.likelihood),
+                        p.domain
+                    )));
+                }
+            }
         }
         if fixed_parameter_ids.is_empty() {
             return Err(MantraError::Validation(
@@ -11812,6 +11837,21 @@ fn validate_ode_component_references(
         )?;
     }
     Ok(())
+}
+
+/// The wire `kind` tag of an endpoint likelihood, for error messages.
+fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
+    match likelihood {
+        ObservationLikelihood::AdditiveNormal { .. } => "additive_normal",
+        ObservationLikelihood::ProportionalNormal { .. } => "proportional_normal",
+        ObservationLikelihood::CombinedNormal { .. } => "combined_normal",
+        ObservationLikelihood::LogNormal { .. } => "log_normal",
+        ObservationLikelihood::Custom { .. } => "custom",
+        ObservationLikelihood::Poisson => "poisson",
+        ObservationLikelihood::NegativeBinomial { .. } => "negative_binomial",
+        ObservationLikelihood::ExponentialTte => "exponential_tte",
+        ObservationLikelihood::BernoulliLogit => "bernoulli_logit",
+    }
 }
 
 /// The residual-error scale parameters one endpoint likelihood references, in the fixed field order
@@ -16880,17 +16920,17 @@ exactly zero",
     }
 
     #[test]
-    fn non_log_residual_parameter_domains_are_rejected() {
-        for (domain, name) in [
-            (ParameterDomain::GreaterThan { lower: 0.0 }, "greater_than"),
-            (
-                ParameterDomain::Bounded {
-                    lower: 0.0,
-                    upper: 1.0,
-                },
-                "bounded",
-            ),
-            (ParameterDomain::Real, "real"),
+    fn built_in_scale_residuals_must_declare_a_nonnegative_domain() {
+        // The legacy fixture's residual scales feed built-in normal likelihoods, which are
+        // undefined for a negative scale: a `real` or negative-reaching `bounded` declaration is
+        // an explicit error, not a NaN at the first record.
+        for domain in [
+            ParameterDomain::Real,
+            ParameterDomain::Bounded {
+                lower: -1.0,
+                upper: 1.0,
+            },
+            ParameterDomain::GreaterThan { lower: -0.5 },
         ] {
             let mut package = load_model_package(legacy_fixture()).unwrap().package;
             let residual = package
@@ -16901,12 +16941,145 @@ exactly zero",
                 .unwrap();
             residual.domain = domain;
             match package.compile() {
-                Err(MantraError::Unsupported(message)) => {
-                    assert!(message.contains(name), "{message}")
+                Err(MantraError::Validation(message)) => {
+                    assert!(message.contains("not contained in [0, inf)"), "{message}")
                 }
-                other => panic!("expected Unsupported for {name}, got {other:?}"),
+                other => panic!("expected Validation for {domain:?}, got {other:?}"),
             }
         }
+        // A scale that is nonnegative everywhere on a non-log chart is accepted.
+        for domain in [
+            ParameterDomain::Bounded {
+                lower: 0.0,
+                upper: 2.0,
+            },
+            ParameterDomain::GreaterThan { lower: 0.0 },
+        ] {
+            let mut package = load_model_package(legacy_fixture()).unwrap().package;
+            for p in package
+                .scientific_model
+                .parameters
+                .iter_mut()
+                .filter(|p| p.role == ParameterRole::Residual)
+            {
+                p.domain = domain;
+                p.value = 0.7;
+            }
+            package
+                .compile()
+                .unwrap_or_else(|e| panic!("{domain:?}: {e}"));
+        }
+    }
+
+    /// A `custom` endpoint whose single residual parameter `SHAPE` has the given `domain`/`value`.
+    fn custom_residual_package(domain: ParameterDomain, value: f64) -> ModelPackage {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let residual = package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .filter(|p| p.role == ParameterRole::Residual)
+            .collect::<Vec<_>>();
+        let keep = residual[0].id.clone();
+        drop(residual);
+        package
+            .scientific_model
+            .parameters
+            .retain(|p| p.role != ParameterRole::Residual || p.id == keep);
+        let parameter = package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .find(|p| p.id == keep)
+            .unwrap();
+        parameter.domain = domain;
+        parameter.value = value;
+        package.scientific_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            parameters: vec![keep.clone()],
+            observed_nll: Expression::Multiply {
+                args: vec![
+                    Expression::Fixed { id: keep },
+                    Expression::Add {
+                        args: vec![Expression::Prediction, Expression::Observation],
+                    },
+                ],
+            },
+            censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        package
+    }
+
+    #[test]
+    fn residual_chart_derivatives_match_finite_differences_on_every_declared_domain() {
+        // `residual_chart_derivatives` must be the derivatives of the map coordinate -> natural
+        // value that `with_residual_log_coordinates` actually applies. A log-chart Jacobian
+        // (`sigma`) reused for a bounded/real/shifted parameter fails every case but the first.
+        let cases = [
+            (ParameterDomain::Positive, 0.8, "log_"),
+            (
+                ParameterDomain::Bounded {
+                    lower: -1.0,
+                    upper: 3.0,
+                },
+                0.4,
+                "logit_",
+            ),
+            (ParameterDomain::Real, -1.3, ""),
+            (
+                ParameterDomain::GreaterThan { lower: -2.0 },
+                0.5,
+                "log_shifted_",
+            ),
+        ];
+        for (domain, value, label_prefix) in cases {
+            let plan = custom_residual_package(domain, value)
+                .compile()
+                .unwrap_or_else(|e| panic!("{domain:?}: {e}"));
+            let chart = plan.residual_chart_derivatives();
+            assert_eq!(chart.len(), 1);
+            let coordinate = plan.residual_log_coordinates()[0];
+            assert!(
+                plan.residual_coordinate_labels()[0].starts_with(label_prefix),
+                "{domain:?}: {:?}",
+                plan.residual_coordinate_labels()
+            );
+            let natural = |theta: f64| {
+                plan.with_residual_log_coordinates(&[theta])
+                    .unwrap()
+                    .residual_parameter_values()[0]
+                    .1
+            };
+            let h = 1e-3;
+            let d1 = (natural(coordinate + h) - natural(coordinate - h)) / (2.0 * h);
+            let d2 = (natural(coordinate + h) - 2.0 * natural(coordinate)
+                + natural(coordinate - h))
+                / (h * h);
+            assert!((natural(coordinate) - value).abs() < 1e-12, "{domain:?}");
+            assert!(
+                (chart[0].0 - d1).abs() < 1e-6 * d1.abs().max(1.0),
+                "{domain:?}: d1 {} vs finite difference {d1}",
+                chart[0].0
+            );
+            assert!(
+                (chart[0].1 - d2).abs() < 1e-4 * d2.abs().max(1.0),
+                "{domain:?}: d2 {} vs finite difference {d2}",
+                chart[0].1
+            );
+        }
+        // A non-log chart is genuinely different from `sigma`, so the finite-difference checks
+        // above discriminate: the bounded chart's Jacobian is not the parameter value.
+        let bounded = custom_residual_package(
+            ParameterDomain::Bounded {
+                lower: -1.0,
+                upper: 3.0,
+            },
+            0.4,
+        )
+        .compile()
+        .unwrap();
+        assert!((bounded.residual_chart_derivatives()[0].0 - 0.4).abs() > 0.1);
     }
 
     #[test]

@@ -62,8 +62,8 @@ use mantra_information::{
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
 use mantra_model::{
-    cholesky, EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy,
-    ScientificModel,
+    cholesky, EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, ParameterDomain,
+    RuntimePolicy, ScientificModel,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use serde::{Deserialize, Serialize};
@@ -1379,15 +1379,19 @@ fn residual_uncertainty(
                 id.0
             )));
         }
-        let relative_se = variance.sqrt();
-        let estimate = coordinates.residual[i].exp();
+        // First-order delta method through the residual's own chart: `dσ/dθ` is `σ` on the log
+        // chart but the logit/identity/shifted-log Jacobian for other declared domains.
+        let coordinate_se = variance.sqrt();
+        let estimate = model.residual_parameter_values()[i].1;
+        let standard_error = model.residual_chart_derivatives()[i].0 * coordinate_se;
         result.push(LegacyParameterUncertainty {
             parameter: id.0,
             estimate,
-            standard_error: estimate * relative_se,
-            relative_standard_error_percent: Some(100.0 * relative_se),
+            standard_error,
+            relative_standard_error_percent: (estimate != 0.0)
+                .then(|| 100.0 * standard_error / estimate.abs()),
             provenance: observed_uncertainty_provenance(
-                "log-positive residual-scale coordinates",
+                "residual coordinates on each parameter's declared chart",
                 "exact diagonal residual-coordinate curvature (issue #27; cross-coordinate observed curvature still omitted)",
                 "natural residual-scale parameter",
                 "first-order delta method",
@@ -1478,10 +1482,33 @@ pub(crate) fn covariance_boundary_diagnostics(model: &ExecutableModelPlan) -> Re
         }
     }
     for (id, value) in model.residual_parameter_values() {
-        if value < 1e-6 {
-            diagnostics.push(format!(
-                "residual-error scale {id} has collapsed toward zero ({value:.3e})"
-            ));
+        // Distance to the nearest declared-domain boundary: the scale collapsing to zero for a
+        // `positive`/`nonnegative` residual, the lower bound for a `greater_than` one, either end
+        // for a `bounded` one; a `real` residual has no boundary to collapse onto.
+        let domain = model
+            .model
+            .parameters
+            .iter()
+            .find(|parameter| parameter.id.0 == id)
+            .map(|parameter| parameter.domain);
+        let collapsed = match domain {
+            Some(ParameterDomain::Positive | ParameterDomain::Nonnegative) => value < 1e-6,
+            Some(ParameterDomain::GreaterThan { lower }) => value - lower < 1e-6,
+            Some(ParameterDomain::Bounded { lower, upper }) => {
+                let tolerance = 1e-6 * (upper - lower);
+                value - lower < tolerance || upper - value < tolerance
+            }
+            Some(ParameterDomain::Real) | None => false,
+        };
+        if collapsed {
+            diagnostics.push(match domain {
+                Some(ParameterDomain::Positive | ParameterDomain::Nonnegative) => {
+                    format!("residual-error scale {id} has collapsed toward zero ({value:.3e})")
+                }
+                _ => format!(
+                    "residual parameter {id} has collapsed onto its domain boundary ({value:.3e})"
+                ),
+            });
         }
     }
     if let Some(block) = model.occasion_block.as_ref() {
