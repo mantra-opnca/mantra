@@ -184,6 +184,15 @@ pub fn sample_observation_noise(
                 let alpha = custom.parameter_values.first().copied().unwrap_or(0.1);
                 Ok(rng.sample_negative_binomial(prediction.max(0.0), alpha) as f64)
             }
+            LikelihoodFamily::Distribution(family) => {
+                let params = custom.distribution_parameters(prediction).ok_or_else(|| {
+                    MantraError::Numerical(format!(
+                        "distribution {} was compiled without parameter bindings",
+                        family.name()
+                    ))
+                })?;
+                crate::distribution_sampler::sample_distribution(family, &params, rng)
+            }
             // A user-authored likelihood has no declared sampler. This Gaussian draw around the
             // prediction with the model's Fisher-weight variance has always been the behaviour for
             // plain `custom`, and is kept unchanged here; it is not the distribution the

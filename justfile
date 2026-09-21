@@ -95,6 +95,9 @@ validation:
     cargo run -q --release -p mantra-engine --example custom_likelihood_step_size_grid
     cargo run -q --release -p mantra-engine --example custom_likelihood_benchmark
     python3 validation/scripts/plot_custom_likelihood_diagnostics.py .
+    python3 validation/scripts/generate_likelihood_library_grid.py .
+    cargo run -q --release -p mantra-fit --example likelihood_library_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py .
     cargo run -q --release -p mantra-cli -- simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     cargo run -q --release -p mantra-cli -- evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     cargo run -q --release -p mantra-cli -- information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json

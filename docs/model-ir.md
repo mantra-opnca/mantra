@@ -89,7 +89,7 @@ kind (`one_compartment_linear`), the analytical linear mammillary kind
 (`mammillary_linear`, issue #32), or a general, possibly nonlinear ODE component
 (`generic_ode`, issue #29) — and one or more continuous endpoints on it (issue #46,
 below), each using additive-normal, proportional-normal, combined-normal, lognormal
-or a discrete/TTE/custom likelihood. The wire grammar uses arrays so future joint
+or a discrete/TTE/custom or library `distribution` likelihood ([`likelihood-library.md`](likelihood-library.md)). The wire grammar uses arrays so future joint
 models do not require another container redesign, but the compiler rejects multiple
 components as unsupported. It never drops them or executes only the first one.
 

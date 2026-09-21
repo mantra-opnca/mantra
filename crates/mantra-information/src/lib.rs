@@ -2478,6 +2478,7 @@ mod tests {
                 censored_nll: None,
                 fisher_weight: None,
                 expected_observation: None,
+                bindings: None,
             }),
             other => panic!("unexpected residual {other:?}"),
         };

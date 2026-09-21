@@ -1,9 +1,11 @@
 //! Typed scientific-model grammar, migration, and executable-plan contracts.
 
+pub mod distributions;
 mod higher_order_dual;
 mod special_functions;
 mod tensor;
 
+pub use distributions::{DistributionFamily, ParameterBinding, ParameterLink};
 pub use higher_order_dual::{GradingPolicy, HigherOrderDual};
 pub use tensor::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, Grading, Tensor2, Tensor3,
@@ -1290,6 +1292,13 @@ pub enum ObservationLikelihood {
     ExponentialTte,
     /// Convenience binary likelihood: Bernoulli logit with probability equal to expit(prediction).
     BernoulliLogit,
+    /// A library distribution (issue #82): a Stan-named family whose parameters are each bound to
+    /// the prediction (through a link), to a residual parameter or to a constant. See
+    /// `docs/likelihood-library.md` for the families, their parameters and support.
+    Distribution {
+        family: DistributionFamily,
+        parameters: BTreeMap<String, ParameterBinding>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1594,6 +1603,8 @@ pub enum LikelihoodFamily {
     NegativeBinomial,
     BernoulliLogit,
     ExponentialTte,
+    /// A library distribution; its sampler, moments and reports are keyed by the family.
+    Distribution(DistributionFamily),
     /// A user-authored `custom` likelihood: its distribution is whatever its expressions say.
     UserDefined,
 }
@@ -1606,6 +1617,7 @@ impl LikelihoodFamily {
             Self::NegativeBinomial => "negative_binomial",
             Self::BernoulliLogit => "bernoulli_logit",
             Self::ExponentialTte => "exponential_tte",
+            Self::Distribution(family) => family.name(),
             Self::UserDefined => "custom",
         }
     }
@@ -1643,6 +1655,40 @@ pub struct CompiledCustomLikelihood {
     pub censored_nll: Option<Expression>,
     pub fisher_weight: Option<Expression>,
     pub expected_observation: Option<Expression>,
+    /// For a library `distribution`: how each family parameter (canonical order) is obtained, so a
+    /// sampler can evaluate the parameters numerically. `None` for every other likelihood.
+    pub bindings: Option<Vec<CompiledBinding>>,
+}
+
+/// One family parameter's source, resolved against the endpoint's residual parameters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CompiledBinding {
+    Prediction(ParameterLink),
+    /// An index into `CompiledCustomLikelihood::parameter_values`.
+    Residual(usize),
+    Constant(f64),
+}
+
+impl CompiledCustomLikelihood {
+    /// The numeric value of each family parameter (canonical order) at `prediction`, for a library
+    /// `distribution`; `None` for any other likelihood.
+    pub fn distribution_parameters(&self, prediction: f64) -> Option<Vec<f64>> {
+        let bindings = self.bindings.as_ref()?;
+        Some(
+            bindings
+                .iter()
+                .map(|binding| match *binding {
+                    CompiledBinding::Prediction(ParameterLink::Identity) => prediction,
+                    CompiledBinding::Prediction(ParameterLink::Log) => prediction.exp(),
+                    CompiledBinding::Prediction(ParameterLink::Logit) => {
+                        1.0 / (1.0 + (-prediction).exp())
+                    }
+                    CompiledBinding::Residual(index) => self.parameter_values[index],
+                    CompiledBinding::Constant(value) => value,
+                })
+                .collect(),
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -9542,6 +9588,35 @@ transit_absorption_linear component"
                     )));
                 }
             }
+            ObservationLikelihood::Distribution { family, parameters } => {
+                distributions::validate_residual_bindings(*family, parameters, &self.parameters)?;
+                let built = distributions::build(*family, parameters)?;
+                if !built.uses_prediction {
+                    return Err(MantraError::Validation(format!(
+                        "distribution {} binds no parameter to the prediction, so the endpoint's \
+structural prediction would never enter the likelihood",
+                        family.name()
+                    )));
+                }
+                for expression in [
+                    Some(&built.observed_nll),
+                    built.censored_nll.as_ref(),
+                    built.fisher_weight.as_ref().ok(),
+                    built.expected_observation.as_ref(),
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    visit_expression_references(
+                        expression,
+                        definitions,
+                        fixed,
+                        &BTreeSet::new(),
+                        None,
+                        true,
+                    )?;
+                }
+            }
             _ => {}
         }
         let residual = resolve_likelihood(&endpoint.likelihood, fixed)?;
@@ -10224,7 +10299,10 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
         // domain must lie in `[0, inf)`; a `custom` likelihood owns its own admissibility and a
         // value outside its support surfaces as a record error, never a filtered record.
         for endpoint in &self.endpoints {
-            if matches!(endpoint.likelihood, ObservationLikelihood::Custom { .. }) {
+            if matches!(
+                endpoint.likelihood,
+                ObservationLikelihood::Custom { .. } | ObservationLikelihood::Distribution { .. }
+            ) {
                 continue;
             }
             for id in likelihood_residual_parameter_ids(&endpoint.likelihood) {
@@ -11932,6 +12010,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::NegativeBinomial { .. } => "negative_binomial",
         ObservationLikelihood::ExponentialTte => "exponential_tte",
         ObservationLikelihood::BernoulliLogit => "bernoulli_logit",
+        ObservationLikelihood::Distribution { .. } => "distribution",
     }
 }
 
@@ -11951,6 +12030,9 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         ObservationLikelihood::NegativeBinomial { alpha } => vec![alpha.clone()],
         ObservationLikelihood::ExponentialTte => vec![],
         ObservationLikelihood::BernoulliLogit => vec![],
+        ObservationLikelihood::Distribution { family, parameters } => {
+            distributions::residual_ids(*family, parameters)
+        }
     }
 }
 
@@ -12007,6 +12089,25 @@ pub fn resolve_likelihood(
                 censored_nll: censored_nll.clone(),
                 fisher_weight: fisher_weight.clone(),
                 expected_observation: expected_observation.clone(),
+                bindings: None,
+            }))
+        }
+        ObservationLikelihood::Distribution { family, parameters } => {
+            let built = distributions::build(*family, parameters)?;
+            let mut values = Vec::with_capacity(built.residual_ids.len());
+            for id in &built.residual_ids {
+                values.push(value(id)?);
+            }
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                family: LikelihoodFamily::Distribution(*family),
+                expected_information: built.expected_information(),
+                parameter_ids: built.residual_ids.clone(),
+                parameter_values: values,
+                observed_nll: built.observed_nll,
+                censored_nll: built.censored_nll,
+                fisher_weight: built.fisher_weight.ok(),
+                expected_observation: built.expected_observation,
+                bindings: Some(distributions::compiled_bindings(*family, parameters)),
             }))
         }
         ObservationLikelihood::Poisson => {
@@ -12044,6 +12145,7 @@ pub fn resolve_likelihood(
                     denominator: Box::new(Expression::Prediction),
                 }),
                 expected_observation: Some(Expression::Prediction),
+                bindings: None,
             }))
         }
         ObservationLikelihood::NegativeBinomial { alpha } => {
@@ -12118,6 +12220,7 @@ pub fn resolve_likelihood(
                 censored_nll: None,
                 fisher_weight,
                 expected_observation: Some(Expression::Prediction),
+                bindings: None,
             }))
         }
         ObservationLikelihood::ExponentialTte => {
@@ -12147,6 +12250,7 @@ pub fn resolve_likelihood(
                     numerator: Box::new(Expression::Constant { value: 1.0 }),
                     denominator: Box::new(Expression::Prediction),
                 }),
+                bindings: None,
             }))
         }
         ObservationLikelihood::BernoulliLogit => {
@@ -12180,6 +12284,7 @@ pub fn resolve_likelihood(
                 expected_observation: Some(Expression::Expit {
                     arg: Box::new(Expression::Prediction),
                 }),
+                bindings: None,
             }))
         }
     };
@@ -17376,6 +17481,310 @@ exactly zero",
                 .expected_information_support(),
             ExpectedInformationSupport::ClosedForm
         );
+    }
+
+    /// The legacy fixture's endpoint given a `distribution` likelihood parsed from wire JSON, with
+    /// the fixture's two residual parameters reshaped by `reshape`.
+    fn distribution_package(
+        likelihood: serde_json::Value,
+        reshape: impl Fn(&mut PopulationParameter),
+    ) -> ModelPackage {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.endpoints[0].likelihood =
+            serde_json::from_value(likelihood).expect("distribution wire form parses");
+        for parameter in package
+            .scientific_model
+            .parameters
+            .iter_mut()
+            .filter(|p| p.role == ParameterRole::Residual)
+        {
+            reshape(parameter);
+        }
+        package
+    }
+
+    fn residual_ids_of(package: &ModelPackage) -> Vec<String> {
+        package
+            .compile()
+            .unwrap()
+            .residual_parameter_ids()
+            .into_iter()
+            .map(|id| id.0)
+            .collect()
+    }
+
+    #[test]
+    fn distribution_likelihoods_compile_with_canonical_residual_order() {
+        let residual_names: Vec<String> = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .scientific_model
+            .parameters
+            .iter()
+            .filter(|p| p.role == ParameterRole::Residual)
+            .map(|p| p.id.0.clone())
+            .collect();
+        let (a, b) = (residual_names[0].clone(), residual_names[1].clone());
+        // `student_t(nu, mu, sigma)`: residual coordinates follow the family's parameter order
+        // (nu, then sigma), not the alphabetical order of the JSON keys or the declaration order.
+        let package = distribution_package(
+            serde_json::json!({
+                "kind": "distribution", "family": "student_t",
+                "parameters": {
+                    "sigma": {"residual": {"id": a}},
+                    "mu": {"prediction": {}},
+                    "nu": {"residual": {"id": b}},
+                }
+            }),
+            |_| {},
+        );
+        assert_eq!(residual_ids_of(&package), vec![b.clone(), a.clone()]);
+        let plan = package.compile().unwrap();
+        let ResidualError::Custom(custom) = &plan.endpoints[0].residual else {
+            panic!("expected a library likelihood")
+        };
+        assert_eq!(
+            custom.family,
+            LikelihoodFamily::Distribution(DistributionFamily::StudentT)
+        );
+        assert_eq!(
+            custom.expected_information,
+            ExpectedInformationSupport::ClosedForm
+        );
+        // Canonical order (nu, mu, sigma): nu and sigma resolve to the residual values, mu to the
+        // prediction (identity link by default).
+        let values = plan.residual_parameter_values();
+        let (nu, sigma) = (values[0].1, values[1].1);
+        assert_eq!(
+            custom.distribution_parameters(3.5),
+            Some(vec![nu, 3.5, sigma])
+        );
+    }
+
+    #[test]
+    fn distribution_links_and_probability_residuals_compile() {
+        let residual = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .scientific_model
+            .parameters
+            .iter()
+            .find(|p| p.role == ParameterRole::Residual)
+            .unwrap()
+            .id
+            .0
+            .clone();
+        // beta_proportion: mu through a logit link, kappa a residual.
+        let package = distribution_package(
+            serde_json::json!({
+                "kind": "distribution", "family": "beta_proportion",
+                "parameters": {
+                    "mu": {"prediction": {"link": "logit"}},
+                    "kappa": {"residual": {"id": residual}},
+                }
+            }),
+            |_| {},
+        );
+        let plan = package.compile().unwrap();
+        let ResidualError::Custom(custom) = &plan.endpoints[0].residual else {
+            panic!()
+        };
+        let parameters = custom.distribution_parameters(0.0).unwrap();
+        assert!((parameters[0] - 0.5).abs() < 1e-15, "expit(0) = 1/2");
+        // A probability as a residual parameter: bounded(0, 1) on a real chart (Stage 1). Bernoulli
+        // theta is a residual and the prediction drives nothing, so it is rejected; binding the
+        // prediction to a `mu`-like parameter elsewhere is what makes a likelihood well posed.
+        let no_prediction = distribution_package(
+            serde_json::json!({
+                "kind": "distribution", "family": "bernoulli",
+                "parameters": {"theta": {"residual": {"id": residual}}}
+            }),
+            |p| {
+                p.domain = ParameterDomain::Bounded {
+                    lower: 0.0,
+                    upper: 1.0,
+                };
+                p.value = 0.4;
+            },
+        );
+        match no_prediction.compile() {
+            Err(MantraError::Validation(message)) => {
+                assert!(
+                    message.contains("binds no parameter to the prediction"),
+                    "{message}"
+                )
+            }
+            other => panic!("expected Validation, got {other:?}"),
+        }
+        // A real-domain residual is legal as a location shift (identity chart).
+        let shift = distribution_package(
+            serde_json::json!({
+                "kind": "distribution", "family": "normal",
+                "parameters": {
+                    "mu": {"residual": {"id": residual}},
+                    "sigma": {"prediction": {"link": "log"}},
+                }
+            }),
+            |p| {
+                p.domain = ParameterDomain::Real;
+                p.value = -0.2;
+            },
+        );
+        let plan = shift.compile().unwrap();
+        assert_eq!(plan.residual_chart_derivatives()[0], (1.0, 0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn distribution_bindings_are_validated() {
+        let names: Vec<String> = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .scientific_model
+            .parameters
+            .iter()
+            .filter(|p| p.role == ParameterRole::Residual)
+            .map(|p| p.id.0.clone())
+            .collect();
+        let r = names[0].clone();
+        let cases: Vec<(&str, serde_json::Value, &str)> = vec![
+            (
+                "unknown parameter",
+                serde_json::json!({"kind": "distribution", "family": "normal", "parameters": {
+                    "mu": {"prediction": {}}, "sigma": {"residual": {"id": r}}, "tau": {"constant": {"value": 1.0}}}}),
+                "unknown parameter tau",
+            ),
+            (
+                "missing parameter",
+                serde_json::json!({"kind": "distribution", "family": "normal", "parameters": {
+                    "mu": {"prediction": {}}}}),
+                "parameter sigma is not bound",
+            ),
+            (
+                "log link on a real parameter",
+                serde_json::json!({"kind": "distribution", "family": "normal", "parameters": {
+                    "mu": {"prediction": {"link": "log"}}, "sigma": {"residual": {"id": r}}}}),
+                "link cannot bind parameter mu",
+            ),
+            (
+                "logit link on a positive parameter",
+                serde_json::json!({"kind": "distribution", "family": "normal", "parameters": {
+                    "mu": {"prediction": {}}, "sigma": {"prediction": {"link": "logit"}}}}),
+                "link cannot bind parameter sigma",
+            ),
+            (
+                "support parameter must be constant",
+                serde_json::json!({"kind": "distribution", "family": "binomial", "parameters": {
+                    "n": {"residual": {"id": r}}, "theta": {"prediction": {"link": "logit"}}}}),
+                "must be a constant",
+            ),
+            (
+                "non-integer trial count",
+                serde_json::json!({"kind": "distribution", "family": "binomial", "parameters": {
+                    "n": {"constant": {"value": 2.5}}, "theta": {"prediction": {"link": "logit"}}}}),
+                "must be a positive integer",
+            ),
+            (
+                "unbound ordinal cutpoint increments",
+                serde_json::json!({"kind": "distribution", "family": "ordered_logistic", "parameters": {
+                    "eta": {"prediction": {}}, "c1": {"constant": {"value": 0.0}}}}),
+                "at least three categories",
+            ),
+        ];
+        for (label, likelihood, expected) in cases {
+            match distribution_package(likelihood, |_| {}).compile() {
+                Err(MantraError::Validation(message)) => {
+                    assert!(message.contains(expected), "{label}: {message}")
+                }
+                other => panic!("{label}: expected Validation, got {other:?}"),
+            }
+        }
+        // A residual parameter must declare a domain inside the family parameter's admissible set:
+        // a `real` sigma, and a probability outside (0, 1), are rejected at compile time.
+        let real_sigma = distribution_package(
+            serde_json::json!({"kind": "distribution", "family": "normal", "parameters": {
+                "mu": {"prediction": {}}, "sigma": {"residual": {"id": r}}}}),
+            |p| {
+                p.domain = ParameterDomain::Real;
+                p.value = 0.5;
+            },
+        );
+        match real_sigma.compile() {
+            Err(MantraError::Validation(message)) => {
+                assert!(message.contains("must be positive"), "{message}")
+            }
+            other => panic!("expected Validation, got {other:?}"),
+        }
+        let wide_probability = distribution_package(
+            serde_json::json!({"kind": "distribution", "family": "binomial", "parameters": {
+                "n": {"constant": {"value": 5.0}}, "theta": {"residual": {"id": r}}}}),
+            |p| {
+                p.domain = ParameterDomain::Bounded {
+                    lower: 0.0,
+                    upper: 2.0,
+                };
+                p.value = 0.5;
+            },
+        );
+        assert!(wide_probability.compile().is_err());
+        // A structural parameter cannot back a residual binding.
+        let structural = distribution_package(
+            serde_json::json!({"kind": "distribution", "family": "normal", "parameters": {
+                "mu": {"prediction": {}}, "sigma": {"residual": {"id": "CL"}}}}),
+            |_| {},
+        );
+        match structural.compile() {
+            Err(MantraError::Validation(message)) => {
+                assert!(message.contains("role 'residual'"), "{message}")
+            }
+            other => panic!("expected Validation, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn distribution_information_support_follows_the_prediction_binding() {
+        let r = load_model_package(legacy_fixture())
+            .unwrap()
+            .package
+            .scientific_model
+            .parameters
+            .iter()
+            .find(|p| p.role == ParameterRole::Residual)
+            .unwrap()
+            .id
+            .0
+            .clone();
+        let support = |family: &str, parameters: serde_json::Value| {
+            let plan = distribution_package(
+                serde_json::json!({"kind": "distribution", "family": family, "parameters": parameters}),
+                |_| {},
+            )
+            .compile()
+            .unwrap();
+            plan.endpoints[0].residual.expected_information_support()
+        };
+        // Poisson through a log link has a closed-form weight; a beta has none (trigamma), and a
+        // mixed binding of the prediction to two parameters has none either.
+        assert_eq!(
+            support(
+                "poisson",
+                serde_json::json!({"lambda": {"prediction": {"link": "log"}}})
+            ),
+            ExpectedInformationSupport::ClosedForm
+        );
+        assert!(matches!(
+            support(
+                "beta",
+                serde_json::json!({"alpha": {"prediction": {"link": "log"}}, "beta": {"residual": {"id": r}}})
+            ),
+            ExpectedInformationSupport::Unsupported(reason) if reason.contains("no closed-form")
+        ));
+        assert!(matches!(
+            support(
+                "normal",
+                serde_json::json!({"mu": {"prediction": {}}, "sigma": {"prediction": {"link": "log"}}})
+            ),
+            ExpectedInformationSupport::Unsupported(reason) if reason.contains("more than one")
+        ));
     }
 
     #[test]

@@ -63,8 +63,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   model of a multi-endpoint plan. Per-endpoint metric weighting is an open
   decision gate (`validation/multi_endpoint/README.md`), not implemented.
 - Continuous built-in likelihoods, censored contributions, convenience
-  discrete/TTE likelihoods, and typed custom likelihood expressions are
-  supported within their documented contracts. Arbitrary user callbacks are not.
+  discrete/TTE likelihoods, the Stan-named `distribution` library (28 families,
+  `docs/likelihood-library.md`, issue #82), and typed custom likelihood
+  expressions are supported within their documented contracts. Every compiled
+  likelihood carries a typed `LikelihoodFamily` and declares its
+  `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
+  never on a name string. Arbitrary user callbacks are not supported.
 - `v1alpha1`, `v1alpha2`, `v1alpha3`, and `v1alpha4` are supported **read-only
   migration inputs**. Loading them must preserve semantics and source records;
   new output is always v1alpha5. One narrow, explicitly-called-out exception: a v1alpha2/

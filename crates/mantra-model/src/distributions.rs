@@ -1,0 +1,1137 @@
+//! The built-in distribution library (issue #82): Stan-named families expressed as typed
+//! likelihood expression trees.
+//!
+//! A `distribution` endpoint likelihood names a [`DistributionFamily`] and binds each of the
+//! family's parameters (Stan's names and parametrisation) to the endpoint's `prediction` through a
+//! link, to a `residual` parameter, or to a `constant`. [`build`] turns that into the same
+//! `observed_nll` / `censored_nll` / `fisher_weight` / `expected_observation` slots a hand-written
+//! `custom` likelihood fills, so every derivative, information, fit and geometry path that already
+//! consumes `custom` consumes a library family unchanged.
+//!
+//! Every negative log-likelihood is the **full** density or mass (normalising constants included),
+//! so values are comparable across families and against external references. Data that lies outside
+//! a family's support is a record error, not a silently wrong value: each support condition is a
+//! data-only `select` whose losing branch is `ln(-1)`, which the evaluator reports as a domain error
+//! (and whose winning branch is `ln(1) = 0`, adding nothing).
+
+use crate::{
+    ExpectedInformationSupport, Expression, ParameterDomain, ParameterRole, SelectComparison,
+};
+use mantra_types::{MantraError, Result, SemanticId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::{Add, Div, Mul, Neg, Sub};
+
+/// A distribution family, named as Stan names it where Stan has it.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum DistributionFamily {
+    Normal,
+    StudentT,
+    Cauchy,
+    DoubleExponential,
+    Logistic,
+    Gumbel,
+    SkewNormal,
+    Lognormal,
+    Gamma,
+    /// `gamma` reparametrised by its mean `mu` and shape `alpha` (rate `alpha / mu`): the
+    /// constant-coefficient-of-variation residual model.
+    GammaMean,
+    InvGamma,
+    ChiSquare,
+    Exponential,
+    Weibull,
+    Frechet,
+    Rayleigh,
+    Pareto,
+    Beta,
+    BetaProportion,
+    Poisson,
+    #[serde(rename = "neg_binomial_2")]
+    NegBinomial2,
+    Binomial,
+    Bernoulli,
+    BetaBinomial,
+    Geometric,
+    /// `y - 1 ~ Binomial(n, theta)`, so `y` takes values `1..=n + 1` (the shifted binomial of a CUB
+    /// rating model).
+    ShiftedBinomial,
+    DiscreteUniform,
+    /// Ordinal logistic regression with cutpoints parametrised by their first value `c1` and
+    /// positive increments `d2, d3, ...`: `K` categories take `c1` plus `K - 2` increments.
+    OrderedLogistic,
+}
+
+impl DistributionFamily {
+    pub const ALL: [DistributionFamily; 28] = [
+        Self::Normal,
+        Self::StudentT,
+        Self::Cauchy,
+        Self::DoubleExponential,
+        Self::Logistic,
+        Self::Gumbel,
+        Self::SkewNormal,
+        Self::Lognormal,
+        Self::Gamma,
+        Self::GammaMean,
+        Self::InvGamma,
+        Self::ChiSquare,
+        Self::Exponential,
+        Self::Weibull,
+        Self::Frechet,
+        Self::Rayleigh,
+        Self::Pareto,
+        Self::Beta,
+        Self::BetaProportion,
+        Self::Poisson,
+        Self::NegBinomial2,
+        Self::Binomial,
+        Self::Bernoulli,
+        Self::BetaBinomial,
+        Self::Geometric,
+        Self::ShiftedBinomial,
+        Self::DiscreteUniform,
+        Self::OrderedLogistic,
+    ];
+
+    /// The wire name (`snake_case`, identical to the serialised form).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::StudentT => "student_t",
+            Self::Cauchy => "cauchy",
+            Self::DoubleExponential => "double_exponential",
+            Self::Logistic => "logistic",
+            Self::Gumbel => "gumbel",
+            Self::SkewNormal => "skew_normal",
+            Self::Lognormal => "lognormal",
+            Self::Gamma => "gamma",
+            Self::GammaMean => "gamma_mean",
+            Self::InvGamma => "inv_gamma",
+            Self::ChiSquare => "chi_square",
+            Self::Exponential => "exponential",
+            Self::Weibull => "weibull",
+            Self::Frechet => "frechet",
+            Self::Rayleigh => "rayleigh",
+            Self::Pareto => "pareto",
+            Self::Beta => "beta",
+            Self::BetaProportion => "beta_proportion",
+            Self::Poisson => "poisson",
+            Self::NegBinomial2 => "neg_binomial_2",
+            Self::Binomial => "binomial",
+            Self::Bernoulli => "bernoulli",
+            Self::BetaBinomial => "beta_binomial",
+            Self::Geometric => "geometric",
+            Self::ShiftedBinomial => "shifted_binomial",
+            Self::DiscreteUniform => "discrete_uniform",
+            Self::OrderedLogistic => "ordered_logistic",
+        }
+    }
+
+    /// Whether observations are integer-valued (counts, categories).
+    pub fn is_discrete(self) -> bool {
+        matches!(
+            self,
+            Self::Poisson
+                | Self::NegBinomial2
+                | Self::Binomial
+                | Self::Bernoulli
+                | Self::BetaBinomial
+                | Self::Geometric
+                | Self::ShiftedBinomial
+                | Self::DiscreteUniform
+                | Self::OrderedLogistic
+        )
+    }
+}
+
+/// How a family parameter's value is obtained from the endpoint prediction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ParameterLink {
+    /// `parameter = prediction`.
+    #[default]
+    Identity,
+    /// `parameter = exp(prediction)`: maps the real line into `(0, inf)`.
+    Log,
+    /// `parameter = expit(prediction)`: maps the real line into `(0, 1)`.
+    Logit,
+}
+
+/// Where one family parameter's value comes from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum ParameterBinding {
+    /// The endpoint prediction, through `link`.
+    Prediction {
+        #[serde(default)]
+        link: ParameterLink,
+    },
+    /// A fitted `role: residual` population parameter.
+    Residual { id: SemanticId },
+    /// A fixed model constant (required for `n`, `y_min`, `lower`, `upper`, which shape the support).
+    Constant { value: f64 },
+}
+
+/// The admissible set of one family parameter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParamDomain {
+    Real,
+    Positive,
+    /// The open interval `(0, 1)`.
+    Unit,
+    /// A positive integer constant.
+    PositiveInteger,
+    /// An integer constant (any sign).
+    Integer,
+}
+
+impl ParamDomain {
+    fn describe(self) -> &'static str {
+        match self {
+            Self::Real => "a real number",
+            Self::Positive => "positive",
+            Self::Unit => "in (0, 1)",
+            Self::PositiveInteger => "a positive integer",
+            Self::Integer => "an integer",
+        }
+    }
+
+    fn admits_value(self, value: f64) -> bool {
+        value.is_finite()
+            && match self {
+                Self::Real => true,
+                Self::Positive => value > 0.0,
+                Self::Unit => value > 0.0 && value < 1.0,
+                Self::PositiveInteger => value >= 1.0 && value.fract() == 0.0,
+                Self::Integer => value.fract() == 0.0,
+            }
+    }
+
+    /// Whether every value a residual parameter declared with `declared` can take satisfies this
+    /// domain. A residual `nonnegative` parameter is log-charted and never sits exactly at zero, so
+    /// it counts as positive here, as it does for the built-in scale kinds.
+    pub fn admits_declared(self, declared: &ParameterDomain) -> bool {
+        match self {
+            Self::Real => true,
+            Self::Positive => match declared {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => true,
+                ParameterDomain::Bounded { lower, .. } => *lower >= 0.0,
+                ParameterDomain::GreaterThan { lower } => *lower >= 0.0,
+                ParameterDomain::Real => false,
+            },
+            Self::Unit => {
+                matches!(declared, ParameterDomain::Bounded { lower, upper } if *lower >= 0.0 && *upper <= 1.0)
+            }
+            Self::PositiveInteger | Self::Integer => false,
+        }
+    }
+}
+
+/// One family parameter.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParamSpec {
+    pub name: String,
+    pub domain: ParamDomain,
+    /// A parameter that shapes the support (`n`, `y_min`, `lower`, `upper`) must be a constant.
+    pub constant_only: bool,
+}
+
+fn spec(name: &str, domain: ParamDomain) -> ParamSpec {
+    ParamSpec {
+        name: name.into(),
+        domain,
+        constant_only: false,
+    }
+}
+
+fn constant_spec(name: &str, domain: ParamDomain) -> ParamSpec {
+    ParamSpec {
+        name: name.into(),
+        domain,
+        constant_only: true,
+    }
+}
+
+impl DistributionFamily {
+    /// The parameters, in canonical order (the order residual coordinates are laid out in). For
+    /// `ordered_logistic` the cutpoint count is read off `provided`: `c1` and `d2..d{K-1}`.
+    pub fn param_specs(
+        self,
+        provided: &BTreeMap<String, ParameterBinding>,
+    ) -> Result<Vec<ParamSpec>> {
+        use ParamDomain::*;
+        Ok(match self {
+            Self::Normal | Self::Cauchy | Self::DoubleExponential | Self::Logistic => {
+                vec![spec("mu", Real), spec("sigma", Positive)]
+            }
+            Self::Lognormal => vec![spec("mu", Real), spec("sigma", Positive)],
+            Self::StudentT => vec![
+                spec("nu", Positive),
+                spec("mu", Real),
+                spec("sigma", Positive),
+            ],
+            Self::Gumbel => vec![spec("mu", Real), spec("beta", Positive)],
+            Self::SkewNormal => vec![
+                spec("xi", Real),
+                spec("omega", Positive),
+                spec("alpha", Real),
+            ],
+            Self::Gamma | Self::InvGamma => vec![spec("alpha", Positive), spec("beta", Positive)],
+            Self::GammaMean => vec![spec("mu", Positive), spec("alpha", Positive)],
+            Self::ChiSquare => vec![spec("nu", Positive)],
+            Self::Exponential => vec![spec("beta", Positive)],
+            Self::Weibull | Self::Frechet => vec![spec("alpha", Positive), spec("sigma", Positive)],
+            Self::Rayleigh => vec![spec("sigma", Positive)],
+            Self::Pareto => vec![constant_spec("y_min", Positive), spec("alpha", Positive)],
+            Self::Beta => vec![spec("alpha", Positive), spec("beta", Positive)],
+            Self::BetaProportion => vec![spec("mu", Unit), spec("kappa", Positive)],
+            Self::Poisson => vec![spec("lambda", Positive)],
+            Self::NegBinomial2 => vec![spec("mu", Positive), spec("phi", Positive)],
+            Self::Binomial | Self::ShiftedBinomial => {
+                vec![constant_spec("n", PositiveInteger), spec("theta", Unit)]
+            }
+            Self::Bernoulli => vec![spec("theta", Unit)],
+            Self::BetaBinomial => vec![
+                constant_spec("n", PositiveInteger),
+                spec("alpha", Positive),
+                spec("beta", Positive),
+            ],
+            Self::Geometric => vec![spec("p", Unit)],
+            Self::DiscreteUniform => vec![
+                constant_spec("lower", Integer),
+                constant_spec("upper", Integer),
+            ],
+            Self::OrderedLogistic => {
+                let increments = provided
+                    .keys()
+                    .filter_map(|k| k.strip_prefix('d')?.parse::<usize>().ok())
+                    .max()
+                    .unwrap_or(1);
+                let mut specs = vec![spec("eta", Real), spec("c1", Real)];
+                specs.extend((2..=increments).map(|j| spec(&format!("d{j}"), Positive)));
+                specs
+            }
+        })
+    }
+}
+
+/// Everything a family contributes to a compiled likelihood.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuiltDistribution {
+    pub observed_nll: Expression,
+    /// `-ln P(Y <= lloq)` for a left-censored record; `None` where the CDF has no closed form here.
+    pub censored_nll: Option<Expression>,
+    /// `E[Y]`, where it exists in closed form; `None` for families whose mean may be undefined.
+    pub expected_observation: Option<Expression>,
+    /// The Fisher weight for the prediction, or why none is available.
+    pub fisher_weight: std::result::Result<Expression, &'static str>,
+    /// The residual parameter ids in canonical family-parameter order.
+    pub residual_ids: Vec<SemanticId>,
+    /// Whether any parameter is bound to the prediction.
+    pub uses_prediction: bool,
+}
+
+impl BuiltDistribution {
+    pub fn expected_information(&self) -> ExpectedInformationSupport {
+        match self.fisher_weight {
+            Ok(_) => ExpectedInformationSupport::ClosedForm,
+            Err(reason) => ExpectedInformationSupport::Unsupported(reason),
+        }
+    }
+}
+
+// ---- expression builder -------------------------------------------------------------------------
+
+#[derive(Clone)]
+struct E(Expression);
+
+fn c(value: f64) -> E {
+    E(Expression::Constant { value })
+}
+
+fn boxed(e: E) -> Box<Expression> {
+    Box::new(e.0)
+}
+
+impl Add for E {
+    type Output = E;
+    fn add(self, rhs: E) -> E {
+        E(Expression::Add {
+            args: vec![self.0, rhs.0],
+        })
+    }
+}
+impl Sub for E {
+    type Output = E;
+    fn sub(self, rhs: E) -> E {
+        E(Expression::Subtract {
+            left: boxed(self),
+            right: boxed(rhs),
+        })
+    }
+}
+impl Mul for E {
+    type Output = E;
+    fn mul(self, rhs: E) -> E {
+        E(Expression::Multiply {
+            args: vec![self.0, rhs.0],
+        })
+    }
+}
+impl Div for E {
+    type Output = E;
+    fn div(self, rhs: E) -> E {
+        E(Expression::Divide {
+            numerator: boxed(self),
+            denominator: boxed(rhs),
+        })
+    }
+}
+impl Neg for E {
+    type Output = E;
+    fn neg(self) -> E {
+        E(Expression::Negate { arg: boxed(self) })
+    }
+}
+
+impl E {
+    fn ln(self) -> E {
+        E(Expression::Log { arg: boxed(self) })
+    }
+    fn exp(self) -> E {
+        E(Expression::Exp { arg: boxed(self) })
+    }
+    fn log1p(self) -> E {
+        E(Expression::Log1p { arg: boxed(self) })
+    }
+    fn expm1(self) -> E {
+        E(Expression::Expm1 { arg: boxed(self) })
+    }
+    fn lgamma(self) -> E {
+        E(Expression::Lgamma { arg: boxed(self) })
+    }
+    fn sqrt(self) -> E {
+        E(Expression::Sqrt { arg: boxed(self) })
+    }
+    fn abs(self) -> E {
+        E(Expression::Abs { arg: boxed(self) })
+    }
+    fn sin(self) -> E {
+        E(Expression::Sin { arg: boxed(self) })
+    }
+    fn atan(self) -> E {
+        E(Expression::Atan { arg: boxed(self) })
+    }
+    fn softplus(self) -> E {
+        E(Expression::Softplus { arg: boxed(self) })
+    }
+    fn expit(self) -> E {
+        E(Expression::Expit { arg: boxed(self) })
+    }
+    fn log_ndtr(self) -> E {
+        E(Expression::LogNdtr { arg: boxed(self) })
+    }
+    fn lbeta(self, other: E) -> E {
+        E(Expression::Lbeta {
+            left: boxed(self),
+            right: boxed(other),
+        })
+    }
+    fn pow(self, exponent: E) -> E {
+        E(Expression::Pow {
+            base: boxed(self),
+            exponent: boxed(exponent),
+        })
+    }
+    fn min(self, other: E) -> E {
+        E(Expression::Min {
+            left: boxed(self),
+            right: boxed(other),
+        })
+    }
+    fn max(self, other: E) -> E {
+        E(Expression::Max {
+            left: boxed(self),
+            right: boxed(other),
+        })
+    }
+    fn sq(self) -> E {
+        self.clone() * self
+    }
+    fn recip(self) -> E {
+        c(1.0) / self
+    }
+}
+
+fn y() -> E {
+    E(Expression::Observation)
+}
+
+fn lloq() -> E {
+    E(Expression::Lloq)
+}
+
+fn ln_2pi() -> f64 {
+    (2.0 * std::f64::consts::PI).ln()
+}
+
+/// `ln(-1)` when `lhs cmp rhs` fails and `ln(1) = 0` otherwise: a data-only support condition that
+/// adds nothing when satisfied and is reported as a domain error (a record error) when violated.
+fn require(cmp: SelectComparison, lhs: E, rhs: E) -> E {
+    E(Expression::Select {
+        cmp,
+        lhs: boxed(lhs),
+        rhs: boxed(rhs),
+        then: boxed(c(1.0)),
+        otherwise: boxed(c(-1.0)),
+    })
+    .ln()
+}
+
+fn require_ge(lhs: E, rhs: E) -> E {
+    require(SelectComparison::Ge, lhs, rhs)
+}
+
+fn require_gt(lhs: E, rhs: E) -> E {
+    require(SelectComparison::Gt, lhs, rhs)
+}
+
+/// Observations must be integers, to within `3e-7` (`|sin(pi y)| <= 1e-6`).
+fn require_integer() -> E {
+    require_ge(c(1e-6), (c(std::f64::consts::PI) * y()).sin().abs())
+}
+
+fn sum(terms: Vec<E>) -> E {
+    E(Expression::Add {
+        args: terms.into_iter().map(|t| t.0).collect(),
+    })
+}
+
+/// The bound value of parameter `name` as an expression, plus (for a constant) its numeric value.
+struct Params {
+    exprs: BTreeMap<String, E>,
+    constants: BTreeMap<String, f64>,
+}
+
+impl Params {
+    fn p(&self, name: &str) -> E {
+        self.exprs[name].clone()
+    }
+    fn k(&self, name: &str) -> f64 {
+        self.constants[name]
+    }
+}
+
+/// `-ln f` for the standard location-scale kernels, `z = (y - mu) / sigma`.
+fn z_of(mu: &E, sigma: &E) -> E {
+    (y() - mu.clone()) / sigma.clone()
+}
+
+fn lchoose(n: E, k: E) -> E {
+    (n.clone() + c(1.0)).lgamma() - (k.clone() + c(1.0)).lgamma() - (n - k + c(1.0)).lgamma()
+}
+
+/// `-ln(1 - exp(-x))` for `x > 0`, stable for small and large `x`.
+fn neg_log_one_minus_exp_neg(x: E) -> E {
+    -((-x).expm1().ln_neg())
+}
+
+impl E {
+    /// `ln(-v)` for a value known to be negative (`expm1(-x) < 0`).
+    fn ln_neg(self) -> E {
+        (-self).ln()
+    }
+}
+
+// ---- the library --------------------------------------------------------------------------------
+
+/// Builds the likelihood slots of `family` under `bindings`, validating the binding set, constants
+/// and links. Residual-parameter *declared domains* are checked by the caller, which owns the
+/// parameter table (see `admits_declared`).
+pub fn build(
+    family: DistributionFamily,
+    bindings: &BTreeMap<String, ParameterBinding>,
+) -> Result<BuiltDistribution> {
+    let specs = family.param_specs(bindings)?;
+    let expected: BTreeSet<&str> = specs.iter().map(|s| s.name.as_str()).collect();
+    for key in bindings.keys() {
+        if !expected.contains(key.as_str()) {
+            return Err(MantraError::Validation(format!(
+                "distribution {}: unknown parameter {key}; its parameters are {}",
+                family.name(),
+                specs
+                    .iter()
+                    .map(|s| s.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )));
+        }
+    }
+    let mut params = Params {
+        exprs: BTreeMap::new(),
+        constants: BTreeMap::new(),
+    };
+    let mut residual_ids = Vec::new();
+    let mut prediction_bound: Vec<(String, ParameterLink)> = Vec::new();
+    for spec in &specs {
+        let binding = bindings.get(&spec.name).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "distribution {}: parameter {} is not bound; bind it to the prediction, a \
+residual parameter or a constant",
+                family.name(),
+                spec.name
+            ))
+        })?;
+        let expr = match binding {
+            ParameterBinding::Prediction { link } => {
+                if spec.constant_only {
+                    return Err(MantraError::Validation(format!(
+                        "distribution {}: parameter {} shapes the support and must be a constant",
+                        family.name(),
+                        spec.name
+                    )));
+                }
+                match (link, spec.domain) {
+                    (ParameterLink::Log, ParamDomain::Positive)
+                    | (ParameterLink::Identity, _)
+                    | (ParameterLink::Logit, ParamDomain::Unit) => {}
+                    (link, domain) => {
+                        return Err(MantraError::Validation(format!(
+                            "distribution {}: the {link:?} link cannot bind parameter {}, which \
+must be {}",
+                            family.name(),
+                            spec.name,
+                            domain.describe()
+                        )))
+                    }
+                }
+                prediction_bound.push((spec.name.clone(), *link));
+                match link {
+                    ParameterLink::Identity => E(Expression::Prediction),
+                    ParameterLink::Log => E(Expression::Prediction).exp(),
+                    ParameterLink::Logit => E(Expression::Prediction).expit(),
+                }
+            }
+            ParameterBinding::Residual { id } => {
+                if spec.constant_only {
+                    return Err(MantraError::Validation(format!(
+                        "distribution {}: parameter {} shapes the support and must be a constant",
+                        family.name(),
+                        spec.name
+                    )));
+                }
+                residual_ids.push(id.clone());
+                E(Expression::Fixed { id: id.clone() })
+            }
+            ParameterBinding::Constant { value } => {
+                if !spec.domain.admits_value(*value) {
+                    return Err(MantraError::Validation(format!(
+                        "distribution {}: constant {value} for parameter {} must be {}",
+                        family.name(),
+                        spec.name,
+                        spec.domain.describe()
+                    )));
+                }
+                params.constants.insert(spec.name.clone(), *value);
+                c(*value)
+            }
+        };
+        params.exprs.insert(spec.name.clone(), expr);
+    }
+    if family == DistributionFamily::OrderedLogistic && !bindings.contains_key("d2") {
+        return Err(MantraError::Validation(
+            "distribution ordered_logistic needs at least three categories: bind eta, c1, d2 (and \
+d3, ... for more)"
+                .into(),
+        ));
+    }
+    if family == DistributionFamily::DiscreteUniform && params.k("lower") >= params.k("upper") {
+        return Err(MantraError::Validation(
+            "distribution discrete_uniform needs lower < upper".into(),
+        ));
+    }
+
+    let (density_nll, censored_nll, expected_observation) = formulas(family, &params);
+    let mut terms = vec![density_nll];
+    terms.extend(support_terms(family, &params));
+    let observed_nll = if terms.len() == 1 {
+        terms.pop().unwrap()
+    } else {
+        sum(terms)
+    };
+    let fisher_weight = fisher(family, &params, &prediction_bound);
+    Ok(BuiltDistribution {
+        observed_nll: observed_nll.0,
+        censored_nll: censored_nll.map(|e| e.0),
+        expected_observation: expected_observation.map(|e| e.0),
+        fisher_weight: fisher_weight.map(|e| e.0),
+        residual_ids,
+        uses_prediction: !prediction_bound.is_empty(),
+    })
+}
+
+type Formulas = (E, Option<E>, Option<E>);
+
+#[allow(clippy::too_many_lines)]
+fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
+    use DistributionFamily as F;
+    let pi = std::f64::consts::PI;
+    match family {
+        F::Normal => {
+            let (mu, sigma) = (p.p("mu"), p.p("sigma"));
+            let z = z_of(&mu, &sigma);
+            let nll = c(0.5) * z.clone().sq() + sigma.clone().ln() + c(0.5 * ln_2pi());
+            let censored = -((lloq() - mu.clone()) / sigma).log_ndtr();
+            (nll, Some(censored), Some(mu))
+        }
+        F::StudentT => {
+            let (nu, mu, sigma) = (p.p("nu"), p.p("mu"), p.p("sigma"));
+            let z = z_of(&mu, &sigma);
+            let half_nu_plus_one = (nu.clone() + c(1.0)) / c(2.0);
+            let nll = -half_nu_plus_one.clone().lgamma()
+                + (nu.clone() / c(2.0)).lgamma()
+                + c(0.5) * (nu.clone() * c(pi)).ln()
+                + sigma.ln()
+                + half_nu_plus_one * (z.sq() / nu).log1p();
+            (nll, None, Some(mu))
+        }
+        F::Cauchy => {
+            let (mu, sigma) = (p.p("mu"), p.p("sigma"));
+            let z = z_of(&mu, &sigma);
+            let nll = c(pi).ln() + sigma.clone().ln() + z.sq().log1p();
+            let censored = -(c(0.5) + ((lloq() - mu) / sigma).atan() / c(pi)).ln();
+            (nll, Some(censored), None)
+        }
+        F::DoubleExponential => {
+            let (mu, sigma) = (p.p("mu"), p.p("sigma"));
+            let nll = (c(2.0) * sigma.clone()).ln() + (y() - mu.clone()).abs() / sigma.clone();
+            let z = (lloq() - mu.clone()) / sigma;
+            // F(z) = 0.5 e^z (z < 0), 1 - 0.5 e^-z (z >= 0), written without a branch.
+            let cdf = c(0.5) * z.clone().min(c(0.0)).exp()
+                + E(Expression::Relu {
+                    arg: boxed(c(0.5) - c(0.5) * (-z.max(c(0.0))).exp()),
+                });
+            (nll, Some(-cdf.ln()), Some(mu))
+        }
+        F::Logistic => {
+            let (mu, sigma) = (p.p("mu"), p.p("sigma"));
+            let z = z_of(&mu, &sigma);
+            let nll = sigma.clone().ln() + z.clone() + c(2.0) * (-z).softplus();
+            let censored = ((mu.clone() - lloq()) / sigma).softplus();
+            (nll, Some(censored), Some(mu))
+        }
+        F::Gumbel => {
+            let (mu, beta) = (p.p("mu"), p.p("beta"));
+            let z = z_of(&mu, &beta);
+            let nll = beta.clone().ln() + z.clone() + (-z).exp();
+            let censored = (-((lloq() - mu.clone()) / beta.clone())).exp();
+            let mean = mu + c(0.577_215_664_901_532_9) * beta;
+            (nll, Some(censored), Some(mean))
+        }
+        F::SkewNormal => {
+            let (xi, omega, alpha) = (p.p("xi"), p.p("omega"), p.p("alpha"));
+            let z = z_of(&xi, &omega);
+            let nll = omega.clone().ln() + c(0.5) * z.clone().sq() + c(0.5 * ln_2pi())
+                - c(std::f64::consts::LN_2)
+                - (alpha.clone() * z).log_ndtr();
+            let delta = alpha.clone() / (c(1.0) + alpha.sq()).sqrt();
+            let mean = xi + omega * delta * c((2.0 / pi).sqrt());
+            (nll, None, Some(mean))
+        }
+        F::Lognormal => {
+            let (mu, sigma) = (p.p("mu"), p.p("sigma"));
+            let ln_y = y().ln();
+            let z = (ln_y.clone() - mu.clone()) / sigma.clone();
+            let nll = ln_y + sigma.clone().ln() + c(0.5 * ln_2pi()) + c(0.5) * z.sq();
+            let censored = -((lloq().ln() - mu.clone()) / sigma.clone()).log_ndtr();
+            let mean = (mu + c(0.5) * sigma.sq()).exp();
+            (nll, Some(censored), Some(mean))
+        }
+        F::Gamma => {
+            let (alpha, beta) = (p.p("alpha"), p.p("beta"));
+            let nll = alpha.clone().lgamma()
+                - alpha.clone() * beta.clone().ln()
+                - (alpha.clone() - c(1.0)) * y().ln()
+                + beta.clone() * y();
+            (nll, None, Some(alpha / beta))
+        }
+        F::GammaMean => {
+            let (mu, alpha) = (p.p("mu"), p.p("alpha"));
+            let beta = alpha.clone() / mu.clone();
+            let nll = alpha.clone().lgamma()
+                - alpha.clone() * beta.clone().ln()
+                - (alpha - c(1.0)) * y().ln()
+                + beta * y();
+            (nll, None, Some(mu))
+        }
+        F::InvGamma => {
+            let (alpha, beta) = (p.p("alpha"), p.p("beta"));
+            let nll = alpha.clone().lgamma() - alpha.clone() * beta.clone().ln()
+                + (alpha + c(1.0)) * y().ln()
+                + beta / y();
+            (nll, None, None)
+        }
+        F::ChiSquare => {
+            let nu = p.p("nu");
+            let half = nu.clone() / c(2.0);
+            let nll = half.clone().lgamma() + half.clone() * c(std::f64::consts::LN_2)
+                - (half - c(1.0)) * y().ln()
+                + y() / c(2.0);
+            (nll, None, Some(nu))
+        }
+        F::Exponential => {
+            let beta = p.p("beta");
+            let nll = -beta.clone().ln() + beta.clone() * y();
+            let censored = neg_log_one_minus_exp_neg(beta.clone() * lloq());
+            (nll, Some(censored), Some(beta.recip()))
+        }
+        F::Weibull => {
+            let (alpha, sigma) = (p.p("alpha"), p.p("sigma"));
+            let nll = -alpha.clone().ln() + alpha.clone() * sigma.clone().ln()
+                - (alpha.clone() - c(1.0)) * y().ln()
+                + (y() / sigma.clone()).pow(alpha.clone());
+            let censored = neg_log_one_minus_exp_neg((lloq() / sigma.clone()).pow(alpha.clone()));
+            let mean = sigma * (c(1.0) + alpha.recip()).lgamma().exp();
+            (nll, Some(censored), Some(mean))
+        }
+        F::Frechet => {
+            let (alpha, sigma) = (p.p("alpha"), p.p("sigma"));
+            let nll = -alpha.clone().ln()
+                + sigma.clone().ln()
+                + (c(1.0) + alpha.clone()) * (y().ln() - sigma.clone().ln())
+                + (y() / sigma.clone()).pow(-alpha.clone());
+            let censored = (lloq() / sigma).pow(-alpha);
+            (nll, Some(censored), None)
+        }
+        F::Rayleigh => {
+            let sigma = p.p("sigma");
+            let nll =
+                c(2.0) * sigma.clone().ln() - y().ln() + y().sq() / (c(2.0) * sigma.clone().sq());
+            let censored = neg_log_one_minus_exp_neg(lloq().sq() / (c(2.0) * sigma.clone().sq()));
+            let mean = sigma * c((pi / 2.0).sqrt());
+            (nll, Some(censored), Some(mean))
+        }
+        F::Pareto => {
+            let (y_min, alpha) = (p.p("y_min"), p.p("alpha"));
+            let nll = -alpha.clone().ln() - alpha.clone() * y_min.clone().ln()
+                + (alpha.clone() + c(1.0)) * y().ln();
+            let censored = neg_log_one_minus_exp_neg(alpha * (lloq() / y_min).ln());
+            (nll, Some(censored), None)
+        }
+        F::Beta => {
+            let (alpha, beta) = (p.p("alpha"), p.p("beta"));
+            let nll = alpha.clone().lbeta(beta.clone())
+                - (alpha.clone() - c(1.0)) * y().ln()
+                - (beta.clone() - c(1.0)) * (c(1.0) - y()).ln();
+            (nll, None, Some(alpha.clone() / (alpha + beta)))
+        }
+        F::BetaProportion => {
+            let (mu, kappa) = (p.p("mu"), p.p("kappa"));
+            let alpha = mu.clone() * kappa.clone();
+            let beta = (c(1.0) - mu.clone()) * kappa;
+            let nll = alpha.clone().lbeta(beta.clone())
+                - (alpha - c(1.0)) * y().ln()
+                - (beta - c(1.0)) * (c(1.0) - y()).ln();
+            (nll, None, Some(mu))
+        }
+        F::Poisson => {
+            let lambda = p.p("lambda");
+            let nll = lambda.clone() - y() * lambda.clone().ln() + (y() + c(1.0)).lgamma();
+            (nll, None, Some(lambda))
+        }
+        F::NegBinomial2 => {
+            let (mu, phi) = (p.p("mu"), p.p("phi"));
+            let log_pmf =
+                (y() + phi.clone()).lgamma() - phi.clone().lgamma() - (y() + c(1.0)).lgamma()
+                    + phi.clone() * (phi.clone() / (phi.clone() + mu.clone())).ln()
+                    + y() * (mu.clone() / (phi.clone() + mu.clone())).ln();
+            (-log_pmf, None, Some(mu))
+        }
+        F::Binomial => {
+            let (n, theta) = (p.p("n"), p.p("theta"));
+            let log_pmf = lchoose(n.clone(), y())
+                + y() * theta.clone().ln()
+                + (n.clone() - y()) * (c(1.0) - theta.clone()).ln();
+            (-log_pmf, None, Some(n * theta))
+        }
+        F::Bernoulli => {
+            let theta = p.p("theta");
+            let log_pmf = y() * theta.clone().ln() + (c(1.0) - y()) * (c(1.0) - theta.clone()).ln();
+            (-log_pmf, None, Some(theta))
+        }
+        F::BetaBinomial => {
+            let (n, alpha, beta) = (p.p("n"), p.p("alpha"), p.p("beta"));
+            let log_pmf = lchoose(n.clone(), y())
+                + (y() + alpha.clone()).lbeta(n.clone() - y() + beta.clone())
+                - alpha.clone().lbeta(beta.clone());
+            (-log_pmf, None, Some(n * alpha.clone() / (alpha + beta)))
+        }
+        F::Geometric => {
+            let prob = p.p("p");
+            let log_pmf = prob.clone().ln() + y() * (c(1.0) - prob.clone()).ln();
+            (-log_pmf, None, Some((c(1.0) - prob.clone()) / prob))
+        }
+        F::ShiftedBinomial => {
+            let (n, theta) = (p.p("n"), p.p("theta"));
+            let k = y() - c(1.0);
+            let log_pmf = lchoose(n.clone(), k.clone())
+                + k.clone() * theta.clone().ln()
+                + (n.clone() - k) * (c(1.0) - theta.clone()).ln();
+            (-log_pmf, None, Some(c(1.0) + n * theta))
+        }
+        F::DiscreteUniform => {
+            let (lower, upper) = (p.p("lower"), p.p("upper"));
+            let nll = (upper.clone() - lower.clone() + c(1.0)).ln();
+            (nll, None, Some((lower + upper) / c(2.0)))
+        }
+        F::OrderedLogistic => ordered_logistic(p),
+    }
+}
+
+fn ordered_logistic(p: &Params) -> Formulas {
+    let eta = p.p("eta");
+    let mut cutpoints = vec![p.p("c1")];
+    let mut j = 2;
+    while let Some(d) = p.exprs.get(&format!("d{j}")) {
+        let previous = cutpoints.last().unwrap().clone();
+        cutpoints.push(previous + d.clone());
+        j += 1;
+    }
+    let k = cutpoints.len() + 1; // categories
+                                 // nll by category, chosen on the data by a chain of data-only selects (only the taken branch
+                                 // is evaluated, so an unattainable neighbouring category never contributes).
+    let mut categories: Vec<E> = Vec::with_capacity(k);
+    categories.push(-(cutpoints[0].clone() - eta.clone()).expit().ln());
+    for m in 1..k - 1 {
+        let upper = (cutpoints[m].clone() - eta.clone()).expit();
+        let lower = (cutpoints[m - 1].clone() - eta.clone()).expit();
+        categories.push(-(upper - lower).ln());
+    }
+    categories.push(-(eta.clone() - cutpoints[k - 2].clone()).expit().ln());
+    let mut nll = categories.pop().unwrap();
+    for (index, category) in categories.into_iter().enumerate().rev() {
+        nll = E(Expression::Select {
+            cmp: SelectComparison::Eq,
+            lhs: boxed(y()),
+            rhs: boxed(c((index + 1) as f64)),
+            then: boxed(category),
+            otherwise: boxed(nll),
+        });
+    }
+    (nll, None, None)
+}
+
+/// The support conditions, added to the observed nll as data-only error terms.
+fn support_terms(family: DistributionFamily, p: &Params) -> Vec<E> {
+    use DistributionFamily as F;
+    match family {
+        F::Normal
+        | F::StudentT
+        | F::Cauchy
+        | F::DoubleExponential
+        | F::Logistic
+        | F::Gumbel
+        | F::SkewNormal => vec![],
+        F::Lognormal
+        | F::Gamma
+        | F::GammaMean
+        | F::InvGamma
+        | F::ChiSquare
+        | F::Weibull
+        | F::Frechet
+        | F::Rayleigh => vec![require_gt(y(), c(0.0))],
+        F::Exponential => vec![require_ge(y(), c(0.0))],
+        F::Pareto => vec![require_ge(y(), c(p.k("y_min")))],
+        F::Beta | F::BetaProportion => vec![require_gt(y(), c(0.0)), require_gt(c(1.0), y())],
+        F::Poisson | F::NegBinomial2 | F::Geometric => {
+            vec![require_ge(y(), c(0.0)), require_integer()]
+        }
+        F::Binomial | F::BetaBinomial => vec![
+            require_ge(y(), c(0.0)),
+            require_ge(c(p.k("n")), y()),
+            require_integer(),
+        ],
+        F::Bernoulli => vec![
+            require_ge(y(), c(0.0)),
+            require_ge(c(1.0), y()),
+            require_integer(),
+        ],
+        F::ShiftedBinomial => vec![
+            require_ge(y(), c(1.0)),
+            require_ge(c(p.k("n") + 1.0), y()),
+            require_integer(),
+        ],
+        F::DiscreteUniform => vec![
+            require_ge(y(), c(p.k("lower"))),
+            require_ge(c(p.k("upper")), y()),
+            require_integer(),
+        ],
+        F::OrderedLogistic => {
+            let mut categories = 2.0;
+            while p.exprs.contains_key(&format!("d{}", categories as usize)) {
+                categories += 1.0;
+            }
+            // `categories` counts c1..c_{K-1} plus one: K categories.
+            vec![
+                require_ge(y(), c(1.0)),
+                require_ge(c(categories), y()),
+                require_integer(),
+            ]
+        }
+    }
+}
+
+/// Fisher information of the prediction-bound parameter `name`, where a closed form is known.
+fn parameter_information(family: DistributionFamily, name: &str, p: &Params) -> Option<E> {
+    use DistributionFamily as F;
+    let info = match (family, name) {
+        (F::Normal | F::Lognormal | F::DoubleExponential, "mu") => p.p("sigma").sq().recip(),
+        (F::Normal | F::Lognormal, "sigma") => c(2.0) / p.p("sigma").sq(),
+        (F::StudentT, "mu") => {
+            let nu = p.p("nu");
+            (nu.clone() + c(1.0)) / ((nu + c(3.0)) * p.p("sigma").sq())
+        }
+        (F::Cauchy, "mu") => c(0.5) / p.p("sigma").sq(),
+        (F::Logistic, "mu") => (c(3.0) * p.p("sigma").sq()).recip(),
+        (F::Gumbel, "mu") => p.p("beta").sq().recip(),
+        (F::Gamma, "beta") => p.p("alpha") / p.p("beta").sq(),
+        (F::InvGamma, "beta") => p.p("alpha") / p.p("beta").sq(),
+        (F::GammaMean, "mu") => p.p("alpha") / p.p("mu").sq(),
+        (F::Exponential, "beta") => p.p("beta").sq().recip(),
+        (F::Weibull | F::Frechet, "sigma") => p.p("alpha").sq() / p.p("sigma").sq(),
+        (F::Rayleigh, "sigma") => c(4.0) / p.p("sigma").sq(),
+        (F::Pareto, "alpha") => p.p("alpha").sq().recip(),
+        (F::Poisson, "lambda") => p.p("lambda").recip(),
+        (F::NegBinomial2, "mu") => {
+            let (mu, phi) = (p.p("mu"), p.p("phi"));
+            phi.clone() / (mu.clone() * (mu + phi))
+        }
+        (F::Binomial | F::ShiftedBinomial, "theta") => {
+            let theta = p.p("theta");
+            p.p("n") / (theta.clone() * (c(1.0) - theta))
+        }
+        (F::Bernoulli, "theta") => {
+            let theta = p.p("theta");
+            (theta.clone() * (c(1.0) - theta)).recip()
+        }
+        (F::Geometric, "p") => {
+            let prob = p.p("p");
+            (prob.clone().sq() * (c(1.0) - prob)).recip()
+        }
+        _ => return None,
+    };
+    Some(info)
+}
+
+/// The Fisher weight for the prediction: `I(param) * (d param / d prediction)^2`.
+fn fisher(
+    family: DistributionFamily,
+    p: &Params,
+    prediction_bound: &[(String, ParameterLink)],
+) -> std::result::Result<E, &'static str> {
+    let [(name, link)] = prediction_bound else {
+        return Err(if prediction_bound.is_empty() {
+            "the prediction is not bound to any parameter"
+        } else {
+            "the prediction is bound to more than one parameter"
+        });
+    };
+    let info = parameter_information(family, name, p).ok_or(
+        "no closed-form Fisher information is known for this family and prediction-bound parameter",
+    )?;
+    let value = p.p(name);
+    let jacobian = match link {
+        ParameterLink::Identity => c(1.0),
+        ParameterLink::Log => value,
+        ParameterLink::Logit => value.clone() * (c(1.0) - value),
+    };
+    Ok(info * jacobian.sq())
+}
+
+/// Checks that each residual-bound parameter exists, has `role: residual`, and declares a domain
+/// inside the family parameter's admissible set.
+pub fn validate_residual_bindings(
+    family: DistributionFamily,
+    bindings: &BTreeMap<String, ParameterBinding>,
+    parameters: &[crate::PopulationParameter],
+) -> Result<()> {
+    let specs = family.param_specs(bindings)?;
+    for spec in specs {
+        // A support-shaping parameter bound to a residual is reported by `build`, with the reason.
+        let Some(ParameterBinding::Residual { id }) =
+            bindings.get(&spec.name).filter(|_| !spec.constant_only)
+        else {
+            continue;
+        };
+        let parameter = parameters.iter().find(|p| p.id == *id).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "distribution {} parameter {} references undeclared parameter {}",
+                family.name(),
+                spec.name,
+                id.0
+            ))
+        })?;
+        if parameter.role != ParameterRole::Residual {
+            return Err(MantraError::Validation(format!(
+                "distribution {} parameter {} is bound to {}, which must have role 'residual'",
+                family.name(),
+                spec.name,
+                id.0
+            )));
+        }
+        if !spec.domain.admits_declared(&parameter.domain) {
+            return Err(MantraError::Validation(format!(
+                "distribution {} parameter {} must be {}, but residual parameter {} declares \
+domain {:?}",
+                family.name(),
+                spec.name,
+                spec.domain.describe(),
+                id.0,
+                parameter.domain
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The residual parameter ids a distribution binds, in canonical family-parameter order (the
+/// order `resolve_likelihood` lays residual coordinates out in).
+pub fn residual_ids(
+    family: DistributionFamily,
+    bindings: &BTreeMap<String, ParameterBinding>,
+) -> Vec<SemanticId> {
+    family
+        .param_specs(bindings)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|spec| match bindings.get(&spec.name) {
+            Some(ParameterBinding::Residual { id }) => Some(id.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The canonical-order binding list of a validated distribution, resolved against `residual_ids`.
+pub(crate) fn compiled_bindings(
+    family: DistributionFamily,
+    bindings: &BTreeMap<String, ParameterBinding>,
+) -> Vec<crate::CompiledBinding> {
+    let ids = residual_ids(family, bindings);
+    family
+        .param_specs(bindings)
+        .unwrap_or_default()
+        .iter()
+        .map(|spec| match &bindings[&spec.name] {
+            ParameterBinding::Prediction { link } => crate::CompiledBinding::Prediction(*link),
+            ParameterBinding::Residual { id } => {
+                crate::CompiledBinding::Residual(ids.iter().position(|r| r == id).unwrap())
+            }
+            ParameterBinding::Constant { value } => crate::CompiledBinding::Constant(*value),
+        })
+        .collect()
+}

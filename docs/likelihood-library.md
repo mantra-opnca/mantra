@@ -1,0 +1,111 @@
+# Built-in likelihood library
+
+The `distribution` endpoint likelihood (issue #82) gives Stan-named distributions as a built-in, so a
+model author does not hand-write a `custom` expression tree for each. For anything the library does
+not cover, a `custom` likelihood (typed `observed_nll` / `censored_nll` / `fisher_weight` /
+`expected_observation` expressions, with exact derivatives) remains available and unchanged; it is
+the escape hatch beside the built-ins.
+
+## Wire form
+
+```json
+"likelihood": {
+  "kind": "distribution",
+  "family": "student_t",
+  "parameters": {
+    "nu":    {"residual": {"id": "NU"}},
+    "mu":    {"prediction": {"link": "identity"}},
+    "sigma": {"residual": {"id": "SCALE"}}
+  }
+}
+```
+
+Every parameter of the family (Stan's names and parametrisation, below) is bound to exactly one source:
+
+| binding | meaning |
+|---|---|
+| `{"prediction": {"link": L}}` | the endpoint's structural prediction, through `L` = `identity` (default), `log` (`parameter = exp(prediction)`, positive parameters) or `logit` (`expit(prediction)`, probabilities) |
+| `{"residual": {"id": P}}` | a fitted population parameter `P` declared `role: residual`; its declared domain must lie inside the family parameter's admissible set |
+| `{"constant": {"value": c}}` | a fixed model constant; required for the parameters that shape the support (`n`, `y_min`, `lower`, `upper`) |
+
+Because residual parameters are charted by their declared domain (`bounded` → scaled logit, `real` →
+identity, `greater_than` → shifted log, `positive` → log), a probability, a shift or a shape parameter
+is a legal residual parameter. At least one parameter must be bound to the prediction. The compiler
+rejects an unknown or unbound parameter, a link that cannot map into the parameter's domain, a residual
+whose declared domain is not inside the admissible set, and a non-constant support parameter. Residual
+coordinates follow the family's parameter order below (not the JSON key order).
+
+## Families
+
+Every negative log-likelihood is the full density or mass, normalising constants included. `y` outside
+the support is a **record error**. Counts and categories are checked to be integers to within
+`3e-7`.
+
+| family | parameters (Stan) | support | notes |
+|---|---|---|---|
+| `normal` | `mu`, `sigma` | ℝ | |
+| `student_t` | `nu`, `mu`, `sigma` | ℝ | |
+| `cauchy` | `mu`, `sigma` | ℝ | no mean |
+| `double_exponential` | `mu`, `sigma` | ℝ | Laplace; nonsmooth at `y = mu` (`abs` convention) |
+| `logistic` | `mu`, `sigma` | ℝ | |
+| `gumbel` | `mu`, `beta` | ℝ | `beta` is the scale |
+| `skew_normal` | `xi`, `omega`, `alpha` | ℝ | location, scale, shape |
+| `lognormal` | `mu`, `sigma` | `y > 0` | |
+| `gamma` | `alpha`, `beta` | `y > 0` | shape, **rate** |
+| `gamma_mean` | `mu`, `alpha` | `y > 0` | `gamma` with mean `mu`, shape `alpha` (rate `alpha / mu`): constant-CV residuals |
+| `inv_gamma` | `alpha`, `beta` | `y > 0` | shape, scale; no closed-form mean |
+| `chi_square` | `nu` | `y > 0` | |
+| `exponential` | `beta` | `y ≥ 0` | rate |
+| `weibull` | `alpha`, `sigma` | `y > 0` | shape, scale |
+| `frechet` | `alpha`, `sigma` | `y > 0` | shape, scale |
+| `rayleigh` | `sigma` | `y > 0` | |
+| `pareto` | `y_min`, `alpha` | `y ≥ y_min` | `y_min` constant |
+| `beta` | `alpha`, `beta` | `0 < y < 1` | |
+| `beta_proportion` | `mu`, `kappa` | `0 < y < 1` | mean `mu ∈ (0,1)`, precision `kappa` |
+| `poisson` | `lambda` | integer `y ≥ 0` | |
+| `neg_binomial_2` | `mu`, `phi` | integer `y ≥ 0` | variance `mu + mu²/phi` |
+| `binomial` | `n`, `theta` | integer `0 ≤ y ≤ n` | `n` constant |
+| `bernoulli` | `theta` | `y ∈ {0,1}` | |
+| `beta_binomial` | `n`, `alpha`, `beta` | integer `0 ≤ y ≤ n` | `n` constant |
+| `geometric` | `p` | integer `y ≥ 0` | failures before the first success |
+| `shifted_binomial` | `n`, `theta` | integer `1 ≤ y ≤ n+1` | `y − 1 ~ Binomial(n, theta)`; a CUB rating component |
+| `discrete_uniform` | `lower`, `upper` | integer `lower ≤ y ≤ upper` | both constants |
+| `ordered_logistic` | `eta`, `c1`, `d2`, …, `d{K-1}` | integer `1 ≤ y ≤ K` | cutpoints `c1`, `c1+d2`, …; increments `d_j > 0`; `K ≥ 3` |
+
+Stan families that are **not** provided and are rejected as unknown (they need special functions or
+multivariate support the grammar does not have): `von_mises`, `wiener`, multivariate normal/Student-t,
+`dirichlet`, `lkj`, and the other simplex/matrix families.
+
+## Censoring, means and information
+
+- **Left censoring** (a BLQ record contributes `-ln P(Y ≤ lloq)`) is provided where the CDF has a closed
+  form: `normal`, `cauchy`, `double_exponential`, `logistic`, `gumbel`, `lognormal`, `exponential`,
+  `weibull`, `frechet`, `rayleigh`, `pareto`. Every other family **rejects a censored record with an
+  explicit error**; the regularized incomplete gamma/beta functions their CDFs need are not implemented,
+  and an approximation would be a lossy shortcut.
+- **Expected observation** (the mean, used for IPRED/PRED diagnostics) is provided where it exists in
+  closed form; otherwise diagnostics fall back to the prediction itself, and the coverage matrix in
+  [`validation/likelihood_library/README.md`](../validation/likelihood_library/README.md) lists which
+  families that affects.
+- **Fisher weight.** The expected information for the prediction-bound parameter is closed-form for
+  the location parameter of the location-scale families, and for the rate/scale/mean parameter of the
+  positive and count families (verified against `E[score²]`); the table in the validation README lists
+  every family and parameter. Everywhere else the likelihood declares `ExpectedInformationSupport::
+  Unsupported`, and expected-information consumers (expected FIM, natural-gradient and Fisher-scoring
+  optimizers) return an explicit error naming the reason; observed-curvature and gradient-only
+  optimizers are unaffected.
+
+## Simulation
+
+Each family is drawn from its own distribution: inverse-CDF where the quantile function is closed-form,
+otherwise exact gamma (Marsaglia–Tsang), beta, binomial (Knuth beta splitting) and Poisson
+(Ahrens–Dieter gamma splitting) samplers. A plain `custom` likelihood declares no sampler and keeps its
+historical Gaussian draw around the prediction; that draw is not the distribution its expressions
+encode.
+
+## Evidence
+
+[`validation/likelihood_library/`](../validation/likelihood_library/README.md): scipy.stats grid, an
+independent natural-scale oracle, AD derivatives through order 4, normalisation, Fisher-weight
+quadrature, sampler goodness of fit, and parameter-recovery fits through the production optimizers,
+with generated tables and figures.

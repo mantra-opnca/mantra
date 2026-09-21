@@ -1,0 +1,270 @@
+//! Shared scenarios for the library-distribution parameter-recovery study (issue #82, stage 3).
+//!
+//! Each scenario simulates a population from a one-compartment IV-bolus model whose endpoint has a
+//! `distribution` likelihood, then refits it from a perturbed start with a real population
+//! optimizer. The simulation is independent of the fit: draws come from the exact family samplers
+//! at the true parameters. Used by `tests/likelihood_library_recovery.rs` (assertions) and
+//! `examples/likelihood_library_evidence.rs` (the README table).
+
+#![allow(dead_code)]
+
+use mantra_data::{
+    compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
+};
+use mantra_engine::{simulate_subject_stochastic, SimulationConfig};
+use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_model::{load_model_package, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{SemanticId, SubjectId};
+use serde_json::{json, Value};
+
+pub const SUBJECTS: usize = 60;
+pub const TIMES: [f64; 6] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0];
+pub const OMEGA: f64 = 0.09;
+
+/// One recovery scenario.
+pub struct Scenario {
+    pub label: &'static str,
+    pub family: &'static str,
+    pub optimizer: OptimizerKind,
+    pub dose: f64,
+    /// Structural truth `(CL, V)`.
+    pub structural: (f64, f64),
+    /// The likelihood's `parameters` map, each residual binding naming a parameter in `residuals`.
+    pub parameters: Value,
+    /// `(id, true value, declared domain JSON, perturbed start)` for each residual parameter.
+    pub residuals: Vec<(&'static str, f64, Value, f64)>,
+}
+
+pub fn scenarios() -> Vec<Scenario> {
+    vec![
+        // Constant-CV positive continuous: gamma with mean = prediction, shape estimated.
+        Scenario {
+            label: "gamma_mean (constant-CV concentrations)",
+            family: "gamma_mean",
+            optimizer: OptimizerKind::Rtr,
+            dose: 100.0,
+            structural: (4.0, 20.0),
+            parameters: json!({"mu": {"prediction": {}}, "alpha": {"residual": {"id": "SHAPE"}}}),
+            residuals: vec![("SHAPE", 25.0, json!("positive"), 12.0)],
+        },
+        // Heavy-tailed continuous: Student-t with both degrees of freedom and scale estimated.
+        Scenario {
+            label: "student_t (heavy-tailed residuals)",
+            family: "student_t",
+            optimizer: OptimizerKind::Rtr,
+            dose: 100.0,
+            structural: (4.0, 20.0),
+            parameters: json!({
+                "nu": {"residual": {"id": "NU"}},
+                "mu": {"prediction": {}},
+                "sigma": {"residual": {"id": "SCALE"}}
+            }),
+            residuals: vec![
+                ("NU", 5.0, json!("positive"), 12.0),
+                ("SCALE", 0.25, json!("positive"), 0.6),
+            ],
+        },
+        // Overdispersed counts: negative binomial (mean, phi) with the mean = prediction.
+        Scenario {
+            label: "neg_binomial_2 (overdispersed counts)",
+            family: "neg_binomial_2",
+            optimizer: OptimizerKind::Rtr,
+            dose: 2000.0,
+            structural: (4.0, 20.0),
+            parameters: json!({"mu": {"prediction": {}}, "phi": {"residual": {"id": "PHI"}}}),
+            residuals: vec![("PHI", 6.0, json!("positive"), 2.5)],
+        },
+        // Proportions on (0, 1): beta by mean and precision. No closed-form Fisher information
+        // (needs trigamma), so a gradient-based optimizer that does not need one.
+        Scenario {
+            label: "beta_proportion (bounded responses)",
+            family: "beta_proportion",
+            optimizer: OptimizerKind::Lbfgs,
+            dose: 4.0,
+            structural: (4.0, 20.0),
+            parameters: json!({"mu": {"prediction": {}}, "kappa": {"residual": {"id": "KAPPA"}}}),
+            residuals: vec![("KAPPA", 40.0, json!("positive"), 15.0)],
+        },
+    ]
+}
+
+fn package(scenario: &Scenario, structural: (f64, f64), residuals: &[f64]) -> ExecutableModelPlan {
+    let mut parameters = vec![
+        json!({"id": "CL", "value": structural.0, "unit": {"symbol": "L/h"},
+               "domain": "positive", "role": "structural"}),
+        json!({"id": "V", "value": structural.1, "unit": {"symbol": "L"},
+               "domain": "positive", "role": "structural"}),
+    ];
+    for ((id, _, domain, _), value) in scenario.residuals.iter().zip(residuals) {
+        parameters.push(json!({"id": id, "value": value, "unit": {"symbol": "1"},
+                               "domain": domain, "role": "residual"}));
+    }
+    let document = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": format!("library-recovery-{}", scenario.family),
+            "parameters": parameters,
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": [[OMEGA]]}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+            ],
+            "components": [{
+                "kind": "one_compartment_linear", "id": "PK",
+                "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"
+            }],
+            "endpoints": [{
+                "id": "Y", "component": "PK", "prediction": "central_concentration",
+                "likelihood": {"kind": "distribution", "family": scenario.family,
+                               "parameters": scenario.parameters}
+            }]
+        },
+        "data_bindings": [], "capability_requirements": [], "extensions": {}
+    });
+    load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+pub fn true_plan(scenario: &Scenario) -> ExecutableModelPlan {
+    let truth: Vec<f64> = scenario.residuals.iter().map(|r| r.1).collect();
+    package(scenario, scenario.structural, &truth)
+}
+
+pub fn start_plan(scenario: &Scenario) -> ExecutableModelPlan {
+    let start: Vec<f64> = scenario.residuals.iter().map(|r| r.3).collect();
+    package(
+        scenario,
+        (scenario.structural.0 * 1.3, scenario.structural.1 * 0.8),
+        &start,
+    )
+}
+
+fn record(subject: &str, row: usize, time: f64, event: EventKind) -> EventRecord {
+    EventRecord {
+        endpoint: None,
+        subject: SubjectId(subject.into()),
+        time,
+        order: None,
+        source_row: row,
+        event,
+    }
+}
+
+/// A population with the scenario's dosing design and placeholder observation values, simulated
+/// with residual noise at the true parameters so the values are draws from the true likelihood.
+pub fn simulated_population(scenario: &Scenario, seed: u64) -> SegmentedPopulation {
+    let truth = true_plan(scenario);
+    let mut records = Vec::new();
+    for s in 0..SUBJECTS {
+        let subject = format!("S{s:03}");
+        let mut row = 0;
+        records.push(record(
+            &subject,
+            row,
+            0.0,
+            EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(scenario.dose),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        ));
+        for time in TIMES {
+            row += 1;
+            records.push(record(
+                &subject,
+                row,
+                time,
+                EventKind::Observation { value: 1.0 },
+            ));
+        }
+    }
+    let template = compile_events(&records).unwrap();
+    let config = SimulationConfig {
+        seed,
+        replicates: 1,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: None,
+        capture_failures: false,
+        generic_ode_solver: Default::default(),
+    };
+    let mut observed = Vec::new();
+    for subject in &template.subjects {
+        let simulated = simulate_subject_stochastic(&truth, subject, 0, &config).unwrap();
+        for record in simulated {
+            if let Some(value) = record.simulated_observation {
+                observed.push((record.subject.0.clone(), record.source_row, value));
+            }
+        }
+    }
+    for r in &mut records {
+        if let EventKind::Observation { value } = &mut r.event {
+            *value = observed
+                .iter()
+                .find(|(s, row, _)| *s == r.subject.0 && *row == r.source_row)
+                .map(|(_, _, v)| *v)
+                .expect("every observation was simulated");
+        }
+    }
+    compile_events(&records).unwrap()
+}
+
+pub struct Recovery {
+    pub id: &'static str,
+    pub truth: f64,
+    pub estimate: f64,
+    pub converged: bool,
+    pub objective: f64,
+    pub iterations: usize,
+    pub final_gradient_norm: f64,
+}
+
+/// Fits the scenario from its perturbed start and returns the residual-parameter estimates.
+pub fn run(scenario: &Scenario, seed: u64) -> Vec<Recovery> {
+    let population = simulated_population(scenario, seed);
+    let start = start_plan(scenario);
+    let config = FitConfig {
+        max_iterations: 120,
+        ..FitConfig::default()
+    };
+    let fit = fit_with_optimizer(
+        scenario.optimizer,
+        &start,
+        &population,
+        &RuntimePolicy::default(),
+        &config,
+    )
+    .unwrap();
+    let fitted = fit.model.compile().expect("the fitted model recompiles");
+    let estimates = fitted.residual_parameter_values();
+    scenario
+        .residuals
+        .iter()
+        .map(|(id, truth, _, _)| Recovery {
+            id,
+            truth: *truth,
+            estimate: estimates
+                .iter()
+                .find(|(name, _)| name == id)
+                .map(|(_, value)| *value)
+                .unwrap(),
+            converged: fit.converged,
+            objective: fit.objective,
+            iterations: fit.iterations.len(),
+            final_gradient_norm: fit.iterations.last().map_or(f64::NAN, |i| i.gradient_norm),
+        })
+        .collect()
+}
+
+pub fn semantic(id: &str) -> SemanticId {
+    SemanticId(id.into())
+}

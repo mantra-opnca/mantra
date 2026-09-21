@@ -1,6 +1,7 @@
 pub mod block_elimination;
 pub mod composed_latent_treatment;
 pub mod diagnostics;
+pub mod distribution_sampler;
 mod dose_events;
 pub use dose_events::EventScopedValues;
 mod initial_state;

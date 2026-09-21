@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Third-party reference grid for the built-in distribution library (issue #82).
+
+Writes validation/likelihood_library/fixtures/scipy_grid.json: for every library family, several
+parameter sets and an observation grid with scipy.stats' log-density/log-mass, log-CDF where the
+family has a closed-form CDF, and the mean and variance. The Rust tests compare MANTRA's production
+expressions, the independent `mantra-reference` oracle and the samplers against this file, so a
+scipy-vs-MANTRA disagreement cannot be a shared mistake. Parameters use Stan's names and
+parametrisation; the scipy mapping for each family is written out below.
+
+Deterministic: no randomness, and the scipy/numpy versions are recorded in the output.
+"""
+import json
+import pathlib
+import sys
+
+import numpy as np
+import scipy
+from scipy import special, stats
+
+ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+OUT = ROOT / "validation/likelihood_library/fixtures/scipy_grid.json"
+
+
+def grid(lo, hi, n=9):
+    return [float(v) for v in np.linspace(lo, hi, n)]
+
+
+def ints(lo, hi):
+    return [float(v) for v in range(lo, hi + 1)]
+
+
+# family -> list of (parameters in Stan order as a dict, observation grid, scipy frozen distribution
+#                    or callables for families scipy lacks)
+def frozen(family, p):
+    """scipy frozen distribution with Stan parametrisation `p`, or None for ordered_logistic."""
+    if family == "normal":
+        return stats.norm(p["mu"], p["sigma"])
+    if family == "student_t":
+        return stats.t(p["nu"], loc=p["mu"], scale=p["sigma"])
+    if family == "cauchy":
+        return stats.cauchy(p["mu"], p["sigma"])
+    if family == "double_exponential":
+        return stats.laplace(p["mu"], p["sigma"])
+    if family == "logistic":
+        return stats.logistic(p["mu"], p["sigma"])
+    if family == "gumbel":
+        return stats.gumbel_r(p["mu"], p["beta"])
+    if family == "skew_normal":
+        return stats.skewnorm(p["alpha"], loc=p["xi"], scale=p["omega"])
+    if family == "lognormal":
+        return stats.lognorm(s=p["sigma"], scale=np.exp(p["mu"]))
+    if family == "gamma":
+        return stats.gamma(p["alpha"], scale=1.0 / p["beta"])
+    if family == "gamma_mean":
+        return stats.gamma(p["alpha"], scale=p["mu"] / p["alpha"])
+    if family == "inv_gamma":
+        return stats.invgamma(p["alpha"], scale=p["beta"])
+    if family == "chi_square":
+        return stats.chi2(p["nu"])
+    if family == "exponential":
+        return stats.expon(scale=1.0 / p["beta"])
+    if family == "weibull":
+        return stats.weibull_min(p["alpha"], scale=p["sigma"])
+    if family == "frechet":
+        return stats.invweibull(p["alpha"], scale=p["sigma"])
+    if family == "rayleigh":
+        return stats.rayleigh(scale=p["sigma"])
+    if family == "pareto":
+        return stats.pareto(p["alpha"], scale=p["y_min"])
+    if family == "beta":
+        return stats.beta(p["alpha"], p["beta"])
+    if family == "beta_proportion":
+        return stats.beta(p["mu"] * p["kappa"], (1 - p["mu"]) * p["kappa"])
+    if family == "poisson":
+        return stats.poisson(p["lambda"])
+    if family == "neg_binomial_2":
+        return stats.nbinom(p["phi"], p["phi"] / (p["phi"] + p["mu"]))
+    if family == "binomial":
+        return stats.binom(int(p["n"]), p["theta"])
+    if family == "bernoulli":
+        return stats.bernoulli(p["theta"])
+    if family == "beta_binomial":
+        return stats.betabinom(int(p["n"]), p["alpha"], p["beta"])
+    if family == "geometric":
+        # scipy's geom counts trials (support 1..); Stan-style failures y = k - 1.
+        return stats.geom(p["p"], loc=-1)
+    if family == "shifted_binomial":
+        return stats.binom(int(p["n"]), p["theta"], loc=1)
+    if family == "discrete_uniform":
+        return stats.randint(int(p["lower"]), int(p["upper"]) + 1)
+    return None
+
+
+def ordered_logistic_logpmf(p, y):
+    cuts = [p["c1"]]
+    j = 2
+    while f"d{j}" in p:
+        cuts.append(cuts[-1] + p[f"d{j}"])
+        j += 1
+    k = int(y)
+    K = len(cuts) + 1
+    cdf = lambda i: special.expit(cuts[i] - p["eta"])
+    if k == 1:
+        return float(np.log(cdf(0)))
+    if k == K:
+        return float(np.log(1 - cdf(K - 2)))
+    return float(np.log(cdf(k - 1) - cdf(k - 2)))
+
+
+CASES = {
+    "normal": [({"mu": 0.4, "sigma": 1.3}, grid(-3, 4))],
+    "student_t": [({"nu": 4.5, "mu": 0.3, "sigma": 1.7}, grid(-6, 6)), ({"nu": 30.0, "mu": -1.0, "sigma": 0.6}, grid(-3, 1))],
+    "cauchy": [({"mu": 0.3, "sigma": 1.4}, grid(-8, 8))],
+    "double_exponential": [({"mu": -0.2, "sigma": 0.9}, grid(-4, 3))],
+    "logistic": [({"mu": 0.5, "sigma": 1.2}, grid(-5, 6))],
+    "gumbel": [({"mu": 0.5, "beta": 1.4}, grid(-2, 8))],
+    "skew_normal": [({"xi": 0.2, "omega": 1.3, "alpha": 3.0}, grid(-2, 5)), ({"xi": 0.0, "omega": 0.8, "alpha": -2.0}, grid(-3, 2))],
+    "lognormal": [({"mu": 0.3, "sigma": 0.6}, grid(0.2, 5))],
+    "gamma": [({"alpha": 2.5, "beta": 1.4}, grid(0.2, 6)), ({"alpha": 0.7, "beta": 0.9}, grid(0.1, 4))],
+    "gamma_mean": [({"mu": 3.0, "alpha": 4.0}, grid(0.5, 9))],
+    "inv_gamma": [({"alpha": 3.2, "beta": 2.1}, grid(0.2, 4))],
+    "chi_square": [({"nu": 4.0}, grid(0.3, 12)), ({"nu": 1.5}, grid(0.1, 5))],
+    "exponential": [({"beta": 0.8}, grid(0.05, 6))],
+    "weibull": [({"alpha": 1.7, "sigma": 2.2}, grid(0.2, 6)), ({"alpha": 0.8, "sigma": 1.1}, grid(0.1, 4))],
+    "frechet": [({"alpha": 2.4, "sigma": 1.6}, grid(0.4, 8))],
+    "rayleigh": [({"sigma": 1.3}, grid(0.2, 5))],
+    "pareto": [({"y_min": 1.5, "alpha": 2.3}, grid(1.6, 7))],
+    "beta": [({"alpha": 2.2, "beta": 3.1}, grid(0.05, 0.95)), ({"alpha": 0.7, "beta": 0.9}, grid(0.05, 0.95))],
+    "beta_proportion": [({"mu": 0.35, "kappa": 6.0}, grid(0.05, 0.95))],
+    "poisson": [({"lambda": 3.4}, ints(0, 12)), ({"lambda": 42.0}, ints(20, 65))],
+    "neg_binomial_2": [({"mu": 6.0, "phi": 2.5}, ints(0, 25)), ({"mu": 1.2, "phi": 8.0}, ints(0, 8))],
+    "binomial": [({"n": 12, "theta": 0.35}, ints(0, 12))],
+    "bernoulli": [({"theta": 0.3}, [0.0, 1.0])],
+    "beta_binomial": [({"n": 10, "alpha": 2.0, "beta": 3.5}, ints(0, 10))],
+    "geometric": [({"p": 0.27}, ints(0, 14))],
+    "shifted_binomial": [({"n": 6, "theta": 0.4}, ints(1, 7))],
+    "discrete_uniform": [({"lower": 1, "upper": 5}, ints(1, 5))],
+    "ordered_logistic": [({"eta": 0.4, "c1": -1.0, "d2": 1.1, "d3": 0.9}, ints(1, 4))],
+}
+
+# Families whose scipy logcdf is a closed form MANTRA also implements for left censoring.
+CENSORED = {
+    "normal", "cauchy", "double_exponential", "logistic", "gumbel", "lognormal",
+    "exponential", "weibull", "frechet", "rayleigh", "pareto",
+}
+
+cases = []
+for family, sets in CASES.items():
+    for params, ys in sets:
+        d = frozen(family, params)
+        if d is None:
+            logpdf = [ordered_logistic_logpmf(params, y) for y in ys]
+            # Moments of the discrete distribution from its own pmf.
+            pmf = np.exp(logpdf)
+            mean = float(np.sum(np.array(ys) * pmf))
+            variance = float(np.sum((np.array(ys) - mean) ** 2 * pmf))
+            logcdf = None
+        else:
+            discrete = family in {
+                "poisson", "neg_binomial_2", "binomial", "bernoulli", "beta_binomial",
+                "geometric", "shifted_binomial", "discrete_uniform",
+            }
+            logpdf = [float(d.logpmf(y) if discrete else d.logpdf(y)) for y in ys]
+            mean = float(d.mean())
+            variance = float(d.var())
+            logcdf = [float(d.logcdf(y)) for y in ys] if family in CENSORED else None
+        if not (np.isfinite(mean) and np.isfinite(variance)):
+            mean = None if not np.isfinite(mean) else mean
+            variance = None if not np.isfinite(variance) else variance
+        cases.append({
+            "family": family,
+            "parameters": params,
+            "y": ys,
+            "logpdf": logpdf,
+            "logcdf": logcdf,
+            "mean": mean,
+            "variance": variance,
+        })
+
+OUT.parent.mkdir(parents=True, exist_ok=True)
+OUT.write_text(json.dumps({
+    "schema": "mantra.likelihood-library-grid/v1",
+    "generator": "validation/scripts/generate_likelihood_library_grid.py",
+    "scipy": scipy.__version__,
+    "numpy": np.__version__,
+    "cases": cases,
+}, indent=1, allow_nan=False) + "\n")
+print(f"wrote {OUT.relative_to(ROOT)}: {len(cases)} cases over {len(CASES)} families")

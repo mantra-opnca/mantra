@@ -318,6 +318,56 @@
       ],
       "type": "string"
     },
+    "DistributionFamily": {
+      "description": "A distribution family, named as Stan names it where Stan has it.",
+      "oneOf": [
+        {
+          "enum": [
+            "normal",
+            "student_t",
+            "cauchy",
+            "double_exponential",
+            "logistic",
+            "gumbel",
+            "skew_normal",
+            "lognormal",
+            "gamma",
+            "inv_gamma",
+            "chi_square",
+            "exponential",
+            "weibull",
+            "frechet",
+            "rayleigh",
+            "pareto",
+            "beta",
+            "beta_proportion",
+            "poisson",
+            "neg_binomial_2",
+            "binomial",
+            "bernoulli",
+            "beta_binomial",
+            "geometric",
+            "discrete_uniform"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "gamma_mean",
+          "description": "`gamma` reparametrised by its mean `mu` and shape `alpha` (rate `alpha / mu`): the\nconstant-coefficient-of-variation residual model.",
+          "type": "string"
+        },
+        {
+          "const": "shifted_binomial",
+          "description": "`y - 1 ~ Binomial(n, theta)`, so `y` takes values `1..=n + 1` (the shifted binomial of a CUB\nrating model).",
+          "type": "string"
+        },
+        {
+          "const": "ordered_logistic",
+          "description": "Ordinal logistic regression with cutpoints parametrised by their first value `c1` and\npositive increments `d2, d3, ...`: `K` categories take `c1` plus `K - 2` increments.",
+          "type": "string"
+        }
+      ]
+    },
     "DoseValueSource": {
       "description": "A dose quantity has exactly one declared source. Event-supplied and fitted quantities use\nidentical scientific names; no `infusion_*`/`bolus_*` parameter convention is involved.",
       "oneOf": [
@@ -1698,6 +1748,31 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A library distribution (issue #82): a Stan-named family whose parameters are each bound to\nthe prediction (through a link), to a residual parameter or to a constant. See\n`docs/likelihood-library.md` for the families, their parameters and support.",
+          "properties": {
+            "family": {
+              "$ref": "#/$defs/DistributionFamily"
+            },
+            "kind": {
+              "const": "distribution",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": {
+                "$ref": "#/$defs/ParameterBinding"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "family",
+            "parameters"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1962,6 +2037,76 @@
         }
       ]
     },
+    "ParameterBinding": {
+      "description": "Where one family parameter's value comes from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The endpoint prediction, through `link`.",
+          "properties": {
+            "prediction": {
+              "additionalProperties": false,
+              "properties": {
+                "link": {
+                  "$ref": "#/$defs/ParameterLink",
+                  "default": "identity"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "prediction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A fitted `role: residual` population parameter.",
+          "properties": {
+            "residual": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "residual"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A fixed model constant (required for `n`, `y_min`, `lower`, `upper`, which shape the support).",
+          "properties": {
+            "constant": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "constant"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ParameterDomain": {
       "oneOf": [
         {
@@ -2019,6 +2164,26 @@
             "greater_than"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "ParameterLink": {
+      "description": "How a family parameter's value is obtained from the endpoint prediction.",
+      "oneOf": [
+        {
+          "const": "identity",
+          "description": "`parameter = prediction`.",
+          "type": "string"
+        },
+        {
+          "const": "log",
+          "description": "`parameter = exp(prediction)`: maps the real line into `(0, inf)`.",
+          "type": "string"
+        },
+        {
+          "const": "logit",
+          "description": "`parameter = expit(prediction)`: maps the real line into `(0, 1)`.",
+          "type": "string"
         }
       ]
     },

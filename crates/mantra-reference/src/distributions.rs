@@ -1,0 +1,298 @@
+//! Independent closed-form oracles for the library distributions (issue #82).
+//!
+//! Production builds each family as a log-space expression tree (`mantra_model::distributions`);
+//! these oracles are deliberately a different algorithm: the density or mass is formed on the
+//! **natural scale** from textbook formulas (powers, exponentials, an integer-product binomial
+//! coefficient), with this crate's own `ln Gamma` and quadrature normal CDF, and only then logged.
+//! They share the family enum and the canonical parameter order (`DistributionFamily::param_specs`)
+//! and nothing else. Values are meant for moderate arguments, where the natural-scale product does
+//! not under/overflow; the tests choose grids accordingly.
+
+use crate::likelihood::{reference_ln_gamma, reference_normal_cdf};
+use mantra_model::DistributionFamily as F;
+use std::f64::consts::PI;
+
+fn gamma_fn(x: f64) -> f64 {
+    reference_ln_gamma(x).exp()
+}
+
+fn beta_fn(a: f64, b: f64) -> f64 {
+    gamma_fn(a) * gamma_fn(b) / gamma_fn(a + b)
+}
+
+/// `C(n, k)` as an exact integer-valued product, for `0 <= k <= n` and `n` up to a few hundred.
+fn choose(n: u64, k: u64) -> f64 {
+    let k = k.min(n - k);
+    (1..=k).fold(1.0, |acc, i| acc * (n - k + i) as f64 / i as f64)
+}
+
+fn support(ok: bool, what: &str) -> Result<(), String> {
+    if ok {
+        Ok(())
+    } else {
+        Err(format!("observation outside the support: {what}"))
+    }
+}
+
+fn is_integer(y: f64) -> bool {
+    (y - y.round()).abs() < 1e-9
+}
+
+/// The ordinal-logistic cutpoints `c1, c1 + d2, ...` from `[eta, c1, d2, ...]`.
+fn cutpoints(p: &[f64]) -> Vec<f64> {
+    let mut cuts = vec![p[1]];
+    for d in &p[2..] {
+        cuts.push(cuts.last().unwrap() + d);
+    }
+    cuts
+}
+
+fn expit(x: f64) -> f64 {
+    1.0 / (1.0 + (-x).exp())
+}
+
+/// `ln f(y)` for `family(params)`, `params` in canonical order.
+pub fn reference_log_density(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
+    let density: f64 = match family {
+        F::Normal => {
+            let (mu, s) = (p[0], p[1]);
+            (-0.5 * ((y - mu) / s).powi(2)).exp() / (s * (2.0 * PI).sqrt())
+        }
+        F::StudentT => {
+            let (nu, mu, s) = (p[0], p[1], p[2]);
+            let z = (y - mu) / s;
+            gamma_fn((nu + 1.0) / 2.0) / (gamma_fn(nu / 2.0) * (nu * PI).sqrt() * s)
+                * (1.0 + z * z / nu).powf(-(nu + 1.0) / 2.0)
+        }
+        F::Cauchy => {
+            let (mu, s) = (p[0], p[1]);
+            1.0 / (PI * s * (1.0 + ((y - mu) / s).powi(2)))
+        }
+        F::DoubleExponential => {
+            let (mu, s) = (p[0], p[1]);
+            (-(y - mu).abs() / s).exp() / (2.0 * s)
+        }
+        F::Logistic => {
+            let (mu, s) = (p[0], p[1]);
+            let e = (-(y - mu) / s).exp();
+            e / (s * (1.0 + e).powi(2))
+        }
+        F::Gumbel => {
+            let (mu, b) = (p[0], p[1]);
+            let z = (y - mu) / b;
+            (-(z + (-z).exp())).exp() / b
+        }
+        F::SkewNormal => {
+            let (xi, w, a) = (p[0], p[1], p[2]);
+            let z = (y - xi) / w;
+            2.0 / w * (-0.5 * z * z).exp() / (2.0 * PI).sqrt() * reference_normal_cdf(a * z)
+        }
+        F::Lognormal => {
+            support(y > 0.0, "y > 0")?;
+            let (mu, s) = (p[0], p[1]);
+            (-0.5 * ((y.ln() - mu) / s).powi(2)).exp() / (y * s * (2.0 * PI).sqrt())
+        }
+        F::Gamma => {
+            support(y > 0.0, "y > 0")?;
+            let (a, b) = (p[0], p[1]);
+            b.powf(a) * y.powf(a - 1.0) * (-b * y).exp() / gamma_fn(a)
+        }
+        F::GammaMean => {
+            support(y > 0.0, "y > 0")?;
+            let (mu, a) = (p[0], p[1]);
+            let b = a / mu;
+            b.powf(a) * y.powf(a - 1.0) * (-b * y).exp() / gamma_fn(a)
+        }
+        F::InvGamma => {
+            support(y > 0.0, "y > 0")?;
+            let (a, b) = (p[0], p[1]);
+            b.powf(a) * y.powf(-a - 1.0) * (-b / y).exp() / gamma_fn(a)
+        }
+        F::ChiSquare => {
+            support(y > 0.0, "y > 0")?;
+            let nu = p[0];
+            y.powf(nu / 2.0 - 1.0) * (-y / 2.0).exp() / (2f64.powf(nu / 2.0) * gamma_fn(nu / 2.0))
+        }
+        F::Exponential => {
+            support(y >= 0.0, "y >= 0")?;
+            p[0] * (-p[0] * y).exp()
+        }
+        F::Weibull => {
+            support(y > 0.0, "y > 0")?;
+            let (a, s) = (p[0], p[1]);
+            a / s * (y / s).powf(a - 1.0) * (-(y / s).powf(a)).exp()
+        }
+        F::Frechet => {
+            support(y > 0.0, "y > 0")?;
+            let (a, s) = (p[0], p[1]);
+            a / s * (y / s).powf(-1.0 - a) * (-(y / s).powf(-a)).exp()
+        }
+        F::Rayleigh => {
+            support(y > 0.0, "y > 0")?;
+            let s = p[0];
+            y / (s * s) * (-y * y / (2.0 * s * s)).exp()
+        }
+        F::Pareto => {
+            let (ym, a) = (p[0], p[1]);
+            support(y >= ym, "y >= y_min")?;
+            a * ym.powf(a) / y.powf(a + 1.0)
+        }
+        F::Beta => {
+            support(y > 0.0 && y < 1.0, "0 < y < 1")?;
+            let (a, b) = (p[0], p[1]);
+            y.powf(a - 1.0) * (1.0 - y).powf(b - 1.0) / beta_fn(a, b)
+        }
+        F::BetaProportion => {
+            support(y > 0.0 && y < 1.0, "0 < y < 1")?;
+            let (a, b) = (p[0] * p[1], (1.0 - p[0]) * p[1]);
+            y.powf(a - 1.0) * (1.0 - y).powf(b - 1.0) / beta_fn(a, b)
+        }
+        F::Poisson => {
+            support(y >= 0.0 && is_integer(y), "a nonnegative integer")?;
+            let l = p[0];
+            l.powf(y) * (-l).exp() / gamma_fn(y + 1.0)
+        }
+        F::NegBinomial2 => {
+            support(y >= 0.0 && is_integer(y), "a nonnegative integer")?;
+            let (mu, phi) = (p[0], p[1]);
+            gamma_fn(y + phi) / (gamma_fn(y + 1.0) * gamma_fn(phi))
+                * (phi / (phi + mu)).powf(phi)
+                * (mu / (phi + mu)).powf(y)
+        }
+        F::Binomial => {
+            let (n, theta) = (p[0] as u64, p[1]);
+            support(
+                y >= 0.0 && y <= n as f64 && is_integer(y),
+                "an integer in 0..=n",
+            )?;
+            let k = y.round() as u64;
+            choose(n, k) * theta.powi(k as i32) * (1.0 - theta).powi((n - k) as i32)
+        }
+        F::Bernoulli => {
+            support(y == 0.0 || y == 1.0, "0 or 1")?;
+            if y == 1.0 {
+                p[0]
+            } else {
+                1.0 - p[0]
+            }
+        }
+        F::BetaBinomial => {
+            let (n, a, b) = (p[0] as u64, p[1], p[2]);
+            support(
+                y >= 0.0 && y <= n as f64 && is_integer(y),
+                "an integer in 0..=n",
+            )?;
+            let k = y.round() as u64;
+            choose(n, k) * beta_fn(k as f64 + a, (n - k) as f64 + b) / beta_fn(a, b)
+        }
+        F::Geometric => {
+            support(y >= 0.0 && is_integer(y), "a nonnegative integer")?;
+            p[0] * (1.0 - p[0]).powf(y)
+        }
+        F::ShiftedBinomial => {
+            let (n, theta) = (p[0] as u64, p[1]);
+            support(
+                y >= 1.0 && y <= (n + 1) as f64 && is_integer(y),
+                "an integer in 1..=n+1",
+            )?;
+            let k = y.round() as u64 - 1;
+            choose(n, k) * theta.powi(k as i32) * (1.0 - theta).powi((n - k) as i32)
+        }
+        F::DiscreteUniform => {
+            let (lo, hi) = (p[0], p[1]);
+            support(
+                y >= lo && y <= hi && is_integer(y),
+                "an integer in lower..=upper",
+            )?;
+            1.0 / (hi - lo + 1.0)
+        }
+        F::OrderedLogistic => {
+            let cuts = cutpoints(p);
+            let categories = cuts.len() + 1;
+            support(
+                y >= 1.0 && y <= categories as f64 && is_integer(y),
+                "an integer in 1..=K",
+            )?;
+            let k = y.round() as usize;
+            let cdf = |i: usize| expit(cuts[i] - p[0]);
+            if k == 1 {
+                cdf(0)
+            } else if k == categories {
+                1.0 - cdf(categories - 2)
+            } else {
+                cdf(k - 1) - cdf(k - 2)
+            }
+        }
+    };
+    if density > 0.0 && density.is_finite() {
+        Ok(density.ln())
+    } else {
+        Err(format!(
+            "natural-scale density {density} is not representable"
+        ))
+    }
+}
+
+/// `ln P(Y <= y)` for the families whose CDF is closed-form; `None` otherwise.
+pub fn reference_log_cdf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>> {
+    let cdf = match family {
+        F::Normal => reference_normal_cdf((y - p[0]) / p[1]),
+        F::Cauchy => 0.5 + ((y - p[0]) / p[1]).atan() / PI,
+        F::DoubleExponential => {
+            let z = (y - p[0]) / p[1];
+            if z < 0.0 {
+                0.5 * z.exp()
+            } else {
+                1.0 - 0.5 * (-z).exp()
+            }
+        }
+        F::Logistic => 1.0 / (1.0 + (-(y - p[0]) / p[1]).exp()),
+        F::Gumbel => (-(-(y - p[0]) / p[1]).exp()).exp(),
+        F::Lognormal => reference_normal_cdf((y.ln() - p[0]) / p[1]),
+        F::Exponential => 1.0 - (-p[0] * y).exp(),
+        F::Weibull => 1.0 - (-(y / p[1]).powf(p[0])).exp(),
+        F::Frechet => (-(y / p[1]).powf(-p[0])).exp(),
+        F::Rayleigh => 1.0 - (-y * y / (2.0 * p[0] * p[0])).exp(),
+        F::Pareto => 1.0 - (p[0] / y).powf(p[1]),
+        _ => return None,
+    };
+    Some(if cdf > 0.0 && cdf.is_finite() {
+        Ok(cdf.ln())
+    } else {
+        Err(format!(
+            "CDF {cdf} is not representable on the natural scale"
+        ))
+    })
+}
+
+/// `E[Y]` where it exists in closed form (the same set production supplies).
+pub fn reference_mean(family: F, p: &[f64]) -> Option<f64> {
+    Some(match family {
+        F::Normal | F::Logistic | F::DoubleExponential | F::StudentT => {
+            p[if family == F::StudentT { 1 } else { 0 }]
+        }
+        F::Gumbel => p[0] + 0.577_215_664_901_532_9 * p[1],
+        F::SkewNormal => {
+            let delta = p[2] / (1.0 + p[2] * p[2]).sqrt();
+            p[0] + p[1] * delta * (2.0 / PI).sqrt()
+        }
+        F::Lognormal => (p[0] + 0.5 * p[1] * p[1]).exp(),
+        F::Gamma => p[0] / p[1],
+        F::GammaMean => p[0],
+        F::ChiSquare => p[0],
+        F::Exponential => 1.0 / p[0],
+        F::Weibull => p[1] * gamma_fn(1.0 + 1.0 / p[0]),
+        F::Rayleigh => p[0] * (PI / 2.0).sqrt(),
+        F::Beta => p[0] / (p[0] + p[1]),
+        F::BetaProportion => p[0],
+        F::Poisson => p[0],
+        F::NegBinomial2 => p[0],
+        F::Binomial => p[0] * p[1],
+        F::Bernoulli => p[0],
+        F::BetaBinomial => p[0] * p[1] / (p[1] + p[2]),
+        F::Geometric => (1.0 - p[0]) / p[0],
+        F::ShiftedBinomial => 1.0 + p[0] * p[1],
+        F::DiscreteUniform => (p[0] + p[1]) / 2.0,
+        F::Cauchy | F::InvGamma | F::Frechet | F::Pareto | F::OrderedLogistic => return None,
+    })
+}

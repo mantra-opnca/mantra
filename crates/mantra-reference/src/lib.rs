@@ -1,6 +1,7 @@
 //! Independent closed-form reference functions used only by validation.
 
 pub mod diagnostics;
+pub mod distributions;
 pub mod jet;
 pub mod likelihood;
 pub mod manifolds;

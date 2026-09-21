@@ -1,0 +1,103 @@
+//! Exact samplers for the library distributions (issue #82).
+//!
+//! `params` are the family's parameter values in canonical order (`DistributionFamily::param_specs`),
+//! already evaluated at the record's prediction. Every family is drawn from its own distribution —
+//! by inversion where the quantile function is closed-form, and otherwise through the exact gamma,
+//! beta, binomial and Poisson samplers of [`KeyedRng`] — never from a Gaussian stand-in.
+
+use crate::rng::KeyedRng;
+use mantra_model::DistributionFamily as F;
+use mantra_types::{MantraError, Result};
+
+/// Draws one observation from `family(params)`.
+pub fn sample_distribution(family: F, params: &[f64], rng: &mut KeyedRng) -> Result<f64> {
+    let pi = std::f64::consts::PI;
+    let bad = |what: &str| {
+        Err(MantraError::Numerical(format!(
+            "cannot simulate {}: {what}",
+            family.name()
+        )))
+    };
+    let draw = match family {
+        F::Normal => params[0] + params[1] * rng.sample_standard_normal(),
+        F::StudentT => {
+            let (nu, mu, sigma) = (params[0], params[1], params[2]);
+            let chi_square = 2.0 * rng.sample_gamma(nu / 2.0);
+            mu + sigma * rng.sample_standard_normal() / (chi_square / nu).sqrt()
+        }
+        F::Cauchy => params[0] + params[1] * (pi * (rng.sample_uniform() - 0.5)).tan(),
+        F::DoubleExponential => {
+            let u = rng.sample_uniform() - 0.5;
+            params[0] - params[1] * u.signum() * (1.0 - 2.0 * u.abs()).ln()
+        }
+        F::Logistic => {
+            let u = rng.sample_uniform();
+            params[0] + params[1] * (u / (1.0 - u)).ln()
+        }
+        F::Gumbel => params[0] - params[1] * (-rng.sample_uniform().ln()).ln(),
+        F::SkewNormal => {
+            // Azzalini: Z = delta |U0| + sqrt(1 - delta^2) V with delta = alpha / sqrt(1 + alpha^2).
+            let (xi, omega, alpha) = (params[0], params[1], params[2]);
+            let delta = alpha / (1.0 + alpha * alpha).sqrt();
+            let u0 = rng.sample_standard_normal().abs();
+            let v = rng.sample_standard_normal();
+            xi + omega * (delta * u0 + (1.0 - delta * delta).sqrt() * v)
+        }
+        F::Lognormal => (params[0] + params[1] * rng.sample_standard_normal()).exp(),
+        F::Gamma => rng.sample_gamma(params[0]) / params[1],
+        F::GammaMean => rng.sample_gamma(params[1]) * params[0] / params[1],
+        F::InvGamma => params[1] / rng.sample_gamma(params[0]),
+        F::ChiSquare => 2.0 * rng.sample_gamma(params[0] / 2.0),
+        F::Exponential => rng.sample_standard_exponential() / params[0],
+        F::Weibull => params[1] * rng.sample_standard_exponential().powf(1.0 / params[0]),
+        F::Frechet => params[1] * rng.sample_standard_exponential().powf(-1.0 / params[0]),
+        F::Rayleigh => params[0] * (2.0 * rng.sample_standard_exponential()).sqrt(),
+        F::Pareto => params[0] * rng.sample_uniform().powf(-1.0 / params[1]),
+        F::Beta => rng.sample_beta(params[0], params[1]),
+        F::BetaProportion => {
+            let (mu, kappa) = (params[0], params[1]);
+            rng.sample_beta(mu * kappa, (1.0 - mu) * kappa)
+        }
+        F::Poisson => rng.sample_poisson(params[0]) as f64,
+        F::NegBinomial2 => rng.sample_negative_binomial(params[0], 1.0 / params[1]) as f64,
+        F::Binomial => rng.sample_binomial(params[0] as u64, params[1]) as f64,
+        F::Bernoulli => f64::from(rng.sample_uniform() < params[0]),
+        F::BetaBinomial => {
+            let theta = rng.sample_beta(params[1], params[2]);
+            rng.sample_binomial(params[0] as u64, theta) as f64
+        }
+        F::Geometric => {
+            // Failures before the first success: floor(ln U / ln(1 - p)).
+            (rng.sample_uniform().ln() / (1.0 - params[0]).ln()).floor()
+        }
+        F::ShiftedBinomial => 1.0 + rng.sample_binomial(params[0] as u64, params[1]) as f64,
+        F::DiscreteUniform => {
+            let (lower, upper) = (params[0], params[1]);
+            lower + (rng.sample_uniform() * (upper - lower + 1.0)).floor()
+        }
+        F::OrderedLogistic => {
+            // Latent logistic variable: category = 1 + #{cutpoints below eta + logistic noise}.
+            let u = rng.sample_uniform();
+            let latent = params[0] + (u / (1.0 - u)).ln();
+            let mut cutpoint = params[1];
+            let mut category = 1.0;
+            let mut next = 2;
+            while latent > cutpoint {
+                category += 1.0;
+                match params.get(next) {
+                    Some(increment) => {
+                        cutpoint += increment;
+                        next += 1;
+                    }
+                    None => break,
+                }
+            }
+            category
+        }
+    };
+    if draw.is_finite() {
+        Ok(draw)
+    } else {
+        bad("the parameters produced a non-finite draw")
+    }
+}

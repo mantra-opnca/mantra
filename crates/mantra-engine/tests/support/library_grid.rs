@@ -1,0 +1,560 @@
+//! Shared helpers for the library-distribution validation: the committed scipy grid, parameter
+//! bindings, expression evaluation and the quadrature/goodness-of-fit utilities. Included by
+//! `tests/likelihood_library.rs` and by the evidence example, so both use identical code.
+
+#![allow(dead_code)]
+
+use mantra_model::distributions::ParamSpec;
+use mantra_model::{
+    evaluate_likelihood_expression, DistributionFamily as F, ParameterBinding, ParameterLink,
+};
+use mantra_reference::distributions::{reference_log_cdf, reference_log_density};
+use mantra_types::SemanticId;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+pub const GRID: &str =
+    include_str!("../../../../validation/likelihood_library/fixtures/scipy_grid.json");
+
+pub struct Case {
+    pub family: F,
+    pub parameters: BTreeMap<String, f64>,
+    pub y: Vec<f64>,
+    pub logpdf: Vec<f64>,
+    pub logcdf: Option<Vec<f64>>,
+    pub mean: Option<f64>,
+    pub variance: Option<f64>,
+}
+
+pub fn cases() -> Vec<Case> {
+    let doc: Value = serde_json::from_str(GRID).unwrap();
+    doc["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            let floats = |v: &Value| -> Vec<f64> {
+                v.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_f64().unwrap())
+                    .collect()
+            };
+            Case {
+                family: serde_json::from_value(c["family"].clone()).unwrap(),
+                parameters: c["parameters"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.as_f64().unwrap()))
+                    .collect(),
+                y: floats(&c["y"]),
+                logpdf: floats(&c["logpdf"]),
+                logcdf: c["logcdf"].as_array().map(|_| floats(&c["logcdf"])),
+                mean: c["mean"].as_f64(),
+                variance: c["variance"].as_f64(),
+            }
+        })
+        .collect()
+}
+
+/// The family's parameter specs for a case (the ordered-logistic cutpoint count comes from the keys).
+pub fn specs(case: &Case) -> Vec<ParamSpec> {
+    let probe: BTreeMap<String, ParameterBinding> = case
+        .parameters
+        .keys()
+        .map(|k| (k.clone(), ParameterBinding::Constant { value: 1.0 }))
+        .collect();
+    case.family.param_specs(&probe).unwrap()
+}
+
+/// Parameter values in the family's canonical order.
+pub fn canonical(case: &Case) -> Vec<f64> {
+    specs(case)
+        .iter()
+        .map(|s| case.parameters[&s.name])
+        .collect()
+}
+
+pub fn residual_id(name: &str) -> SemanticId {
+    SemanticId(format!("P_{name}"))
+}
+
+/// Bindings with every non-support parameter a residual parameter (values supplied through the
+/// parameter map), except `primary`, which is bound to the prediction through `link`.
+pub fn bindings(
+    case: &Case,
+    primary: Option<(&str, ParameterLink)>,
+) -> BTreeMap<String, ParameterBinding> {
+    specs(case)
+        .into_iter()
+        .map(|s| {
+            let binding = if s.constant_only {
+                ParameterBinding::Constant {
+                    value: case.parameters[&s.name],
+                }
+            } else if let Some((name, link)) = primary.filter(|(n, _)| *n == s.name) {
+                let _ = name;
+                ParameterBinding::Prediction { link }
+            } else {
+                ParameterBinding::Residual {
+                    id: residual_id(&s.name),
+                }
+            };
+            (s.name, binding)
+        })
+        .collect()
+}
+
+pub fn parameter_map(case: &Case) -> BTreeMap<SemanticId, f64> {
+    case.parameters
+        .iter()
+        .map(|(k, v)| (residual_id(k), *v))
+        .collect()
+}
+
+pub fn eval(
+    expression: &mantra_model::Expression,
+    case: &Case,
+    prediction: f64,
+    observation: Option<f64>,
+    lloq: Option<f64>,
+) -> mantra_types::Result<f64> {
+    evaluate_likelihood_expression(
+        expression,
+        &BTreeMap::new(),
+        &parameter_map(case),
+        prediction,
+        observation,
+        lloq,
+    )
+}
+
+pub fn close(actual: f64, expected: f64, tolerance: f64) -> bool {
+    (actual - expected).abs() <= tolerance * expected.abs().max(1.0)
+}
+
+pub fn link_value(link: ParameterLink, x: f64) -> f64 {
+    match link {
+        ParameterLink::Identity => x,
+        ParameterLink::Log => x.exp(),
+        ParameterLink::Logit => 1.0 / (1.0 + (-x).exp()),
+    }
+}
+
+pub fn link_inverse(link: ParameterLink, value: f64) -> f64 {
+    match link {
+        ParameterLink::Identity => value,
+        ParameterLink::Log => value.ln(),
+        ParameterLink::Logit => (value / (1.0 - value)).ln(),
+    }
+}
+
+/// The natural link for a family parameter: log for a positive one, logit for a probability,
+/// identity otherwise.
+pub fn natural_link(spec: &ParamSpec) -> ParameterLink {
+    use mantra_model::distributions::ParamDomain::*;
+    match spec.domain {
+        Positive => ParameterLink::Log,
+        Unit => ParameterLink::Logit,
+        _ => ParameterLink::Identity,
+    }
+}
+
+/// `int f` over the support by the trapezoid rule after a smoothing change of variable: `tan` on the
+/// real line, `exp` on a half line, logistic on `(0, 1)`. `density(y)` is `exp(-nll)`.
+pub fn integrate(family: F, case: &Case, density: &dyn Fn(f64) -> f64) -> f64 {
+    let step = 0.005;
+    let mut total = 0.0;
+    let mut u: f64 = -40.0;
+    let real_line = matches!(
+        family,
+        F::Normal
+            | F::StudentT
+            | F::Cauchy
+            | F::DoubleExponential
+            | F::Logistic
+            | F::Gumbel
+            | F::SkewNormal
+    );
+    let unit = matches!(family, F::Beta | F::BetaProportion);
+    let (lo, hi) = if real_line {
+        (-1.569, 1.569) // t in (-pi/2, pi/2), stopped just short of the poles
+    } else if family == F::Pareto {
+        (0.0, 40.0)
+    } else {
+        (-40.0, 40.0)
+    };
+    u = if real_line || family == F::Pareto {
+        lo
+    } else {
+        u
+    };
+    // Midpoint rule: no half-weight endpoint bias where the integrand does not vanish (Pareto).
+    u += step / 2.0;
+    while u <= hi {
+        let (x, jacobian) = if real_line {
+            let (centre_at, scale_at) = if family == F::StudentT {
+                (1, 2)
+            } else {
+                (0, 1)
+            };
+            let centre = canonical(case)[centre_at];
+            let scale = canonical(case)[scale_at].abs().max(0.1);
+            (centre + scale * u.tan(), scale / u.cos().powi(2))
+        } else if unit {
+            let x = 1.0 / (1.0 + (-u).exp());
+            (x, x * (1.0 - x))
+        } else if family == F::Pareto {
+            let y_min = case.parameters["y_min"];
+            (y_min * u.exp(), y_min * u.exp())
+        } else {
+            (u.exp(), u.exp())
+        };
+        let value = density(x) * jacobian;
+        if value.is_finite() {
+            total += value * step;
+        }
+        u += step;
+    }
+    total
+}
+
+/// `E[(d nll / d pred)^2]` — the Fisher information — by summing (discrete) or integrating
+/// (continuous) the oracle density against the square of the oracle's finite-difference score.
+/// (The score form, unlike an expected second derivative, stays correct for the Laplace kink.)
+pub fn expected_score_squared(case: &Case, primary_index: usize, link: ParameterLink) -> f64 {
+    let canonical = canonical(case);
+    let x0 = link_inverse(link, canonical[primary_index]);
+    let family = case.family;
+    let nll = |y: f64, x: f64| -> Option<f64> {
+        let mut p = canonical.clone();
+        p[primary_index] = link_value(link, x);
+        reference_log_density(family, y, &p).ok().map(|v| -v)
+    };
+    let h = 1e-4;
+    let integrand = |y: f64| -> f64 {
+        let (Some(f0), Some(fp), Some(fm)) = (nll(y, x0), nll(y, x0 + h), nll(y, x0 - h)) else {
+            return 0.0;
+        };
+        let score = (fp - fm) / (2.0 * h);
+        (-f0).exp() * score * score
+    };
+    if family.is_discrete() {
+        let upper = canonical.iter().cloned().fold(0.0, f64::max) * 12.0 + 400.0;
+        (0..=(upper as u64)).map(|k| integrand(k as f64)).sum()
+    } else {
+        integrate(family, case, &integrand)
+    }
+}
+
+/// Kolmogorov–Smirnov distance of `draws` from the oracle CDF.
+pub fn ks_distance(family: F, canonical: &[f64], draws: &mut [f64]) -> f64 {
+    draws.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let n = draws.len() as f64;
+    draws
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            let cdf = reference_log_cdf(family, x, canonical)
+                .unwrap()
+                .unwrap()
+                .exp();
+            ((i + 1) as f64 / n - cdf)
+                .abs()
+                .max((cdf - i as f64 / n).abs())
+        })
+        .fold(0.0, f64::max)
+}
+
+/// Pearson chi-square of integer `draws` against the oracle pmf; cells under 5 expected counts are
+/// merged into their neighbours. Returns `(statistic, degrees of freedom)`.
+pub fn chi_square_against_oracle(family: F, canonical: &[f64], draws: &[f64]) -> (f64, usize) {
+    let n = draws.len() as f64;
+    let upper = (canonical.iter().cloned().fold(0.0, f64::max) * 12.0 + 400.0) as usize;
+    let mut observed = vec![0.0; upper + 1];
+    for &d in draws {
+        observed[(d as usize).min(upper)] += 1.0;
+    }
+    let (mut cells, mut o_acc, mut e_acc) = (Vec::new(), 0.0, 0.0);
+    for (k, &o) in observed.iter().enumerate() {
+        let e = reference_log_density(family, k as f64, canonical)
+            .map(|v| n * v.exp())
+            .unwrap_or(0.0);
+        o_acc += o;
+        e_acc += e;
+        if e_acc >= 5.0 {
+            cells.push((o_acc, e_acc));
+            (o_acc, e_acc) = (0.0, 0.0);
+        }
+    }
+    if let Some(last) = cells.last_mut() {
+        last.0 += o_acc;
+        last.1 += e_acc;
+    }
+    (
+        cells.iter().map(|(o, e)| (o - e).powi(2) / e).sum(),
+        cells.len() - 1,
+    )
+}
+
+// ---- checks shared by the tests (assertions) and the evidence example (tables) -----------------
+
+use mantra_engine::distribution_sampler::sample_distribution;
+use mantra_engine::rng::KeyedRng;
+use mantra_model::distributions::build;
+use mantra_model::{
+    evaluate_likelihood_expression_forward, DualNumber, ExpectedInformationSupport, GradingPolicy,
+    HigherOrderDual,
+};
+use mantra_reference::distributions::reference_mean;
+
+/// Largest relative error of the production expressions against scipy and the oracle over a case.
+pub struct ProductionErrors {
+    pub nll_vs_scipy: f64,
+    pub nll_vs_reference: f64,
+    pub censored_vs_scipy: Option<f64>,
+    pub censored_vs_reference: Option<f64>,
+    pub mean_vs_scipy: Option<f64>,
+    pub mean_vs_reference: Option<f64>,
+    /// Whether production and scipy agree on which families have a closed-form CDF.
+    pub censoring_agrees: bool,
+}
+
+fn rel(actual: f64, expected: f64) -> f64 {
+    (actual - expected).abs() / expected.abs().max(1.0)
+}
+
+pub fn production_errors(case: &Case) -> ProductionErrors {
+    let built = build(case.family, &bindings(case, None)).unwrap();
+    let canonical = canonical(case);
+    let mut out = ProductionErrors {
+        nll_vs_scipy: 0.0,
+        nll_vs_reference: 0.0,
+        censored_vs_scipy: None,
+        censored_vs_reference: None,
+        mean_vs_scipy: None,
+        mean_vs_reference: None,
+        censoring_agrees: built.censored_nll.is_some() == case.logcdf.is_some(),
+    };
+    for (i, &y) in case.y.iter().enumerate() {
+        let nll = eval(&built.observed_nll, case, 0.0, Some(y), None).unwrap();
+        out.nll_vs_scipy = out.nll_vs_scipy.max(rel(nll, -case.logpdf[i]));
+        let oracle = reference_log_density(case.family, y, &canonical).unwrap();
+        out.nll_vs_reference = out.nll_vs_reference.max(rel(nll, -oracle));
+        if let (Some(expression), Some(logcdf)) = (&built.censored_nll, &case.logcdf) {
+            let censored = eval(expression, case, 0.0, None, Some(y)).unwrap();
+            let scipy = rel(censored, -logcdf[i]);
+            out.censored_vs_scipy = Some(out.censored_vs_scipy.unwrap_or(0.0).max(scipy));
+            let reference = reference_log_cdf(case.family, y, &canonical)
+                .expect("the oracle has a CDF wherever production does")
+                .unwrap();
+            let reference = rel(censored, -reference);
+            out.censored_vs_reference =
+                Some(out.censored_vs_reference.unwrap_or(0.0).max(reference));
+        }
+    }
+    if let (Some(expression), Some(mean)) = (&built.expected_observation, case.mean) {
+        let value = eval(expression, case, 0.0, None, None).unwrap();
+        out.mean_vs_scipy = Some(rel(value, mean));
+        out.mean_vs_reference = Some(rel(value, reference_mean(case.family, &canonical).unwrap()));
+    }
+    out
+}
+
+/// Largest relative error, over the case's observations, of the AD value and derivatives (orders
+/// 1-4, wrt the prediction driving the first non-support parameter through its natural link) against
+/// Richardson-extrapolated central stencils of the independent oracle. `None` for a family with no
+/// prediction-bindable parameter.
+pub fn ad_errors(case: &Case) -> Option<[f64; 5]> {
+    let specs = specs(case);
+    let primary = specs.iter().find(|s| !s.constant_only)?;
+    let link = natural_link(primary);
+    let built = build(case.family, &bindings(case, Some((&primary.name, link)))).unwrap();
+    let canonical = canonical(case);
+    let primary_index = specs.iter().position(|s| s.name == primary.name).unwrap();
+    let x0 = link_inverse(link, canonical[primary_index]);
+    let parameters: BTreeMap<SemanticId, HigherOrderDual> = case
+        .parameters
+        .iter()
+        .map(|(k, v)| (residual_id(k), HigherOrderDual::constant(*v, 1)))
+        .collect();
+    let mut worst = [0.0_f64; 5];
+    let observations: Vec<f64> = case
+        .y
+        .iter()
+        .copied()
+        .filter(|y| case.family != F::DoubleExponential || (y - case.parameters["mu"]).abs() > 0.2)
+        .step_by(3)
+        .collect();
+    for y in observations {
+        let prediction = HigherOrderDual::seeded_coordinate_through_order(
+            x0,
+            1,
+            4,
+            1,
+            GradingPolicy::Dense,
+            0,
+            [1.0, 0.0, 0.0, 0.0],
+            None,
+        );
+        let dual = evaluate_likelihood_expression_forward(
+            &built.observed_nll,
+            &BTreeMap::new(),
+            &parameters,
+            &prediction,
+            Some(y),
+            None,
+        )
+        .unwrap();
+        let f = |x: f64| -> f64 {
+            let mut p = canonical.clone();
+            p[primary_index] = link_value(link, x);
+            -reference_log_density(case.family, y, &p).unwrap()
+        };
+        let stencils = |h: f64| {
+            let (f0, fp1, fm1, fp2, fm2) = (
+                f(x0),
+                f(x0 + h),
+                f(x0 - h),
+                f(x0 + 2.0 * h),
+                f(x0 - 2.0 * h),
+            );
+            [
+                f0,
+                (fp1 - fm1) / (2.0 * h),
+                (fp1 - 2.0 * f0 + fm1) / (h * h),
+                (fp2 - 2.0 * fp1 + 2.0 * fm1 - fm2) / (2.0 * h.powi(3)),
+                (fp2 - 4.0 * fp1 + 6.0 * f0 - 4.0 * fm1 + fm2) / h.powi(4),
+            ]
+        };
+        let (coarse, fine) = (stencils(0.02), stencils(0.01));
+        let oracle: Vec<f64> = (0..5)
+            .map(|k| {
+                if k == 0 {
+                    fine[0]
+                } else {
+                    (4.0 * fine[k] - coarse[k]) / 3.0
+                }
+            })
+            .collect();
+        let ad = [
+            dual.value,
+            dual.d1[0],
+            dual.d2[0][0],
+            dual.d3[[0, 0, 0]],
+            dual.d4[[0, 0, 0, 0]],
+        ];
+        for k in 0..5 {
+            worst[k] = worst[k].max(rel(ad[k], oracle[k]));
+        }
+    }
+    Some(worst)
+}
+
+/// `|integral of the density (or sum of the mass) - 1|` for the production expression.
+pub fn normalisation_residual(case: &Case) -> f64 {
+    let built = build(case.family, &bindings(case, None)).unwrap();
+    let density = |y: f64| -> f64 {
+        eval(&built.observed_nll, case, 0.0, Some(y), None)
+            .map(|nll| (-nll).exp())
+            .unwrap_or(0.0)
+    };
+    let total = if case.family.is_discrete() {
+        let upper = case.parameters.values().cloned().fold(0.0, f64::max) * 12.0 + 400.0;
+        (0..=(upper as u64)).map(|k| density(k as f64)).sum::<f64>()
+    } else {
+        integrate(case.family, case, &density)
+    };
+    (total - 1.0).abs()
+}
+
+/// One closed-form Fisher-weight check.
+pub struct FisherCheck {
+    pub family: F,
+    pub parameter: String,
+    pub link: ParameterLink,
+    pub weight: f64,
+    pub expected: f64,
+}
+
+/// Every family/parameter/link combination with a closed-form Fisher weight, against `E[score^2]`
+/// by quadrature of the oracle; combinations the family declares `Unsupported` are skipped (the
+/// caller checks the declaration separately).
+pub fn fisher_checks(case: &Case) -> Vec<FisherCheck> {
+    use mantra_model::distributions::ParamDomain;
+    let mut checks = Vec::new();
+    let specs = specs(case);
+    for (index, spec) in specs.iter().enumerate().filter(|(_, s)| !s.constant_only) {
+        let mut links = vec![ParameterLink::Identity];
+        if natural_link(spec) != ParameterLink::Identity {
+            links.push(natural_link(spec));
+        }
+        for link in links {
+            if link == ParameterLink::Logit && spec.domain != ParamDomain::Unit {
+                continue;
+            }
+            let built = build(case.family, &bindings(case, Some((&spec.name, link)))).unwrap();
+            if let (Ok(weight), ExpectedInformationSupport::ClosedForm) =
+                (&built.fisher_weight, built.expected_information())
+            {
+                let x0 = link_inverse(link, canonical(case)[index]);
+                checks.push(FisherCheck {
+                    family: case.family,
+                    parameter: spec.name.clone(),
+                    link,
+                    weight: eval(weight, case, x0, None, None).unwrap(),
+                    expected: expected_score_squared(case, index, link),
+                });
+            }
+        }
+    }
+    checks
+}
+
+/// A sampler goodness-of-fit result: which statistic, its value and its pass limit.
+pub struct SamplerCheck {
+    pub statistic_name: &'static str,
+    pub statistic: f64,
+    pub limit: f64,
+}
+
+/// `n` draws from the family's exact sampler tested against the distribution it is named for:
+/// chi-square against the exact pmf (discrete), Kolmogorov-Smirnov against the closed-form CDF
+/// (continuous with one), otherwise the largest standardised deviation of the mean/variance from
+/// scipy's.
+pub fn sampler_check(case: &Case, n: usize) -> SamplerCheck {
+    let canonical = canonical(case);
+    let name = case.family.name();
+    let mut rng = KeyedRng::new(11, Some("moments"), 0, "S", name);
+    let mut draws: Vec<f64> = (0..n)
+        .map(|_| sample_distribution(case.family, &canonical, &mut rng).unwrap())
+        .collect();
+    if case.family.is_discrete() {
+        let (statistic, df) = chi_square_against_oracle(case.family, &canonical, &draws);
+        SamplerCheck {
+            statistic_name: "chi-square / (df + 6 sqrt(2 df))",
+            statistic: statistic / (df as f64 + 6.0 * (2.0 * df as f64).sqrt()),
+            limit: 1.0,
+        }
+    } else if case.logcdf.is_some() {
+        let d = ks_distance(case.family, &canonical, &mut draws);
+        SamplerCheck {
+            statistic_name: "KS distance / critical (p = 1e-6)",
+            statistic: d / (2.69 / (n as f64).sqrt()),
+            limit: 1.0,
+        }
+    } else {
+        let (mean, variance) = (case.mean.unwrap(), case.variance.unwrap());
+        let m = draws.iter().sum::<f64>() / n as f64;
+        let v = draws.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1) as f64;
+        let fourth = draws.iter().map(|x| (x - m).powi(4)).sum::<f64>() / n as f64;
+        let z_mean = (m - mean).abs() / (variance / n as f64).sqrt();
+        let z_var = (v - variance).abs() / ((fourth - v * v).max(0.0) / n as f64).sqrt().max(1e-12);
+        SamplerCheck {
+            statistic_name: "max |z| of mean and variance",
+            statistic: z_mean.max(z_var),
+            limit: 5.0,
+        }
+    }
+}
