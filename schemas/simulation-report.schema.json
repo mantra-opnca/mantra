@@ -26,6 +26,13 @@
           },
           "type": "array"
         },
+        "hidden_state": {
+          "description": "The latent state of a `hidden_markov_likelihood` endpoint that emitted this record (issue\n#82, stage 7); absent for every other likelihood, so existing output is unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "lloq": {
           "format": "double",
           "type": [

@@ -111,6 +111,7 @@ pub(crate) fn truncated_carrier(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     lookahead: usize,
 ) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
+    crate::hidden_markov::reject_arrow_structured(model, "truncated_carrier")?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let n = latent.len();
@@ -541,6 +542,7 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
+    crate::hidden_markov::reject_arrow_structured(model, "truncated_gradient_jacobian_carrier")?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let n = latent.len();

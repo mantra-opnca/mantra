@@ -1,6 +1,8 @@
 //! Issue #82, stage 7b: the `hidden_markov_likelihood` grammar compiles to the documented tables,
 //! rejects every malformed structure with a specific error, and round-trips through the wire format.
 
+#![allow(clippy::needless_range_loop)]
+
 use mantra_model::{
     load_model_package, CompiledBinding, CompiledHmmLogit, ExecutableModelPlan,
     ExpectedInformationSupport, LikelihoodFamily, ResidualError,

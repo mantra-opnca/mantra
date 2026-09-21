@@ -7,6 +7,8 @@
 //! in natural scale (algorithmically unrelated to the recursion) and against finite differences of
 //! that oracle. Findings are written up in `validation/hidden_markov_spike/README.md`.
 
+#![allow(clippy::needless_range_loop)]
+
 use std::collections::BTreeMap;
 
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};

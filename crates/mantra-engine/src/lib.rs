@@ -65,6 +65,7 @@ pub use variability::{
 };
 
 pub mod custom_likelihood;
+mod hidden_markov;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
 
@@ -1016,6 +1017,9 @@ pub fn conditional_nll_directional_derivative(
     let mut directional_gradient = vec![0.0; directions.len()];
     for sensitivity in &sensitivities {
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
         let Some((_, local_gradient, _)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
         else {
@@ -1032,6 +1036,17 @@ pub fn conditional_nll_directional_derivative(
                 *g += local_gradient[1 + local] * sigma[a] * direction[p + a];
             }
         }
+    }
+    for (g, d) in directional_gradient
+        .iter_mut()
+        .zip(hidden_markov::directional(
+            model,
+            &sensitivities,
+            directions,
+            p,
+        )?)
+    {
+        *g += d;
     }
     let omega_lower = cholesky(&model.omega)?;
     let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
@@ -1101,6 +1116,24 @@ pub fn conditional_nll_adjoint_gradient(
         .collect();
     let (fixed, random) = ode::plain_fixed_and_random(model, eta);
     let residual_gradient = std::cell::RefCell::new(vec![0.0; r]);
+    // A hidden-Markov chain's cotangent for one record depends on every record, so the seed is
+    // computed once, subject-wide, from a forward pass before the backward sweep starts.
+    let chain_seed = if model
+        .endpoints
+        .iter()
+        .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
+    {
+        let predictions = simulate_subject(model, subject, eta, generic_ode_solver)?;
+        Some(hidden_markov::adjoint_seed(model, &predictions)?)
+    } else {
+        None
+    };
+    if let Some(seed) = &chain_seed {
+        let mut residual_gradient = residual_gradient.borrow_mut();
+        for (a, g) in &seed.residual_gradient {
+            residual_gradient[*a] += g;
+        }
+    }
     let (_, ode_gradient) = ode::simulate_subject_ode_forward_adjoint(
         model,
         subject,
@@ -1108,6 +1141,14 @@ pub fn conditional_nll_adjoint_gradient(
         &random,
         |prediction| {
             let endpoint = &model.endpoints[prediction.endpoint];
+            if hidden_markov::is_hidden_markov(&endpoint.residual) {
+                let seed = chain_seed.as_ref().expect("a hidden-Markov seed exists");
+                return Ok(seed
+                    .prediction_gradient
+                    .get(&(prediction.source_row, prediction.endpoint))
+                    .copied()
+                    .unwrap_or(0.0));
+            }
             let Some((_, local_gradient, _)) =
                 record_nll_joint_derivatives(prediction, &endpoint.residual)?
             else {
@@ -1256,6 +1297,9 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
     let mut cross = vec![0.0; q];
     for sensitivity in &sensitivities {
         let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
+        if hidden_markov::is_hidden_markov(residual) {
+            continue;
+        }
         let Some((_, local_gradient, local_hessian)) =
             record_nll_joint_derivatives(&sensitivity.prediction, residual)?
         else {
@@ -1269,6 +1313,13 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
             *c += local_hessian[0][0] * eta_gradient * sensitivity.theta_directional_derivative
                 + local_gradient[0] * eta_theta_cross;
         }
+    }
+    for (c, extra) in
+        cross
+            .iter_mut()
+            .zip(hidden_markov::eta_theta_cross(model, &sensitivities, q)?)
+    {
+        *c += extra;
     }
     Ok(cross)
 }
@@ -2438,12 +2489,13 @@ pub fn observation_nll_for_plan(
 ) -> Result<f64> {
     let mut nll = 0.0;
     for row in predictions {
-        nll += observation_nll(
-            std::slice::from_ref(row),
-            model.endpoint_residual(row.endpoint),
-        )?;
+        let residual = model.endpoint_residual(row.endpoint);
+        if hidden_markov::is_hidden_markov(residual) {
+            continue;
+        }
+        nll += observation_nll(std::slice::from_ref(row), residual)?;
     }
-    Ok(nll)
+    Ok(nll + hidden_markov::value_for_plan(model, predictions)?)
 }
 
 /// Data-term NLL of `predictions` under one error model. Multi-endpoint callers use
@@ -2641,10 +2693,11 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
     let mut predictions = Vec::with_capacity(sensitivities.len());
     for sensitivity in &sensitivities {
         predictions.push(sensitivity.prediction.clone());
-        let Some((record_nll, d1, d2)) = record_nll_derivatives(
-            &sensitivity.prediction,
-            model.endpoint_residual(sensitivity.prediction.endpoint),
-        )?
+        let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
+        if hidden_markov::is_hidden_markov(residual) {
+            continue;
+        }
+        let Some((record_nll, d1, d2)) = record_nll_derivatives(&sensitivity.prediction, residual)?
         else {
             continue;
         };
@@ -2655,6 +2708,15 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
                 hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
                     + d1 * sensitivity.eta_hessian[i][j];
             }
+        }
+    }
+    let (chain_nll, chain_gradient, chain_hessian) =
+        hidden_markov::eta_second_order(model, &sensitivities, q)?;
+    observation_nll_val += chain_nll;
+    for i in 0..q {
+        gradient[i] += chain_gradient[i];
+        for j in 0..q {
+            hessian[i][j] += chain_hessian[i][j];
         }
     }
     let omega_lower = cholesky(&model.omega)?;
@@ -2993,6 +3055,9 @@ pub fn conditional_nll_joint_gradient_hessian(
     let struct_index = |k: usize| if k < p { k } else { p + r + (k - p) };
     for sensitivity in &sensitivities {
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
         let Some((record_nll, local_gradient, local_hessian)) =
             record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
         else {
@@ -3028,6 +3093,23 @@ pub fn conditional_nll_joint_gradient_hessian(
                 };
                 hessian[p + a][p + b] += value;
             }
+        }
+    }
+    let rows: Vec<hidden_markov::JointRow<'_>> = sensitivities
+        .iter()
+        .map(|s| hidden_markov::JointRow {
+            prediction: &s.prediction,
+            gradient: &s.gradient,
+            hessian: &s.hessian,
+        })
+        .collect();
+    let (chain_nll, chain_gradient, chain_hessian) =
+        hidden_markov::joint_second_order(model, &rows, p, r, q)?;
+    observation_nll_val += chain_nll;
+    for i in 0..n {
+        gradient[i] += chain_gradient[i];
+        for j in 0..n {
+            hessian[i][j] += chain_hessian[i][j];
         }
     }
     let omega_lower = cholesky(&model.omega)?;
@@ -3325,8 +3407,11 @@ fn conditional_nll_joint_derivatives_through_order(
         })
         .collect();
     for sensitivity in &sensitivities {
-        let pred = widen_structural(&sensitivity.dual, p, r, q);
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
+        let pred = widen_structural(&sensitivity.dual, p, r, q);
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
             &endpoint.residual,
@@ -3338,7 +3423,7 @@ fn conditional_nll_joint_derivatives_through_order(
         };
         total = total.add_owned(&local);
     }
-    Ok(total)
+    add_hidden_markov_dual(model, &sensitivities, p, r, q, n, &sigma_duals, total)
 }
 
 /// The exact matrix-free Laplace Hessian-vector-product jet (issue #129 research question 3):
@@ -3430,8 +3515,11 @@ pub fn conditional_nll_joint_hessian_vector_jet(
         // `t`); `widen_structural(.., q + 1)` maps its trailing column to this carrier's own
         // trailing position exactly as it maps every ordinary eta column, since `struct_index`
         // treats every position `>= p` uniformly.
-        let pred = widen_structural(&sensitivity.dual, p, r, q + 1);
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
+        let pred = widen_structural(&sensitivity.dual, p, r, q + 1);
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
             &endpoint.residual,
@@ -3442,6 +3530,51 @@ pub fn conditional_nll_joint_hessian_vector_jet(
             continue;
         };
         total = total.add_owned(&local);
+    }
+    add_hidden_markov_dual(model, &sensitivities, p, r, q + 1, n, &sigma_duals, total)
+}
+
+/// Adds every hidden-Markov endpoint's forward marginal, in the carrier of `total`, to `total`.
+/// `eta_width` is the number of eta-typed columns the structural duals carry (`q`, or `q + 1` with
+/// a Hessian-vector direction column), and `sigma_duals` the plan-wide residual duals.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn add_hidden_markov_dual(
+    model: &ExecutableModelPlan,
+    sensitivities: &[PredictionJointHigherOrderSensitivity],
+    p: usize,
+    r: usize,
+    eta_width: usize,
+    n: usize,
+    sigma_duals: &[HigherOrderDual],
+    mut total: HigherOrderDual,
+) -> Result<HigherOrderDual> {
+    for (index, endpoint) in model.endpoints.iter().enumerate() {
+        let Some(chain) = hidden_markov::chain(&endpoint.residual) else {
+            continue;
+        };
+        let members: Vec<&PredictionJointHigherOrderSensitivity> = sensitivities
+            .iter()
+            .filter(|s| s.prediction.endpoint == index)
+            .collect();
+        let records: Vec<(f64, HigherOrderDual)> =
+            hidden_markov::scored(members.iter().map(|s| &s.prediction))?
+                .into_iter()
+                .map(|(i, y)| (y, widen_structural(&members[i].dual, p, r, eta_width)))
+                .collect();
+        let parameters: std::collections::BTreeMap<mantra_types::SemanticId, HigherOrderDual> =
+            chain
+                .parameter_ids
+                .iter()
+                .enumerate()
+                .map(|(local, id)| {
+                    (
+                        id.clone(),
+                        sigma_duals[endpoint.residual_range.start + local].clone(),
+                    )
+                })
+                .collect();
+        let nll = hidden_markov::forward_nll(chain, &records, &parameters, n)?;
+        total = total.add_owned(&nll);
     }
     Ok(total)
 }
@@ -3478,10 +3611,11 @@ pub fn conditional_nll_gradient(
     let mut observation_nll_val = 0.0;
     let mut gradient = vec![0.0; q];
     for sensitivity in &sensitivities {
-        let Some((record_nll, d1, _)) = record_nll_derivatives(
-            &sensitivity.prediction,
-            model.endpoint_residual(sensitivity.prediction.endpoint),
-        )?
+        let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
+        if hidden_markov::is_hidden_markov(residual) {
+            continue;
+        }
+        let Some((record_nll, d1, _)) = record_nll_derivatives(&sensitivity.prediction, residual)?
         else {
             continue;
         };
@@ -3489,6 +3623,11 @@ pub fn conditional_nll_gradient(
         for (g, d) in gradient.iter_mut().zip(&sensitivity.eta_derivatives) {
             *g += d1 * d;
         }
+    }
+    let (chain_nll, chain_gradient) = hidden_markov::eta_first_order(model, &sensitivities, q)?;
+    observation_nll_val += chain_nll;
+    for (g, d) in gradient.iter_mut().zip(&chain_gradient) {
+        *g += d;
     }
     let omega_lower = cholesky(&model.omega)?;
     let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;

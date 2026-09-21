@@ -2173,6 +2173,11 @@ impl ResidualError {
                 distributions::mixed::expected_score_squared(custom, prediction, lag)
                     .unwrap_or(f64::NAN)
             }
+            // A latent chain has no per-record weight: NaN is an unmistakable signal to any path
+            // that asks for one, never the legacy unit weight a plain `custom` falls back to.
+            Self::Custom(custom) if custom.family == LikelihoodFamily::HiddenMarkovLikelihood => {
+                f64::NAN
+            }
             Self::Custom(custom) => {
                 if let Some(fw_expr) = &custom.fisher_weight {
                     let mut params = BTreeMap::new();

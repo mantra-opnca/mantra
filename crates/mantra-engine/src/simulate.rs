@@ -94,6 +94,10 @@ pub struct SimulatedRecord {
     /// The upper censoring limit of a right- or interval-censored template record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uloq: Option<f64>,
+    /// The latent state of a `hidden_markov_likelihood` endpoint that emitted this record (issue
+    /// #82, stage 7); absent for every other likelihood, so existing output is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_state: Option<SemanticId>,
     pub eta: Vec<f64>,
 }
 
@@ -294,8 +298,18 @@ fn add_residual_noise(
     // The data lags the predictions arrive with came from the template records, not this draw.
     let uses_lag = model.uses_observed_lag();
     let mut chain: Vec<Option<(f64, f64)>> = vec![None; model.endpoint_count()];
+    // A hidden-Markov endpoint draws a latent path: one step per scored record, an emission from the
+    // state reached (issue #82, stage 7). Missing and excluded records take no step, as in scoring.
+    let mut chains: Vec<Option<crate::hidden_markov::ChainSampler>> = (0..model.endpoint_count())
+        .map(|endpoint| {
+            crate::hidden_markov::chain(model.endpoint_residual(endpoint))
+                .map(crate::hidden_markov::ChainSampler::new)
+                .transpose()
+        })
+        .collect::<Result<_>>()?;
     let mut records = Vec::with_capacity(predictions.len());
     for mut pred in predictions {
+        let mut hidden_state = None;
         if uses_lag {
             pred.lag = chain[pred.endpoint].map(|(value, time)| ObservedLag {
                 value,
@@ -304,7 +318,20 @@ fn add_residual_noise(
         }
         let (simulated_observation, record_state) = match pred.record_state {
             PredictionRecordState::Observed | PredictionRecordState::Censored => {
-                if let Some(rng) = residual_rng.as_mut() {
+                if let (Some(rng), Some(sampler)) =
+                    (residual_rng.as_mut(), chains[pred.endpoint].as_mut())
+                {
+                    if pred.record_state == PredictionRecordState::Censored {
+                        return Err(MantraError::Unsupported(
+                            "a hidden_markov_likelihood does not define a censored branch, so a \
+censored template record cannot be simulated"
+                                .into(),
+                        ));
+                    }
+                    let (value, state) = sampler.draw(pred.prediction, rng)?;
+                    hidden_state = Some(state);
+                    (Some(value), PredictionRecordState::Observed)
+                } else if let Some(rng) = residual_rng.as_mut() {
                     let noisy = sample_observation_noise_with_lag(
                         model.endpoint_residual(pred.endpoint),
                         pred.prediction,
@@ -351,6 +378,7 @@ fn add_residual_noise(
             record_state,
             lloq: pred.lloq,
             uloq: pred.uloq,
+            hidden_state,
             eta: eta.to_vec(),
         });
     }

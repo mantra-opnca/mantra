@@ -850,10 +850,11 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
     let mut predictions = Vec::with_capacity(sensitivities.len());
     for sensitivity in &sensitivities {
         predictions.push(sensitivity.prediction.clone());
-        let Some((record_nll, d1, d2)) = record_nll_derivatives(
-            &sensitivity.prediction,
-            model.endpoint_residual(sensitivity.prediction.endpoint),
-        )?
+        let residual = model.endpoint_residual(sensitivity.prediction.endpoint);
+        if crate::hidden_markov::is_hidden_markov(residual) {
+            continue;
+        }
+        let Some((record_nll, d1, d2)) = record_nll_derivatives(&sensitivity.prediction, residual)?
         else {
             continue;
         };
@@ -864,6 +865,15 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
                 hessian[i][j] += d2 * sensitivity.eta_gradient[i] * sensitivity.eta_gradient[j]
                     + d1 * sensitivity.eta_hessian[i][j];
             }
+        }
+    }
+    let (chain_nll, chain_gradient, chain_hessian) =
+        crate::hidden_markov::eta_second_order(model, &sensitivities, n)?;
+    observation_nll_val += chain_nll;
+    for i in 0..n {
+        gradient[i] += chain_gradient[i];
+        for j in 0..n {
+            hessian[i][j] += chain_hessian[i][j];
         }
     }
     let prior = LatentPrior::new(model, schedule.group_count())?;
@@ -928,6 +938,9 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
     let struct_index = |k: usize| if k < p { k } else { p + s + (k - p) };
     for record in &pass.records {
         let endpoint = &model.endpoints[record.prediction.endpoint];
+        if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
         let Some((record_nll, local_gradient, local_hessian)) =
             crate::record_nll_joint_derivatives(&record.prediction, &endpoint.residual)?
         else {
@@ -964,6 +977,24 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
                 };
                 hessian[p + a][p + b] += value;
             }
+        }
+    }
+    let rows: Vec<crate::hidden_markov::JointRow<'_>> = pass
+        .records
+        .iter()
+        .map(|record| crate::hidden_markov::JointRow {
+            prediction: &record.prediction,
+            gradient: &record.dual.gradient,
+            hessian: &record.dual.hessian,
+        })
+        .collect();
+    let (chain_nll, chain_gradient, chain_hessian) =
+        crate::hidden_markov::joint_second_order(model, &rows, p, s, n_latent)?;
+    observation_nll_val += chain_nll;
+    for i in 0..n {
+        gradient[i] += chain_gradient[i];
+        for j in 0..n {
+            hessian[i][j] += chain_hessian[i][j];
         }
     }
     let prior = LatentPrior::new(model, schedule.group_count())?;
@@ -1500,10 +1531,13 @@ residual parameters (p + s = {})",
         })
         .collect();
     for sensitivity in &sensitivities {
+        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
         // Local structural width is `n_latent + 1` (latent + the trailing `w` column);
         // `widen_structural` is generic in what "structural" means, so it applies unchanged.
         let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
-        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
             &endpoint.residual,
@@ -1515,6 +1549,16 @@ residual parameters (p + s = {})",
         };
         total = total.add_owned(&local);
     }
+    total = crate::add_hidden_markov_dual(
+        model,
+        &sensitivities,
+        p,
+        s,
+        n_latent + 1,
+        n,
+        &sigma_duals,
+        total,
+    )?;
     // D_w[H_xx][k][l] = d3[[latent_k, latent_l, w]]; latent coordinate `k` sits at full-coordinate
     // index `p + s + k` after `widen_structural`'s insertion of the residual gap.
     let result = (0..n_latent)
@@ -1635,8 +1679,11 @@ residual parameters (p + s = {})",
         })
         .collect();
     for sensitivity in &sensitivities {
-        let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
         let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
+        let pred = widen_structural(&sensitivity.dual, p, s, n_latent + 1);
         let Some(local) = record_nll_dual(
             &sensitivity.prediction,
             &endpoint.residual,
@@ -1648,6 +1695,16 @@ residual parameters (p + s = {})",
         };
         total = total.add_owned(&local);
     }
+    total = crate::add_hidden_markov_dual(
+        model,
+        &sensitivities,
+        p,
+        s,
+        n_latent + 1,
+        n,
+        &sigma_duals,
+        total,
+    )?;
     // Unlike the exact contraction this mirrors, a `(k, l)` pair spanning two different occasion
     // blocks is a slot `GradingPolicy::OccasionBlockGradient` drops by design (its own doc
     // comment): substituting 0.0 here *is* the approximation (dropped third-order carry-over
