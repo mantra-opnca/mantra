@@ -6,6 +6,7 @@
 #[path = "support/tte.rs"]
 mod support;
 
+use mantra_fit::OptimizerKind;
 use mantra_reference::distributions::reference_log_sf;
 use support::*;
 
@@ -133,6 +134,10 @@ fn right_censored_data_recover_the_family_parameters() {
     for s in scenarios() {
         let fits: Vec<_> = (1..=9u64).map(|seed| recover(&s, seed)).collect();
         for fit in &fits {
+            // Issue #200: the default `Rtr` used to stall on `weibull_ph` and `gompertz` because
+            // the shape parameter's metric entry was the bare ridge; every fit must now meet the
+            // strict gradient certificate.
+            assert!(fit.converged, "{}: Rtr did not converge", s.label);
             assert!(
                 fit.final_gradient_norm < 1e-2,
                 "{}: gradient norm {}",
@@ -155,6 +160,35 @@ fn right_censored_data_recover_the_family_parameters() {
                 "{}: {name} estimate {shape} vs truth {truth}",
                 s.label
             );
+        }
+    }
+}
+
+#[test]
+fn rtr_and_lbfgs_reach_the_same_optimum_on_every_family() {
+    // Issue #200: `Rtr` froze the prediction-bound parameter at its start for `weibull_ph` and
+    // `gompertz` and ended at a worse objective than `Lbfgs`. Two optimizers that share no step
+    // logic must agree on the estimates.
+    for s in scenarios() {
+        for seed in 1..=4u64 {
+            let rtr = recover_with(&s, seed, OptimizerKind::Rtr);
+            let lbfgs = recover_with(&s, seed, OptimizerKind::Lbfgs);
+            let close = |a: f64, b: f64| (a - b).abs() <= 2e-3 * b.abs();
+            assert!(
+                close(rtr.pred_estimate, lbfgs.pred_estimate),
+                "{} seed {seed}: {} Rtr {} vs Lbfgs {}",
+                s.label,
+                s.pred_param,
+                rtr.pred_estimate,
+                lbfgs.pred_estimate
+            );
+            if let (Some(a), Some(b)) = (rtr.shape_estimate, lbfgs.shape_estimate) {
+                assert!(
+                    close(a, b),
+                    "{} seed {seed}: shape Rtr {a} vs Lbfgs {b}",
+                    s.label
+                );
+            }
         }
     }
 }

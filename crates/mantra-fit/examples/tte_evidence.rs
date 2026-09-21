@@ -132,10 +132,10 @@ fn main() {
             );
         }
 
-        // The default optimizer on the same datasets, for the README's optimizer note.
-        let rtr: Vec<Recovery> = SEEDS
+        // A second, structurally different optimizer on the same datasets, as a cross-check.
+        let lbfgs: Vec<Recovery> = SEEDS
             .iter()
-            .map(|&seed| recover_with(&s, seed, OptimizerKind::Rtr))
+            .map(|&seed| recover_with(&s, seed, OptimizerKind::Lbfgs))
             .collect();
         let summary = |fits: &[Recovery]| {
             json!({
@@ -146,7 +146,7 @@ fn main() {
         };
 
         families.push(json!({
-            "optimizer_comparison": {"lbfgs": summary(&fits), "rtr": summary(&rtr)},
+            "optimizer_comparison": {"lbfgs": summary(&lbfgs), "rtr": summary(&fits)},
             "label": s.label,
             "family": s.family.name(),
             "parameters": s.params.iter().map(|(n, v)| json!({"name": n, "value": v})).collect::<Vec<_>>(),

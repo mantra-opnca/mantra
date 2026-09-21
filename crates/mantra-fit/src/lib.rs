@@ -770,6 +770,12 @@ thread_local! {
     /// switch away from the default block is reported in `finalize_result` rather than silent.
     /// Cleared alongside the others at the start of every `fit_*` entry point.
     static AUTO_FIXED_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
+
+    /// `(expected-information assemblies, empirical-score assemblies)` of the residual-error
+    /// metric block during the current `fit_*` call (issue #200), so a switch away from the
+    /// expected-information block is reported in `finalize_result` rather than silent. Cleared
+    /// alongside the others at the start of every `fit_*` entry point.
+    static RESIDUAL_METRIC_ASSEMBLIES: RefCell<(usize, usize)> = const { RefCell::new((0, 0)) };
 }
 
 pub(crate) fn clear_closure_cache() {
@@ -779,6 +785,7 @@ pub(crate) fn clear_closure_cache() {
     FAILED_CLOSURE_SUBJECTS.with(|c| c.borrow_mut().clear());
     DAMPED_METRIC_BLOCKS.with(|c| c.borrow_mut().clear());
     AUTO_FIXED_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
+    RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
 }
 
 fn record_auto_fixed_metric_assembly(switched: bool) {
@@ -949,7 +956,33 @@ pub(crate) fn omega_expected_information_metric(
     Ok(info.values)
 }
 
+/// A residual-metric block is degenerate when some diagonal entry is non-finite, non-positive or
+/// negligible next to the block's largest (or next to 1, for a single coordinate). Issue #200: the
+/// distribution families whose prediction-bound Fisher weight does not depend on a shape
+/// parameter (`weibull_ph`'s `k`, `gompertz`'s `gamma`) give that coordinate an exactly-zero
+/// expected-information entry, which the metric ridge turns into a `~1/metric_ridge` inverse
+/// metric that swallows the whole trust region.
+pub fn residual_metric_is_degenerate(values: &[Vec<f64>]) -> bool {
+    let n = values.len();
+    if n == 0 {
+        return false;
+    }
+    let floor = AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR
+        * (0..n)
+            .map(|i| values[i][i])
+            .filter(|v| v.is_finite())
+            .fold(1.0_f64, f64::max);
+    (0..n).any(|i| !values[i][i].is_finite() || values[i][i] <= floor)
+}
+
 /// Residual analog of [`omega_expected_information_metric`].
+///
+/// The expected-information block is used unchanged unless it is degenerate
+/// ([`residual_metric_is_degenerate`]); then the whole block is replaced by the empirical
+/// (outer-product-of-scores) information `S_ab = sum_i s_ia s_ib`, with `s_ia` the central
+/// finite-difference derivative of subject `i`'s Laplace NLL in residual log-coordinate `a`.
+/// It is positive semidefinite, a property of the observed data rather than an expectation, and
+/// every switch is counted and reported in `FitResult::boundary_diagnostics`.
 pub(crate) fn residual_expected_information_metric(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -963,7 +996,76 @@ pub(crate) fn residual_expected_information_metric(
         "residual-error expected-information metric",
         info.regularization,
     );
-    Ok(info.values)
+    let switched = residual_metric_is_degenerate(&info.values);
+    RESIDUAL_METRIC_ASSEMBLIES.with(|c| {
+        let mut counts = c.borrow_mut();
+        if switched {
+            counts.1 += 1;
+        } else {
+            counts.0 += 1;
+        }
+    });
+    if switched {
+        empirical_score_residual_metric(model, population, policy, step, cache)
+    } else {
+        Ok(info.values)
+    }
+}
+
+fn empirical_score_residual_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    let coordinates = model.residual_log_coordinates();
+    let dimension = coordinates.len();
+    let mut scores: Vec<std::collections::BTreeMap<SubjectId, f64>> = Vec::with_capacity(dimension);
+    for b in 0..dimension {
+        let mut plus = coordinates.clone();
+        let mut minus = coordinates.clone();
+        plus[b] += step;
+        minus[b] -= step;
+        let nll_plus = evaluate_population_with_cache(
+            &model.with_residual_log_coordinates(&plus)?,
+            population,
+            policy,
+            cache,
+        )?;
+        let nll_minus = evaluate_population_with_cache(
+            &model.with_residual_log_coordinates(&minus)?,
+            population,
+            policy,
+            cache,
+        )?;
+        let minus_nll: std::collections::BTreeMap<_, _> = nll_minus
+            .subjects
+            .iter()
+            .map(|s| (&s.subject, s.laplace_nll))
+            .collect();
+        scores.push(
+            nll_plus
+                .subjects
+                .iter()
+                .filter_map(|s| {
+                    minus_nll
+                        .get(&s.subject)
+                        .map(|m| (s.subject.clone(), (s.laplace_nll - m) / (2.0 * step)))
+                })
+                .collect(),
+        );
+    }
+    let mut values = vec![vec![0.0; dimension]; dimension];
+    for a in 0..dimension {
+        for b in 0..dimension {
+            values[a][b] = scores[a]
+                .iter()
+                .filter_map(|(subject, sa)| scores[b].get(subject).map(|sb| sa * sb))
+                .sum();
+        }
+    }
+    Ok(values)
 }
 
 fn evaluate_cached_closure(
@@ -1645,6 +1747,17 @@ pub(crate) fn finalize_result(
              than exact",
             blocks.into_iter().collect::<Vec<_>>().join(", "),
             max_regularization
+        ));
+    }
+    let (residual_expected, residual_switched) = RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow());
+    if residual_switched > 0 {
+        boundary_diagnostics.push(format!(
+            "the residual-error metric block was replaced by the empirical outer-product-of-scores \
+             information in {residual_switched} of {} metric assemblies, because its \
+             expected-information block was numerically degenerate there (a residual parameter, \
+             e.g. a survival-family shape, the prediction-bound Fisher weight does not depend on; \
+             issue #200); that block is an observed-data quantity, not an expectation",
+            residual_expected + residual_switched
         ));
     }
     if config.fixed_effect_metric == FixedEffectMetric::Auto {
@@ -4617,6 +4730,26 @@ mod tests {
         assert!(!fixed_effect_metric_is_degenerate(&[
             vec![2.0, 0.5],
             vec![0.5, 1.0]
+        ]));
+    }
+
+    /// Issue #200: the residual-metric fallback must trigger on an exactly-zero (or non-finite)
+    /// diagonal entry, which the ridge would otherwise turn into a `1/metric_ridge` inverse metric,
+    /// and leave every ordinary positive block (however small next to another) on the expected
+    /// information.
+    #[test]
+    fn residual_metric_degeneracy_flags_only_an_uninformed_coordinate() {
+        assert!(residual_metric_is_degenerate(&[vec![0.0]]));
+        assert!(residual_metric_is_degenerate(&[
+            vec![300.0, 0.0],
+            vec![0.0, 0.0]
+        ]));
+        assert!(residual_metric_is_degenerate(&[vec![f64::NAN]]));
+        assert!(!residual_metric_is_degenerate(&[]));
+        assert!(!residual_metric_is_degenerate(&[vec![2.0e-3]]));
+        assert!(!residual_metric_is_degenerate(&[
+            vec![4.0e5, 0.0],
+            vec![0.0, 1.0e-2]
         ]));
     }
 

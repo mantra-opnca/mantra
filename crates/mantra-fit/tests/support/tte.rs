@@ -546,7 +546,7 @@ pub struct Recovery {
 }
 
 pub fn recover(s: &Scenario, seed: u64) -> Recovery {
-    recover_with(s, seed, OptimizerKind::Lbfgs)
+    recover_with(s, seed, OptimizerKind::Rtr)
 }
 
 pub fn recover_with(s: &Scenario, seed: u64, optimizer: OptimizerKind) -> Recovery {

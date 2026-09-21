@@ -196,7 +196,7 @@ for f in families:
 lines += ["", "### Parameter recovery through the production optimizer", "",
           f"Each row simulates {rows[0][0]['fits']} independent right-censored datasets "
           f"({rows[0][0]['fit_subjects']} subjects each) from the exact family sampler at the true "
-          "parameters, then refits from a perturbed start with `Lbfgs` (the structural prediction starts 1.5x "
+          "parameters, then refits from a perturbed start with the default `Rtr` (the structural prediction starts 1.5x "
           "off, the shape parameter about 2x off). *Converged* counts fits meeting the strict `1e-5` gradient "
           f"certificate; every fit ended below a gradient norm of "
           f"`{max(f['max_final_gradient_norm'] for f in families):.0e}`.", "",
@@ -208,30 +208,26 @@ for f in families:
             f"| `{f['family']}` | `{r['parameter']}` | {r['truth']:g} | {r['start']:.3g} | "
             f"{r['median']:.3g} ({100 * (r['median'] / r['truth'] - 1):+.1f}%) | {r['q25']:.3g} to {r['q75']:.3g} | "
             f"{f['converged']}/{f['fits']} |")
-lines += ["", "### Optimizer choice: `Lbfgs` here, not the default `Rtr`", "",
-          "The recovery fits above use `Lbfgs`. The default `Rtr` was run on the *same* datasets and starts "
-          "(nine each), and it does not converge for every family. *converged* counts fits meeting the strict "
-          "`1e-5` gradient certificate, *worst gradient* is the largest final gradient norm, and *median "
+lines += ["", "### Optimizer cross-check: `Rtr` against `Lbfgs`", "",
+          "The recovery fits above use the default `Rtr`. `Lbfgs`, which shares no step logic with it, was run "
+          "on the *same* datasets and starts (nine each). *converged* counts fits meeting the strict `1e-5` "
+          "gradient certificate, *worst gradient* is the largest final gradient norm, and *median "
           "prediction-bound estimate* is compared with the truth and the perturbed start (an optimizer that "
           "never moved sits at the start).", "",
-          "| family | truth | start | `Lbfgs` converged | `Lbfgs` median | `Lbfgs` worst gradient | `Rtr` converged | `Rtr` median | `Rtr` worst gradient |",
+          "| family | truth | start | `Rtr` converged | `Rtr` median | `Rtr` worst gradient | `Lbfgs` converged | `Lbfgs` median | `Lbfgs` worst gradient |",
           "|---|--:|--:|:-:|--:|--:|:-:|--:|--:|"]
 for f in families:
     c = f["optimizer_comparison"]
     r0 = f["recovery"][0]
     lines.append(
-        f"| `{f['family']}` | {r0['truth']:g} | {r0['start']:.3g} | {c['lbfgs']['converged']}/{f['fits']} | "
-        f"{c['lbfgs']['median_pred']:.3g} | {sci(c['lbfgs']['worst_gradient_norm'])} | {c['rtr']['converged']}/{f['fits']} | "
-        f"{c['rtr']['median_pred']:.3g} | {sci(c['rtr']['worst_gradient_norm'])} |")
+        f"| `{f['family']}` | {r0['truth']:g} | {r0['start']:.3g} | {c['rtr']['converged']}/{f['fits']} | "
+        f"{c['rtr']['median_pred']:.3g} | {sci(c['rtr']['worst_gradient_norm'])} | {c['lbfgs']['converged']}/{f['fits']} | "
+        f"{c['lbfgs']['median_pred']:.3g} | {sci(c['lbfgs']['worst_gradient_norm'])} |")
 stalled = [f["family"] for f in families if f["optimizer_comparison"]["rtr"]["converged"] < f["fits"]]
 lines += ["", "Families where `Rtr` did not converge: "
           + (", ".join(f"`{n}`" for n in stalled) if stalled else "none")
-          + ". The traces inspected for them show gradient norms of `1e5` to `1e6` at the perturbed start and "
-          "iterations rejected as `CandidateEvaluationError` (for `weibull_ph` from the first iteration on, so "
-          "the objective never moves). The other four families are recovered by both optimizers from the same "
-          "starts, so this is not a defect of the likelihood or of the data. The cause has not been isolated "
-          "here; recovery is therefore checked with `Lbfgs`, and no claim is made about `Rtr` on these "
-          "models.", ""]
+          + ". Before issue #200 was resolved this was `weibull_ph` and `gompertz` (see *Why `Rtr` stalled here "
+          "and what fixed it* above).", ""]
 lines += ["", "### Figures", "",
           "![Hazards](assets/tte-hazards.png)", "",
           "![Survival against Kaplan-Meier](assets/tte-survival.png)", "",
