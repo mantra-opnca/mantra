@@ -357,6 +357,21 @@
           "type": "string"
         },
         {
+          "const": "weibull_ph",
+          "description": "Proportional-hazards Weibull, `h(t) = lambda k t^(k-1)`: the rate-like `lambda` is the\nscale of the hazard, and `k = 1` is the exponential model. (Not a Stan family; `weibull`\nabove is the accelerated-failure-time form.)",
+          "type": "string"
+        },
+        {
+          "const": "gompertz",
+          "description": "Gompertz, `h(t) = lambda exp(gamma t)` with `gamma > 0` (a proper distribution): the\nhazard grows exponentially in time. Not a Stan family.",
+          "type": "string"
+        },
+        {
+          "const": "log_logistic",
+          "description": "Log-logistic with scale `alpha` (the median) and shape `beta`, `F(t) = 1/(1 + (t/alpha)^-beta)`;\nfor `beta > 1` the hazard rises and then falls. Not a Stan family (scipy's `fisk`).",
+          "type": "string"
+        },
+        {
           "const": "shifted_binomial",
           "description": "`y - 1 ~ Binomial(n, theta)`, so `y` takes values `1..=n + 1` (the shifted binomial of a CUB\nrating model).",
           "type": "string"

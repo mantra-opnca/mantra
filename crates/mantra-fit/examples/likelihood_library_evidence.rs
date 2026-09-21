@@ -38,6 +38,9 @@ fn support_text(family: F) -> &'static str {
         | F::InvGamma
         | F::ChiSquare
         | F::Weibull
+        | F::WeibullPh
+        | F::Gompertz
+        | F::LogLogistic
         | F::Frechet
         | F::Rayleigh => "y > 0",
         F::Exponential => "y >= 0",
@@ -61,6 +64,9 @@ fn sampler_text(family: F) -> &'static str {
         | F::Logistic
         | F::Gumbel
         | F::Weibull
+        | F::WeibullPh
+        | F::Gompertz
+        | F::LogLogistic
         | F::Frechet
         | F::Rayleigh
         | F::Pareto
@@ -198,7 +204,8 @@ fn main() {
                 "sampler": sampler_text(case.family),
                 "cases": 0,
                 "nll_vs_scipy": 0.0, "nll_vs_reference": 0.0,
-                "censored_vs_scipy": null, "mean_vs_scipy": null,
+                "censored_vs_scipy": null, "right_vs_scipy": null,
+                "interval_vs_scipy": null, "mean_vs_scipy": null,
                 "ad_error": [0.0, 0.0, 0.0, 0.0, 0.0],
                 "normalisation": 0.0,
                 "fisher": {"closed_form": [], "unsupported": [], "max_relative_error": null},
@@ -214,6 +221,12 @@ fn main() {
         max(&mut entry["nll_vs_reference"], production.nll_vs_reference);
         if let Some(v) = production.censored_vs_scipy {
             max(&mut entry["censored_vs_scipy"], v);
+        }
+        if let Some(v) = production.right_vs_scipy {
+            max(&mut entry["right_vs_scipy"], v);
+        }
+        if let Some(v) = production.interval_vs_scipy {
+            max(&mut entry["interval_vs_scipy"], v);
         }
         if let Some(v) = production.mean_vs_scipy {
             max(&mut entry["mean_vs_scipy"], v);
@@ -262,7 +275,11 @@ fn main() {
             entry["fisher"]["max_relative_error"] = json!(previous.max(fisher_max));
         }
         let built = build(case.family, &bindings(case, None)).unwrap();
-        entry["has_censoring"] = json!(built.censored_nll.is_some());
+        entry["has_censoring"] = json!(
+            built.censored_nll.is_some()
+                && built.right_censored_nll.is_some()
+                && built.interval_censored_nll.is_some()
+        );
         entry["has_mean"] = json!(built.expected_observation.is_some());
         if !curves.contains_key(name) {
             curves.insert(name, density_curve(case, 240));

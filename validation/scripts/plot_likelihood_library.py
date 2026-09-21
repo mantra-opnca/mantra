@@ -25,6 +25,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import dashboard_style as ds
+
+ds.use()
+
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 DIR = ROOT / "validation/likelihood_library"
 ASSETS = DIR / "assets"
@@ -33,7 +38,8 @@ evidence = json.loads((DIR / "reports/evidence.json").read_text())
 families = evidence["families"]
 
 # ---- tolerances (mirrors the Rust tests) ------------------------------------------------------
-TOL = {"nll_vs_scipy": 1e-10, "nll_vs_reference": 1e-9, "censored_vs_scipy": 1e-9, "mean_vs_scipy": 1e-10}
+TOL = {"nll_vs_scipy": 1e-10, "nll_vs_reference": 1e-9, "censored_vs_scipy": 1e-9,
+       "right_vs_scipy": 1e-9, "interval_vs_scipy": 1e-9, "mean_vs_scipy": 1e-10}
 AD_TOL = [1e-9, 1e-5, 1e-4, 2e-3, 1e-2]
 NORM_TOL = lambda f: 2e-3 if f["family"] == "cauchy" else 2e-5
 FISHER_TOL = 3e-4
@@ -77,10 +83,10 @@ for ax, f in zip(axes.flat, families):
     p = np.array([np.nan if v is None else v for v in c["production"]], dtype=float)
     if f["family"] in {"poisson", "neg_binomial_2", "binomial", "bernoulli", "beta_binomial", "geometric",
                        "shifted_binomial", "discrete_uniform", "ordered_logistic"}:
-        ax.vlines(y, 0, p, color="#1f77b4", lw=3, label="MANTRA")
+        ax.vlines(y, 0, p, color=ds.TEAL, lw=3, label="MANTRA")
     else:
-        ax.plot(y, p, color="#1f77b4", lw=1.6, label="MANTRA")
-    ax.plot(c["scipy_y"], c["scipy"], "o", ms=3.5, mfc="none", mec="#d62728", label="scipy")
+        ax.plot(y, p, color=ds.TEAL, lw=1.6, label="MANTRA")
+    ax.plot(c["scipy_y"], c["scipy"], "o", ms=3.5, mfc="none", mec=ds.ORANGE, label="scipy")
     ax.set_title(f["family"], fontsize=9)
     ax.tick_params(labelsize=7)
 for ax in list(axes.flat)[n:]:
@@ -107,6 +113,7 @@ fig, ax = plt.subplots(figsize=(10, 0.28 * n + 1.5))
 shown = np.log10(np.maximum(matrix, 1e-17))
 shown[np.isnan(matrix)] = np.nan
 image = ax.imshow(shown, aspect="auto", cmap="viridis_r")
+ax.grid(False)
 ax.set_xticks(range(len(columns)), columns, rotation=40, ha="right", fontsize=8)
 ax.set_yticks(range(n), [f["family"] for f in families], fontsize=8)
 ax.set_title("log10 of the largest error per family (blank: not applicable). Sampler column: statistic / limit (< 1 passes)", fontsize=9)
@@ -115,18 +122,19 @@ save(fig, "likelihood-library-errors")
 
 # ---- figure 3: sampler histograms ---------------------------------------------------------------
 chosen = ["student_t", "gamma", "weibull", "skew_normal", "beta", "lognormal",
-          "poisson", "neg_binomial_2", "binomial", "beta_binomial", "geometric", "ordered_logistic"]
-fig, axes = plt.subplots(3, 4, figsize=(13, 7.5))
+          "poisson", "neg_binomial_2", "binomial", "beta_binomial", "geometric", "ordered_logistic",
+          "weibull_ph", "gompertz", "log_logistic"]
+fig, axes = plt.subplots(3, 5, figsize=(16, 7.5))
 for ax, name in zip(axes.flat, chosen):
     h = evidence["histograms"][name]
     x = np.array(h["x"], dtype=float)
     if h["discrete"]:
-        ax.bar(x, h["empirical"], color="#9ecae1", label="100k draws")
-        ax.plot(x, h["theory"], "o", ms=3.5, color="#d62728", label="production pmf")
+        ax.bar(x, h["empirical"], color=ds.BLUE, alpha=0.6, label="100k draws")
+        ax.plot(x, h["theory"], "o", ms=3.5, color=ds.ORANGE, label="production pmf")
     else:
         width = x[1] - x[0]
-        ax.bar(x, h["empirical"], width=width, color="#9ecae1", label="100k draws")
-        ax.plot(x, h["theory"], color="#d62728", lw=1.4, label="production density")
+        ax.bar(x, h["empirical"], width=width, color=ds.BLUE, alpha=0.6, label="100k draws")
+        ax.plot(x, h["theory"], color=ds.ORANGE, lw=1.4, label="production density")
     ax.set_title(name, fontsize=9)
     ax.tick_params(labelsize=7)
 axes.flat[0].legend(fontsize=7)
@@ -140,11 +148,11 @@ fig, ax = plt.subplots(figsize=(8.5, 0.9 * len(rec) + 1.2))
 for i, r in enumerate(rec):
     y = len(rec) - 1 - i
     rel = [e / r["truth"] for e in r["estimates"]]
-    ax.plot(rel, [y] * len(rel), "o", ms=4, color="#9ecae1", alpha=0.9)
-    ax.plot([r["median"] / r["truth"]], [y], "D", color="#08519c", ms=8, label="median" if i == 0 else None)
-    ax.plot([r["start"] / r["truth"]], [y], "x", color="#d62728", ms=8, mew=2, label="perturbed start" if i == 0 else None)
-ax.axvline(1.0, color="k", lw=1, ls="--", label="truth")
-ax.axvspan(0.65, 1.35, color="0.9", zorder=0)
+    ax.plot(rel, [y] * len(rel), "o", ms=4, color=ds.BLUE, alpha=0.7)
+    ax.plot([r["median"] / r["truth"]], [y], "D", color=ds.TEAL, ms=8, label="median" if i == 0 else None)
+    ax.plot([r["start"] / r["truth"]], [y], "x", color=ds.ORANGE, ms=8, mew=2, label="perturbed start" if i == 0 else None)
+ax.axvline(1.0, color=ds.TEXT_LIGHT, lw=1, ls="--", label="truth")
+ax.axvspan(0.65, 1.35, color=ds.GRID_COLOR, zorder=0)
 ax.set_yticks(range(len(rec)), [f"{r['family']}: {r['parameter']}" for r in reversed(rec)], fontsize=8)
 ax.set_xlabel("estimate / truth over 9 simulated datasets (shaded: +-35%)")
 ax.legend(fontsize=8, loc="upper right")
@@ -157,32 +165,35 @@ def sci(v):
 
 lines = []
 lines += ["### Family coverage matrix", "",
-          "One row per family, Stan names and parametrisation. *Left censoring* = a closed-form CDF, so a "
-          "censored (BLQ) record is scored; families without one reject censored records explicitly. "
+          "One row per family, Stan names and parametrisation (`weibull_ph`, `gompertz` and `log_logistic` are "
+          "MANTRA additions for time-to-event data). *Censoring* = a closed-form CDF, so left (BLQ), right "
+          "and interval-censored records are all scored; families without one reject a censored record of "
+          "any direction explicitly. "
           "*Fisher weight* lists the prediction-bound parameters with a closed-form weight (any other "
           "parameter is declared `Unsupported`, never given a default).", "",
-          "| family | parameters | support | left censoring | mean | Fisher weight for | sampler |",
+          "| family | parameters | support | censoring (L/R/I) | mean | Fisher weight for | sampler |",
           "|---|---|---|:-:|:-:|---|---|"]
 for f in families:
     fisher = ", ".join(f["fisher"]["closed_form"]) or "none"
     lines.append(
         f"| `{f['family']}` | {', '.join(f['parameters'])} | {f['support']} | "
-        f"{'yes' if f['has_censoring'] else 'rejected'} | {'yes' if f['has_mean'] else 'none'} | {fisher} | {f['sampler']} |"
+        f"{'all three' if f['has_censoring'] else 'rejected'} | {'yes' if f['has_mean'] else 'none'} | {fisher} | {f['sampler']} |"
     )
 lines += ["", "### Accuracy against scipy, the independent oracle and quadrature", "",
           f"Largest error over each family's scipy cases ({evidence['scipy_grid_cases']} cases in all). "
-          "*nll* is the negative log-density/mass; *censored* the left-censored contribution; "
+          "*nll* is the negative log-density/mass; *left*, *right* and *interval* the censored contributions "
+          "`-ln P(Y < lloq)`, `-ln P(Y > uloq)` and `-ln P(lloq < Y < uloq)`; "
           "*AD dk* the exact AD derivative of order k with respect to the prediction against "
           "Richardson-extrapolated stencils of the oracle; *norm.* is `|integral - 1|`; *Fisher* the closed-form "
           "weight against `E[score^2]` by quadrature; *sampler* the goodness-of-fit statistic divided by its "
           f"pass limit ({evidence['sampler_draws']:,} draws; below 1 passes).", "",
-          "| family | nll vs scipy | nll vs oracle | censored vs scipy | mean vs scipy | AD d1 | AD d2 | AD d3 | AD d4 | norm. | Fisher | sampler |",
-          "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|"]
+          "| family | nll vs scipy | nll vs oracle | left vs scipy | right vs scipy | interval vs scipy | mean vs scipy | AD d1 | AD d2 | AD d3 | AD d4 | norm. | Fisher | sampler |",
+          "|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|"]
 for f in families:
     ad = f["ad_error"] or [None] * 5
     lines.append(
         f"| `{f['family']}` | {sci(f['nll_vs_scipy'])} | {sci(f['nll_vs_reference'])} | {sci(f['censored_vs_scipy'])} | "
-        f"{sci(f['mean_vs_scipy'])} | {sci(ad[1])} | {sci(ad[2])} | {sci(ad[3])} | {sci(ad[4])} | "
+        f"{sci(f['right_vs_scipy'])} | {sci(f['interval_vs_scipy'])} | {sci(f['mean_vs_scipy'])} | {sci(ad[1])} | {sci(ad[2])} | {sci(ad[3])} | {sci(ad[4])} | "
         f"{sci(f['normalisation'])} | {sci(f['fisher']['max_relative_error'])} | "
         f"{f['sampler_statistic'] / f['sampler_limit']:.2f} |"
     )

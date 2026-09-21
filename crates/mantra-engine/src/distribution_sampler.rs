@@ -50,6 +50,17 @@ pub fn sample_distribution(family: F, params: &[f64], rng: &mut KeyedRng) -> Res
         F::ChiSquare => 2.0 * rng.sample_gamma(params[0] / 2.0),
         F::Exponential => rng.sample_standard_exponential() / params[0],
         F::Weibull => params[1] * rng.sample_standard_exponential().powf(1.0 / params[0]),
+        // Inverse-CDF on `S(t) = exp(-E)` with `E ~ Exp(1)`: `lambda t^k = E`.
+        F::WeibullPh => (rng.sample_standard_exponential() / params[0]).powf(1.0 / params[1]),
+        // `lambda (e^(gamma t) - 1) / gamma = E`.
+        F::Gompertz => {
+            (params[1] * rng.sample_standard_exponential() / params[0]).ln_1p() / params[1]
+        }
+        // `F^-1(u) = alpha (u / (1 - u))^(1 / beta)`.
+        F::LogLogistic => {
+            let u = rng.sample_uniform();
+            params[0] * ((u.ln() - (-u).ln_1p()) / params[1]).exp()
+        }
         F::Frechet => params[1] * rng.sample_standard_exponential().powf(-1.0 / params[0]),
         F::Rayleigh => params[0] * (2.0 * rng.sample_standard_exponential()).sqrt(),
         F::Pareto => params[0] * rng.sample_uniform().powf(-1.0 / params[1]),

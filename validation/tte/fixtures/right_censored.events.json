@@ -1,0 +1,150 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "1"
+  },
+  "records": [
+    {
+      "subject": "S0",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "S0",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 2.1
+    },
+    {
+      "subject": "S1",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "S1",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 5.4
+    },
+    {
+      "subject": "S2",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "S2",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 3.3
+    },
+    {
+      "subject": "S3",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "S3",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 1,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "S4",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "S4",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 1,
+      "kind": "censored_observation",
+      "direction": "right",
+      "uloq": 8.0
+    },
+    {
+      "subject": "S5",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "S5",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 6.8
+    },
+    {
+      "subject": "S6",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "S6",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 1,
+      "kind": "censored_observation",
+      "direction": "interval",
+      "lloq": 2.0,
+      "uloq": 5.0
+    },
+    {
+      "subject": "S7",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 1.0
+    },
+    {
+      "subject": "S7",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 1.2
+    }
+  ]
+}

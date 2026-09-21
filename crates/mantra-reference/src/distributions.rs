@@ -122,6 +122,22 @@ pub fn reference_log_density(family: F, y: f64, p: &[f64]) -> Result<f64, String
             let (a, s) = (p[0], p[1]);
             a / s * (y / s).powf(a - 1.0) * (-(y / s).powf(a)).exp()
         }
+        F::WeibullPh => {
+            support(y > 0.0, "y > 0")?;
+            let (lambda, k) = (p[0], p[1]);
+            // The hazard times the survival function, both on the natural scale.
+            lambda * k * y.powf(k - 1.0) * (-lambda * y.powf(k)).exp()
+        }
+        F::Gompertz => {
+            support(y > 0.0, "y > 0")?;
+            let (lambda, gamma) = (p[0], p[1]);
+            lambda * (gamma * y).exp() * (-lambda / gamma * ((gamma * y).exp() - 1.0)).exp()
+        }
+        F::LogLogistic => {
+            support(y > 0.0, "y > 0")?;
+            let (a, b) = (p[0], p[1]);
+            b / a * (y / a).powf(b - 1.0) / (1.0 + (y / a).powf(b)).powi(2)
+        }
         F::Frechet => {
             support(y > 0.0, "y > 0")?;
             let (a, s) = (p[0], p[1]);
@@ -251,6 +267,9 @@ pub fn reference_log_cdf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, Str
         F::Lognormal => reference_normal_cdf((y.ln() - p[0]) / p[1]),
         F::Exponential => 1.0 - (-p[0] * y).exp(),
         F::Weibull => 1.0 - (-(y / p[1]).powf(p[0])).exp(),
+        F::WeibullPh => 1.0 - (-p[0] * y.powf(p[1])).exp(),
+        F::Gompertz => 1.0 - (-p[0] / p[1] * ((p[1] * y).exp() - 1.0)).exp(),
+        F::LogLogistic => 1.0 / (1.0 + (y / p[0]).powf(-p[1])),
         F::Frechet => (-(y / p[1]).powf(-p[0])).exp(),
         F::Rayleigh => 1.0 - (-y * y / (2.0 * p[0] * p[0])).exp(),
         F::Pareto => 1.0 - (p[0] / y).powf(p[1]),
@@ -262,6 +281,70 @@ pub fn reference_log_cdf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, Str
         Err(format!(
             "CDF {cdf} is not representable on the natural scale"
         ))
+    })
+}
+
+/// The natural-scale CDF `P(Y <= y)` of a closed-form family, or `None`.
+fn natural_cdf(family: F, y: f64, p: &[f64]) -> Option<f64> {
+    reference_log_cdf(family, y, p)
+        .and_then(|r| r.ok())
+        .map(f64::exp)
+}
+
+/// `ln P(Y > y)` for the families whose survival function is closed-form; `None` otherwise. Each
+/// survival function is written directly (not as `1 - CDF`), so a tail where the CDF is within
+/// rounding of 1 is still accurate.
+pub fn reference_log_sf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>> {
+    let survival = match family {
+        F::Normal => reference_normal_cdf(-(y - p[0]) / p[1]),
+        F::Cauchy => 0.5 - ((y - p[0]) / p[1]).atan() / PI,
+        F::DoubleExponential => {
+            let z = (y - p[0]) / p[1];
+            if z < 0.0 {
+                1.0 - 0.5 * z.exp()
+            } else {
+                0.5 * (-z).exp()
+            }
+        }
+        F::Logistic => 1.0 / (1.0 + ((y - p[0]) / p[1]).exp()),
+        F::Gumbel => -(-(-(y - p[0]) / p[1]).exp()).exp_m1(),
+        F::Lognormal => reference_normal_cdf(-(y.ln() - p[0]) / p[1]),
+        F::Exponential => (-p[0] * y).exp(),
+        F::Weibull => (-(y / p[1]).powf(p[0])).exp(),
+        F::WeibullPh => (-p[0] * y.powf(p[1])).exp(),
+        F::Gompertz => (-p[0] / p[1] * (p[1] * y).exp_m1()).exp(),
+        F::LogLogistic => 1.0 / (1.0 + (y / p[0]).powf(p[1])),
+        F::Frechet => -(-(y / p[1]).powf(-p[0])).exp_m1(),
+        F::Rayleigh => (-y * y / (2.0 * p[0] * p[0])).exp(),
+        F::Pareto => (p[0] / y).powf(p[1]),
+        _ => return None,
+    };
+    Some(if survival > 0.0 && survival.is_finite() {
+        Ok(survival.ln())
+    } else {
+        Err(format!(
+            "survival {survival} is not representable on the natural scale"
+        ))
+    })
+}
+
+/// `ln P(lower < Y < upper)` as the natural-scale difference of two CDFs; `None` where the family
+/// has no closed-form CDF.
+pub fn reference_interval_log_mass(
+    family: F,
+    lower: f64,
+    upper: f64,
+    p: &[f64],
+) -> Option<Result<f64, String>> {
+    let (lo, hi) = (
+        natural_cdf(family, lower, p)?,
+        natural_cdf(family, upper, p)?,
+    );
+    let mass = hi - lo;
+    Some(if mass > 0.0 {
+        Ok(mass.ln())
+    } else {
+        Err(format!("interval mass {mass} is not representable"))
     })
 }
 
@@ -282,6 +365,7 @@ pub fn reference_mean(family: F, p: &[f64]) -> Option<f64> {
         F::ChiSquare => p[0],
         F::Exponential => 1.0 / p[0],
         F::Weibull => p[1] * gamma_fn(1.0 + 1.0 / p[0]),
+        F::WeibullPh => p[0].powf(-1.0 / p[1]) * gamma_fn(1.0 + 1.0 / p[1]),
         F::Rayleigh => p[0] * (PI / 2.0).sqrt(),
         F::Beta => p[0] / (p[0] + p[1]),
         F::BetaProportion => p[0],
@@ -293,6 +377,12 @@ pub fn reference_mean(family: F, p: &[f64]) -> Option<f64> {
         F::Geometric => (1.0 - p[0]) / p[0],
         F::ShiftedBinomial => 1.0 + p[0] * p[1],
         F::DiscreteUniform => (p[0] + p[1]) / 2.0,
-        F::Cauchy | F::InvGamma | F::Frechet | F::Pareto | F::OrderedLogistic => return None,
+        F::Cauchy
+        | F::InvGamma
+        | F::Frechet
+        | F::Pareto
+        | F::Gompertz
+        | F::LogLogistic
+        | F::OrderedLogistic => return None,
     })
 }

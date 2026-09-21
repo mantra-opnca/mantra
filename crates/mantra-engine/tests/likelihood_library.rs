@@ -51,6 +51,14 @@ fn production_expressions_match_scipy_and_the_independent_oracle() {
         for (label, error, tolerance) in [
             ("censored vs scipy", e.censored_vs_scipy, 1e-9),
             ("censored vs reference", e.censored_vs_reference, 1e-8),
+            ("right-censored vs scipy", e.right_vs_scipy, 1e-9),
+            ("right-censored vs reference", e.right_vs_reference, 1e-8),
+            ("interval-censored vs scipy", e.interval_vs_scipy, 1e-9),
+            (
+                "interval-censored vs reference",
+                e.interval_vs_reference,
+                1e-8,
+            ),
             ("mean vs scipy", e.mean_vs_scipy, 1e-10),
             ("mean vs reference", e.mean_vs_reference, 1e-10),
         ] {
@@ -109,6 +117,9 @@ fn data_outside_the_support_is_a_record_error() {
             | F::InvGamma
             | F::ChiSquare
             | F::Weibull
+            | F::WeibullPh
+            | F::Gompertz
+            | F::LogLogistic
             | F::Frechet
             | F::Rayleigh => vec![0.0, -1.0],
             F::Exponential => vec![-0.5],

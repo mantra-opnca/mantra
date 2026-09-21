@@ -63,7 +63,7 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   model of a multi-endpoint plan. Per-endpoint metric weighting is an open
   decision gate (`validation/multi_endpoint/README.md`), not implemented.
 - Continuous built-in likelihoods, censored contributions, convenience
-  discrete/TTE likelihoods, the Stan-named `distribution` library (28 families,
+  discrete/TTE likelihoods, the `distribution` library (31 Stan-named and survival families,
   `docs/likelihood-library.md`, issue #82), and typed custom likelihood
   expressions are supported within their documented contracts. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its

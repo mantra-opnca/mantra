@@ -62,6 +62,14 @@ def frozen(family, p):
         return stats.expon(scale=1.0 / p["beta"])
     if family == "weibull":
         return stats.weibull_min(p["alpha"], scale=p["sigma"])
+    if family == "weibull_ph":
+        # h(t) = lambda k t^(k-1) is scipy's weibull_min with scale lambda^(-1/k).
+        return stats.weibull_min(p["k"], scale=p["lambda"] ** (-1.0 / p["k"]))
+    if family == "gompertz":
+        # h(t) = lambda exp(gamma t): scipy's gompertz(c, scale=s) has hazard (c / s) exp(x / s).
+        return stats.gompertz(p["lambda"] / p["gamma"], scale=1.0 / p["gamma"])
+    if family == "log_logistic":
+        return stats.fisk(p["beta"], scale=p["alpha"])
     if family == "frechet":
         return stats.invweibull(p["alpha"], scale=p["sigma"])
     if family == "rayleigh":
@@ -123,6 +131,9 @@ CASES = {
     "chi_square": [({"nu": 4.0}, grid(0.3, 12)), ({"nu": 1.5}, grid(0.1, 5))],
     "exponential": [({"beta": 0.8}, grid(0.05, 6))],
     "weibull": [({"alpha": 1.7, "sigma": 2.2}, grid(0.2, 6)), ({"alpha": 0.8, "sigma": 1.1}, grid(0.1, 4))],
+    "weibull_ph": [({"lambda": 0.4, "k": 1.6}, grid(0.2, 6)), ({"lambda": 0.9, "k": 0.7}, grid(0.1, 4))],
+    "gompertz": [({"lambda": 0.15, "gamma": 0.4}, grid(0.2, 8)), ({"lambda": 0.5, "gamma": 1.3}, grid(0.1, 3))],
+    "log_logistic": [({"alpha": 2.5, "beta": 3.2}, grid(0.3, 8)), ({"alpha": 1.2, "beta": 0.8}, grid(0.1, 6))],
     "frechet": [({"alpha": 2.4, "sigma": 1.6}, grid(0.4, 8))],
     "rayleigh": [({"sigma": 1.3}, grid(0.2, 5))],
     "pareto": [({"y_min": 1.5, "alpha": 2.3}, grid(1.6, 7))],
@@ -139,10 +150,12 @@ CASES = {
     "ordered_logistic": [({"eta": 0.4, "c1": -1.0, "d2": 1.1, "d3": 0.9}, ints(1, 4))],
 }
 
-# Families whose scipy logcdf is a closed form MANTRA also implements for left censoring.
+# Families whose scipy CDF is a closed form MANTRA also implements for left, right and interval
+# censoring.
 CENSORED = {
     "normal", "cauchy", "double_exponential", "logistic", "gumbel", "lognormal",
-    "exponential", "weibull", "frechet", "rayleigh", "pareto",
+    "exponential", "weibull", "weibull_ph", "gompertz", "log_logistic", "frechet", "rayleigh",
+    "pareto",
 }
 
 cases = []
@@ -156,6 +169,8 @@ for family, sets in CASES.items():
             mean = float(np.sum(np.array(ys) * pmf))
             variance = float(np.sum((np.array(ys) - mean) ** 2 * pmf))
             logcdf = None
+            logsf = None
+            interval = None
         else:
             discrete = family in {
                 "poisson", "neg_binomial_2", "binomial", "bernoulli", "beta_binomial",
@@ -165,6 +180,16 @@ for family, sets in CASES.items():
             mean = float(d.mean())
             variance = float(d.var())
             logcdf = [float(d.logcdf(y)) for y in ys] if family in CENSORED else None
+            logsf = [float(d.logsf(y)) for y in ys] if family in CENSORED else None
+            # log P(lower < Y < upper) on the natural scale, for pairs two grid points apart.
+            interval = (
+                [
+                    [float(lo), float(hi), float(np.log(d.cdf(hi) - d.cdf(lo)))]
+                    for lo, hi in zip(ys[:-2], ys[2:])
+                ]
+                if family in CENSORED
+                else None
+            )
         if not (np.isfinite(mean) and np.isfinite(variance)):
             mean = None if not np.isfinite(mean) else mean
             variance = None if not np.isfinite(variance) else variance
@@ -174,6 +199,8 @@ for family, sets in CASES.items():
             "y": ys,
             "logpdf": logpdf,
             "logcdf": logcdf,
+            "logsf": logsf,
+            "interval": interval,
             "mean": mean,
             "variance": variance,
         })

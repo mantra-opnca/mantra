@@ -56,7 +56,10 @@ the support is a **record error**. Counts and categories are checked to be integ
 | `inv_gamma` | `alpha`, `beta` | `y > 0` | shape, scale; no closed-form mean |
 | `chi_square` | `nu` | `y > 0` | |
 | `exponential` | `beta` | `y ≥ 0` | rate |
-| `weibull` | `alpha`, `sigma` | `y > 0` | shape, scale |
+| `weibull` | `alpha`, `sigma` | `y > 0` | shape, scale (accelerated failure time) |
+| `weibull_ph` | `lambda`, `k` | `y > 0` | proportional-hazards Weibull, `h(t) = lambda k t^(k-1)`; `k = 1` is `exponential` (MANTRA addition) |
+| `gompertz` | `lambda`, `gamma` | `y > 0` | `h(t) = lambda exp(gamma t)`, `gamma > 0` (a proper distribution); no closed-form mean here (MANTRA addition) |
+| `log_logistic` | `alpha`, `beta` | `y > 0` | scale `alpha` (the median), shape `beta`; the hazard rises then falls for `beta > 1`; no closed-form mean offered (MANTRA addition, scipy's `fisk`) |
 | `frechet` | `alpha`, `sigma` | `y > 0` | shape, scale |
 | `rayleigh` | `sigma` | `y > 0` | |
 | `pareto` | `y_min`, `alpha` | `y ≥ y_min` | `y_min` constant |
@@ -71,6 +74,14 @@ the support is a **record error**. Counts and categories are checked to be integ
 | `shifted_binomial` | `n`, `theta` | integer `1 ≤ y ≤ n+1` | `y − 1 ~ Binomial(n, theta)`; a CUB rating component |
 | `discrete_uniform` | `lower`, `upper` | integer `lower ≤ y ≤ upper` | both constants |
 | `ordered_logistic` | `eta`, `c1`, `d2`, …, `d{K-1}` | integer `1 ≤ y ≤ K` | cutpoints `c1`, `c1+d2`, …; increments `d_j > 0`; `K ≥ 3` |
+
+`weibull_ph`, `gompertz` and `log_logistic` are not Stan families; they exist for time-to-event models.
+The `distribution` kind covers a survival endpoint end to end: an observed record contributes the
+density, a right-censored record `-ln S(uloq)` and an interval-censored record `-ln(S(lloq) - S(uloq))`
+(see the censoring section below), and each family is simulated from its own inverse CDF. Evidence for
+the hazard shapes, Kaplan-Meier agreement and right-censored recovery is in
+[`validation/tte/README.md`](../validation/tte/README.md). Out of scope: hazards driven by the
+structural component over time (each record carries one prediction), left truncation and repeated events.
 
 Stan families that are **not** provided and are rejected as unknown (they need special functions or
 multivariate support the grammar does not have): `von_mises`, `wiener`, multivariate normal/Student-t,

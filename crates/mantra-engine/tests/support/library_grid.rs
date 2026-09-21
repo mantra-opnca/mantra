@@ -8,8 +8,10 @@ use mantra_model::distributions::ParamSpec;
 use mantra_model::{
     evaluate_likelihood_expression, DistributionFamily as F, ParameterBinding, ParameterLink,
 };
-use mantra_reference::distributions::{reference_log_cdf, reference_log_density};
-use mantra_types::SemanticId;
+use mantra_reference::distributions::{
+    reference_interval_log_mass, reference_log_cdf, reference_log_density, reference_log_sf,
+};
+use mantra_types::{CensoringLimits, SemanticId};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -22,6 +24,9 @@ pub struct Case {
     pub y: Vec<f64>,
     pub logpdf: Vec<f64>,
     pub logcdf: Option<Vec<f64>>,
+    pub logsf: Option<Vec<f64>>,
+    /// `[lower, upper, ln P(lower < Y < upper)]` rows.
+    pub interval: Option<Vec<[f64; 3]>>,
     pub mean: Option<f64>,
     pub variance: Option<f64>,
 }
@@ -51,6 +56,15 @@ pub fn cases() -> Vec<Case> {
                 y: floats(&c["y"]),
                 logpdf: floats(&c["logpdf"]),
                 logcdf: c["logcdf"].as_array().map(|_| floats(&c["logcdf"])),
+                logsf: c["logsf"].as_array().map(|_| floats(&c["logsf"])),
+                interval: c["interval"].as_array().map(|rows| {
+                    rows.iter()
+                        .map(|row| {
+                            let v = floats(row);
+                            [v[0], v[1], v[2]]
+                        })
+                        .collect()
+                }),
                 mean: c["mean"].as_f64(),
                 variance: c["variance"].as_f64(),
             }
@@ -127,6 +141,23 @@ pub fn eval(
         prediction,
         observation,
         mantra_types::CensoringLimits::new(lloq, None),
+    )
+}
+
+/// Evaluates an expression with explicit censoring limits (`eval` covers the left-only case).
+pub fn eval_with(
+    expression: &mantra_model::Expression,
+    case: &Case,
+    observation: Option<f64>,
+    limits: CensoringLimits,
+) -> mantra_types::Result<f64> {
+    evaluate_likelihood_expression(
+        expression,
+        &BTreeMap::new(),
+        &parameter_map(case),
+        0.0,
+        observation,
+        limits,
     )
 }
 
@@ -315,6 +346,12 @@ pub struct ProductionErrors {
     pub nll_vs_reference: f64,
     pub censored_vs_scipy: Option<f64>,
     pub censored_vs_reference: Option<f64>,
+    /// Right-censored `-ln P(Y > uloq)` against scipy's `logsf` and the natural-scale survival.
+    pub right_vs_scipy: Option<f64>,
+    pub right_vs_reference: Option<f64>,
+    /// Interval-censored `-ln P(lloq < Y < uloq)` against scipy's CDF difference and the oracle's.
+    pub interval_vs_scipy: Option<f64>,
+    pub interval_vs_reference: Option<f64>,
     pub mean_vs_scipy: Option<f64>,
     pub mean_vs_reference: Option<f64>,
     /// Whether production and scipy agree on which families have a closed-form CDF.
@@ -333,9 +370,15 @@ pub fn production_errors(case: &Case) -> ProductionErrors {
         nll_vs_reference: 0.0,
         censored_vs_scipy: None,
         censored_vs_reference: None,
+        right_vs_scipy: None,
+        right_vs_reference: None,
+        interval_vs_scipy: None,
+        interval_vs_reference: None,
         mean_vs_scipy: None,
         mean_vs_reference: None,
-        censoring_agrees: built.censored_nll.is_some() == case.logcdf.is_some(),
+        censoring_agrees: built.censored_nll.is_some() == case.logcdf.is_some()
+            && built.right_censored_nll.is_some() == case.logsf.is_some()
+            && built.interval_censored_nll.is_some() == case.interval.is_some(),
     };
     for (i, &y) in case.y.iter().enumerate() {
         let nll = eval(&built.observed_nll, case, 0.0, Some(y), None).unwrap();
@@ -352,6 +395,40 @@ pub fn production_errors(case: &Case) -> ProductionErrors {
             let reference = rel(censored, -reference);
             out.censored_vs_reference =
                 Some(out.censored_vs_reference.unwrap_or(0.0).max(reference));
+        }
+    }
+    if let (Some(expression), Some(logsf)) = (&built.right_censored_nll, &case.logsf) {
+        for (i, &y) in case.y.iter().enumerate() {
+            let right =
+                eval_with(expression, case, None, CensoringLimits::new(None, Some(y))).unwrap();
+            out.right_vs_scipy = Some(out.right_vs_scipy.unwrap_or(0.0).max(rel(right, -logsf[i])));
+            let reference = reference_log_sf(case.family, y, &canonical)
+                .expect("the oracle has a survival function wherever production does")
+                .unwrap();
+            out.right_vs_reference = Some(
+                out.right_vs_reference
+                    .unwrap_or(0.0)
+                    .max(rel(right, -reference)),
+            );
+        }
+    }
+    if let (Some(expression), Some(rows)) = (&built.interval_censored_nll, &case.interval) {
+        for &[lower, upper, log_mass] in rows {
+            let limits = CensoringLimits::new(Some(lower), Some(upper));
+            let interval = eval_with(expression, case, None, limits).unwrap();
+            out.interval_vs_scipy = Some(
+                out.interval_vs_scipy
+                    .unwrap_or(0.0)
+                    .max(rel(interval, -log_mass)),
+            );
+            let reference = reference_interval_log_mass(case.family, lower, upper, &canonical)
+                .expect("the oracle has a CDF wherever production does")
+                .unwrap();
+            out.interval_vs_reference = Some(
+                out.interval_vs_reference
+                    .unwrap_or(0.0)
+                    .max(rel(interval, -reference)),
+            );
         }
     }
     if let (Some(expression), Some(mean)) = (&built.expected_observation, case.mean) {

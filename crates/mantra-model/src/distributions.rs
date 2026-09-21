@@ -46,6 +46,16 @@ pub enum DistributionFamily {
     ChiSquare,
     Exponential,
     Weibull,
+    /// Proportional-hazards Weibull, `h(t) = lambda k t^(k-1)`: the rate-like `lambda` is the
+    /// scale of the hazard, and `k = 1` is the exponential model. (Not a Stan family; `weibull`
+    /// above is the accelerated-failure-time form.)
+    WeibullPh,
+    /// Gompertz, `h(t) = lambda exp(gamma t)` with `gamma > 0` (a proper distribution): the
+    /// hazard grows exponentially in time. Not a Stan family.
+    Gompertz,
+    /// Log-logistic with scale `alpha` (the median) and shape `beta`, `F(t) = 1/(1 + (t/alpha)^-beta)`;
+    /// for `beta > 1` the hazard rises and then falls. Not a Stan family (scipy's `fisk`).
+    LogLogistic,
     Frechet,
     Rayleigh,
     Pareto,
@@ -68,7 +78,7 @@ pub enum DistributionFamily {
 }
 
 impl DistributionFamily {
-    pub const ALL: [DistributionFamily; 28] = [
+    pub const ALL: [DistributionFamily; 31] = [
         Self::Normal,
         Self::StudentT,
         Self::Cauchy,
@@ -83,6 +93,9 @@ impl DistributionFamily {
         Self::ChiSquare,
         Self::Exponential,
         Self::Weibull,
+        Self::WeibullPh,
+        Self::Gompertz,
+        Self::LogLogistic,
         Self::Frechet,
         Self::Rayleigh,
         Self::Pareto,
@@ -116,6 +129,9 @@ impl DistributionFamily {
             Self::ChiSquare => "chi_square",
             Self::Exponential => "exponential",
             Self::Weibull => "weibull",
+            Self::WeibullPh => "weibull_ph",
+            Self::Gompertz => "gompertz",
+            Self::LogLogistic => "log_logistic",
             Self::Frechet => "frechet",
             Self::Rayleigh => "rayleigh",
             Self::Pareto => "pareto",
@@ -287,6 +303,9 @@ impl DistributionFamily {
             Self::ChiSquare => vec![spec("nu", Positive)],
             Self::Exponential => vec![spec("beta", Positive)],
             Self::Weibull | Self::Frechet => vec![spec("alpha", Positive), spec("sigma", Positive)],
+            Self::WeibullPh => vec![spec("lambda", Positive), spec("k", Positive)],
+            Self::Gompertz => vec![spec("lambda", Positive), spec("gamma", Positive)],
+            Self::LogLogistic => vec![spec("alpha", Positive), spec("beta", Positive)],
             Self::Rayleigh => vec![spec("sigma", Positive)],
             Self::Pareto => vec![constant_spec("y_min", Positive), spec("alpha", Positive)],
             Self::Beta => vec![spec("alpha", Positive), spec("beta", Positive)],
@@ -914,6 +933,59 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let mean = sigma * (c(1.0) + alpha.recip()).lgamma().exp();
             (nll, Some(cdf), Some(mean))
         }
+        F::WeibullPh => {
+            let (lambda, k) = (p.p("lambda"), p.p("k"));
+            let cumulative_hazard = {
+                let (lambda, k) = (lambda.clone(), k.clone());
+                move |x: E| lambda.clone() * x.pow(k.clone())
+            };
+            let nll = -lambda.clone().ln() - k.clone().ln() - (k.clone() - c(1.0)) * y().ln()
+                + cumulative_hazard(y());
+            let cdf = Cdf::new(
+                {
+                    let h = cumulative_hazard.clone();
+                    move |x| -neg_log_one_minus_exp_neg(h(x))
+                },
+                move |x| -cumulative_hazard(x),
+            );
+            let mean = lambda.pow(-k.clone().recip()) * (c(1.0) + k.recip()).lgamma().exp();
+            (nll, Some(cdf), Some(mean))
+        }
+        F::Gompertz => {
+            let (lambda, gamma) = (p.p("lambda"), p.p("gamma"));
+            let cumulative_hazard = {
+                let (lambda, gamma) = (lambda.clone(), gamma.clone());
+                move |x: E| lambda.clone() * (gamma.clone() * x).expm1() / gamma.clone()
+            };
+            let nll = -lambda.ln() - gamma * y() + cumulative_hazard(y());
+            let cdf = Cdf::new(
+                {
+                    let h = cumulative_hazard.clone();
+                    move |x| -neg_log_one_minus_exp_neg(h(x))
+                },
+                move |x| -cumulative_hazard(x),
+            );
+            // The mean needs the exponential integral E1, which the grammar does not have.
+            (nll, Some(cdf), None)
+        }
+        F::LogLogistic => {
+            let (alpha, beta) = (p.p("alpha"), p.p("beta"));
+            let log_odds = {
+                let (alpha, beta) = (alpha.clone(), beta.clone());
+                move |x: E| beta.clone() * (x.ln() - alpha.clone().ln())
+            };
+            let nll = -beta.clone().ln() + beta.clone() * alpha.ln() - (beta - c(1.0)) * y().ln()
+                + c(2.0) * log_odds(y()).softplus();
+            let cdf = Cdf::new(
+                {
+                    let u = log_odds.clone();
+                    move |x| -(-u(x)).softplus()
+                },
+                move |x| -log_odds(x).softplus(),
+            );
+            // The mean exists only for `beta > 1`, so no closed form is offered.
+            (nll, Some(cdf), None)
+        }
         F::Frechet => {
             let (alpha, sigma) = (p.p("alpha"), p.p("sigma"));
             let nll = -alpha.clone().ln()
@@ -1080,6 +1152,9 @@ fn support_terms(family: DistributionFamily, p: &Params) -> Vec<E> {
         | F::InvGamma
         | F::ChiSquare
         | F::Weibull
+        | F::WeibullPh
+        | F::Gompertz
+        | F::LogLogistic
         | F::Frechet
         | F::Rayleigh => vec![require_gt(y(), c(0.0))],
         F::Exponential => vec![require_ge(y(), c(0.0))],
@@ -1142,6 +1217,11 @@ fn parameter_information(family: DistributionFamily, name: &str, p: &Params) -> 
         (F::Exponential, "beta") => p.p("beta").sq().recip(),
         (F::Weibull | F::Frechet, "sigma") => p.p("alpha").sq() / p.p("sigma").sq(),
         (F::Rayleigh, "sigma") => c(4.0) / p.p("sigma").sq(),
+        // `lambda * y^k ~ Exp(1)` (Weibull-PH) and `H(T) ~ Exp(1)` (Gompertz), so the score in
+        // `lambda` is `(1 - Exp(1)) / lambda` with variance `1 / lambda^2`.
+        (F::WeibullPh | F::Gompertz, "lambda") => p.p("lambda").sq().recip(),
+        // The log-logistic score in the scale is `(beta / alpha)(2 F(Y) - 1)`, `F(Y) ~ U(0, 1)`.
+        (F::LogLogistic, "alpha") => p.p("beta").sq() / (c(3.0) * p.p("alpha").sq()),
         (F::Pareto, "alpha") => p.p("alpha").sq().recip(),
         (F::Poisson, "lambda") => p.p("lambda").recip(),
         (F::NegBinomial2, "mu") => {
