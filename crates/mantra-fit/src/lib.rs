@@ -384,6 +384,23 @@ pub struct FitIteration {
     /// already converged).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub used_curvature_fallback: Option<bool>,
+    /// The (truncated) error behind a candidate that failed to build or evaluate: which stage
+    /// failed and why. Issue #200: [`IterationRejectionReason::CandidateEvaluationError`] alone
+    /// could not tell a coordinate overflow from a non-finite subject evaluation. `None` for an
+    /// iteration that accepted a step or whose candidate evaluated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rejection_detail: Option<String>,
+}
+
+/// Longest `FitIteration::rejection_detail` kept, in characters.
+const REJECTION_DETAIL_MAX_CHARS: usize = 300;
+
+pub(crate) fn rejection_detail(error: &MantraError) -> String {
+    let message = error.to_string();
+    match message.char_indices().nth(REJECTION_DETAIL_MAX_CHARS) {
+        Some((end, _)) => format!("{}...", &message[..end]),
+        None => message,
+    }
 }
 
 /// Why an `OptimizerKind::Rtr` iteration did not accept a step. See [`FitIteration::rejection_reason`].
@@ -4731,6 +4748,32 @@ mod tests {
             vec![2.0, 0.5],
             vec![0.5, 1.0]
         ]));
+    }
+
+    /// Issue #200: `rejection_detail` is additive on the wire (an older trace without it still
+    /// loads, and an iteration without a failure does not serialize the key) and bounded.
+    #[test]
+    fn rejection_detail_is_optional_on_the_wire_and_truncated() {
+        let old: FitIteration = serde_json::from_str(
+            r#"{"iteration":0,"objective":1.0,"gradient_norm":2.0,"step":0.0,
+                "rejection_reason":"candidate-evaluation-error"}"#,
+        )
+        .unwrap();
+        assert_eq!(old.rejection_detail, None);
+        assert!(!serde_json::to_string(&old)
+            .unwrap()
+            .contains("rejection_detail"));
+
+        let long = MantraError::Numerical("x".repeat(1000));
+        let detail = rejection_detail(&long);
+        assert_eq!(detail.chars().count(), REJECTION_DETAIL_MAX_CHARS + 3);
+        assert!(detail.ends_with("..."));
+        let multibyte = MantraError::Numerical("é".repeat(1000));
+        assert!(rejection_detail(&multibyte).ends_with("..."));
+        assert_eq!(
+            rejection_detail(&MantraError::Numerical("short".into())),
+            "numerical failure: short"
+        );
     }
 
     /// Issue #200: the residual-metric fallback must trigger on an exactly-zero (or non-finite)

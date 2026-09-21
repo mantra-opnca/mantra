@@ -1026,6 +1026,7 @@ pub fn fit_joint_simultaneous_experimental(
                 },
                 rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
                 used_curvature_fallback: None,
+                rejection_detail: None,
             });
             dampings.push(control_value(lambda, delta));
             eta_gradient_norms.push(eta_grad_max);
@@ -1094,6 +1095,7 @@ pub fn fit_joint_simultaneous_experimental(
         let mut actual = 0.0;
         let mut rho: Option<f64> = None;
         let mut rejection_reason = None;
+        let mut rejection_detail: Option<String> = None;
         match trial {
             Ok((candidate_model, candidate)) if candidate.merit.is_finite() => {
                 // The secant model learns from every finite trial, accepted or not: the exact
@@ -1174,7 +1176,11 @@ pub fn fit_joint_simultaneous_experimental(
                     }
                 }
             }
-            _ => {
+            other => {
+                rejection_detail = Some(match other {
+                    Err(error) => crate::rejection_detail(&error),
+                    Ok(_) => "the candidate's merit is not finite".to_string(),
+                });
                 rejection_reason = Some(IterationRejectionReason::CandidateEvaluationError);
                 lambda = (lambda * 4.0).min(1e12);
             }
@@ -1213,6 +1219,7 @@ pub fn fit_joint_simultaneous_experimental(
             },
             rejection_reason: if accepted { None } else { rejection_reason },
             used_curvature_fallback: None,
+            rejection_detail: if accepted { None } else { rejection_detail },
         });
         dampings.push(control_value(lambda, delta));
         eta_gradient_norms.push(eta_grad_max);

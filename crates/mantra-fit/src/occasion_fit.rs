@@ -475,6 +475,7 @@ pub fn fit_trust_region_occasion_experimental(
                 trust_region_radius: Some(delta),
                 rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
                 used_curvature_fallback: None,
+                rejection_detail: None,
             });
             break;
         }
@@ -538,6 +539,7 @@ pub fn fit_trust_region_occasion_experimental(
         let mut actual_reduction = 0.0;
         let mut rho: Option<f64> = None;
         let mut rejection_reason = None;
+        let mut rejection_detail: Option<String> = None;
         match trial {
             Ok((candidate_model, candidate_obj, candidate_eval)) => {
                 actual_reduction = current_obj - candidate_obj;
@@ -596,7 +598,8 @@ pub fn fit_trust_region_occasion_experimental(
                     rejection_reason = Some(IterationRejectionReason::PoorModelAgreement);
                 }
             }
-            Err(_) => {
+            Err(error) => {
+                rejection_detail = Some(crate::rejection_detail(&error));
                 rejection_reason = Some(IterationRejectionReason::CandidateEvaluationError);
             }
         }
@@ -632,6 +635,11 @@ pub fn fit_trust_region_occasion_experimental(
                 rejection_reason
             },
             used_curvature_fallback: Some(used_curvature_fallback),
+            rejection_detail: if step_accepted {
+                None
+            } else {
+                rejection_detail
+            },
         });
         if grad_norm < fit.gradient_tolerance {
             converged = true;

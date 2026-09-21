@@ -192,3 +192,68 @@ fn rtr_and_lbfgs_reach_the_same_optimum_on_every_family() {
         }
     }
 }
+
+#[test]
+fn rejected_candidates_report_why_they_failed() {
+    // Issue #200: a candidate that cannot be evaluated was recorded only as
+    // `CandidateEvaluationError`, so an overflowing coordinate and a non-finite subject evaluation
+    // looked identical. A unit-radius-times-a-million first step overflows `V` on these families
+    // (the trace must say which parameter and why); an iteration that accepted a step, or that was
+    // rejected for another reason, carries no detail.
+    use mantra_fit::{fit_with_optimizer, FitConfig, IterationRejectionReason};
+    use mantra_model::RuntimePolicy;
+    for prefix in ["weibull_ph", "lognormal"] {
+        let s = scenarios()
+            .into_iter()
+            .find(|s| s.label.starts_with(prefix))
+            .unwrap();
+        let draws = simulate(&s, FIT_SUBJECTS, 1);
+        let population = fit_population(&s, &draws);
+        let config = FitConfig {
+            max_iterations: 30,
+            initial_step: 1e6,
+            ..FitConfig::default()
+        };
+        let fit = fit_with_optimizer(
+            OptimizerKind::Rtr,
+            &start_plan(&s),
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap();
+        let failed: Vec<_> = fit
+            .iterations
+            .iter()
+            .filter(|i| {
+                i.rejection_reason == Some(IterationRejectionReason::CandidateEvaluationError)
+            })
+            .collect();
+        assert!(
+            !failed.is_empty(),
+            "{prefix}: the forcing case no longer fails a candidate"
+        );
+        for iteration in &failed {
+            let detail = iteration.rejection_detail.as_deref().unwrap_or("");
+            assert!(
+                !detail.is_empty() && detail.len() <= 310,
+                "{prefix}: detail {detail:?}"
+            );
+        }
+        assert!(
+            failed.iter().any(|i| i
+                .rejection_detail
+                .as_deref()
+                .unwrap_or("")
+                .contains("declared domain")),
+            "{prefix}: no candidate reported the overflowing parameter"
+        );
+        for iteration in fit
+            .iterations
+            .iter()
+            .filter(|i| i.rejection_reason.is_none())
+        {
+            assert!(iteration.rejection_detail.is_none());
+        }
+    }
+}

@@ -795,6 +795,7 @@ fn fit_rtr_with_hessian_action(
                 trust_region_radius: Some(delta),
                 rejection_reason: Some(IterationRejectionReason::AlreadyConverged),
                 used_curvature_fallback: None,
+                rejection_detail: None,
             });
             break;
         }
@@ -855,6 +856,7 @@ fn fit_rtr_with_hessian_action(
         let mut actual_reduction = 0.0;
         let mut rho: Option<f64> = None;
         let mut rejection_reason: Option<IterationRejectionReason> = None;
+        let mut rejection_detail: Option<String> = None;
 
         match eval_trial {
             Ok((cand_model, cand_obj, cand_eval)) => {
@@ -977,8 +979,9 @@ fn fit_rtr_with_hessian_action(
                     rejection_reason = Some(IterationRejectionReason::SubjectEvaluationDropout);
                 }
             }
-            Err(_) => {
+            Err(error) => {
                 // Evaluation failure: reject step
+                rejection_detail = Some(crate::rejection_detail(&error));
                 rejection_reason = Some(IterationRejectionReason::CandidateEvaluationError);
             }
         }
@@ -1015,6 +1018,11 @@ fn fit_rtr_with_hessian_action(
                 rejection_reason
             },
             used_curvature_fallback: Some(used_curvature_fallback),
+            rejection_detail: if step_accepted {
+                None
+            } else {
+                rejection_detail
+            },
         });
 
         if grad_norm < config.gradient_tolerance {
