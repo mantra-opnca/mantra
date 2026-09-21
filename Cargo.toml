@@ -43,9 +43,15 @@ thiserror = "2"
 # Unoptimised numerical kernels (AD tensors, ODE solves, Laplace/information closures) made the
 # workspace test suite take ~30 minutes. opt-level 1 keeps `debug-assertions` and `overflow-checks`
 # on (the tests still exercise them) and compiles far faster than opt-level 2.
+#
+# `debug = 0` matters as much as the opt-level: on macOS rustc keeps every intermediate `.o` file
+# whenever debuginfo is on (the binary's debug map points at them), so each build variant left
+# another set behind. target/ reached ~166 GB and 2.3M files (issue #198), and freshly linked test
+# binaries then stalled 30-70 s on first launch. With no debuginfo the objects are deleted after
+# linking. Use `CARGO_PROFILE_DEV_DEBUG=line-tables-only` for a one-off debugging build.
 [profile.dev]
 opt-level = 1
-debug = "line-tables-only"
+debug = 0
 
 [profile.release]
 lto = "thin"

@@ -3,17 +3,9 @@ set shell := ["zsh", "-cu"]
 fmt:
     cargo fmt --all
 
-# Fast gate (target: a few minutes): formatting, clippy over every target, and the unit tests.
-# The integration-test binaries (CLI, golden, occasion/state-dependent suites) are the slow part —
-# each is its own link + first launch — and live in `check-full`.
+# Per-change gate: fmt, clippy `-D warnings` over every target, and the whole test suite.
+# It must stay cheaper than `just validation` (~6 min); keep heavy runs in their own recipes.
 check:
-    cargo fmt --all -- --check
-    cargo clippy --workspace --all-targets -- -D warnings
-    cargo test --workspace --lib
-
-# Everything `check` does plus every integration test. Run before merging changes that touch the
-# engine, fit, information, geometry or CLI surface.
-check-full:
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace

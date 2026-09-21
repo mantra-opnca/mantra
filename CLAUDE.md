@@ -115,8 +115,8 @@ assembles the public library and `mantra-cli` is the executable edge.
 ## Dev workflow
 
 ```sh
-just check           # cargo fmt --all -- --check, cargo clippy --workspace --all-targets -- -D warnings,
-                      # cargo test --workspace
+just check           # per-change gate: cargo fmt --all -- --check, cargo clippy --workspace --all-targets -- -D warnings,
+                      # cargo test --workspace. Warm ~1-2 min; keep it cheaper than `just validation`
 just schemas          # regenerate type-derived JSON schemas under schemas/
 just schemas-check    # meta-validate schemas, detect checked-in drift, validate fixtures
 just validation       # regenerate validation/ fixtures, reports, fits, and diagnostic plots
@@ -137,7 +137,10 @@ cargo run -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.js
 Before considering any change to `mantra-model`, `mantra-engine`,
 `mantra-information`, `mantra-fit`, `mantra-geometry`, or the schemas done, run
 `just check` and, if the change touches the model grammar, wire format, or
-fixtures, `just schemas-check` and `just validation` too.
+fixtures, `just schemas-check` and `just validation` too. `just check` is only a check: like `just validation`
+it stays a quick tier, so heavy tests and long runs belong in their own recipe, never in `check`.
+If `just check` suddenly takes many minutes with high system CPU, look at `target/` first
+(`find target/debug -type f | wc -l`; healthy is ~10k files, not millions) and `cargo clean --profile dev`.
 
 There is currently **no CI** — `.github/` doesn't exist yet (tracked in issue
 #13, "Configure private-repository CI and submodule integration checks"). All
