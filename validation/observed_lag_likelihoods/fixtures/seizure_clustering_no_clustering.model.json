@@ -1,0 +1,189 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "weekly-seizure-clustering-fixture",
+    "parameters": [
+      {
+        "id": "R0",
+        "value": 6.0,
+        "unit": {
+          "symbol": "1/week"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "K",
+        "value": 0.15,
+        "unit": {
+          "symbol": "1/week"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "RINF",
+        "value": 2.5,
+        "unit": {
+          "symbol": "1/week"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "RHO",
+        "value": 0.0,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_R0"
+        ],
+        "covariance": [
+          [
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "R0_i",
+        "unit": {
+          "symbol": "1/week"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "R0"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_R0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "K_i",
+        "unit": {
+          "symbol": "1/week"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "K"
+        }
+      },
+      {
+        "id": "RINF_i",
+        "unit": {
+          "symbol": "1/week"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "RINF"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "TREND",
+        "compartments": [
+          "Rate"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "individual",
+                  "id": "K_i"
+                },
+                {
+                  "op": "subtract",
+                  "left": {
+                    "op": "state",
+                    "id": "Rate"
+                  },
+                  "right": {
+                    "op": "individual",
+                    "id": "RINF_i"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "dose_compartment": "Rate",
+        "initial_state": {
+          "Rate": {
+            "source": "individual",
+            "id": "R0_i"
+          }
+        }
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "SEIZURES",
+        "component": "TREND",
+        "prediction": {
+          "compartment": {
+            "id": "Rate"
+          }
+        },
+        "likelihood": {
+          "kind": "observed_lag_likelihood",
+          "initial": {
+            "kind": "distribution",
+            "family": "poisson",
+            "parameters": {
+              "lambda": {
+                "prediction": {}
+              }
+            }
+          },
+          "otherwise": {
+            "kind": "distribution",
+            "family": "poisson",
+            "parameters": {
+              "lambda": {
+                "lagged": {
+                  "link": "identity",
+                  "terms": [
+                    {
+                      "source": "lag",
+                      "coefficient": {
+                        "residual": {
+                          "id": "RHO"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

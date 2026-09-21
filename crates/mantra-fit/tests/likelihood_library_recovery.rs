@@ -9,7 +9,7 @@
 #[path = "support/library_recovery.rs"]
 mod support;
 
-use support::{mixed_scenarios, run, scenarios};
+use support::{lag_scenarios, mixed_scenarios, run, scenarios};
 
 const SEEDS: [u64; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -41,6 +41,14 @@ fn a_continuous_mixture_recovers_through_the_quadrature_metric() {
         .filter(|s| s.family == "zero_inflated_beta")
         .collect();
     recover(continuous, &SEEDS[..3]);
+}
+
+#[test]
+fn observed_lag_chains_recover_their_transition_parameters() {
+    // Issue #82, stage 6: data simulated by the chain sampler, refit through the default `Rtr`.
+    // A lag-blind likelihood cannot recover the persistence or autoregression it never sees. Five
+    // datasets here keeps `just check` quick; the validation README reports all nine.
+    recover(lag_scenarios(), &SEEDS[..5]);
 }
 
 fn recover(scenarios: Vec<support::Scenario>, seeds: &[u64]) {

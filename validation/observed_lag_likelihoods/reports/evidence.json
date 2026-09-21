@@ -1,0 +1,485 @@
+{
+  "autoregression": {
+    "blind_estimate": 0.002639779084672725,
+    "estimate": 0.3539102488344606,
+    "truth": 0.35
+  },
+  "chain_steps": 400000,
+  "chain_z": {
+    "blind": -30.492440642871465,
+    "strict": [
+      -0.27706708180040596,
+      -2.4303333894852,
+      -1.0357906419646554
+    ]
+  },
+  "recovery": [
+    {
+      "converged": 8,
+      "estimates": [
+        1.144759444576284,
+        1.1892941091976337,
+        1.4027705026115571,
+        1.3207845816697628,
+        1.1933062748673313,
+        1.0764270741229627,
+        1.0072442103175592,
+        1.0583917413894979,
+        0.6551445742417326
+      ],
+      "family": "lag_binary_markov",
+      "fits": 9,
+      "max_final_gradient_norm": 0.000014746623047925338,
+      "median": 1.144759444576284,
+      "observations": 720,
+      "optimizer": "Rtr",
+      "parameter": "BETA",
+      "q25": 1.0583917413894979,
+      "q75": 1.1933062748673313,
+      "scenario": "binary_markov (persistence after a 1)",
+      "start": 0.3,
+      "subjects": 60,
+      "truth": 1.2
+    },
+    {
+      "converged": 8,
+      "estimates": [
+        0.765828578385626,
+        0.31466426317948337,
+        0.9681542300166885,
+        0.55109543041093,
+        1.0337436160300286,
+        0.1631091409712998,
+        0.47996870901388805,
+        0.615164310510561,
+        0.7582136687082074
+      ],
+      "family": "lag_ordinal_markov",
+      "fits": 9,
+      "max_final_gradient_norm": 0.000031355495373110825,
+      "median": 0.615164310510561,
+      "observations": 720,
+      "optimizer": "Rtr",
+      "parameter": "G2",
+      "q25": 0.47996870901388805,
+      "q75": 0.765828578385626,
+      "scenario": "ordinal_markov (three states, state shifts)",
+      "start": 0.1,
+      "subjects": 60,
+      "truth": 0.6
+    },
+    {
+      "converged": 8,
+      "estimates": [
+        0.160434916044627,
+        0.5516976972550685,
+        0.26786587568597214,
+        0.41050174629674957,
+        0.8438315379156826,
+        0.1822376976394702,
+        0.44457202621057884,
+        0.45699051925284667,
+        0.6352487095648743
+      ],
+      "family": "lag_ordinal_markov",
+      "fits": 9,
+      "max_final_gradient_norm": 0.000031355495373110825,
+      "median": 0.44457202621057884,
+      "observations": 720,
+      "optimizer": "Rtr",
+      "parameter": "G3",
+      "q25": 0.26786587568597214,
+      "q75": 0.5516976972550685,
+      "scenario": "ordinal_markov (three states, state shifts)",
+      "start": 0.9,
+      "subjects": 60,
+      "truth": 0.4
+    },
+    {
+      "converged": 9,
+      "estimates": [
+        0.4349547163584324,
+        0.4727648636434642,
+        0.5393233949264081,
+        0.4476165285204149,
+        0.5091456448076548,
+        0.5156648481249537,
+        0.498506661031645,
+        0.5142949095670485,
+        0.5151141229954829
+      ],
+      "family": "lag_poisson_ar",
+      "fits": 9,
+      "max_final_gradient_norm": 0.000017539713758157466,
+      "median": 0.5091456448076548,
+      "observations": 720,
+      "optimizer": "Rtr",
+      "parameter": "RHO",
+      "q25": 0.4727648636434642,
+      "q75": 0.5151141229954829,
+      "scenario": "poisson_ar (counts with a log1p(lag) term)",
+      "start": 0.1,
+      "subjects": 60,
+      "truth": 0.5
+    },
+    {
+      "converged": 8,
+      "estimates": [
+        0.37473897753185215,
+        0.41238997927307025,
+        0.3951339135066125,
+        0.3810720775799553,
+        0.38444600450339045,
+        0.406172656733765,
+        0.3828355655245777,
+        0.407369819988971,
+        0.3974691361651063
+      ],
+      "family": "lag_gaussian_ar",
+      "fits": 9,
+      "max_final_gradient_norm": 0.000014228387414804405,
+      "median": 0.3951339135066125,
+      "observations": 720,
+      "optimizer": "Rtr",
+      "parameter": "SIGMA",
+      "q25": 0.3828355655245777,
+      "q75": 0.406172656733765,
+      "scenario": "gaussian_ar_dt (lag and time-gap terms)",
+      "start": 0.9,
+      "subjects": 60,
+      "truth": 0.4
+    },
+    {
+      "converged": 8,
+      "estimates": [
+        0.4923813539613295,
+        0.48363724145331244,
+        0.4547880877892234,
+        0.5336207159184821,
+        0.48674447467269005,
+        0.5285824797895444,
+        0.4083199355714293,
+        0.5828678700331923,
+        0.4904151393263912
+      ],
+      "family": "lag_gaussian_ar",
+      "fits": 9,
+      "max_final_gradient_norm": 0.000014228387414804405,
+      "median": 0.4904151393263912,
+      "observations": 720,
+      "optimizer": "Rtr",
+      "parameter": "RHO",
+      "q25": 0.48363724145331244,
+      "q75": 0.5285824797895444,
+      "scenario": "gaussian_ar_dt (lag and time-gap terms)",
+      "start": 0.1,
+      "subjects": 60,
+      "truth": 0.5
+    },
+    {
+      "converged": 8,
+      "estimates": [
+        -0.6810101912702852,
+        -0.5964303839804488,
+        -0.7099092591652291,
+        -0.5576531429784767,
+        -0.7319735707131985,
+        -0.5032382788101891,
+        -0.6229743419613728,
+        -0.53098954295621,
+        -0.6736490017181388
+      ],
+      "family": "lag_gaussian_ar",
+      "fits": 9,
+      "max_final_gradient_norm": 0.000014228387414804405,
+      "median": -0.6229743419613728,
+      "observations": 720,
+      "optimizer": "Rtr",
+      "parameter": "TAU",
+      "q25": -0.6810101912702852,
+      "q75": -0.5576531429784767,
+      "scenario": "gaussian_ar_dt (lag and time-gap terms)",
+      "start": 0.3,
+      "subjects": 60,
+      "truth": -0.6
+    }
+  ],
+  "scenarios": [
+    {
+      "branches": [
+        "initial and previous = 0: bernoulli(theta = expit(pred))",
+        "previous = 1: bernoulli(theta = expit(pred + BETA * lag))"
+      ],
+      "d1_error": 1.329240016515012e-10,
+      "d2_error": 7.228260726212334e-8,
+      "expected_information": "ClosedForm",
+      "fisher": [
+        {
+          "lag": "none (initial)",
+          "oracle": 0.23775895991160484,
+          "production": 0.23775895991112933,
+          "relative_error": 3.8416891886681493e-13
+        },
+        {
+          "lag": "previous 0 (dt 1)",
+          "oracle": 0.23775895991160484,
+          "production": 0.23775895991112933,
+          "relative_error": 3.8416891886681493e-13
+        },
+        {
+          "lag": "previous 1 (dt 2.5)",
+          "oracle": 0.1634877618303346,
+          "production": 0.163487761815487,
+          "relative_error": 1.2761281951124893e-11
+        }
+      ],
+      "name": "binary",
+      "nll_vs_oracle": 0.0,
+      "nll_vs_scipy": 0.0,
+      "normalisation": 0.0,
+      "residual_gradient_error": 1.329240016515012e-10,
+      "title": "Binary Markov chain: persistence after a 1"
+    },
+    {
+      "branches": [
+        "initial and previous = 1: ordered_logistic(eta = pred)",
+        "previous = 2: ordered_logistic(eta = pred + G1 * lag)",
+        "previous = 3: ordered_logistic(eta = pred + G2 * lag)"
+      ],
+      "d1_error": 1.7195811160879616e-10,
+      "d2_error": 1.4373674497171885e-7,
+      "expected_information": "Enumerated",
+      "fisher": [
+        {
+          "lag": "none (initial)",
+          "oracle": 0.2905492585080611,
+          "production": 0.29054925850766355,
+          "relative_error": 3.080633013402992e-13
+        },
+        {
+          "lag": "previous 1 (dt 1)",
+          "oracle": 0.2905492585080611,
+          "production": 0.29054925850766355,
+          "relative_error": 3.080633013402992e-13
+        },
+        {
+          "lag": "previous 2 (dt 1)",
+          "oracle": 0.20618695843959656,
+          "production": 0.20618695843673507,
+          "relative_error": 2.372342698324885e-12
+        },
+        {
+          "lag": "previous 3 (dt 3)",
+          "oracle": 0.266749683166675,
+          "production": 0.2667496831760625,
+          "relative_error": 7.410691243475e-12
+        }
+      ],
+      "name": "ordinal",
+      "nll_vs_oracle": 1.4611145114711948e-16,
+      "nll_vs_scipy": 0.0,
+      "normalisation": 1.1102230246251565e-16,
+      "residual_gradient_error": 2.755469604587979e-9,
+      "title": "Three-state ordinal chain with state shifts"
+    },
+    {
+      "branches": [
+        "initial: poisson(lambda = exp(pred))",
+        "otherwise: poisson(lambda = exp(pred + RHO * ln(1 + lag)))"
+      ],
+      "d1_error": 1.1729730664665638e-8,
+      "d2_error": 2.3772642390269494e-7,
+      "expected_information": "ClosedForm",
+      "fisher": [
+        {
+          "lag": "none (initial)",
+          "oracle": 1.568312185503576,
+          "production": 1.5683121854901687,
+          "relative_error": 5.220266977532374e-12
+        },
+        {
+          "lag": "previous 0 (dt 1)",
+          "oracle": 1.568312185503576,
+          "production": 1.5683121854901687,
+          "relative_error": 5.220266977532374e-12
+        },
+        {
+          "lag": "previous 3 (dt 1)",
+          "oracle": 2.5477306617849185,
+          "production": 2.547730661798149,
+          "relative_error": 3.729355774264532e-12
+        },
+        {
+          "lag": "previous 11 (dt 4)",
+          "oracle": 3.7423633642948446,
+          "production": 3.742363364246513,
+          "relative_error": 1.0191450393594718e-11
+        }
+      ],
+      "name": "count",
+      "nll_vs_oracle": 4.3966613958920873e-16,
+      "nll_vs_scipy": 1.7586645583568387e-15,
+      "normalisation": 4.440892098500626e-16,
+      "residual_gradient_error": 1.393532109790191e-7,
+      "title": "Count autoregression with a log1p(lag) term"
+    },
+    {
+      "branches": [
+        "initial: normal(mu = pred, sigma = SIG)",
+        "otherwise: normal(mu = pred + RHO * lag + TAU * ln(1 + dt), sigma = SIG)"
+      ],
+      "d1_error": 2.560895758351807e-12,
+      "d2_error": 1.495255293377176e-7,
+      "expected_information": "ClosedForm",
+      "fisher": [
+        {
+          "lag": "none (initial)",
+          "oracle": 2.0408163265203334,
+          "production": 2.0408163265306127,
+          "relative_error": 3.380451772357538e-12
+        },
+        {
+          "lag": "previous -1.3 (dt 0.5)",
+          "oracle": 2.0408163265242907,
+          "production": 2.0408163265306127,
+          "relative_error": 2.079064735439551e-12
+        },
+        {
+          "lag": "previous 0 (dt 2)",
+          "oracle": 2.0408163265475534,
+          "production": 2.0408163265306127,
+          "relative_error": 5.571093176609006e-12
+        },
+        {
+          "lag": "previous 2.2 (dt 7.5)",
+          "oracle": 2.040816326486827,
+          "production": 2.0408163265306127,
+          "relative_error": 1.4399378036151935e-11
+        }
+      ],
+      "name": "gauss",
+      "nll_vs_oracle": 1.5798252765042305e-16,
+      "nll_vs_scipy": 1.8983551974148475e-16,
+      "normalisation": 6.217248937900877e-15,
+      "residual_gradient_error": 4.7423331189172676e-8,
+      "title": "Gaussian AR with lag and time-gap terms, a shared sigma"
+    }
+  ],
+  "schema": "mantra.observed-lag-evidence/v1",
+  "scipy_grid_cases": 216,
+  "transitions": [
+    {
+      "blind": [
+        [
+          0.388113844669561,
+          0.611886155330439
+        ],
+        [
+          0.38905792478447926,
+          0.6109420752155208
+        ]
+      ],
+      "blind_max_abs_error": 0.183187552983532,
+      "empirical": [
+        [
+          0.386810475204967,
+          0.6131895247950331
+        ],
+        [
+          0.2057763902569325,
+          0.7942236097430675
+        ]
+      ],
+      "max_abs_error": 0.002550290845811043,
+      "model": [
+        [
+          0.38936076605077796,
+          0.610639233949222
+        ],
+        [
+          0.20587037180094725,
+          0.7941296281990528
+        ]
+      ],
+      "outcomes": [
+        0.0,
+        1.0
+      ],
+      "prediction": 0.45,
+      "scenario": "binary",
+      "states": [
+        0.0,
+        1.0
+      ],
+      "steps": 400000
+    },
+    {
+      "blind": [
+        [
+          0.2798831736050946,
+          0.2830807156063272,
+          0.4370361107885782
+        ],
+        [
+          0.28076440327399366,
+          0.2821874944755776,
+          0.43704810225042867
+        ],
+        [
+          0.2793532452088003,
+          0.28309815670310573,
+          0.43754859808809404
+        ]
+      ],
+      "blind_max_abs_error": 0.2840670757724344,
+      "empirical": [
+        [
+          0.2796836395649334,
+          0.2825022008917161,
+          0.43781415954335046
+        ],
+        [
+          0.10424081123180556,
+          0.17571875096710302,
+          0.7200404378010914
+        ],
+        [
+          0.5631781416452949,
+          0.24729976326691655,
+          0.18952209508778853
+        ]
+      ],
+      "max_abs_error": 0.0011651521089673655,
+      "model": [
+        [
+          0.27888482197713693,
+          0.28329167890866114,
+          0.43782349911420193
+        ],
+        [
+          0.10433122311900131,
+          0.17455359885813565,
+          0.7211151780228631
+        ],
+        [
+          0.5621765008857982,
+          0.2478219330988889,
+          0.1900015660153129
+        ]
+      ],
+      "outcomes": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "prediction": 0.45,
+      "scenario": "ordinal",
+      "states": [
+        1.0,
+        2.0,
+        3.0
+      ],
+      "steps": 400000
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "id": "binary-markov-fixture",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 4.0,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 20.0,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "BETA",
+        "value": 1.2,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL"
+        ],
+        "covariance": [
+          [
+            0.09
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "iv_bolus",
+        "clearance": "CL_i",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "Y",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "observed_lag_likelihood",
+          "initial": {
+            "kind": "distribution",
+            "family": "bernoulli",
+            "parameters": {
+              "theta": {
+                "prediction": {
+                  "link": "logit"
+                }
+              }
+            }
+          },
+          "transitions": [
+            {
+              "from": 0.0,
+              "to": {
+                "kind": "distribution",
+                "family": "bernoulli",
+                "parameters": {
+                  "theta": {
+                    "prediction": {
+                      "link": "logit"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "from": 1.0,
+              "to": {
+                "kind": "distribution",
+                "family": "bernoulli",
+                "parameters": {
+                  "theta": {
+                    "lagged": {
+                      "link": "logit",
+                      "terms": [
+                        {
+                          "source": "lag",
+                          "coefficient": {
+                            "residual": {
+                              "id": "BETA"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "data_bindings": [],
+  "capability_requirements": [],
+  "extensions": {}
+}

@@ -236,6 +236,11 @@ pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
         ResidualError::Proportional { .. } => "continuous_proportional_normal",
         ResidualError::Combined { .. } => "continuous_combined_normal",
         ResidualError::LogNormal { .. } => "continuous_lognormal",
+        // A lagged likelihood's weight is conditional on each record's realised previous value (the
+        // lag is treated as ancillary data), so the report says so rather than implying a marginal FIM.
+        ResidualError::Custom(c) if c.family == mantra_model::LikelihoodFamily::ObservedLagLikelihood => {
+            "observed_lag_likelihood (expected information conditional on the realised previous observation)"
+        }
         ResidualError::Custom(c) => c.family.name(),
     }
 }

@@ -144,6 +144,40 @@ short:
   incomplete gamma/beta functions as the families above.
 - `mixed_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
+## Observed-lag likelihoods: Markov chains on the previous observation
+
+The `observed_lag_likelihood` endpoint kind (issue #82, stage 6) conditions each record on the previous observed
+value of the same subject and endpoint. It is documented, with its evidence, in
+[`validation/observed_lag_likelihoods/README.md`](../validation/observed_lag_likelihoods/README.md); in short:
+
+```json
+{"kind": "observed_lag_likelihood",
+ "initial":     {"kind": "distribution", "family": "bernoulli", "parameters": {"theta": {"prediction": {"link": "logit"}}}},
+ "transitions": [
+   {"from": 0.0, "to": {"kind": "distribution", "family": "bernoulli", "parameters": {"theta": {"prediction": {"link": "logit"}}}}},
+   {"from": 1.0, "to": {"kind": "distribution", "family": "bernoulli", "parameters": {"theta": {"lagged": {
+        "link": "logit", "terms": [{"source": "lag", "coefficient": {"residual": {"id": "BETA"}}}]}}}}}]}
+```
+
+- **The lag rule is strict.** A record's lag is its immediately preceding record of that subject and endpoint, and
+  only if that record is an observation (included, uncensored); otherwise the record has no lag and takes the
+  `initial` branch (the chain restarts; nothing is skipped or merged). See `docs/model-ir.md` for the `lag`,
+  `dt` and `has_lag` leaves the same rule defines for `custom` likelihoods.
+- `initial` scores a record with no lag; each `transitions[i]` is used when the previous value equals `from`
+  exactly (binary, ordinal and count states); `otherwise` is used for any other lag (continuous or open-ended). A
+  lag no branch names is a record error, never a fallback. A branch is a library `distribution`; all branches are
+  discrete or all continuous.
+- A parameter may be bound `lagged`: `link^-1(prediction + sum_i coefficient_i * g_i(source_i))`, `source` `lag` or
+  `dt`, `g` `identity`, `log` or `log1p`, coefficient a `real` residual or a constant. It is legal only in a
+  transition or `otherwise` branch. A residual parameter may be shared between branches (a common `sigma`).
+- **Information.** The Fisher weight is conditional on the realised lag (the lag is ancillary data, not averaged
+  over the chain): `ClosedForm` where every branch has one, `Enumerated` otherwise, so the default `Rtr`
+  works. Information reports label this treatment.
+- **Simulation** draws each record from the branch its simulated predecessor selects, by the same rule.
+- **Censoring.** A censored record on this kind is an explicit error (a censored predecessor restarts the chain).
+  A per-state hurdle or inflation (a mixed branch) is not provided.
+- `observed_lag_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
+
 ## Simulation
 
 Each family is drawn from its own distribution: inverse-CDF where the quantile function is closed-form,
@@ -157,5 +191,6 @@ encode.
 [`validation/likelihood_library/`](../validation/likelihood_library/README.md): scipy.stats grid, an
 independent natural-scale oracle, AD derivatives through order 4, normalisation, Fisher-weight
 quadrature, sampler goodness of fit, and parameter-recovery fits through the production optimizers,
-with generated tables and figures. The mixture kind has its own slice,
+with generated tables and figures. The lagged kind has its own slice,
+[`validation/observed_lag_likelihoods/`](../validation/observed_lag_likelihoods/README.md), and the mixture kind has its own slice,
 [`validation/mixed_likelihoods/`](../validation/mixed_likelihoods/README.md).

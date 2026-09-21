@@ -96,6 +96,10 @@ validation:
     python3 validation/scripts/generate_mixed_likelihood_fixtures.py .
     cargo run -q --release -p mantra-fit --example mixed_likelihood_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixed_likelihoods.py .
+    python3 validation/scripts/generate_observed_lag_grid.py .
+    python3 validation/scripts/generate_observed_lag_fixtures.py .
+    cargo run -q --release -p mantra-fit --example observed_lag_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_observed_lag_likelihoods.py .
     cargo run -q --release -p mantra-cli -- simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     cargo run -q --release -p mantra-cli -- evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     cargo run -q --release -p mantra-cli -- information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json

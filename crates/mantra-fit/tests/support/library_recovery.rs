@@ -36,6 +36,11 @@ pub struct Scenario {
     /// For a `mixed_likelihood` endpoint: its `components`, in place of `family`/`parameters` (issue #82,
     /// stage 5). `family` is then only the scenario's label.
     pub mixed: Option<Value>,
+    /// A complete endpoint `likelihood` document (an `observed_lag_likelihood`, issue #82, stage 6),
+    /// in place of everything above; `family` is then only the scenario's label.
+    pub likelihood: Option<Value>,
+    /// Observation times per subject; `TIMES` when `None`.
+    pub times: Option<&'static [f64]>,
 }
 
 pub fn scenarios() -> Vec<Scenario> {
@@ -44,6 +49,8 @@ pub fn scenarios() -> Vec<Scenario> {
         Scenario {
             label: "gamma_mean (constant-CV concentrations)",
             family: "gamma_mean",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Rtr,
             dose: 100.0,
             structural: (4.0, 20.0),
@@ -55,6 +62,8 @@ pub fn scenarios() -> Vec<Scenario> {
         Scenario {
             label: "student_t (heavy-tailed residuals)",
             family: "student_t",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Rtr,
             dose: 100.0,
             structural: (4.0, 20.0),
@@ -73,6 +82,8 @@ pub fn scenarios() -> Vec<Scenario> {
         Scenario {
             label: "neg_binomial_2 (overdispersed counts)",
             family: "neg_binomial_2",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Rtr,
             dose: 2000.0,
             structural: (4.0, 20.0),
@@ -85,6 +96,8 @@ pub fn scenarios() -> Vec<Scenario> {
         Scenario {
             label: "beta_proportion (bounded responses)",
             family: "beta_proportion",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Lbfgs,
             dose: 4.0,
             structural: (4.0, 20.0),
@@ -107,6 +120,8 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
         Scenario {
             label: "zero_inflated_poisson (structural zeros)",
             family: "zero_inflated_poisson",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Rtr,
             dose: 200.0,
             structural: (4.0, 20.0),
@@ -120,6 +135,8 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
         Scenario {
             label: "hurdle_poisson (zero part and positive part)",
             family: "hurdle_poisson",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Rtr,
             dose: 200.0,
             structural: (4.0, 20.0),
@@ -133,6 +150,8 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
         Scenario {
             label: "cub (shifted binomial + uniform ratings)",
             family: "cub",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Rtr,
             dose: 60.0,
             structural: (4.0, 20.0),
@@ -151,6 +170,8 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
         Scenario {
             label: "zero_inflated_beta (proportions with exact zeros)",
             family: "zero_inflated_beta",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Rtr,
             dose: 4.0,
             structural: (4.0, 20.0),
@@ -168,6 +189,8 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
         Scenario {
             label: "inflation falling with the prediction (a + b * pred)",
             family: "zero_inflated_poisson_prediction_weight",
+            likelihood: None,
+            times: None,
             optimizer: OptimizerKind::Rtr,
             dose: 200.0,
             structural: (4.0, 20.0),
@@ -181,6 +204,110 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
                 zero(json!({"linear_in_prediction": {
                 "intercept": "A", "slope": "B", "transform": "identity"}}))
             ])),
+        },
+    ]
+}
+
+pub const LAG_TIMES: [f64; 12] = [
+    0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0,
+];
+
+fn lagged(link: &str, terms: Value) -> Value {
+    json!({"lagged": {"link": link, "terms": terms}})
+}
+
+fn term(source: &str, transform: &str, id: &str) -> Value {
+    json!({"source": source, "transform": transform, "coefficient": {"residual": {"id": id}}})
+}
+
+/// Observed-lag scenarios (issue #82, stage 6): the previous observation selects the distribution.
+/// Simulation is the chain sampler at the true parameters, independent of the fit. Each is
+/// expected-information compatible, so the default `Rtr` fits them.
+pub fn lag_scenarios() -> Vec<Scenario> {
+    let bernoulli = |theta: Value| json!({"kind": "distribution", "family": "bernoulli", "parameters": {"theta": theta}});
+    let plain_logit = || json!({"prediction": {"link": "logit"}});
+    let ordinal = |eta: Value| {
+        json!({"kind": "distribution", "family": "ordered_logistic", "parameters": {
+            "eta": eta, "c1": {"constant": {"value": -0.5}}, "d2": {"constant": {"value": 1.2}}}})
+    };
+    let poisson = |lambda: Value| json!({"kind": "distribution", "family": "poisson", "parameters": {"lambda": lambda}});
+    let normal = |mu: Value| {
+        json!({"kind": "distribution", "family": "normal",
+               "parameters": {"mu": mu, "sigma": {"residual": {"id": "SIGMA"}}}})
+    };
+    vec![
+        Scenario {
+            label: "binary_markov (persistence after a 1)",
+            family: "lag_binary_markov",
+            likelihood: Some(json!({
+                "kind": "observed_lag_likelihood",
+                "initial": bernoulli(plain_logit()),
+                "transitions": [
+                    {"from": 0.0, "to": bernoulli(plain_logit())},
+                    {"from": 1.0, "to": bernoulli(lagged("logit", json!([term("lag", "identity", "BETA")])))}]})),
+            times: Some(&LAG_TIMES),
+            optimizer: OptimizerKind::Rtr,
+            dose: 30.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![("BETA", 1.2, json!("real"), 0.3)],
+            mixed: None,
+        },
+        Scenario {
+            label: "ordinal_markov (three states, state shifts)",
+            family: "lag_ordinal_markov",
+            likelihood: Some(json!({
+                "kind": "observed_lag_likelihood",
+                "initial": ordinal(json!({"prediction": {}})),
+                "transitions": [
+                    {"from": 1.0, "to": ordinal(json!({"prediction": {}}))},
+                    {"from": 2.0, "to": ordinal(lagged("identity", json!([term("lag", "identity", "G2")])))},
+                    {"from": 3.0, "to": ordinal(lagged("identity", json!([term("lag", "identity", "G3")])))}]})),
+            times: Some(&LAG_TIMES),
+            optimizer: OptimizerKind::Rtr,
+            dose: 100.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![
+                ("G2", 0.6, json!("real"), 0.1),
+                ("G3", 0.4, json!("real"), 0.9),
+            ],
+            mixed: None,
+        },
+        Scenario {
+            label: "poisson_ar (counts with a log1p(lag) term)",
+            family: "lag_poisson_ar",
+            likelihood: Some(json!({
+                "kind": "observed_lag_likelihood",
+                "initial": poisson(json!({"prediction": {"link": "log"}})),
+                "otherwise": poisson(lagged("log", json!([term("lag", "log1p", "RHO")])))})),
+            times: Some(&LAG_TIMES),
+            optimizer: OptimizerKind::Rtr,
+            dose: 20.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![("RHO", 0.5, json!("real"), 0.1)],
+            mixed: None,
+        },
+        Scenario {
+            label: "gaussian_ar_dt (lag and time-gap terms)",
+            family: "lag_gaussian_ar",
+            likelihood: Some(json!({
+                "kind": "observed_lag_likelihood",
+                "initial": normal(json!({"prediction": {}})),
+                "otherwise": normal(lagged("identity", json!([
+                    term("lag", "identity", "RHO"), term("dt", "log1p", "TAU")])))})),
+            times: Some(&LAG_TIMES),
+            optimizer: OptimizerKind::Rtr,
+            dose: 20.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![
+                ("SIGMA", 0.4, json!("positive"), 0.9),
+                ("RHO", 0.5, json!("real"), 0.1),
+                ("TAU", -0.6, json!("real"), 0.3),
+            ],
+            mixed: None,
         },
     ]
 }
@@ -214,10 +341,13 @@ fn package(scenario: &Scenario, structural: (f64, f64), residuals: &[f64]) -> Ex
             }],
             "endpoints": [{
                 "id": "Y", "component": "PK", "prediction": "central_concentration",
-                "likelihood": match &scenario.mixed {
-                    Some(components) => json!({"kind": "mixed_likelihood", "components": components}),
-                    None => json!({"kind": "distribution", "family": scenario.family,
-                                   "parameters": scenario.parameters}),
+                "likelihood": match (&scenario.likelihood, &scenario.mixed) {
+                    (Some(likelihood), _) => likelihood.clone(),
+                    (None, Some(components)) => {
+                        json!({"kind": "mixed_likelihood", "components": components})
+                    }
+                    (None, None) => json!({"kind": "distribution", "family": scenario.family,
+                                           "parameters": scenario.parameters}),
                 }
             }]
         },
@@ -277,7 +407,7 @@ pub fn simulated_population(scenario: &Scenario, seed: u64) -> SegmentedPopulati
                 tags: Default::default(),
             },
         ));
-        for time in TIMES {
+        for &time in scenario.times.unwrap_or(&TIMES) {
             row += 1;
             records.push(record(
                 &subject,
