@@ -33,6 +33,9 @@ pub struct Scenario {
     pub parameters: Value,
     /// `(id, true value, declared domain JSON, perturbed start)` for each residual parameter.
     pub residuals: Vec<(&'static str, f64, Value, f64)>,
+    /// For a `mixture` endpoint: its `components`, in place of `family`/`parameters` (issue #82,
+    /// stage 5). `family` is then only the scenario's label.
+    pub mixture: Option<Value>,
 }
 
 pub fn scenarios() -> Vec<Scenario> {
@@ -46,6 +49,7 @@ pub fn scenarios() -> Vec<Scenario> {
             structural: (4.0, 20.0),
             parameters: json!({"mu": {"prediction": {}}, "alpha": {"residual": {"id": "SHAPE"}}}),
             residuals: vec![("SHAPE", 25.0, json!("positive"), 12.0)],
+            mixture: None,
         },
         // Heavy-tailed continuous: Student-t with both degrees of freedom and scale estimated.
         Scenario {
@@ -63,6 +67,7 @@ pub fn scenarios() -> Vec<Scenario> {
                 ("NU", 5.0, json!("positive"), 12.0),
                 ("SCALE", 0.25, json!("positive"), 0.6),
             ],
+            mixture: None,
         },
         // Overdispersed counts: negative binomial (mean, phi) with the mean = prediction.
         Scenario {
@@ -73,6 +78,7 @@ pub fn scenarios() -> Vec<Scenario> {
             structural: (4.0, 20.0),
             parameters: json!({"mu": {"prediction": {}}, "phi": {"residual": {"id": "PHI"}}}),
             residuals: vec![("PHI", 6.0, json!("positive"), 2.5)],
+            mixture: None,
         },
         // Proportions on (0, 1): beta by mean and precision. No closed-form Fisher information
         // (needs trigamma), so a gradient-based optimizer that does not need one.
@@ -84,6 +90,97 @@ pub fn scenarios() -> Vec<Scenario> {
             structural: (4.0, 20.0),
             parameters: json!({"mu": {"prediction": {}}, "kappa": {"residual": {"id": "KAPPA"}}}),
             residuals: vec![("KAPPA", 40.0, json!("positive"), 15.0)],
+            mixture: None,
+        },
+    ]
+}
+
+/// Mixture and inflation scenarios (issue #82, stage 5). A mixture has no closed-form Fisher weight,
+/// but its exact expectation is summed at run time, so the default `Rtr` fits them.
+pub fn mixture_scenarios() -> Vec<Scenario> {
+    let poisson = json!({"kind": "distribution", "family": "poisson",
+                         "parameters": {"lambda": {"prediction": {}}}});
+    let mut hurdle = poisson.clone();
+    hurdle["exclude"] = json!([0.0]);
+    let zero = |weight: Value| json!({"kind": "point_mass", "value": 0.0, "weight": weight});
+    vec![
+        Scenario {
+            label: "zero_inflated_poisson (structural zeros)",
+            family: "zero_inflated_poisson",
+            optimizer: OptimizerKind::Rtr,
+            dose: 200.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![("ETA_ZERO", -0.7, json!("real"), 0.6)],
+            mixture: Some(json!([
+                poisson,
+                zero(json!({"residual": {"id": "ETA_ZERO"}}))
+            ])),
+        },
+        Scenario {
+            label: "hurdle_poisson (zero part and positive part)",
+            family: "hurdle_poisson",
+            optimizer: OptimizerKind::Rtr,
+            dose: 200.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![("ETA_ZERO", 0.8, json!("real"), -0.5)],
+            mixture: Some(json!([
+                hurdle,
+                zero(json!({"residual": {"id": "ETA_ZERO"}}))
+            ])),
+        },
+        Scenario {
+            label: "cub (shifted binomial + uniform ratings)",
+            family: "cub",
+            optimizer: OptimizerKind::Rtr,
+            dose: 60.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![("ETA_UNIFORM", -0.9, json!("real"), 0.5)],
+            mixture: Some(json!([
+                {"kind": "distribution", "family": "shifted_binomial",
+                 "parameters": {"n": {"constant": {"value": 4.0}},
+                                "theta": {"prediction": {"link": "logit"}}}},
+                {"kind": "distribution", "family": "discrete_uniform",
+                 "parameters": {"lower": {"constant": {"value": 1.0}},
+                                "upper": {"constant": {"value": 5.0}}},
+                 "weight": {"residual": {"id": "ETA_UNIFORM"}}}
+            ])),
+        },
+        Scenario {
+            label: "zero_inflated_beta (proportions with exact zeros)",
+            family: "zero_inflated_beta",
+            optimizer: OptimizerKind::Rtr,
+            dose: 4.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![
+                ("KAPPA", 40.0, json!("positive"), 15.0),
+                ("ETA_ZERO", -0.5, json!("real"), 0.7),
+            ],
+            mixture: Some(json!([
+                {"kind": "distribution", "family": "beta_proportion",
+                 "parameters": {"mu": {"prediction": {}}, "kappa": {"residual": {"id": "KAPPA"}}}},
+                zero(json!({"residual": {"id": "ETA_ZERO"}}))
+            ])),
+        },
+        Scenario {
+            label: "inflation falling with the prediction (a + b * pred)",
+            family: "zero_inflated_poisson_prediction_weight",
+            optimizer: OptimizerKind::Rtr,
+            dose: 200.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![
+                ("A", 0.5, json!("real"), -0.5),
+                ("B", -0.3, json!("real"), 0.1),
+            ],
+            mixture: Some(json!([
+                poisson,
+                zero(json!({"linear_in_prediction": {
+                "intercept": "A", "slope": "B", "transform": "identity"}}))
+            ])),
         },
     ]
 }
@@ -117,8 +214,11 @@ fn package(scenario: &Scenario, structural: (f64, f64), residuals: &[f64]) -> Ex
             }],
             "endpoints": [{
                 "id": "Y", "component": "PK", "prediction": "central_concentration",
-                "likelihood": {"kind": "distribution", "family": scenario.family,
-                               "parameters": scenario.parameters}
+                "likelihood": match &scenario.mixture {
+                    Some(components) => json!({"kind": "mixture", "components": components}),
+                    None => json!({"kind": "distribution", "family": scenario.family,
+                                   "parameters": scenario.parameters}),
+                }
             }]
         },
         "data_bindings": [], "capability_requirements": [], "extensions": {}

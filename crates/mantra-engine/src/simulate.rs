@@ -203,6 +203,9 @@ pub fn sample_observation_noise(
                 })?;
                 crate::distribution_sampler::sample_distribution(family, &params, rng)
             }
+            LikelihoodFamily::Mixture => {
+                crate::distribution_sampler::sample_mixture(custom, prediction, rng)
+            }
             // A user-authored likelihood has no declared sampler. This Gaussian draw around the
             // prediction with the model's Fisher-weight variance has always been the behaviour for
             // plain `custom`, and is kept unchanged here; it is not the distribution the

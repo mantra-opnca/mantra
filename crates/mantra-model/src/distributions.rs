@@ -24,6 +24,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Add, Div, Mul, Neg, Sub};
 use std::rc::Rc;
 
+pub mod mixture;
+
 /// A distribution family, named as Stan names it where Stan has it.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -502,8 +504,25 @@ fn laplace_cdf(z: E) -> E {
         })
 }
 
+thread_local! {
+    /// While set, [`y`] yields this constant instead of the observation leaf, so a family's density
+    /// formula can be evaluated at a fixed value (the mass a hurdle removes).
+    static POINT: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+
 fn y() -> E {
-    E(Expression::Observation)
+    match POINT.with(std::cell::Cell::get) {
+        Some(value) => c(value),
+        None => E(Expression::Observation),
+    }
+}
+
+/// Runs `build` with the observation replaced by the constant `value`.
+fn at_point<T>(value: f64, build: impl FnOnce() -> T) -> T {
+    let previous = POINT.with(|point| point.replace(Some(value)));
+    let out = build();
+    POINT.with(|point| point.set(previous));
+    out
 }
 
 fn uloq() -> E {
@@ -578,23 +597,38 @@ fn require(cmp: SelectComparison, lhs: E, rhs: E) -> E {
     .ln()
 }
 
-fn require_ge(lhs: E, rhs: E) -> E {
-    require(SelectComparison::Ge, lhs, rhs)
+/// A data-only support condition `lhs cmp rhs`.
+type Cond = (SelectComparison, E, E);
+
+fn cond_ge(lhs: E, rhs: E) -> Cond {
+    (SelectComparison::Ge, lhs, rhs)
 }
 
-fn require_gt(lhs: E, rhs: E) -> E {
-    require(SelectComparison::Gt, lhs, rhs)
+fn cond_gt(lhs: E, rhs: E) -> Cond {
+    (SelectComparison::Gt, lhs, rhs)
 }
 
 /// Observations must be integers, to within `3e-7` (`|sin(pi y)| <= 1e-6`).
-fn require_integer() -> E {
-    require_ge(c(1e-6), (c(std::f64::consts::PI) * y()).sin().abs())
+fn cond_integer() -> Cond {
+    cond_ge(c(1e-6), (c(std::f64::consts::PI) * y()).sin().abs())
 }
 
-fn sum(terms: Vec<E>) -> E {
-    E(Expression::Add {
-        args: terms.into_iter().map(|t| t.0).collect(),
-    })
+/// The support conditions, added to the observed nll as data-only error terms.
+fn support_terms(family: DistributionFamily, p: &Params) -> Vec<E> {
+    support_conditions(family, p)
+        .into_iter()
+        .map(|(cmp, lhs, rhs)| require(cmp, lhs, rhs))
+        .collect()
+}
+
+fn sum(mut terms: Vec<E>) -> E {
+    match terms.len() {
+        0 => c(0.0),
+        1 => terms.pop().unwrap(),
+        _ => E(Expression::Add {
+            args: terms.into_iter().map(|t| t.0).collect(),
+        }),
+    }
 }
 
 /// The bound value of parameter `name` as an expression, plus (for a constant) its numeric value.
@@ -642,6 +676,52 @@ pub fn build(
     family: DistributionFamily,
     bindings: &BTreeMap<String, ParameterBinding>,
 ) -> Result<BuiltDistribution> {
+    let Bound {
+        params,
+        residual_ids,
+        prediction_bound,
+    } = bind(family, bindings)?;
+    let (density_nll, cdf, expected_observation) = formulas(family, &params);
+    let (censored_nll, right_censored_nll, interval_censored_nll) = match cdf {
+        Some(cdf) => (
+            Some(cdf.left(lloq()).0),
+            Some(cdf.right(uloq()).0),
+            Some(cdf.interval(lloq(), uloq()).0),
+        ),
+        None => (None, None, None),
+    };
+    let mut terms = vec![density_nll];
+    terms.extend(support_terms(family, &params));
+    let observed_nll = if terms.len() == 1 {
+        terms.pop().unwrap()
+    } else {
+        sum(terms)
+    };
+    let fisher_weight = fisher(family, &params, &prediction_bound);
+    Ok(BuiltDistribution {
+        observed_nll: observed_nll.0,
+        censored_nll,
+        right_censored_nll,
+        interval_censored_nll,
+        expected_observation: expected_observation.map(|e| e.0),
+        fisher_weight: fisher_weight.map(|e| e.0),
+        residual_ids,
+        uses_prediction: !prediction_bound.is_empty(),
+    })
+}
+
+/// A family's parameter bindings resolved into expressions.
+struct Bound {
+    params: Params,
+    residual_ids: Vec<SemanticId>,
+    prediction_bound: Vec<(String, ParameterLink)>,
+}
+
+/// Validates `bindings` against `family`'s parameters and turns each into an expression.
+fn bind(
+    family: DistributionFamily,
+    bindings: &BTreeMap<String, ParameterBinding>,
+) -> Result<Bound> {
     let specs = family.param_specs(bindings)?;
     let expected: BTreeSet<&str> = specs.iter().map(|s| s.name.as_str()).collect();
     for key in bindings.keys() {
@@ -741,32 +821,10 @@ d3, ... for more)"
         ));
     }
 
-    let (density_nll, cdf, expected_observation) = formulas(family, &params);
-    let (censored_nll, right_censored_nll, interval_censored_nll) = match cdf {
-        Some(cdf) => (
-            Some(cdf.left(lloq()).0),
-            Some(cdf.right(uloq()).0),
-            Some(cdf.interval(lloq(), uloq()).0),
-        ),
-        None => (None, None, None),
-    };
-    let mut terms = vec![density_nll];
-    terms.extend(support_terms(family, &params));
-    let observed_nll = if terms.len() == 1 {
-        terms.pop().unwrap()
-    } else {
-        sum(terms)
-    };
-    let fisher_weight = fisher(family, &params, &prediction_bound);
-    Ok(BuiltDistribution {
-        observed_nll: observed_nll.0,
-        censored_nll,
-        right_censored_nll,
-        interval_censored_nll,
-        expected_observation: expected_observation.map(|e| e.0),
-        fisher_weight: fisher_weight.map(|e| e.0),
+    Ok(Bound {
+        params,
         residual_ids,
-        uses_prediction: !prediction_bound.is_empty(),
+        prediction_bound,
     })
 }
 
@@ -1135,8 +1193,8 @@ fn ordered_logistic(p: &Params) -> Formulas {
     (nll, None, None)
 }
 
-/// The support conditions, added to the observed nll as data-only error terms.
-fn support_terms(family: DistributionFamily, p: &Params) -> Vec<E> {
+/// The conditions a value must satisfy to lie in the family's support.
+fn support_conditions(family: DistributionFamily, p: &Params) -> Vec<Cond> {
     use DistributionFamily as F;
     match family {
         F::Normal
@@ -1156,32 +1214,28 @@ fn support_terms(family: DistributionFamily, p: &Params) -> Vec<E> {
         | F::Gompertz
         | F::LogLogistic
         | F::Frechet
-        | F::Rayleigh => vec![require_gt(y(), c(0.0))],
-        F::Exponential => vec![require_ge(y(), c(0.0))],
-        F::Pareto => vec![require_ge(y(), c(p.k("y_min")))],
-        F::Beta | F::BetaProportion => vec![require_gt(y(), c(0.0)), require_gt(c(1.0), y())],
+        | F::Rayleigh => vec![cond_gt(y(), c(0.0))],
+        F::Exponential => vec![cond_ge(y(), c(0.0))],
+        F::Pareto => vec![cond_ge(y(), c(p.k("y_min")))],
+        F::Beta | F::BetaProportion => vec![cond_gt(y(), c(0.0)), cond_gt(c(1.0), y())],
         F::Poisson | F::NegBinomial2 | F::Geometric => {
-            vec![require_ge(y(), c(0.0)), require_integer()]
+            vec![cond_ge(y(), c(0.0)), cond_integer()]
         }
         F::Binomial | F::BetaBinomial => vec![
-            require_ge(y(), c(0.0)),
-            require_ge(c(p.k("n")), y()),
-            require_integer(),
+            cond_ge(y(), c(0.0)),
+            cond_ge(c(p.k("n")), y()),
+            cond_integer(),
         ],
-        F::Bernoulli => vec![
-            require_ge(y(), c(0.0)),
-            require_ge(c(1.0), y()),
-            require_integer(),
-        ],
+        F::Bernoulli => vec![cond_ge(y(), c(0.0)), cond_ge(c(1.0), y()), cond_integer()],
         F::ShiftedBinomial => vec![
-            require_ge(y(), c(1.0)),
-            require_ge(c(p.k("n") + 1.0), y()),
-            require_integer(),
+            cond_ge(y(), c(1.0)),
+            cond_ge(c(p.k("n") + 1.0), y()),
+            cond_integer(),
         ],
         F::DiscreteUniform => vec![
-            require_ge(y(), c(p.k("lower"))),
-            require_ge(c(p.k("upper")), y()),
-            require_integer(),
+            cond_ge(y(), c(p.k("lower"))),
+            cond_ge(c(p.k("upper")), y()),
+            cond_integer(),
         ],
         F::OrderedLogistic => {
             let mut categories = 2.0;
@@ -1190,9 +1244,9 @@ fn support_terms(family: DistributionFamily, p: &Params) -> Vec<E> {
             }
             // `categories` counts c1..c_{K-1} plus one: K categories.
             vec![
-                require_ge(y(), c(1.0)),
-                require_ge(c(categories), y()),
-                require_integer(),
+                cond_ge(y(), c(1.0)),
+                cond_ge(c(categories), y()),
+                cond_integer(),
             ]
         }
     }

@@ -9,7 +9,7 @@
 #[path = "support/library_recovery.rs"]
 mod support;
 
-use support::{run, scenarios};
+use support::{mixture_scenarios, run, scenarios};
 
 const SEEDS: [u64; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -20,8 +20,32 @@ fn median(mut values: Vec<f64>) -> f64 {
 
 #[test]
 fn library_distributions_recover_their_residual_parameters() {
-    for scenario in scenarios() {
-        let fits: Vec<_> = SEEDS.iter().map(|&seed| run(&scenario, seed)).collect();
+    recover(scenarios(), &SEEDS);
+}
+
+#[test]
+fn count_mixtures_recover_their_weight_and_component_parameters() {
+    let counts = mixture_scenarios()
+        .into_iter()
+        .filter(|s| s.family != "zero_inflated_beta")
+        .collect();
+    recover(counts, &SEEDS);
+}
+
+#[test]
+fn a_continuous_mixture_recovers_through_the_quadrature_metric() {
+    // The zero-inflated beta's Fisher weight is a quadrature per record, so it runs on three
+    // datasets here (the validation README reports all nine).
+    let continuous = mixture_scenarios()
+        .into_iter()
+        .filter(|s| s.family == "zero_inflated_beta")
+        .collect();
+    recover(continuous, &SEEDS[..3]);
+}
+
+fn recover(scenarios: Vec<support::Scenario>, seeds: &[u64]) {
+    for scenario in scenarios {
+        let fits: Vec<_> = seeds.iter().map(|&seed| run(&scenario, seed)).collect();
         // The strict 1e-5 gradient certificate is not always met on the flat Student-t and beta
         // likelihoods (reported in the validation README); every fit must nonetheless end at a
         // stationary point to within 1e-2.
@@ -37,7 +61,7 @@ fn library_distributions_recover_their_residual_parameters() {
         for (index, (id, truth, _, start)) in scenario.residuals.iter().enumerate() {
             let estimates: Vec<f64> = fits.iter().map(|f| f[index].estimate).collect();
             let centre = median(estimates.clone());
-            let relative = (centre - truth).abs() / truth;
+            let relative = (centre - truth).abs() / truth.abs();
             println!(
                 "{:<42} {:<6} truth {:>7.3}  start {:>7.3}  median estimate {:>8.3}  rel.err {:>5.1}%",
                 scenario.label,

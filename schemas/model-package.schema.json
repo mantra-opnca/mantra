@@ -1589,6 +1589,162 @@
         }
       ]
     },
+    "MixtureComponent": {
+      "description": "One component of a mixture. Exactly one component omits `weight`; it is the reference.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A library distribution. `exclude` (discrete families only) removes those values and\nrenormalises, which makes the component a hurdle's positive part.",
+          "properties": {
+            "exclude": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "family": {
+              "$ref": "#/$defs/DistributionFamily"
+            },
+            "kind": {
+              "const": "distribution",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": {
+                "$ref": "#/$defs/ParameterBinding"
+              },
+              "type": "object"
+            },
+            "weight": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MixtureWeight"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "family",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "All the component's mass at one value.",
+          "properties": {
+            "kind": {
+              "const": "point_mass",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            },
+            "weight": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MixtureWeight"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MixtureWeight": {
+      "description": "The relative logit `eta` of one component's weight.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A fitted `role: residual` parameter with a `real` domain, used directly as `eta`.",
+          "properties": {
+            "residual": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "residual"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A fixed `eta`.",
+          "properties": {
+            "constant": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "constant"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`eta` linear in the (transformed) prediction, so the mixing probability can rise or fall\nwith the individual prediction. Both coefficients are `real` residual parameters.",
+          "properties": {
+            "linear_in_prediction": {
+              "additionalProperties": false,
+              "properties": {
+                "intercept": {
+                  "type": "string"
+                },
+                "slope": {
+                  "type": "string"
+                },
+                "transform": {
+                  "$ref": "#/$defs/PredictionTransform",
+                  "default": "identity"
+                }
+              },
+              "required": [
+                "intercept",
+                "slope"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "linear_in_prediction"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ObservationLikelihood": {
       "oneOf": [
         {
@@ -1823,6 +1979,27 @@
             "kind",
             "family",
             "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite mixture of library distributions and point masses (issue #82, stage 5): value\ninflation, hurdles and CUB-style rating models. Exactly one component omits `weight` (the\nreference); the rest carry a relative-logit weight. See `docs/likelihood-library.md`.",
+          "properties": {
+            "components": {
+              "items": {
+                "$ref": "#/$defs/MixtureComponent"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "mixture",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "components"
           ],
           "type": "object"
         }
@@ -2339,6 +2516,21 @@
             "compartment"
           ],
           "type": "object"
+        }
+      ]
+    },
+    "PredictionTransform": {
+      "description": "How the prediction enters a weight's linear predictor.",
+      "oneOf": [
+        {
+          "const": "identity",
+          "description": "`eta = intercept + slope * prediction`.",
+          "type": "string"
+        },
+        {
+          "const": "log",
+          "description": "`eta = intercept + slope * ln(prediction)` (a positive prediction is required).",
+          "type": "string"
         }
       ]
     },

@@ -6,8 +6,62 @@
 //! beta, binomial and Poisson samplers of [`KeyedRng`] — never from a Gaussian stand-in.
 
 use crate::rng::KeyedRng;
-use mantra_model::DistributionFamily as F;
+use mantra_model::{
+    CompiledCustomLikelihood, CompiledMixtureSource, DistributionFamily as F, LikelihoodFamily,
+};
 use mantra_types::{MantraError, Result};
+
+/// The most rejection draws a hurdle component makes before the excluded mass is judged too close
+/// to one to simulate.
+const MAX_HURDLE_DRAWS: usize = 100_000;
+
+/// Draws one observation from a compiled `mixture`: one uniform picks the component by its weight,
+/// then the component is drawn (a point mass is its value; a hurdle redraws until it lands off the
+/// excluded values, which is exact sampling from the renormalised distribution).
+pub fn sample_mixture(
+    custom: &CompiledCustomLikelihood,
+    prediction: f64,
+    rng: &mut KeyedRng,
+) -> Result<f64> {
+    let (Some(mixture), Some(weights)) =
+        (custom.mixture.as_ref(), custom.mixture_weights(prediction))
+    else {
+        return Err(MantraError::Numerical(format!(
+            "likelihood {} was compiled without a mixture",
+            LikelihoodFamily::Mixture.name()
+        )));
+    };
+    let u = rng.sample_uniform();
+    let mut cumulative = 0.0;
+    let mut chosen = mixture.components.len() - 1;
+    for (index, weight) in weights.iter().enumerate() {
+        cumulative += weight;
+        if u < cumulative {
+            chosen = index;
+            break;
+        }
+    }
+    let component = &mixture.components[chosen];
+    match &component.source {
+        CompiledMixtureSource::PointMass(value) => Ok(*value),
+        CompiledMixtureSource::Distribution { family, bindings } => {
+            let params: Vec<f64> = bindings
+                .iter()
+                .map(|binding| custom.binding_value(*binding, prediction))
+                .collect();
+            for _ in 0..MAX_HURDLE_DRAWS {
+                let draw = sample_distribution(*family, &params, rng)?;
+                if !component.exclude.contains(&draw) {
+                    return Ok(draw);
+                }
+            }
+            Err(MantraError::Numerical(format!(
+                "cannot simulate a hurdle over {}: the excluded values keep almost all the mass",
+                family.name()
+            )))
+        }
+    }
+}
 
 /// Draws one observation from `family(params)`.
 pub fn sample_distribution(family: F, params: &[f64], rng: &mut KeyedRng) -> Result<f64> {

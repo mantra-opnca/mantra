@@ -386,3 +386,105 @@ pub fn reference_mean(family: F, p: &[f64]) -> Option<f64> {
         | F::OrderedLogistic => return None,
     })
 }
+
+// ---- finite mixtures (issue #82, stage 5) ---------------------------------------------------------
+
+/// One mixture component for the oracle: a library distribution with canonical-order `params` (and
+/// the discrete values a hurdle removes), or all mass at one value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ReferenceComponent {
+    Distribution {
+        family: F,
+        params: Vec<f64>,
+        exclude: Vec<f64>,
+    },
+    PointMass(f64),
+}
+
+/// The natural-scale weights `exp(eta_k) / sum_j exp(eta_j)` (no log-sum-exp shift: the oracle's
+/// moderate arguments do not overflow).
+fn softmax_weights(etas: &[f64]) -> Vec<f64> {
+    let total: f64 = etas.iter().map(|e| e.exp()).sum();
+    etas.iter().map(|e| e.exp() / total).collect()
+}
+
+/// The mass (discrete component, point mass) or density (continuous component) one component gives
+/// `y`, or `None` where `y` is outside its support. `atoms` are the point-mass values of the whole
+/// mixture: a continuous component has density but no mass there.
+fn component_mass(component: &ReferenceComponent, y: f64, atoms: &[f64]) -> Option<f64> {
+    match component {
+        ReferenceComponent::PointMass(value) => (y == *value).then_some(1.0),
+        ReferenceComponent::Distribution {
+            family,
+            params,
+            exclude,
+        } => {
+            if exclude.contains(&y) || (!family.is_discrete() && atoms.contains(&y)) {
+                return None;
+            }
+            let density = reference_log_density(*family, y, params).ok()?.exp();
+            let removed: f64 = exclude
+                .iter()
+                .map(|v| reference_log_density(*family, *v, params).unwrap().exp())
+                .sum();
+            Some(density / (1.0 - removed))
+        }
+    }
+}
+
+/// `P(Y = y)` (or the density where every component is continuous) of the mixture, on the natural
+/// scale, or an error when no component supports `y`. `components` pairs each component with the
+/// relative logit of its weight.
+pub fn reference_mixture_probability(
+    components: &[(ReferenceComponent, f64)],
+    y: f64,
+) -> Result<f64, String> {
+    let atoms: Vec<f64> = components
+        .iter()
+        .filter_map(|(c, _)| match c {
+            ReferenceComponent::PointMass(v) => Some(*v),
+            ReferenceComponent::Distribution { .. } => None,
+        })
+        .collect();
+    let weights = softmax_weights(&components.iter().map(|(_, e)| *e).collect::<Vec<_>>());
+    let mut total = 0.0;
+    let mut supported = false;
+    for ((component, _), weight) in components.iter().zip(weights) {
+        if let Some(mass) = component_mass(component, y, &atoms) {
+            supported = true;
+            total += weight * mass;
+        }
+    }
+    if supported {
+        Ok(total)
+    } else {
+        Err("observation outside the support of every mixture component".into())
+    }
+}
+
+/// `E[Y]` of the mixture, where every component has a closed-form mean.
+pub fn reference_mixture_mean(components: &[(ReferenceComponent, f64)]) -> Option<f64> {
+    let weights = softmax_weights(&components.iter().map(|(_, e)| *e).collect::<Vec<_>>());
+    let mut total = 0.0;
+    for ((component, _), weight) in components.iter().zip(weights) {
+        let mean = match component {
+            ReferenceComponent::PointMass(value) => *value,
+            ReferenceComponent::Distribution {
+                family,
+                params,
+                exclude,
+            } => {
+                let mean = reference_mean(*family, params)?;
+                let mass: Vec<f64> = exclude
+                    .iter()
+                    .map(|v| reference_log_density(*family, *v, params).unwrap().exp())
+                    .collect();
+                let removed: f64 = mass.iter().sum();
+                let first_moment: f64 = mass.iter().zip(exclude).map(|(m, v)| m * v).sum();
+                (mean - first_moment) / (1.0 - removed)
+            }
+        };
+        total += weight * mean;
+    }
+    Some(total)
+}
