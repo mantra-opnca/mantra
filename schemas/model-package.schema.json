@@ -1435,6 +1435,117 @@
         }
       ]
     },
+    "HiddenEmission": {
+      "description": "What a hidden state emits.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A library distribution, bound as for a `distribution` endpoint.",
+          "properties": {
+            "family": {
+              "$ref": "#/$defs/DistributionFamily"
+            },
+            "kind": {
+              "const": "distribution",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": {
+                "$ref": "#/$defs/ParameterBinding"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "family",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A finite mixture (inflation, hurdle, CUB), bound as for a `mixed_likelihood` endpoint.",
+          "properties": {
+            "components": {
+              "items": {
+                "$ref": "#/$defs/MixedComponent"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "mixed_likelihood",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "components"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "HiddenState": {
+      "additionalProperties": false,
+      "description": "One latent state and what it emits.",
+      "properties": {
+        "emission": {
+          "$ref": "#/$defs/HiddenEmission"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "emission"
+      ],
+      "type": "object"
+    },
+    "HiddenTarget": {
+      "additionalProperties": false,
+      "description": "The relative logit of moving to (or starting in) `state`; the reference target omits it.",
+      "properties": {
+        "logit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MixedWeight"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "HiddenTransitionRow": {
+      "additionalProperties": false,
+      "description": "The distribution of the next state given the current state `from`.",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "items": {
+            "$ref": "#/$defs/HiddenTarget"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
     "IndividualParameter": {
       "additionalProperties": false,
       "properties": {
@@ -2183,6 +2294,41 @@
             "initial"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A latent Markov chain over named states, each emitting a library distribution or a mixed\nlikelihood (issue #82, stage 7). The subject likelihood is the forward-algorithm marginal\nover state paths. See `docs/likelihood-library.md`.",
+          "properties": {
+            "initial": {
+              "items": {
+                "$ref": "#/$defs/HiddenTarget"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "hidden_markov_likelihood",
+              "type": "string"
+            },
+            "states": {
+              "items": {
+                "$ref": "#/$defs/HiddenState"
+              },
+              "type": "array"
+            },
+            "transitions": {
+              "items": {
+                "$ref": "#/$defs/HiddenTransitionRow"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "states",
+            "initial",
+            "transitions"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2496,6 +2642,32 @@
           },
           "required": [
             "lagged"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The endpoint prediction plus a constant or fitted shift: `parameter = link^-1(prediction +\nshift)`. A hidden state's emission uses it to sit at its own offset from the shared\nprediction (issue #82, stage 7); `shift` is a `real` residual parameter or a constant.",
+          "properties": {
+            "shifted": {
+              "additionalProperties": false,
+              "properties": {
+                "link": {
+                  "$ref": "#/$defs/ParameterLink",
+                  "default": "identity"
+                },
+                "shift": {
+                  "$ref": "#/$defs/TermCoefficient"
+                }
+              },
+              "required": [
+                "shift"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "shifted"
           ],
           "type": "object"
         },

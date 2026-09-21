@@ -376,6 +376,17 @@ belong to one component or weight",
                         ParameterBinding::Lagged { .. } => {
                             unreachable!("check_structure rejects lagged bindings")
                         }
+                        ParameterBinding::Shifted { link, shift } => CompiledBinding::Shifted {
+                            link: *link,
+                            shift: match shift {
+                                super::TermCoefficient::Residual { id } => {
+                                    crate::CompiledLagCoefficient::Residual(position(id))
+                                }
+                                super::TermCoefficient::Constant { value } => {
+                                    crate::CompiledLagCoefficient::Constant(*value)
+                                }
+                            },
+                        },
                         ParameterBinding::Residual { id } => {
                             CompiledBinding::Residual(position(id))
                         }

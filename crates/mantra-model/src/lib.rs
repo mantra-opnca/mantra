@@ -5,6 +5,9 @@ mod higher_order_dual;
 mod special_functions;
 mod tensor;
 
+pub use distributions::hidden_markov::{
+    HiddenEmission, HiddenState, HiddenTarget, HiddenTransitionRow,
+};
 pub use distributions::mixed::{MixedComponent, MixedWeight, PredictionTransform};
 pub use distributions::observed_lag::{LagBranch, LagTransition};
 pub use distributions::{
@@ -1342,6 +1345,14 @@ pub enum ObservationLikelihood {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         otherwise: Option<LagBranch>,
     },
+    /// A latent Markov chain over named states, each emitting a library distribution or a mixed
+    /// likelihood (issue #82, stage 7). The subject likelihood is the forward-algorithm marginal
+    /// over state paths. See `docs/likelihood-library.md`.
+    HiddenMarkovLikelihood {
+        states: Vec<HiddenState>,
+        initial: Vec<HiddenTarget>,
+        transitions: Vec<HiddenTransitionRow>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1652,6 +1663,9 @@ pub enum LikelihoodFamily {
     MixedLikelihood,
     /// A library distribution chosen by the previous observed value (issue #82, stage 6).
     ObservedLagLikelihood,
+    /// A latent Markov chain over states that each emit a library distribution or mixture (issue
+    /// #82, stage 7); scored at subject level by the forward algorithm.
+    HiddenMarkovLikelihood,
     /// A user-authored `custom` likelihood: its distribution is whatever its expressions say.
     UserDefined,
 }
@@ -1667,6 +1681,7 @@ impl LikelihoodFamily {
             Self::Distribution(family) => family.name(),
             Self::MixedLikelihood => "mixed_likelihood",
             Self::ObservedLagLikelihood => "observed_lag_likelihood",
+            Self::HiddenMarkovLikelihood => "hidden_markov_likelihood",
             Self::UserDefined => "custom",
         }
     }
@@ -1721,6 +1736,36 @@ pub struct CompiledCustomLikelihood {
     pub mixed: Option<CompiledMixed>,
     /// For an `observed_lag_likelihood`: the branch each lag state selects, which a sampler draws from.
     pub observed_lag: Option<CompiledObservedLag>,
+    /// For a `hidden_markov_likelihood`: the states' emissions and the logit tables the engine's
+    /// subject-level forward algorithm evaluates. `observed_nll` is then a sentinel that errors,
+    /// so a path that scores records independently fails loudly instead of mis-scoring.
+    pub hidden_markov: Option<CompiledHiddenMarkov>,
+}
+
+/// A compiled `hidden_markov_likelihood`. Tables are indexed by declared state order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledHiddenMarkov {
+    pub states: Vec<CompiledHiddenState>,
+    /// Relative logit of starting in each state (the reference state carries `Constant(0)`).
+    pub initial: Vec<CompiledHmmLogit>,
+    /// `transition[from][to]` is the relative logit of moving `from` -> `to`.
+    pub transition: Vec<Vec<CompiledHmmLogit>>,
+}
+
+/// One compiled state: its id and the stand-alone likelihood it emits (with that likelihood's own
+/// local parameter ids and values, so its expressions and sampler are exactly the ordinary ones).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledHiddenState {
+    pub id: SemanticId,
+    pub emission: Box<CompiledCustomLikelihood>,
+}
+
+/// A relative logit of a hidden-Markov initial or transition target.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CompiledHmmLogit {
+    /// An index into the hidden-Markov likelihood's `parameter_values`.
+    Residual(usize),
+    Constant(f64),
 }
 
 impl CompiledCustomLikelihood {
@@ -1751,6 +1796,11 @@ pub enum CompiledBinding {
     Lagged {
         link: ParameterLink,
         terms: Vec<CompiledLagTerm>,
+    },
+    /// The prediction plus a shift, through `link` (issue #82, stage 7).
+    Shifted {
+        link: ParameterLink,
+        shift: CompiledLagCoefficient,
     },
     /// An index into `CompiledCustomLikelihood::parameter_values`.
     Residual(usize),
@@ -1882,6 +1932,13 @@ impl CompiledCustomLikelihood {
         };
         Ok(match binding {
             CompiledBinding::Prediction(l) => link(*l, prediction),
+            CompiledBinding::Shifted { link: l, shift } => {
+                let shift = match *shift {
+                    CompiledLagCoefficient::Residual(index) => self.parameter_values[index],
+                    CompiledLagCoefficient::Constant(value) => value,
+                };
+                link(*l, prediction + shift)
+            }
             CompiledBinding::Lagged { link: l, terms } => {
                 let lag = lag.ok_or_else(|| {
                     MantraError::Validation(
@@ -10085,6 +10142,36 @@ prediction, so the endpoint's structural prediction would never enter the likeli
                     )?;
                 }
             }
+            ObservationLikelihood::HiddenMarkovLikelihood {
+                states,
+                initial,
+                transitions,
+            } => {
+                distributions::hidden_markov::check_structure(states, initial, transitions)?;
+                distributions::hidden_markov::validate_residual_bindings(
+                    states,
+                    initial,
+                    transitions,
+                    &self.parameters,
+                )?;
+                let built = distributions::hidden_markov::build(
+                    states,
+                    initial,
+                    transitions,
+                    &self
+                        .parameters
+                        .iter()
+                        .map(|p| (p.id.clone(), p.value))
+                        .collect(),
+                )?;
+                if !built.uses_prediction {
+                    return Err(MantraError::Validation(
+                        "hidden_markov_likelihood binds no state emission parameter to the \
+prediction, so the endpoint's structural prediction would never enter the likelihood"
+                            .into(),
+                    ));
+                }
+            }
             ObservationLikelihood::MixedLikelihood { components } => {
                 distributions::mixed::validate_residual_bindings(components, &self.parameters)?;
                 let built = distributions::mixed::build(components)?.built;
@@ -10801,6 +10888,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                     | ObservationLikelihood::Distribution { .. }
                     | ObservationLikelihood::MixedLikelihood { .. }
                     | ObservationLikelihood::ObservedLagLikelihood { .. }
+                    | ObservationLikelihood::HiddenMarkovLikelihood { .. }
             ) {
                 continue;
             }
@@ -12540,6 +12628,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::Distribution { .. } => "distribution",
         ObservationLikelihood::MixedLikelihood { .. } => "mixed_likelihood",
         ObservationLikelihood::ObservedLagLikelihood { .. } => "observed_lag_likelihood",
+        ObservationLikelihood::HiddenMarkovLikelihood { .. } => "hidden_markov_likelihood",
     }
 }
 
@@ -12570,6 +12659,11 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
             transitions,
             otherwise,
         } => distributions::observed_lag::residual_ids(initial, transitions, otherwise.as_ref()),
+        ObservationLikelihood::HiddenMarkovLikelihood {
+            states,
+            initial,
+            transitions,
+        } => distributions::hidden_markov::residual_ids(states, initial, transitions),
     }
 }
 
@@ -12684,6 +12778,7 @@ pub fn resolve_likelihood(
                 bindings: None,
                 mixed: None,
                 observed_lag: None,
+                hidden_markov: None,
             }))
         }
         ObservationLikelihood::Distribution { family, parameters } => {
@@ -12706,6 +12801,7 @@ pub fn resolve_likelihood(
                 bindings: Some(distributions::compiled_bindings(*family, parameters)),
                 mixed: None,
                 observed_lag: None,
+                hidden_markov: None,
             }))
         }
         ObservationLikelihood::ObservedLagLikelihood {
@@ -12734,6 +12830,41 @@ pub fn resolve_likelihood(
                 bindings: None,
                 mixed: None,
                 observed_lag: Some(built.compiled),
+                hidden_markov: None,
+            }))
+        }
+        ObservationLikelihood::HiddenMarkovLikelihood {
+            states,
+            initial,
+            transitions,
+        } => {
+            let built =
+                distributions::hidden_markov::build(states, initial, transitions, parameters)?;
+            let mut values = Vec::with_capacity(built.residual_ids.len());
+            for id in &built.residual_ids {
+                values.push(value(id)?);
+            }
+            ResidualError::Custom(Box::new(CompiledCustomLikelihood {
+                family: LikelihoodFamily::HiddenMarkovLikelihood,
+                expected_information: ExpectedInformationSupport::Unsupported(
+                    "expected information of a hidden-Markov likelihood is not implemented yet",
+                ),
+                parameter_ids: built.residual_ids.clone(),
+                parameter_values: values,
+                // A sentinel: scoring one record independently is meaningless for a latent chain,
+                // and `ln(-1)` makes any path that tries it fail with a domain error.
+                observed_nll: Expression::Log {
+                    arg: Box::new(Expression::Constant { value: -1.0 }),
+                },
+                censored_nll: None,
+                right_censored_nll: None,
+                interval_censored_nll: None,
+                fisher_weight: None,
+                expected_observation: None,
+                bindings: None,
+                mixed: None,
+                observed_lag: None,
+                hidden_markov: Some(built.compiled),
             }))
         }
         ObservationLikelihood::MixedLikelihood { components } => {
@@ -12757,6 +12888,7 @@ pub fn resolve_likelihood(
                 bindings: None,
                 mixed: Some(built.compiled),
                 observed_lag: None,
+                hidden_markov: None,
             }))
         }
         ObservationLikelihood::Poisson => {
@@ -12799,6 +12931,7 @@ pub fn resolve_likelihood(
                 bindings: None,
                 mixed: None,
                 observed_lag: None,
+                hidden_markov: None,
             }))
         }
         ObservationLikelihood::NegativeBinomial { alpha } => {
@@ -12878,6 +13011,7 @@ pub fn resolve_likelihood(
                 bindings: None,
                 mixed: None,
                 observed_lag: None,
+                hidden_markov: None,
             }))
         }
         ObservationLikelihood::ExponentialTte => {
@@ -12912,6 +13046,7 @@ pub fn resolve_likelihood(
                 bindings: None,
                 mixed: None,
                 observed_lag: None,
+                hidden_markov: None,
             }))
         }
         ObservationLikelihood::BernoulliLogit => {
@@ -12950,6 +13085,7 @@ pub fn resolve_likelihood(
                 bindings: None,
                 mixed: None,
                 observed_lag: None,
+                hidden_markov: None,
             }))
         }
     };

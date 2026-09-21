@@ -220,6 +220,11 @@ pub fn sample_observation_noise_with_lag(
             LikelihoodFamily::ObservedLagLikelihood => {
                 crate::distribution_sampler::sample_observed_lag(custom, prediction, lag, rng)
             }
+            LikelihoodFamily::HiddenMarkovLikelihood => Err(MantraError::Unsupported(
+                "a hidden_markov_likelihood is sampled as a whole latent path per subject, not one \
+record at a time"
+                    .into(),
+            )),
             // A user-authored likelihood has no declared sampler. This Gaussian draw around the
             // prediction with the model's Fisher-weight variance has always been the behaviour for
             // plain `custom`, and is kept unchanged here; it is not the distribution the

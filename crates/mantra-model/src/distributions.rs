@@ -24,6 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Add, Div, Mul, Neg, Sub};
 use std::rc::Rc;
 
+pub mod hidden_markov;
 pub mod mixed;
 pub mod observed_lag;
 
@@ -198,6 +199,14 @@ pub enum ParameterBinding {
         #[serde(default)]
         link: ParameterLink,
         terms: Vec<LagTerm>,
+    },
+    /// The endpoint prediction plus a constant or fitted shift: `parameter = link^-1(prediction +
+    /// shift)`. A hidden state's emission uses it to sit at its own offset from the shared
+    /// prediction (issue #82, stage 7); `shift` is a `real` residual parameter or a constant.
+    Shifted {
+        #[serde(default)]
+        link: ParameterLink,
+        shift: TermCoefficient,
     },
     /// A fitted `role: residual` population parameter.
     Residual { id: SemanticId },
@@ -811,9 +820,12 @@ residual parameter or a constant",
             ))
         })?;
         let expr = match binding {
-            ParameterBinding::Prediction { .. } | ParameterBinding::Lagged { .. } => {
+            ParameterBinding::Prediction { .. }
+            | ParameterBinding::Lagged { .. }
+            | ParameterBinding::Shifted { .. } => {
                 let (link, terms): (&ParameterLink, &[LagTerm]) = match binding {
-                    ParameterBinding::Prediction { link } => (link, &[]),
+                    ParameterBinding::Prediction { link }
+                    | ParameterBinding::Shifted { link, .. } => (link, &[]),
                     ParameterBinding::Lagged { link, terms } => (link, terms),
                     _ => unreachable!("matched a prediction-based binding"),
                 };
@@ -850,6 +862,24 @@ it to `prediction` instead",
                         )));
                     }
                     uses_lag = true;
+                }
+                if let ParameterBinding::Shifted { shift, .. } = binding {
+                    let shift = match shift {
+                        TermCoefficient::Residual { id } => {
+                            residual_ids.push(id.clone());
+                            E(Expression::Fixed { id: id.clone() })
+                        }
+                        TermCoefficient::Constant { value } => {
+                            if !value.is_finite() {
+                                return Err(MantraError::Validation(format!(
+                                    "distribution {}: a `shifted` binding's shift must be finite",
+                                    family.name()
+                                )));
+                            }
+                            c(*value)
+                        }
+                    };
+                    linear = linear + shift;
                 }
                 for term in terms {
                     let source = E(match term.source {
@@ -1436,6 +1466,36 @@ pub fn validate_residual_bindings(
 ) -> Result<()> {
     let specs = family.param_specs(bindings)?;
     for spec in specs {
+        if let Some(ParameterBinding::Shifted {
+            shift: TermCoefficient::Residual { id },
+            ..
+        }) = bindings.get(&spec.name)
+        {
+            let parameter = parameters.iter().find(|p| p.id == *id).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "distribution {} parameter {} has a shift referencing undeclared parameter {}",
+                    family.name(),
+                    spec.name,
+                    id.0
+                ))
+            })?;
+            if parameter.role != ParameterRole::Residual {
+                return Err(MantraError::Validation(format!(
+                    "shift {} must have role 'residual'",
+                    id.0
+                )));
+            }
+            if parameter.domain != ParameterDomain::Real {
+                return Err(MantraError::Validation(format!(
+                    "shift {} is a real number and must declare domain 'real', not {:?}",
+                    id.0, parameter.domain
+                )));
+            }
+            continue;
+        }
+        if let Some(ParameterBinding::Shifted { .. }) = bindings.get(&spec.name) {
+            continue;
+        }
         if let Some(ParameterBinding::Lagged { terms, .. }) = bindings.get(&spec.name) {
             for term in terms {
                 let TermCoefficient::Residual { id } = &term.coefficient else {
@@ -1514,6 +1574,10 @@ pub fn residual_ids(
     for spec in family.param_specs(bindings).unwrap_or_default() {
         match bindings.get(&spec.name) {
             Some(ParameterBinding::Residual { id }) => ids.push(id.clone()),
+            Some(ParameterBinding::Shifted {
+                shift: TermCoefficient::Residual { id },
+                ..
+            }) => ids.push(id.clone()),
             Some(ParameterBinding::Lagged { terms, .. }) => {
                 for term in terms {
                     if let TermCoefficient::Residual { id } = &term.coefficient {
@@ -1557,6 +1621,17 @@ pub(crate) fn compiled_bindings_at(
         .iter()
         .map(|spec| match &bindings[&spec.name] {
             ParameterBinding::Prediction { link } => crate::CompiledBinding::Prediction(*link),
+            ParameterBinding::Shifted { link, shift } => crate::CompiledBinding::Shifted {
+                link: *link,
+                shift: match shift {
+                    TermCoefficient::Residual { id } => {
+                        crate::CompiledLagCoefficient::Residual(index_of(id))
+                    }
+                    TermCoefficient::Constant { value } => {
+                        crate::CompiledLagCoefficient::Constant(*value)
+                    }
+                },
+            },
             ParameterBinding::Lagged { link, terms } => crate::CompiledBinding::Lagged {
                 link: *link,
                 terms: terms

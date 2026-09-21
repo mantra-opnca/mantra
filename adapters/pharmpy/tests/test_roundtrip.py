@@ -232,6 +232,30 @@ def test_observed_lag_likelihood_stops_translation():
         raise AssertionError("an observed_lag_likelihood was silently translated")
 
 
+def test_hidden_markov_likelihood_stops_translation():
+    """Issue #82, stage 7: a `hidden_markov_likelihood` (a latent Markov chain scored by the forward
+    algorithm) has no PharmPy equivalent, so translation must stop with an explicit unsupported
+    error rather than emit a model with a single fixed observation distribution."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    emission = {"kind": "distribution", "family": "poisson", "parameters": {"lambda": {"prediction": {"link": "identity"}}}}
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "hidden_markov_likelihood",
+        "states": [{"id": "a", "emission": emission}, {"id": "b", "emission": emission}],
+        "initial": [{"state": "a"}, {"state": "b", "logit": {"constant": {"value": 0.0}}}],
+        "transitions": [
+            {"from": "a", "to": [{"state": "a"}, {"state": "b", "logit": {"constant": {"value": 0.0}}}]},
+            {"from": "b", "to": [{"state": "a", "logit": {"constant": {"value": 0.0}}}, {"state": "b"}]},
+        ],
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: hidden_markov_likelihood" in str(error)
+    else:
+        raise AssertionError("a hidden_markov_likelihood was silently translated")
+
+
 def test_occasion_level_block_stops_export():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())

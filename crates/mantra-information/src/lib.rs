@@ -2498,6 +2498,7 @@ mod tests {
                 bindings: None,
                 mixed: None,
                 observed_lag: None,
+                hidden_markov: None,
             }),
             other => panic!("unexpected residual {other:?}"),
         };
