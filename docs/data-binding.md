@@ -13,7 +13,16 @@ contradictory observation states, and ambiguous simultaneous actions/observation
 Unknown profile fields are rejected.
 
 Each observation source row compiles to exactly one observed, censored, missing, or excluded
-event. Every dose row compiles to exactly one `dose` event using the common `amount`, `rate`, and
+event. A censored row has a **direction** (issue #82): `left` (`y < lloq`, the default and the only
+one before this issue), `right` (`y > uloq`, e.g. an event-free time-to-event record) or `interval`
+(`lloq < y < uloq`); exactly the limits the direction names are present, finite, positive, and
+ordered for `interval`. Without a `cens_direction` column every censored row is left-censored; with
+one (`columns.cens_direction` plus `cens_direction_mapping`, source code -> `left|right|interval`,
+and `columns.uloq` for the upper limit) an unmapped code or a missing limit fails the whole binding
+rather than defaulting to a left censor. A limit is converted with the concentration (DV) unit, so
+for a time-to-event endpoint it is in the same units as the observed event time. Newly written
+`censored_observation` records omit `direction` when it is `left`, so earlier documents and their
+semantic fingerprints are unchanged. Every dose row compiles to exactly one `dose` event using the common `amount`, `rate`, and
 `duration` fields; its `administration` is `iv` or `extravascular`. With AMT plus either RATE or
 DUR, the missing quantity is derived; a supplied triple must agree within a scale-aware numerical
 tolerance. AMT alone is retained for a model-resolved dose. No source row is skipped. A route of

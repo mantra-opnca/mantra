@@ -17,6 +17,13 @@
             "null"
           ]
         },
+        "cens_direction": {
+          "description": "Censoring-direction column (issue #82); requires `cens_direction_mapping`. Without it every\ncensored row is left-censored, as before.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "compartment": {
           "default": null,
           "type": [
@@ -95,6 +102,13 @@
         },
         "time": {
           "type": "string"
+        },
+        "uloq": {
+          "description": "Upper censoring limit column (issue #82); read for `right` and `interval` records and\nrequires `cens_direction`.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -181,6 +195,26 @@
         "false_values"
       ],
       "type": "object"
+    },
+    "CensoringDirection": {
+      "description": "Which side of the observed value a censored record bounds (issue #82).",
+      "oneOf": [
+        {
+          "const": "left",
+          "description": "`y < lloq` (below the limit of quantification).",
+          "type": "string"
+        },
+        {
+          "const": "right",
+          "description": "`y > uloq` (the event has not happened by `uloq`).",
+          "type": "string"
+        },
+        {
+          "const": "interval",
+          "description": "`lloq < y < uloq`.",
+          "type": "string"
+        }
+      ]
     },
     "DeclaredValueType": {
       "description": "The value carried by each record of a declared event series.",
@@ -467,6 +501,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "cens_direction_mapping": {
+      "additionalProperties": {
+        "$ref": "#/$defs/CensoringDirection"
+      },
+      "description": "Source censoring-direction code -> direction (issue #82). Applies to rows the CENS mapping\nmarks censored; an unmapped code is an error rather than a silent left-censor.",
+      "type": "object"
+    },
     "cens_mapping": {
       "anyOf": [
         {

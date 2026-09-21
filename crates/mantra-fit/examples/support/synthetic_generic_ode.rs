@@ -430,6 +430,8 @@ fn power_sum_variance_likelihood(residual_ids: &[SemanticId]) -> ObservationLike
         parameters: residual_ids.to_vec(),
         observed_nll,
         censored_nll: None,
+        right_censored_nll: None,
+        interval_censored_nll: None,
         fisher_weight: None,
         expected_observation: None,
     }

@@ -100,8 +100,17 @@ pub fn construct_replicate_population(
                             new_rec.event = EventKind::Observation { value };
                         }
                         PredictionRecordState::Censored => {
-                            let lloq = sim.lloq.unwrap_or(0.0);
-                            new_rec.event = EventKind::CensoredObservation { lloq };
+                            let direction = sim.censoring().direction().ok_or_else(|| {
+                                MantraError::Numerical(format!(
+                                    "simulated censored record carries no censoring limit for subject {} row {}",
+                                    subject.subject.0, event_rec.source_row
+                                ))
+                            })?;
+                            new_rec.event = EventKind::CensoredObservation {
+                                direction,
+                                lloq: sim.lloq,
+                                uloq: sim.uloq,
+                            };
                         }
                         PredictionRecordState::Missing => {
                             new_rec.event = EventKind::MissingObservation;

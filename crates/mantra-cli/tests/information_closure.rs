@@ -101,11 +101,18 @@ fn clean_room_likelihood_reference_matches_engine_observation_nll() {
                 record_state: PredictionRecordState::Observed,
                 observation: Some(obs),
                 lloq: None,
+                uloq: None,
                 exclusion_reason: None,
             };
 
             let engine_nll = observation_nll(&[row], residual).unwrap();
-            let ref_nll = reference_record_nll(residual, pred, Some(obs), None).unwrap();
+            let ref_nll = reference_record_nll(
+                residual,
+                pred,
+                Some(obs),
+                mantra_api::types::CensoringLimits::NONE,
+            )
+            .unwrap();
 
             assert!(
                 (engine_nll - ref_nll).abs() < 1e-12,
@@ -126,11 +133,18 @@ fn clean_room_likelihood_reference_matches_engine_observation_nll() {
                 record_state: PredictionRecordState::Censored,
                 observation: None,
                 lloq: Some(lloq),
+                uloq: None,
                 exclusion_reason: None,
             };
 
             let engine_nll = observation_nll(&[row], residual).unwrap();
-            let ref_nll = reference_record_nll(residual, pred, None, Some(lloq)).unwrap();
+            let ref_nll = reference_record_nll(
+                residual,
+                pred,
+                None,
+                mantra_api::types::CensoringLimits::new(Some(lloq), None),
+            )
+            .unwrap();
 
             assert!(
                 (engine_nll - ref_nll).abs() < 1e-6,

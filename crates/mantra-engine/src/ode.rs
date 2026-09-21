@@ -2655,17 +2655,22 @@ fn push_forward_value_prediction(
     state: &OdeState,
     model: &ExecutableModelPlan,
 ) -> Result<()> {
-    let (record_state, observation, lloq, exclusion_reason) = match &record.event {
-        EventKind::Observation { value } => {
-            (PredictionRecordState::Observed, Some(*value), None, None)
+    let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
+        EventKind::Observation { value } => (
+            PredictionRecordState::Observed,
+            Some(*value),
+            None,
+            None,
+            None,
+        ),
+        EventKind::CensoredObservation { lloq, uloq, .. } => {
+            (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
-        EventKind::CensoredObservation { lloq } => {
-            (PredictionRecordState::Censored, None, Some(*lloq), None)
-        }
-        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
+        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
             *value,
+            None,
             None,
             Some(reason.clone()),
         ),
@@ -2693,6 +2698,7 @@ fn push_forward_value_prediction(
             record_state,
             observation,
             lloq,
+            uloq,
             exclusion_reason,
         },
         dual,
@@ -3405,17 +3411,22 @@ fn value_only_prediction(
     endpoint: usize,
     prediction: f64,
 ) -> Option<Prediction> {
-    let (record_state, observation, lloq, exclusion_reason) = match &record.event {
-        EventKind::Observation { value } => {
-            (PredictionRecordState::Observed, Some(*value), None, None)
+    let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
+        EventKind::Observation { value } => (
+            PredictionRecordState::Observed,
+            Some(*value),
+            None,
+            None,
+            None,
+        ),
+        EventKind::CensoredObservation { lloq, uloq, .. } => {
+            (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
-        EventKind::CensoredObservation { lloq } => {
-            (PredictionRecordState::Censored, None, Some(*lloq), None)
-        }
-        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
+        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
             *value,
+            None,
             None,
             Some(reason.clone()),
         ),
@@ -3438,6 +3449,7 @@ fn value_only_prediction(
         record_state,
         observation,
         lloq,
+        uloq,
         exclusion_reason,
     })
 }
@@ -6307,17 +6319,22 @@ fn push_second_order_prediction(
     state: &OdeStateSecondOrder,
     model: &ExecutableModelPlan,
 ) -> Result<()> {
-    let (record_state, observation, lloq, exclusion_reason) = match &record.event {
-        EventKind::Observation { value } => {
-            (PredictionRecordState::Observed, Some(*value), None, None)
+    let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
+        EventKind::Observation { value } => (
+            PredictionRecordState::Observed,
+            Some(*value),
+            None,
+            None,
+            None,
+        ),
+        EventKind::CensoredObservation { lloq, uloq, .. } => {
+            (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
-        EventKind::CensoredObservation { lloq } => {
-            (PredictionRecordState::Censored, None, Some(*lloq), None)
-        }
-        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
+        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
             *value,
+            None,
             None,
             Some(reason.clone()),
         ),
@@ -6337,6 +6354,7 @@ fn push_second_order_prediction(
             record_state,
             observation,
             lloq,
+            uloq,
             exclusion_reason,
         },
         dual,
@@ -7376,17 +7394,22 @@ fn push_observation_prediction(
     model: &ExecutableModelPlan,
     compartments: &[HigherOrderDual],
 ) -> Result<()> {
-    let (record_state, observation, lloq, exclusion_reason) = match &record.event {
-        EventKind::Observation { value } => {
-            (PredictionRecordState::Observed, Some(*value), None, None)
+    let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
+        EventKind::Observation { value } => (
+            PredictionRecordState::Observed,
+            Some(*value),
+            None,
+            None,
+            None,
+        ),
+        EventKind::CensoredObservation { lloq, uloq, .. } => {
+            (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
-        EventKind::CensoredObservation { lloq } => {
-            (PredictionRecordState::Censored, None, Some(*lloq), None)
-        }
-        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
+        EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
             *value,
+            None,
             None,
             Some(reason.clone()),
         ),
@@ -7406,6 +7429,7 @@ fn push_observation_prediction(
             record_state,
             observation,
             lloq,
+            uloq,
             exclusion_reason,
         },
         dual.clone(),

@@ -78,11 +78,16 @@ multivariate support the grammar does not have): `von_mises`, `wiener`, multivar
 
 ## Censoring, means and information
 
-- **Left censoring** (a BLQ record contributes `-ln P(Y ≤ lloq)`) is provided where the CDF has a closed
-  form: `normal`, `cauchy`, `double_exponential`, `logistic`, `gumbel`, `lognormal`, `exponential`,
-  `weibull`, `frechet`, `rayleigh`, `pareto`. Every other family **rejects a censored record with an
-  explicit error**; the regularized incomplete gamma/beta functions their CDFs need are not implemented,
-  and an approximation would be a lossy shortcut.
+- **Censoring** is provided in all three directions where the CDF has a closed form: `normal`, `cauchy`,
+  `double_exponential`, `logistic`, `gumbel`, `lognormal`, `exponential`, `weibull`, `frechet`,
+  `rayleigh`, `pareto`. A left record (BLQ) contributes `-ln P(Y < lloq)`, a right record
+  `-ln P(Y > uloq)` (time-to-event: the event has not happened by `uloq`), and an interval record
+  `-ln P(lloq < Y < uloq)`. Each family supplies `ln F` and `ln(1 - F)` in a form stable in the tail it
+  serves, and the interval is formed as `ln F(u) + ln(1 - F(l)/F(u))`; far in the upper tail (`F(lloq)`
+  within rounding of 1) that mass is a difference of nearly equal CDFs and loses relative precision.
+  Every other family **rejects a censored record of any direction with an explicit error naming the
+  direction**; the regularized incomplete gamma/beta functions their CDFs need are not implemented, and
+  an approximation would be a lossy shortcut.
 - **Expected observation** (the mean, used for IPRED/PRED diagnostics) is provided where it exists in
   closed form; otherwise diagnostics fall back to the prediction itself, and the coverage matrix in
   [`validation/likelihood_library/README.md`](../validation/likelihood_library/README.md) lists which

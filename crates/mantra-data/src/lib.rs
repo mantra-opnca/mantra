@@ -1,5 +1,6 @@
 //! Canonical long-form event representation and deterministic compilation.
 
+pub use mantra_types::{CensoringDirection, CensoringLimits};
 use mantra_types::{Diagnostic, MantraError, Result, SemanticId, Status, SubjectId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -120,8 +121,17 @@ pub enum EventKind {
     Observation {
         value: f64,
     },
+    /// A censored observation (issues #47/#82). `direction` states which limit bounds the
+    /// unobserved value: `left` (`y < lloq`, the default, so every earlier document reads
+    /// unchanged), `right` (`y > uloq`, e.g. an event-free time-to-event record) or `interval`
+    /// (`lloq < y < uloq`). Exactly the limits the direction names are present.
     CensoredObservation {
-        lloq: f64,
+        #[serde(default, skip_serializing_if = "CensoringDirection::is_left")]
+        direction: CensoringDirection,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lloq: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        uloq: Option<f64>,
     },
     MissingObservation,
     ExcludedObservation {
@@ -131,6 +141,33 @@ pub enum EventKind {
 }
 
 impl EventKind {
+    /// A left-censored (BLQ) observation: `y < lloq`.
+    pub fn left_censored(lloq: f64) -> Self {
+        Self::CensoredObservation {
+            direction: CensoringDirection::Left,
+            lloq: Some(lloq),
+            uloq: None,
+        }
+    }
+
+    /// A right-censored observation: `y > uloq`.
+    pub fn right_censored(uloq: f64) -> Self {
+        Self::CensoredObservation {
+            direction: CensoringDirection::Right,
+            lloq: None,
+            uloq: Some(uloq),
+        }
+    }
+
+    /// An interval-censored observation: `lloq < y < uloq`.
+    pub fn interval_censored(lloq: f64, uloq: f64) -> Self {
+        Self::CensoredObservation {
+            direction: CensoringDirection::Interval,
+            lloq: Some(lloq),
+            uloq: Some(uloq),
+        }
+    }
+
     fn validate(&self) -> Result<()> {
         match self {
             Self::Dose {
@@ -243,9 +280,11 @@ impl EventKind {
             Self::Observation { value } if !value.is_finite() => {
                 Err(MantraError::Validation("observation must be finite".into()))
             }
-            Self::CensoredObservation { lloq } if !lloq.is_finite() || *lloq <= 0.0 => Err(
-                MantraError::Validation("LLOQ must be positive and finite".into()),
-            ),
+            Self::CensoredObservation {
+                direction,
+                lloq,
+                uloq,
+            } => direction.validate_limits(*lloq, *uloq),
             Self::ExcludedObservation { value, reason }
                 if value.is_some_and(|value| !value.is_finite()) || reason.trim().is_empty() =>
             {
@@ -355,7 +394,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "bolus_dose" | "oral_dose" | "extravascular_dose" => Some("amount"),
             "infusion_start" | "infusion_stop" => Some("rate"),
             "observation" => Some("value"),
-            "censored_observation" => Some("lloq"),
+            "censored_observation" => None,
             "missing_observation" => None,
             "excluded_observation" => None,
             "series_event" => None,
@@ -390,7 +429,9 @@ impl<'de> Deserialize<'de> for EventRecord {
                 || (kind == "series_event"
                     && matches!(key.as_str(), "series" | "value" | "missing"))
                 || (kind == "reset" && key.as_str() == "compartments")
-                || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"));
+                || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"))
+                || (kind == "censored_observation"
+                    && matches!(key.as_str(), "direction" | "lloq" | "uloq"));
             if !permitted {
                 return Err(serde::de::Error::custom(format!(
                     "unknown field {key} in {kind} event record"
@@ -1035,6 +1076,14 @@ pub struct BindingColumns {
     pub cens: Option<String>,
     #[serde(default)]
     pub lloq: Option<String>,
+    /// Upper censoring limit column (issue #82); read for `right` and `interval` records and
+    /// requires `cens_direction`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uloq: Option<String>,
+    /// Censoring-direction column (issue #82); requires `cens_direction_mapping`. Without it every
+    /// censored row is left-censored, as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cens_direction: Option<String>,
     #[serde(default)]
     pub exclusion_reason: Option<String>,
     #[serde(default)]
@@ -1060,6 +1109,8 @@ impl BindingColumns {
                 &self.mdv,
                 &self.cens,
                 &self.lloq,
+                &self.uloq,
+                &self.cens_direction,
                 &self.exclusion_reason,
                 &self.route,
                 &self.compartment,
@@ -1486,6 +1537,10 @@ pub struct DataBindingProfile {
     pub mdv_mapping: Option<BooleanStateMapping>,
     #[serde(default)]
     pub cens_mapping: Option<BooleanStateMapping>,
+    /// Source censoring-direction code -> direction (issue #82). Applies to rows the CENS mapping
+    /// marks censored; an unmapped code is an error rather than a silent left-censor.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cens_direction_mapping: BTreeMap<String, CensoringDirection>,
     #[serde(default)]
     pub route_mappings: BTreeMap<String, BindingRoute>,
     #[serde(default)]
@@ -1591,6 +1646,47 @@ impl DataBindingProfile {
                 return Err(MantraError::Validation(
                     "CENS column and mapping must be declared together".into(),
                 ))
+            }
+        }
+        match (
+            &self.columns.cens_direction,
+            self.cens_direction_mapping.is_empty(),
+        ) {
+            (Some(_), true) => {
+                return Err(MantraError::Validation(
+                    "censoring-direction column requires nonempty cens_direction_mapping".into(),
+                ))
+            }
+            (None, false) => {
+                return Err(MantraError::Validation(
+                    "cens_direction_mapping requires a censoring-direction column".into(),
+                ))
+            }
+            _ => {}
+        }
+        if self.columns.cens_direction.is_some() && self.columns.cens.is_none() {
+            return Err(MantraError::Validation(
+                "a censoring-direction column requires the CENS column".into(),
+            ));
+        }
+        if self.columns.uloq.is_some() && self.columns.cens_direction.is_none() {
+            return Err(MantraError::Validation(
+                "a ULOQ column requires a censoring-direction column".into(),
+            ));
+        }
+        for direction in self.cens_direction_mapping.values() {
+            let (needs_lloq, needs_uloq) = match direction {
+                CensoringDirection::Left => (true, false),
+                CensoringDirection::Right => (false, true),
+                CensoringDirection::Interval => (true, true),
+            };
+            if (needs_lloq && self.columns.lloq.is_none())
+                || (needs_uloq && self.columns.uloq.is_none())
+            {
+                return Err(MantraError::Validation(format!(
+                    "{} censoring is mapped but its limit column is not bound",
+                    direction.as_str()
+                )));
             }
         }
         self.units.time.validate("time")?;
@@ -2137,15 +2233,44 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                             reason: reason.into(),
                         }
                     } else if cens {
-                        let lloq = parse_number(
-                            optional_value(&record, &indices, &profile.columns.lloq)?,
-                            "LLOQ",
-                            true,
-                        )?
-                        .expect("required value");
-                        let lloq = profile.units.concentration.apply(lloq, "LLOQ")?;
-                        conversion_counts[2] += 1;
-                        EventKind::CensoredObservation { lloq }
+                        let direction = match &profile.columns.cens_direction {
+                            Some(column) => {
+                                let code = value_at(&record, &indices, column)?.trim();
+                                *profile.cens_direction_mapping.get(code).ok_or_else(|| {
+                                    MantraError::Validation(format!(
+                                        "unknown censoring-direction code '{code}'"
+                                    ))
+                                })?
+                            }
+                            None => CensoringDirection::Left,
+                        };
+                        let mut limit = |column: &Option<String>, label: &str| -> Result<f64> {
+                            let value = parse_number(
+                                optional_value(&record, &indices, column)?,
+                                label,
+                                true,
+                            )?
+                            .expect("required value");
+                            conversion_counts[2] += 1;
+                            profile.units.concentration.apply(value, label)
+                        };
+                        let lloq = match direction {
+                            CensoringDirection::Left | CensoringDirection::Interval => {
+                                Some(limit(&profile.columns.lloq, "LLOQ")?)
+                            }
+                            CensoringDirection::Right => None,
+                        };
+                        let uloq = match direction {
+                            CensoringDirection::Right | CensoringDirection::Interval => {
+                                Some(limit(&profile.columns.uloq, "ULOQ")?)
+                            }
+                            CensoringDirection::Left => None,
+                        };
+                        EventKind::CensoredObservation {
+                            direction,
+                            lloq,
+                            uloq,
+                        }
                     } else if mdv {
                         EventKind::MissingObservation
                     } else {
@@ -3698,5 +3823,153 @@ s1,0,1,2,,0,0,,0\n";
         assert!(outcome.report.diagnostics[0]
             .message
             .contains("nonfinite value"));
+    }
+
+    fn censored(value: serde_json::Value) -> Result<EventRecord> {
+        let mut record = serde_json::json!({
+            "subject": "s1", "time": 1.0, "order": null, "source_row": 0,
+            "kind": "censored_observation"
+        });
+        record
+            .as_object_mut()
+            .unwrap()
+            .extend(value.as_object().unwrap().clone());
+        let parsed: EventRecord =
+            serde_json::from_value(record).map_err(|e| MantraError::Validation(e.to_string()))?;
+        parsed.validate()?;
+        Ok(parsed)
+    }
+
+    #[test]
+    fn censoring_direction_round_trips_and_a_plain_left_record_keeps_its_wire_form() {
+        let left = censored(serde_json::json!({"lloq": 0.5})).unwrap();
+        assert_eq!(left.event, EventKind::left_censored(0.5));
+        let text = serde_json::to_string(&left).unwrap();
+        // The default direction is not written, so every earlier document (and its semantic
+        // fingerprint) is byte-for-byte what it was.
+        assert!(
+            !text.contains("direction") && !text.contains("uloq"),
+            "{text}"
+        );
+
+        let right = censored(serde_json::json!({"direction": "right", "uloq": 2.0})).unwrap();
+        assert_eq!(right.event, EventKind::right_censored(2.0));
+        let text = serde_json::to_string(&right).unwrap();
+        assert!(text.contains("\"direction\":\"right\"") && !text.contains("lloq"));
+        let reread: EventRecord = serde_json::from_str(&text).unwrap();
+        assert_eq!(reread, right);
+
+        let interval =
+            censored(serde_json::json!({"direction": "interval", "lloq": 1.0, "uloq": 3.0}))
+                .unwrap();
+        assert_eq!(interval.event, EventKind::interval_censored(1.0, 3.0));
+    }
+
+    #[test]
+    fn a_censored_record_carries_exactly_the_limits_its_direction_names() {
+        for (record, needle) in [
+            (serde_json::json!({}), "left censoring requires lloq"),
+            (
+                serde_json::json!({"lloq": 1.0, "uloq": 2.0}),
+                "left censoring must not carry uloq",
+            ),
+            (
+                serde_json::json!({"direction": "right"}),
+                "right censoring requires uloq",
+            ),
+            (
+                serde_json::json!({"direction": "right", "lloq": 1.0, "uloq": 2.0}),
+                "right censoring must not carry lloq",
+            ),
+            (
+                serde_json::json!({"direction": "interval", "lloq": 1.0}),
+                "interval censoring requires uloq",
+            ),
+            (
+                serde_json::json!({"direction": "interval", "lloq": 2.0, "uloq": 2.0}),
+                "lloq < uloq",
+            ),
+            (
+                serde_json::json!({"direction": "right", "uloq": 0.0}),
+                "ULOQ must be positive",
+            ),
+            (serde_json::json!({"lloq": -1.0}), "LLOQ must be positive"),
+            (
+                serde_json::json!({"direction": "both", "lloq": 1.0}),
+                "both",
+            ),
+        ] {
+            let error = censored(record.clone()).unwrap_err().to_string();
+            assert!(error.contains(needle), "{record}: {error}");
+        }
+    }
+
+    fn direction_profile() -> DataBindingProfile {
+        let mut profile = oral_profile();
+        profile.columns.cens_direction = Some("CDIR".into());
+        profile.columns.uloq = Some("ULOQ".into());
+        profile.cens_direction_mapping = BTreeMap::from([
+            ("L".to_string(), CensoringDirection::Left),
+            ("R".to_string(), CensoringDirection::Right),
+            ("I".to_string(), CensoringDirection::Interval),
+        ]);
+        profile
+    }
+
+    #[test]
+    fn a_direction_column_binds_left_right_and_interval_censored_rows() {
+        let source = b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ULOQ,ORDER,CDIR\n\
+s1,0,1,100,,0,0,,,0,\n\
+s1,1,0,,,0,1,0.5,,,L\n\
+s1,2,0,,,0,1,,9,,R\n\
+s1,3,0,,,0,1,1,4,,I\n";
+        let outcome = bind_csv(&direction_profile(), source);
+        assert_eq!(
+            outcome.report.status,
+            BindingReportStatus::Success,
+            "{:?}",
+            outcome.report.diagnostics
+        );
+        let records = outcome.document.unwrap().records;
+        assert_eq!(records[1].event, EventKind::left_censored(0.5));
+        assert_eq!(records[2].event, EventKind::right_censored(9.0));
+        assert_eq!(records[3].event, EventKind::interval_censored(1.0, 4.0));
+
+        // An unmapped direction code fails the binding rather than defaulting to a left censor.
+        let unmapped = b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ULOQ,ORDER,CDIR\n\
+s1,1,0,,,0,1,0.5,,1,X\n";
+        let outcome = bind_csv(&direction_profile(), unmapped);
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0].message.contains("direction"));
+
+        // A right-censored row without its ULOQ value is an error, not a silent drop.
+        let missing = b"ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,ULOQ,ORDER,CDIR\n\
+s1,1,0,,,0,1,,,1,R\n";
+        assert_eq!(
+            bind_csv(&direction_profile(), missing).report.status,
+            BindingReportStatus::Failed
+        );
+    }
+
+    #[test]
+    fn direction_profile_fields_are_validated_together_and_skipped_when_unused() {
+        assert!(direction_profile().validate().is_ok());
+        let mut mapping_only = oral_profile();
+        mapping_only.cens_direction_mapping = direction_profile().cens_direction_mapping;
+        assert!(mapping_only.validate().is_err());
+        let mut column_only = oral_profile();
+        column_only.columns.cens_direction = Some("CDIR".into());
+        assert!(column_only.validate().is_err());
+        let mut uloq_only = oral_profile();
+        uloq_only.columns.uloq = Some("ULOQ".into());
+        assert!(uloq_only.validate().is_err());
+        let mut unbound_limit = direction_profile();
+        unbound_limit.columns.uloq = None;
+        assert!(unbound_limit.validate().is_err());
+        let plain = serde_json::to_string(&oral_profile()).unwrap();
+        assert!(
+            !plain.contains("uloq") && !plain.contains("cens_direction"),
+            "{plain}"
+        );
     }
 }

@@ -7,7 +7,7 @@ use mantra_model::{
     cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, ResidualError,
     RuntimePolicy,
 };
-use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use mantra_types::{CensoringDirection, MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -91,7 +91,17 @@ pub struct SimulatedRecord {
     pub record_state: PredictionRecordState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lloq: Option<f64>,
+    /// The upper censoring limit of a right- or interval-censored template record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uloq: Option<f64>,
     pub eta: Vec<f64>,
+}
+
+impl SimulatedRecord {
+    /// The censoring limits this record's template carried; their presence fixes the direction.
+    pub fn censoring(&self) -> mantra_types::CensoringLimits {
+        mantra_types::CensoringLimits::new(self.lloq, self.uloq)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -266,12 +276,17 @@ fn add_residual_noise(
                         pred.prediction,
                         rng,
                     )?;
-                    if let Some(lloq) = pred.lloq {
-                        if noisy < lloq {
-                            (Some(noisy), PredictionRecordState::Censored)
-                        } else {
-                            (Some(noisy), PredictionRecordState::Observed)
+                    let limits = pred.censoring();
+                    let censored = match (limits.direction(), limits.lloq, limits.uloq) {
+                        (Some(CensoringDirection::Left), Some(lloq), _) => noisy < lloq,
+                        (Some(CensoringDirection::Right), _, Some(uloq)) => noisy > uloq,
+                        (Some(CensoringDirection::Interval), Some(lloq), Some(uloq)) => {
+                            lloq < noisy && noisy < uloq
                         }
+                        _ => false,
+                    };
+                    if censored {
+                        (Some(noisy), PredictionRecordState::Censored)
                     } else {
                         (Some(noisy), PredictionRecordState::Observed)
                     }
@@ -294,6 +309,7 @@ fn add_residual_noise(
             simulated_observation,
             record_state,
             lloq: pred.lloq,
+            uloq: pred.uloq,
             eta: eta.to_vec(),
         });
     }

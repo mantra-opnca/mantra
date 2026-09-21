@@ -876,7 +876,7 @@ mod tests {
         );
         let mut subject = repeated_occasions_subject(2, 24.0, 3);
         let last = subject.events.len() - 1;
-        subject.events[last].event = mantra_data::EventKind::CensoredObservation { lloq: 0.1 };
+        subject.events[last].event = mantra_data::EventKind::left_censored(0.1);
         let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
         let error = evaluate_subject_occasion_aware_linearized_kappa(
             &plan,

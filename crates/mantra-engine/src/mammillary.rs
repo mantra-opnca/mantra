@@ -1721,12 +1721,13 @@ zero-order-dosed depot"
                         record_state: PredictionRecordState::Observed,
                         observation: Some(value),
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     ratio,
                 ));
             }
-            EventKind::CensoredObservation { lloq } => {
+            EventKind::CensoredObservation { lloq, uloq, .. } => {
                 let ratio = concentration_with_absorption(
                     &state,
                     absorption,
@@ -1745,7 +1746,8 @@ zero-order-dosed depot"
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Censored,
                         observation: None,
-                        lloq: Some(lloq),
+                        lloq,
+                        uloq,
                         exclusion_reason: None,
                     },
                     ratio,
@@ -1771,6 +1773,7 @@ zero-order-dosed depot"
                         record_state: PredictionRecordState::Missing,
                         observation: None,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     ratio,
@@ -1796,6 +1799,7 @@ zero-order-dosed depot"
                         record_state: PredictionRecordState::Excluded,
                         observation: value,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: Some(reason.clone()),
                     },
                     ratio,

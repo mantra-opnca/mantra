@@ -34,9 +34,9 @@ use mantra_reference::likelihood::{
     reference_custom_joint_derivatives, reference_exponential_tte_analytical_derivatives,
     reference_negative_binomial_analytical_derivatives, reference_poisson_analytical_derivatives,
 };
-use mantra_types::{SemanticId, SubjectId};
+use mantra_types::{CensoringLimits, SemanticId, SubjectId};
 
-fn make_pred(val: f64, obs: Option<f64>, lloq: Option<f64>) -> Prediction {
+fn make_pred(val: f64, obs: Option<f64>, censoring: CensoringLimits) -> Prediction {
     Prediction {
         subject: SubjectId("subject-1".to_string()),
         time: 1.0,
@@ -45,13 +45,14 @@ fn make_pred(val: f64, obs: Option<f64>, lloq: Option<f64>) -> Prediction {
         prediction: val,
         record_state: if obs.is_some() {
             PredictionRecordState::Observed
-        } else if lloq.is_some() {
+        } else if censoring.direction().is_some() {
             PredictionRecordState::Censored
         } else {
             PredictionRecordState::Observed
         },
         observation: obs,
-        lloq,
+        lloq: censoring.lloq,
+        uloq: censoring.uloq,
         exclusion_reason: None,
     }
 }
@@ -78,7 +79,7 @@ fn main() {
 
     let lambda = 3.45;
     let y_obs = 5.0;
-    let pred_poisson = make_pred(lambda, Some(y_obs), None);
+    let pred_poisson = make_pred(lambda, Some(y_obs), CensoringLimits::NONE);
 
     // Production AD: orders 1 & 2
     let (ad_nll, ad_d1, ad_d2) = evaluate_custom_nll_derivatives(&pred_poisson, poisson_custom)
@@ -100,7 +101,7 @@ fn main() {
         &poisson_compiled,
         lambda,
         Some(y_obs),
-        None,
+        CensoringLimits::NONE,
         1e-4,
     )
     .expect("poisson central differences");
@@ -144,7 +145,7 @@ fn main() {
     let mu = 4.2;
     let alpha = 0.65;
     let y_nb = 6.0;
-    let pred_nb = make_pred(mu, Some(y_nb), None);
+    let pred_nb = make_pred(mu, Some(y_nb), CensoringLimits::NONE);
 
     // Production AD: orders 1 & 2 w.r.t. prediction
     let (ad_nb_nll, ad_nb_d1, ad_nb_d2) =
@@ -182,9 +183,14 @@ fn main() {
         evaluate_custom_nll_joint_derivatives(&pred_nb, nb_custom).expect("nb joint derivatives");
 
     // Reference numerical oracle: joint central differences
-    let (_cd_joint_nll, cd_joint_grad, cd_joint_hess) =
-        reference_custom_joint_derivatives(&nb_compiled, mu, Some(y_nb), None, 1e-5)
-            .expect("nb joint central differences");
+    let (_cd_joint_nll, cd_joint_grad, cd_joint_hess) = reference_custom_joint_derivatives(
+        &nb_compiled,
+        mu,
+        Some(y_nb),
+        CensoringLimits::NONE,
+        1e-5,
+    )
+    .expect("nb joint central differences");
 
     let joint_grad_err = (ad_joint_grad[0] - cd_joint_grad[0])
         .abs()
@@ -217,7 +223,7 @@ fn main() {
 
     let eta_val = 0.85;
     let y_binary = 1.0;
-    let pred_bernoulli = make_pred(eta_val, Some(y_binary), None);
+    let pred_bernoulli = make_pred(eta_val, Some(y_binary), CensoringLimits::NONE);
 
     let (ad_b_nll, ad_b_d1, ad_b_d2) =
         evaluate_custom_nll_derivatives(&pred_bernoulli, bernoulli_custom)
@@ -263,8 +269,8 @@ fn main() {
     let hazard = 0.12;
     let time = 15.0;
 
-    // 4a. Uncensored event: observation = Some(time), lloq = None
-    let pred_tte_uncensored = make_pred(hazard, Some(time), None);
+    // 4a. Uncensored event: observation = Some(time), no censoring limit
+    let pred_tte_uncensored = make_pred(hazard, Some(time), CensoringLimits::NONE);
     let (ad_tte_nll, ad_tte_d1, ad_tte_d2) =
         evaluate_custom_nll_derivatives(&pred_tte_uncensored, tte_custom)
             .expect("tte uncensored derivatives");
@@ -295,8 +301,8 @@ fn main() {
         tte_max_err
     );
 
-    // 4b. Censored event: observation = None, lloq = Some(time)
-    let pred_tte_censored = make_pred(hazard, None, Some(time));
+    // 4b. Right-censored event (no event by `time`): observation = None, uloq = Some(time)
+    let pred_tte_censored = make_pred(hazard, None, CensoringLimits::new(None, Some(time)));
     let (ad_tte_c_nll, ad_tte_c_d1, ad_tte_c_d2) =
         evaluate_custom_nll_derivatives(&pred_tte_censored, tte_custom)
             .expect("tte censored derivatives");
@@ -307,12 +313,12 @@ fn main() {
         .max((ad_tte_c_d1 - ref_tte_c_d1).abs())
         .max((ad_tte_c_d2 - ref_tte_c_d2).abs());
     println!(
-        "  Exponential TTE (Censored) vs Analytical Oracle: max abs error = {:e}",
+        "  Exponential TTE (Right-censored) vs Analytical Oracle: max abs error = {:e}",
         tte_c_max_err
     );
     assert!(
         tte_c_max_err < 1e-12,
-        "Exponential TTE (Censored) AD should match analytical oracle within 1e-12"
+        "Exponential TTE (Right-censored) AD should match analytical oracle within 1e-12"
     );
 
     // -----------------------------------------------------------------------

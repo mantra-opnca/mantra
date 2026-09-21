@@ -1482,7 +1482,7 @@ mod tests {
                 record(3, 24.0, None, dose(Iv, None)),
                 record(4, 25.0, None, observed()),
                 record(5, 48.0, None, dose(Iv, None)),
-                record(6, 49.0, None, EventKind::CensoredObservation { lloq: 0.1 }),
+                record(6, 49.0, None, EventKind::left_censored(0.1)),
                 record(7, 72.0, None, dose(Iv, None)),
                 record(8, 73.0, None, EventKind::MissingObservation),
             ]),
@@ -1609,7 +1609,7 @@ mod tests {
             record(3, 24.0, None, dose(Iv, None)),
             record(4, 25.0, None, observed()),
             record(5, 48.0, None, dose(Iv, None)),
-            record(6, 49.0, None, EventKind::CensoredObservation { lloq: 0.1 }),
+            record(6, 49.0, None, EventKind::left_censored(0.1)),
             record(7, 72.0, None, dose(Iv, None)),
             record(8, 73.0, None, EventKind::MissingObservation),
         ])

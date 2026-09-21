@@ -152,12 +152,7 @@ fn records() -> Vec<EventRecord> {
         observed(2, 0.5, "METABOLITE", 9.5),
         observed(3, 2.0, "PARENT", 47.0),
         observed(4, 2.0, "METABOLITE", 22.0),
-        record(
-            5,
-            4.0,
-            Some("PARENT"),
-            EventKind::CensoredObservation { lloq: 30.0 },
-        ),
+        record(5, 4.0, Some("PARENT"), EventKind::left_censored(30.0)),
         observed(6, 4.0, "METABOLITE", 25.5),
         record(7, 8.0, Some("METABOLITE"), EventKind::MissingObservation),
         observed(8, 8.0, "PARENT", 12.5),

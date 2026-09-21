@@ -12,7 +12,9 @@ pub use tensor::{
     Tensor4,
 };
 
-pub use mantra_types::{MantraError, Result, SemanticId, Unit};
+pub use mantra_types::{
+    CensoringDirection, CensoringLimits, MantraError, Result, SemanticId, Unit,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -567,6 +569,8 @@ pub enum Expression {
     Observation,
     /// The lower limit of quantification / censoring threshold from the data record (legal only inside likelihood expressions).
     Lloq,
+    /// The upper limit of a right- or interval-censored record (legal only inside likelihood expressions).
+    Uloq,
     Add {
         args: Vec<Expression>,
     },
@@ -1275,8 +1279,16 @@ pub enum ObservationLikelihood {
         #[serde(default)]
         parameters: Vec<SemanticId>,
         observed_nll: Expression,
+        /// Contribution of a left-censored record (`y < lloq`), typically `-ln P(Y < lloq)`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         censored_nll: Option<Expression>,
+        /// Contribution of a right-censored record (`y > uloq`), typically `-ln P(Y > uloq)`; may
+        /// read the `uloq` leaf.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        right_censored_nll: Option<Box<Expression>>,
+        /// Contribution of an interval-censored record (`lloq < y < uloq`); may read both limits.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        interval_censored_nll: Option<Box<Expression>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fisher_weight: Option<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1652,12 +1664,37 @@ pub struct CompiledCustomLikelihood {
     pub parameter_ids: Vec<SemanticId>,
     pub parameter_values: Vec<f64>,
     pub observed_nll: Expression,
+    /// Left-censored contribution (`y < lloq`).
     pub censored_nll: Option<Expression>,
+    /// Right-censored contribution (`y > uloq`).
+    pub right_censored_nll: Option<Expression>,
+    /// Interval-censored contribution (`lloq < y < uloq`).
+    pub interval_censored_nll: Option<Expression>,
     pub fisher_weight: Option<Expression>,
     pub expected_observation: Option<Expression>,
     /// For a library `distribution`: how each family parameter (canonical order) is obtained, so a
     /// sampler can evaluate the parameters numerically. `None` for every other likelihood.
     pub bindings: Option<Vec<CompiledBinding>>,
+}
+
+impl CompiledCustomLikelihood {
+    /// The contribution expression for a censored record of `direction`, or an explicit error
+    /// naming the direction: a likelihood that defines no such branch never silently treats the
+    /// record as observed or drops it.
+    pub fn censored_slot(&self, direction: CensoringDirection) -> Result<&Expression> {
+        let slot = match direction {
+            CensoringDirection::Left => &self.censored_nll,
+            CensoringDirection::Right => &self.right_censored_nll,
+            CensoringDirection::Interval => &self.interval_censored_nll,
+        };
+        slot.as_ref().ok_or_else(|| {
+            MantraError::Unsupported(format!(
+                "likelihood '{}' does not define a {}-censored branch",
+                self.family.name(),
+                direction.as_str()
+            ))
+        })
+    }
 }
 
 /// One family parameter's source, resolved against the endpoint's residual parameters.
@@ -1709,8 +1746,15 @@ impl CompiledCustomLikelihood {
                 params.insert(id.clone(), *val);
             }
             let defs = BTreeMap::new();
-            evaluate_likelihood_expression(expr, &defs, &params, prediction, None, None)
-                .unwrap_or(prediction)
+            evaluate_likelihood_expression(
+                expr,
+                &defs,
+                &params,
+                prediction,
+                None,
+                CensoringLimits::NONE,
+            )
+            .unwrap_or(prediction)
         } else {
             prediction
         }
@@ -1726,9 +1770,16 @@ impl CompiledCustomLikelihood {
             let mut pred_dual = SecondOrderDual::constant(prediction, 1);
             pred_dual.gradient[0] = 1.0;
             let defs = BTreeMap::new();
-            evaluate_likelihood_expression_forward(expr, &defs, &params, &pred_dual, None, None)
-                .map(|d| d.gradient[0])
-                .unwrap_or(1.0)
+            evaluate_likelihood_expression_forward(
+                expr,
+                &defs,
+                &params,
+                &pred_dual,
+                None,
+                CensoringLimits::NONE,
+            )
+            .map(|d| d.gradient[0])
+            .unwrap_or(1.0)
         } else {
             1.0
         }
@@ -1825,9 +1876,16 @@ impl ResidualError {
                         params.insert(id.clone(), *val);
                     }
                     let defs = BTreeMap::new();
-                    evaluate_likelihood_expression(fw_expr, &defs, &params, prediction, None, None)
-                        .unwrap_or(1.0)
-                        .max(0.0)
+                    evaluate_likelihood_expression(
+                        fw_expr,
+                        &defs,
+                        &params,
+                        prediction,
+                        None,
+                        CensoringLimits::NONE,
+                    )
+                    .unwrap_or(1.0)
+                    .max(0.0)
                 } else {
                     1.0
                 }
@@ -7810,6 +7868,7 @@ pub struct LikelihoodLeaves<T> {
     pub prediction: Option<T>,
     pub observation: Option<T>,
     pub lloq: Option<T>,
+    pub uloq: Option<T>,
 }
 
 /// `-x`, shared by the `Negate` arm itself and the internal `Sinh`/`Cosh`/`Tanh`/`Expit`
@@ -8125,7 +8184,7 @@ fn lower_tape_expression(
                 slot
             }
         }
-        Expression::Prediction | Expression::Observation | Expression::Lloq => {
+        Expression::Prediction | Expression::Observation | Expression::Lloq | Expression::Uloq => {
             // Defensive only: `validate_ode_component_references` already rejects these leaves
             // inside a `generic_ode` component's `derivatives`.
             return Err(MantraError::Validation(
@@ -8552,6 +8611,12 @@ fn evaluate_expression_forward<T: DualNumber>(
             .ok_or_else(|| {
                 MantraError::Validation("lloq leaf evaluated outside likelihood context".into())
             })?,
+        Expression::Uloq => leaves
+            .and_then(|l| l.uloq.as_ref())
+            .cloned()
+            .ok_or_else(|| {
+                MantraError::Validation("uloq leaf evaluated outside likelihood context".into())
+            })?,
         Expression::Individual { id } => {
             evaluate_individual_forward(id, definitions, fixed, random, state, cache, visiting)?
         }
@@ -8857,6 +8922,9 @@ fn evaluate_expression(
         Expression::Lloq => leaves.and_then(|l| l.lloq).ok_or_else(|| {
             MantraError::Validation("lloq leaf evaluated outside likelihood context".into())
         })?,
+        Expression::Uloq => leaves.and_then(|l| l.uloq).ok_or_else(|| {
+            MantraError::Validation("uloq leaf evaluated outside likelihood context".into())
+        })?,
         Expression::Individual { id } => {
             evaluate_individual(id, definitions, fixed, random, cache, visiting)?
         }
@@ -9093,12 +9161,13 @@ pub fn evaluate_likelihood_expression(
     parameters: &BTreeMap<SemanticId, f64>,
     prediction: f64,
     observation: Option<f64>,
-    lloq: Option<f64>,
+    censoring: CensoringLimits,
 ) -> Result<f64> {
     let leaves = LikelihoodLeaves {
         prediction: Some(prediction),
         observation,
-        lloq,
+        lloq: censoring.lloq,
+        uloq: censoring.uloq,
     };
     let random = BTreeMap::new();
     let mut cache = BTreeMap::new();
@@ -9120,13 +9189,14 @@ pub fn evaluate_likelihood_expression_forward<T: DualNumber>(
     parameters: &BTreeMap<SemanticId, T>,
     prediction: &T,
     observation: Option<f64>,
-    lloq: Option<f64>,
+    censoring: CensoringLimits,
 ) -> Result<T> {
     let dimension = prediction.dimension();
     let leaves = LikelihoodLeaves {
         prediction: Some(prediction.clone()),
         observation: observation.map(|v| T::constant(v, dimension)),
-        lloq: lloq.map(|v| T::constant(v, dimension)),
+        lloq: censoring.lloq.map(|v| T::constant(v, dimension)),
+        uloq: censoring.uloq.map(|v| T::constant(v, dimension)),
     };
     let random = BTreeMap::new();
     let state = BTreeMap::new();
@@ -9510,6 +9580,8 @@ transit_absorption_linear component"
                 parameters: param_ids,
                 observed_nll,
                 censored_nll,
+                right_censored_nll,
+                interval_censored_nll,
                 fisher_weight,
                 expected_observation,
             } => {
@@ -9539,7 +9611,14 @@ transit_absorption_linear component"
                     None,
                     true,
                 )?;
-                if let Some(censored) = censored_nll {
+                for censored in [
+                    censored_nll.as_ref(),
+                    right_censored_nll.as_deref(),
+                    interval_censored_nll.as_deref(),
+                ]
+                .into_iter()
+                .flatten()
+                {
                     visit_expression_references(
                         censored,
                         definitions,
@@ -10355,6 +10434,8 @@ greater_than with lower >= 0 or bounded with lower >= 0",
             if let ObservationLikelihood::Custom {
                 observed_nll,
                 censored_nll,
+                right_censored_nll,
+                interval_censored_nll,
                 fisher_weight,
                 expected_observation,
                 ..
@@ -10363,6 +10444,8 @@ greater_than with lower >= 0 or bounded with lower >= 0",
                 for expression in [
                     Some(observed_nll),
                     censored_nll.as_ref(),
+                    right_censored_nll.as_deref(),
+                    interval_censored_nll.as_deref(),
                     fisher_weight.as_ref(),
                     expected_observation.as_ref(),
                 ]
@@ -10725,7 +10808,8 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::State { .. }
         | Expression::Prediction
         | Expression::Observation
-        | Expression::Lloq => false,
+        | Expression::Lloq
+        | Expression::Uloq => false,
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => args.iter().any(contains_transformed_random_effect),
@@ -10809,7 +10893,8 @@ fn mask_transformed_random_effects(
         | Expression::State { .. }
         | Expression::Prediction
         | Expression::Observation
-        | Expression::Lloq => expression.clone(),
+        | Expression::Lloq
+        | Expression::Uloq => expression.clone(),
         Expression::Add { args } => Expression::Add {
             args: args
                 .iter()
@@ -10986,7 +11071,8 @@ fn substitute_random_effect_transforms(
         | Expression::State { .. }
         | Expression::Prediction
         | Expression::Observation
-        | Expression::Lloq => {}
+        | Expression::Lloq
+        | Expression::Uloq => {}
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => {
@@ -11479,10 +11565,13 @@ fn require_likelihood_only_operator(name: &str, allowed: bool) -> Result<()> {
 }
 
 /// True when every leaf of `expression` is a constant or one of the record's data leaves
-/// (`observation`, `lloq`) — the only operands `Expression::Select` may compare.
+/// (`observation`, `lloq`, `uloq`) — the only operands `Expression::Select` may compare.
 fn expression_reads_only_data(expression: &Expression) -> bool {
     match expression {
-        Expression::Constant { .. } | Expression::Observation | Expression::Lloq => true,
+        Expression::Constant { .. }
+        | Expression::Observation
+        | Expression::Lloq
+        | Expression::Uloq => true,
         Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -11567,12 +11656,12 @@ fn visit_expression_references(
         Expression::Constant { .. } => Err(MantraError::Validation(
             "expression constant must be finite".into(),
         )),
-        Expression::Prediction | Expression::Observation | Expression::Lloq => {
+        Expression::Prediction | Expression::Observation | Expression::Lloq | Expression::Uloq => {
             if allow_likelihood_leaves {
                 Ok(())
             } else {
                 Err(MantraError::Validation(
-                    "likelihood leaves (prediction, observation, lloq) are only valid inside likelihood expressions".into(),
+                    "likelihood leaves (prediction, observation, lloq, uloq) are only valid inside likelihood expressions".into(),
                 ))
             }
         }
@@ -11754,7 +11843,7 @@ fn visit_expression_references(
             for condition_operand in [lhs, rhs] {
                 if !expression_reads_only_data(condition_operand) {
                     return Err(MantraError::Validation(
-                        "select compares only data (observation, lloq) and constants: a comparison \
+                        "select compares only data (observation, lloq, uloq) and constants: a comparison \
 that read a parameter, random effect, prediction or state would make the branch a \
 discontinuous function of the parameters, which the derivative contract does not cover"
                             .into(),
@@ -12069,6 +12158,8 @@ pub fn resolve_likelihood(
             parameters: param_ids,
             observed_nll,
             censored_nll,
+            right_censored_nll,
+            interval_censored_nll,
             fisher_weight,
             expected_observation,
         } => {
@@ -12087,6 +12178,8 @@ pub fn resolve_likelihood(
                 parameter_values: values,
                 observed_nll: observed_nll.clone(),
                 censored_nll: censored_nll.clone(),
+                right_censored_nll: right_censored_nll.as_deref().cloned(),
+                interval_censored_nll: interval_censored_nll.as_deref().cloned(),
                 fisher_weight: fisher_weight.clone(),
                 expected_observation: expected_observation.clone(),
                 bindings: None,
@@ -12105,6 +12198,8 @@ pub fn resolve_likelihood(
                 parameter_values: values,
                 observed_nll: built.observed_nll,
                 censored_nll: built.censored_nll,
+                right_censored_nll: built.right_censored_nll,
+                interval_censored_nll: built.interval_censored_nll,
                 fisher_weight: built.fisher_weight.ok(),
                 expected_observation: built.expected_observation,
                 bindings: Some(distributions::compiled_bindings(*family, parameters)),
@@ -12140,6 +12235,8 @@ pub fn resolve_likelihood(
                     ],
                 },
                 censored_nll: None,
+                right_censored_nll: None,
+                interval_censored_nll: None,
                 fisher_weight: Some(Expression::Divide {
                     numerator: Box::new(Expression::Constant { value: 1.0 }),
                     denominator: Box::new(Expression::Prediction),
@@ -12218,6 +12315,8 @@ pub fn resolve_likelihood(
                 parameter_values: vec![alpha_val],
                 observed_nll,
                 censored_nll: None,
+                right_censored_nll: None,
+                interval_censored_nll: None,
                 fisher_weight,
                 expected_observation: Some(Expression::Prediction),
                 bindings: None,
@@ -12237,9 +12336,11 @@ pub fn resolve_likelihood(
                         arg: Box::new(Expression::Prediction),
                     }),
                 },
-                censored_nll: Some(Expression::Multiply {
-                    args: vec![Expression::Prediction, Expression::Lloq],
+                censored_nll: None,
+                right_censored_nll: Some(Expression::Multiply {
+                    args: vec![Expression::Prediction, Expression::Uloq],
                 }),
+                interval_censored_nll: None,
                 fisher_weight: Some(Expression::Divide {
                     numerator: Box::new(Expression::Constant { value: 1.0 }),
                     denominator: Box::new(Expression::Multiply {
@@ -12268,6 +12369,8 @@ pub fn resolve_likelihood(
                     }),
                 },
                 censored_nll: None,
+                right_censored_nll: None,
+                interval_censored_nll: None,
                 fisher_weight: Some(Expression::Multiply {
                     args: vec![
                         Expression::Expit {
@@ -17200,6 +17303,8 @@ exactly zero",
                 ],
             },
             censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
             fisher_weight: None,
             expected_observation: None,
         };
@@ -17392,6 +17497,8 @@ exactly zero",
                 id: SemanticId("ETA_CL".into()),
             },
             censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
             fisher_weight: None,
             expected_observation: None,
         };
@@ -17410,6 +17517,8 @@ exactly zero",
             parameters: vec![],
             observed_nll: Expression::Prediction,
             censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
             fisher_weight,
             expected_observation: None,
         };
@@ -17868,7 +17977,7 @@ but the order-{} entry is {}",
             &parameters,
             &likelihood_dual(prediction, 2, 0),
             observation,
-            None,
+            CensoringLimits::NONE,
         )
         .unwrap()
     }
@@ -17899,7 +18008,7 @@ but the order-{} entry is {}",
             &BTreeMap::from([(SemanticId("A".into()), a)]),
             p,
             None,
-            None,
+            CensoringLimits::NONE,
         )
         .unwrap();
         assert!((plain - dual.value).abs() < 1e-14);
@@ -17910,7 +18019,7 @@ but the order-{} entry is {}",
             &BTreeMap::new(),
             0.0,
             None,
-            None,
+            CensoringLimits::NONE,
         )
         .is_err());
     }
@@ -17935,7 +18044,7 @@ but the order-{} entry is {}",
             &BTreeMap::from([(SemanticId("A".into()), 0.0)]),
             1.0,
             None,
-            None,
+            CensoringLimits::NONE,
         )
         .is_err());
     }
@@ -17963,7 +18072,7 @@ but the order-{} entry is {}",
             &parameters,
             &likelihood_dual(3.5, 2, 0),
             Some(2.0),
-            None,
+            CensoringLimits::NONE,
         )
         .is_err());
         // Each comparison, checked at equality and on either side of it.
@@ -17986,7 +18095,7 @@ but the order-{} entry is {}",
                     &BTreeMap::new(),
                     0.0,
                     Some(observation),
-                    None,
+                    CensoringLimits::NONE,
                 )
                 .unwrap();
                 assert_eq!(value, expected, "{cmp:?} at observation {observation}");
@@ -18010,6 +18119,8 @@ but the order-{} entry is {}",
             parameters: vec![],
             observed_nll,
             censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
             fisher_weight: None,
             expected_observation: None,
         };

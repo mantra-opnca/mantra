@@ -264,12 +264,13 @@ extravascular dose"
                         record_state: PredictionRecordState::Observed,
                         observation: Some(*value),
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     ratio,
                 ));
             }
-            mantra_data::EventKind::CensoredObservation { lloq } => {
+            mantra_data::EventKind::CensoredObservation { lloq, uloq, .. } => {
                 let ratio = state.central.divide(&v);
                 predictions.push((
                     Prediction {
@@ -280,7 +281,8 @@ extravascular dose"
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Censored,
                         observation: None,
-                        lloq: Some(*lloq),
+                        lloq: *lloq,
+                        uloq: *uloq,
                         exclusion_reason: None,
                     },
                     ratio,
@@ -298,6 +300,7 @@ extravascular dose"
                         record_state: PredictionRecordState::Missing,
                         observation: None,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     ratio,
@@ -315,6 +318,7 @@ extravascular dose"
                         record_state: PredictionRecordState::Excluded,
                         observation: *value,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: Some(reason.clone()),
                     },
                     ratio,

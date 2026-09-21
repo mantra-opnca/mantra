@@ -113,6 +113,14 @@
         "time": {
           "format": "double",
           "type": "number"
+        },
+        "uloq": {
+          "description": "The upper censoring limit of a right- or interval-censored template record.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [

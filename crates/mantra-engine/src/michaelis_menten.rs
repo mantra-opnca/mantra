@@ -260,12 +260,13 @@ closed form; use generic_ode instead)"
                         record_state: PredictionRecordState::Observed,
                         observation: Some(value),
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     ratio,
                 ));
             }
-            EventKind::CensoredObservation { lloq } => {
+            EventKind::CensoredObservation { lloq, uloq, .. } => {
                 let ratio = central.divide(&volume);
                 predictions.push((
                     Prediction {
@@ -276,7 +277,8 @@ closed form; use generic_ode instead)"
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Censored,
                         observation: None,
-                        lloq: Some(lloq),
+                        lloq,
+                        uloq,
                         exclusion_reason: None,
                     },
                     ratio,
@@ -294,6 +296,7 @@ closed form; use generic_ode instead)"
                         record_state: PredictionRecordState::Missing,
                         observation: None,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     ratio,
@@ -311,6 +314,7 @@ closed form; use generic_ode instead)"
                         record_state: PredictionRecordState::Excluded,
                         observation: value,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: Some(reason.clone()),
                     },
                     ratio,

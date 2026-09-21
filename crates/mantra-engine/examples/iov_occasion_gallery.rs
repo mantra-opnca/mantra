@@ -266,7 +266,7 @@ fn random_document(rng: &mut ChaCha8Rng, subject: usize) -> CanonicalEventDocume
                     if rng.random_bool(0.5) {
                         EventKind::MissingObservation
                     } else {
-                        EventKind::CensoredObservation { lloq: 0.1 }
+                        EventKind::left_censored(0.1)
                     }
                 }
                 // One series cannot change twice at one timestamp.

@@ -2151,7 +2151,7 @@ mod tests {
                 time: 2.0,
                 order: None,
                 source_row: 2,
-                event: EventKind::CensoredObservation { lloq: 0.1 },
+                event: EventKind::left_censored(0.1),
             },
             EventRecord {
                 endpoint: None,
@@ -2476,6 +2476,8 @@ mod tests {
                 parameter_values: vec![],
                 observed_nll: mantra_model::Expression::Prediction,
                 censored_nll: None,
+                right_censored_nll: None,
+                interval_censored_nll: None,
                 fisher_weight: None,
                 expected_observation: None,
                 bindings: None,

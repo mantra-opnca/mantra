@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 
 use mantra_model::{
-    evaluate_likelihood_expression, evaluate_likelihood_expression_forward,
-    CompiledCustomLikelihood, DualNumber, HigherOrderDual, SecondOrderDual,
+    evaluate_likelihood_expression, evaluate_likelihood_expression_forward, CensoringLimits,
+    CompiledCustomLikelihood, DualNumber, Expression, HigherOrderDual, SecondOrderDual,
 };
 use mantra_types::{MantraError, Result};
 
@@ -18,6 +18,23 @@ fn second_order_variable(value: f64, index: usize, dimension: usize) -> SecondOr
     let mut dual = SecondOrderDual::constant(value, dimension);
     dual.gradient[index] = 1.0;
     dual
+}
+
+/// The expression that scores a record, its observation leaf and its censoring limits: the
+/// observed contribution for an observed record, otherwise the branch of the record's censoring
+/// direction. A record with neither is an error, never a silent zero.
+fn record_branch<'a>(
+    prediction: &Prediction,
+    custom: &'a CompiledCustomLikelihood,
+) -> Result<(&'a Expression, Option<f64>, CensoringLimits)> {
+    let limits = prediction.censoring();
+    if let Some(observation) = prediction.observation {
+        return Ok((&custom.observed_nll, Some(observation), limits));
+    }
+    let direction = limits.direction().ok_or_else(|| {
+        MantraError::Validation("record has neither observation nor a censoring limit".into())
+    })?;
+    Ok((custom.censored_slot(direction)?, None, limits))
 }
 
 /// Evaluates the scalar NLL contribution of a single record under a compiled custom likelihood.
@@ -30,35 +47,15 @@ pub fn evaluate_custom_nll(
         params.insert(id.clone(), val);
     }
     let defs = BTreeMap::new();
-    if let Some(obs) = prediction.observation {
-        evaluate_likelihood_expression(
-            &custom.observed_nll,
-            &defs,
-            &params,
-            prediction.prediction,
-            Some(obs),
-            prediction.lloq,
-        )
-    } else if let Some(lloq) = prediction.lloq {
-        let censored_expr = custom.censored_nll.as_ref().ok_or_else(|| {
-            MantraError::Unsupported(format!(
-                "custom likelihood '{}' does not define a censored (BLQ) branch",
-                custom.family.name()
-            ))
-        })?;
-        evaluate_likelihood_expression(
-            censored_expr,
-            &defs,
-            &params,
-            prediction.prediction,
-            None,
-            Some(lloq),
-        )
-    } else {
-        Err(MantraError::Validation(
-            "record has neither observation nor lloq".into(),
-        ))
-    }
+    let (expression, observation, limits) = record_branch(prediction, custom)?;
+    evaluate_likelihood_expression(
+        expression,
+        &defs,
+        &params,
+        prediction.prediction,
+        observation,
+        limits,
+    )
 }
 
 /// Evaluates `(nll, d1, d2)` with respect to `prediction.prediction` for a single record.
@@ -76,35 +73,15 @@ pub fn evaluate_custom_nll_derivatives(
         params.insert(id.clone(), SecondOrderDual::constant(val, 1));
     }
     let defs = BTreeMap::new();
-    let res = if let Some(obs) = prediction.observation {
-        evaluate_likelihood_expression_forward(
-            &custom.observed_nll,
-            &defs,
-            &params,
-            &pred_dual,
-            Some(obs),
-            prediction.lloq,
-        )?
-    } else if let Some(lloq) = prediction.lloq {
-        let censored_expr = custom.censored_nll.as_ref().ok_or_else(|| {
-            MantraError::Unsupported(format!(
-                "custom likelihood '{}' does not define a censored (BLQ) branch",
-                custom.family.name()
-            ))
-        })?;
-        evaluate_likelihood_expression_forward(
-            censored_expr,
-            &defs,
-            &params,
-            &pred_dual,
-            None,
-            Some(lloq),
-        )?
-    } else {
-        return Err(MantraError::Validation(
-            "record has neither observation nor lloq".into(),
-        ));
-    };
+    let (expression, observation, limits) = record_branch(prediction, custom)?;
+    let res = evaluate_likelihood_expression_forward(
+        expression,
+        &defs,
+        &params,
+        &pred_dual,
+        observation,
+        limits,
+    )?;
     Ok((res.value, res.gradient[0], res.hessian[0][0]))
 }
 
@@ -129,35 +106,15 @@ pub fn evaluate_custom_nll_joint_derivatives(
         params.insert(id.clone(), second_order_variable(val, 1 + k, dim));
     }
     let defs = BTreeMap::new();
-    let res = if let Some(obs) = prediction.observation {
-        evaluate_likelihood_expression_forward(
-            &custom.observed_nll,
-            &defs,
-            &params,
-            &pred_dual,
-            Some(obs),
-            prediction.lloq,
-        )?
-    } else if let Some(lloq) = prediction.lloq {
-        let censored_expr = custom.censored_nll.as_ref().ok_or_else(|| {
-            MantraError::Unsupported(format!(
-                "custom likelihood '{}' does not define a censored (BLQ) branch",
-                custom.family.name()
-            ))
-        })?;
-        evaluate_likelihood_expression_forward(
-            censored_expr,
-            &defs,
-            &params,
-            &pred_dual,
-            None,
-            Some(lloq),
-        )?
-    } else {
-        return Err(MantraError::Validation(
-            "record has neither observation nor lloq".into(),
-        ));
-    };
+    let (expression, observation, limits) = record_branch(prediction, custom)?;
+    let res = evaluate_likelihood_expression_forward(
+        expression,
+        &defs,
+        &params,
+        &pred_dual,
+        observation,
+        limits,
+    )?;
     Ok((res.value, res.gradient, res.hessian))
 }
 
@@ -182,33 +139,6 @@ pub fn evaluate_custom_nll_dual(
         params.insert(id.clone(), dual.clone());
     }
     let defs = BTreeMap::new();
-    if let Some(obs) = prediction.observation {
-        evaluate_likelihood_expression_forward(
-            &custom.observed_nll,
-            &defs,
-            &params,
-            pred,
-            Some(obs),
-            prediction.lloq,
-        )
-    } else if let Some(lloq) = prediction.lloq {
-        let censored_expr = custom.censored_nll.as_ref().ok_or_else(|| {
-            MantraError::Unsupported(format!(
-                "custom likelihood '{}' does not define a censored (BLQ) branch",
-                custom.family.name()
-            ))
-        })?;
-        evaluate_likelihood_expression_forward(
-            censored_expr,
-            &defs,
-            &params,
-            pred,
-            None,
-            Some(lloq),
-        )
-    } else {
-        Err(MantraError::Validation(
-            "record has neither observation nor lloq".into(),
-        ))
-    }
+    let (expression, observation, limits) = record_branch(prediction, custom)?;
+    evaluate_likelihood_expression_forward(expression, &defs, &params, pred, observation, limits)
 }

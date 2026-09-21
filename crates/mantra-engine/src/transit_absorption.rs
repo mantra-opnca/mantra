@@ -281,12 +281,13 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         record_state: PredictionRecordState::Observed,
                         observation: Some(value),
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     conc,
                 ));
             }
-            EventKind::CensoredObservation { lloq } => {
+            EventKind::CensoredObservation { lloq, uloq, .. } => {
                 let conc = evaluate_concentration_at_time(
                     record.time,
                     &historical_doses,
@@ -308,7 +309,8 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         prediction: conc.value(),
                         record_state: PredictionRecordState::Censored,
                         observation: None,
-                        lloq: Some(lloq),
+                        lloq,
+                        uloq,
                         exclusion_reason: None,
                     },
                     conc,
@@ -337,6 +339,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         record_state: PredictionRecordState::Missing,
                         observation: None,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     conc,
@@ -365,6 +368,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         record_state: PredictionRecordState::Excluded,
                         observation: value,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: Some(reason.clone()),
                     },
                     conc,
@@ -973,7 +977,7 @@ fn simulate_subject_resolving<T: DualNumber>(
         scheduler.settle(crate::dose_events::Slot::Record(record), &step.time, &mut {
             state_map
         })?;
-        let (record_state, observation, lloq, exclusion_reason) = match &record.event {
+        let (record_state, observation, lloq, uloq, exclusion_reason) = match &record.event {
             EventKind::Reset { compartments } => {
                 // A dose-history superposition has no persistent state, so only a reset of
                 // *everything* is exact (issue #105).
@@ -991,16 +995,23 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 };
                 continue;
             }
-            EventKind::Observation { value } => {
-                (PredictionRecordState::Observed, Some(*value), None, None)
+            EventKind::Observation { value } => (
+                PredictionRecordState::Observed,
+                Some(*value),
+                None,
+                None,
+                None,
+            ),
+            EventKind::CensoredObservation { lloq, uloq, .. } => {
+                (PredictionRecordState::Censored, None, *lloq, *uloq, None)
             }
-            EventKind::CensoredObservation { lloq } => {
-                (PredictionRecordState::Censored, None, Some(*lloq), None)
+            EventKind::MissingObservation => {
+                (PredictionRecordState::Missing, None, None, None, None)
             }
-            EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None),
             EventKind::ExcludedObservation { value, reason } => (
                 PredictionRecordState::Excluded,
                 *value,
+                None,
                 None,
                 Some(reason.clone()),
             ),
@@ -1029,6 +1040,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 record_state,
                 observation,
                 lloq,
+                uloq,
                 exclusion_reason,
             },
             conc,

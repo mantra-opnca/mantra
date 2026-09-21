@@ -649,12 +649,13 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         record_state: PredictionRecordState::Observed,
                         observation: Some(*value),
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     pred_dual,
                 ));
             }
-            EventKind::CensoredObservation { lloq } => {
+            EventKind::CensoredObservation { lloq, uloq, .. } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
                 let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
                 let pred_val = pred_dual.value();
@@ -667,7 +668,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         prediction: pred_val,
                         record_state: PredictionRecordState::Censored,
                         observation: None,
-                        lloq: Some(*lloq),
+                        lloq: *lloq,
+                        uloq: *uloq,
                         exclusion_reason: None,
                     },
                     pred_dual,
@@ -687,6 +689,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         record_state: PredictionRecordState::Missing,
                         observation: None,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     pred_dual,
@@ -706,6 +709,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         record_state: PredictionRecordState::Excluded,
                         observation: *value,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: Some(reason.clone()),
                     },
                     pred_dual,

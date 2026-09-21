@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
-use mantra_model::{Expression, ResidualError, SemanticId};
+use mantra_model::{CensoringDirection, CensoringLimits, Expression, ResidualError, SemanticId};
 
 /// Evaluates the standard normal probability density function:
 /// phi(t) = (1 / sqrt(2 * pi)) * exp(-0.5 * t^2)
@@ -136,7 +136,7 @@ pub fn reference_evaluate_expression(
     expr: &Expression,
     pred: f64,
     obs: Option<f64>,
-    lloq: Option<f64>,
+    limits: CensoringLimits,
     params: &BTreeMap<SemanticId, f64>,
 ) -> std::result::Result<f64, String> {
     match expr {
@@ -145,7 +145,12 @@ pub fn reference_evaluate_expression(
         Expression::Observation => {
             obs.ok_or_else(|| "observation leaf used but record has no observation".into())
         }
-        Expression::Lloq => lloq.ok_or_else(|| "lloq leaf used but record has no lloq".into()),
+        Expression::Lloq => limits
+            .lloq
+            .ok_or_else(|| "lloq leaf used but record has no lloq".into()),
+        Expression::Uloq => limits
+            .uloq
+            .ok_or_else(|| "uloq leaf used but record has no uloq".into()),
         Expression::Fixed { id } => params
             .get(id)
             .copied()
@@ -153,46 +158,46 @@ pub fn reference_evaluate_expression(
         Expression::Add { args } => {
             let mut sum = 0.0;
             for arg in args {
-                sum += reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+                sum += reference_evaluate_expression(arg, pred, obs, limits, params)?;
             }
             Ok(sum)
         }
         Expression::Multiply { args } => {
             let mut prod = 1.0;
             for arg in args {
-                prod *= reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+                prod *= reference_evaluate_expression(arg, pred, obs, limits, params)?;
             }
             Ok(prod)
         }
         Expression::Subtract { left, right } => {
-            let l = reference_evaluate_expression(left, pred, obs, lloq, params)?;
-            let r = reference_evaluate_expression(right, pred, obs, lloq, params)?;
+            let l = reference_evaluate_expression(left, pred, obs, limits, params)?;
+            let r = reference_evaluate_expression(right, pred, obs, limits, params)?;
             Ok(l - r)
         }
         Expression::Divide {
             numerator,
             denominator,
         } => {
-            let n = reference_evaluate_expression(numerator, pred, obs, lloq, params)?;
-            let d = reference_evaluate_expression(denominator, pred, obs, lloq, params)?;
+            let n = reference_evaluate_expression(numerator, pred, obs, limits, params)?;
+            let d = reference_evaluate_expression(denominator, pred, obs, limits, params)?;
             if d == 0.0 {
                 return Err("division by zero in reference expression evaluation".into());
             }
             Ok(n / d)
         }
         Expression::Log { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             if a <= 0.0 {
                 return Err("log of non-positive value".into());
             }
             Ok(a.ln())
         }
         Expression::Exp { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             Ok(a.exp())
         }
         Expression::Softplus { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             if a > 30.0 {
                 Ok(a)
             } else if a < -30.0 {
@@ -202,42 +207,42 @@ pub fn reference_evaluate_expression(
             }
         }
         Expression::Expit { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             Ok(1.0 / (1.0 + (-a).exp()))
         }
         Expression::Logit { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             if a <= 0.0 || a >= 1.0 {
                 return Err("logit input out of bounds (0, 1)".into());
             }
             Ok((a / (1.0 - a)).ln())
         }
         Expression::Lgamma { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             Ok(reference_ln_gamma(a))
         }
         Expression::Pow { base, exponent } => {
-            let b = reference_evaluate_expression(base, pred, obs, lloq, params)?;
-            let e = reference_evaluate_expression(exponent, pred, obs, lloq, params)?;
+            let b = reference_evaluate_expression(base, pred, obs, limits, params)?;
+            let e = reference_evaluate_expression(exponent, pred, obs, limits, params)?;
             Ok(b.powf(e))
         }
         Expression::Negate { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             Ok(-a)
         }
         Expression::Sqrt { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             if a < 0.0 {
                 return Err("sqrt of negative value".into());
             }
             Ok(a.sqrt())
         }
         Expression::Abs { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             Ok(a.abs())
         }
         Expression::Log1p { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             if a <= -1.0 {
                 return Err("log1p of a value at or below -1".into());
             }
@@ -249,7 +254,7 @@ pub fn reference_evaluate_expression(
             }
         }
         Expression::Expm1 { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             if a.abs() < 1e-4 {
                 Ok(a + a * a / 2.0 + a * a * a / 6.0 + a.powi(4) / 24.0)
             } else {
@@ -258,11 +263,11 @@ pub fn reference_evaluate_expression(
         }
         Expression::Erf { arg } => {
             // erf(x) = 2 Phi(sqrt(2) x) - 1, through this module's quadrature normal CDF.
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             Ok(2.0 * reference_normal_cdf(a * std::f64::consts::SQRT_2) - 1.0)
         }
         Expression::LogNdtr { arg } => {
-            let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
             if a <= -37.0 {
                 return Err("log_ndtr below the reference normal-CDF tail range".into());
             }
@@ -273,8 +278,8 @@ pub fn reference_evaluate_expression(
             }
         }
         Expression::Lbeta { left, right } => {
-            let a = reference_evaluate_expression(left, pred, obs, lloq, params)?;
-            let b = reference_evaluate_expression(right, pred, obs, lloq, params)?;
+            let a = reference_evaluate_expression(left, pred, obs, limits, params)?;
+            let b = reference_evaluate_expression(right, pred, obs, limits, params)?;
             if a <= 0.0 || b <= 0.0 {
                 return Err("lbeta of a non-positive argument".into());
             }
@@ -286,7 +291,7 @@ pub fn reference_evaluate_expression(
             }
             let mut sum = 0.0;
             for arg in args {
-                let a = reference_evaluate_expression(arg, pred, obs, lloq, params)?;
+                let a = reference_evaluate_expression(arg, pred, obs, limits, params)?;
                 if a.abs() > 600.0 {
                     return Err("logsumexp argument outside the reference's naive range".into());
                 }
@@ -301,17 +306,17 @@ pub fn reference_evaluate_expression(
             then,
             otherwise,
         } => {
-            let l = reference_evaluate_expression(lhs, pred, obs, lloq, params)?;
-            let r = reference_evaluate_expression(rhs, pred, obs, lloq, params)?;
+            let l = reference_evaluate_expression(lhs, pred, obs, limits, params)?;
+            let r = reference_evaluate_expression(rhs, pred, obs, limits, params)?;
             let holds = match cmp {
                 mantra_model::SelectComparison::Eq => l == r,
                 mantra_model::SelectComparison::Gt => l > r,
                 mantra_model::SelectComparison::Ge => l >= r,
             };
             if holds {
-                reference_evaluate_expression(then, pred, obs, lloq, params)
+                reference_evaluate_expression(then, pred, obs, limits, params)
             } else {
-                reference_evaluate_expression(otherwise, pred, obs, lloq, params)
+                reference_evaluate_expression(otherwise, pred, obs, limits, params)
             }
         }
         _ => Err("unsupported expression variant in reference evaluation".into()),
@@ -322,12 +327,13 @@ pub fn reference_evaluate_expression(
 /// `ResidualError` model.
 ///
 /// If `observation` is `Some(y)`, computes continuous Gaussian observation NLL.
-/// If `lloq` is `Some(l)`, computes left-censored (BLQ) M3 tail NLL: -ln(Phi(z)).
+/// A censored record scores the branch of its direction: the left (BLQ) M3 tail `-ln Phi(z)` for the
+/// built-in Gaussian errors, or the custom likelihood's own left/right/interval expression.
 pub fn reference_record_nll(
     residual: &ResidualError,
     prediction: f64,
     observation: Option<f64>,
-    lloq: Option<f64>,
+    limits: CensoringLimits,
 ) -> std::result::Result<f64, String> {
     if let Some(y) = observation {
         match residual {
@@ -336,7 +342,7 @@ pub fn reference_record_nll(
                 for (id, val) in c.parameter_ids.iter().zip(&c.parameter_values) {
                     params.insert(id.clone(), *val);
                 }
-                reference_evaluate_expression(&c.observed_nll, prediction, Some(y), lloq, &params)
+                reference_evaluate_expression(&c.observed_nll, prediction, Some(y), limits, &params)
             }
             ResidualError::LogNormal { sigma_log } => {
                 if y <= 0.0 || prediction <= 0.0 {
@@ -352,22 +358,22 @@ pub fn reference_record_nll(
                 Ok(0.5 * ((2.0 * PI * variance).ln() + diff.powi(2) / variance))
             }
         }
-    } else if let Some(l) = lloq {
+    } else if let Some(direction) = limits.direction() {
         match residual {
             ResidualError::Custom(c) => {
-                let censored_expr = c.censored_nll.as_ref().ok_or_else(|| {
-                    format!(
-                        "custom likelihood '{}' does not define censored_nll",
-                        c.family.name()
-                    )
-                })?;
+                let censored_expr = c.censored_slot(direction).map_err(|e| e.to_string())?;
                 let mut params = BTreeMap::new();
                 for (id, val) in c.parameter_ids.iter().zip(&c.parameter_values) {
                     params.insert(id.clone(), *val);
                 }
-                reference_evaluate_expression(censored_expr, prediction, None, Some(l), &params)
+                reference_evaluate_expression(censored_expr, prediction, None, limits, &params)
             }
+            _ if direction != CensoringDirection::Left => Err(format!(
+                "the built-in Gaussian reference implements only left censoring, got {}",
+                direction.as_str()
+            )),
             ResidualError::LogNormal { sigma_log } => {
+                let l = limits.lloq.expect("left censoring carries lloq");
                 if prediction <= 0.0 || l <= 0.0 {
                     return Err("lognormal prediction and LLOQ must be positive".into());
                 }
@@ -376,6 +382,7 @@ pub fn reference_record_nll(
                 Ok(-cdf.ln())
             }
             _ => {
+                let l = limits.lloq.expect("left censoring carries lloq");
                 let sd = residual.variance(prediction).sqrt();
                 if sd <= 0.0 {
                     return Err("residual standard deviation must be positive".into());
@@ -396,13 +403,13 @@ pub fn reference_record_nll_derivatives(
     residual: &ResidualError,
     prediction: f64,
     observation: Option<f64>,
-    lloq: Option<f64>,
+    limits: CensoringLimits,
     step: f64,
 ) -> std::result::Result<(f64, f64), String> {
     let h = step * prediction.abs().max(1.0);
-    let center = reference_record_nll(residual, prediction, observation, lloq)?;
-    let plus = reference_record_nll(residual, prediction + h, observation, lloq)?;
-    let minus = reference_record_nll(residual, prediction - h, observation, lloq)?;
+    let center = reference_record_nll(residual, prediction, observation, limits)?;
+    let plus = reference_record_nll(residual, prediction + h, observation, limits)?;
+    let minus = reference_record_nll(residual, prediction - h, observation, limits)?;
     let d1 = (plus - minus) / (2.0 * h);
     let d2 = (plus - 2.0 * center + minus) / (h * h);
     Ok((d1, d2))
@@ -494,15 +501,15 @@ pub fn reference_custom_record_nll_derivatives(
     residual: &ResidualError,
     prediction: f64,
     observation: Option<f64>,
-    lloq: Option<f64>,
+    limits: CensoringLimits,
     step: f64,
 ) -> std::result::Result<(f64, f64), String> {
     let h = step * prediction.abs().max(1.0);
-    let f0 = reference_record_nll(residual, prediction, observation, lloq)?;
-    let fp1 = reference_record_nll(residual, prediction + h, observation, lloq)?;
-    let fm1 = reference_record_nll(residual, prediction - h, observation, lloq)?;
-    let fp2 = reference_record_nll(residual, prediction + 2.0 * h, observation, lloq)?;
-    let fm2 = reference_record_nll(residual, prediction - 2.0 * h, observation, lloq)?;
+    let f0 = reference_record_nll(residual, prediction, observation, limits)?;
+    let fp1 = reference_record_nll(residual, prediction + h, observation, limits)?;
+    let fm1 = reference_record_nll(residual, prediction - h, observation, limits)?;
+    let fp2 = reference_record_nll(residual, prediction + 2.0 * h, observation, limits)?;
+    let fm2 = reference_record_nll(residual, prediction - 2.0 * h, observation, limits)?;
 
     let d1 = (-fp2 + 8.0 * fp1 - 8.0 * fm1 + fm2) / (12.0 * h);
     let d2 = (-fp2 + 16.0 * fp1 - 30.0 * f0 + 16.0 * fm1 - fm2) / (12.0 * h * h);
@@ -515,7 +522,7 @@ pub fn reference_custom_joint_derivatives(
     residual: &ResidualError,
     prediction: f64,
     observation: Option<f64>,
-    lloq: Option<f64>,
+    limits: CensoringLimits,
     step: f64,
 ) -> std::result::Result<(f64, Vec<f64>, Vec<Vec<f64>>), String> {
     let ResidualError::Custom(c) = residual else {
@@ -531,7 +538,7 @@ pub fn reference_custom_joint_derivatives(
         let mut custom = c.clone();
         custom.parameter_values[..r].copy_from_slice(&pt[1..(r + 1)]);
         let res = ResidualError::Custom(custom);
-        reference_record_nll(&res, pt[0], observation, lloq)
+        reference_record_nll(&res, pt[0], observation, limits)
     };
 
     let f0 = eval_at(&x)?;
@@ -587,15 +594,15 @@ pub fn reference_custom_higher_order_derivatives(
     residual: &ResidualError,
     prediction: f64,
     observation: Option<f64>,
-    lloq: Option<f64>,
+    limits: CensoringLimits,
     step: f64,
 ) -> std::result::Result<(f64, f64, f64, f64, f64), String> {
     let h = step * prediction.abs().max(1.0);
-    let f0 = reference_record_nll(residual, prediction, observation, lloq)?;
-    let fp1 = reference_record_nll(residual, prediction + h, observation, lloq)?;
-    let fm1 = reference_record_nll(residual, prediction - h, observation, lloq)?;
-    let fp2 = reference_record_nll(residual, prediction + 2.0 * h, observation, lloq)?;
-    let fm2 = reference_record_nll(residual, prediction - 2.0 * h, observation, lloq)?;
+    let f0 = reference_record_nll(residual, prediction, observation, limits)?;
+    let fp1 = reference_record_nll(residual, prediction + h, observation, limits)?;
+    let fm1 = reference_record_nll(residual, prediction - h, observation, limits)?;
+    let fp2 = reference_record_nll(residual, prediction + 2.0 * h, observation, limits)?;
+    let fm2 = reference_record_nll(residual, prediction - 2.0 * h, observation, limits)?;
 
     let d1 = (-fp2 + 8.0 * fp1 - 8.0 * fm1 + fm2) / (12.0 * h);
     let d2 = (-fp2 + 16.0 * fp1 - 30.0 * f0 + 16.0 * fm1 - fm2) / (12.0 * h * h);
@@ -827,12 +834,17 @@ mod tests {
                     &BTreeMap::new(),
                     x,
                     None,
-                    None,
+                    CensoringLimits::NONE,
                 )
                 .unwrap();
-                let reference =
-                    reference_evaluate_expression(&expression, x, None, None, &BTreeMap::new())
-                        .unwrap();
+                let reference = reference_evaluate_expression(
+                    &expression,
+                    x,
+                    None,
+                    CensoringLimits::NONE,
+                    &BTreeMap::new(),
+                )
+                .unwrap();
                 assert!(
                     (production - reference).abs() <= 1e-9 * production.abs().max(1.0),
                     "{name}({x}): production {production}, reference {reference}"
@@ -873,7 +885,9 @@ mod tests {
         };
         let pred = 2.5;
         let obs = Some(2.7);
-        let (d1, d2) = reference_record_nll_derivatives(&residual, pred, obs, None, 1e-5).unwrap();
+        let (d1, d2) =
+            reference_record_nll_derivatives(&residual, pred, obs, CensoringLimits::NONE, 1e-5)
+                .unwrap();
         assert!(d1.is_finite() && d2.is_finite() && d2 > 0.0);
     }
 
@@ -925,12 +939,20 @@ mod tests {
                 ],
             },
             censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
             fisher_weight: None,
             expected_observation: None,
         };
         let res = ResidualError::Custom(Box::new(custom));
-        let (_, d1_fd, d2_fd, d3_fd, d4_fd) =
-            reference_custom_higher_order_derivatives(&res, lambda, Some(y), None, 1e-3).unwrap();
+        let (_, d1_fd, d2_fd, d3_fd, d4_fd) = reference_custom_higher_order_derivatives(
+            &res,
+            lambda,
+            Some(y),
+            CensoringLimits::NONE,
+            1e-3,
+        )
+        .unwrap();
 
         assert!((d1_ana - d1_fd).abs() < 1e-5);
         assert!((d2_ana - d2_fd).abs() < 1e-4);
@@ -960,12 +982,20 @@ mod tests {
                 }),
             },
             censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
             fisher_weight: None,
             expected_observation: None,
         };
         let res = ResidualError::Custom(Box::new(custom));
-        let (_, d1_fd, d2_fd, d3_fd, d4_fd) =
-            reference_custom_higher_order_derivatives(&res, eta, Some(y), None, 1e-3).unwrap();
+        let (_, d1_fd, d2_fd, d3_fd, d4_fd) = reference_custom_higher_order_derivatives(
+            &res,
+            eta,
+            Some(y),
+            CensoringLimits::NONE,
+            1e-3,
+        )
+        .unwrap();
 
         assert!((d1_ana - d1_fd).abs() < 1e-5);
         assert!((d2_ana - d2_fd).abs() < 1e-4);

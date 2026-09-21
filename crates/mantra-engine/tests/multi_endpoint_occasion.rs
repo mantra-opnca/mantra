@@ -205,12 +205,7 @@ fn records(
         observed(1, 1.0, first, 4.4 * first_scale),
         observed(2, 1.0, second, 3.9 * second_scale),
         observed(3, 3.0, first, 2.6 * first_scale),
-        record(
-            4,
-            3.0,
-            Some(second),
-            EventKind::CensoredObservation { lloq },
-        ),
+        record(4, 3.0, Some(second), EventKind::left_censored(lloq)),
         dose(5, 6.0),
         observed(6, 7.0, first, 3.4 * first_scale),
         observed(7, 7.0, second, 3.0 * second_scale),

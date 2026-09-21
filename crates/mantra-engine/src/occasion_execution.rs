@@ -239,10 +239,11 @@ extravascular dose"
                             record_state: PredictionRecordState::Observed,
                             observation: Some(*value),
                             lloq: None,
+                            uloq: None,
                             exclusion_reason: None,
                         });
                     }
-                    EventKind::CensoredObservation { lloq } => {
+                    EventKind::CensoredObservation { lloq, uloq, .. } => {
                         predictions.push(Prediction {
                             subject: subject.subject.clone(),
                             time: record.time,
@@ -251,7 +252,8 @@ extravascular dose"
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Censored,
                             observation: None,
-                            lloq: Some(*lloq),
+                            lloq: *lloq,
+                            uloq: *uloq,
                             exclusion_reason: None,
                         });
                     }
@@ -265,6 +267,7 @@ extravascular dose"
                             record_state: PredictionRecordState::Missing,
                             observation: None,
                             lloq: None,
+                            uloq: None,
                             exclusion_reason: None,
                         });
                     }
@@ -278,6 +281,7 @@ extravascular dose"
                             record_state: PredictionRecordState::Excluded,
                             observation: *value,
                             lloq: None,
+                            uloq: None,
                             exclusion_reason: Some(reason.clone()),
                         });
                     }
@@ -588,6 +592,7 @@ derivative scope; truncated passes are latent-only"
                         record_state: PredictionRecordState,
                         observation: Option<f64>,
                         lloq: Option<f64>,
+                        uloq: Option<f64>,
                         exclusion_reason: Option<String>,
                         ratio: &SecondOrderDual|
              -> Result<()> {
@@ -601,6 +606,7 @@ derivative scope; truncated passes are latent-only"
                         record_state,
                         observation,
                         lloq,
+                        uloq,
                         exclusion_reason,
                     },
                     dual: ratio.clone(),
@@ -729,10 +735,11 @@ extravascular dose"
                             Some(*value),
                             None,
                             None,
+                            None,
                             &ratio,
                         )?;
                     }
-                    EventKind::CensoredObservation { lloq } => {
+                    EventKind::CensoredObservation { lloq, uloq, .. } => {
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
@@ -741,7 +748,8 @@ extravascular dose"
                             record,
                             PredictionRecordState::Censored,
                             None,
-                            Some(*lloq),
+                            *lloq,
+                            *uloq,
                             None,
                             &ratio,
                         )?;
@@ -757,6 +765,7 @@ extravascular dose"
                             None,
                             None,
                             None,
+                            None,
                             &ratio,
                         )?;
                     }
@@ -769,6 +778,7 @@ extravascular dose"
                             record,
                             PredictionRecordState::Excluded,
                             *value,
+                            None,
                             None,
                             Some(reason.clone()),
                             &ratio,
@@ -1276,12 +1286,13 @@ extravascular dose"
                                 record_state: PredictionRecordState::Observed,
                                 observation: Some(*value),
                                 lloq: None,
+                                uloq: None,
                                 exclusion_reason: None,
                             },
                             dual: ratio,
                         });
                     }
-                    EventKind::CensoredObservation { lloq } => {
+                    EventKind::CensoredObservation { lloq, uloq, .. } => {
                         let ratio = state.central.divide(&v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
@@ -1292,7 +1303,8 @@ extravascular dose"
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Censored,
                                 observation: None,
-                                lloq: Some(*lloq),
+                                lloq: *lloq,
+                                uloq: *uloq,
                                 exclusion_reason: None,
                             },
                             dual: ratio,
@@ -1310,6 +1322,7 @@ extravascular dose"
                                 record_state: PredictionRecordState::Missing,
                                 observation: None,
                                 lloq: None,
+                                uloq: None,
                                 exclusion_reason: None,
                             },
                             dual: ratio,
@@ -1327,6 +1340,7 @@ extravascular dose"
                                 record_state: PredictionRecordState::Excluded,
                                 observation: *value,
                                 lloq: None,
+                                uloq: None,
                                 exclusion_reason: Some(reason.clone()),
                             },
                             dual: ratio,

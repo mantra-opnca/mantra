@@ -106,8 +106,38 @@ pub struct Prediction {
     pub prediction: f64,
     pub record_state: PredictionRecordState,
     pub observation: Option<f64>,
+    /// Lower censoring limit (`y > lloq` for interval, `y < lloq` for left censoring).
     pub lloq: Option<f64>,
+    /// Upper censoring limit (`y > uloq` for right censoring, `y < uloq` for interval). Together
+    /// with `lloq` it fixes the censoring direction; see [`Prediction::censoring`]. Omitted when
+    /// absent so every report without right/interval censoring is byte-for-byte what it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uloq: Option<f64>,
     pub exclusion_reason: Option<String>,
+}
+
+impl Prediction {
+    /// The censoring limits this record carries; their presence fixes the direction.
+    pub fn censoring(&self) -> mantra_types::CensoringLimits {
+        mantra_types::CensoringLimits::new(self.lloq, self.uloq)
+    }
+}
+
+/// The left (BLQ) limit of a record scored by a built-in Gaussian likelihood. Those likelihoods
+/// implement only the lower-tail contribution, so a right- or interval-censored record is an
+/// explicit error rather than being skipped or scored as something else.
+pub(crate) fn gaussian_censoring_limit(prediction: &Prediction) -> Result<Option<f64>> {
+    match prediction.censoring().direction() {
+        None | Some(mantra_types::CensoringDirection::Left) => Ok(prediction.lloq),
+        Some(direction) => Err(MantraError::Unsupported(format!(
+            "the built-in Gaussian likelihoods support only left (BLQ) censoring, but subject {} \
+source row {} is {}-censored; use the `distribution` likelihood family `normal`, which supports \
+left, right and interval censoring",
+            prediction.subject.0,
+            prediction.source_row,
+            direction.as_str()
+        ))),
+    }
 }
 
 /// A prediction and its exact forward sensitivities in the compiled plan's coordinate orders.
@@ -2302,12 +2332,13 @@ instantaneous extravascular dose"
                         record_state: PredictionRecordState::Observed,
                         observation: Some(value),
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     ratio,
                 ));
             }
-            EventKind::CensoredObservation { lloq } => {
+            EventKind::CensoredObservation { lloq, uloq, .. } => {
                 let ratio = state.central.divide(&v);
                 predictions.push((
                     Prediction {
@@ -2318,7 +2349,8 @@ instantaneous extravascular dose"
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Censored,
                         observation: None,
-                        lloq: Some(lloq),
+                        lloq,
+                        uloq,
                         exclusion_reason: None,
                     },
                     ratio,
@@ -2336,6 +2368,7 @@ instantaneous extravascular dose"
                         record_state: PredictionRecordState::Missing,
                         observation: None,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: None,
                     },
                     ratio,
@@ -2353,6 +2386,7 @@ instantaneous extravascular dose"
                         record_state: PredictionRecordState::Excluded,
                         observation: value,
                         lloq: None,
+                        uloq: None,
                         exclusion_reason: Some(reason.clone()),
                     },
                     ratio,
@@ -2431,7 +2465,7 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
                             + (value - row.prediction).powi(2) / variance);
                 }
             }
-        } else if let Some(lloq) = row.lloq {
+        } else if let Some(lloq) = gaussian_censoring_limit(row)? {
             let (z, jacobian) = match residual {
                 ResidualError::LogNormal { sigma_log } => {
                     if row.prediction <= 0.0 {
@@ -2545,7 +2579,7 @@ fn record_nll_derivatives(
             prediction.prediction,
             residual,
         )?))
-    } else if let Some(lloq) = prediction.lloq {
+    } else if let Some(lloq) = gaussian_censoring_limit(prediction)? {
         Ok(Some(likelihood_derivatives::censored_nll_derivatives(
             lloq,
             prediction.prediction,
@@ -2681,7 +2715,7 @@ fn record_nll_joint_derivatives(
                 residual,
             )?,
         ))
-    } else if let Some(lloq) = prediction.lloq {
+    } else if let Some(lloq) = gaussian_censoring_limit(prediction)? {
         Ok(Some(
             likelihood_derivatives::censored_nll_joint_derivatives(
                 lloq,
@@ -3130,7 +3164,7 @@ fn record_nll_dual(
             residual,
             sigma_duals,
         )?))
-    } else if let Some(lloq) = prediction.lloq {
+    } else if let Some(lloq) = gaussian_censoring_limit(prediction)? {
         Ok(Some(higher_order_likelihood::censored_nll_dual(
             lloq,
             pred,
@@ -6400,6 +6434,7 @@ mod tests {
                 record_state: PredictionRecordState::Censored,
                 observation: None,
                 lloq: Some(1.0),
+                uloq: None,
                 exclusion_reason: None,
             };
             let below_lloq = observation_nll(&[prediction(low_prediction)], &residual).unwrap();
@@ -6624,7 +6659,7 @@ mod tests {
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
             record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
-            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(2, 1.0, None, EventKind::left_censored(3.8)),
             record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
         ];
         let population = compile_events(&records).unwrap();
@@ -6652,7 +6687,7 @@ mod tests {
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
             record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
-            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(2, 1.0, None, EventKind::left_censored(3.8)),
             record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
             record(4, 4.0, None, EventKind::Observation { value: 1.6 }),
         ];
@@ -7209,7 +7244,7 @@ mod tests {
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
             record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
-            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(2, 1.0, None, EventKind::left_censored(3.8)),
             record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
         ];
         let population = compile_events(&records).unwrap();
@@ -7257,7 +7292,7 @@ mod tests {
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
             record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
-            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(2, 1.0, None, EventKind::left_censored(3.8)),
             record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
             record(4, 4.0, None, EventKind::Observation { value: 1.6 }),
         ];
@@ -7439,7 +7474,7 @@ mod tests {
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
             record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
-            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(2, 1.0, None, EventKind::left_censored(3.8)),
             record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
         ];
         let population = compile_events(&records).unwrap();
@@ -7516,7 +7551,7 @@ mod tests {
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
             record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
-            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(2, 1.0, None, EventKind::left_censored(3.8)),
             record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
         ];
         let population = compile_events(&records).unwrap();
@@ -7608,7 +7643,7 @@ mod tests {
         let records = vec![
             record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
             record(1, 0.5, None, EventKind::Observation { value: 6.5 }),
-            record(2, 1.0, None, EventKind::CensoredObservation { lloq: 3.8 }),
+            record(2, 1.0, None, EventKind::left_censored(3.8)),
             record(3, 2.0, None, EventKind::Observation { value: 3.2 }),
         ];
         let population = compile_events(&records).unwrap();

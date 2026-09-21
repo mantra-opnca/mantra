@@ -108,3 +108,100 @@ pub enum MantraError {
 }
 
 pub type Result<T> = std::result::Result<T, MantraError>;
+
+/// Which side of the observed value a censored record bounds (issue #82).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CensoringDirection {
+    /// `y < lloq` (below the limit of quantification).
+    #[default]
+    Left,
+    /// `y > uloq` (the event has not happened by `uloq`).
+    Right,
+    /// `lloq < y < uloq`.
+    Interval,
+}
+
+impl CensoringDirection {
+    pub fn is_left(&self) -> bool {
+        matches!(self, Self::Left)
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Interval => "interval",
+        }
+    }
+
+    /// Enforces the invariant that exactly the limits this direction names are present, finite,
+    /// positive, and (for `interval`) ordered.
+    pub fn validate_limits(self, lloq: Option<f64>, uloq: Option<f64>) -> Result<()> {
+        let (need_lloq, need_uloq) = match self {
+            Self::Left => (true, false),
+            Self::Right => (false, true),
+            Self::Interval => (true, true),
+        };
+        for (name, needed, value) in [("lloq", need_lloq, lloq), ("uloq", need_uloq, uloq)] {
+            match (needed, value) {
+                (true, None) => {
+                    return Err(MantraError::Validation(format!(
+                        "{} censoring requires {name}",
+                        self.as_str()
+                    )))
+                }
+                (false, Some(_)) => {
+                    return Err(MantraError::Validation(format!(
+                        "{} censoring must not carry {name}",
+                        self.as_str()
+                    )))
+                }
+                (true, Some(value)) if !value.is_finite() || value <= 0.0 => {
+                    return Err(MantraError::Validation(format!(
+                        "{} must be positive and finite",
+                        name.to_uppercase()
+                    )))
+                }
+                _ => {}
+            }
+        }
+        if let (Some(lower), Some(upper)) = (lloq, uloq) {
+            if lower >= upper {
+                return Err(MantraError::Validation(
+                    "interval censoring requires lloq < uloq".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The lower and upper censoring limits a censored record carries. Which of them are present
+/// fixes the direction (see [`CensoringLimits::direction`]), so no consumer re-derives it.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct CensoringLimits {
+    pub lloq: Option<f64>,
+    pub uloq: Option<f64>,
+}
+
+impl CensoringLimits {
+    pub const NONE: Self = Self {
+        lloq: None,
+        uloq: None,
+    };
+
+    pub fn new(lloq: Option<f64>, uloq: Option<f64>) -> Self {
+        Self { lloq, uloq }
+    }
+
+    /// `None` when the record carries no limit (an uncensored record).
+    pub fn direction(&self) -> Option<CensoringDirection> {
+        match (self.lloq, self.uloq) {
+            (None, None) => None,
+            (Some(_), None) => Some(CensoringDirection::Left),
+            (None, Some(_)) => Some(CensoringDirection::Right),
+            (Some(_), Some(_)) => Some(CensoringDirection::Interval),
+        }
+    }
+}

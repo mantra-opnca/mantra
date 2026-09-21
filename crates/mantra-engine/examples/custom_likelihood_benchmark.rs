@@ -59,6 +59,7 @@ fn main() {
         record_state: PredictionRecordState::Observed,
         observation: Some(y_obs),
         lloq: None,
+        uloq: None,
         exclusion_reason: None,
     };
 
@@ -106,7 +107,7 @@ fn main() {
                 &poisson_compiled,
                 lambda,
                 Some(y_obs),
-                None,
+                mantra_model::CensoringLimits::NONE,
                 1e-4,
             )
             .unwrap(),

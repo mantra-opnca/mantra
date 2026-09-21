@@ -126,7 +126,7 @@ pub fn eval(
         &parameter_map(case),
         prediction,
         observation,
-        lloq,
+        mantra_types::CensoringLimits::new(lloq, None),
     )
 }
 
@@ -404,7 +404,7 @@ pub fn ad_errors(case: &Case) -> Option<[f64; 5]> {
             &parameters,
             &prediction,
             Some(y),
-            None,
+            mantra_types::CensoringLimits::NONE,
         )
         .unwrap();
         let f = |x: f64| -> f64 {

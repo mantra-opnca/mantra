@@ -11,10 +11,10 @@ MANTRA's likelihood architecture generalizes beyond Gaussian additive/proportion
 A custom observation likelihood is specified by:
 - A set of named residual parameters $\boldsymbol{\sigma} = [\sigma_1, \dots, \sigma_r]^T \in \mathbb{R}^r$ (e.g., dispersion, shape, scale), parameterized internally on the log-positive chart $\boldsymbol{\psi} = \ln \boldsymbol{\sigma}$.
 - An observed record negative log-likelihood expression $\ell_{\text{obs}}(\text{pred}, \text{obs}, \text{lloq}, \boldsymbol{\sigma})$.
-- An optional censored record negative log-likelihood expression $\ell_{\text{cens}}(\text{pred}, \text{lloq}, \boldsymbol{\sigma})$.
+- Optional censored record negative log-likelihood expressions, one per censoring direction (issue #82): left $\ell_{\text{cens}}(\text{pred}, \text{lloq}, \boldsymbol{\sigma})$ (`y < lloq`), right $\ell_{\text{rcens}}(\text{pred}, \text{uloq}, \boldsymbol{\sigma})$ (`y > uloq`) and interval $\ell_{\text{icens}}(\text{pred}, \text{lloq}, \text{uloq}, \boldsymbol{\sigma})$. The Exponential TTE censored record is right-censored at `uloq`, contributing $h \cdot t$.
 - An optional closed-form Fisher weight $w(\text{pred}, \boldsymbol{\sigma}) = \mathbb{E}\left[ \left(\frac{\partial \ell}{\partial \text{pred}}\right)^2 \right]$ for expected Fisher Information calculations.
 
-The expression grammar strictly enforces domain constraints: observation, prediction, and LLOQ leaves are legal exclusively inside likelihood expressions and rejected in structural parameter/covariate expressions. Random effect and state leaves are prohibited inside likelihood expressions.
+The expression grammar strictly enforces domain constraints: observation, prediction, LLOQ, and ULOQ leaves are legal exclusively inside likelihood expressions and rejected in structural parameter/covariate expressions. Random effect and state leaves are prohibited inside likelihood expressions.
 
 ### 2. Built-in Convenience Likelihood Formulations
 
@@ -74,7 +74,7 @@ Validation uses an algorithmically independent clean-room suite in `crates/mantr
   Bernoulli Logit vs Analytical Oracle: max abs error = 1.193490e-15
 [4/5] Validating Exponential TTE likelihood...
   Exponential TTE (Uncensored) vs Analytical Oracle: max abs error = 3.637979e-12
-  Exponential TTE (Censored) vs Analytical Oracle: max abs error = 0.0e0
+  Exponential TTE (Right-censored) vs Analytical Oracle: max abs error = 0.0e0
 [5/5] Validating full subject population evaluation on Poisson fixture...
   Conditional-mode vs Central Differences: grad diff = 1.232144e-10, hess diff = 2.096418e-5
   Joint higher-order dual computed successfully (dimension = 6)

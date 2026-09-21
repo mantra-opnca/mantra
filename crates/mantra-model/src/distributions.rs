@@ -22,6 +22,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Add, Div, Mul, Neg, Sub};
+use std::rc::Rc;
 
 /// A distribution family, named as Stan names it where Stan has it.
 #[derive(
@@ -324,8 +325,13 @@ impl DistributionFamily {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuiltDistribution {
     pub observed_nll: Expression,
-    /// `-ln P(Y <= lloq)` for a left-censored record; `None` where the CDF has no closed form here.
+    /// `-ln P(Y < lloq)` for a left-censored record; `None` where the CDF has no closed form here
+    /// (in which case every censoring direction is rejected).
     pub censored_nll: Option<Expression>,
+    /// `-ln P(Y > uloq)` for a right-censored record.
+    pub right_censored_nll: Option<Expression>,
+    /// `-ln P(lloq < Y < uloq)` for an interval-censored record.
+    pub interval_censored_nll: Option<Expression>,
     /// `E[Y]`, where it exists in closed form; `None` for families whose mean may be undefined.
     pub expected_observation: Option<Expression>,
     /// The Fisher weight for the prediction, or why none is available.
@@ -468,8 +474,68 @@ impl E {
     }
 }
 
+/// The standard Laplace CDF, `0.5 e^z` for `z < 0` and `1 - 0.5 e^-z` otherwise, written without a
+/// branch.
+fn laplace_cdf(z: E) -> E {
+    c(0.5) * z.clone().min(c(0.0)).exp()
+        + E(Expression::Relu {
+            arg: boxed(c(0.5) - c(0.5) * (-z.max(c(0.0))).exp()),
+        })
+}
+
 fn y() -> E {
     E(Expression::Observation)
+}
+
+fn uloq() -> E {
+    E(Expression::Uloq)
+}
+
+/// `ln F(x)` and `ln S(x) = ln(1 - F(x))` of a family, each in a form that stays accurate in the tail
+/// it serves. Every censoring direction is built from these two, so a family that supplies them
+/// gets left, right and interval censoring together.
+struct Cdf {
+    log_cdf: Rc<dyn Fn(E) -> E>,
+    log_sf: Rc<dyn Fn(E) -> E>,
+}
+
+impl Cdf {
+    fn new(log_cdf: impl Fn(E) -> E + 'static, log_sf: impl Fn(E) -> E + 'static) -> Self {
+        Self {
+            log_cdf: Rc::new(log_cdf),
+            log_sf: Rc::new(log_sf),
+        }
+    }
+
+    /// A family whose CDF is `G((x) -> z)` for a standard `G`, with `ln G` and `ln(1 - G)` given.
+    fn standardised(
+        to_z: impl Fn(E) -> E + 'static,
+        log_cdf_z: fn(E) -> E,
+        log_sf_z: fn(E) -> E,
+    ) -> Self {
+        let to_z = Rc::new(to_z);
+        let for_cdf = Rc::clone(&to_z);
+        Self::new(move |x| log_cdf_z(for_cdf(x)), move |x| log_sf_z(to_z(x)))
+    }
+
+    /// `-ln P(Y < x)`.
+    fn left(&self, x: E) -> E {
+        -(self.log_cdf)(x)
+    }
+
+    /// `-ln P(Y > x)`.
+    fn right(&self, x: E) -> E {
+        -(self.log_sf)(x)
+    }
+
+    /// `-ln P(lower < Y < upper)`, formed as `ln F(u) + ln(1 - F(l)/F(u))` so it is finite whenever
+    /// the interval has mass. Far in the upper tail (`F(lower)` within rounding of 1) the mass is a
+    /// difference of nearly equal CDFs and loses relative precision; documented in the library docs.
+    fn interval(&self, lower: E, upper: E) -> E {
+        let log_upper = (self.log_cdf)(upper);
+        let log_lower = (self.log_cdf)(lower);
+        -(log_upper.clone() + (-((log_lower - log_upper).exp())).log1p())
+    }
 }
 
 fn lloq() -> E {
@@ -656,7 +722,15 @@ d3, ... for more)"
         ));
     }
 
-    let (density_nll, censored_nll, expected_observation) = formulas(family, &params);
+    let (density_nll, cdf, expected_observation) = formulas(family, &params);
+    let (censored_nll, right_censored_nll, interval_censored_nll) = match cdf {
+        Some(cdf) => (
+            Some(cdf.left(lloq()).0),
+            Some(cdf.right(uloq()).0),
+            Some(cdf.interval(lloq(), uloq()).0),
+        ),
+        None => (None, None, None),
+    };
     let mut terms = vec![density_nll];
     terms.extend(support_terms(family, &params));
     let observed_nll = if terms.len() == 1 {
@@ -667,7 +741,9 @@ d3, ... for more)"
     let fisher_weight = fisher(family, &params, &prediction_bound);
     Ok(BuiltDistribution {
         observed_nll: observed_nll.0,
-        censored_nll: censored_nll.map(|e| e.0),
+        censored_nll,
+        right_censored_nll,
+        interval_censored_nll,
         expected_observation: expected_observation.map(|e| e.0),
         fisher_weight: fisher_weight.map(|e| e.0),
         residual_ids,
@@ -675,7 +751,7 @@ d3, ... for more)"
     })
 }
 
-type Formulas = (E, Option<E>, Option<E>);
+type Formulas = (E, Option<Cdf>, Option<E>);
 
 #[allow(clippy::too_many_lines)]
 fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
@@ -686,8 +762,13 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let (mu, sigma) = (p.p("mu"), p.p("sigma"));
             let z = z_of(&mu, &sigma);
             let nll = c(0.5) * z.clone().sq() + sigma.clone().ln() + c(0.5 * ln_2pi());
-            let censored = -((lloq() - mu.clone()) / sigma).log_ndtr();
-            (nll, Some(censored), Some(mu))
+            let (m, sg) = (mu.clone(), sigma);
+            let cdf = Cdf::standardised(
+                move |x| (x - m.clone()) / sg.clone(),
+                E::log_ndtr,
+                |z| (-z).log_ndtr(),
+            );
+            (nll, Some(cdf), Some(mu))
         }
         F::StudentT => {
             let (nu, mu, sigma) = (p.p("nu"), p.p("mu"), p.p("sigma"));
@@ -704,34 +785,48 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let (mu, sigma) = (p.p("mu"), p.p("sigma"));
             let z = z_of(&mu, &sigma);
             let nll = c(pi).ln() + sigma.clone().ln() + z.sq().log1p();
-            let censored = -(c(0.5) + ((lloq() - mu) / sigma).atan() / c(pi)).ln();
-            (nll, Some(censored), None)
+            let cdf = Cdf::standardised(
+                move |x| (x - mu.clone()) / sigma.clone(),
+                |z| (c(0.5) + z.atan() / c(std::f64::consts::PI)).ln(),
+                |z| (c(0.5) - z.atan() / c(std::f64::consts::PI)).ln(),
+            );
+            (nll, Some(cdf), None)
         }
         F::DoubleExponential => {
             let (mu, sigma) = (p.p("mu"), p.p("sigma"));
             let nll = (c(2.0) * sigma.clone()).ln() + (y() - mu.clone()).abs() / sigma.clone();
-            let z = (lloq() - mu.clone()) / sigma;
-            // F(z) = 0.5 e^z (z < 0), 1 - 0.5 e^-z (z >= 0), written without a branch.
-            let cdf = c(0.5) * z.clone().min(c(0.0)).exp()
-                + E(Expression::Relu {
-                    arg: boxed(c(0.5) - c(0.5) * (-z.max(c(0.0))).exp()),
-                });
-            (nll, Some(-cdf.ln()), Some(mu))
+            let m = mu.clone();
+            let cdf = Cdf::standardised(
+                move |x| (x - m.clone()) / sigma.clone(),
+                |z| laplace_cdf(z).ln(),
+                |z| laplace_cdf(-z).ln(),
+            );
+            (nll, Some(cdf), Some(mu))
         }
         F::Logistic => {
             let (mu, sigma) = (p.p("mu"), p.p("sigma"));
             let z = z_of(&mu, &sigma);
             let nll = sigma.clone().ln() + z.clone() + c(2.0) * (-z).softplus();
-            let censored = ((mu.clone() - lloq()) / sigma).softplus();
-            (nll, Some(censored), Some(mu))
+            let m = mu.clone();
+            let cdf = Cdf::standardised(
+                move |x| (x - m.clone()) / sigma.clone(),
+                |z| -(-z).softplus(),
+                |z| -z.softplus(),
+            );
+            (nll, Some(cdf), Some(mu))
         }
         F::Gumbel => {
             let (mu, beta) = (p.p("mu"), p.p("beta"));
             let z = z_of(&mu, &beta);
             let nll = beta.clone().ln() + z.clone() + (-z).exp();
-            let censored = (-((lloq() - mu.clone()) / beta.clone())).exp();
+            let (m, b) = (mu.clone(), beta.clone());
+            let cdf = Cdf::standardised(
+                move |x| (x - m.clone()) / b.clone(),
+                |z| -(-z).exp(),
+                |z| -neg_log_one_minus_exp_neg((-z).exp()),
+            );
             let mean = mu + c(0.577_215_664_901_532_9) * beta;
-            (nll, Some(censored), Some(mean))
+            (nll, Some(cdf), Some(mean))
         }
         F::SkewNormal => {
             let (xi, omega, alpha) = (p.p("xi"), p.p("omega"), p.p("alpha"));
@@ -748,9 +843,14 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let ln_y = y().ln();
             let z = (ln_y.clone() - mu.clone()) / sigma.clone();
             let nll = ln_y + sigma.clone().ln() + c(0.5 * ln_2pi()) + c(0.5) * z.sq();
-            let censored = -((lloq().ln() - mu.clone()) / sigma.clone()).log_ndtr();
+            let (m, sg) = (mu.clone(), sigma.clone());
+            let cdf = Cdf::standardised(
+                move |x| (x.ln() - m.clone()) / sg.clone(),
+                E::log_ndtr,
+                |z| (-z).log_ndtr(),
+            );
             let mean = (mu + c(0.5) * sigma.sq()).exp();
-            (nll, Some(censored), Some(mean))
+            (nll, Some(cdf), Some(mean))
         }
         F::Gamma => {
             let (alpha, beta) = (p.p("alpha"), p.p("beta"));
@@ -787,17 +887,32 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
         F::Exponential => {
             let beta = p.p("beta");
             let nll = -beta.clone().ln() + beta.clone() * y();
-            let censored = neg_log_one_minus_exp_neg(beta.clone() * lloq());
-            (nll, Some(censored), Some(beta.recip()))
+            let b = beta.clone();
+            let cdf = Cdf::new(
+                {
+                    let b = b.clone();
+                    move |x| -neg_log_one_minus_exp_neg(b.clone() * x)
+                },
+                move |x| -(b.clone() * x),
+            );
+            (nll, Some(cdf), Some(beta.recip()))
         }
         F::Weibull => {
             let (alpha, sigma) = (p.p("alpha"), p.p("sigma"));
             let nll = -alpha.clone().ln() + alpha.clone() * sigma.clone().ln()
                 - (alpha.clone() - c(1.0)) * y().ln()
                 + (y() / sigma.clone()).pow(alpha.clone());
-            let censored = neg_log_one_minus_exp_neg((lloq() / sigma.clone()).pow(alpha.clone()));
+            let (a, sg) = (alpha.clone(), sigma.clone());
+            let cumulative_hazard = move |x: E| (x / sg.clone()).pow(a.clone());
+            let cdf = Cdf::new(
+                {
+                    let h = cumulative_hazard.clone();
+                    move |x| -neg_log_one_minus_exp_neg(h(x))
+                },
+                move |x| -cumulative_hazard(x),
+            );
             let mean = sigma * (c(1.0) + alpha.recip()).lgamma().exp();
-            (nll, Some(censored), Some(mean))
+            (nll, Some(cdf), Some(mean))
         }
         F::Frechet => {
             let (alpha, sigma) = (p.p("alpha"), p.p("sigma"));
@@ -805,23 +920,45 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
                 + sigma.clone().ln()
                 + (c(1.0) + alpha.clone()) * (y().ln() - sigma.clone().ln())
                 + (y() / sigma.clone()).pow(-alpha.clone());
-            let censored = (lloq() / sigma).pow(-alpha);
-            (nll, Some(censored), None)
+            let upper_tail_rate = move |x: E| (x / sigma.clone()).pow(-alpha.clone());
+            let cdf = Cdf::new(
+                {
+                    let t = upper_tail_rate.clone();
+                    move |x| -t(x)
+                },
+                move |x| -neg_log_one_minus_exp_neg(upper_tail_rate(x)),
+            );
+            (nll, Some(cdf), None)
         }
         F::Rayleigh => {
             let sigma = p.p("sigma");
             let nll =
                 c(2.0) * sigma.clone().ln() - y().ln() + y().sq() / (c(2.0) * sigma.clone().sq());
-            let censored = neg_log_one_minus_exp_neg(lloq().sq() / (c(2.0) * sigma.clone().sq()));
+            let sg = sigma.clone();
+            let cumulative_hazard = move |x: E| x.sq() / (c(2.0) * sg.clone().sq());
+            let cdf = Cdf::new(
+                {
+                    let h = cumulative_hazard.clone();
+                    move |x| -neg_log_one_minus_exp_neg(h(x))
+                },
+                move |x| -cumulative_hazard(x),
+            );
             let mean = sigma * c((pi / 2.0).sqrt());
-            (nll, Some(censored), Some(mean))
+            (nll, Some(cdf), Some(mean))
         }
         F::Pareto => {
             let (y_min, alpha) = (p.p("y_min"), p.p("alpha"));
             let nll = -alpha.clone().ln() - alpha.clone() * y_min.clone().ln()
                 + (alpha.clone() + c(1.0)) * y().ln();
-            let censored = neg_log_one_minus_exp_neg(alpha * (lloq() / y_min).ln());
-            (nll, Some(censored), None)
+            let cumulative_hazard = move |x: E| alpha.clone() * (x / y_min.clone()).ln();
+            let cdf = Cdf::new(
+                {
+                    let h = cumulative_hazard.clone();
+                    move |x| -neg_log_one_minus_exp_neg(h(x))
+                },
+                move |x| -cumulative_hazard(x),
+            );
+            (nll, Some(cdf), None)
         }
         F::Beta => {
             let (alpha, beta) = (p.p("alpha"), p.p("beta"));

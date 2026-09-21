@@ -76,7 +76,7 @@ branch, so a domain error in the branch that does not apply (for instance the `l
 quantity that is only meaningful when the condition fails) never surfaces. The comparison is
 decided on plain values and is not differentiated. That is exact rather than a subgradient
 convention only because `lhs` and `rhs` may read nothing but constants and the record's data
-(`observation`, `lloq`), which the compiler enforces: a condition that read a parameter, random
+(`observation`, `lloq`, `uloq`), which the compiler enforces: a condition that read a parameter, random
 effect, prediction, or state would make the likelihood a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
 exact floating-point equality, intended for integer-valued data (zero inflation). `select`,
@@ -92,6 +92,16 @@ below), each using additive-normal, proportional-normal, combined-normal, lognor
 or a discrete/TTE/custom or library `distribution` likelihood ([`likelihood-library.md`](likelihood-library.md)). The wire grammar uses arrays so future joint
 models do not require another container redesign, but the compiler rejects multiple
 components as unsupported. It never drops them or executes only the first one.
+
+**Censoring direction (issue #82).** A censored record is left (`y < lloq`), right (`y > uloq`) or
+interval (`lloq < y < uloq`), and a `custom` likelihood scores it with the matching slot:
+`censored_nll` (left, reads `lloq`), `right_censored_nll` (reads `uloq`) and
+`interval_censored_nll` (reads both). A likelihood that defines no slot for a record's direction
+returns an error naming the direction; the record is never treated as observed, skipped or scored
+with another direction. The built-in Gaussian errors implement only left (BLQ) censoring and reject
+right and interval records the same way, pointing at the `distribution` family `normal`, which has
+all three. `exponential_tte` right-censors on `uloq` (`-ln S(t) = h * uloq`); it no longer reads
+`lloq`.
 
 **Likelihood families, samplers and expected information (issue #82).** A compiled
 non-Gaussian likelihood carries a typed `LikelihoodFamily` tag (`poisson`, `negative_binomial`,

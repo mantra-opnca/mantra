@@ -635,6 +635,20 @@
         },
         {
           "additionalProperties": false,
+          "description": "The upper limit of a right- or interval-censored record (legal only inside likelihood expressions).",
+          "properties": {
+            "op": {
+              "const": "uloq",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {
@@ -1646,7 +1660,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Contribution of a left-censored record (`y < lloq`), typically `-ln P(Y < lloq)`."
             },
             "expected_observation": {
               "anyOf": [
@@ -1668,6 +1683,17 @@
                 }
               ]
             },
+            "interval_censored_nll": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Contribution of an interval-censored record (`lloq < y < uloq`); may read both limits."
+            },
             "kind": {
               "const": "custom",
               "type": "string"
@@ -1681,6 +1707,17 @@
                 "type": "string"
               },
               "type": "array"
+            },
+            "right_censored_nll": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Contribution of a right-censored record (`y > uloq`), typically `-ln P(Y > uloq)`; may\nread the `uloq` leaf."
             }
           },
           "required": [
