@@ -292,6 +292,33 @@ residual coordinate belongs to one parameter or lag term of a branch",
         otherwise_built.map(|built| E(built.observed_nll.clone())),
     );
 
+    // A censoring direction is available for the whole likelihood only when every branch's own
+    // `distribution::build` supplied it (issue #82, stage 8e): the record's lag picks exactly one
+    // branch at runtime, so the compiled expression must be defined whichever branch is taken.
+    // Mirrors `expected_observation`'s same all-or-nothing chaining below.
+    let chain_direction = |select: fn(&BuiltDistribution) -> Option<&Expression>| {
+        let selected = std::iter::once(initial_built)
+            .chain(transition_built.iter().copied())
+            .chain(otherwise_built)
+            .map(|built| select(built).cloned())
+            .collect::<Option<Vec<_>>>();
+        selected.map(|branches| {
+            let mut branches = branches.into_iter();
+            let initial = E(branches.next().unwrap());
+            let transitions_e: Vec<(f64, E)> = transitions
+                .iter()
+                .map(|t| t.from)
+                .zip(branches.by_ref().take(transitions.len()))
+                .map(|(from, expr)| (from, E(expr)))
+                .collect();
+            let otherwise_e = branches.next().map(E);
+            chain(initial, transitions_e, otherwise_e).0
+        })
+    };
+    let censored_nll = chain_direction(|built| built.censored_nll.as_ref());
+    let right_censored_nll = chain_direction(|built| built.right_censored_nll.as_ref());
+    let interval_censored_nll = chain_direction(|built| built.interval_censored_nll.as_ref());
+
     let expected_observation = {
         let selected = std::iter::once(initial_built)
             .chain(transition_built.iter().copied())
@@ -365,9 +392,9 @@ residual coordinate belongs to one parameter or lag term of a branch",
     Ok(BuiltObservedLag {
         built: BuiltDistribution {
             observed_nll: observed_nll.0,
-            censored_nll: None,
-            right_censored_nll: None,
-            interval_censored_nll: None,
+            censored_nll,
+            right_censored_nll,
+            interval_censored_nll,
             expected_observation,
             fisher_weight,
             residual_ids: ids,

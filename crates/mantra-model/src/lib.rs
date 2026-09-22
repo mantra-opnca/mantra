@@ -709,6 +709,28 @@ pub enum Expression {
         a: Box<Expression>,
         b: Box<Expression>,
     },
+    /// `ln P(a, x)`, computed directly in log space rather than as `lgamma_p(a, x).ln()` (issue #82,
+    /// stage 8e), so it stays finite deep in `P`'s own vanishing tail, where the linear value
+    /// underflows to an exact `0.0` well before the true probability is anywhere near the smallest
+    /// representable `f64` — not a rare pathology: a family's observed value looking "surprising"
+    /// under a trial parameter is routine during a conditional-mode search or a genuinely mismatched
+    /// fit. Same domain and derivative-propagation note as `LgammaP`; used by `Cdf` construction, not
+    /// directly authored by a model.
+    LnLgammaP {
+        a: Box<Expression>,
+        x: Box<Expression>,
+    },
+    /// `ln Q(a, x)`; see `LnLgammaP`.
+    LnLgammaQ {
+        a: Box<Expression>,
+        x: Box<Expression>,
+    },
+    /// `ln I_x(a, b)`; see `LnLgammaP`.
+    LnLgammaIx {
+        x: Box<Expression>,
+        a: Box<Expression>,
+        b: Box<Expression>,
+    },
     /// `ln(sum_i exp(args_i))`, evaluated with the maximum subtracted so it neither overflows nor
     /// underflows; its derivative is the softmax of the arguments. Requires at least one argument.
     Logsumexp {
@@ -8458,6 +8480,79 @@ fn regularized_gamma_q_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
 
 /// `P(a,x)` by direct series summation; mirrors `special_functions::gamma_series` term-for-term.
 fn gamma_series_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    let (sum, log_prefactor) = gamma_series_core(a, x)?;
+    Ok(sum.multiply(&log_prefactor.exp()))
+}
+
+/// `ln P(a,x)`, computed as `ln(sum) + log_prefactor` directly, without ever forming the
+/// (possibly underflowing) linear-scale `P(a,x)` -- the same motivation as
+/// `special_functions::ln_regularized_gamma_p`, which this mirrors, extended to carry exact
+/// derivatives. `Cdf` construction (issue #82, stage 8e correction) uses this instead of
+/// `regularized_gamma_p_dual(a, x)?.log()`, which would hit `log`'s own domain check whenever the
+/// true probability underflows to an exact `0.0` -- not a rare pathology: a discrete emission's
+/// observed value looking "surprising" under a trial parameter is routine during a conditional-mode
+/// search.
+fn ln_regularized_gamma_p_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    if a.value() <= 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_p/lgamma_q expression received a non-positive shape parameter".into(),
+        ));
+    }
+    if x.value() < 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_p/lgamma_q expression received a negative argument".into(),
+        ));
+    }
+    if x.value() == 0.0 {
+        // P(a, 0) = 0 exactly for every a > 0; ln(0) is not representable in this grammar (see
+        // `regularized_gamma_p_dual`'s doc comment on this narrow boundary), so this reproduces
+        // the same domain error `T::log` gives for any other exact-zero value.
+        return T::constant(0.0, a.dimension()).log();
+    }
+    if x.value() < a.value() + 1.0 {
+        let (sum, log_prefactor) = gamma_series_core(a, x)?;
+        Ok(sum.log()?.add(&log_prefactor))
+    } else {
+        // P = 1 - Q; Q itself is not near zero in this branch (that is why the algorithm uses the
+        // continued fraction here instead of the series), so `ln(1 - Q)` needs no special care.
+        T::constant(1.0, a.dimension())
+            .subtract(&gamma_continued_fraction_dual(a, x)?)
+            .log()
+    }
+}
+
+/// `ln Q(a,x)`; see `ln_regularized_gamma_p_dual`.
+fn ln_regularized_gamma_q_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    if a.value() <= 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_p/lgamma_q expression received a non-positive shape parameter".into(),
+        ));
+    }
+    if x.value() < 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_p/lgamma_q expression received a negative argument".into(),
+        ));
+    }
+    if x.value() == 0.0 {
+        // Q(a, 0) = 1 exactly; ln(1) = 0, so this is always the finite, well-defined value 0 --
+        // unlike `ln_regularized_gamma_p_dual`'s boundary, there is no domain error here.
+        return T::constant(1.0, a.dimension()).log();
+    }
+    if x.value() < a.value() + 1.0 {
+        T::constant(1.0, a.dimension())
+            .subtract(&gamma_series_dual(a, x)?)
+            .log()
+    } else {
+        let (h, log_prefactor) = gamma_continued_fraction_core(a, x)?;
+        Ok(h.log()?.add(&log_prefactor))
+    }
+}
+
+/// The series-summation core shared by `gamma_series_dual` (linear value) and
+/// `ln_regularized_gamma_p_dual` (log value): the raw series total and the log prefactor
+/// `a*ln(x) - x - lgamma(a)`, before the caller decides whether to multiply-then-return or
+/// add-in-log-space-then-return. Mirrors `special_functions::gamma_series_core` term-for-term.
+fn gamma_series_core<T: DualNumber>(a: &T, x: &T) -> Result<(T, T)> {
     let dimension = a.dimension();
     let gln = a.lgamma()?;
     let one = T::constant(1.0, dimension);
@@ -8473,13 +8568,21 @@ fn gamma_series_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
         }
     }
     let log_prefactor = a.multiply(&x.log()?).subtract(x).subtract(&gln);
-    Ok(sum.multiply(&log_prefactor.exp()))
+    Ok((sum, log_prefactor))
 }
 
 /// `Q(a,x)` by the modified-Lentz continued fraction; mirrors
 /// `special_functions::gamma_continued_fraction` term-for-term. The recurrence coefficient
 /// `an = -i(i-a) = i*a - i^2` is the only place `a` enters; `i` is the plain loop counter.
 fn gamma_continued_fraction_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    let (h, log_prefactor) = gamma_continued_fraction_core(a, x)?;
+    Ok(log_prefactor.exp().multiply(&h))
+}
+
+/// The continued-fraction core shared by `gamma_continued_fraction_dual` (linear value) and
+/// `ln_regularized_gamma_q_dual` (log value); see `gamma_series_core`. Mirrors
+/// `special_functions::gamma_continued_fraction_core` term-for-term.
+fn gamma_continued_fraction_core<T: DualNumber>(a: &T, x: &T) -> Result<(T, T)> {
     let dimension = a.dimension();
     let gln = a.lgamma()?;
     let one = T::constant(1.0, dimension);
@@ -8511,7 +8614,7 @@ fn gamma_continued_fraction_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
         }
     }
     let log_prefactor = a.multiply(&x.log()?).subtract(x).subtract(&gln);
-    Ok(log_prefactor.exp().multiply(&h))
+    Ok((h, log_prefactor))
 }
 
 /// `I_x(a, b)` (`Expression::LgammaIx`); same derivative-propagation technique as
@@ -8562,6 +8665,46 @@ fn incomplete_beta_ix_dual<T: DualNumber>(x: &T, a: &T, b: &T) -> Result<T> {
                 )?)
                 .divide(b),
         ))
+    }
+}
+
+/// `ln I_x(a, b)`, computed directly in log space in the branch where the continued fraction is
+/// evaluated (`x < (a+1)/(a+b+2)`, where `I_x` itself can be arbitrarily close to `0`); the other
+/// branch reuses `incomplete_beta_ix_dual` directly, since `I_x` is close to `1` there (not `0`) and
+/// needs no such care. See `ln_regularized_gamma_p_dual`'s doc comment for why this exists; mirrors
+/// `special_functions::ln_regularized_incomplete_beta` term-for-term.
+fn ln_incomplete_beta_ix_dual<T: DualNumber>(x: &T, a: &T, b: &T) -> Result<T> {
+    if a.value() <= 0.0 || b.value() <= 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_ix expression received a non-positive shape parameter".into(),
+        ));
+    }
+    if x.value() < 0.0 || x.value() > 1.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_ix expression received an argument outside [0, 1]".into(),
+        ));
+    }
+    let dimension = a.dimension();
+    if x.value() <= 0.0 {
+        return T::constant(0.0, dimension).log();
+    }
+    if x.value() >= 1.0 {
+        return T::constant(1.0, dimension).log();
+    }
+    if x.value() < (a.value() + 1.0) / (a.value() + b.value() + 2.0) {
+        let one_minus_x = T::constant(1.0, dimension).subtract(x);
+        let log_front = a
+            .add(b)
+            .lgamma()?
+            .subtract(&a.lgamma()?)
+            .subtract(&b.lgamma()?)
+            .add(&a.multiply(&x.log()?))
+            .add(&b.multiply(&one_minus_x.log()?));
+        Ok(log_front
+            .add(&incomplete_beta_continued_fraction_dual(a, b, x)?.log()?)
+            .subtract(&a.log()?))
+    } else {
+        incomplete_beta_ix_dual(x, a, b)?.log()
     }
 }
 
@@ -9009,6 +9152,9 @@ fn lower_tape_expression(
         | Expression::LgammaP { .. }
         | Expression::LgammaQ { .. }
         | Expression::LgammaIx { .. }
+        | Expression::LnLgammaP { .. }
+        | Expression::LnLgammaQ { .. }
+        | Expression::LnLgammaIx { .. }
         | Expression::Logsumexp { .. }
         | Expression::Select { .. } => {
             // Defensive only: these operators are likelihood-only, and
@@ -9474,6 +9620,22 @@ fn evaluate_expression_forward<T: DualNumber>(
             let b = evaluate(b, cache, visiting)?;
             incomplete_beta_ix_dual(&x, &a, &b)?
         }
+        Expression::LnLgammaP { a, x } => {
+            let a = evaluate(a, cache, visiting)?;
+            let x = evaluate(x, cache, visiting)?;
+            ln_regularized_gamma_p_dual(&a, &x)?
+        }
+        Expression::LnLgammaQ { a, x } => {
+            let a = evaluate(a, cache, visiting)?;
+            let x = evaluate(x, cache, visiting)?;
+            ln_regularized_gamma_q_dual(&a, &x)?
+        }
+        Expression::LnLgammaIx { x, a, b } => {
+            let x = evaluate(x, cache, visiting)?;
+            let a = evaluate(a, cache, visiting)?;
+            let b = evaluate(b, cache, visiting)?;
+            ln_incomplete_beta_ix_dual(&x, &a, &b)?
+        }
         Expression::Logsumexp { args } => {
             if args.is_empty() {
                 return Err(MantraError::Validation(
@@ -9841,6 +10003,52 @@ fn evaluate_expression(
                 ));
             }
             special_functions::regularized_incomplete_beta(x, a, b)
+        }
+        Expression::LnLgammaP { a, x } => {
+            let a = eval(a, cache, visiting)?;
+            let x = eval(x, cache, visiting)?;
+            if a <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_p/lgamma_q expression received a non-positive shape parameter".into(),
+                ));
+            }
+            if x < 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_p/lgamma_q expression received a negative argument".into(),
+                ));
+            }
+            special_functions::ln_regularized_gamma_p(a, x)
+        }
+        Expression::LnLgammaQ { a, x } => {
+            let a = eval(a, cache, visiting)?;
+            let x = eval(x, cache, visiting)?;
+            if a <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_p/lgamma_q expression received a non-positive shape parameter".into(),
+                ));
+            }
+            if x < 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_p/lgamma_q expression received a negative argument".into(),
+                ));
+            }
+            special_functions::ln_regularized_gamma_q(a, x)
+        }
+        Expression::LnLgammaIx { x, a, b } => {
+            let x = eval(x, cache, visiting)?;
+            let a = eval(a, cache, visiting)?;
+            let b = eval(b, cache, visiting)?;
+            if a <= 0.0 || b <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_ix expression received a non-positive shape parameter".into(),
+                ));
+            }
+            if !(0.0..=1.0).contains(&x) {
+                return Err(MantraError::Numerical(
+                    "lgamma_ix expression received an argument outside [0, 1]".into(),
+                ));
+            }
+            special_functions::ln_regularized_incomplete_beta(x, a, b)
         }
         Expression::Logsumexp { args } => {
             if args.is_empty() {
@@ -11774,11 +11982,13 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Lbeta { left, right }
         | Expression::LgammaP { a: left, x: right }
         | Expression::LgammaQ { a: left, x: right }
+        | Expression::LnLgammaP { a: left, x: right }
+        | Expression::LnLgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
             arg: right,
         } => contains_transformed_random_effect(left) || contains_transformed_random_effect(right),
-        Expression::LgammaIx { x, a, b } => {
+        Expression::LgammaIx { x, a, b } | Expression::LnLgammaIx { x, a, b } => {
             contains_transformed_random_effect(x)
                 || contains_transformed_random_effect(a)
                 || contains_transformed_random_effect(b)
@@ -11965,6 +12175,19 @@ fn mask_transformed_random_effects(
             a: Box::new(mask_transformed_random_effects(a, masked_effects)),
             b: Box::new(mask_transformed_random_effects(b, masked_effects)),
         },
+        Expression::LnLgammaP { a, x } => Expression::LnLgammaP {
+            a: Box::new(mask_transformed_random_effects(a, masked_effects)),
+            x: Box::new(mask_transformed_random_effects(x, masked_effects)),
+        },
+        Expression::LnLgammaQ { a, x } => Expression::LnLgammaQ {
+            a: Box::new(mask_transformed_random_effects(a, masked_effects)),
+            x: Box::new(mask_transformed_random_effects(x, masked_effects)),
+        },
+        Expression::LnLgammaIx { x, a, b } => Expression::LnLgammaIx {
+            x: Box::new(mask_transformed_random_effects(x, masked_effects)),
+            a: Box::new(mask_transformed_random_effects(a, masked_effects)),
+            b: Box::new(mask_transformed_random_effects(b, masked_effects)),
+        },
         Expression::Logsumexp { args } => Expression::Logsumexp {
             args: args
                 .iter()
@@ -12074,6 +12297,8 @@ fn substitute_random_effect_transforms(
         | Expression::Lbeta { left, right }
         | Expression::LgammaP { a: left, x: right }
         | Expression::LgammaQ { a: left, x: right }
+        | Expression::LnLgammaP { a: left, x: right }
+        | Expression::LnLgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
             arg: right,
@@ -12081,7 +12306,7 @@ fn substitute_random_effect_transforms(
             substitute_random_effect_transforms(left, substitutions);
             substitute_random_effect_transforms(right, substitutions);
         }
-        Expression::LgammaIx { x, a, b } => {
+        Expression::LgammaIx { x, a, b } | Expression::LnLgammaIx { x, a, b } => {
             substitute_random_effect_transforms(x, substitutions);
             substitute_random_effect_transforms(a, substitutions);
             substitute_random_effect_transforms(b, substitutions);
@@ -12582,11 +12807,13 @@ fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::Lbeta { left, right }
         | Expression::LgammaP { a: left, x: right }
         | Expression::LgammaQ { a: left, x: right }
+        | Expression::LnLgammaP { a: left, x: right }
+        | Expression::LnLgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
             arg: right,
         } => expression_reads_only_data(left) && expression_reads_only_data(right),
-        Expression::LgammaIx { x, a, b } => {
+        Expression::LgammaIx { x, a, b } | Expression::LnLgammaIx { x, a, b } => {
             expression_reads_only_data(x)
                 && expression_reads_only_data(a)
                 && expression_reads_only_data(b)
@@ -12835,6 +13062,59 @@ fn visit_expression_references(
         }
         Expression::LgammaIx { x, a, b } => {
             require_likelihood_only_operator("lgamma_ix", allow_likelihood_leaves)?;
+            visit_expression_references(
+                x,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                a,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                b,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
+        Expression::LnLgammaP { a, x } | Expression::LnLgammaQ { a, x } => {
+            require_likelihood_only_operator(
+                if matches!(expression, Expression::LnLgammaP { .. }) {
+                    "ln_lgamma_p"
+                } else {
+                    "ln_lgamma_q"
+                },
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                a,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                x,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
+        Expression::LnLgammaIx { x, a, b } => {
+            require_likelihood_only_operator("ln_lgamma_ix", allow_likelihood_leaves)?;
             visit_expression_references(
                 x,
                 definitions,
@@ -13343,9 +13623,9 @@ pub fn resolve_likelihood(
                 parameter_ids: built.built.residual_ids.clone(),
                 parameter_values: values,
                 observed_nll: built.built.observed_nll,
-                censored_nll: None,
-                right_censored_nll: None,
-                interval_censored_nll: None,
+                censored_nll: built.built.censored_nll,
+                right_censored_nll: built.built.right_censored_nll,
+                interval_censored_nll: built.built.interval_censored_nll,
                 fisher_weight: built.built.fisher_weight.ok(),
                 expected_observation: built.built.expected_observation,
                 bindings: None,
@@ -13399,9 +13679,9 @@ pub fn resolve_likelihood(
                 parameter_ids: built.built.residual_ids.clone(),
                 parameter_values: values,
                 observed_nll: built.built.observed_nll,
-                censored_nll: None,
-                right_censored_nll: None,
-                interval_censored_nll: None,
+                censored_nll: built.built.censored_nll,
+                right_censored_nll: built.built.right_censored_nll,
+                interval_censored_nll: built.built.interval_censored_nll,
                 fisher_weight: None,
                 expected_observation: built.built.expected_observation,
                 bindings: None,
@@ -16493,6 +16773,83 @@ mod tests {
         .is_err());
     }
 
+    /// Issue #82, stage 8e: `ln_regularized_gamma_p_dual`/`ln_regularized_gamma_q_dual` must (a)
+    /// agree with `regularized_gamma_p_dual(...).log()`/`regularized_gamma_q_dual(...).log()` where
+    /// those are safe, through second-order derivatives, and (b) stay finite (value and
+    /// derivatives) in a regime where the linear-scale value underflows to an exact `0.0` and the
+    /// composed `.log()` would hit a domain error -- the bug this stage fixes (found via hidden-
+    /// Markov decoding's pseudo-residuals, `hidden_markov_decoding.rs`, an ordinary discrete
+    /// emission observation, not a manufactured pathology).
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn ln_regularized_gamma_p_q_match_the_composed_log_where_safe_and_stay_finite_where_it_underflows(
+    ) {
+        for &(a0, x0) in &[(2.0, 1.5), (2.0, 6.0), (0.4, 0.3), (0.4, 3.0)] {
+            let a = dual_arg(a0, 2, 0);
+            let x = dual_arg(x0, 2, 1);
+            let ln_p = ln_regularized_gamma_p_dual(&a, &x).unwrap();
+            let ln_q = ln_regularized_gamma_q_dual(&a, &x).unwrap();
+            let composed_ln_p = regularized_gamma_p_dual(&a, &x).unwrap().log().unwrap();
+            let composed_ln_q = regularized_gamma_q_dual(&a, &x).unwrap().log().unwrap();
+            assert!((ln_p.value - composed_ln_p.value).abs() < 1e-9);
+            assert!((ln_q.value - composed_ln_q.value).abs() < 1e-9);
+            for i in 0..2 {
+                assert!((ln_p.d1[i] - composed_ln_p.d1[i]).abs() < 1e-6);
+                assert!((ln_q.d1[i] - composed_ln_q.d1[i]).abs() < 1e-6);
+                for j in 0..2 {
+                    assert!((ln_p.d2[i][j] - composed_ln_p.d2[i][j]).abs() < 1e-4);
+                    assert!((ln_q.d2[i][j] - composed_ln_q.d2[i][j]).abs() < 1e-4);
+                }
+            }
+        }
+
+        // Q(1, 800): Exponential(1)'s survival function, exp(-800), underflows the linear path.
+        let a = dual_arg(1.0, 2, 0);
+        let x = dual_arg(800.0, 2, 1);
+        assert_eq!(regularized_gamma_q_dual(&a, &x).unwrap().value, 0.0);
+        assert!(regularized_gamma_q_dual(&a, &x).unwrap().log().is_err());
+        let ln_q = ln_regularized_gamma_q_dual(&a, &x).unwrap();
+        assert!((ln_q.value - (-800.0)).abs() < 1e-9);
+        assert!(ln_q.d1.iter().all(|v| v.is_finite()));
+
+        // The complementary underflow: P(800, 1).
+        let a = dual_arg(800.0, 1, 0);
+        let x = dual_arg(1.0, 1, 0);
+        assert_eq!(regularized_gamma_p_dual(&a, &x).unwrap().value, 0.0);
+        let ln_p = ln_regularized_gamma_p_dual(&a, &x).unwrap();
+        assert!(ln_p.value.is_finite());
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn ln_incomplete_beta_ix_matches_the_composed_log_where_safe_and_stays_finite_where_it_underflows(
+    ) {
+        for &(x0, a0, b0) in &[
+            (0.2, 2.0, 5.0),
+            (0.6, 2.0, 5.0),
+            (0.1, 0.5, 0.5),
+            (0.9, 0.5, 0.5),
+        ] {
+            let x = dual_arg(x0, 3, 0);
+            let a = dual_arg(a0, 3, 1);
+            let b = dual_arg(b0, 3, 2);
+            let ln_ix = ln_incomplete_beta_ix_dual(&x, &a, &b).unwrap();
+            let composed = incomplete_beta_ix_dual(&x, &a, &b).unwrap().log().unwrap();
+            assert!((ln_ix.value - composed.value).abs() < 1e-9);
+            for i in 0..3 {
+                assert!((ln_ix.d1[i] - composed.d1[i]).abs() < 1e-6);
+            }
+        }
+
+        // I_x(a,b) far in its own vanishing tail: a tiny x with a large a underflows the linear path.
+        let x = dual_arg(1e-8, 3, 0);
+        let a = dual_arg(50.0, 3, 1);
+        let b = dual_arg(2.0, 3, 2);
+        assert_eq!(incomplete_beta_ix_dual(&x, &a, &b).unwrap().value, 0.0);
+        let ln_ix = ln_incomplete_beta_ix_dual(&x, &a, &b).unwrap();
+        assert!(ln_ix.value.is_finite());
+    }
+
     #[test]
     fn sqrt_matches_finite_differences_and_allows_zero() {
         let arg = add_expr(fixed("CL"), scale_expr(0.1, random("ETA_CL")));
@@ -19289,7 +19646,9 @@ exactly zero",
             .unwrap();
             plan.endpoints[0].residual.expected_information_support()
         };
-        // Poisson through a log link has a closed-form weight; a beta has none (trigamma), and a
+        // Poisson through a log link has a closed-form weight (as does beta's alpha/beta, via
+        // trigamma, since issue #82 stage 8d); skew_normal has none (a structurally different
+        // derivation, not closed by that trigamma gap -- see docs/likelihood-library.md), and a
         // mixed binding of the prediction to two parameters has none either.
         assert_eq!(
             support(
@@ -19298,10 +19657,17 @@ exactly zero",
             ),
             ExpectedInformationSupport::ClosedForm
         );
-        assert!(matches!(
+        assert_eq!(
             support(
                 "beta",
                 serde_json::json!({"alpha": {"prediction": {"link": "log"}}, "beta": {"residual": {"id": r}}})
+            ),
+            ExpectedInformationSupport::ClosedForm
+        );
+        assert!(matches!(
+            support(
+                "skew_normal",
+                serde_json::json!({"xi": {"prediction": {}}, "omega": {"residual": {"id": r}}, "alpha": {"constant": {"value": 0.0}}})
             ),
             ExpectedInformationSupport::Unsupported(reason) if reason.contains("no closed-form")
         ));

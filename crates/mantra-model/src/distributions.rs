@@ -507,23 +507,29 @@ impl E {
     fn trigamma(self) -> E {
         E(Expression::Trigamma { arg: boxed(self) })
     }
-    /// The regularized lower incomplete gamma function `P(self, x)` (issue #82, stage 8c).
-    fn lgamma_p(self, x: E) -> E {
-        E(Expression::LgammaP {
+    /// `ln P(self, x)`, computed directly in log space, the way `Cdf` construction needs it (issue
+    /// #82, stage 8e): `self.lgamma_p(x).ln()` (composed from the value-space `LgammaP` leaf) would
+    /// underflow to a domain error deep in `P`'s own vanishing tail (see `Expression::LnLgammaP`'s
+    /// doc comment). The value-space `LgammaP`/`LgammaQ`/`LgammaIx` leaves remain in the grammar
+    /// (exercised directly by `lib.rs`'s own tests) for any future use that needs the raw
+    /// probability rather than its log; nothing in this module currently does, so no `E` convenience
+    /// method wraps them here.
+    fn ln_lgamma_p(self, x: E) -> E {
+        E(Expression::LnLgammaP {
             a: boxed(self),
             x: boxed(x),
         })
     }
-    /// The regularized upper incomplete gamma function `Q(self, x) = 1 - P(self, x)`.
-    fn lgamma_q(self, x: E) -> E {
-        E(Expression::LgammaQ {
+    /// `ln Q(self, x)`; see `ln_lgamma_p`.
+    fn ln_lgamma_q(self, x: E) -> E {
+        E(Expression::LnLgammaQ {
             a: boxed(self),
             x: boxed(x),
         })
     }
-    /// The regularized incomplete beta function `I_self(a, b)` (issue #82, stage 8d).
-    fn lgamma_ix(self, a: E, b: E) -> E {
-        E(Expression::LgammaIx {
+    /// `ln I_self(a, b)`; see `ln_lgamma_p`.
+    fn ln_lgamma_ix(self, a: E, b: E) -> E {
+        E(Expression::LnLgammaIx {
             x: boxed(self),
             a: boxed(a),
             b: boxed(b),
@@ -619,6 +625,7 @@ fn uloq() -> E {
 /// `ln F(x)` and `ln S(x) = ln(1 - F(x))` of a family, each in a form that stays accurate in the tail
 /// it serves. Every censoring direction is built from these two, so a family that supplies them
 /// gets left, right and interval censoring together.
+#[derive(Clone)]
 struct Cdf {
     log_cdf: Rc<dyn Fn(E) -> E>,
     log_sf: Rc<dyn Fn(E) -> E>,
@@ -1055,14 +1062,14 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
                     let t = (x - m_cdf.clone()) / s_cdf.clone();
                     let half_nu = n_cdf.clone() / c(2.0);
                     let u = student_t_u(n_cdf.clone(), t);
-                    u.lgamma_ix(half_nu.clone(), half_nu).ln()
+                    u.ln_lgamma_ix(half_nu.clone(), half_nu)
                 },
                 move |x| {
                     let t = (x - m_sf.clone()) / s_sf.clone();
                     let half_nu = n_sf.clone() / c(2.0);
                     // S(t) = 1 - F(t) = I_{u(-t)}(nu/2, nu/2) by the a=b beta symmetry.
                     let u = student_t_u(n_sf.clone(), -t);
-                    u.lgamma_ix(half_nu.clone(), half_nu).ln()
+                    u.ln_lgamma_ix(half_nu.clone(), half_nu)
                 },
             );
             (nll, Some(cdf), Some(mu))
@@ -1147,8 +1154,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let (a, b) = (alpha.clone(), beta.clone());
             let (a2, b2) = (alpha.clone(), beta.clone());
             let cdf = Cdf::new(
-                move |x| a.clone().lgamma_p(b.clone() * x).ln(),
-                move |x| a2.clone().lgamma_q(b2.clone() * x).ln(),
+                move |x| a.clone().ln_lgamma_p(b.clone() * x),
+                move |x| a2.clone().ln_lgamma_q(b2.clone() * x),
             );
             (nll, Some(cdf), Some(alpha / beta))
         }
@@ -1161,8 +1168,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
                 + beta.clone() * y();
             let (a, b) = (alpha.clone(), beta.clone());
             let cdf = Cdf::new(
-                move |x| a.clone().lgamma_p(b.clone() * x).ln(),
-                move |x| alpha.clone().lgamma_q(beta.clone() * x).ln(),
+                move |x| a.clone().ln_lgamma_p(b.clone() * x),
+                move |x| alpha.clone().ln_lgamma_q(beta.clone() * x),
             );
             (nll, Some(cdf), Some(mu))
         }
@@ -1175,8 +1182,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             // P(X < x) = P(1/X > 1/x) = Q(alpha, beta/x) and P(X > x) = P(alpha, beta/x).
             let (a, b) = (alpha.clone(), beta.clone());
             let cdf = Cdf::new(
-                move |x| a.clone().lgamma_q(b.clone() / x).ln(),
-                move |x| alpha.clone().lgamma_p(beta.clone() / x).ln(),
+                move |x| a.clone().ln_lgamma_q(b.clone() / x),
+                move |x| alpha.clone().ln_lgamma_p(beta.clone() / x),
             );
             (nll, Some(cdf), None)
         }
@@ -1189,8 +1196,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             // Chi-square(nu) = Gamma(shape=nu/2, rate=1/2).
             let h = half.clone();
             let cdf = Cdf::new(
-                move |x| h.clone().lgamma_p(x / c(2.0)).ln(),
-                move |x| half.clone().lgamma_q(x / c(2.0)).ln(),
+                move |x| h.clone().ln_lgamma_p(x / c(2.0)),
+                move |x| half.clone().ln_lgamma_q(x / c(2.0)),
             );
             (nll, Some(cdf), Some(nu))
         }
@@ -1330,8 +1337,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
                 - (beta.clone() - c(1.0)) * (c(1.0) - y()).ln();
             let (a, b, a2, b2) = (alpha.clone(), beta.clone(), alpha.clone(), beta.clone());
             let cdf = Cdf::new(
-                move |x| x.lgamma_ix(a.clone(), b.clone()).ln(),
-                move |x| (c(1.0) - x).lgamma_ix(b2.clone(), a2.clone()).ln(),
+                move |x| x.ln_lgamma_ix(a.clone(), b.clone()),
+                move |x| (c(1.0) - x).ln_lgamma_ix(b2.clone(), a2.clone()),
             );
             (nll, Some(cdf), Some(alpha.clone() / (alpha + beta)))
         }
@@ -1344,8 +1351,8 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
                 - (beta.clone() - c(1.0)) * (c(1.0) - y()).ln();
             let (a, b, a2, b2) = (alpha.clone(), beta.clone(), alpha, beta);
             let cdf = Cdf::new(
-                move |x| x.lgamma_ix(a.clone(), b.clone()).ln(),
-                move |x| (c(1.0) - x).lgamma_ix(b2.clone(), a2.clone()).ln(),
+                move |x| x.ln_lgamma_ix(a.clone(), b.clone()),
+                move |x| (c(1.0) - x).ln_lgamma_ix(b2.clone(), a2.clone()),
             );
             (nll, Some(cdf), Some(mu))
         }
@@ -1360,11 +1367,11 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let cdf = Cdf::new(
                 move |x| {
                     let x = x.clone() + require_integer_threshold(x);
-                    x.lgamma_q(lambda_for_cdf.clone()).ln()
+                    x.ln_lgamma_q(lambda_for_cdf.clone())
                 },
                 move |x| {
                     let x = x.clone() + require_integer_threshold(x);
-                    (x + c(1.0)).lgamma_p(lambda_for_sf.clone()).ln()
+                    (x + c(1.0)).ln_lgamma_p(lambda_for_sf.clone())
                 },
             );
             (nll, Some(cdf), Some(lambda))
@@ -1385,13 +1392,11 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let cdf = Cdf::new(
                 move |x| {
                     let x = x.clone() + require_integer_threshold(x);
-                    prob_cdf.clone().lgamma_ix(phi_cdf.clone(), x).ln()
+                    prob_cdf.clone().ln_lgamma_ix(phi_cdf.clone(), x)
                 },
                 move |x| {
                     let x = x.clone() + require_integer_threshold(x);
-                    (c(1.0) - prob_sf.clone())
-                        .lgamma_ix(x + c(1.0), phi_sf.clone())
-                        .ln()
+                    (c(1.0) - prob_sf.clone()).ln_lgamma_ix(x + c(1.0), phi_sf.clone())
                 },
             );
             (-log_pmf, Some(cdf), Some(mu))
@@ -1409,16 +1414,13 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let cdf = Cdf::new(
                 move |x| {
                     let x = x.clone() + require_integer_threshold(x);
-                    (c(1.0) - theta_cdf.clone())
-                        .lgamma_ix(n_cdf.clone() - x.clone() + c(1.0), x)
-                        .ln()
+                    (c(1.0) - theta_cdf.clone()).ln_lgamma_ix(n_cdf.clone() - x.clone() + c(1.0), x)
                 },
                 move |x| {
                     let x = x.clone() + require_integer_threshold(x);
                     theta_sf
                         .clone()
-                        .lgamma_ix(x.clone() + c(1.0), n_sf.clone() - x)
-                        .ln()
+                        .ln_lgamma_ix(x.clone() + c(1.0), n_sf.clone() - x)
                 },
             );
             (-log_pmf, Some(cdf), Some(n * theta))

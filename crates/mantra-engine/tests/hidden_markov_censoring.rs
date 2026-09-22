@@ -223,8 +223,16 @@ fn censored_derivatives_are_exact_through_the_joint_and_third_order_paths() {
     assert!(hj.iter().flatten().all(|v| v.is_finite()));
 }
 
+/// Issue #82, stage 8e: a state's emission is compiled through the same `resolve_likelihood` path
+/// as a standalone `distribution` endpoint, so a family gaining a CDF (`poisson`, stage 8c) is
+/// usable as a censored emission automatically -- no hidden-Markov-specific code needed. This
+/// scenario's emissions were `poisson`, deliberately chosen as "a discrete emission without a CDF"
+/// when this test was written (stage 7g); now that `poisson` has one, the record is scored, not
+/// rejected. A family that still genuinely lacks a CDF (`skew_normal`, `beta_binomial`) is checked
+/// once at the family level, not per consumer kind: `censoring_direction.rs`'s
+/// `a_family_without_a_cdf_rejects_every_direction_by_name`.
 #[test]
-fn a_discrete_emission_without_a_cdf_still_rejects_a_censored_record() {
+fn a_discrete_emission_with_a_cdf_scores_a_censored_record() {
     let scenario = two_state();
     let subject = subject(&[
         ("observation", 2.0),
@@ -232,8 +240,9 @@ fn a_discrete_emission_without_a_cdf_still_rejects_a_censored_record() {
         ("observation", 3.0),
     ]);
     let predictions = simulate_subject(&scenario.plan, &subject, &[0.0; 3], solver()).unwrap();
-    let error = observation_nll_for_plan(&predictions, &scenario.plan).expect_err("no CDF branch");
-    assert!(error.to_string().contains("left-censored"), "{error}");
+    let value = observation_nll_for_plan(&predictions, &scenario.plan)
+        .expect("poisson emissions now have a CDF, so this scores rather than rejects");
+    assert!(value.is_finite(), "expected a finite nll, got {value}");
 }
 
 fn config(seed: u64, replicates: usize) -> SimulationConfig {

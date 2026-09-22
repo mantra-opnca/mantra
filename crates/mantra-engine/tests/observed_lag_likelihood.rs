@@ -159,17 +159,57 @@ fn a_lag_no_branch_names_is_a_record_error_not_a_fallback() {
     );
 }
 
+/// Issue #82, stage 8e: a censoring direction is available for the whole `observed_lag_likelihood`
+/// only when every branch's family has one, so the four scenarios now split three ways. `row`'s
+/// hardcoded `lloq = 0.5` is deliberately not an integer, which is exactly what still rejects the
+/// two discrete-family scenarios below (their branches gained a CDF in stage 8b/8c, but it is exact
+/// only at an integer threshold; the grammar has no `floor`).
 #[test]
-fn a_censored_record_is_an_explicit_error() {
-    for (name, plan) in scenarios() {
+fn a_censored_record_is_an_explicit_error_where_no_branch_family_has_a_cdf() {
+    // `ordinal` (ordered_logistic) has no CDF at all: still a blanket rejection.
+    let (name, plan) = scenarios()
+        .into_iter()
+        .find(|(n, _)| *n == "ordinal")
+        .unwrap();
+    let error = evaluate_custom_nll(&row(0.3, None, None), custom(&plan))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("does not define") && error.contains("observed_lag_likelihood"),
+        "{name}: {error}"
+    );
+}
+
+#[test]
+fn a_censored_record_fails_on_the_integer_threshold_check_for_discrete_branch_families() {
+    // `binary` (bernoulli) and `count` (poisson) both gained a CDF (stage 8b/8c), but it is exact
+    // only at an integer threshold; `row`'s `lloq = 0.5` fails that check, not a blanket rejection.
+    for name in ["binary", "count"] {
+        let (_, plan) = scenarios().into_iter().find(|(n, _)| *n == name).unwrap();
         let error = evaluate_custom_nll(&row(0.3, None, None), custom(&plan))
             .unwrap_err()
             .to_string();
         assert!(
-            error.contains("does not define") && error.contains("observed_lag_likelihood"),
+            error.contains("log expression received a non-positive value"),
             "{name}: {error}"
         );
     }
+}
+
+#[test]
+fn a_censored_record_is_scored_where_every_branch_family_has_a_continuous_cdf() {
+    // `gauss` (normal) already had a CDF before issue #82 stage 8; only `observed_lag`'s own
+    // blanket rejection (removed in stage 8e) was stopping it from being used. Normal has no
+    // integer restriction, so `row`'s `lloq = 0.5` is scored, not rejected.
+    let (_, plan) = scenarios()
+        .into_iter()
+        .find(|(n, _)| *n == "gauss")
+        .unwrap();
+    let value = evaluate_custom_nll(&row(0.3, None, None), custom(&plan)).unwrap();
+    assert!(
+        value.is_finite(),
+        "gauss: expected a finite censored nll, got {value}"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------

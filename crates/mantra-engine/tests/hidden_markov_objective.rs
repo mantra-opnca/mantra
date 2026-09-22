@@ -159,8 +159,14 @@ fn eta_gradient_and_hessian_match_finite_differences_of_the_objective() {
     }
 }
 
+/// Issue #82, stage 8e: `two_state`'s emissions are `poisson`, which gained a CDF in stage 8c, so a
+/// censored record on this chain is no longer a blanket "no censored branch" rejection -- it is
+/// scored through the same per-state emission machinery `hidden_markov_censoring.rs` exercises.
+/// This fixture's `lloq = 0.5` is not an integer, though (`subject`'s `censored_observation` helper
+/// hardcodes it), and `poisson`'s CDF is exact only at an integer threshold (the grammar has no
+/// `floor`); that domain check is what still fails this record.
 #[test]
-fn a_censored_record_is_an_explicit_error() {
+fn a_censored_record_fails_on_the_integer_threshold_check() {
     let subject = subject(&[
         ("observation", 2.0),
         ("censored_observation", 0.0),
@@ -168,8 +174,13 @@ fn a_censored_record_is_an_explicit_error() {
     ]);
     let scenario = two_state();
     let error = conditional_nll(&scenario.plan, &subject, &ETAS[0], solver())
-        .expect_err("a censored record has no defined contribution");
-    assert!(error.to_string().contains("censored"), "{error}");
+        .expect_err("a non-integer censoring threshold on a discrete emission is a record error");
+    assert!(
+        error
+            .to_string()
+            .contains("log expression received a non-positive value"),
+        "{error}"
+    );
 }
 
 #[test]
