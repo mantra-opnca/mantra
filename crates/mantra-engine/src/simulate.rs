@@ -180,6 +180,22 @@ pub fn sample_observation_noise_with_lag(
             let z_add = rng.sample_standard_normal();
             Ok(prediction * (1.0 + sigma_prop * z_prop) + sigma_add * z_add)
         }
+        ResidualError::Power { sigma_prop, power } => {
+            let z = rng.sample_standard_normal();
+            let sigma = sigma_prop * prediction.abs().powf(*power);
+            Ok(prediction + sigma * z)
+        }
+        ResidualError::CombinedSd {
+            sigma_add,
+            sigma_prop,
+        } => {
+            // SD-additive (issue #188): a single Gaussian with SD = sigma_add +
+            // sigma_prop*|pred|, unlike `Combined`'s sum of two independent noise sources — see
+            // `ResidualError::CombinedSd`'s doc comment.
+            let z = rng.sample_standard_normal();
+            let sigma = sigma_add + sigma_prop * prediction.abs();
+            Ok(prediction + sigma * z)
+        }
         ResidualError::LogNormal { sigma_log } => {
             if prediction <= 0.0 {
                 return Err(MantraError::Numerical(

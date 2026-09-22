@@ -935,6 +935,39 @@ mod tests {
         assert!((nll - expected).abs() < 1e-10);
     }
 
+    /// `power_normal`/`combined_sd_normal` (issue #188) against formulas written independently
+    /// here, not by calling `ResidualError::variance` — the algorithmic-independence check
+    /// AGENTS.md requires for a new scientific kernel, not just the shared-plumbing cross-check
+    /// `reference_record_nll`'s generic branch already gives every additive-family kind.
+    #[test]
+    fn power_normal_and_combined_sd_normal_match_independently_written_variance_formulas() {
+        let power = ResidualError::Power {
+            sigma_prop: 0.2,
+            power: 1.3,
+        };
+        let combined_sd = ResidualError::CombinedSd {
+            sigma_add: 0.3,
+            sigma_prop: 0.15,
+        };
+        for pred in [0.5, 1.2, 5.0, 15.0, -2.0, -7.5_f64] {
+            // sigma = sigma_prop * |pred|^power, variance = sigma^2.
+            let power_expected = (0.2_f64 * pred.abs().powf(1.3)).powi(2).max(1e-24);
+            let power_actual = power.variance(pred, None);
+            assert!(
+                (power_actual - power_expected).abs() < 1e-12 * power_expected.max(1.0),
+                "power_normal at pred={pred}: actual={power_actual}, expected={power_expected}"
+            );
+
+            // sigma = sigma_add + sigma_prop * |pred|, variance = sigma^2.
+            let sd_expected = (0.3 + 0.15 * pred.abs()).powi(2);
+            let sd_actual = combined_sd.variance(pred, None);
+            assert!(
+                (sd_actual - sd_expected).abs() < 1e-12 * sd_expected.max(1.0),
+                "combined_sd_normal at pred={pred}: actual={sd_actual}, expected={sd_expected}"
+            );
+        }
+    }
+
     #[test]
     fn reference_record_derivatives_match_central_differences() {
         let residual = ResidualError::Combined {

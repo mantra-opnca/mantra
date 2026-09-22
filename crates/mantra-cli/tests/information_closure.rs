@@ -84,6 +84,14 @@ fn clean_room_likelihood_reference_matches_engine_observation_nll() {
             sigma_add: 0.2,
             sigma_prop: 0.1,
         },
+        ResidualError::Power {
+            sigma_prop: 0.15,
+            power: 1.3,
+        },
+        ResidualError::CombinedSd {
+            sigma_add: 0.2,
+            sigma_prop: 0.1,
+        },
         ResidualError::LogNormal { sigma_log: 0.25 },
     ];
 

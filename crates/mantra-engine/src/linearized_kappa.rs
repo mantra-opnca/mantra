@@ -90,6 +90,18 @@ fn variance_and_derivative(residual: &ResidualError, prediction: f64) -> Result<
 observation scale"
                 .into(),
         )),
+        ResidualError::Power { .. } => Err(MantraError::Unsupported(
+            "linearized_kappa supports additive, proportional, and combined normal residuals only \
+(issue #52 Stage 2, #188): a power_normal likelihood's marginal over linearized kappa is not Gaussian \
+on the observation scale"
+                .into(),
+        )),
+        ResidualError::CombinedSd { .. } => Err(MantraError::Unsupported(
+            "linearized_kappa supports additive, proportional, and combined normal residuals only \
+(issue #52 Stage 2, #188): a combined_sd_normal likelihood's marginal over linearized kappa is not \
+Gaussian on the observation scale"
+                .into(),
+        )),
         ResidualError::Custom(_) => Err(MantraError::Unsupported(
             "linearized_kappa supports additive, proportional, and combined normal residuals only \
 (issue #52 Stage 2): a custom likelihood has no closed-form Gaussian marginal over linearized kappa"

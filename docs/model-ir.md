@@ -122,8 +122,10 @@ subset is exactly one structural component — the analytical linear one-compart
 kind (`one_compartment_linear`), the analytical linear mammillary kind
 (`mammillary_linear`, issue #32), or a general, possibly nonlinear ODE component
 (`generic_ode`, issue #29) — and one or more continuous endpoints on it (issue #46,
-below), each using additive-normal, proportional-normal, combined-normal, lognormal
-or a discrete/TTE/custom or library `distribution` likelihood ([`likelihood-library.md`](likelihood-library.md)). The wire grammar uses arrays so future joint
+below), each using additive-normal, proportional-normal, combined-normal, power-normal,
+combined-sd-normal, lognormal (issue #188 adds power-normal and combined-sd-normal to the
+built-in normal family; see [`likelihood-library.md`](likelihood-library.md)) or a discrete/TTE/custom
+or library `distribution` likelihood. The wire grammar uses arrays so future joint
 models do not require another container redesign, but the compiler rejects multiple
 components as unsupported. It never drops them or executes only the first one.
 

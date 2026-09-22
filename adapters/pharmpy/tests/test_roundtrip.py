@@ -256,6 +256,47 @@ def test_hidden_markov_likelihood_stops_translation():
         raise AssertionError("a hidden_markov_likelihood was silently translated")
 
 
+def test_power_normal_stops_translation():
+    """Issue #188: `power_normal` has no PharmPy equivalent construct, so translation must stop
+    with an explicit unsupported error rather than silently falling back to a Gaussian model."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    residual = next(p["id"] for p in parameters if p["role"] == "residual")
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "power_normal",
+        "sigma_prop": residual,
+        "power": residual,
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: power_normal" in str(error)
+    else:
+        raise AssertionError("a power_normal likelihood was silently translated")
+
+
+def test_combined_sd_normal_stops_translation():
+    """Issue #188: `combined_sd_normal` (the SD-additive combined error) has no PharmPy
+    equivalent construct, so translation must stop with an explicit unsupported error rather
+    than silently falling back to `combined_normal`'s variance-additive formula."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    residual = next(p["id"] for p in parameters if p["role"] == "residual")
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "combined_sd_normal",
+        "sigma_add": residual,
+        "sigma_prop": residual,
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: combined_sd_normal" in str(error)
+    else:
+        raise AssertionError("a combined_sd_normal likelihood was silently translated")
+
+
 def test_occasion_level_block_stops_export():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())

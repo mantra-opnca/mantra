@@ -2281,6 +2281,50 @@
         },
         {
           "additionalProperties": false,
+          "description": "Power residual error (issue #188): `sigma = sigma_prop * |prediction|^power`. `power` is a\n`role: residual` parameter like every other shape/scale id here — pin it to a tight\n`bounded` domain to reproduce a fixed-exponent model, or fit it.",
+          "properties": {
+            "kind": {
+              "const": "power_normal",
+              "type": "string"
+            },
+            "power": {
+              "type": "string"
+            },
+            "sigma_prop": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_prop",
+            "power"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "SD-additive combined residual error (issue #188): `sigma = sigma_add + sigma_prop *\n|prediction|`, the monolix/nlmixr2 alternative to `combined_normal`'s variance-additive\n`sigma_add^2 + (sigma_prop * prediction)^2`.",
+          "properties": {
+            "kind": {
+              "const": "combined_sd_normal",
+              "type": "string"
+            },
+            "sigma_add": {
+              "type": "string"
+            },
+            "sigma_prop": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_add",
+            "sigma_prop"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "kind": {
               "const": "log_normal",

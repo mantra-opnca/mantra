@@ -237,6 +237,8 @@ pub(crate) fn observation_model_name(error: &ResidualError) -> &'static str {
         ResidualError::Additive { .. } => "continuous_additive_normal",
         ResidualError::Proportional { .. } => "continuous_proportional_normal",
         ResidualError::Combined { .. } => "continuous_combined_normal",
+        ResidualError::Power { .. } => "continuous_power_normal",
+        ResidualError::CombinedSd { .. } => "continuous_combined_sd_normal",
         ResidualError::LogNormal { .. } => "continuous_lognormal",
         // A lagged likelihood's weight is conditional on each record's realised previous value (the
         // lag is treated as ancillary data), so the report says so rather than implying a marginal FIM.

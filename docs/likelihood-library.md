@@ -6,6 +6,31 @@ not cover, a `custom` likelihood (typed `observed_nll` / `censored_nll` / `fishe
 `expected_observation` expressions, with exact derivatives) remains available and unchanged; it is
 the escape hatch beside the built-ins.
 
+## Built-in normal-family residual models
+
+Six `ObservationLikelihood` kinds share the additive-Gaussian shape `nll = 0.5*(ln(2*pi*V) +
+(y - pred)^2/V)`, differing only in how the variance `V` (equivalently, the residual SD `sigma`)
+depends on the prediction and the declared `role: residual` scale/shape parameters below. Every
+scale parameter (`sigma_add`, `sigma_prop`) must declare a domain inside `[0, inf)`
+(`positive`/`nonnegative`/`greater_than` with `lower >= 0`/`bounded` with `lower >= 0`); the
+compiler rejects a declaration outside that set. All six implement only left (BLQ) censoring and
+reject right/interval-censored records explicitly, by name (the `distribution` family `normal`
+has all three, if a model needs them). All six declare `ExpectedInformationSupport::ClosedForm`,
+so they work with the default `Rtr` optimizer out of the box.
+
+| kind | wire fields | `V(pred)` | notes |
+|---|---|---|---|
+| `additive_normal` | `sigma_add` | `sigma_add^2` | constant variance |
+| `proportional_normal` | `sigma_prop` | `(sigma_prop * pred)^2` | variance scales with `pred^2` |
+| `combined_normal` | `sigma_add`, `sigma_prop` | `sigma_add^2 + (sigma_prop * pred)^2` | variance-additive; the usual "combined" error model |
+| `power_normal` | `sigma_prop`, `power` | `(sigma_prop * \|pred\|^power)^2` | issue #188: generalizes `proportional_normal`'s fixed exponent `1` to a declared (fixed or fitted) `power`; `power = 1` is exactly `proportional_normal` |
+| `combined_sd_normal` | `sigma_add`, `sigma_prop` | `(sigma_add + sigma_prop * \|pred\|)^2` | issue #188: the SD-additive alternative some tools (monolix/nlmixr2) call "combined1", vs. `combined_normal`'s variance-additive "combined2"; simulated as a single shared Gaussian draw, not a sum of two independent noise sources |
+| `log_normal` | `sigma_log` | `sigma_log^2` (on the `ln(y)` scale) | `nll` includes the `+ln(y)` Jacobian term; `y`/`pred` must be positive |
+
+`power`'s domain is unrestricted (it is a shape exponent, not a scale) — declare it `real`, or
+`bounded` to pin it to a fixed value (e.g. `power = 1` reproduces `proportional_normal`, `power =
+0.5` a "power-of-a-half" model). Evidence: [`validation/likelihood/README.md`](../validation/likelihood/README.md).
+
 ## Wire form
 
 ```json

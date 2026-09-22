@@ -71,18 +71,39 @@ fn variance_dual(
     residual: &ResidualError,
     pred: &HigherOrderDual,
     sigma_duals: &[HigherOrderDual],
-) -> HigherOrderDual {
+) -> Result<HigherOrderDual> {
     match residual {
-        ResidualError::Additive { .. } => sigma_duals[0].clone().multiply_owned(&sigma_duals[0]),
+        ResidualError::Additive { .. } => {
+            Ok(sigma_duals[0].clone().multiply_owned(&sigma_duals[0]))
+        }
         ResidualError::Proportional { .. } => {
             let sp = &sigma_duals[0];
-            sp.multiply(sp).multiply_owned(pred).multiply_owned(pred)
+            Ok(sp.multiply(sp).multiply_owned(pred).multiply_owned(pred))
         }
         ResidualError::Combined { .. } => {
             let sa = &sigma_duals[0];
             let sp = &sigma_duals[1];
             let proportional = sp.multiply(sp).multiply_owned(pred).multiply_owned(pred);
-            sa.multiply(sa).add_owned(&proportional)
+            Ok(sa.multiply(sa).add_owned(&proportional))
+        }
+        ResidualError::Power { .. } => {
+            let sp = &sigma_duals[0];
+            let power = &sigma_duals[1];
+            // sigma = sigma_prop * |pred|^power = sigma_prop * exp(power * ln(|pred|)).
+            let pred_pow = pred
+                .clone()
+                .abs_owned()
+                .log_owned()?
+                .multiply_owned(power)
+                .exp_owned();
+            let sigma = sp.multiply(&pred_pow);
+            Ok(sigma.multiply(&sigma))
+        }
+        ResidualError::CombinedSd { .. } => {
+            let sa = &sigma_duals[0];
+            let sp = &sigma_duals[1];
+            let sigma = sp.multiply(&pred.clone().abs_owned()).add_owned(sa);
+            Ok(sigma.multiply(&sigma))
         }
         ResidualError::LogNormal { .. } => {
             unreachable!("log-normal variance is handled directly by its callers")
@@ -119,7 +140,7 @@ pub(crate) fn observed_nll_dual(
             Ok(nll.add_owned(&HigherOrderDual::constant(observation.ln(), n)))
         }
         _ => {
-            let variance = floor_value(variance_dual(residual, pred, sigma_duals), 1e-24);
+            let variance = floor_value(variance_dual(residual, pred, sigma_duals)?, 1e-24);
             let r = HigherOrderDual::constant(observation, n).subtract_owned(pred);
             gaussian_dual(r, variance)
         }
@@ -148,7 +169,7 @@ pub(crate) fn censored_nll_dual(
             censored_link_dual(z)
         }
         _ => {
-            let variance = floor_value(variance_dual(residual, pred, sigma_duals), 1e-24);
+            let variance = floor_value(variance_dual(residual, pred, sigma_duals)?, 1e-24);
             let w = HigherOrderDual::constant(lloq, n).subtract_owned(pred);
             let s = variance.sqrt_owned()?;
             let z = w.divide_owned(&s);
@@ -177,6 +198,14 @@ mod tests {
                 sigma_add: 0.3,
                 sigma_prop: 0.15,
             },
+            ResidualError::Power {
+                sigma_prop: 0.2,
+                power: 1.3,
+            },
+            ResidualError::CombinedSd {
+                sigma_add: 0.3,
+                sigma_prop: 0.15,
+            },
             ResidualError::LogNormal { sigma_log: 0.25 },
         ]
     }
@@ -186,6 +215,11 @@ mod tests {
             ResidualError::Additive { sigma_add } => vec![*sigma_add],
             ResidualError::Proportional { sigma_prop } => vec![*sigma_prop],
             ResidualError::Combined {
+                sigma_add,
+                sigma_prop,
+            } => vec![*sigma_add, *sigma_prop],
+            ResidualError::Power { sigma_prop, power } => vec![*sigma_prop, *power],
+            ResidualError::CombinedSd {
                 sigma_add,
                 sigma_prop,
             } => vec![*sigma_add, *sigma_prop],

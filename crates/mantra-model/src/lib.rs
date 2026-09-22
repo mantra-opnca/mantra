@@ -1341,6 +1341,20 @@ pub enum ObservationLikelihood {
         sigma_add: SemanticId,
         sigma_prop: SemanticId,
     },
+    /// Power residual error (issue #188): `sigma = sigma_prop * |prediction|^power`. `power` is a
+    /// `role: residual` parameter like every other shape/scale id here — pin it to a tight
+    /// `bounded` domain to reproduce a fixed-exponent model, or fit it.
+    PowerNormal {
+        sigma_prop: SemanticId,
+        power: SemanticId,
+    },
+    /// SD-additive combined residual error (issue #188): `sigma = sigma_add + sigma_prop *
+    /// |prediction|`, the monolix/nlmixr2 alternative to `combined_normal`'s variance-additive
+    /// `sigma_add^2 + (sigma_prop * prediction)^2`.
+    CombinedSdNormal {
+        sigma_add: SemanticId,
+        sigma_prop: SemanticId,
+    },
     LogNormal {
         sigma_log: SemanticId,
     },
@@ -2125,6 +2139,8 @@ pub enum ResidualError {
     Additive { sigma_add: f64 },
     Proportional { sigma_prop: f64 },
     Combined { sigma_add: f64, sigma_prop: f64 },
+    Power { sigma_prop: f64, power: f64 },
+    CombinedSd { sigma_add: f64, sigma_prop: f64 },
     LogNormal { sigma_log: f64 },
     Custom(Box<CompiledCustomLikelihood>),
 }
@@ -2191,6 +2207,8 @@ impl ResidualError {
             Self::Additive { .. }
             | Self::Proportional { .. }
             | Self::Combined { .. }
+            | Self::Power { .. }
+            | Self::CombinedSd { .. }
             | Self::LogNormal { .. } => prediction,
             Self::Custom(custom) => custom.expected_observation(prediction, lag),
         }
@@ -2203,6 +2221,8 @@ impl ResidualError {
             Self::Additive { .. }
             | Self::Proportional { .. }
             | Self::Combined { .. }
+            | Self::Power { .. }
+            | Self::CombinedSd { .. }
             | Self::LogNormal { .. } => ExpectedInformationSupport::ClosedForm,
             Self::Custom(custom) => custom.expected_information,
         }
@@ -2218,6 +2238,8 @@ impl ResidualError {
             Self::Additive { .. }
             | Self::Proportional { .. }
             | Self::Combined { .. }
+            | Self::Power { .. }
+            | Self::CombinedSd { .. }
             | Self::LogNormal { .. } => 1.0,
             Self::Custom(custom) => custom.expected_observation_derivative(prediction, lag),
         }
@@ -2231,6 +2253,13 @@ impl ResidualError {
                 sigma_add,
                 sigma_prop,
             } => sigma_add.powi(2) + (sigma_prop * prediction).powi(2),
+            Self::Power { sigma_prop, power } => (sigma_prop * prediction.abs().powf(*power))
+                .powi(2)
+                .max(1e-24),
+            Self::CombinedSd {
+                sigma_add,
+                sigma_prop,
+            } => (sigma_add + sigma_prop * prediction.abs()).powi(2),
             Self::LogNormal { sigma_log } => sigma_log.powi(2),
             Self::Custom(custom) => match custom.family {
                 LikelihoodFamily::BernoulliLogit => {
@@ -2271,6 +2300,24 @@ impl ResidualError {
             Self::Combined { sigma_prop, .. } => {
                 let variance = self.variance(prediction, lag).max(1e-24);
                 let derivative = 2.0 * sigma_prop.powi(2) * prediction;
+                1.0 / variance + 0.5 * (derivative / variance).powi(2)
+            }
+            Self::Power { sigma_prop, power } => {
+                let variance = self.variance(prediction, lag).max(1e-24);
+                let derivative = 2.0
+                    * power
+                    * sigma_prop.powi(2)
+                    * prediction.abs().powf(2.0 * power - 1.0)
+                    * prediction.signum();
+                1.0 / variance + 0.5 * (derivative / variance).powi(2)
+            }
+            Self::CombinedSd {
+                sigma_add,
+                sigma_prop,
+            } => {
+                let variance = self.variance(prediction, lag).max(1e-24);
+                let sigma = sigma_add + sigma_prop * prediction.abs();
+                let derivative = 2.0 * sigma * sigma_prop * prediction.signum();
                 1.0 / variance + 0.5 * (derivative / variance).powi(2)
             }
             Self::Custom(custom)
@@ -11565,7 +11612,14 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
             ) {
                 continue;
             }
-            for id in likelihood_residual_parameter_ids(&endpoint.likelihood) {
+            // `power_normal`'s `power` exponent is a shape parameter, not a scale — it is
+            // unrestricted (may be negative, zero or fractional), so only `sigma_prop` is checked
+            // here for that kind.
+            let scale_ids: Vec<SemanticId> = match &endpoint.likelihood {
+                ObservationLikelihood::PowerNormal { sigma_prop, .. } => vec![sigma_prop.clone()],
+                _ => likelihood_residual_parameter_ids(&endpoint.likelihood),
+            };
+            for id in scale_ids {
                 let Some(p) = self
                     .parameters
                     .iter()
@@ -13458,6 +13512,8 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::AdditiveNormal { .. } => "additive_normal",
         ObservationLikelihood::ProportionalNormal { .. } => "proportional_normal",
         ObservationLikelihood::CombinedNormal { .. } => "combined_normal",
+        ObservationLikelihood::PowerNormal { .. } => "power_normal",
+        ObservationLikelihood::CombinedSdNormal { .. } => "combined_sd_normal",
         ObservationLikelihood::LogNormal { .. } => "log_normal",
         ObservationLikelihood::Custom { .. } => "custom",
         ObservationLikelihood::Poisson => "poisson",
@@ -13478,6 +13534,13 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         ObservationLikelihood::AdditiveNormal { sigma_add } => vec![sigma_add.clone()],
         ObservationLikelihood::ProportionalNormal { sigma_prop } => vec![sigma_prop.clone()],
         ObservationLikelihood::CombinedNormal {
+            sigma_add,
+            sigma_prop,
+        } => vec![sigma_add.clone(), sigma_prop.clone()],
+        ObservationLikelihood::PowerNormal { sigma_prop, power } => {
+            vec![sigma_prop.clone(), power.clone()]
+        }
+        ObservationLikelihood::CombinedSdNormal {
             sigma_add,
             sigma_prop,
         } => vec![sigma_add.clone(), sigma_prop.clone()],
@@ -13586,6 +13649,17 @@ pub fn resolve_likelihood(
             sigma_add,
             sigma_prop,
         } => ResidualError::Combined {
+            sigma_add: value(sigma_add)?,
+            sigma_prop: value(sigma_prop)?,
+        },
+        ObservationLikelihood::PowerNormal { sigma_prop, power } => ResidualError::Power {
+            sigma_prop: value(sigma_prop)?,
+            power: value(power)?,
+        },
+        ObservationLikelihood::CombinedSdNormal {
+            sigma_add,
+            sigma_prop,
+        } => ResidualError::CombinedSd {
             sigma_add: value(sigma_add)?,
             sigma_prop: value(sigma_prop)?,
         },
@@ -13954,6 +14028,11 @@ pub fn resolve_likelihood(
                     sigma_add,
                     sigma_prop,
                 } => vec![*sigma_add, *sigma_prop],
+                ResidualError::Power { sigma_prop, .. } => vec![*sigma_prop],
+                ResidualError::CombinedSd {
+                    sigma_add,
+                    sigma_prop,
+                } => vec![*sigma_add, *sigma_prop],
                 ResidualError::LogNormal { sigma_log } => vec![*sigma_log],
                 ResidualError::Custom(_) => unreachable!(),
             };
@@ -13962,6 +14041,13 @@ pub fn resolve_likelihood(
                 return Err(MantraError::Validation(
                     "residual-error scales must be finite and positive in combination".into(),
                 ));
+            }
+            if let ResidualError::Power { power, .. } = &residual {
+                if !power.is_finite() {
+                    return Err(MantraError::Validation(
+                        "power_normal's power exponent must be finite".into(),
+                    ));
+                }
             }
         }
     }
@@ -17104,6 +17190,103 @@ mod tests {
         };
         *administration = AdministrationRoute::IvBolus;
         assert!(package.validate().is_err());
+    }
+
+    /// `power_normal`/`combined_sd_normal` (issue #188) compile with the declared field order,
+    /// resolve to the expected `ResidualError`, and the domain check treats `power` as an
+    /// unrestricted shape parameter (not a scale) while `sigma_prop`/`sigma_add` stay
+    /// nonnegative-scale-checked like every other built-in Gaussian kind.
+    #[test]
+    fn power_normal_and_combined_sd_normal_compile_with_correct_residual_order_and_resolve() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let mut model = serde_json::to_value(&package.scientific_model).unwrap();
+        model["parameters"].as_array_mut().unwrap().extend([
+            serde_json::json!({"id": "POWER", "value": 1.3, "unit": {"symbol": "1"},
+                "domain": "real", "role": "residual"}),
+            serde_json::json!({"id": "SIGMA_B", "value": 0.2, "unit": {"symbol": "mg/L"},
+                "domain": "nonnegative", "role": "residual"}),
+            serde_json::json!({"id": "SIGMA_C", "value": 0.3, "unit": {"symbol": "mg/L"},
+                "domain": "nonnegative", "role": "residual"}),
+            serde_json::json!({"id": "SIGMA_D", "value": 0.1, "unit": {"symbol": "1"},
+                "domain": "nonnegative", "role": "residual"}),
+        ]);
+        model["endpoints"].as_array_mut().unwrap().extend([
+            serde_json::json!({"id": "DV_POWER", "component": "PK", "prediction": "central_concentration",
+                "likelihood": {"kind": "power_normal", "sigma_prop": "SIGMA_B", "power": "POWER"}}),
+            serde_json::json!({"id": "DV_COMBINED_SD", "component": "PK", "prediction": "central_concentration",
+                "likelihood": {"kind": "combined_sd_normal", "sigma_add": "SIGMA_C", "sigma_prop": "SIGMA_D"}}),
+        ]);
+        package.scientific_model = serde_json::from_value(model).unwrap();
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.endpoint_count(), 3);
+        assert_eq!(
+            plan.endpoint_residual(1),
+            &ResidualError::Power {
+                sigma_prop: 0.2,
+                power: 1.3
+            }
+        );
+        assert_eq!(
+            plan.endpoint_residual(2),
+            &ResidualError::CombinedSd {
+                sigma_add: 0.3,
+                sigma_prop: 0.1
+            }
+        );
+        // Declared field order: power_normal is [sigma_prop, power], combined_sd_normal is
+        // [sigma_add, sigma_prop].
+        let ids = plan.residual_parameter_ids();
+        assert_eq!(
+            &ids[ids.len() - 4..],
+            &[
+                SemanticId("SIGMA_B".into()),
+                SemanticId("POWER".into()),
+                SemanticId("SIGMA_C".into()),
+                SemanticId("SIGMA_D".into()),
+            ]
+        );
+    }
+
+    /// `power`'s domain is unrestricted (it may be negative or fractional), unlike every other
+    /// residual scale in the built-in normal family, which must declare a domain inside `[0,
+    /// inf)` — `sigma_prop` still must.
+    #[test]
+    fn power_normal_domain_check_ignores_power_but_still_requires_sigma_prop_nonnegative() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let mut model = serde_json::to_value(&package.scientific_model).unwrap();
+        model["parameters"].as_array_mut().unwrap().extend([
+            serde_json::json!({"id": "POWER", "value": -1.5, "unit": {"symbol": "1"},
+                "domain": "real", "role": "residual"}),
+            serde_json::json!({"id": "SIGMA_B", "value": 0.2, "unit": {"symbol": "mg/L"},
+                "domain": "nonnegative", "role": "residual"}),
+        ]);
+        model["endpoints"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!(
+                {"id": "DV_POWER", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "power_normal", "sigma_prop": "SIGMA_B", "power": "POWER"}}
+            ));
+        package.scientific_model = serde_json::from_value(model.clone()).unwrap();
+        assert!(
+            package.compile().is_ok(),
+            "power's real domain (including negative values) is legal"
+        );
+
+        model["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .for_each(|p| {
+                if p["id"] == "SIGMA_B" {
+                    p["domain"] = serde_json::json!("real");
+                }
+            });
+        package.scientific_model = serde_json::from_value(model).unwrap();
+        assert!(
+            package.compile().is_err(),
+            "sigma_prop must still declare a domain inside [0, inf)"
+        );
     }
 
     fn two_endpoint_package(second: serde_json::Value) -> ModelPackage {

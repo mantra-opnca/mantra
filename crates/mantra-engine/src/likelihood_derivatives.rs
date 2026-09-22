@@ -32,6 +32,25 @@ fn variance_derivatives(residual: &ResidualError, prediction: f64) -> (f64, f64,
                 2.0 * sigma_prop.powi(2),
             )
         }
+        ResidualError::Power { sigma_prop, power } => {
+            let v = residual.variance(prediction, None);
+            let a = prediction.abs();
+            let k = 2.0 * power;
+            let dv = sigma_prop.powi(2) * k * a.powf(k - 1.0) * prediction.signum();
+            let d2v = sigma_prop.powi(2) * k * (k - 1.0) * a.powf(k - 2.0);
+            (v, dv, d2v)
+        }
+        ResidualError::CombinedSd {
+            sigma_add,
+            sigma_prop,
+        } => {
+            let v = residual.variance(prediction, None);
+            let a = prediction.abs();
+            let s = sigma_add + sigma_prop * a;
+            let dv = 2.0 * s * sigma_prop * prediction.signum();
+            let d2v = 2.0 * sigma_prop.powi(2);
+            (v, dv, d2v)
+        }
         ResidualError::Custom(_) => {
             unreachable!("custom likelihood does not use closed-form variance derivatives")
         }
@@ -176,6 +195,57 @@ fn variance_joint_derivatives(
                 vec![2.0 * sigma_prop.powi(2), 0.0, 4.0 * sigma_prop * prediction],
                 vec![0.0, 2.0, 0.0],
                 vec![4.0 * sigma_prop * prediction, 0.0, 2.0 * prediction.powi(2)],
+            ];
+            (v, dv, d2v)
+        }
+        ResidualError::Power { sigma_prop, power } => {
+            let v = residual.variance(prediction, None);
+            let a = prediction.abs();
+            let sign = prediction.signum();
+            let k = 2.0 * power;
+            let ln_a = a.ln();
+            let a_k = a.powf(k);
+            let a_km1 = a.powf(k - 1.0);
+            let a_km2 = a.powf(k - 2.0);
+            // Joint order matches `residual_parameter_ids`: [pred, sigma_prop, power].
+            let dv = vec![
+                sigma_prop.powi(2) * k * a_km1 * sign,
+                2.0 * sigma_prop * a_k,
+                sigma_prop.powi(2) * a_k * 2.0 * ln_a,
+            ];
+            let d2_pred_pred = sigma_prop.powi(2) * k * (k - 1.0) * a_km2;
+            let d2_pred_sigma = 4.0 * power * sigma_prop * a_km1 * sign;
+            let d2_pred_power = sigma_prop.powi(2) * sign * 2.0 * a_km1 * (1.0 + k * ln_a);
+            let d2_sigma_sigma = 2.0 * a_k;
+            let d2_sigma_power = 4.0 * sigma_prop * a_k * ln_a;
+            let d2_power_power = 4.0 * sigma_prop.powi(2) * a_k * ln_a.powi(2);
+            let d2v = vec![
+                vec![d2_pred_pred, d2_pred_sigma, d2_pred_power],
+                vec![d2_pred_sigma, d2_sigma_sigma, d2_sigma_power],
+                vec![d2_pred_power, d2_sigma_power, d2_power_power],
+            ];
+            (v, dv, d2v)
+        }
+        ResidualError::CombinedSd {
+            sigma_add,
+            sigma_prop,
+        } => {
+            let v = residual.variance(prediction, None);
+            let a = prediction.abs();
+            let sign = prediction.signum();
+            let s = sigma_add + sigma_prop * a;
+            // Joint order matches `residual_parameter_ids`: [pred, sigma_add, sigma_prop].
+            let dv = vec![2.0 * s * sigma_prop * sign, 2.0 * s, 2.0 * s * a];
+            let d2_pred_pred = 2.0 * sigma_prop.powi(2);
+            let d2_pred_add = 2.0 * sigma_prop * sign;
+            let d2_pred_prop = 2.0 * sign * (sigma_add + 2.0 * sigma_prop * a);
+            let d2_add_add = 2.0;
+            let d2_add_prop = 2.0 * a;
+            let d2_prop_prop = 2.0 * a.powi(2);
+            let d2v = vec![
+                vec![d2_pred_pred, d2_pred_add, d2_pred_prop],
+                vec![d2_pred_add, d2_add_add, d2_add_prop],
+                vec![d2_pred_prop, d2_add_prop, d2_prop_prop],
             ];
             (v, dv, d2v)
         }
@@ -375,6 +445,11 @@ mod tests {
                 sigma_add,
                 sigma_prop,
             } => vec![*sigma_add, *sigma_prop],
+            ResidualError::Power { sigma_prop, power } => vec![*sigma_prop, *power],
+            ResidualError::CombinedSd {
+                sigma_add,
+                sigma_prop,
+            } => vec![*sigma_add, *sigma_prop],
             ResidualError::LogNormal { sigma_log } => vec![*sigma_log],
             ResidualError::Custom(c) => c.parameter_values.clone(),
         }
@@ -396,6 +471,22 @@ mod tests {
                 sigma_add: *sigma_add,
                 sigma_prop: value,
             },
+            (ResidualError::Power { power, .. }, 0) => ResidualError::Power {
+                sigma_prop: value,
+                power: *power,
+            },
+            (ResidualError::Power { sigma_prop, .. }, 1) => ResidualError::Power {
+                sigma_prop: *sigma_prop,
+                power: value,
+            },
+            (ResidualError::CombinedSd { sigma_prop, .. }, 0) => ResidualError::CombinedSd {
+                sigma_add: value,
+                sigma_prop: *sigma_prop,
+            },
+            (ResidualError::CombinedSd { sigma_add, .. }, 1) => ResidualError::CombinedSd {
+                sigma_add: *sigma_add,
+                sigma_prop: value,
+            },
             (ResidualError::LogNormal { .. }, 0) => ResidualError::LogNormal { sigma_log: value },
             (ResidualError::Custom(c), idx) if idx < c.parameter_values.len() => {
                 let mut updated = c.clone();
@@ -411,6 +502,14 @@ mod tests {
             ResidualError::Additive { sigma_add: 0.5 },
             ResidualError::Proportional { sigma_prop: 0.2 },
             ResidualError::Combined {
+                sigma_add: 0.3,
+                sigma_prop: 0.15,
+            },
+            ResidualError::Power {
+                sigma_prop: 0.2,
+                power: 1.3,
+            },
+            ResidualError::CombinedSd {
                 sigma_add: 0.3,
                 sigma_prop: 0.15,
             },
