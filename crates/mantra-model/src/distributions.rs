@@ -504,6 +504,31 @@ impl E {
     fn lgamma(self) -> E {
         E(Expression::Lgamma { arg: boxed(self) })
     }
+    fn trigamma(self) -> E {
+        E(Expression::Trigamma { arg: boxed(self) })
+    }
+    /// The regularized lower incomplete gamma function `P(self, x)` (issue #82, stage 8c).
+    fn lgamma_p(self, x: E) -> E {
+        E(Expression::LgammaP {
+            a: boxed(self),
+            x: boxed(x),
+        })
+    }
+    /// The regularized upper incomplete gamma function `Q(self, x) = 1 - P(self, x)`.
+    fn lgamma_q(self, x: E) -> E {
+        E(Expression::LgammaQ {
+            a: boxed(self),
+            x: boxed(x),
+        })
+    }
+    /// The regularized incomplete beta function `I_self(a, b)` (issue #82, stage 8d).
+    fn lgamma_ix(self, a: E, b: E) -> E {
+        E(Expression::LgammaIx {
+            x: boxed(self),
+            a: boxed(a),
+            b: boxed(b),
+        })
+    }
     fn sqrt(self) -> E {
         E(Expression::Sqrt { arg: boxed(self) })
     }
@@ -673,6 +698,33 @@ fn cond_gt(lhs: E, rhs: E) -> Cond {
 /// Observations must be integers, to within `3e-7` (`|sin(pi y)| <= 1e-6`).
 fn cond_integer() -> Cond {
     cond_ge(c(1e-6), (c(std::f64::consts::PI) * y()).sin().abs())
+}
+
+/// `x` must be an integer, to within `3e-7` — the censoring-threshold analogue of `cond_integer()`
+/// (which checks the *observed* `y()`), applied instead to a `Cdf`'s own argument (bound to `lloq`
+/// or `uloq` when a censored record is scored). The elementary step-function CDFs below (issue #82,
+/// stage 8b: `bernoulli`, `geometric`, `discrete_uniform`) are exact only at an integer boundary —
+/// the grammar has no `floor`, so a non-integer threshold would otherwise be silently misread as
+/// its own distinct (wrong) point on the family's true step function rather than rejected.
+fn require_integer_threshold(x: E) -> E {
+    require(
+        SelectComparison::Ge,
+        c(1e-6),
+        (c(std::f64::consts::PI) * x).sin().abs(),
+    )
+}
+
+/// A value-branching `select`: `then` when `lhs cmp rhs` holds (decided on plain values, per
+/// `Expression::Select`'s doc comment), `otherwise` otherwise — used to build the elementary
+/// step-function CDFs below, as opposed to `require`'s domain-error use of the same primitive.
+fn select_value(cmp: SelectComparison, lhs: E, rhs: E, then: E, otherwise: E) -> E {
+    E(Expression::Select {
+        cmp,
+        lhs: boxed(lhs),
+        rhs: boxed(rhs),
+        then: boxed(then),
+        otherwise: boxed(otherwise),
+    })
 }
 
 /// The support conditions, added to the observed nll as data-only error terms.
@@ -987,9 +1039,33 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let nll = -half_nu_plus_one.clone().lgamma()
                 + (nu.clone() / c(2.0)).lgamma()
                 + c(0.5) * (nu.clone() * c(pi)).ln()
-                + sigma.ln()
-                + half_nu_plus_one * (z.sq() / nu).log1p();
-            (nll, None, Some(mu))
+                + sigma.clone().ln()
+                + half_nu_plus_one * (z.sq() / nu.clone()).log1p();
+            // F(t) = I_u(nu/2, nu/2), u = (t/sqrt(nu+t^2) + 1)/2 -- a smooth, sign-free function of
+            // t (issue #82, stage 8d): the more direct `I_x(nu/2,1/2)` form needs an explicit
+            // `sign(t)` factor, which would read the *parameter* mu (t = (x-mu)/sigma) inside a
+            // branch condition and so is not available (`select` compares only data); this
+            // algebraically equivalent form has no branch to avoid in the first place. Verified
+            // against `scipy.stats.t.cdf` to machine precision as part of this stage's evidence.
+            let student_t_u = |nu: E, t: E| (t.clone() / (nu + t.sq()).sqrt() + c(1.0)) / c(2.0);
+            let (m_cdf, s_cdf, n_cdf) = (mu.clone(), sigma.clone(), nu.clone());
+            let (m_sf, s_sf, n_sf) = (mu.clone(), sigma.clone(), nu.clone());
+            let cdf = Cdf::new(
+                move |x| {
+                    let t = (x - m_cdf.clone()) / s_cdf.clone();
+                    let half_nu = n_cdf.clone() / c(2.0);
+                    let u = student_t_u(n_cdf.clone(), t);
+                    u.lgamma_ix(half_nu.clone(), half_nu).ln()
+                },
+                move |x| {
+                    let t = (x - m_sf.clone()) / s_sf.clone();
+                    let half_nu = n_sf.clone() / c(2.0);
+                    // S(t) = 1 - F(t) = I_{u(-t)}(nu/2, nu/2) by the a=b beta symmetry.
+                    let u = student_t_u(n_sf.clone(), -t);
+                    u.lgamma_ix(half_nu.clone(), half_nu).ln()
+                },
+            );
+            (nll, Some(cdf), Some(mu))
         }
         F::Cauchy => {
             let (mu, sigma) = (p.p("mu"), p.p("sigma"));
@@ -1068,31 +1144,55 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
                 - alpha.clone() * beta.clone().ln()
                 - (alpha.clone() - c(1.0)) * y().ln()
                 + beta.clone() * y();
-            (nll, None, Some(alpha / beta))
+            let (a, b) = (alpha.clone(), beta.clone());
+            let (a2, b2) = (alpha.clone(), beta.clone());
+            let cdf = Cdf::new(
+                move |x| a.clone().lgamma_p(b.clone() * x).ln(),
+                move |x| a2.clone().lgamma_q(b2.clone() * x).ln(),
+            );
+            (nll, Some(cdf), Some(alpha / beta))
         }
         F::GammaMean => {
             let (mu, alpha) = (p.p("mu"), p.p("alpha"));
             let beta = alpha.clone() / mu.clone();
             let nll = alpha.clone().lgamma()
                 - alpha.clone() * beta.clone().ln()
-                - (alpha - c(1.0)) * y().ln()
-                + beta * y();
-            (nll, None, Some(mu))
+                - (alpha.clone() - c(1.0)) * y().ln()
+                + beta.clone() * y();
+            let (a, b) = (alpha.clone(), beta.clone());
+            let cdf = Cdf::new(
+                move |x| a.clone().lgamma_p(b.clone() * x).ln(),
+                move |x| alpha.clone().lgamma_q(beta.clone() * x).ln(),
+            );
+            (nll, Some(cdf), Some(mu))
         }
         F::InvGamma => {
             let (alpha, beta) = (p.p("alpha"), p.p("beta"));
             let nll = alpha.clone().lgamma() - alpha.clone() * beta.clone().ln()
-                + (alpha + c(1.0)) * y().ln()
-                + beta / y();
-            (nll, None, None)
+                + (alpha.clone() + c(1.0)) * y().ln()
+                + beta.clone() / y();
+            // X ~ InvGamma(alpha, beta) <=> 1/X ~ Gamma(alpha, rate=beta), so
+            // P(X < x) = P(1/X > 1/x) = Q(alpha, beta/x) and P(X > x) = P(alpha, beta/x).
+            let (a, b) = (alpha.clone(), beta.clone());
+            let cdf = Cdf::new(
+                move |x| a.clone().lgamma_q(b.clone() / x).ln(),
+                move |x| alpha.clone().lgamma_p(beta.clone() / x).ln(),
+            );
+            (nll, Some(cdf), None)
         }
         F::ChiSquare => {
             let nu = p.p("nu");
             let half = nu.clone() / c(2.0);
             let nll = half.clone().lgamma() + half.clone() * c(std::f64::consts::LN_2)
-                - (half - c(1.0)) * y().ln()
+                - (half.clone() - c(1.0)) * y().ln()
                 + y() / c(2.0);
-            (nll, None, Some(nu))
+            // Chi-square(nu) = Gamma(shape=nu/2, rate=1/2).
+            let h = half.clone();
+            let cdf = Cdf::new(
+                move |x| h.clone().lgamma_p(x / c(2.0)).ln(),
+                move |x| half.clone().lgamma_q(x / c(2.0)).ln(),
+            );
+            (nll, Some(cdf), Some(nu))
         }
         F::Exponential => {
             let beta = p.p("beta");
@@ -1228,21 +1328,46 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
             let nll = alpha.clone().lbeta(beta.clone())
                 - (alpha.clone() - c(1.0)) * y().ln()
                 - (beta.clone() - c(1.0)) * (c(1.0) - y()).ln();
-            (nll, None, Some(alpha.clone() / (alpha + beta)))
+            let (a, b, a2, b2) = (alpha.clone(), beta.clone(), alpha.clone(), beta.clone());
+            let cdf = Cdf::new(
+                move |x| x.lgamma_ix(a.clone(), b.clone()).ln(),
+                move |x| (c(1.0) - x).lgamma_ix(b2.clone(), a2.clone()).ln(),
+            );
+            (nll, Some(cdf), Some(alpha.clone() / (alpha + beta)))
         }
         F::BetaProportion => {
             let (mu, kappa) = (p.p("mu"), p.p("kappa"));
             let alpha = mu.clone() * kappa.clone();
             let beta = (c(1.0) - mu.clone()) * kappa;
             let nll = alpha.clone().lbeta(beta.clone())
-                - (alpha - c(1.0)) * y().ln()
-                - (beta - c(1.0)) * (c(1.0) - y()).ln();
-            (nll, None, Some(mu))
+                - (alpha.clone() - c(1.0)) * y().ln()
+                - (beta.clone() - c(1.0)) * (c(1.0) - y()).ln();
+            let (a, b, a2, b2) = (alpha.clone(), beta.clone(), alpha, beta);
+            let cdf = Cdf::new(
+                move |x| x.lgamma_ix(a.clone(), b.clone()).ln(),
+                move |x| (c(1.0) - x).lgamma_ix(b2.clone(), a2.clone()).ln(),
+            );
+            (nll, Some(cdf), Some(mu))
         }
         F::Poisson => {
             let lambda = p.p("lambda");
             let nll = lambda.clone() - y() * lambda.clone().ln() + (y() + c(1.0)).lgamma();
-            (nll, None, Some(lambda))
+            let lambda_for_cdf = lambda.clone();
+            let lambda_for_sf = lambda.clone();
+            // P(N <= k) = Q(k+1, lambda) (the standard Poisson/incomplete-gamma identity), so
+            // P(Y < x) = P(Y <= x-1) = Q(x, lambda) and P(Y > x) = 1 - Q(x+1, lambda) = P(x+1, lambda),
+            // both exact only at an integer `x` (checked by `require_integer_threshold`).
+            let cdf = Cdf::new(
+                move |x| {
+                    let x = x.clone() + require_integer_threshold(x);
+                    x.lgamma_q(lambda_for_cdf.clone()).ln()
+                },
+                move |x| {
+                    let x = x.clone() + require_integer_threshold(x);
+                    (x + c(1.0)).lgamma_p(lambda_for_sf.clone()).ln()
+                },
+            );
+            (nll, Some(cdf), Some(lambda))
         }
         F::NegBinomial2 => {
             let (mu, phi) = (p.p("mu"), p.p("phi"));
@@ -1250,19 +1375,63 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
                 (y() + phi.clone()).lgamma() - phi.clone().lgamma() - (y() + c(1.0)).lgamma()
                     + phi.clone() * (phi.clone() / (phi.clone() + mu.clone())).ln()
                     + y() * (mu.clone() / (phi.clone() + mu.clone())).ln();
-            (-log_pmf, None, Some(mu))
+            // P(Y <= k) = I_prob(phi, k+1), prob = phi/(phi+mu) (the standard negative-binomial/
+            // incomplete-beta identity), so P(Y < x) = I_prob(phi, x) and
+            // P(Y > x) = 1 - I_prob(phi, x+1) = I_{1-prob}(x+1, phi), both exact only at an
+            // integer `x`.
+            let prob = phi.clone() / (phi.clone() + mu.clone());
+            let (phi_cdf, prob_cdf) = (phi.clone(), prob.clone());
+            let (phi_sf, prob_sf) = (phi.clone(), prob);
+            let cdf = Cdf::new(
+                move |x| {
+                    let x = x.clone() + require_integer_threshold(x);
+                    prob_cdf.clone().lgamma_ix(phi_cdf.clone(), x).ln()
+                },
+                move |x| {
+                    let x = x.clone() + require_integer_threshold(x);
+                    (c(1.0) - prob_sf.clone())
+                        .lgamma_ix(x + c(1.0), phi_sf.clone())
+                        .ln()
+                },
+            );
+            (-log_pmf, Some(cdf), Some(mu))
         }
         F::Binomial => {
             let (n, theta) = (p.p("n"), p.p("theta"));
             let log_pmf = lchoose(n.clone(), y())
                 + y() * theta.clone().ln()
                 + (n.clone() - y()) * (c(1.0) - theta.clone()).ln();
-            (-log_pmf, None, Some(n * theta))
+            // P(Y <= k) = I_{1-theta}(n-k, k+1) (the standard binomial/incomplete-beta identity), so
+            // P(Y < x) = I_{1-theta}(n-x+1, x) and P(Y > x) = I_theta(x+1, n-x), both exact only at
+            // an integer `x`.
+            let (n_cdf, theta_cdf) = (n.clone(), theta.clone());
+            let (n_sf, theta_sf) = (n.clone(), theta.clone());
+            let cdf = Cdf::new(
+                move |x| {
+                    let x = x.clone() + require_integer_threshold(x);
+                    (c(1.0) - theta_cdf.clone())
+                        .lgamma_ix(n_cdf.clone() - x.clone() + c(1.0), x)
+                        .ln()
+                },
+                move |x| {
+                    let x = x.clone() + require_integer_threshold(x);
+                    theta_sf
+                        .clone()
+                        .lgamma_ix(x.clone() + c(1.0), n_sf.clone() - x)
+                        .ln()
+                },
+            );
+            (-log_pmf, Some(cdf), Some(n * theta))
         }
         F::Bernoulli => {
             let theta = p.p("theta");
             let log_pmf = y() * theta.clone().ln() + (c(1.0) - y()) * (c(1.0) - theta.clone()).ln();
-            (-log_pmf, None, Some(theta))
+            let (theta_for_cdf, theta_for_sf) = (theta.clone(), theta.clone());
+            let cdf = Cdf::new(
+                move |x| bernoulli_log_cdf(theta_for_cdf.clone(), x),
+                move |x| bernoulli_log_sf(theta_for_sf.clone(), x),
+            );
+            (-log_pmf, Some(cdf), Some(theta))
         }
         F::BetaBinomial => {
             let (n, alpha, beta) = (p.p("n"), p.p("alpha"), p.p("beta"));
@@ -1274,7 +1443,13 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
         F::Geometric => {
             let prob = p.p("p");
             let log_pmf = prob.clone().ln() + y() * (c(1.0) - prob.clone()).ln();
-            (-log_pmf, None, Some((c(1.0) - prob.clone()) / prob))
+            let prob_for_cdf = prob.clone();
+            let prob_for_sf = prob.clone();
+            let cdf = Cdf::new(
+                move |x| geometric_log_cdf(prob_for_cdf.clone(), x),
+                move |x| geometric_log_sf(prob_for_sf.clone(), x),
+            );
+            (-log_pmf, Some(cdf), Some((c(1.0) - prob.clone()) / prob))
         }
         F::ShiftedBinomial => {
             let (n, theta) = (p.p("n"), p.p("theta"));
@@ -1287,10 +1462,76 @@ fn formulas(family: DistributionFamily, p: &Params) -> Formulas {
         F::DiscreteUniform => {
             let (lower, upper) = (p.p("lower"), p.p("upper"));
             let nll = (upper.clone() - lower.clone() + c(1.0)).ln();
-            (nll, None, Some((lower + upper) / c(2.0)))
+            let (lower_cdf, upper_cdf) = (lower.clone(), upper.clone());
+            let (lower_sf, upper_sf) = (lower.clone(), upper.clone());
+            let cdf = Cdf::new(
+                move |x| discrete_uniform_log_cdf(lower_cdf.clone(), upper_cdf.clone(), x),
+                move |x| discrete_uniform_log_sf(lower_sf.clone(), upper_sf.clone(), x),
+            );
+            (nll, Some(cdf), Some((lower + upper) / c(2.0)))
         }
         F::OrderedLogistic => ordered_logistic(p),
     }
+}
+
+/// `ln P(Y < x)` for `bernoulli(theta)` (support `{0, 1}`), at an integer `x` (checked by
+/// `require_integer_threshold`): `0` for `x <= 0`, `1 - theta` for `x == 1`, `1` for `x >= 2`.
+fn bernoulli_log_cdf(theta: E, x: E) -> E {
+    let x = x.clone() + require_integer_threshold(x);
+    let value = select_value(
+        SelectComparison::Ge,
+        c(0.0),
+        x.clone(),
+        c(0.0),
+        select_value(SelectComparison::Ge, x, c(2.0), c(1.0), c(1.0) - theta),
+    );
+    value.ln()
+}
+
+/// `ln P(Y > x)` for `bernoulli(theta)`: `1` for `x < 0`, `theta` for `x == 0`, `0` for `x >= 1`.
+fn bernoulli_log_sf(theta: E, x: E) -> E {
+    let x = x.clone() + require_integer_threshold(x);
+    let value = select_value(
+        SelectComparison::Gt,
+        c(0.0),
+        x.clone(),
+        c(1.0),
+        select_value(SelectComparison::Ge, x, c(1.0), c(0.0), theta),
+    );
+    value.ln()
+}
+
+/// `ln P(Y < x)` for `geometric(prob)` (support `y >= 0` integer, `y` failures before the first
+/// success): `1 - (1-prob)^x` for `x >= 0` (exact at every integer `x`, including `x = 0`, where it
+/// is `0`), `0` for `x < 0` (the direct formula would otherwise go negative there).
+fn geometric_log_cdf(prob: E, x: E) -> E {
+    let x = x.clone() + require_integer_threshold(x);
+    let formula = c(1.0) - (c(1.0) - prob).pow(x.clone());
+    select_value(SelectComparison::Gt, c(0.0), x, c(0.0), formula).ln()
+}
+
+/// `ln P(Y > x)` for `geometric(prob)`: `(1-prob)^(x+1)` for `x >= -1` (exact at every integer
+/// `x >= 0`, and at `x = -1`, where it is `1`), `1` for `x < -1`.
+fn geometric_log_sf(prob: E, x: E) -> E {
+    let x = x.clone() + require_integer_threshold(x);
+    let formula = (c(1.0) - prob).pow(x.clone() + c(1.0));
+    select_value(SelectComparison::Gt, c(-1.0), x, c(1.0), formula).ln()
+}
+
+/// `ln P(Y < x)` for `discrete_uniform(lower, upper)`: the pmf is uniform over the integers
+/// `lower..=upper`, so `P(Y < x) = clamp((x - lower) / (upper - lower + 1), 0, 1)` is exact at
+/// every integer `x` and the clamp handles both tails without a separate branch.
+fn discrete_uniform_log_cdf(lower: E, upper: E, x: E) -> E {
+    let x = x.clone() + require_integer_threshold(x);
+    let count = upper - lower.clone() + c(1.0);
+    ((x - lower) / count).max(c(0.0)).min(c(1.0)).ln()
+}
+
+/// `ln P(Y > x)` for `discrete_uniform(lower, upper)`: `clamp((upper - x) / (upper-lower+1), 0, 1)`.
+fn discrete_uniform_log_sf(lower: E, upper: E, x: E) -> E {
+    let x = x.clone() + require_integer_threshold(x);
+    let count = upper.clone() - lower + c(1.0);
+    ((upper - x) / count).max(c(0.0)).min(c(1.0)).ln()
 }
 
 fn ordered_logistic(p: &Params) -> Formulas {
@@ -1411,6 +1652,33 @@ fn parameter_information(family: DistributionFamily, name: &str, p: &Params) -> 
         (F::LogLogistic, "alpha") => p.p("beta").sq() / (c(3.0) * p.p("alpha").sq()),
         (F::Pareto, "alpha") => p.p("alpha").sq().recip(),
         (F::Poisson, "lambda") => p.p("lambda").recip(),
+        // Var(ln Y) for Y ~ Gamma(shape=a) is trigamma(a) regardless of rate, and chi-square(nu) =
+        // Gamma(shape=nu/2, rate=1/2); the nll's score in nu is `0.5 * (digamma(nu/2) + ln2 - ln y)`,
+        // an unbiased estimator of 0 (E[ln Y] = digamma(nu/2) + ln2), so its variance is
+        // `0.25 * trigamma(nu/2)`.
+        (F::ChiSquare, "nu") => c(0.25) * (p.p("nu") / c(2.0)).trigamma(),
+        // Beta(alpha,beta): the nll's score in alpha is `digamma(alpha)-digamma(alpha+beta)-ln(y)`,
+        // an unbiased estimator of 0 (E[ln Y] = digamma(alpha)-digamma(alpha+beta)); its variance is
+        // Var(ln Y) = trigamma(alpha) - trigamma(alpha+beta) (standard Beta-distribution identity).
+        // Symmetric in beta.
+        (F::Beta, "alpha") => {
+            let (alpha, beta) = (p.p("alpha"), p.p("beta"));
+            alpha.clone().trigamma() - (alpha + beta).trigamma()
+        }
+        (F::Beta, "beta") => {
+            let (alpha, beta) = (p.p("alpha"), p.p("beta"));
+            beta.clone().trigamma() - (alpha + beta).trigamma()
+        }
+        // BetaProportion(mu,kappa), alpha=mu*kappa, beta=(1-mu)*kappa: the nll's score in mu is
+        // `kappa*(digamma(alpha)-digamma(beta)-ln(y)+ln(1-y))`, an unbiased estimator of 0; its
+        // variance is `kappa^2 * Var(ln Y - ln(1-Y)) = kappa^2 * (trigamma(alpha)+trigamma(beta))`
+        // (Cov(ln Y, ln(1-Y)) = -trigamma(alpha+beta) cancels the cross term exactly).
+        (F::BetaProportion, "mu") => {
+            let (mu, kappa) = (p.p("mu"), p.p("kappa"));
+            let alpha = mu.clone() * kappa.clone();
+            let beta = (c(1.0) - mu) * kappa.clone();
+            kappa.sq() * (alpha.trigamma() + beta.trigamma())
+        }
         (F::NegBinomial2, "mu") => {
             let (mu, phi) = (p.p("mu"), p.p("phi"));
             phi.clone() / (mu.clone() * (mu + phi))
@@ -1650,4 +1918,489 @@ pub(crate) fn compiled_bindings_at(
             ParameterBinding::Constant { value } => crate::CompiledBinding::Constant(*value),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod censoring_tests {
+    //! Issue #82, stage 8b: the "free" elementary-CDF censoring wins (`bernoulli`, `geometric`,
+    //! `discrete_uniform`) need no incomplete-gamma/-beta machinery, so they get their own compact
+    //! closed-form checks here rather than waiting on the full scipy-grid validation slice
+    //! (`validation/likelihood_library/`, regenerated separately by `just validation`).
+    use super::*;
+    use crate::{special_functions, CensoringLimits};
+
+    fn eval(expression: &Expression, limits: CensoringLimits) -> f64 {
+        crate::evaluate_likelihood_expression(
+            expression,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            0.3, // arbitrary prediction; only relevant where a parameter binds to it
+            None,
+            limits,
+        )
+        .unwrap()
+    }
+
+    fn eval_err(expression: &Expression, limits: CensoringLimits) -> bool {
+        crate::evaluate_likelihood_expression(
+            expression,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            0.3,
+            None,
+            limits,
+        )
+        .is_err()
+    }
+
+    #[test]
+    fn bernoulli_censoring_matches_the_closed_form_step_function() {
+        let bindings = BTreeMap::from([(
+            "theta".to_string(),
+            ParameterBinding::Constant { value: 0.3 },
+        )]);
+        let built = build(DistributionFamily::Bernoulli, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+
+        // P(Y < 1) = 1 - theta = 0.7.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(1.0), None)) - (-0.7_f64.ln())).abs() < 1e-12
+        );
+        // P(Y > 0) = theta = 0.3.
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(0.0))) - (-0.3_f64.ln())).abs() < 1e-12
+        );
+        // A non-integer threshold is an explicit record error, not a silently interpolated value.
+        assert!(eval_err(&left, CensoringLimits::new(Some(0.5), None)));
+    }
+
+    #[test]
+    fn geometric_censoring_matches_the_closed_form_step_function() {
+        let bindings =
+            BTreeMap::from([("p".to_string(), ParameterBinding::Constant { value: 0.25 })]);
+        let built = build(DistributionFamily::Geometric, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+
+        // P(Y < 3) = 1 - (1-p)^3 = 1 - 0.75^3 = 0.578125.
+        let expected_left = 1.0 - 0.75_f64.powi(3);
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(3.0), None)) - (-expected_left.ln())).abs()
+                < 1e-12
+        );
+        // P(Y > 3) = (1-p)^4 = 0.75^4 = 0.31640625.
+        let expected_right = 0.75_f64.powi(4);
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(3.0))) - (-expected_right.ln())).abs()
+                < 1e-12
+        );
+        assert!(eval_err(&left, CensoringLimits::new(Some(2.5), None)));
+    }
+
+    #[test]
+    fn discrete_uniform_censoring_matches_the_closed_form_ramp() {
+        let bindings = BTreeMap::from([
+            (
+                "lower".to_string(),
+                ParameterBinding::Constant { value: 1.0 },
+            ),
+            (
+                "upper".to_string(),
+                ParameterBinding::Constant { value: 10.0 },
+            ),
+        ]);
+        let built = build(DistributionFamily::DiscreteUniform, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        let interval = built.interval_censored_nll.unwrap();
+
+        // Uniform over {1, ..., 10}: P(Y < 4) = (4-1)/10 = 0.3.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(4.0), None)) - (-0.3_f64.ln())).abs() < 1e-12
+        );
+        // P(Y > 7) = (10-7)/10 = 0.3.
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(7.0))) - (-0.3_f64.ln())).abs() < 1e-12
+        );
+        // P(4 < Y < 8)... i.e. interval contribution for lloq=4, uloq=8: P(4<=Y<8) here reads as
+        // -[ln F(8) + ln(1 - F(4)/F(8))] = -ln(F(8) - F(4)) = -ln(0.7 - 0.3) = -ln(0.4).
+        assert!(
+            (eval(&interval, CensoringLimits::new(Some(4.0), Some(8.0))) - (-0.4_f64.ln())).abs()
+                < 1e-9
+        );
+        assert!(eval_err(&left, CensoringLimits::new(Some(3.5), None)));
+    }
+
+    /// Reference values below are `scipy.stats`/`scipy.special` (`gamma`, `invgamma`, `chi2`,
+    /// `poisson`, `gammainc`/`gammaincc`) at the same parameters, computed independently of this
+    /// crate — issue #82, stage 8c.
+    #[test]
+    fn gamma_censoring_matches_scipy() {
+        let bindings = BTreeMap::from([
+            (
+                "alpha".to_string(),
+                ParameterBinding::Constant { value: 2.5 },
+            ),
+            (
+                "beta".to_string(),
+                ParameterBinding::Constant { value: 1.5 },
+            ),
+        ]);
+        let built = build(DistributionFamily::Gamma, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        // scipy.stats.gamma(2.5, scale=1/1.5): cdf(3) = 0.8909358420502275, sf(3) = 0.10906415794977249.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(3.0), None))
+                - (-0.890_935_842_050_227_5_f64.ln()))
+            .abs()
+                < 1e-10
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(3.0)))
+                - (-0.109_064_157_949_772_49_f64.ln()))
+            .abs()
+                < 1e-10
+        );
+    }
+
+    #[test]
+    fn gamma_mean_censoring_matches_scipy() {
+        let bindings = BTreeMap::from([
+            ("mu".to_string(), ParameterBinding::Constant { value: 4.0 }),
+            (
+                "alpha".to_string(),
+                ParameterBinding::Constant { value: 2.5 },
+            ),
+        ]);
+        let built = build(DistributionFamily::GammaMean, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        // scipy.stats.gamma(2.5, scale=1/(2.5/4.0)).cdf(5) = 0.7173527034059329.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(5.0), None))
+                - (-0.717_352_703_405_932_9_f64.ln()))
+            .abs()
+                < 1e-10
+        );
+    }
+
+    #[test]
+    fn inv_gamma_censoring_matches_scipy() {
+        let bindings = BTreeMap::from([
+            (
+                "alpha".to_string(),
+                ParameterBinding::Constant { value: 3.0 },
+            ),
+            (
+                "beta".to_string(),
+                ParameterBinding::Constant { value: 2.0 },
+            ),
+        ]);
+        let built = build(DistributionFamily::InvGamma, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        // scipy.stats.invgamma(3.0, scale=2.0): cdf(1.5) = 0.8493685561506752, sf(1.5) = 0.15063144384932478.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(1.5), None))
+                - (-0.849_368_556_150_675_2_f64.ln()))
+            .abs()
+                < 1e-10
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(1.5)))
+                - (-0.150_631_443_849_324_78_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+    }
+
+    #[test]
+    fn chi_square_censoring_matches_scipy() {
+        let bindings =
+            BTreeMap::from([("nu".to_string(), ParameterBinding::Constant { value: 5.0 })]);
+        let built = build(DistributionFamily::ChiSquare, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        // scipy.stats.chi2(5): cdf(3) = 0.3000141641213724, sf(3) = 0.6999858358786276.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(3.0), None))
+                - (-0.300_014_164_121_372_4_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(3.0)))
+                - (-0.699_985_835_878_627_6_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+    }
+
+    #[test]
+    fn chi_square_fisher_weight_matches_trigamma() {
+        // Only a prediction-bound parameter gets a Fisher weight, so `nu` must be prediction-bound
+        // here (unlike the constant-bound censoring check above, which needs no Fisher weight).
+        let bindings = BTreeMap::from([(
+            "nu".to_string(),
+            ParameterBinding::Prediction {
+                link: ParameterLink::Log,
+            },
+        )]);
+        let built = build(DistributionFamily::ChiSquare, &bindings).unwrap();
+        let fisher_weight = built.fisher_weight.unwrap();
+        let nu = 5.0_f64;
+        // The Fisher weight is for the *prediction*, so the log link's Jacobian (d nu / d
+        // prediction = nu) is squared in: I(prediction) = I(nu) * nu^2.
+        let expected = 0.25 * special_functions::polygamma(1, nu / 2.0) * nu * nu;
+        let value = crate::evaluate_likelihood_expression(
+            &fisher_weight,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            nu.ln(), // prediction = ln(nu) under the log link
+            None,
+            CensoringLimits::NONE,
+        )
+        .unwrap();
+        assert!((value - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn poisson_censoring_matches_scipy_and_requires_an_integer_threshold() {
+        let bindings = BTreeMap::from([(
+            "lambda".to_string(),
+            ParameterBinding::Constant { value: 4.0 },
+        )]);
+        let built = build(DistributionFamily::Poisson, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        // scipy.stats.poisson(4): P(Y<3) = cdf(2) = 0.2381033055535443, P(Y>3) = sf(3) = 0.566529879633291.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(3.0), None))
+                - (-0.238_103_305_553_544_3_f64.ln()))
+            .abs()
+                < 1e-10
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(3.0)))
+                - (-0.566_529_879_633_291_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+        assert!(eval_err(&left, CensoringLimits::new(Some(2.5), None)));
+    }
+
+    /// Reference values below are `scipy.stats`/`scipy.special` at the same parameters, computed
+    /// independently of this crate — issue #82, stage 8d.
+    #[test]
+    fn beta_censoring_and_fisher_weight_match_scipy_and_trigamma() {
+        let bindings = BTreeMap::from([
+            (
+                "alpha".to_string(),
+                ParameterBinding::Constant { value: 2.0 },
+            ),
+            (
+                "beta".to_string(),
+                ParameterBinding::Constant { value: 5.0 },
+            ),
+        ]);
+        let built = build(DistributionFamily::Beta, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        // scipy.stats.beta(2,5): cdf(0.3) = 0.5798250000000003, sf(0.3) = 0.4201749999999998.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(0.3), None))
+                - (-0.579_825_000_000_000_3_f64.ln()))
+            .abs()
+                < 1e-10
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(0.3)))
+                - (-0.420_174_999_999_999_8_f64.ln()))
+            .abs()
+                < 1e-10
+        );
+
+        // Fisher weight: I(alpha) = trigamma(alpha) - trigamma(alpha+beta), on a prediction-bound
+        // alpha (only a prediction-bound parameter gets a Fisher weight); the log link's Jacobian
+        // (d alpha / d prediction = alpha) is squared in.
+        let bindings_pred = BTreeMap::from([
+            (
+                "alpha".to_string(),
+                ParameterBinding::Prediction {
+                    link: ParameterLink::Log,
+                },
+            ),
+            (
+                "beta".to_string(),
+                ParameterBinding::Constant { value: 5.0 },
+            ),
+        ]);
+        let built_pred = build(DistributionFamily::Beta, &bindings_pred).unwrap();
+        let fisher_weight = built_pred.fisher_weight.unwrap();
+        let alpha = 2.0_f64;
+        let beta_param = 5.0_f64;
+        let expected = (special_functions::polygamma(1, alpha)
+            - special_functions::polygamma(1, alpha + beta_param))
+            * alpha
+            * alpha;
+        let value = crate::evaluate_likelihood_expression(
+            &fisher_weight,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            alpha.ln(),
+            None,
+            CensoringLimits::NONE,
+        )
+        .unwrap();
+        assert!((value - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn beta_proportion_censoring_and_fisher_weight_match_scipy() {
+        let bindings = BTreeMap::from([
+            ("mu".to_string(), ParameterBinding::Constant { value: 0.4 }),
+            (
+                "kappa".to_string(),
+                ParameterBinding::Constant { value: 10.0 },
+            ),
+        ]);
+        let built = build(DistributionFamily::BetaProportion, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        // scipy.stats.beta(mu*kappa, (1-mu)*kappa).cdf(0.3) = 0.27034090199999994.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(0.3), None))
+                - (-0.270_340_901_999_999_94_f64.ln()))
+            .abs()
+                < 1e-10
+        );
+
+        let bindings_pred = BTreeMap::from([
+            (
+                "mu".to_string(),
+                ParameterBinding::Prediction {
+                    link: ParameterLink::Logit,
+                },
+            ),
+            (
+                "kappa".to_string(),
+                ParameterBinding::Constant { value: 10.0 },
+            ),
+        ]);
+        let built_pred = build(DistributionFamily::BetaProportion, &bindings_pred).unwrap();
+        let fisher_weight = built_pred.fisher_weight.unwrap();
+        let mu = 0.4_f64;
+        // kappa = 10.0. Var(mu) = kappa^2 * (trigamma(mu*kappa) + trigamma((1-mu)*kappa)) = 46.514591147423054;
+        // the logit link's Jacobian (d mu / d prediction = mu*(1-mu)) is squared in.
+        let info_mu = 46.514_591_147_423_054;
+        let jacobian = mu * (1.0 - mu);
+        let expected = info_mu * jacobian * jacobian;
+        let prediction = (mu / (1.0 - mu)).ln(); // logit(mu)
+        let value = crate::evaluate_likelihood_expression(
+            &fisher_weight,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            prediction,
+            None,
+            CensoringLimits::NONE,
+        )
+        .unwrap();
+        assert!((value - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn student_t_censoring_matches_scipy_on_both_sides_of_the_location() {
+        let bindings = BTreeMap::from([
+            ("nu".to_string(), ParameterBinding::Constant { value: 5.0 }),
+            ("mu".to_string(), ParameterBinding::Constant { value: 1.0 }),
+            (
+                "sigma".to_string(),
+                ParameterBinding::Constant { value: 2.0 },
+            ),
+        ]);
+        let built = build(DistributionFamily::StudentT, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        // scipy.stats.t(5): at x=3.5 (t=1.25, above mu): cdf=0.8666918885237438, sf=0.13330811147625618.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(3.5), None))
+                - (-0.866_691_888_523_743_8_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(3.5)))
+                - (-0.133_308_111_476_256_18_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+        // At x=-2.0 (t=-1.5, below mu): cdf=0.09695184012123657, sf=0.9030481598787634. This side
+        // of `mu` is exactly the case a parameter-dependent `select` on sign(t) could not reach
+        // (mu is a fitted parameter, so `t`'s sign is not data-only) -- the branch-free identity
+        // this CDF uses has no such restriction.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(-2.0), None))
+                - (-0.096_951_840_121_236_57_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(-2.0)))
+                - (-0.903_048_159_878_763_4_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+    }
+
+    #[test]
+    fn binomial_censoring_matches_scipy_and_requires_an_integer_threshold() {
+        let bindings = BTreeMap::from([
+            ("n".to_string(), ParameterBinding::Constant { value: 10.0 }),
+            (
+                "theta".to_string(),
+                ParameterBinding::Constant { value: 0.3 },
+            ),
+        ]);
+        let built = build(DistributionFamily::Binomial, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        // scipy.stats.binom(10, 0.3): P(Y<4) = cdf(3) = 0.6496107184000002, P(Y>6) = sf(6) = 0.010592078399999996.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(4.0), None))
+                - (-0.649_610_718_400_000_2_f64.ln()))
+            .abs()
+                < 1e-9
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(6.0)))
+                - (-0.010_592_078_399_999_996_f64.ln()))
+            .abs()
+                < 1e-8
+        );
+        assert!(eval_err(&left, CensoringLimits::new(Some(3.5), None)));
+    }
+
+    #[test]
+    fn neg_binomial_2_censoring_matches_scipy_and_requires_an_integer_threshold() {
+        let bindings = BTreeMap::from([
+            ("mu".to_string(), ParameterBinding::Constant { value: 3.0 }),
+            ("phi".to_string(), ParameterBinding::Constant { value: 4.0 }),
+        ]);
+        let built = build(DistributionFamily::NegBinomial2, &bindings).unwrap();
+        let left = built.censored_nll.unwrap();
+        let right = built.right_censored_nll.unwrap();
+        // scipy.stats.nbinom(phi, phi/(phi+mu)): P(Y<2) = cdf(1) = 0.28940322484679, P(Y>5) = sf(5) = 0.13467680844490562.
+        assert!(
+            (eval(&left, CensoringLimits::new(Some(2.0), None)) - (-0.289_403_224_846_79_f64.ln()))
+                .abs()
+                < 1e-9
+        );
+        assert!(
+            (eval(&right, CensoringLimits::new(None, Some(5.0)))
+                - (-0.134_676_808_444_905_62_f64.ln()))
+            .abs()
+                < 1e-8
+        );
+        assert!(eval_err(&left, CensoringLimits::new(Some(2.5), None)));
+    }
 }

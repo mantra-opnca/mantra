@@ -1286,10 +1286,13 @@ fn gap_evidence() -> Value {
 }
 
 fn generality_evidence() -> Value {
-    // (a) A family with no closed-form Fisher weight through the default Rtr.
+    // (a) A family with no closed-form Fisher weight through the default Rtr. `skew_normal`, not
+    // `beta_proportion`: issue #82 stage 8 gave `beta_proportion` a closed-form Fisher weight (via
+    // trigamma), so it is no longer an `Unsupported`-information example; `skew_normal`'s Fisher
+    // weight is a structurally different derivation, unaffected by that gap.
     let mut scenario = library_recovery::scenarios()
         .into_iter()
-        .find(|s| s.family == "beta_proportion")
+        .find(|s| s.family == "skew_normal")
         .unwrap();
     scenario.optimizer = OptimizerKind::Rtr;
     let mut runs = Vec::new();
@@ -1427,7 +1430,7 @@ fn generality_evidence() -> Value {
         ),
         Err(error) => (format!("error: {error}"), Value::Null),
     };
-    json!({"beta_default_rtr": {"truth_kappa": 40.0, "runs": runs},
+    json!({"skew_default_rtr": {"truth_omega": 0.3, "runs": runs},
         "occasion_chain": {"subjects": OCCASION_SUBJECTS, "seeds": OCCASION_SEEDS, "objective_first": fit.iterations.first().map(|i| i.objective), "objective_final": fit.objective, "iterations": fit.iterations.len(),
             "converged": fit.converged, "seconds": seconds, "metric_is_monte_carlo": fit.metric.contains("Monte Carlo score outer product"),
             "parameters": parameters, "runs": occasion_runs, "uncertainty_status": status, "uncertainty_parameters": summaries,

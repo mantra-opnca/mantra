@@ -89,27 +89,41 @@ multivariate support the grammar does not have): `von_mises`, `wiener`, multivar
 
 ## Censoring, means and information
 
-- **Censoring** is provided in all three directions where the CDF has a closed form: `normal`, `cauchy`,
-  `double_exponential`, `logistic`, `gumbel`, `lognormal`, `exponential`, `weibull`, `frechet`,
-  `rayleigh`, `pareto`. A left record (BLQ) contributes `-ln P(Y < lloq)`, a right record
-  `-ln P(Y > uloq)` (time-to-event: the event has not happened by `uloq`), and an interval record
-  `-ln P(lloq < Y < uloq)`. Each family supplies `ln F` and `ln(1 - F)` in a form stable in the tail it
-  serves, and the interval is formed as `ln F(u) + ln(1 - F(l)/F(u))`; far in the upper tail (`F(lloq)`
-  within rounding of 1) that mass is a difference of nearly equal CDFs and loses relative precision.
-  Every other family **rejects a censored record of any direction with an explicit error naming the
-  direction**; the regularized incomplete gamma/beta functions their CDFs need are not implemented, and
-  an approximation would be a lossy shortcut.
+- **Censoring** is provided in all three directions for every family except `skew_normal` and
+  `beta_binomial` (below): `normal`, `cauchy`, `double_exponential`, `logistic`, `gumbel`, `lognormal`,
+  `exponential`, `weibull`, `frechet`, `rayleigh`, `pareto` have an elementary closed-form CDF;
+  `gamma`, `gamma_mean`, `inv_gamma`, `chi_square`, `poisson` (via the regularized incomplete gamma
+  `lgamma_p`/`lgamma_q`) and `student_t`, `beta`, `beta_proportion`, `binomial`, `neg_binomial_2` (via
+  the regularized incomplete beta `lgamma_ix`) get theirs from the issue #82 stage 8 special-functions
+  substrate; `bernoulli`, `geometric`, `discrete_uniform` have their own elementary step-function CDF
+  (stage 8b) that needs no new special function, only an integer-valued threshold (checked explicitly:
+  the grammar has no `floor`, so a non-integer `lloq`/`uloq` on a discrete family is a record error
+  rather than a silently interpolated value). A left record (BLQ) contributes `-ln P(Y < lloq)`, a
+  right record `-ln P(Y > uloq)` (time-to-event: the event has not happened by `uloq`), and an interval
+  record `-ln P(lloq < Y < uloq)`. Each family supplies `ln F` and `ln(1 - F)` in a form stable in the
+  tail it serves, and the interval is formed as `ln F(u) + ln(1 - F(l)/F(u))`; far in the upper tail
+  (`F(lloq)` within rounding of 1) that mass is a difference of nearly equal CDFs and loses relative
+  precision. `skew_normal` and `beta_binomial` still **reject a censored record of any direction with an
+  explicit error naming the direction**: `skew_normal`'s CDF needs Owen's T function, a different
+  special function from the incomplete gamma/beta family and out of scope for issue #82 — an explicit,
+  permanent limitation, the same treatment as the already-rejected Stan families below; `beta_binomial`'s
+  CDF is a sum that does not reduce to a single regularized-incomplete-beta call the way
+  `binomial`/`neg_binomial_2`'s do.
 - **Expected observation** (the mean, used for IPRED/PRED diagnostics) is provided where it exists in
   closed form; otherwise diagnostics fall back to the prediction itself, and the coverage matrix in
   [`validation/likelihood_library/README.md`](../validation/likelihood_library/README.md) lists which
   families that affects.
 - **Fisher weight.** The expected information for the prediction-bound parameter is closed-form for
-  the location parameter of the location-scale families, and for the rate/scale/mean parameter of the
-  positive and count families (verified against `E[score²]`); the table in the validation README lists
-  every family and parameter. Everywhere else the likelihood declares `ExpectedInformationSupport::
-  Unsupported` (a `mixed_likelihood` instead declares `Enumerated`, below), and expected-information consumers (expected FIM, natural-gradient and Fisher-scoring
-  optimizers) return an explicit error naming the reason; observed-curvature and gradient-only
-  optimizers are unaffected.
+  the location parameter of the location-scale families, for the rate/scale/mean parameter of the
+  positive and count families, and — via the `trigamma` closed form added in issue #82 stage 8 — for
+  `chi_square`'s `nu`, `beta`'s `alpha`/`beta`, and `beta_proportion`'s `mu` (verified against
+  `E[score²]`); the table in the validation README lists every family and parameter. `beta_binomial`,
+  `skew_normal`, and `ordered_logistic` still declare `ExpectedInformationSupport::Unsupported`
+  (`skew_normal`'s and `ordered_logistic`'s Fisher weights are structurally different derivations, not
+  blocked by the trigamma/incomplete-beta gap that closed the others; `beta_binomial`'s compound-mixture
+  information is not a simple trigamma expression either), and expected-information consumers (expected
+  FIM, natural-gradient and Fisher-scoring optimizers) return an explicit error naming the reason;
+  observed-curvature and gradient-only optimizers are unaffected.
 
 ## Mixed likelihoods: inflation, hurdles and finite mixtures
 
