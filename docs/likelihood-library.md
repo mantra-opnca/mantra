@@ -154,8 +154,12 @@ short:
   (`ExpectedInformationSupport::Enumerated`): summed over the count support, or integrated by adaptive
   quadrature when every component lives on `(0, 1)` or the positive half line. Other continuous mixtures
   declare `Unsupported`.
-- **Censoring.** A censored record on a mixture is an explicit error; a mixture CDF needs the same
-  incomplete gamma/beta functions as the families above.
+- **Censoring** (issue #82, stage 8e). A mixture's own CDF is the weight-average of its components' CDFs, so a
+  censored record is scored whenever every component supplies one -- a `point_mass` always does (a data-only step
+  function at its own value); a `distribution` component does once its family has a CDF (see the censoring section
+  above) *and* has no `exclude` list. A hurdle's truncated CDF is not implemented (permanent, documented gap: it
+  would need to sum the excluded mass below the threshold, the same shape of work as the family CDFs themselves),
+  so a mixture with any `exclude`d component still rejects censoring explicitly, by name.
 - `mixed_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
 ## Observed-lag likelihoods: Markov chains on the previous observation
@@ -188,8 +192,11 @@ value of the same subject and endpoint. It is documented, with its evidence, in
   over the chain): `ClosedForm` where every branch has one, `Enumerated` otherwise, so the default `Rtr`
   works. Information reports label this treatment.
 - **Simulation** draws each record from the branch its simulated predecessor selects, by the same rule.
-- **Censoring.** A censored record on this kind is an explicit error (a censored predecessor restarts the chain).
-  A per-state hurdle or inflation (a mixed branch) is not provided.
+- **Censoring** (issue #82, stage 8e). Available for the whole likelihood only when every branch's family has a
+  CDF (see the censoring section above): the record's lag picks exactly one branch at runtime, so the compiled
+  censored expression must be defined whichever branch is taken. If any branch's family lacks one, censoring is
+  rejected explicitly, by name, for every branch (a censored predecessor still restarts the chain regardless). A
+  per-state hurdle or inflation (a mixed branch) is not provided.
 - `observed_lag_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
 ## Hidden-Markov likelihoods: a latent state chain
@@ -214,10 +221,23 @@ records. It is documented, with its evidence and a seizure-count worked example,
 - Each state emits a library `distribution` or a `mixed_likelihood`. The **`shifted`** parameter binding,
   `parameter = link^-1(prediction + shift)` with a residual (any domain) or constant shift, lets states sit at their
   own offsets from one structural prediction; it is legal wherever a `prediction` binding is.
-- Initial and transition probabilities are **relative logits** (`real` residual parameters or constants); in each
-  distribution exactly one target omits its `logit` and is the reference.
+- **Transitions are discrete-step relative logits** (`real` residual parameters or constants; in each distribution
+  exactly one target omits its `logit` and is the reference), as above, **or continuous-time** (issue #82, stage
+  8f): `transition_rates` in place of `transitions` declares each generator-matrix off-diagonal rate directly (a
+  `positive`/`nonnegative`/`greater_than`-domain residual parameter or a non-negative constant; the diagonal,
+  `-sum` of a row, is derived, never declared, and a state may have no row at all -- an absorbing state, no outward
+  rate). The transition from one scored record to the next is then `exp(Q dt)`, rebuilt at every step's own gap
+  `dt`; a chain declares exactly one of `transitions`/`transition_rates`, never both or neither. Initial
+  probabilities are always the discrete-step relative-logit form, regardless of which transition model is used.
+  ```json
+  "transition_rates": [
+    {"from": "calm",    "to": [{"state": "cluster", "rate": {"residual": {"id": "RATE_CB"}}}]},
+    {"from": "cluster", "to": [{"state": "calm",    "rate": {"residual": {"id": "RATE_BC"}}}]}]
+  ```
 - The chain steps once per scored record: a missing or excluded record contributes neither an emission nor a
-  transition; a censored record is an explicit error.
+  transition. A censored record's emission is scored through its state's own censored branch, where the state's
+  family has one (issue #82, stage 8g/8e: the same per-family closed-form CDFs `docs/likelihood-library.md`'s
+  censoring section lists); a state whose family has none still rejects a censored record explicitly, by name.
 - The subject likelihood is the forward-algorithm marginal over state paths, evaluated in log space at subject
   level (it is not a sum of per-record terms), so every derivative path, the two-phase `generic_ode` adjoint and the
   occasion-aware carrier have subject-level implementations. Simulation draws the latent path and records the
@@ -227,8 +247,18 @@ records. It is documented, with its evidence and a seizure-count worked example,
   product (fixed seed, 16 simulated population replicates per assembly, reported in the fit's diagnostics); the
   `monte_carlo_expected_fim` information kind works; weighted-Jacobian consumers, the eta identifiability screen and
   the `FisherScoring` eta optimizer are explicit errors.
-- **Not provided:** censoring, diagnostics (IWRES/CWRES/NPDE need the state posterior), state decoding, the
-  block-eliminated occasion carrier (a chain couples every pair of occasion blocks), time-dependent transitions.
+- **State decoding** (`mantra decode`): predicted/filtered/smoothed state probabilities (forward-backward), the
+  Viterbi path, and forward pseudo-residuals (randomised within the jump for a discrete emission, Dunn and Smyth) --
+  see [`validation/hidden_markov_likelihoods/README.md`](../validation/hidden_markov_likelihoods/README.md).
+- **Permanent limitations**, not open work items: no block-eliminated occasion carrier (a chain couples every pair
+  of occasion blocks through the forward algorithm, which the block-eliminated carrier's arrow-structure assumption
+  structurally cannot represent without silently dropping real curvature -- proven, not merely unimplemented; only
+  the dense occasion-aware carrier is available); diagnostics beyond state decoding (IWRES/CWRES/NPDE need a
+  per-record residual, which a chain does not have -- state decoding's forward pseudo-residuals are the
+  chain-appropriate diagnostic instead). A discrete or `mixed_likelihood` emission still has no CDF (hence no
+  censoring, no decoding pseudo-residual there) for a family that itself has none (`skew_normal`, `beta_binomial`,
+  and a `mixed_likelihood` with a non-empty `exclude` list): the same permanent/documented gap as the plain
+  `distribution`/`mixed_likelihood` kinds, not specific to hidden-Markov chains.
 - `hidden_markov_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
 ## Simulation

@@ -17,9 +17,11 @@ the log-gamma family (`lgamma`, `digamma`, `trigamma`); the accuracy-critical sp
 both tails); `sqrt`, `abs`, `negate`, `pow`,
 `softplus`, `relu`, and the binary `min`/`max`; the likelihood-only operators `lbeta`
 (`ln B(a, b)`), `lgamma_p`/`lgamma_q` (the regularized lower/upper incomplete gamma functions
-`P(a, x)`/`Q(a, x) = 1 - P(a, x)`) and `lgamma_ix` (the regularized incomplete beta function
-`I_x(a, b)`) — issue #82, stage 8a; see below for why they propagate derivatives differently
-from every other operator here — the n-ary `logsumexp` (`ln sum exp(x_i)`, evaluated with the
+`P(a, x)`/`Q(a, x) = 1 - P(a, x)`), `lgamma_ix` (the regularized incomplete beta function
+`I_x(a, b)`) and their log-space-native siblings `ln_lgamma_p`/`ln_lgamma_q`/`ln_lgamma_ix`
+(never authored directly, produced only by the compiler's own `Cdf` construction) — issue #82,
+stages 8a/8e; see below for why they propagate derivatives differently from every other operator
+here — the n-ary `logsumexp` (`ln sum exp(x_i)`, evaluated with the
 maximum subtracted so it cannot overflow, with softmax derivatives) and `select` (see below);
 `box_cox` (issue #110's
 random-effect-transform primitive — see below; never authored directly, produced only
@@ -81,6 +83,16 @@ true `x`-derivative would diverge there when `a < 1` — a degenerate boundary (
 threshold of exactly zero together with a shape parameter fitted below one) not expected in
 practice, and the value itself is exact either way.
 
+`ln_lgamma_p`/`ln_lgamma_q`/`ln_lgamma_ix` (issue #82, stage 8e) compute `ln P`/`ln Q`/`ln I_x`
+directly in log space (`ln(sum) + log_prefactor`, mirroring the same series/continued-fraction
+algorithm as `lgamma_p`/`lgamma_q`/`lgamma_ix` but never forming the linear-scale value), so they
+stay finite deep in a tail where `lgamma_p(a, x).log()` would underflow to an exact `0.0` and fail
+`log`'s own domain check — not a rare pathology: a family's observed value looking "surprising"
+under a trial parameter is routine during a conditional-mode search or a genuinely mismatched fit.
+Same domain requirements and derivative-propagation technique as `lgamma_p`/`lgamma_q`/`lgamma_ix`.
+They are never authored directly by a model; the compiler produces them only when building a
+family's `Cdf` for censoring.
+
 `abs`, `min`, `max`, and `relu` (built on `max`) are not smooth everywhere, and use a
 documented subgradient convention rather than an approximation: at `abs`'s kink
 (`x = 0`) the derivative — and, unlike away from the kink, every higher-order
@@ -100,9 +112,10 @@ convention only because `lhs` and `rhs` may read nothing but constants and the r
 effect, prediction, or state would make the likelihood a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
 exact floating-point equality, intended for integer-valued data (zero inflation). `select`,
-`lbeta`, `lgamma_p`, `lgamma_q`, `lgamma_ix`, and `logsumexp` are legal only inside likelihood
-expressions, not in individual-parameter definitions or a `generic_ode` component's `derivatives`.
-`trigamma` has no such restriction: like `lgamma`/`digamma`, it is legal anywhere an expression is.
+`lbeta`, `lgamma_p`, `lgamma_q`, `lgamma_ix`, `ln_lgamma_p`, `ln_lgamma_q`, `ln_lgamma_ix`, and
+`logsumexp` are legal only inside likelihood expressions, not in individual-parameter definitions
+or a `generic_ode` component's `derivatives`. `trigamma` has no such restriction: like
+`lgamma`/`digamma`, it is legal anywhere an expression is.
 
 Compilation resolves the graph into an `ExecutableModelPlan`. The current executable
 subset is exactly one structural component — the analytical linear one-compartment
