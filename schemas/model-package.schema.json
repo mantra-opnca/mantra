@@ -2160,6 +2160,25 @@
         }
       ]
     },
+    "MbmaCensoring": {
+      "additionalProperties": false,
+      "description": "How an MBMA record's underlying sample was censored. Omitting it is the uncensored case, which\nreduces exactly to `N(mu, sigma^2/n)` plus a vanishing count term.",
+      "properties": {
+        "count": {
+          "description": "The declared summary statistic holding the count of underlying observations below the\nthreshold.",
+          "type": "string"
+        },
+        "threshold": {
+          "description": "The declared summary statistic holding the reporting threshold itself. It is data, not a\nmodel constant: reporting limits differ between the studies a meta-analysis pools.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "count",
+        "threshold"
+      ],
+      "type": "object"
+    },
     "MixedComponent": {
       "description": "One component of a mixture. Exactly one component omits `weight`; it is the reference.",
       "oneOf": [
@@ -2716,6 +2735,40 @@
           "required": [
             "kind",
             "initial"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The MBMA truncated-normal/censored summary likelihood (issue #206): a reported mean of `n`\nunderlying observations, `m` of which fell below a reporting threshold, scored jointly with\nthat count. Sugar for an [`Self::AggregateLikelihood`] term list; see [`crate::mbma`] for\nthe algebra, what is exact and what is a central-limit approximation, and why\n`additive_normal` is the only error model it accepts.",
+          "properties": {
+            "censoring": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MbmaCensoring"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omitting this is the uncensored case, which reduces exactly to `N(pred, sigma^2/n)`."
+            },
+            "error": {
+              "$ref": "#/$defs/TbsErrorModel"
+            },
+            "kind": {
+              "const": "mbma_truncated_summary",
+              "type": "string"
+            },
+            "sample_size": {
+              "description": "The declared summary statistic holding the underlying sample size `n`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "error",
+            "sample_size"
           ],
           "type": "object"
         },

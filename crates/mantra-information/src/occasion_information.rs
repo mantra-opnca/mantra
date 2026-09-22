@@ -88,7 +88,9 @@ fn occasion_linearization_from_sensitivities(
         .filter(|s| {
             matches!(
                 s.prediction.record_state,
-                PredictionRecordState::Observed | PredictionRecordState::Censored
+                PredictionRecordState::Observed
+                    | PredictionRecordState::Censored
+                    | PredictionRecordState::Aggregate
             )
         })
         .collect();
@@ -201,7 +203,9 @@ fn accumulate_fixed_information(
     for sensitivity in sensitivities {
         if !matches!(
             sensitivity.prediction.record_state,
-            PredictionRecordState::Observed | PredictionRecordState::Censored
+            PredictionRecordState::Observed
+                | PredictionRecordState::Censored
+                | PredictionRecordState::Aggregate
         ) {
             continue;
         }

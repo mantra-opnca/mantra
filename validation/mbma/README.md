@@ -1,47 +1,190 @@
-# MBMA sample-size scaling evidence (early)
+# MBMA: aggregate records and aggregate likelihoods (issue #206)
 
-The `sample_size_scaled` endpoint kind (issue #188) is documented, with its formula and scope,
-in [`docs/likelihood-library.md`](../../docs/likelihood-library.md)'s "Sample-size-scaled
-likelihoods (MBMA)" section. This is an **early** slice: `n` is a declared constant only today
-(the common per-record, event-declared `n` case is tracked separately in issue #206, along with
-the richer composite-event case — a reported mean, SD, censored count and threshold scored
-jointly). This directory validates the constant-`n` scaling itself, not the underlying built-in
-normal-family error models it wraps, which are validated on their own terms in
-[`validation/likelihood/`](../likelihood/README.md), nor `transform_both_sides` (a different
-kind that happens to share desugaring infrastructure — `TbsErrorModel`'s expression builders —
-documented in [`validation/tbs_likelihoods/`](../tbs_likelihoods/README.md)).
+Meta-analysis of summary data scores records that **summarize an underlying sample** rather than
+being one observation of it. This directory holds the evidence for that capability, which is being
+landed in stages.
 
-- **NLL correctness.** `crates/mantra-model/src/lib.rs`'s
-  `sample_size_scaled_compiles_and_matches_a_hand_computed_nll` compiles a model with a
-  heteroscedastic (`proportional_normal`) error model and a declared `n`, and checks the
-  resulting `custom` likelihood's `observed_nll` against a value computed by hand from the
-  documented `V(pred)/n` formula — a heteroscedastic error model is used so the test cannot pass
-  by accident on the constant-variance (`additive_normal`) special case.
-- **Fisher-weight correctness.** The `(n-1)/V(pred)` correction term (**not** the naive `n *
-  I(pred)`, which is wrong for every kind but `additive_normal`) is checked in
-  `sample_size_scaled_fisher_weight_matches_finite_difference_hessian` against an independent
-  finite-difference evaluation of the general heteroscedastic-Gaussian Fisher-information
-  identity `1/V_eff + 0.5*(V_eff'/V_eff)^2` — not against a finite difference of the whole NLL
-  surface at `y = pred`, which is a different, provably unequal quantity (the test's own doc
-  comment derives why: the gap is exactly `0.5*V_eff''/V_eff - (V_eff'/V_eff)^2`, which only
-  vanishes after averaging over `Y`'s actual distribution, not at the single point `r = 0`).
-- **Derivative contract.** Same architecture as `transform_both_sides`: desugars into a `custom`
-  likelihood before any other likelihood-kind dispatch runs
-  (`desugar_sample_size_scaled_likelihoods`), so no new derivative code was written.
-- **CLI smoke.** `fixtures/one_compartment_sample_size_scaled.model.json` (a
-  `proportional_normal` error model with a declared `n = 12` on the standard
-  one-compartment-oral fixture) exercises `inspect-model`, `simulate`, `evaluate-population`,
-  `information` and `diagnostics` end to end.
-- **PharmPy adapter.** `sample_size_scaled` is not translated (no equivalent PharmPy construct);
-  `adapters/pharmpy/tests/test_roundtrip.py::test_sample_size_scaled_stops_translation` checks
-  the explicit rejection.
+| Stage | Scope | Status |
+|---|---|---|
+| 1 | Typed substrate: the `aggregate_observation` event kind, the `summary_statistics` declaration, the `aggregate` record state, and the explicit rejection of every mismatched record/likelihood pairing | **Complete** |
+| 2 | Event-declared `n`: the `summary`/`has_summary` data leaves, `Prediction::summary`, record-aware Fisher weights, and `sample_size_scaled` reading `n` from the record instead of the model | **Complete** |
+| 3 | The general `aggregate_likelihood` kind: a term list over the record's reported quantities, each term any existing likelihood with its `observation` leaf rebound | **Complete** |
+| 4a | The named `mbma_truncated_summary` composite: a reported mean scored against truncated moments jointly with the censored count | **Complete** |
+| 4b | The exact order-statistic likelihood for a reported median and IQR | **Not started** — the density is written out under "Stage 4b: the derivation" below |
+| 5 | Quantitative evidence: a committed scipy/Monte-Carlo oracle grid, an evidence example, generated tables and figures, and the research questions answered as measured numbers | **Not started** |
 
-## Known limitation
+The kinds themselves are documented, with their formulas and scope, in
+[`docs/likelihood-library.md`](../../docs/likelihood-library.md) ("Aggregate likelihoods" and
+"Sample-size-scaled likelihoods (MBMA)"); the record and leaf contracts are in
+[`docs/model-ir.md`](../../docs/model-ir.md) and the declaration in
+[`docs/data-binding.md`](../../docs/data-binding.md).
 
-`n` is a declared constant only (`{"kind": "constant", "value": c}`); the common MBMA case of a
-per-record, event-declared `n` (and the richer composite case of `n` alongside a reported SD,
-censored count and threshold, scored jointly against a truncated-normal/censored likelihood)
-needs a new `EventKind` variant threaded through every structural kernel and is tracked
-separately in issue #206, informed by this session's investigation of the ~26 production call
-sites that touch it. This directory is expected to grow substantially once that work lands —
-"early" in the title is deliberate.
+## Stage 1–2 evidence (every commit)
+
+- **The record is its own state.** `crates/mantra-engine/tests/aggregate_records.rs`'s
+  `kernels_carry_an_aggregate_record_as_its_own_prediction_state` drives an aggregate record
+  through the kernels and the sensitivity pass and checks it arrives as
+  `PredictionRecordState::Aggregate` with its reported value. Every rejection below would be
+  vacuous if this state were quietly collapsed into `Observed`, so it is checked first and
+  separately.
+- **Mismatched pairings are rejected in both directions, by name.**
+  `every_scoring_path_rejects_an_aggregate_record_under_a_per_observation_likelihood` drives
+  `observation_nll_for_plan`, `conditional_nll`, `conditional_nll_gradient_hessian` and
+  `subject_data_fisher_information`; `an_aggregate_endpoint_rejects_an_ordinary_record` checks the
+  converse. A path that forgot the guard would return a *finite* number computed on the wrong
+  scale, which no finiteness assertion could catch.
+- **The declared `n` reaches the likelihood and changes the answer.**
+  `an_event_declared_sample_size_scales_the_reported_mean_variance` checks the contribution against
+  a hand-computed `V(pred)/n` at two sample sizes and asserts the two differ — a constant-`n`
+  implementation returns the same number for both.
+- **Simulation is on the summary's scale.** `simulation_draws_an_aggregate_record_on_the_summary_scale`
+  draws 200 records at `n = 4` and at `n = 64` and checks the spread ratio is `sqrt(64/4) = 4`. A
+  sampler that drew from the per-observation residual model would give a ratio of 1.
+- **Declared values are typed, never inferred.** `crates/mantra-data/src/lib.rs`'s
+  `aggregate_statistics_reject_undeclared_inferred_or_out_of_bounds_values` covers an undeclared
+  statistic, an absent one (absence is never read as missing), an undeclared missing state, a
+  forbidden-missingness statistic declared missing, a value outside its declared domain (never
+  clamped), a record with nothing to score, and a reported value carrying censoring limits;
+  `summary_statistic_declarations_must_be_numeric` rejects marker and categorical declarations, and
+  `summary_statistics_enter_the_semantic_fingerprint_without_disturbing_other_documents` checks two
+  documents differing only in a reported `n` hash differently while a document declaring none keeps
+  its pre-#206 fingerprint (re-derived by hand, so an empty key silently joining the hash fails).
+- **Parameter recovery through the default `Rtr`.** `crates/mantra-fit/tests/support/library_recovery.rs`'s
+  `sample_size_scaled` scenario now generates aggregate records whose `n` cycles over
+  `[12, 24, 6, 36, 18, 9]`, so each record's precision differs by up to a factor of 6 and a
+  constant-`n` fit cannot recover `SIGMA_PROP`. Results are in
+  [`validation/likelihood/`](../likelihood/README.md)'s generated recovery table.
+- **CLI smoke.** `fixtures/one_compartment_sample_size_scaled.{model,events}.json` — a
+  `proportional_normal` error with event-declared `n`, including one record whose reported summary
+  is itself below a reporting limit — exercises `inspect-model`, `simulate`,
+  `evaluate-population`, `information` and `diagnostics`.
+
+## Stage 3 evidence (every commit)
+
+`crates/mantra-engine/tests/aggregate_likelihood.rs` tests the *generality* claim rather than one
+worked formula:
+
+| Invariant | Oracle |
+|---|---|
+| The terms' contributions sum | A joint density computed by hand from its three factors, over a term list mixing a `custom` Gaussian, a library `gamma` and a hand-written binomial — no single code path satisfies all three by accident |
+| The rebinding is real | Changing `sd` alone moves only the dispersion term; changing `n_censored` alone moves only the count term |
+| The sum is a chain-rule factorization, not a product of marginals | The count term reads `n`, the mean term's statistic: changing `n` moves the joint by strictly more than it moves the mean-only model |
+| One `custom` term is the general one-expression form | The same density written as one term and as two agrees to 1e-9 |
+| The derivative contract is the existing `custom` AD tape | Exact gradient and Hessian vs. finite differences of the composed objective |
+| Expected information combines over terms | `ClosedForm` when every term has a weight; `MonteCarloScore` when a prediction-reading term has none; a term that does not read the prediction contributes exactly zero and does not drag the aggregate off the closed-form path |
+| Structural rejections | Empty term list, duplicate term id, nested `aggregate_likelihood`, and a term kind with no expression form, each by name |
+
+`ln Gamma` in the expectations is summed directly as `ln 1 + ... + ln(k-1)` (every argument is an
+integer), so the expectation never routes through the production `lgamma` expression it checks.
+
+## Stage 4a evidence (every commit)
+
+`crates/mantra-engine/tests/mbma_truncated_summary.rs`. Every expectation is derived independently
+of the production expression builder: the truncated moments by **direct Simpson integration** of the
+truncated density over a 400k-point grid (not from the inverse-Mills closed form the production
+expressions are built from), the count factor from a hand-summed binomial, and the Fisher weights by
+numerically differentiating those integrated moments.
+
+| Invariant | Oracle | Negative control |
+|---|---|---|
+| The mean term scores the reported mean against the *truncated* moments, and the count factor is scored alongside it | Numerically integrated $(\mu_T, \sigma_T^2)$ + hand-summed $\ln\binom{n}{m}$, agreeing to 2e-4 relative on a fixture placed where truncation bites ($c$ within $2\sigma$ of the prediction) | The naive $N(\text{pred}, \sigma^2/n)$ with no count term, which must differ by more than 1 nat |
+| No censoring reduces *exactly* to the plain sample-size scaling | Hand-computed $N(\text{pred}, \sigma^2/n)$ to 1e-10, and the `sample_size_scaled` kind spelled out separately to 1e-10 | — |
+| The truncation correction is continuous, not a discontinuity at $m = 0$ | The gap to the uncensored model shrinks monotonically over $m = 40, 10, 2, 0$ at $n = 200$ | — |
+| The declared Fisher weight is the terms' sum and equals $E[\text{score}^2]$ | $(\mathrm{d}\mu_T/\mathrm{d}p)^2/V + \tfrac12 (V'/V)^2$ and $n(\mathrm{d}p/\mathrm{d}\text{pred})^2/(p(1-p))$, both finite-differenced from the integrated moments, agreeing to 5e-3 relative | The uncensored $n/\sigma^2$, which must differ by more than 5% |
+| The exact derivative contract rides the `custom` AD tape | Exact gradient and Hessian vs. finite differences of the composed objective | — |
+| A prediction-dependent $\sigma$ is rejected by name | `proportional_normal` and `combined_sd_normal` both name `sigma'(pred)` in the error | — |
+
+## Stage 4: the derivation
+
+The motivating composite is the joint likelihood of a reported mean and SD when part of the
+underlying sample fell below a reporting threshold. With prediction $\mu$, per-observation SD
+$\sigma$, threshold $c$, $m$ of $n$ censored and $k = n - m$ retained, and writing
+$\alpha = (c-\mu)/\sigma$ and the inverse Mills ratio $\lambda = \phi(\alpha)/(1-\Phi(\alpha))$:
+
+$$P(m \mid n) = \binom{n}{m}\,\Phi(\alpha)^{m}\,(1-\Phi(\alpha))^{k}$$
+$$\mu_T = \mu + \sigma\lambda, \qquad \sigma_T^{2} = \sigma^{2}\,(1 + \alpha\lambda - \lambda^{2})$$
+$$\bar Y \mid m \;\approx\; N\!\left(\mu_T,\ \sigma_T^{2}/k\right), \qquad \operatorname{Cov}(\bar Y, S^{2}) = \mu_{3,T}/k \neq 0$$
+
+The non-zero $\operatorname{Cov}(\bar Y, S^2)$ is the substantive point: truncation breaks the
+mean/variance independence that makes the uncensored case a clean product, so the composite is a
+bivariate approximation with delta-method moments, not a product of two marginals. Bounding that
+approximation against `scipy.stats.truncnorm` and simulation is RQ2 below.
+
+One identity worth recording, because it makes the mean term's Fisher weight closed-form rather
+than a research question. Since $\mathrm{d}\lambda/\mathrm{d}\alpha = \lambda^{2} - \alpha\lambda$
+and $\mathrm{d}\alpha/\mathrm{d}\mu = -1/\sigma$ for a homoscedastic $\sigma$,
+
+$$\frac{\mathrm{d}\mu_T}{\mathrm{d}\mu} = 1 + \sigma(\lambda^{2}-\alpha\lambda)\left(-\frac{1}{\sigma}\right) = 1 + \alpha\lambda - \lambda^{2} = \frac{\sigma_T^{2}}{\sigma^{2}},$$
+
+so the mean term's Gauss–Newton weight is
+$(\mathrm{d}\mu_T/\mathrm{d}\mu)^{2}\,k/\sigma_T^{2} = k\,\sigma_T^{2}/\sigma^{4}$, which reduces to
+$k/\sigma^{2}$ with no censoring. A heteroscedastic $\sigma(\mu)$ adds the usual
+$\tfrac12 (V'/V)^2$ term, and whether the terms' weights then still sum to the composite's
+$E[\text{score}^2]$ is RQ4.
+
+Every branch is expressible in the existing registry (`log_ndtr` for $\Phi$ and $\ln\Phi$, `lgamma`
+for the binomial coefficient, `select` on `n_censored` for the $m = 0$ and $m = n$ degenerate
+cases — `select` evaluates only the taken branch, so the $k = 0$ division never runs), so the
+composite is sugar over a stage-3 term list rather than new derivative code.
+
+`mbma_truncated_summary` ships exactly this, restricted to a homoscedastic $\sigma$
+(`additive_normal`): with a prediction-dependent $\sigma$, $\alpha$ depends on $\mu$ through
+$\sigma$ as well as directly and the moments' derivatives pick up $\sigma'(\text{pred})$ terms that
+have not been derived, so the other four normal-family kinds are rejected by name rather than
+scored with a weight that omits them. It also scores the mean and the count only: a reported
+dispersion additionally needs the non-zero $\operatorname{Cov}(\bar Y, S^2)$ above, so it is left to
+be written as a further term by hand until that bivariate form is derived and bounded.
+
+## Stage 4b: the derivation
+
+For a reported **median and IQR**, the intended form is not the Wan/Luo moment conversion but the
+*exact* joint density of the order statistics $X_{(r)} < X_{(s)} < X_{(t)}$ of $n$ i.i.d. draws,
+
+$$f = \frac{n!}{(r-1)!\,(s-r-1)!\,(t-s-1)!\,(n-t)!}\,F_r^{\,r-1} f_r\,(F_s - F_r)^{s-r-1} f_s\,(F_t - F_s)^{t-s-1} f_t\,(1-F_t)^{n-t},$$
+
+which is also expressible here (`lgamma` for the factorials, `log_ndtr` for $F$), and whose
+$F_s - F_r$ differences are well separated for quartiles, so no stable $\ln(\Phi(b)-\Phi(a))$ leaf
+is needed. How much the standard conversion loses against it is RQ5.
+
+**The open question that stopped 4b from landing with 4a.** The ranks $r < s < t$ are functions of
+the *data*: for a reported median and IQR they are about $q(n+1)$ with $q = 0.25, 0.5, 0.75$, and
+`n` varies per record. The expression grammar has no `ceil`/`floor`, so the ranks cannot be derived
+from `n` as integers inside a likelihood expression. The three candidate resolutions each need
+deciding and validating rather than picking:
+
+1. **Continuous ranks.** Use $r = q(n+1)$ directly; `lgamma` extends the factorials smoothly, so
+   the density stays well-defined, but it is then an interpolation of the discrete order-statistic
+   density rather than that density, and the interpolation error needs bounding.
+2. **Declared ranks.** Require the study's actual order-statistic ranks as declared summary
+   statistics. Exact, and honest about what a study reported, but it asks the data preparer for
+   something meta-analysis sources rarely state.
+3. **An integer-rounding expression leaf.** Add `floor`/`ceil` restricted to record data, where the
+   branch cannot move under a parameter perturbation — the same argument that makes `select` exact.
+   Cheapest at the call site; a new grammar primitive to justify.
+
+None is obviously right, so it is a decision gate rather than an implementation detail.
+
+## Stage 5: the research questions
+
+| RQ | Question | Oracle |
+|---|---|---|
+| RQ1 | Does summing term NLLs reproduce the exact joint likelihood? | Brute-force simulation of the underlying sample |
+| RQ2 | Error of the bivariate $(\bar Y, S)$ approximation vs. $k$ and censored fraction | `scipy.stats.truncnorm` + Monte Carlo |
+| RQ3 | Does the binomial censored-count term carry information the truncated moments do not? | The composite with vs. without the term |
+| RQ4 | Do the terms' Fisher weights sum to $E[\text{score}^2]$ of the composite? | Quadrature / Monte Carlo score outer product |
+| RQ5 | How much does the Wan/Luo median–IQR conversion lose against the exact order-statistic form? | The exact density above |
+| RQ6 | Deferred, documented: `n` as a function of a covariate — out of scope per #188, that is ordinary covariate modeling | — |
+
+## Known limitations
+
+- CSV binding does not emit aggregate records; they are authored in the canonical event document.
+  A summary-statistic column binding is separately scoped.
+- `linearized_kappa` and `hidden_markov_likelihood` reject aggregate records explicitly.
+- `monte_carlo_expected_fim` cannot rebuild an aggregate record from a simulated replicate.
+- `mbma_truncated_summary` requires `additive_normal` and scores the mean and count only; a
+  reported dispersion, and a prediction-dependent $\sigma$, must be authored in the term grammar by
+  hand.
+- The median–IQR order-statistic composite does not exist yet.
+- The research questions below are stated but not yet answered with measured numbers: stage 4a's
+  evidence bounds the *implementation* against integrated moments, not the central-limit
+  approximation itself against simulation.

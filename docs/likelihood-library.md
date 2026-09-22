@@ -380,6 +380,54 @@ change of variables in the density requires.
   for `custom` applies unchanged — no new native `ResidualError` variant, no new derivative code.
 - `transform_both_sides` is not translated by the PharmPy adapter (explicit unsupported error).
 
+## MBMA truncated-normal/censored summary (`mbma_truncated_summary`)
+
+The named composite for the motivating MBMA case (issue #206): a reported mean of `n` underlying
+observations, `m` of which fell below a reporting threshold, scored **jointly** with that count.
+Scoring such a mean as `N(pred, sigma^2/n)` is wrong twice over — the retained observations' mean is
+a *truncated*-normal mean, and the count is itself informative about `pred` — and both errors are
+silent, because the naive answer is a perfectly finite number.
+
+```json
+{"kind": "mbma_truncated_summary",
+ "error": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"},
+ "sample_size": "n",
+ "censoring": {"count": "n_censored", "threshold": "lloq"}}
+```
+
+With `alpha = (c - pred)/sigma`, inverse Mills ratio `lambda = phi(alpha)/(1 - Phi(alpha))`,
+`k = n - m` retained and `g(alpha) = 1 + alpha*lambda - lambda^2`:
+
+`P(m|n) = C(n,m) Phi(alpha)^m (1-Phi(alpha))^k`, `mu_T = pred + sigma*lambda`,
+`sigma_T^2 = sigma^2 g`, and `Ybar | m ~ N(mu_T, sigma_T^2/k)`.
+
+- **`censoring`** is optional. Omitting it is the uncensored case, which reduces *exactly* to
+  `N(pred, sigma^2/n)` — the same answer `sample_size_scaled` gives, checked to 1e-10.
+- **`error`** must be `additive_normal`. A prediction-dependent `sigma` makes `alpha` depend on the
+  prediction through `sigma` as well as directly, and the truncated moments' derivatives then pick
+  up `sigma'(pred)` terms that have not been derived; the other four normal-family kinds are
+  rejected **by name** rather than scored with a weight that quietly omits them. Write the terms by
+  hand with an `aggregate_likelihood` if you need one.
+- **Architecture**: this is *sugar*. It lowers to an ordinary `aggregate_likelihood` term list — a
+  count term over `n_censored` and a mean term over the record's value — so it inherits that kind's
+  composition, derivative and simulation contracts rather than adding new ones, and `plan.model`
+  still reports the authored kind.
+- **Fisher weight**: `ClosedForm`. The reported mean's sensitivity to the prediction is exactly
+  `dmu_T/dpred = g`, so its weight is `k*g/sigma^2 + g'^2/(2*sigma^2*g^2)` with
+  `g' = lambda + lambda*(alpha - 2*lambda)*(lambda - alpha)`; the count term contributes the
+  ordinary binomial information through `dp/dpred = -phi(alpha)/sigma`. Both reduce to the
+  uncensored answers (`n/sigma^2` and `0`) with no threshold, and the sum is checked against
+  `E[score^2]` derived by numerically differentiating independently integrated truncated moments.
+- **What is exact and what is not.** The count factor and the truncated moments are exact; the
+  *normal* shape of `Ybar | m` is a central-limit approximation, exact only as `k` grows. A
+  reported dispersion is **not** scored here: under truncation `Cov(Ybar, S^2) = mu_3T/k` is
+  non-zero, so the mean and SD are not a clean product, and that bivariate form is not yet derived.
+  Add a dispersion term by hand with `aggregate_likelihood` if you need one, and treat it as an
+  approximation until it is.
+- **Censoring of the reported summary itself** (a study reporting "mean < LLOQ") is the mean term's
+  own left-censored branch, and is a different thing from the underlying sample's censoring.
+- `mbma_truncated_summary` is not translated by the PharmPy adapter (explicit unsupported error).
+
 ## Aggregate likelihoods: scoring what one summary record reports
 
 The `aggregate_likelihood` endpoint kind (issue #206) scores an **aggregate record** — one that

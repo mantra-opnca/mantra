@@ -97,9 +97,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   through the `summary`/`has_summary` data leaves, on exactly the `lag`/`has_lag` contract. The
   model may only *name* a statistic; `NBinding::Constant` is withdrawn because a literal `n` in the
   model package is dataset-bound data in the model artifact. Aggregate-ness and censoring are
-  orthogonal (the variant carries its own limits, for a reported summary below a reporting limit);
-  censoring of the underlying sample is the composite case still open in #206. An aggregate record
-  and a per-observation likelihood are an explicit error in both directions. Every compiled
+  orthogonal (the variant carries its own limits, for a reported summary below a reporting limit).
+  An aggregate record and a per-observation likelihood are an explicit error in both directions.
+  The `aggregate_likelihood` kind scores what one such record reports as a list of **terms** —
+  each an ordinary likelihood with its `observation` leaf rebound to one reported quantity, summed.
+  Because every term reads every statistic, that sum is a declared chain-rule factorization, not an
+  independence assumption, and a single `custom` term is the general one-expression form.
+  `mbma_truncated_summary` is the named composite for the motivating case (a reported mean scored
+  against truncated moments jointly with the censored count); it *lowers to* a term list, requires
+  `additive_normal`, and scores the mean and count only — a reported dispersion needs the non-zero
+  `Cov(Ybar, S^2)` truncation induces and is not derived. The median/IQR order-statistic composite
+  and the quantitative scipy/Monte-Carlo evidence for the approximation are still open in #206;
+  `validation/mbma/README.md` carries the stage table, the derivation and the research questions. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.

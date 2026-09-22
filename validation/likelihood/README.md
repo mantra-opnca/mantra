@@ -52,7 +52,7 @@ these same kinds — issue #188, `crates/mantra-fit/tests/support/library_recove
 | power_normal | `POWER` | 1.3 | 1.28 (-1.9%) | 8/9 |
 | combined_sd_normal | `SIGMA_ADD` | 0.3 | 0.304 (+1.2%) | 9/9 |
 | combined_sd_normal | `SIGMA_PROP` | 0.15 | 0.143 (-4.8%) | 9/9 |
-| sample_size_scaled (n = 12, proportional error) | `SIGMA_PROP` | 0.15 | 0.148 (-1.4%) | 9/9 |
+| sample_size_scaled (event-declared n, proportional error) | `SIGMA_PROP` | 0.15 | 0.147 (-2.0%) | 9/9 |
 
 ![Recovery](assets/residual-models-recovery.png)
 <!-- evidence:end -->

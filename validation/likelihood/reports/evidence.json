@@ -83,12 +83,12 @@
     {
       "converged": 9,
       "fits": 9,
-      "max_final_gradient_norm": 6.6725308323156e-6,
-      "median": 0.14794465363944334,
+      "max_final_gradient_norm": 1.2245327049137257e-6,
+      "median": 0.14693882213630044,
       "parameter": "SIGMA_PROP",
-      "q25": 0.14515317735881592,
-      "q75": 0.15248111477861429,
-      "scenario": "sample_size_scaled (n = 12, proportional error)",
+      "q25": 0.1459865634344992,
+      "q75": 0.15149223755930716,
+      "scenario": "sample_size_scaled (event-declared n, proportional error)",
       "start": 0.3,
       "truth": 0.15
     }

@@ -1013,7 +1013,9 @@ fn subject_linearization(
         .filter(|(_, prediction)| {
             matches!(
                 prediction.record_state,
-                PredictionRecordState::Observed | PredictionRecordState::Censored
+                PredictionRecordState::Observed
+                    | PredictionRecordState::Censored
+                    | PredictionRecordState::Aggregate
             )
         })
         .map(|(index, _)| index)

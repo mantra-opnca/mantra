@@ -3,6 +3,7 @@
 pub mod aggregate;
 pub mod distributions;
 mod higher_order_dual;
+pub mod mbma;
 mod special_functions;
 mod tensor;
 
@@ -1461,6 +1462,19 @@ pub enum ObservationLikelihood {
         transitions: Vec<LagTransition>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         otherwise: Option<LagBranch>,
+    },
+    /// The MBMA truncated-normal/censored summary likelihood (issue #206): a reported mean of `n`
+    /// underlying observations, `m` of which fell below a reporting threshold, scored jointly with
+    /// that count. Sugar for an [`Self::AggregateLikelihood`] term list; see [`crate::mbma`] for
+    /// the algebra, what is exact and what is a central-limit approximation, and why
+    /// `additive_normal` is the only error model it accepts.
+    MbmaTruncatedSummary {
+        error: TbsErrorModel,
+        /// The declared summary statistic holding the underlying sample size `n`.
+        sample_size: SemanticId,
+        /// Omitting this is the uncensored case, which reduces exactly to `N(pred, sigma^2/n)`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        censoring: Option<mbma::MbmaCensoring>,
     },
     /// A likelihood over the several quantities one *aggregate* record reports (issue #206): a
     /// list of terms, each an ordinary likelihood scored against one of them, summed.
@@ -11057,9 +11071,10 @@ model-sourced {name} would make event times depend on them (issue #99)"
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
-        // Aggregate terms may themselves be `sample_size_scaled`, so this runs first and the
-        // sample-size pass below rewrites whatever it produced.
-        let desugared_aggregate = self.desugar_aggregate_likelihoods()?;
+        // `mbma_truncated_summary` lowers to a term list, which the aggregate pass then rewrites;
+        // aggregate terms may in turn be `sample_size_scaled`, which the pass after that handles.
+        let desugared_mbma = self.desugar_mbma_composites()?;
+        let desugared_aggregate = desugared_mbma.desugar_aggregate_likelihoods()?;
         let desugared_sss = desugared_aggregate.desugar_sample_size_scaled_likelihoods()?;
         let desugared_tbs = desugared_sss.desugar_transform_both_sides_likelihoods()?;
         let desugared = desugared_tbs.desugar_random_effect_transforms()?;
@@ -11115,7 +11130,8 @@ likelihood",
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
-        for (index, endpoint) in self.endpoints.iter().enumerate() {
+        let lowered = self.desugar_mbma_composites()?;
+        for (index, endpoint) in lowered.endpoints.iter().enumerate() {
             let ObservationLikelihood::AggregateLikelihood { terms } = &endpoint.likelihood else {
                 continue;
             };
@@ -12393,6 +12409,42 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
     /// `V' = 0` (i.e. `additive_normal`, where the two formulas agree) and cross-checked
     /// numerically against finite differences of the desugared NLL in this file's
     /// `sample_size_scaled_fisher_weight_matches_finite_difference_hessian` test.
+    /// Lowers every endpoint's named MBMA composite (issue #206) into the equivalent
+    /// `AggregateLikelihood` term list, so the composite is demonstrably sugar over the general
+    /// kind rather than a parallel scoring rule.
+    fn desugar_mbma_composites(&self) -> Result<ScientificModel> {
+        if !self.endpoints.iter().any(|endpoint| {
+            matches!(
+                endpoint.likelihood,
+                ObservationLikelihood::MbmaTruncatedSummary { .. }
+            )
+        }) {
+            return Ok(self.clone());
+        }
+        let mut model = self.clone();
+        for endpoint in &mut model.endpoints {
+            let ObservationLikelihood::MbmaTruncatedSummary {
+                error,
+                sample_size,
+                censoring,
+            } = &endpoint.likelihood
+            else {
+                continue;
+            };
+            for shape in tbs_error_shape_parameters(error) {
+                require_transform_both_sides_shape_parameter(&shape, &endpoint.id, self)?;
+            }
+            let terms = mbma::truncated_summary_terms(
+                &endpoint.id,
+                error,
+                sample_size,
+                censoring.as_ref(),
+            )?;
+            endpoint.likelihood = ObservationLikelihood::AggregateLikelihood { terms };
+        }
+        Ok(model)
+    }
+
     /// Desugars every endpoint's `aggregate_likelihood` (issue #206) into an equivalent `Custom`
     /// likelihood: each term reduced to its expression slots, its `observation` leaf rebound to the
     /// quantity the term scores, and the slots summed. See [`crate::aggregate`] for why summing is
@@ -14811,6 +14863,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::ObservedLagLikelihood { .. } => "observed_lag_likelihood",
         ObservationLikelihood::HiddenMarkovLikelihood { .. } => "hidden_markov_likelihood",
         ObservationLikelihood::AggregateLikelihood { .. } => "aggregate_likelihood",
+        ObservationLikelihood::MbmaTruncatedSummary { .. } => "mbma_truncated_summary",
     }
 }
 
@@ -14838,6 +14891,7 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         // The union of the terms', in declared term order: the same order `aggregate::combine`
         // builds the desugared `custom` likelihood's parameter list in, so the joint-derivative
         // coordinate ordering matches.
+        ObservationLikelihood::MbmaTruncatedSummary { error, .. } => tbs_error_parameter_ids(error),
         ObservationLikelihood::AggregateLikelihood { terms } => {
             let mut ids: Vec<SemanticId> = Vec::new();
             for term in terms {
@@ -15311,8 +15365,9 @@ pub fn resolve_likelihood(
         }
         // Desugared into a `custom` likelihood by `desugar_aggregate_likelihoods` before any
         // dispatch runs, exactly like `transform_both_sides`/`sample_size_scaled`.
-        ObservationLikelihood::AggregateLikelihood { .. } => {
-            unreachable!("aggregate_likelihood is desugared before resolve_likelihood")
+        ObservationLikelihood::AggregateLikelihood { .. }
+        | ObservationLikelihood::MbmaTruncatedSummary { .. } => {
+            unreachable!("aggregate likelihoods are desugared before resolve_likelihood")
         }
         ObservationLikelihood::ExponentialTte => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {

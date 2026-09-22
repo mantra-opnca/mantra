@@ -9,7 +9,7 @@
 #[path = "support/library_recovery.rs"]
 mod support;
 
-use support::{lag_scenarios, mixed_scenarios, run, scenarios};
+use support::{lag_scenarios, mixed_scenarios, residual_model_scenarios, run, scenarios};
 
 const SEEDS: [u64; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -49,6 +49,18 @@ fn observed_lag_chains_recover_their_transition_parameters() {
     // A lag-blind likelihood cannot recover the persistence or autoregression it never sees. Five
     // datasets here keeps `just check` quick; the validation README reports all nine.
     recover(lag_scenarios(), &SEEDS[..5]);
+}
+
+/// Issues #188/#206: the built-in normal-family residual kinds and the aggregate MBMA kind.
+///
+/// These had been exercised only by `crates/mantra-fit/examples/residual_model_evidence.rs`, which
+/// runs in `just validation` rather than `just check` — so a change that broke the fit for one of
+/// them (event-declared `n` did, by leaving aggregate records out of the information crate's
+/// linearization) got all the way to the validation run before anything said so. Three datasets
+/// here keeps `just check` quick; the validation README reports all nine.
+#[test]
+fn residual_models_recover_their_residual_parameters() {
+    recover(residual_model_scenarios(), &SEEDS[..3]);
 }
 
 fn recover(scenarios: Vec<support::Scenario>, seeds: &[u64]) {

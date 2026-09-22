@@ -366,6 +366,28 @@ def test_aggregate_likelihood_stops_translation():
         raise AssertionError("an aggregate_likelihood was silently translated")
 
 
+def test_mbma_truncated_summary_stops_translation():
+    """Issue #206: `mbma_truncated_summary` scores a reported mean against truncated moments
+    jointly with the censored count. PharmPy has no equivalent, and translating it as the
+    underlying error model would drop both the truncation and the count factor."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    residual = next(p["id"] for p in parameters if p["role"] == "residual")
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "mbma_truncated_summary",
+        "error": {"kind": "additive_normal", "sigma_add": residual},
+        "sample_size": "n",
+        "censoring": {"count": "n_censored", "threshold": "lloq"},
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: mbma_truncated_summary" in str(error)
+    else:
+        raise AssertionError("an mbma_truncated_summary was silently translated")
+
+
 def test_occasion_level_block_stops_export():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
