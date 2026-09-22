@@ -14,8 +14,8 @@
 //! zero is legal at `y = 0`; the record is a domain error only when *no* component supports it.
 
 use super::{
-    at_point, bind, c, formulas, sum, support_conditions, y, Bound, BuiltDistribution,
-    DistributionFamily, ParameterBinding, E,
+    at_point, bind, c, formulas, lloq, sum, support_conditions, uloq, y, Bound, BuiltDistribution,
+    Cdf, DistributionFamily, ParameterBinding, E,
 };
 use crate::{
     CensoringLimits, CompiledBinding, CompiledCustomLikelihood, CompiledMixed,
@@ -423,6 +423,14 @@ belong to one component or weight",
     let mut terms = Vec::with_capacity(components.len());
     let mut indicators = Vec::with_capacity(components.len());
     let mut means: Vec<Option<E>> = Vec::with_capacity(components.len());
+    // A mixture's own CDF is the weight-average of its components' CDFs (issue #82, stage 8e), so
+    // censoring is available for the whole mixture only when every component supplies one: a
+    // `point_mass` always does (its CDF is a data-only step function at its own value); a
+    // `distribution` component does when its family has a CDF (stage 8a-8d) *and* it has no
+    // `exclude` list -- a hurdle's truncated CDF is not implemented (documented remaining gap:
+    // it would need to sum the excluded masses below the threshold, the same shape of work as the
+    // family CDFs themselves, not yet done).
+    let mut component_cdfs: Vec<Option<Cdf>> = Vec::with_capacity(components.len());
     for (component, logit) in components.iter().zip(&logits) {
         let log_weight = logit.clone() - log_norm.clone();
         match component {
@@ -436,6 +444,11 @@ belong to one component or weight",
                     c(NO_MASS),
                 ));
                 means.push(Some(c(*value)));
+                let v = *value;
+                component_cdfs.push(Some(Cdf::new(
+                    move |x: E| select(SelectComparison::Gt, x, c(v), c(0.0), c(NO_MASS)),
+                    move |x: E| select(SelectComparison::Gt, c(v), x, c(0.0), c(NO_MASS)),
+                )));
             }
             MixedComponent::Distribution {
                 family,
@@ -457,15 +470,17 @@ belong to one component or weight",
                         )));
                     }
                 }
-                let (density, _cdf, mean) = formulas(*family, &params);
+                let (density, cdf, mean) = formulas(*family, &params);
                 let mut off = exclude.clone();
                 if !family.is_discrete() {
                     off.extend(&atoms);
                 }
                 let indicator = support_indicator(*family, &params, &off);
                 let (nll, mean) = if exclude.is_empty() {
+                    component_cdfs.push(cdf);
                     (density, mean)
                 } else {
+                    component_cdfs.push(None);
                     let masses: Vec<E> = exclude
                         .iter()
                         .map(|v| at_point(*v, || formulas(*family, &params).0).neg_exp())
@@ -492,6 +507,37 @@ belong to one component or weight",
             }
         }
     }
+    let censoring_cdf: Option<Cdf> = component_cdfs
+        .into_iter()
+        .collect::<Option<Vec<Cdf>>>()
+        .map(|cdfs| {
+            let log_weights: Vec<E> = logits
+                .iter()
+                .map(|logit| logit.clone() - log_norm.clone())
+                .collect();
+            let (cdfs_left, weights_left) = (cdfs, log_weights);
+            let (cdfs_right, weights_right) = (cdfs_left.clone(), weights_left.clone());
+            Cdf::new(
+                move |x: E| {
+                    logsumexp(
+                        cdfs_left
+                            .iter()
+                            .zip(&weights_left)
+                            .map(|(cdf, w)| w.clone() + (cdf.log_cdf)(x.clone()))
+                            .collect(),
+                    )
+                },
+                move |x: E| {
+                    logsumexp(
+                        cdfs_right
+                            .iter()
+                            .zip(&weights_right)
+                            .map(|(cdf, w)| w.clone() + (cdf.log_sf)(x.clone()))
+                            .collect(),
+                    )
+                },
+            )
+        });
 
     let union_supported = super::require(SelectComparison::Gt, sum(indicators), c(0.0));
     let observed_nll = -logsumexp(terms) + union_supported;
@@ -502,12 +548,21 @@ belong to one component or weight",
         .collect::<Option<Vec<E>>>()
         .map(sum);
 
+    let (censored_nll, right_censored_nll, interval_censored_nll) = match censoring_cdf {
+        Some(cdf) => (
+            Some(cdf.left(lloq()).0),
+            Some(cdf.right(uloq()).0),
+            Some(cdf.interval(lloq(), uloq()).0),
+        ),
+        None => (None, None, None),
+    };
+
     Ok(BuiltMixed {
         built: BuiltDistribution {
             observed_nll: observed_nll.0,
-            censored_nll: None,
-            right_censored_nll: None,
-            interval_censored_nll: None,
+            censored_nll,
+            right_censored_nll,
+            interval_censored_nll,
             expected_observation: expected_observation.map(|e| e.0),
             fisher_weight: Err("a mixture has no closed-form expected information"),
             residual_ids: ids,

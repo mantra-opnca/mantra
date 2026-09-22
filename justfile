@@ -472,6 +472,12 @@ damped-newton-high-omega-spike:
     python3 validation/scripts/generate_damped_newton_omega_sweep.py .
     cargo run -q --release -p mantra-fit --example damped_newton_high_omega_spike
 
+# Issue #203 hidden-Markov eta-search research spike (on-demand): DampedNewton/TrustRegion
+# concavity comparison and eigenvalue diagnostics across HMM scenarios (RQ1), plus the
+# occasion-chain logit data-scaling study (RQ2); see validation/hidden_markov_eta_search_spike/.
+hidden-markov-eta-search-spike:
+    cargo run -q --release -p mantra-fit --example hidden_markov_eta_search_spike
+
 # Full 1000-sample/(200,400)-resample SIR schedule and 128-draw geometric uncertainty study
 # (issue #39). `just validation` runs a reduced --mode smoke slice inline instead (issue #168) —
 # same two-iteration SIR structure and resample ratios, ~4x less raw Monte Carlo volume — this is

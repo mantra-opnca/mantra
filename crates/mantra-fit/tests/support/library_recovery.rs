@@ -91,8 +91,9 @@ pub fn scenarios() -> Vec<Scenario> {
             residuals: vec![("PHI", 6.0, json!("positive"), 2.5)],
             mixed: None,
         },
-        // Proportions on (0, 1): beta by mean and precision. No closed-form Fisher information
-        // (needs trigamma), so a gradient-based optimizer that does not need one.
+        // Proportions on (0, 1): beta by mean and precision. Issue #82 stage 8 gave `beta_proportion`
+        // a closed-form Fisher weight for `mu` (via trigamma), so the default `Rtr` now works here
+        // too; `Lbfgs` (gradient-only, needs no metric at all) remains a valid alternative.
         Scenario {
             label: "beta_proportion (bounded responses)",
             family: "beta_proportion",
@@ -103,6 +104,27 @@ pub fn scenarios() -> Vec<Scenario> {
             structural: (4.0, 20.0),
             parameters: json!({"mu": {"prediction": {}}, "kappa": {"residual": {"id": "KAPPA"}}}),
             residuals: vec![("KAPPA", 40.0, json!("positive"), 15.0)],
+            mixed: None,
+        },
+        // Skewed continuous responses: skew-normal by location, scale and a fixed shape. Its Fisher
+        // weight is still `Unsupported` (a structurally different derivation than the trigamma gap
+        // that closed `beta`/`beta_proportion`/`chi_square` in issue #82 stage 8 -- see
+        // `docs/likelihood-library.md`), so this is the family the Monte Carlo score metric's
+        // generality (issue #82, stage 7g) is checked against instead.
+        Scenario {
+            label: "skew_normal (skewed continuous responses)",
+            family: "skew_normal",
+            likelihood: None,
+            times: None,
+            optimizer: OptimizerKind::Lbfgs,
+            dose: 100.0,
+            structural: (4.0, 20.0),
+            parameters: json!({
+                "xi": {"prediction": {}},
+                "omega": {"residual": {"id": "OMEGA_SN"}},
+                "alpha": {"constant": {"value": 2.0}}
+            }),
+            residuals: vec![("OMEGA_SN", 0.3, json!("positive"), 0.7)],
             mixed: None,
         },
     ]

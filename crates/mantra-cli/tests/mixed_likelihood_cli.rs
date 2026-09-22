@@ -1,6 +1,7 @@
 //! Issue #82, stage 5: the CLI executes a zero-inflated Poisson and a CUB cohort through the
-//! `mixed_likelihood` likelihood (objective, expected information and a default-optimizer fit), and a
-//! censored record on a mixture fails by name instead of being skipped.
+//! `mixed_likelihood` likelihood (objective, expected information and a default-optimizer fit).
+//! Issue #82, stage 8e: a censored record on a pure inflation mixture (no `exclude`) is now scored
+//! by the weight-average of its components' CDFs, rather than rejected outright.
 
 use serde_json::Value;
 use std::fs;
@@ -103,18 +104,18 @@ fn the_default_optimizer_fits_a_mixture_and_recovers_the_weight() {
 }
 
 #[test]
-fn a_censored_record_on_a_mixture_is_rejected_by_name() {
+fn a_censored_record_on_a_pure_mixture_is_scored_not_rejected() {
+    // A hurdle's truncated CDF stays a documented remaining gap (rejected explicitly, unit-tested
+    // in `mantra-engine`'s `mixed_likelihood_library.rs`); this fixture's zero-inflated Poisson has
+    // no `exclude`, so its censored record is now scored.
     let (result, output) = run(
         "evaluate-population",
         "zero_inflated_poisson",
         "zero_inflated_poisson_censored",
         "censored",
     );
-    assert!(!result.status.success(), "the censored record must fail");
-    let stderr = String::from_utf8_lossy(&result.stderr);
-    assert!(
-        stderr.contains("likelihood 'mixed_likelihood' does not define a left-censored branch"),
-        "{stderr}"
-    );
-    let _ = fs::remove_file(&output);
+    succeeded(&result);
+    let value = report(&output);
+    assert_eq!(value["failed_subjects"], 0);
+    assert!(value["objective"].as_f64().unwrap().is_finite());
 }

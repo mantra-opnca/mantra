@@ -112,7 +112,12 @@ fn the_default_optimizer_fits_a_chain_and_recovers_the_persistence() {
 }
 
 #[test]
-fn a_censored_record_on_a_lagged_likelihood_is_rejected_by_name() {
+fn a_censored_record_on_a_lagged_likelihood_fails_on_a_non_integer_threshold() {
+    // Issue #82, stage 8e: every branch here is `bernoulli`, which now has its own elementary CDF
+    // (stage 8b), so `observed_lag_likelihood` no longer rejects censoring by kind. This fixture's
+    // `lloq = 0.5` is not an integer, though, and `bernoulli`'s CDF is exact only at one (the
+    // grammar has no `floor`); that domain check is what still fails this record, not a blanket
+    // "no censoring support" rejection.
     let (result, output) = run(
         "evaluate-population",
         "binary_markov",
@@ -122,9 +127,7 @@ fn a_censored_record_on_a_lagged_likelihood_is_rejected_by_name() {
     assert!(!result.status.success(), "the censored record must fail");
     let stderr = String::from_utf8_lossy(&result.stderr);
     assert!(
-        stderr.contains(
-            "likelihood 'observed_lag_likelihood' does not define a left-censored branch"
-        ),
+        stderr.contains("log expression received a non-positive value"),
         "{stderr}"
     );
     let _ = fs::remove_file(&output);

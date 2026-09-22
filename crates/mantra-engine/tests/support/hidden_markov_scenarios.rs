@@ -507,7 +507,11 @@ pub fn scenarios() -> Vec<Scenario> {
 /// `missing`, `censored` and `excluded` kinds beyond being carried.
 pub type Pattern = [(&'static str, f64)];
 
-pub const TIMES: [f64; 8] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0, 36.0];
+pub const TIMES: [f64; 40] = [
+    0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0, 36.0, 40.0, 44.0, 48.0, 52.0, 56.0, 60.0, 64.0, 68.0,
+    72.0, 76.0, 80.0, 84.0, 88.0, 92.0, 96.0, 100.0, 104.0, 108.0, 112.0, 116.0, 120.0, 124.0,
+    128.0, 132.0, 136.0, 140.0, 144.0, 148.0, 152.0, 156.0, 160.0, 164.0,
+];
 
 /// One dose and one record per entry of `pattern` (kinds `observation`, `missing_observation`,
 /// `excluded_observation`, `censored_observation`).
@@ -779,6 +783,27 @@ pub mod occasion {
         .unwrap()
         .subjects
         .remove(0)
+    }
+
+    /// `occasions` dosing occasions, each followed by `records_per_occasion` scored observations
+    /// (placeholder values, meant to be overwritten by a simulated draw), for issue #203's
+    /// chain-logit data-scaling study. Additive: does not touch the fixed two-occasion `subject()`
+    /// other evidence (`hidden_markov_evidence.rs`) depends on.
+    pub fn subject_with_occasions(occasions: usize, records_per_occasion: usize) -> SubjectEvents {
+        let mut records = Vec::new();
+        let mut row = 0usize;
+        let mut t = 0.0;
+        for _ in 0..occasions {
+            records.push(dose(row, t));
+            row += 1;
+            for _ in 0..records_per_occasion {
+                t += 1.0;
+                records.push(record(row, t, EventKind::Observation { value: 1.0 }));
+                row += 1;
+            }
+            t += 2.0;
+        }
+        compile_events(&records).unwrap().subjects.remove(0)
     }
 
     pub fn compile_plan(document: &Value) -> ExecutableModelPlan {

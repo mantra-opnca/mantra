@@ -55,8 +55,9 @@ fn factorial(n: u32) -> f64 {
 }
 
 /// The polygamma function `psi^(n)(x)`, the `n`-th derivative of the digamma function (`n = 0`
-/// is digamma itself). Valid for `x > 0` and `n` in `0..=4` (the orders the grammar's `lgamma`
-/// (needs `n = 0..=3`) and `digamma` (needs `n = 0..=4`) primitives require).
+/// is digamma itself). Valid for `x > 0` and `n` in `0..=5` (the orders the grammar's `lgamma`
+/// (needs `n = 0..=3`), `digamma` (needs `n = 0..=4`) and `trigamma` (needs `n = 1..=5`, since
+/// `trigamma = psi^(1)` and its own 4th derivative is `psi^(5)`) primitives require).
 ///
 /// Implementation: shift `x` up by integer steps (via the standard recurrence
 /// `psi^(n)(x) = psi^(n)(x+1) + (-1)^(n+1) n! / x^(n+1)`) until it is large enough for the
@@ -93,6 +94,235 @@ pub(crate) fn polygamma(n: u32, x0: f64) -> f64 {
         }
         series + correction
     }
+}
+
+/// The regularized lower incomplete gamma function `P(a, x) = gamma(a, x) / Gamma(a)`, for `a > 0`,
+/// `x >= 0`. Standard textbook algorithm (Numerical Recipes §6.2): the power series
+/// `P(a,x) = x^a e^-x / Gamma(a) * sum_{n>=0} x^n / ((a+1)(a+2)...(a+n))` when `x < a + 1` (it
+/// converges fastest there), else `Q(a,x) = 1 - P(a,x)` from the continued-fraction form of
+/// `Gamma(a,x)` (modified Lentz's method) when `x >= a + 1`. `x = 0` returns `P = 0` directly (the
+/// series is exact there; `x.ln()` would otherwise diverge).
+pub(crate) fn regularized_gamma_p(a: f64, x: f64) -> f64 {
+    if x == 0.0 {
+        return 0.0;
+    }
+    if x < a + 1.0 {
+        gamma_series(a, x)
+    } else {
+        1.0 - gamma_continued_fraction(a, x)
+    }
+}
+
+/// The regularized upper incomplete gamma function `Q(a, x) = 1 - P(a, x)`, computed directly from
+/// whichever of the series/continued-fraction forms is accurate in the branch `x` falls in, rather
+/// than as `1.0 - regularized_gamma_p(a, x)` (which would lose relative precision whenever `P` is
+/// close to 1, i.e. deep in `Q`'s own accurate regime).
+pub(crate) fn regularized_gamma_q(a: f64, x: f64) -> f64 {
+    if x == 0.0 {
+        return 1.0;
+    }
+    if x < a + 1.0 {
+        1.0 - gamma_series(a, x)
+    } else {
+        gamma_continued_fraction(a, x)
+    }
+}
+
+/// Shared with the `T: DualNumber` mirror of this algorithm (`regularized_gamma_p_dual` in
+/// `lib.rs`), so a derivative-carrying evaluation and this value-only one can never silently
+/// truncate the same series/continued fraction at different points.
+pub(crate) const INCOMPLETE_GAMMA_MAX_ITERATIONS: u32 = 500;
+pub(crate) const INCOMPLETE_GAMMA_EPSILON: f64 = 1e-16;
+pub(crate) const INCOMPLETE_GAMMA_TINY: f64 = 1e-300;
+
+/// `P(a,x)` by direct series summation, accurate for `x < a + 1`.
+fn gamma_series(a: f64, x: f64) -> f64 {
+    let (sum, log_prefactor) = gamma_series_core(a, x);
+    sum * log_prefactor.exp()
+}
+
+/// `Q(a,x)` by the modified Lentz continued fraction, accurate for `x >= a + 1`.
+fn gamma_continued_fraction(a: f64, x: f64) -> f64 {
+    let (h, log_prefactor) = gamma_continued_fraction_core(a, x);
+    log_prefactor.exp() * h
+}
+
+/// `ln P(a, x)`, computed directly in log space (`ln(sum) + log_prefactor`, never forming the
+/// linear-scale `P(a,x)` itself) so it stays finite deep in `P`'s own vanishing tail, where
+/// `regularized_gamma_p(a,x).ln()` would underflow to an exact `0.0` well before the true value is
+/// anywhere near the smallest representable `f64` -- a family whose observed value looks
+/// "surprising" under a trial parameter (routine during a conditional-mode search or a genuinely
+/// mismatched fit, not a rare pathology) reaches this regime easily. Issue #82, stage 8e correction;
+/// `Cdf` construction uses this instead of `regularized_gamma_p(a, x).ln()`.
+pub(crate) fn ln_regularized_gamma_p(a: f64, x: f64) -> f64 {
+    if x == 0.0 {
+        return f64::NEG_INFINITY;
+    }
+    if x < a + 1.0 {
+        let (sum, log_prefactor) = gamma_series_core(a, x);
+        sum.ln() + log_prefactor
+    } else {
+        // P = 1 - Q; Q itself is not near zero in this branch (that is why the algorithm uses the
+        // continued fraction here instead of the series), so `ln(1 - Q)` needs no special care.
+        (1.0 - gamma_continued_fraction(a, x)).ln()
+    }
+}
+
+/// `ln Q(a, x)`; see `ln_regularized_gamma_p`.
+pub(crate) fn ln_regularized_gamma_q(a: f64, x: f64) -> f64 {
+    if x == 0.0 {
+        return 0.0;
+    }
+    if x < a + 1.0 {
+        (1.0 - gamma_series(a, x)).ln()
+    } else {
+        let (h, log_prefactor) = gamma_continued_fraction_core(a, x);
+        h.ln() + log_prefactor
+    }
+}
+
+/// The series-summation core shared by `gamma_series` (linear value) and `ln_regularized_gamma_p`
+/// (log value): the raw series total and the log prefactor `a*ln(x) - x - lgamma(a)`, before the
+/// caller decides whether to multiply-then-return or add-in-log-space-then-return.
+fn gamma_series_core(a: f64, x: f64) -> (f64, f64) {
+    let gln = ln_gamma(a);
+    let mut ap = a;
+    let mut sum = 1.0 / a;
+    let mut del = sum;
+    for _ in 0..INCOMPLETE_GAMMA_MAX_ITERATIONS {
+        ap += 1.0;
+        del *= x / ap;
+        sum += del;
+        if del.abs() < sum.abs() * INCOMPLETE_GAMMA_EPSILON {
+            break;
+        }
+    }
+    (sum, -x + a * x.ln() - gln)
+}
+
+/// The continued-fraction core shared by `gamma_continued_fraction` (linear value) and
+/// `ln_regularized_gamma_q` (log value); see `gamma_series_core`.
+fn gamma_continued_fraction_core(a: f64, x: f64) -> (f64, f64) {
+    let gln = ln_gamma(a);
+    let mut b = x + 1.0 - a;
+    let mut c = 1.0 / INCOMPLETE_GAMMA_TINY;
+    let mut d = 1.0 / b;
+    let mut h = d;
+    for i in 1..=INCOMPLETE_GAMMA_MAX_ITERATIONS {
+        let an = -(f64::from(i)) * (f64::from(i) - a);
+        b += 2.0;
+        d = an * d + b;
+        if d.abs() < INCOMPLETE_GAMMA_TINY {
+            d = INCOMPLETE_GAMMA_TINY;
+        }
+        c = b + an / c;
+        if c.abs() < INCOMPLETE_GAMMA_TINY {
+            c = INCOMPLETE_GAMMA_TINY;
+        }
+        d = 1.0 / d;
+        let del = d * c;
+        h *= del;
+        if (del - 1.0).abs() < INCOMPLETE_GAMMA_EPSILON {
+            break;
+        }
+    }
+    (h, -x + a * x.ln() - gln)
+}
+
+/// Shared with the `T: DualNumber` mirror (`incomplete_beta_ix_dual` in `lib.rs`); see
+/// `INCOMPLETE_GAMMA_MAX_ITERATIONS`.
+pub(crate) const INCOMPLETE_BETA_MAX_ITERATIONS: u32 = 500;
+pub(crate) const INCOMPLETE_BETA_EPSILON: f64 = 1e-16;
+pub(crate) const INCOMPLETE_BETA_TINY: f64 = 1e-300;
+
+/// The regularized incomplete beta function `I_x(a, b)`, for `a > 0`, `b > 0`, `0 <= x <= 1`.
+/// Standard textbook algorithm (Numerical Recipes §6.4): a continued fraction for the (smaller,
+/// faster-converging) argument, with the complementary-argument symmetry
+/// `I_x(a,b) = 1 - I_{1-x}(b,a)` used to always evaluate the fraction in its well-conditioned
+/// regime (`x < (a+1)/(a+b+2)`).
+pub(crate) fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    if x >= 1.0 {
+        return 1.0;
+    }
+    let front =
+        (ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * x.ln() + b * (1.0 - x).ln()).exp();
+    if x < (a + 1.0) / (a + b + 2.0) {
+        front * incomplete_beta_continued_fraction(a, b, x) / a
+    } else {
+        1.0 - front * incomplete_beta_continued_fraction(b, a, 1.0 - x) / b
+    }
+}
+
+/// `ln I_x(a, b)`, computed directly in log space in the branch where the continued fraction is
+/// evaluated (`x < (a+1)/(a+b+2)`, where `I_x` itself can be arbitrarily close to `0`); the other
+/// branch reuses `regularized_incomplete_beta` directly, since `I_x` is close to `1` there (not `0`)
+/// and needs no such care. See `ln_regularized_gamma_p`'s doc comment for why this exists.
+pub(crate) fn ln_regularized_incomplete_beta(x: f64, a: f64, b: f64) -> f64 {
+    if x <= 0.0 {
+        return f64::NEG_INFINITY;
+    }
+    if x >= 1.0 {
+        return 0.0;
+    }
+    if x < (a + 1.0) / (a + b + 2.0) {
+        let log_front =
+            ln_gamma(a + b) - ln_gamma(a) - ln_gamma(b) + a * x.ln() + b * (1.0 - x).ln();
+        log_front + incomplete_beta_continued_fraction(a, b, x).ln() - a.ln()
+    } else {
+        regularized_incomplete_beta(x, a, b).ln()
+    }
+}
+
+/// The continued fraction underlying `regularized_incomplete_beta`, evaluated by the modified
+/// Lentz method (Numerical Recipes §6.4, `betacf`).
+fn incomplete_beta_continued_fraction(a: f64, b: f64, x: f64) -> f64 {
+    let qab = a + b;
+    let qap = a + 1.0;
+    let qam = a - 1.0;
+    let mut c = 1.0;
+    let mut d = 1.0 - qab * x / qap;
+    if d.abs() < INCOMPLETE_BETA_TINY {
+        d = INCOMPLETE_BETA_TINY;
+    }
+    d = 1.0 / d;
+    let mut h = d;
+    for m in 1..=INCOMPLETE_BETA_MAX_ITERATIONS {
+        let mf = f64::from(m);
+        let m2 = 2.0 * mf;
+
+        let aa_even = mf * (b - mf) * x / ((qam + m2) * (a + m2));
+        d = 1.0 + aa_even * d;
+        if d.abs() < INCOMPLETE_BETA_TINY {
+            d = INCOMPLETE_BETA_TINY;
+        }
+        c = 1.0 + aa_even / c;
+        if c.abs() < INCOMPLETE_BETA_TINY {
+            c = INCOMPLETE_BETA_TINY;
+        }
+        d = 1.0 / d;
+        h *= d * c;
+
+        let aa_odd = -(a + mf) * (qab + mf) * x / ((a + m2) * (qap + m2));
+        d = 1.0 + aa_odd * d;
+        if d.abs() < INCOMPLETE_BETA_TINY {
+            d = INCOMPLETE_BETA_TINY;
+        }
+        c = 1.0 + aa_odd / c;
+        if c.abs() < INCOMPLETE_BETA_TINY {
+            c = INCOMPLETE_BETA_TINY;
+        }
+        d = 1.0 / d;
+        let del = d * c;
+        h *= del;
+
+        if (del - 1.0).abs() < INCOMPLETE_BETA_EPSILON {
+            break;
+        }
+    }
+    h
 }
 
 /// `erf(x)` for `|x| < 1` by the non-alternating series
@@ -210,13 +440,111 @@ mod tests {
     #[test]
     fn polygamma_recurrence_is_self_consistent() {
         // psi^(n)(x+1) = psi^(n)(x) + (-1)^n * n! / x^(n+1)
-        for n in 0..=4u32 {
+        for n in 0..=5u32 {
             for &x in &[0.3, 1.7, 5.5, 15.0] {
                 let sign = if n % 2 == 0 { 1.0 } else { -1.0 };
                 let expected = polygamma(n, x) + sign * factorial(n) / x.powi(n as i32 + 1);
                 assert_close(polygamma(n, x + 1.0), expected, 1e-9);
             }
         }
+    }
+
+    #[test]
+    fn regularized_gamma_p_matches_known_closed_forms() {
+        // P(1, x) = 1 - e^-x (the exponential CDF).
+        for &x in &[0.1, 0.5, 1.0, 2.0, 5.0, 20.0] {
+            assert_relative(regularized_gamma_p(1.0, x), 1.0 - (-x).exp(), 1e-13);
+        }
+        // P(a, 0) = 0, Q(a, 0) = 1, for any a > 0.
+        assert_close(regularized_gamma_p(3.0, 0.0), 0.0, 1e-300);
+        assert_close(regularized_gamma_q(3.0, 0.0), 1.0, 1e-300);
+        // P + Q = 1 everywhere, on both sides of the series/continued-fraction switch (x = a+1).
+        for &(a, x) in &[
+            (2.0, 1.0),
+            (2.0, 5.0),
+            (0.5, 0.4),
+            (0.5, 3.0),
+            (50.0, 49.0),
+            (50.0, 51.0),
+        ] {
+            assert_close(
+                regularized_gamma_p(a, x) + regularized_gamma_q(a, x),
+                1.0,
+                1e-13,
+            );
+        }
+        // Half-integer shape: P(1/2, x) = erf(sqrt(x)) (chi-square df=1 CDF).
+        for &x in &[0.1, 1.0, 4.0, 9.0] {
+            assert_relative(regularized_gamma_p(0.5, x), erf(x.sqrt()), 1e-12);
+        }
+    }
+
+    #[test]
+    fn regularized_incomplete_beta_matches_known_closed_forms() {
+        // I_x(1, 1) = x (the beta(1,1) = uniform distribution).
+        for &x in &[0.1, 0.5, 0.9] {
+            assert_relative(regularized_incomplete_beta(x, 1.0, 1.0), x, 1e-13);
+        }
+        // Boundary values.
+        assert_close(regularized_incomplete_beta(0.0, 2.0, 3.0), 0.0, 1e-300);
+        assert_close(regularized_incomplete_beta(1.0, 2.0, 3.0), 1.0, 1e-300);
+        // Symmetry: I_x(a,b) = 1 - I_{1-x}(b,a).
+        for &(x, a, b) in &[(0.3, 2.0, 5.0), (0.7, 1.5, 0.5), (0.5, 10.0, 10.0)] {
+            assert_close(
+                regularized_incomplete_beta(x, a, b),
+                1.0 - regularized_incomplete_beta(1.0 - x, b, a),
+                1e-12,
+            );
+        }
+        // I_{0.5}(a, a) = 0.5 by symmetry of the a = b case.
+        for &a in &[1.0, 2.5, 10.0] {
+            assert_close(regularized_incomplete_beta(0.5, a, a), 0.5, 1e-12);
+        }
+    }
+
+    #[test]
+    fn ln_regularized_gamma_p_q_match_the_linear_versions_where_they_do_not_underflow() {
+        for &(a, x) in &[(2.5, 3.0), (0.4, 0.3), (10.0, 12.0), (0.5, 20.0)] {
+            assert_close(
+                ln_regularized_gamma_p(a, x),
+                regularized_gamma_p(a, x).ln(),
+                1e-9,
+            );
+            assert_close(
+                ln_regularized_gamma_q(a, x),
+                regularized_gamma_q(a, x).ln(),
+                1e-9,
+            );
+        }
+    }
+
+    #[test]
+    fn ln_regularized_gamma_q_stays_finite_where_the_linear_version_underflows_to_zero() {
+        // Q(1, 800): Gamma(shape=1, rate=1) is Exponential(1), so Q(1, x) = exp(-x) exactly and
+        // ln Q(1, 800) = -800 exactly -- a known closed form, independent of this module's own
+        // internals, to check the log-space path against. The true value is far below the smallest
+        // positive f64, so the linear version underflows to an exact 0.0 (whose .ln() is a domain
+        // error, not a large finite number) -- exactly the failure this function exists to avoid.
+        assert_eq!(regularized_gamma_q(1.0, 800.0), 0.0);
+        assert_close(ln_regularized_gamma_q(1.0, 800.0), -800.0, 1e-9);
+        // And the complementary case: P(800, 1) underflows the same way.
+        assert_eq!(regularized_gamma_p(800.0, 1.0), 0.0);
+        assert!(ln_regularized_gamma_p(800.0, 1.0).is_finite());
+    }
+
+    #[test]
+    fn ln_regularized_incomplete_beta_matches_the_linear_version_and_stays_finite_in_the_tail() {
+        for &(x, a, b) in &[(0.3, 2.0, 5.0), (0.7, 1.5, 0.5), (0.5, 10.0, 10.0)] {
+            assert_close(
+                ln_regularized_incomplete_beta(x, a, b),
+                regularized_incomplete_beta(x, a, b).ln(),
+                1e-9,
+            );
+        }
+        // I_x(a,b) far in its own vanishing tail: a tiny x with a large a underflows the linear
+        // version but not the log-space one.
+        assert_eq!(regularized_incomplete_beta(1e-8, 50.0, 2.0), 0.0);
+        assert!(ln_regularized_incomplete_beta(1e-8, 50.0, 2.0).is_finite());
     }
 
     fn assert_relative(actual: f64, expected: f64, tolerance: f64) {

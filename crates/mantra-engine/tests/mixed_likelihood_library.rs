@@ -292,9 +292,13 @@ fn data_outside_every_components_support_is_a_record_error() {
     assert!(nll(&lognormal, &lognormal.params, -0.5).is_err());
 }
 
+/// A hurdle's truncated CDF is not implemented (issue #82, stage 8e's documented remaining gap:
+/// summing the excluded mass below a threshold is the same shape of work as the family CDFs
+/// themselves), so a mixture with a non-empty `exclude` still rejects censoring outright, unlike a
+/// pure inflation/CUB mixture -- see `zero_inflated_poisson_censoring_matches_the_weighted_sum_of_component_cdfs`.
 #[test]
-fn a_censored_record_on_a_mixture_is_an_explicit_error() {
-    let s = scenario("zero_inflated_poisson");
+fn a_censored_record_on_a_hurdle_is_an_explicit_error() {
+    let s = scenario("hurdle_poisson");
     let ResidualError::Custom(custom) = compile(&s, &s.params) else {
         panic!("a mixture compiles to a custom likelihood")
     };
@@ -306,6 +310,46 @@ fn a_censored_record_on_a_mixture_is_an_explicit_error() {
         let error = custom.censored_slot(direction).unwrap_err().to_string();
         assert!(error.contains("mixed_likelihood"), "{error}");
     }
+}
+
+/// Issue #82, stage 8e: a mixture's own CDF is the weight-average of its components' CDFs, so a
+/// pure inflation mixture (no `exclude`) now supports censoring once every component's own family
+/// does. Reference values are `scipy.stats.poisson` combined by hand with the same softmax weights
+/// the scenario declares, computed independently of this crate.
+#[test]
+fn zero_inflated_poisson_censoring_matches_the_weighted_sum_of_component_cdfs() {
+    let s = scenario("zero_inflated_poisson");
+    let built = build(&s.components).unwrap().built;
+    let left = built
+        .censored_nll
+        .expect("a pure mixture now has a left-censored branch");
+    let right = built
+        .right_censored_nll
+        .expect("a pure mixture now has a right-censored branch");
+    let eval = |expression: &mantra_model::Expression, limits: CensoringLimits| {
+        mantra_model::evaluate_likelihood_expression(
+            expression,
+            &BTreeMap::new(),
+            &s.params,
+            s.prediction,
+            None,
+            limits,
+        )
+        .unwrap()
+    };
+    // w_poisson = 0.6681877721681662, w_zero = 0.33181222783183395 (softmax of logits [0, -0.7]).
+    // P(Y<3) = w_poisson * scipy.stats.poisson(3.2).cdf(2) + w_zero * 1.0 = 0.5856592622213439.
+    assert!(
+        (eval(&left, CensoringLimits::new(Some(3.0), None)) - (-0.585_659_262_221_343_9_f64.ln()))
+            .abs()
+            < 1e-9
+    );
+    // P(Y>3) = w_poisson * scipy.stats.poisson(3.2).sf(3) + w_zero * 0.0 = 0.2655914598302395.
+    assert!(
+        (eval(&right, CensoringLimits::new(None, Some(3.0))) - (-0.265_591_459_830_239_5_f64.ln()))
+            .abs()
+            < 1e-9
+    );
 }
 
 #[test]

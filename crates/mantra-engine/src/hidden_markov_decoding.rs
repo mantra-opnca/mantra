@@ -20,7 +20,8 @@ use std::collections::BTreeMap;
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     evaluate_likelihood_expression_with_lag, CensoringLimits, CompiledCustomLikelihood,
-    CompiledHiddenMarkov, CompiledHmmLogit, ExecutableModelPlan, RuntimePolicy,
+    CompiledHiddenMarkov, CompiledHmmLogit, CompiledMixedSource, ExecutableModelPlan,
+    LikelihoodFamily, RuntimePolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 use schemars::JsonSchema;
@@ -210,15 +211,54 @@ impl Emissions<'_> {
         )
     }
 
-    /// `F_k(y)`, the state's CDF: exact from a censored branch where there is one, else summed from
-    /// the mass function (integer support from 0; a value outside the support has no mass).
+    /// True when the state's emission has discrete support, so Dunn & Smyth's randomized
+    /// pseudo-residual treatment applies to it -- independent of whether it happens to have a
+    /// closed-form CDF (issue #82, stage 8e). Before stage 8, every discrete family lacked a CDF,
+    /// so "no CDF branch" and "discrete support" happened to coincide; they no longer do (`poisson`,
+    /// `bernoulli`, `binomial`, `neg_binomial_2`, `geometric`, `discrete_uniform` are discrete and
+    /// now have one).
+    fn is_discrete(&self, state: usize) -> bool {
+        let emission = &self.hmm.states[state].emission;
+        match &emission.family {
+            LikelihoodFamily::Distribution(family) => family.is_discrete(),
+            LikelihoodFamily::MixedLikelihood => emission.mixed.as_ref().is_some_and(|mixed| {
+                mixed
+                    .components
+                    .iter()
+                    .any(|component| match &component.source {
+                        CompiledMixedSource::Distribution { family, .. } => family.is_discrete(),
+                        CompiledMixedSource::PointMass(_) => false,
+                    })
+            }),
+            // A hidden-Markov emission is always `Distribution` or `MixedLikelihood`
+            // (`HiddenEmission` has no other variant); this arm is unreachable in practice.
+            _ => false,
+        }
+    }
+
+    /// `F_k(y) = P(Y <= y)`, the state's CDF (inclusive, matching the Dunn & Smyth literature both
+    /// callers use it for): exact from a censored branch where there is one, else summed from the
+    /// mass function (integer support from 0; a value outside the support has no mass).
     fn cdf(&self, state: usize, prediction: f64, y: f64) -> Result<f64> {
         let emission = &self.hmm.states[state].emission;
         if emission
             .censored_slot(mantra_types::CensoringDirection::Left)
             .is_ok()
         {
-            let nll = self.nll(state, prediction, None, CensoringLimits::new(Some(y), None))?;
+            // The closed-form branch scores `P(Y < lloq)` (this crate's left-censoring convention
+            // throughout, `docs/likelihood-library.md`), so a discrete emission's threshold is
+            // shifted by one to get the inclusive `P(Y <= y) = P(Y < y+1)` this function promises;
+            // a continuous emission needs no shift (`P(Y < y) = P(Y <= y)` there already). This
+            // also keeps `y = 0` for a discrete family (an ordinary observed count, not an
+            // out-of-support censoring level) away from the CDF's own lower boundary, where its
+            // shape parameter would otherwise be exactly zero.
+            let lloq = if self.is_discrete(state) { y + 1.0 } else { y };
+            let nll = self.nll(
+                state,
+                prediction,
+                None,
+                CensoringLimits::new(Some(lloq), None),
+            )?;
             return Ok((-nll).exp());
         }
         if y.fract() != 0.0 || y < 0.0 {
@@ -380,11 +420,7 @@ fn decode_endpoint(
     for (i, row) in rows.iter().enumerate() {
         let pseudo_residual = if row.record_state == PredictionRecordState::Observed {
             let y = row.observation.expect("an observed record");
-            let discrete = emissions.hmm.states.iter().any(|s| {
-                s.emission
-                    .censored_slot(mantra_types::CensoringDirection::Left)
-                    .is_err()
-            });
+            let discrete = (0..k).any(|s| emissions.is_discrete(s));
             let mut upper = 0.0;
             let mut lower = 0.0;
             for s in 0..k {

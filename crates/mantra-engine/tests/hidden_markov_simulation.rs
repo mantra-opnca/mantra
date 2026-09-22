@@ -116,7 +116,7 @@ fn each_state_emits_from_its_own_distribution() {
 }
 
 #[test]
-fn missing_and_excluded_template_records_take_no_step_and_censoring_is_rejected() {
+fn missing_and_excluded_template_records_take_no_step_and_a_censored_template_still_simulates() {
     let scenario = two_state();
     let template = subject(&[
         ("observation", 1.0),
@@ -135,10 +135,19 @@ fn missing_and_excluded_template_records_take_no_step_and_censoring_is_rejected(
                 r.record_state,
                 PredictionRecordState::Missing | PredictionRecordState::Excluded
             )));
+    // Issue #82, stage 8e: `two_state`'s `poisson` emissions gained a CDF in stage 8c, so a
+    // censored template record is no longer a blanket "no chain branch" rejection -- and
+    // simulation itself never evaluates that CDF at the template's own `lloq` in the first place
+    // (unlike scoring): it draws the latent state and a fresh emission for every stepped record
+    // exactly as it does for an `observation` template row, so a non-integer `lloq` (the
+    // `censored_observation` helper's hardcoded `0.5`, which *would* fail `poisson`'s own
+    // integer-threshold check if actually scored, per `hidden_markov_censoring.rs`) does not matter
+    // here at all.
     let censored = subject(&[("observation", 1.0), ("censored_observation", 0.0)]);
-    let error = simulate_subject_stochastic(&scenario.plan, &censored, 0, &config())
-        .expect_err("a censored template record has no chain branch");
-    assert!(error.to_string().contains("censored"), "{error}");
+    let records = simulate_subject_stochastic(&scenario.plan, &censored, 0, &config())
+        .expect("simulation draws a fresh emission and never scores the template's own lloq");
+    assert_eq!(records.len(), 2);
+    assert!(records.iter().all(|r| r.simulated_observation.is_some()));
 }
 
 /// The subject with the simulated counts in place of the template's observations.

@@ -89,14 +89,16 @@ fn recover(scenarios: Vec<support::Scenario>, seeds: &[u64]) {
 }
 
 /// The Monte Carlo score metric is not specific to hidden-Markov chains: a family whose closed-form
-/// Fisher weight is `Unsupported` (the beta needs trigamma) now fits through the default `Rtr`, where it
-/// used to be refused and had to run under a gradient-only optimizer.
+/// Fisher weight is `Unsupported` (`skew_normal`'s is a structurally different derivation than the
+/// trigamma gap issue #82 stage 8 closed for `beta`/`beta_proportion`/`chi_square` -- see
+/// `docs/likelihood-library.md`) now fits through the default `Rtr`, where it used to be refused and
+/// had to run under a gradient-only optimizer.
 #[test]
 fn an_unsupported_information_family_fits_through_the_default_rtr_with_the_monte_carlo_metric() {
     use mantra_fit::OptimizerKind;
     let mut scenario = scenarios()
         .into_iter()
-        .find(|s| s.family == "beta_proportion")
+        .find(|s| s.family == "skew_normal")
         .unwrap();
     scenario.optimizer = OptimizerKind::Rtr;
     let mut estimates = Vec::new();
@@ -107,7 +109,7 @@ fn an_unsupported_information_family_fits_through_the_default_rtr_with_the_monte
     estimates.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let median = estimates[1];
     assert!(
-        (median - 40.0).abs() / 40.0 < 0.3,
-        "median KAPPA {median} (estimates {estimates:?}) against the truth 40"
+        (median - 0.3).abs() / 0.3 < 0.3,
+        "median OMEGA_SN {median} (estimates {estimates:?}) against the truth 0.3"
     );
 }
