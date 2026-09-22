@@ -187,6 +187,85 @@ fn log_softmax_values<D: DualNumber>(values: &[D], dimension: usize) -> Result<V
     Ok(values.iter().map(|v| v.subtract(&norm)).collect())
 }
 
+/// The continuous-time generator matrix `Q` (issue #82, stage 8f): `Q[i][j]` (`i != j`) is the
+/// declared rate `i -> j`; `Q[i][i]` is `-sum` of that row, so every row sums to exactly zero by
+/// construction (never separately declared or validated -- it cannot drift from the rates it is
+/// built from). Does not depend on `dt`, so the caller builds it once per subject, not once per
+/// step.
+fn generator_matrix<D: DualNumber>(
+    chain: &CompiledCustomLikelihood,
+    parameters: &BTreeMap<SemanticId, D>,
+    dimension: usize,
+) -> Result<crate::hidden_markov_generator::Mat<D>> {
+    let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
+    let n = hmm.states.len();
+    let lookup = |logit: &CompiledHmmLogit| -> Result<D> {
+        match logit {
+            CompiledHmmLogit::Constant(value) => Ok(D::constant(*value, dimension)),
+            CompiledHmmLogit::Residual(index) => {
+                let id = &chain.parameter_ids[*index];
+                parameters.get(id).cloned().ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "hidden-Markov generator rate parameter {} has no value",
+                        id.0
+                    ))
+                })
+            }
+        }
+    };
+    let mut q: Vec<Vec<D>> = Vec::with_capacity(n);
+    for i in 0..n {
+        let mut row = Vec::with_capacity(n);
+        let mut row_sum = D::constant(0.0, dimension);
+        for j in 0..n {
+            if i == j {
+                row.push(D::constant(0.0, dimension)); // placeholder; overwritten below.
+                continue;
+            }
+            let rate = lookup(&hmm.transition_rates[i][j])?;
+            row_sum = row_sum.add(&rate);
+            row.push(rate);
+        }
+        row[i] = row_sum.scale(-1.0);
+        q.push(row);
+    }
+    Ok(q)
+}
+
+/// `ln [exp(Q dt)][from][to]` for every `(from, to)` pair, at the gap `dt` since the previous scored
+/// record (issue #82, stage 8f). Recomputed at every step (unlike `Q` itself): `exp(Q dt)` is
+/// `dt`-dependent by construction, the continuous-time analogue of a discrete chain's own
+/// gap-dependent transition logits.
+fn continuous_time_log_transition<D: DualNumber>(
+    q: &crate::hidden_markov_generator::Mat<D>,
+    dt: f64,
+) -> Result<Vec<Vec<D>>> {
+    // `!(dt > 0.0)` (not `dt <= 0.0`) deliberately: this must also catch `dt = NaN`, which is
+    // neither `> 0.0` nor `<= 0.0` under IEEE-754 comparison.
+    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    if !(dt > 0.0) {
+        return Err(MantraError::Numerical(format!(
+            "a hidden-Markov continuous-time chain received a non-positive gap {dt} between scored \
+records"
+        )));
+    }
+    let qt: Vec<Vec<D>> = q
+        .iter()
+        .map(|row| row.iter().map(|entry| entry.scale(dt)).collect())
+        .collect();
+    let p = crate::hidden_markov_generator::matrix_exp_dual(&qt)?;
+    let n = p.len();
+    let mut rows = Vec::with_capacity(n);
+    for row in p.iter().take(n) {
+        let mut out_row = Vec::with_capacity(n);
+        for entry in row.iter().take(n) {
+            out_row.push(entry.log()?);
+        }
+        rows.push(out_row);
+    }
+    Ok(rows)
+}
+
 /// `-ln p(y_1..y_T)` of `chain` over `records` (each an observation and the prediction dual it is
 /// scored against), with `parameters` holding a dual for every residual parameter id. `dimension`
 /// is the dual dimension; `records` empty scores zero.
@@ -205,11 +284,26 @@ pub(crate) fn forward_nll<D: DualNumber>(
     }
     let states = hmm.states.len();
     let log_initial = log_softmax(&hmm.initial, chain, parameters, dimension)?;
-    let log_transition: Vec<Vec<D>> = hmm
-        .transition
-        .iter()
-        .map(|row| log_softmax(row, chain, parameters, dimension))
-        .collect::<Result<_>>()?;
+    // A continuous-time chain's `Q` does not depend on `dt`, so it is built once per subject; its
+    // `exp(Q dt)` is rebuilt every step below (issue #82, stage 8f). A discrete chain's own
+    // `log_transition` is likewise built once and reused unless a step has its own gap terms. A
+    // continuous-time chain's `hmm.transition` rows are present but empty (one per state, not
+    // genuinely absent -- `build()` initializes every discrete row unconditionally), so this must
+    // be skipped rather than computed and discarded: `log_softmax` of an empty row is `log(0)`, a
+    // domain error, not an empty (and therefore harmless-if-unused) result.
+    let generator: Option<crate::hidden_markov_generator::Mat<D>> = if hmm.is_continuous_time() {
+        Some(generator_matrix(chain, parameters, dimension)?)
+    } else {
+        None
+    };
+    let log_transition: Vec<Vec<D>> = if hmm.is_continuous_time() {
+        Vec::new()
+    } else {
+        hmm.transition
+            .iter()
+            .map(|row| log_softmax(row, chain, parameters, dimension))
+            .collect::<Result<_>>()?
+    };
     let definitions = BTreeMap::new();
     let emission_nll = |record: &(Obs, D), state: usize| -> Result<D> {
         let emission = &hmm.states[state].emission;
@@ -237,7 +331,10 @@ pub(crate) fn forward_nll<D: DualNumber>(
         alpha.push(initial.subtract(&emission_nll(&records[0], k)?));
     }
     for (step, record) in records[1..].iter().enumerate() {
-        let gap_rows: Option<Vec<Vec<D>>> = if hmm.has_gap_terms() {
+        let step_rows: Option<Vec<Vec<D>>> = if let Some(q) = &generator {
+            let dt = record.0.time - records[step].0.time;
+            Some(continuous_time_log_transition(q, dt)?)
+        } else if hmm.has_gap_terms() {
             let dt = record.0.time - records[step].0.time;
             let rows = gap_logit_rows(chain, parameters, dt, dimension)?;
             Some(
@@ -248,7 +345,7 @@ pub(crate) fn forward_nll<D: DualNumber>(
         } else {
             None
         };
-        let log_transition = gap_rows.as_ref().unwrap_or(&log_transition);
+        let log_transition = step_rows.as_ref().unwrap_or(&log_transition);
         let mut next = Vec::with_capacity(states);
         for k in 0..states {
             let arrivals: Vec<D> = (0..states)
@@ -645,12 +742,43 @@ pub(crate) fn probabilities(
 }
 
 /// The natural-scale transition probabilities at gap `dt` (rows sum to one): each base logit plus its
-/// gap terms, then softmax.
+/// gap terms, then softmax -- or, for a continuous-time chain (issue #82, stage 8f), `exp(Q dt)`
+/// (`dt = None` reads as `dt = 0`, the identity: only `ChainSampler::new` ever calls this with
+/// `None`, as an initial value a continuous-time chain's own `has_gap_terms` guarantees is always
+/// discarded in favor of a real `dt` before it is read).
 pub(crate) fn transition_probabilities_at(
     chain: &CompiledCustomLikelihood,
     dt: Option<f64>,
 ) -> Result<Vec<Vec<f64>>> {
     let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
+    if hmm.is_continuous_time() {
+        let dimension = 0;
+        let constants: BTreeMap<SemanticId, mantra_model::ForwardValue> = chain
+            .parameter_ids
+            .iter()
+            .zip(&chain.parameter_values)
+            .map(|(id, value)| {
+                (
+                    id.clone(),
+                    mantra_model::ForwardValue::constant(*value, dimension),
+                )
+            })
+            .collect();
+        let q = generator_matrix(chain, &constants, dimension)?;
+        let qt: crate::hidden_markov_generator::Mat<mantra_model::ForwardValue> = q
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .map(|entry| entry.scale(dt.unwrap_or(0.0)))
+                    .collect()
+            })
+            .collect();
+        let p = crate::hidden_markov_generator::matrix_exp_dual(&qt)?;
+        return Ok(p
+            .iter()
+            .map(|row| row.iter().map(|entry| entry.value).collect())
+            .collect());
+    }
     let mut rows = Vec::with_capacity(hmm.transition.len());
     for (j, row) in hmm.transition.iter().enumerate() {
         let mut values = Vec::with_capacity(row.len());

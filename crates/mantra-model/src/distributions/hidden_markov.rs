@@ -77,6 +77,24 @@ pub struct HiddenTransitionRow {
     pub to: Vec<HiddenTarget>,
 }
 
+/// One row of the continuous-time generator matrix `Q` (issue #82, stage 8f): the non-negative
+/// rates out of `from`. `Q`'s diagonal entry for `from` (`-sum` of these rates) is derived, never
+/// declared, so a row always sums to zero by construction.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HiddenGeneratorRow {
+    pub from: SemanticId,
+    pub to: Vec<HiddenGeneratorTarget>,
+}
+
+/// The non-negative instantaneous rate of moving directly from the row's `from` state to `state`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HiddenGeneratorTarget {
+    pub state: SemanticId,
+    pub rate: TermCoefficient,
+}
+
 fn structure_error(message: impl Into<String>) -> MantraError {
     MantraError::Validation(format!("hidden_markov_likelihood: {}", message.into()))
 }
@@ -111,13 +129,25 @@ fn logit_ids<'a>(targets: impl IntoIterator<Item = &'a HiddenTarget>) -> Vec<Sem
     ids
 }
 
+fn rate_ids<'a>(targets: impl IntoIterator<Item = &'a HiddenGeneratorTarget>) -> Vec<SemanticId> {
+    let mut ids = Vec::new();
+    for target in targets {
+        if let TermCoefficient::Residual { id } = &target.rate {
+            ids.push(id.clone());
+        }
+    }
+    ids
+}
+
 /// The residual parameter ids in the order residual coordinates are laid out: each state's emission
 /// ids in state order (a parameter shared between states, such as a common `sigma`, is one
-/// coordinate), then the initial-distribution logits, then each transition row's logits.
+/// coordinate), then the initial-distribution logits, then each transition row's logits (or, for a
+/// continuous-time chain, each generator row's rates -- issue #82, stage 8f).
 pub fn residual_ids(
     states: &[HiddenState],
     initial: &[HiddenTarget],
     transitions: &[HiddenTransitionRow],
+    transition_rates: &[HiddenGeneratorRow],
 ) -> Vec<SemanticId> {
     let mut ids: Vec<SemanticId> = Vec::new();
     let mut push = |id: SemanticId| {
@@ -138,6 +168,11 @@ pub fn residual_ids(
             push(id);
         }
     }
+    for row in transition_rates {
+        for id in rate_ids(&row.to) {
+            push(id);
+        }
+    }
     ids
 }
 
@@ -151,12 +186,26 @@ fn all_targets<'a>(
 }
 
 /// Structure that needs no model parameters: state ids, one reference per distribution, every
-/// state named exactly once, no `lagged` bindings, discrete/continuous consistency.
+/// state named exactly once, no `lagged` bindings, discrete/continuous consistency, and (issue #82,
+/// stage 8f) exactly one transition model declared.
 pub fn check_structure(
     states: &[HiddenState],
     initial: &[HiddenTarget],
     transitions: &[HiddenTransitionRow],
+    transition_rates: &[HiddenGeneratorRow],
 ) -> Result<()> {
+    if !transitions.is_empty() && !transition_rates.is_empty() {
+        return Err(structure_error(
+            "declares both `transitions` (discrete-step) and `transition_rates` \
+(continuous-time); a chain uses exactly one transition model",
+        ));
+    }
+    if transitions.is_empty() && transition_rates.is_empty() {
+        return Err(structure_error(
+            "declares neither `transitions` nor `transition_rates`; a chain needs exactly one \
+transition model",
+        ));
+    }
     if states.len() < 2 {
         return Err(structure_error(
             "needs at least two states; with one it is a plain `distribution`",
@@ -251,10 +300,61 @@ parameter or a `constant`)"
             }
         }
     }
-    if rows.len() != names.len() {
+    if !transitions.is_empty() && rows.len() != names.len() {
         return Err(structure_error(
             "every state needs exactly one transition row",
         ));
+    }
+    // Continuous-time generator rows (issue #82, stage 8f): unlike a discrete transition row, a
+    // state may legitimately have no row at all (an absorbing state, no outward rate), so there is
+    // no "every state needs a row" requirement here -- only that every row/target names a declared
+    // state, no row or target is duplicated, a state cannot declare a rate to itself (the diagonal
+    // is derived, never declared), and a constant rate is non-negative (a residual-bound rate's
+    // domain is checked once model parameters are available, in `validate_residual_bindings`).
+    let mut rate_rows = BTreeSet::new();
+    for row in transition_rates {
+        if !names.contains(&row.from) {
+            return Err(structure_error(format!(
+                "transition_rates names undeclared state {}",
+                row.from.0
+            )));
+        }
+        if !rate_rows.insert(row.from.clone()) {
+            return Err(structure_error(format!(
+                "state {} has two generator rows",
+                row.from.0
+            )));
+        }
+        let mut seen = BTreeSet::new();
+        for target in &row.to {
+            if !names.contains(&target.state) {
+                return Err(structure_error(format!(
+                    "the generator row from {} names undeclared state {}",
+                    row.from.0, target.state.0
+                )));
+            }
+            if target.state == row.from {
+                return Err(structure_error(format!(
+                    "the generator row from {} names itself as a target; the diagonal rate is \
+derived (-sum of the row), never declared",
+                    row.from.0
+                )));
+            }
+            if !seen.insert(target.state.clone()) {
+                return Err(structure_error(format!(
+                    "the generator row from {} names state {} twice",
+                    row.from.0, target.state.0
+                )));
+            }
+            if let TermCoefficient::Constant { value } = &target.rate {
+                if *value < 0.0 {
+                    return Err(structure_error(format!(
+                        "the rate {} -> {} is negative; a generator rate must be non-negative",
+                        row.from.0, target.state.0
+                    )));
+                }
+            }
+        }
     }
     // Emission discreteness must agree: an endpoint's observations are one kind.
     let discrete: BTreeSet<bool> = states
@@ -279,6 +379,14 @@ are one kind",
     Ok(())
 }
 
+/// Whether `domain` guarantees a non-negative value, as a continuous-time generator rate needs.
+fn domain_admits_nonnegative(domain: &ParameterDomain) -> bool {
+    matches!(
+        domain,
+        ParameterDomain::Positive | ParameterDomain::Nonnegative
+    ) || matches!(domain, ParameterDomain::GreaterThan { lower } if *lower >= 0.0)
+}
+
 /// Checks every residual-bound coordinate exists with a compatible role and domain, and that no
 /// logit coordinate is reused (a logit is one coordinate; sharing one across rows would silently
 /// tie transition probabilities).
@@ -286,6 +394,7 @@ pub fn validate_residual_bindings(
     states: &[HiddenState],
     initial: &[HiddenTarget],
     transitions: &[HiddenTransitionRow],
+    transition_rates: &[HiddenGeneratorRow],
     parameters: &[PopulationParameter],
 ) -> Result<()> {
     for state in states {
@@ -350,6 +459,46 @@ logit and gap coefficient is its own coordinate",
             }
         }
     }
+    let mut rate_seen = BTreeSet::new();
+    for row in transition_rates {
+        for target in &row.to {
+            let TermCoefficient::Residual { id } = &target.rate else {
+                continue;
+            };
+            if emission_ids.contains(id) {
+                return Err(structure_error(format!(
+                    "parameter {} is both an emission parameter and a generator rate",
+                    id.0
+                )));
+            }
+            if !rate_seen.insert(id.clone()) {
+                return Err(structure_error(format!(
+                    "rate parameter {} is used by more than one generator target; each rate is its \
+own coordinate",
+                    id.0
+                )));
+            }
+            let parameter = parameters.iter().find(|p| p.id == *id).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "hidden_markov_likelihood rate references undeclared parameter {}",
+                    id.0
+                ))
+            })?;
+            if parameter.role != ParameterRole::Residual {
+                return Err(structure_error(format!(
+                    "rate parameter {} must have role 'residual'",
+                    id.0
+                )));
+            }
+            if !domain_admits_nonnegative(&parameter.domain) {
+                return Err(structure_error(format!(
+                    "rate parameter {} must declare a domain that admits only non-negative values \
+('positive', 'nonnegative', or 'greater_than' with lower >= 0), not {:?}",
+                    id.0, parameter.domain
+                )));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -374,15 +523,17 @@ pub struct BuiltHiddenMarkov {
 }
 
 /// Compiles the states' emissions (each through the ordinary resolver of its own kind, so values,
-/// bindings and samplers are exactly those of the stand-alone likelihood) and the logit tables.
+/// bindings and samplers are exactly those of the stand-alone likelihood) and the logit tables (or,
+/// for a continuous-time chain, the generator-rate table -- issue #82, stage 8f).
 pub fn build(
     states: &[HiddenState],
     initial: &[HiddenTarget],
     transitions: &[HiddenTransitionRow],
+    transition_rates: &[HiddenGeneratorRow],
     parameters: &BTreeMap<SemanticId, f64>,
 ) -> Result<BuiltHiddenMarkov> {
-    check_structure(states, initial, transitions)?;
-    let ids = residual_ids(states, initial, transitions);
+    check_structure(states, initial, transitions, transition_rates)?;
+    let ids = residual_ids(states, initial, transitions, transition_rates);
     let mut compiled_states = Vec::with_capacity(states.len());
     let mut uses_prediction = false;
     for state in states {
@@ -435,12 +586,35 @@ pub fn build(
                 .collect();
         }
     }
+    // `CompiledHiddenMarkov::is_continuous_time` reads emptiness of the whole table as the mode
+    // switch, so this stays exactly empty in discrete mode (transition_rates.is_empty()). In
+    // continuous-time mode, unlike `table` (every state structurally has exactly one discrete
+    // transition row), a state may have no generator row at all (an absorbing state) -- each row
+    // defaults to all-zero rates, not empty, so every state has a full-width row regardless.
+    let mut rate_table = if transition_rates.is_empty() {
+        Vec::new()
+    } else {
+        vec![vec![CompiledHmmLogit::Constant(0.0); states.len()]; states.len()]
+    };
+    for row in transition_rates {
+        let mut compiled_row = vec![CompiledHmmLogit::Constant(0.0); states.len()];
+        for target in &row.to {
+            compiled_row[index_of(&target.state)] = match &target.rate {
+                TermCoefficient::Constant { value } => CompiledHmmLogit::Constant(*value),
+                TermCoefficient::Residual { id } => CompiledHmmLogit::Residual(
+                    ids.iter().position(|i| i == id).expect("collected id"),
+                ),
+            };
+        }
+        rate_table[index_of(&row.from)] = compiled_row;
+    }
     Ok(BuiltHiddenMarkov {
         compiled: CompiledHiddenMarkov {
             states: compiled_states,
             initial: order_row(initial),
             transition: table,
             transition_gap: gap_table,
+            transition_rates: rate_table,
         },
         residual_ids: ids,
         uses_prediction,

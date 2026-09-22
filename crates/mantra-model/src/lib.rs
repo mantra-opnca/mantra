@@ -6,7 +6,8 @@ mod special_functions;
 mod tensor;
 
 pub use distributions::hidden_markov::{
-    HiddenEmission, HiddenState, HiddenTarget, HiddenTransitionRow,
+    HiddenEmission, HiddenGeneratorRow, HiddenGeneratorTarget, HiddenState, HiddenTarget,
+    HiddenTransitionRow,
 };
 pub use distributions::mixed::{MixedComponent, MixedWeight, PredictionTransform};
 pub use distributions::observed_lag::{LagBranch, LagTransition};
@@ -1402,7 +1403,17 @@ pub enum ObservationLikelihood {
     HiddenMarkovLikelihood {
         states: Vec<HiddenState>,
         initial: Vec<HiddenTarget>,
+        /// Discrete-step relative-logit transitions (stage 7). Exactly one of `transitions`/
+        /// `transition_rates` may be non-empty (issue #82, stage 8f).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
         transitions: Vec<HiddenTransitionRow>,
+        /// Continuous-time transitions (issue #82, stage 8f): `exp(Q dt)` from a generator matrix
+        /// `Q` built from these non-negative rates (`Q`'s diagonal, `-sum` of its row, is derived,
+        /// never declared), evaluated fresh at every step's own gap `dt` — the continuous-time
+        /// analogue of `transitions`' gap terms, which do not apply here. See
+        /// `docs/likelihood-library.md`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        transition_rates: Vec<HiddenGeneratorRow>,
     },
 }
 
@@ -1799,7 +1810,10 @@ pub struct CompiledCustomLikelihood {
     pub hidden_markov: Option<CompiledHiddenMarkov>,
 }
 
-/// A compiled `hidden_markov_likelihood`. Tables are indexed by declared state order.
+/// A compiled `hidden_markov_likelihood`. Tables are indexed by declared state order. A chain uses
+/// exactly one transition model (issue #82, stage 8f): `transition`/`transition_gap` (discrete-step
+/// relative logits, stage 7) when `transition_rates` is empty, or `transition_rates` (continuous-time
+/// `exp(Q dt)`) when it is not — `resolve_likelihood` enforces this is exclusive at compile time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledHiddenMarkov {
     pub states: Vec<CompiledHiddenState>,
@@ -1809,15 +1823,31 @@ pub struct CompiledHiddenMarkov {
     pub transition: Vec<Vec<CompiledHmmLogit>>,
     /// `transition_gap[from][to]`: the gap-dependent terms added to that logit (empty for most).
     pub transition_gap: Vec<Vec<Vec<CompiledHmmGapTerm>>>,
+    /// `transition_rates[from][to]` (`from != to`): the continuous-time generator matrix `Q`'s
+    /// off-diagonal rate (issue #82, stage 8f), non-negative, `Constant(0.0)` where no direct
+    /// transition was declared. `Q`'s diagonal is `-sum` of its row (row sums to zero) and is never
+    /// stored here; it is derived fresh wherever `Q` itself is built, so it can never drift from the
+    /// declared rates. Empty for a discrete-step chain.
+    pub transition_rates: Vec<Vec<CompiledHmmLogit>>,
 }
 
 impl CompiledHiddenMarkov {
-    /// Whether any transition depends on the time gap between scored records.
+    /// Whether any transition depends on the time gap between scored records. A continuous-time
+    /// chain's transitions always do (`exp(Q dt)` is `dt`-dependent by construction), so this is
+    /// `true` whenever `transition_rates` is in use, without needing its own separate declaration.
     pub fn has_gap_terms(&self) -> bool {
-        self.transition_gap
-            .iter()
-            .flatten()
-            .any(|terms| !terms.is_empty())
+        self.is_continuous_time()
+            || self
+                .transition_gap
+                .iter()
+                .flatten()
+                .any(|terms| !terms.is_empty())
+    }
+
+    /// Whether this chain uses continuous-time (`exp(Q dt)`) transitions rather than discrete-step
+    /// relative logits.
+    pub fn is_continuous_time(&self) -> bool {
+        !self.transition_rates.is_empty()
     }
 }
 
@@ -10781,18 +10811,26 @@ prediction, so the endpoint's structural prediction would never enter the likeli
                 states,
                 initial,
                 transitions,
+                transition_rates,
             } => {
-                distributions::hidden_markov::check_structure(states, initial, transitions)?;
+                distributions::hidden_markov::check_structure(
+                    states,
+                    initial,
+                    transitions,
+                    transition_rates,
+                )?;
                 distributions::hidden_markov::validate_residual_bindings(
                     states,
                     initial,
                     transitions,
+                    transition_rates,
                     &self.parameters,
                 )?;
                 let built = distributions::hidden_markov::build(
                     states,
                     initial,
                     transitions,
+                    transition_rates,
                     &self
                         .parameters
                         .iter()
@@ -13464,7 +13502,13 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
             states,
             initial,
             transitions,
-        } => distributions::hidden_markov::residual_ids(states, initial, transitions),
+            transition_rates,
+        } => distributions::hidden_markov::residual_ids(
+            states,
+            initial,
+            transitions,
+            transition_rates,
+        ),
     }
 }
 
@@ -13638,9 +13682,15 @@ pub fn resolve_likelihood(
             states,
             initial,
             transitions,
+            transition_rates,
         } => {
-            let built =
-                distributions::hidden_markov::build(states, initial, transitions, parameters)?;
+            let built = distributions::hidden_markov::build(
+                states,
+                initial,
+                transitions,
+                transition_rates,
+                parameters,
+            )?;
             let mut values = Vec::with_capacity(built.residual_ids.len());
             for id in &built.residual_ids {
                 values.push(value(id)?);

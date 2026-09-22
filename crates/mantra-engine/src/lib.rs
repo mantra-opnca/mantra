@@ -67,6 +67,7 @@ pub use variability::{
 pub mod custom_likelihood;
 mod hidden_markov;
 pub mod hidden_markov_decoding;
+mod hidden_markov_generator;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
 
