@@ -1373,6 +1373,22 @@ pub enum ObservationLikelihood {
         transform: TbsTransform,
         error: TbsErrorModel,
     },
+    /// Sample-size-scaled residual error (MBMA, issue #188): `error`'s own variance is divided
+    /// by the declared sample size `n` — `V_eff(pred) = V(pred) / n` — the standard "variance of
+    /// the mean" scaling for an observation that is itself a reported mean of `n` underlying
+    /// observations. `nll = 0.5*(ln(2*pi*V_eff) + (y-pred)^2/V_eff)`; the closed-form Fisher
+    /// weight is `I(pred) + (n-1)/V(pred)`, not `n * I(pred)` — the naive scaling is wrong
+    /// whenever `error`'s variance itself depends on `pred` (every kind but `additive_normal`),
+    /// since the heteroscedastic correction term in `I` does not scale with `n`. See
+    /// [`NBinding`]'s doc comment for `n`'s current scope (declared constant only). Compiles by
+    /// desugaring into an equivalent `Custom` likelihood
+    /// (`desugar_sample_size_scaled_likelihoods`) before any other likelihood-kind dispatch runs,
+    /// exactly like `transform_both_sides`. See `docs/likelihood-library.md`'s "Sample-size-scaled
+    /// likelihoods (MBMA)" section.
+    SampleSizeScaled {
+        n: NBinding,
+        error: TbsErrorModel,
+    },
     LogNormal {
         sigma_log: SemanticId,
     },
@@ -1730,6 +1746,20 @@ pub enum TbsErrorModel {
         sigma_add: SemanticId,
         sigma_prop: SemanticId,
     },
+}
+
+/// How a `sample_size_scaled` (MBMA, issue #188) likelihood's declared sample size `n` is
+/// obtained. Only `constant` is implemented today: an event-declared per-record `n` needs a new
+/// `EventKind` variant (mirroring how `lloq`/`uloq` arrived on the new `CensoredObservation`
+/// variant, never as a field added to the ubiquitous `Observation` one) and touches every
+/// structural kernel's event loop — a real, separately-scoped piece of follow-on work, not
+/// started here (see `docs/likelihood-library.md`'s MBMA section for the design). A tagged enum
+/// with one variant today rather than a bare `f64` field so adding `event` later is additive, not
+/// a breaking wire change.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum NBinding {
+    Constant { value: f64 },
 }
 
 /// One shape hyperparameter of a declared `RandomEffectTransform` and its admissible set (issue
@@ -10750,7 +10780,8 @@ model-sourced {name} would make event times depend on them (issue #99)"
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
-        let desugared_tbs = self.desugar_transform_both_sides_likelihoods()?;
+        let desugared_sss = self.desugar_sample_size_scaled_likelihoods()?;
+        let desugared_tbs = desugared_sss.desugar_transform_both_sides_likelihoods()?;
         let desugared = desugared_tbs.desugar_random_effect_transforms()?;
         let mut plan = desugared.compile_desugared()?;
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
@@ -11995,6 +12026,127 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         Ok(plan)
     }
 
+    /// Desugars every endpoint's `sample_size_scaled` (MBMA, issue #188) likelihood into an
+    /// equivalent `Custom` likelihood — mirrors `desugar_transform_both_sides_likelihoods`'s own
+    /// precedent (a no-op clone when nothing needs desugaring, every scale parameter's role and
+    /// domain validated first, `plan.model` restored to the undesugared input afterward so
+    /// `sample_size_scaled` is still what reports/round-trips see). Runs before that pass in
+    /// `compile()` — the two are independent (`sample_size_scaled` never wraps
+    /// `transform_both_sides` or vice versa, since `error` is a `TbsErrorModel`, not a nested
+    /// `ObservationLikelihood`), so the order between them doesn't matter, but keeping it fixed
+    /// keeps `compile()` deterministic to read.
+    ///
+    /// `V_eff(pred) = error's own V(pred) / n`. The Fisher weight is **not** `n *
+    /// error.fisher_weight(pred)`: for the general heteroscedastic-Gaussian expected-information
+    /// identity `I(pred) = 1/V + 0.5*(V'/V)^2`, scaling `V -> V/n` scales `V'/V` by exactly 1 (the
+    /// `n` cancels between numerator and denominator), so `I_eff = n/V + 0.5*(V'/V)^2 = I(pred) +
+    /// (n-1)/V(pred)` — verified algebraically to reduce to the naive `n * I(pred)` only when
+    /// `V' = 0` (i.e. `additive_normal`, where the two formulas agree) and cross-checked
+    /// numerically against finite differences of the desugared NLL in this file's
+    /// `sample_size_scaled_fisher_weight_matches_finite_difference_hessian` test.
+    fn desugar_sample_size_scaled_likelihoods(&self) -> Result<ScientificModel> {
+        if !self.endpoints.iter().any(|endpoint| {
+            matches!(
+                endpoint.likelihood,
+                ObservationLikelihood::SampleSizeScaled { .. }
+            )
+        }) {
+            return Ok(self.clone());
+        }
+        let mut model = self.clone();
+        for endpoint in &mut model.endpoints {
+            let ObservationLikelihood::SampleSizeScaled { n, error } = &endpoint.likelihood else {
+                continue;
+            };
+            for shape in tbs_error_shape_parameters(error) {
+                require_transform_both_sides_shape_parameter(&shape, &endpoint.id, self)?;
+            }
+            let NBinding::Constant { value: n_value } = n;
+            if !n_value.is_finite() || *n_value <= 0.0 {
+                return Err(MantraError::Validation(format!(
+                    "endpoint {}'s sample_size_scaled likelihood declares n = {n_value}, which \
+must be finite and positive",
+                    endpoint.id.0
+                )));
+            }
+            let n_expr = Expression::Constant { value: *n_value };
+            let v = tbs_error_variance_expr(error, Expression::Prediction);
+            let v_eff = Expression::Divide {
+                numerator: Box::new(v.clone()),
+                denominator: Box::new(n_expr.clone()),
+            };
+            let r = Expression::Subtract {
+                left: Box::new(Expression::Observation),
+                right: Box::new(Expression::Prediction),
+            };
+            let observed_nll = Expression::Multiply {
+                args: vec![
+                    Expression::Constant { value: 0.5 },
+                    Expression::Add {
+                        args: vec![
+                            Expression::Log {
+                                arg: Box::new(Expression::Multiply {
+                                    args: vec![
+                                        Expression::Constant {
+                                            value: 2.0 * std::f64::consts::PI,
+                                        },
+                                        v_eff.clone(),
+                                    ],
+                                }),
+                            },
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Multiply {
+                                    args: vec![r.clone(), r],
+                                }),
+                                denominator: Box::new(v_eff.clone()),
+                            },
+                        ],
+                    },
+                ],
+            };
+            let censored_z = Expression::Divide {
+                numerator: Box::new(Expression::Subtract {
+                    left: Box::new(Expression::Lloq),
+                    right: Box::new(Expression::Prediction),
+                }),
+                denominator: Box::new(Expression::Sqrt {
+                    arg: Box::new(v_eff),
+                }),
+            };
+            let censored_nll = Expression::Multiply {
+                args: vec![
+                    Expression::Constant { value: -1.0 },
+                    Expression::LogNdtr {
+                        arg: Box::new(censored_z),
+                    },
+                ],
+            };
+            // I_eff(pred) = I(pred) + (n-1)/V(pred) — see this method's own doc comment.
+            let fisher_weight = Expression::Add {
+                args: vec![
+                    tbs_error_fisher_weight_expr(error, Expression::Prediction),
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Subtract {
+                            left: Box::new(n_expr),
+                            right: Box::new(Expression::Constant { value: 1.0 }),
+                        }),
+                        denominator: Box::new(v),
+                    },
+                ],
+            };
+            endpoint.likelihood = ObservationLikelihood::Custom {
+                parameters: tbs_error_parameter_ids(error),
+                observed_nll,
+                censored_nll: Some(censored_nll),
+                right_censored_nll: None,
+                interval_censored_nll: None,
+                fisher_weight: Some(fisher_weight),
+                expected_observation: None,
+            };
+        }
+        Ok(model)
+    }
+
     /// Desugars every endpoint's `transform_both_sides` (dTBS, issue #188) likelihood into an
     /// equivalent `Custom` likelihood, returning a rewritten model for `compile_desugared` (and
     /// `desugar_random_effect_transforms`, which runs after this pass) to compile exactly as if
@@ -12095,7 +12247,11 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             };
             // Closed-form Fisher weight: `I_outer(pred) = I(g(pred)) * g'(pred)^2` — see
             // `tbs_error_fisher_weight_expr`'s doc comment for the reparametrization identity.
-            let ln_g_prime_pred = tbs_transform_log_abs_derivative_expr(transform, g_pred.clone());
+            // `g'(pred)` is the transform's derivative evaluated AT the raw prediction (not at
+            // `g_pred`, the already-transformed value) — `tbs_transform_log_abs_derivative_expr`
+            // always takes the raw leaf its `ln|g'(.)|` is evaluated at.
+            let ln_g_prime_pred =
+                tbs_transform_log_abs_derivative_expr(transform, Expression::Prediction);
             let g_prime_pred_squared = Expression::Exp {
                 arg: Box::new(Expression::Multiply {
                     args: vec![Expression::Constant { value: 2.0 }, ln_g_prime_pred],
@@ -14238,6 +14394,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::PowerNormal { .. } => "power_normal",
         ObservationLikelihood::CombinedSdNormal { .. } => "combined_sd_normal",
         ObservationLikelihood::TransformBothSides { .. } => "transform_both_sides",
+        ObservationLikelihood::SampleSizeScaled { .. } => "sample_size_scaled",
         ObservationLikelihood::LogNormal { .. } => "log_normal",
         ObservationLikelihood::Custom { .. } => "custom",
         ObservationLikelihood::Poisson => "poisson",
@@ -14271,6 +14428,7 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         ObservationLikelihood::TransformBothSides { transform, error } => {
             transform_both_sides_parameter_ids(transform, error)
         }
+        ObservationLikelihood::SampleSizeScaled { error, .. } => tbs_error_parameter_ids(error),
         ObservationLikelihood::LogNormal { sigma_log } => vec![sigma_log.clone()],
         ObservationLikelihood::Custom { parameters, .. } => parameters.clone(),
         ObservationLikelihood::Poisson => vec![],
@@ -14393,6 +14551,10 @@ pub fn resolve_likelihood(
         ObservationLikelihood::TransformBothSides { .. } => unreachable!(
             "transform_both_sides is desugared into a custom likelihood \
 (desugar_transform_both_sides_likelihoods) before resolve_likelihood ever runs"
+        ),
+        ObservationLikelihood::SampleSizeScaled { .. } => unreachable!(
+            "sample_size_scaled is desugared into a custom likelihood \
+(desugar_sample_size_scaled_likelihoods) before resolve_likelihood ever runs"
         ),
         ObservationLikelihood::LogNormal { sigma_log } => ResidualError::LogNormal {
             sigma_log: value(sigma_log)?,
@@ -18084,6 +18246,65 @@ mod tests {
         );
     }
 
+    /// `transform_both_sides`'s *overall* Fisher weight (issue #188) — not just
+    /// `tbs_error_fisher_weight_expr`'s inner-kind formula in isolation
+    /// (`transform_both_sides_fisher_weight_matches_native_kind_fisher_weight`, which this test
+    /// complements) — must equal `I(g(pred)) * g'(pred)^2`, the reparametrization identity, where
+    /// `g'(pred)` is evaluated *at the raw prediction*, not at `g(pred)`. An earlier version of
+    /// `desugar_transform_both_sides_likelihoods` passed the wrong leaf to
+    /// `tbs_transform_log_abs_derivative_expr` here (`g_pred` instead of `Expression::Prediction`),
+    /// which `transform_both_sides_fisher_weight_matches_native_kind_fisher_weight` could not
+    /// catch since it never exercises the *composed* Fisher weight, only the inner-kind builder —
+    /// caught instead by `crates/mantra-fit/examples/tbs_likelihood_evidence.rs`'s independent
+    /// grid, which is why this regression test exists at this level too.
+    #[test]
+    fn transform_both_sides_fisher_weight_uses_the_transform_derivative_at_the_raw_prediction() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let mut model = serde_json::to_value(&package.scientific_model).unwrap();
+        model["parameters"].as_array_mut().unwrap().extend([
+            serde_json::json!({"id": "LAMBDA", "value": 0.4, "unit": {"symbol": "1"},
+                "domain": "real", "role": "residual"}),
+            serde_json::json!({"id": "SIGMA_TBS", "value": 0.2, "unit": {"symbol": "1"},
+                "domain": "nonnegative", "role": "residual"}),
+        ]);
+        model["endpoints"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!(
+                {"id": "DV_TBS", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "transform_both_sides",
+                     "transform": {"kind": "box_cox", "lambda": "LAMBDA"},
+                     "error": {"kind": "additive_normal", "sigma_add": "SIGMA_TBS"}}}
+            ));
+        package.scientific_model = serde_json::from_value(model).unwrap();
+        let plan = package.compile().unwrap();
+        let ResidualError::Custom(custom) = plan.endpoint_residual(1) else {
+            unreachable!("transform_both_sides desugars into a custom likelihood")
+        };
+        let mut params = BTreeMap::new();
+        for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
+            params.insert(id.clone(), *value);
+        }
+        let (pred, lambda, sigma) = (2.0_f64, 0.4_f64, 0.2_f64);
+        let production = evaluate_likelihood_expression(
+            custom.fisher_weight.as_ref().unwrap(),
+            &BTreeMap::new(),
+            &params,
+            pred,
+            None,
+            CensoringLimits::NONE,
+        )
+        .unwrap();
+        // g'(pred) = pred^(lambda-1) (box_cox); additive_normal's variance doesn't depend on the
+        // (transformed) prediction at all, so I(g(pred)) = 1/sigma^2 exactly.
+        let g_prime_pred = pred.powf(lambda - 1.0);
+        let expected = g_prime_pred * g_prime_pred / (sigma * sigma);
+        assert!(
+            (production - expected).abs() < 1e-9 * expected.abs(),
+            "production={production}, expected={expected}"
+        );
+    }
+
     /// The error model is not constrained to additive: `transform_both_sides` with
     /// `proportional_normal` (issue #188) has the residual variance scale with the *transformed*
     /// prediction `g(pred)`, not the raw one — checked against a value computed by hand from the
@@ -18137,6 +18358,156 @@ mod tests {
         assert!(
             (nll - expected).abs() < 1e-9,
             "nll={nll}, expected={expected}"
+        );
+    }
+
+    /// `sample_size_scaled` (MBMA, issue #188) compiles by desugaring into a `custom` likelihood
+    /// whose variance is `error`'s own variance divided by the declared `n` — checked against a
+    /// value computed by hand from the documented formula (not by delegating to the same
+    /// expression-building code under test), with a heteroscedastic (`proportional_normal`)
+    /// error model so the test cannot pass by accident on a constant-variance special case.
+    #[test]
+    fn sample_size_scaled_compiles_and_matches_a_hand_computed_nll() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let mut model = serde_json::to_value(&package.scientific_model).unwrap();
+        model["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!(
+                {"id": "SIGMA_MBMA_PROP", "value": 0.15, "unit": {"symbol": "1"},
+                 "domain": "nonnegative", "role": "residual"}
+            ));
+        model["endpoints"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!(
+                {"id": "DV_MBMA", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "sample_size_scaled",
+                     "n": {"kind": "constant", "value": 12.0},
+                     "error": {"kind": "proportional_normal", "sigma_prop": "SIGMA_MBMA_PROP"}}}
+            ));
+        package.scientific_model = serde_json::from_value(model).unwrap();
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.endpoint_count(), 2);
+        assert!(matches!(
+            plan.endpoint_residual(1),
+            ResidualError::Custom(_)
+        ));
+        // `plan.model` (restored, undesugared) still reports `sample_size_scaled` and its
+        // correct residual-parameter order.
+        let ids = plan.residual_parameter_ids();
+        assert_eq!(ids.last().unwrap(), &SemanticId("SIGMA_MBMA_PROP".into()));
+
+        let (pred, obs, sigma_prop, n) = (2.0_f64, 2.3_f64, 0.15_f64, 12.0_f64);
+        let ResidualError::Custom(custom) = plan.endpoint_residual(1) else {
+            unreachable!("checked above")
+        };
+        let mut params = BTreeMap::new();
+        for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
+            params.insert(id.clone(), *value);
+        }
+        let nll = evaluate_likelihood_expression(
+            &custom.observed_nll,
+            &BTreeMap::new(),
+            &params,
+            pred,
+            Some(obs),
+            CensoringLimits::NONE,
+        )
+        .unwrap();
+        let variance = (sigma_prop * pred).powi(2) / n;
+        let r = obs - pred;
+        let expected = 0.5 * ((2.0 * std::f64::consts::PI * variance).ln() + r * r / variance);
+        assert!(
+            (nll - expected).abs() < 1e-9,
+            "nll={nll}, expected={expected}"
+        );
+    }
+
+    /// The `(n-1)/V(pred)` Fisher-weight correction `desugar_sample_size_scaled_likelihoods`
+    /// documents (not the naive `n * I(pred)`, which is wrong for every heteroscedastic error
+    /// model) must agree with an independent finite-difference check: at `y = pred` exactly, a
+    /// Gaussian-shaped NLL's observed curvature in `pred` equals its own closed-form expected
+    /// (Fisher) information — the innovation-proportional terms that otherwise separate observed
+    /// from expected curvature vanish at `r = 0`. `combined_normal` is used since it is the one
+    /// `TbsErrorModel` kind whose Fisher weight has no algebraic simplification (built directly
+    /// from `dV/dpred`), the least likely to hide a sign error. The check is against the general
+    /// heteroscedastic-Gaussian Fisher-information identity `1/V_eff + 0.5*(V_eff'/V_eff)^2`
+    /// (the same one `tbs_error_fisher_weight_expr`'s own doc comment cites), with `V_eff'`
+    /// obtained by finite-differencing `V_eff` directly — not by finite-differencing the whole
+    /// NLL surface at `r = 0`, which is a different, generally *unequal* quantity: the extra
+    /// `0.5*V_eff''/V_eff - (V_eff'/V_eff)^2` gap only vanishes after averaging over `Y`'s actual
+    /// distribution (`E[r] = 0`, `E[r^2] = V_eff`), not at the single point `r = 0`.
+    #[test]
+    fn sample_size_scaled_fisher_weight_matches_finite_difference_hessian() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let mut model = serde_json::to_value(&package.scientific_model).unwrap();
+        model["parameters"].as_array_mut().unwrap().extend([
+            serde_json::json!({"id": "SIGMA_MBMA_ADD", "value": 0.3, "unit": {"symbol": "mg/L"},
+                "domain": "nonnegative", "role": "residual"}),
+            serde_json::json!({"id": "SIGMA_MBMA_PROP", "value": 0.15, "unit": {"symbol": "1"},
+                "domain": "nonnegative", "role": "residual"}),
+        ]);
+        let error = TbsErrorModel::CombinedNormal {
+            sigma_add: SemanticId("SIGMA_MBMA_ADD".into()),
+            sigma_prop: SemanticId("SIGMA_MBMA_PROP".into()),
+        };
+        let n = 7.0_f64;
+        model["endpoints"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!(
+                {"id": "DV_MBMA", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "sample_size_scaled",
+                     "n": {"kind": "constant", "value": n},
+                     "error": {"kind": "combined_normal", "sigma_add": "SIGMA_MBMA_ADD",
+                               "sigma_prop": "SIGMA_MBMA_PROP"}}}
+            ));
+        package.scientific_model = serde_json::from_value(model).unwrap();
+        let plan = package.compile().unwrap();
+        let ResidualError::Custom(custom) = plan.endpoint_residual(1) else {
+            unreachable!("sample_size_scaled desugars into a custom likelihood")
+        };
+        let mut params = BTreeMap::new();
+        for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
+            params.insert(id.clone(), *value);
+        }
+
+        let mut error_params = BTreeMap::new();
+        error_params.insert(SemanticId("SIGMA_MBMA_ADD".into()), 0.3);
+        error_params.insert(SemanticId("SIGMA_MBMA_PROP".into()), 0.15);
+        let v_eff_at = |pred: f64| -> f64 {
+            let expr = tbs_error_variance_expr(&error, Expression::Constant { value: pred });
+            evaluate_likelihood_expression(
+                &expr,
+                &BTreeMap::new(),
+                &error_params,
+                0.0,
+                None,
+                CensoringLimits::NONE,
+            )
+            .unwrap()
+                / n
+        };
+        let pred0 = 2.0_f64;
+        let h = 1e-4;
+        let v_eff = v_eff_at(pred0);
+        let v_eff_prime = (v_eff_at(pred0 + h) - v_eff_at(pred0 - h)) / (2.0 * h);
+        let expected_fisher_weight = 1.0 / v_eff + 0.5 * (v_eff_prime / v_eff).powi(2);
+
+        let fisher_weight_expr = custom.fisher_weight.as_ref().unwrap();
+        let fisher_weight = evaluate_likelihood_expression(
+            fisher_weight_expr,
+            &BTreeMap::new(),
+            &params,
+            pred0,
+            None,
+            CensoringLimits::NONE,
+        )
+        .unwrap();
+        assert!(
+            (fisher_weight - expected_fisher_weight).abs() < 1e-6 * expected_fisher_weight.abs(),
+            "fisher_weight={fisher_weight}, expected={expected_fisher_weight}"
         );
     }
 

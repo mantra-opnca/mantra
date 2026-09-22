@@ -87,7 +87,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   directly to the observation/prediction, not as a reuse of `RandomEffectTransform` itself — see
   `docs/likelihood-library.md`), with any of the five built-in normal-family kinds as the error structure
   evaluated on the transformed prediction; it desugars into a `custom` likelihood at compile time
-  (`desugar_transform_both_sides_likelihoods`), so it needs no new derivative code. Every compiled
+  (`desugar_transform_both_sides_likelihoods`), so it needs no new derivative code. `sample_size_scaled`
+  (MBMA) scales any of the five normal-family kinds' variance by a declared `n` (`V_eff = V(pred)/n`),
+  with Fisher weight `I(pred) + (n-1)/V(pred)` — not the naive `n * I(pred)`, wrong for every kind but
+  `additive_normal` — reusing the same desugaring pattern; `n` is a declared constant only today, since
+  the common per-record event-declared case needs a new `EventKind` variant across every structural
+  kernel (issue #206). Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.

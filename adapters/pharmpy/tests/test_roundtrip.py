@@ -318,6 +318,27 @@ def test_transform_both_sides_stops_translation():
         raise AssertionError("a transform_both_sides likelihood was silently translated")
 
 
+def test_sample_size_scaled_stops_translation():
+    """Issue #188: `sample_size_scaled` (MBMA sample-size scaling) has no PharmPy equivalent
+    construct, so translation must stop with an explicit unsupported error rather than silently
+    falling back to the unscaled error model."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    residual = next(p["id"] for p in parameters if p["role"] == "residual")
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "sample_size_scaled",
+        "n": {"kind": "constant", "value": 12.0},
+        "error": {"kind": "additive_normal", "sigma_add": residual},
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: sample_size_scaled" in str(error)
+    else:
+        raise AssertionError("a sample_size_scaled likelihood was silently translated")
+
+
 def test_occasion_level_block_stops_export():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())

@@ -2,7 +2,7 @@
 
 The `transform_both_sides` endpoint kind (issue #188) is documented, with its formula and
 scope, in [`docs/likelihood-library.md`](../../docs/likelihood-library.md)'s "Transform-both-sides
-(dTBS)" section. This directory holds the evidence backing that documentation:
+(dTBS)" section. This directory holds the evidence backing that documentation.
 
 - **NLL correctness.** `crates/mantra-model/src/lib.rs`'s
   `transform_both_sides_box_cox_compiles_and_matches_a_hand_computed_nll` and
@@ -11,16 +11,23 @@ scope, in [`docs/likelihood-library.md`](../../docs/likelihood-library.md)'s "Tr
   a value computed by hand from the documented formula (not by delegating to the same
   expression-building code under test) — the second confirms the error model is not constrained
   to additive: `proportional_normal`'s variance scales with the *transformed* prediction
-  `g(pred)`, not the raw one.
+  `g(pred)`, not the raw one. The quantitative table/figure below extend this across a grid of
+  shape parameters and observation/prediction values, for every transform family.
 - **Jacobian correctness.** Every transform family's `ln|dg/dy|` term is checked against an
   independent central-difference of that same family's own forward map, in
   `transform_both_sides_jacobian_matches_finite_difference_of_each_forward_map` — this is the
   check that would catch a wrong Jacobian formula, since the Jacobian term is constant in `pred`
   and so cannot be caught by a pred-only derivative self-consistency check.
-- **Fisher-weight correctness.** Each `error` kind's closed-form Fisher weight, evaluated on the
-  transformed scale, is checked against the corresponding native `ResidualError::fisher_weight`
-  (Stage A of issue #188, itself independently tested) in
-  `transform_both_sides_fisher_weight_matches_native_kind_fisher_weight`.
+- **Fisher-weight correctness.** Each `error` kind's inner closed-form Fisher weight formula,
+  before composing with the transform, is checked against the corresponding native
+  `ResidualError::fisher_weight` (from `power_normal`/`combined_sd_normal`'s own validation,
+  `validation/likelihood/`) in `transform_both_sides_fisher_weight_matches_native_kind_fisher_weight`.
+  The *composed* (transform included) Fisher weight — `I(g(pred)) * g'(pred)^2`, the
+  reparametrization identity — is checked separately in
+  `transform_both_sides_fisher_weight_uses_the_transform_derivative_at_the_raw_prediction` and in
+  the quantitative grid below: an earlier version of the desugaring evaluated the transform's
+  derivative at the wrong point (`g(pred)` instead of `pred`), a bug this grid caught before the
+  narrower isolated-formula test would have (see that test's own doc comment).
 - **Derivative contract.** `transform_both_sides` desugars into a `custom` likelihood before any
   other likelihood-kind dispatch runs (`desugar_transform_both_sides_likelihoods`), so its full
   derivative contract — gradient, Hessian, higher-order duals — comes from the same generic AD
@@ -32,6 +39,43 @@ scope, in [`docs/likelihood-library.md`](../../docs/likelihood-library.md)'s "Tr
 - **PharmPy adapter.** `transform_both_sides` is not translated (no equivalent PharmPy
   construct); `adapters/pharmpy/tests/test_roundtrip.py::test_transform_both_sides_stops_translation`
   checks the explicit rejection.
+
+Note: the underlying built-in normal-family error models (`additive_normal`, `proportional_normal`,
+`combined_normal`, `power_normal`, `combined_sd_normal`) that `error` selects from are validated on
+their own terms in [`validation/likelihood/`](../likelihood/README.md); this directory validates
+only what `transform_both_sides` itself adds (the transform, the Jacobian, and their composition
+with the chosen error model), not the error models in isolation. Sample-size scaling (MBMA,
+`sample_size_scaled`) is a separate kind with its own evidence in
+[`validation/mbma/`](../mbma/README.md) — it shares desugaring infrastructure with
+`transform_both_sides` but is not itself a transform-both-sides likelihood.
+
+<!-- evidence:start -->
+### Accuracy against an independent reference
+
+For each transform family and shape-parameter setting, `observed_nll` and the closed-form Fisher weight are evaluated across a grid of observation/prediction values and compared to a value computed from the documented formula, hand-coded independently in `crates/mantra-fit/examples/tbs_likelihood_evidence.rs` (it never calls the `mantra_model` functions that build the production expressions). Limit `1.0e-06` on both.
+
+| transform | shape parameters | max NLL rel. error | max Fisher weight rel. error |
+|---|---|--:|--:|
+| `box_cox` | lambda=-1.5 | 5.0e-16 | 2.2e-16 |
+| `box_cox` | lambda=-0.5 | 1.2e-15 | 4.4e-16 |
+| `box_cox` | lambda=0.001 | 2.8e-13 | 1.8e-16 |
+| `box_cox` | lambda=0.4 | 1.1e-15 | 1.9e-16 |
+| `box_cox` | lambda=1 | 7.1e-16 | 0 |
+| `box_cox` | lambda=2.5 | 2.5e-15 | 6.8e-16 |
+| `tukey_gh` | g=0.3, h=0.15 | 6.5e-16 | 9.8e-10 |
+| `tukey_gh` | g=-0.5, h=0 | 5.7e-16 | 1.4e-09 |
+| `tukey_gh` | g=0, h=0.4 | 2.1e-16 | 2.7e-09 |
+| `tukey_gh` | g=0.8, h=0.05 | 3.5e-16 | 1.8e-09 |
+| `heavy_tail_t_dist` | df=0.5 | 0 | 5.9e-16 |
+| `heavy_tail_t_dist` | df=1 | 0 | 1.7e-16 |
+| `heavy_tail_t_dist` | df=3 | 0 | 1.9e-16 |
+| `heavy_tail_t_dist` | df=8 | 0 | 0 |
+| `heavy_tail_t_dist` | df=30 | 0 | 0 |
+
+### Figure
+
+![Accuracy](assets/tbs-likelihoods-accuracy.png)
+<!-- evidence:end -->
 
 ## Known limitation
 

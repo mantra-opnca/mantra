@@ -2222,6 +2222,29 @@
         }
       ]
     },
+    "NBinding": {
+      "description": "How a `sample_size_scaled` (MBMA, issue #188) likelihood's declared sample size `n` is\nobtained. Only `constant` is implemented today: an event-declared per-record `n` needs a new\n`EventKind` variant (mirroring how `lloq`/`uloq` arrived on the new `CensoredObservation`\nvariant, never as a field added to the ubiquitous `Observation` one) and touches every\nstructural kernel's event loop — a real, separately-scoped piece of follow-on work, not\nstarted here (see `docs/likelihood-library.md`'s MBMA section for the design). A tagged enum\nwith one variant today rather than a bare `f64` field so adding `event` later is additive, not\na breaking wire change.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "constant",
+              "type": "string"
+            },
+            "value": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "ObservationLikelihood": {
       "oneOf": [
         {
@@ -2341,6 +2364,28 @@
           "required": [
             "kind",
             "transform",
+            "error"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Sample-size-scaled residual error (MBMA, issue #188): `error`'s own variance is divided\nby the declared sample size `n` — `V_eff(pred) = V(pred) / n` — the standard \"variance of\nthe mean\" scaling for an observation that is itself a reported mean of `n` underlying\nobservations. `nll = 0.5*(ln(2*pi*V_eff) + (y-pred)^2/V_eff)`; the closed-form Fisher\nweight is `I(pred) + (n-1)/V(pred)`, not `n * I(pred)` — the naive scaling is wrong\nwhenever `error`'s variance itself depends on `pred` (every kind but `additive_normal`),\nsince the heteroscedastic correction term in `I` does not scale with `n`. See\n[`NBinding`]'s doc comment for `n`'s current scope (declared constant only). Compiles by\ndesugaring into an equivalent `Custom` likelihood\n(`desugar_sample_size_scaled_likelihoods`) before any other likelihood-kind dispatch runs,\nexactly like `transform_both_sides`. See `docs/likelihood-library.md`'s \"Sample-size-scaled\nlikelihoods (MBMA)\" section.",
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/TbsErrorModel"
+            },
+            "kind": {
+              "const": "sample_size_scaled",
+              "type": "string"
+            },
+            "n": {
+              "$ref": "#/$defs/NBinding"
+            }
+          },
+          "required": [
+            "kind",
+            "n",
             "error"
           ],
           "type": "object"

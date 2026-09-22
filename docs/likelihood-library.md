@@ -358,6 +358,41 @@ change of variables in the density requires.
   for `custom` applies unchanged — no new native `ResidualError` variant, no new derivative code.
 - `transform_both_sides` is not translated by the PharmPy adapter (explicit unsupported error).
 
+## Sample-size-scaled likelihoods (MBMA)
+
+The `sample_size_scaled` endpoint kind (issue #188) supports meta-analysis-of-summary-data (MBMA) models
+whose "observations" are themselves reported means of `n` underlying observations: `V_eff(pred) = V(pred) /
+n`, the standard variance-of-the-mean scaling (e.g. `N(IPRED, sigma)` becomes `N(IPRED, sigma/sqrt(n))`).
+
+```json
+{"kind": "sample_size_scaled",
+ "n": {"kind": "constant", "value": 24.0},
+ "error": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+```
+
+- **`error`** is a [`TbsErrorModel`](#transform-both-sides-dtbs) — `additive_normal`, `proportional_normal`,
+  `combined_normal`, `power_normal` or `combined_sd_normal` — evaluated on the *raw* prediction (there is no
+  transform here, unlike `transform_both_sides`): `nll = 0.5*(ln(2*pi*V(pred)/n) + (y-pred)^2*n/V(pred))`.
+- **`n`** is currently `{"kind": "constant", "value": c}` only — a declared, fixed sample size. An
+  **event-declared per-record `n`** (the common MBMA case, where `n` varies by timepoint/arm) needs a new
+  `EventKind` variant threaded through every structural kernel's event loop; that is real, separately-scoped
+  work, tracked in issue #206 along with the richer composite-event case (`n` alongside a reported SD,
+  censored-count and threshold, scored by a joint truncated-normal/censored likelihood) — not implemented
+  here. Model-parameter-dependent `n` (e.g. `n` as a function of a covariate) is explicitly out of scope, per
+  the original issue text: that belongs to ordinary covariate modeling, not this kind.
+- **Fisher weight**: `ClosedForm`. `I_eff(pred) = I(pred) + (n-1)/V(pred)`, **not** the naive `n * I(pred)` —
+  the naive scaling is wrong for every kind but `additive_normal`, since the heteroscedastic correction term
+  in the standard Fisher-information identity `I = 1/V + 0.5*(V'/V)^2` does not itself scale with `n` (the `n`
+  cancels in the `V'/V` ratio once `V -> V/n`). Verified against an independent finite-difference check of
+  `1/V_eff + 0.5*(V_eff'/V_eff)^2` in `crates/mantra-model/src/lib.rs`'s
+  `sample_size_scaled_fisher_weight_matches_finite_difference_hessian` test.
+- **Censoring**: left (BLQ) only, matching every built-in normal-family kind, at the scaled variance.
+- **Architecture**: compiles by desugaring into an equivalent `custom` likelihood
+  (`desugar_sample_size_scaled_likelihoods`, `crates/mantra-model/src/lib.rs`) before any other
+  likelihood-kind dispatch runs, reusing `TbsErrorModel`'s own variance/Fisher-weight expression builders —
+  no new native `ResidualError` variant, no new derivative code.
+- `sample_size_scaled` is not translated by the PharmPy adapter (explicit unsupported error).
+
 ## Simulation
 
 Each family is drawn from its own distribution: inverse-CDF where the quantile function is closed-form,
@@ -375,4 +410,8 @@ with generated tables and figures. The lagged kind has its own slice,
 [`validation/observed_lag_likelihoods/`](../validation/observed_lag_likelihoods/README.md), the mixture kind has its own slice,
 [`validation/mixed_likelihoods/`](../validation/mixed_likelihoods/README.md), the hidden-Markov kind has
 [`validation/hidden_markov_likelihoods/`](../validation/hidden_markov_likelihoods/README.md), and the
-transform-both-sides kind has [`validation/tbs_likelihoods/`](../validation/tbs_likelihoods/README.md).
+transform-both-sides kind has [`validation/tbs_likelihoods/`](../validation/tbs_likelihoods/README.md),
+and the sample-size-scaled (MBMA) kind has [`validation/mbma/`](../validation/mbma/README.md) —
+early, since `n` is a declared constant only today (issue #206 tracks event-declared `n`); the two
+kinds share desugaring infrastructure (`TbsErrorModel`'s expression builders) but are validated
+separately.
