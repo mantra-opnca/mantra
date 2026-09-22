@@ -2311,7 +2311,7 @@ pub(crate) fn simulate_subject_ode_forward(
             push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
             i += 1;
         }
-        crate::observed_lag::attach_observed_lags(
+        crate::record_data::attach_record_data(
             model,
             subject,
             predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -2371,7 +2371,7 @@ pub(crate) fn simulate_subject_ode_forward(
         )?;
         i += 1;
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -2557,7 +2557,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
         }
         i += 1;
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -2682,9 +2682,9 @@ fn push_forward_value_prediction(
         EventKind::CensoredObservation { lloq, uloq, .. } => {
             (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
-        EventKind::AggregateObservation { value, .. } => {
-            (PredictionRecordState::Aggregate, *value, None, None, None)
-        }
+        EventKind::AggregateObservation {
+            value, lloq, uloq, ..
+        } => (PredictionRecordState::Aggregate, *value, *lloq, *uloq, None),
         EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
@@ -3417,7 +3417,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
         apply_ode_boundary_effect(ode, model, &initial, dimension, &mut state, record, None)?;
         i += 1;
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -3448,9 +3448,9 @@ fn value_only_prediction(
         EventKind::CensoredObservation { lloq, uloq, .. } => {
             (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
-        EventKind::AggregateObservation { value, .. } => {
-            (PredictionRecordState::Aggregate, *value, None, None, None)
-        }
+        EventKind::AggregateObservation {
+            value, lloq, uloq, ..
+        } => (PredictionRecordState::Aggregate, *value, *lloq, *uloq, None),
         EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
@@ -5814,7 +5814,7 @@ dose it with bolus/infusion instead"
         }
         i += 1;
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -6301,7 +6301,7 @@ and dose it with bolus/infusion instead"
         carry_over.observe(&state.compartments);
         i += 1;
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -6392,9 +6392,9 @@ fn push_second_order_prediction(
         EventKind::CensoredObservation { lloq, uloq, .. } => {
             (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
-        EventKind::AggregateObservation { value, .. } => {
-            (PredictionRecordState::Aggregate, *value, None, None, None)
-        }
+        EventKind::AggregateObservation {
+            value, lloq, uloq, ..
+        } => (PredictionRecordState::Aggregate, *value, *lloq, *uloq, None),
         EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
@@ -7436,7 +7436,7 @@ dose it with bolus/infusion instead"
         }
         i += 1;
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -7479,9 +7479,9 @@ fn push_observation_prediction(
         EventKind::CensoredObservation { lloq, uloq, .. } => {
             (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
-        EventKind::AggregateObservation { value, .. } => {
-            (PredictionRecordState::Aggregate, *value, None, None, None)
-        }
+        EventKind::AggregateObservation {
+            value, lloq, uloq, ..
+        } => (PredictionRecordState::Aggregate, *value, *lloq, *uloq, None),
         EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,

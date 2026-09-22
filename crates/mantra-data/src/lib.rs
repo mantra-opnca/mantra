@@ -147,12 +147,22 @@ pub enum EventKind {
     /// `CensoredObservation`, which says something else entirely — that this record's own value is
     /// unobserved.
     ///
-    /// `value` is absent only for a fully-censored record (`n_censored == n`): no summary of the
-    /// retained observations exists, because none were retained. A record with neither a `value`
-    /// nor any statistic is rejected, never silently skipped.
+    /// Whether the reported summary was itself observed is orthogonal to its being a summary, so
+    /// this variant carries its own censoring limits rather than forcing a choice between the two
+    /// states: `value` present is an observed summary; `value` absent with the limits its
+    /// `direction` names is a summary known only to lie beyond a reporting limit (a study
+    /// reporting "mean < LLOQ"), or a fully-censored sample (`n_censored == n`) with no retained
+    /// observations to summarize. A record with neither a `value` nor any statistic is rejected,
+    /// never silently skipped, and an observed summary may not also carry limits.
     AggregateObservation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<f64>,
+        #[serde(default, skip_serializing_if = "CensoringDirection::is_left")]
+        direction: CensoringDirection,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lloq: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        uloq: Option<f64>,
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         statistics: BTreeMap<String, SummaryStatisticValue>,
     },
@@ -308,7 +318,13 @@ impl EventKind {
                 lloq,
                 uloq,
             } => direction.validate_limits(*lloq, *uloq),
-            Self::AggregateObservation { value, statistics } => {
+            Self::AggregateObservation {
+                value,
+                direction,
+                lloq,
+                uloq,
+                statistics,
+            } => {
                 if value.is_some_and(|value| !value.is_finite()) {
                     return Err(MantraError::Validation(
                         "aggregate observation value must be finite".into(),
@@ -328,7 +344,17 @@ statistic, so there is nothing for a likelihood to score"
                         ));
                     }
                 }
-                Ok(())
+                match value {
+                    // An observed summary is not censored; carrying limits too would leave which
+                    // branch scores it ambiguous.
+                    Some(_) if lloq.is_some() || uloq.is_some() => Err(MantraError::Validation(
+                        "an aggregate observation with a reported value cannot also carry \
+censoring limits"
+                            .into(),
+                    )),
+                    Some(_) => Ok(()),
+                    None => direction.validate_limits(*lloq, *uloq),
+                }
             }
             Self::ExcludedObservation { value, reason }
                 if value.is_some_and(|value| !value.is_finite()) || reason.trim().is_empty() =>
@@ -487,7 +513,10 @@ impl<'de> Deserialize<'de> for EventRecord {
                 || (kind == "censored_observation"
                     && matches!(key.as_str(), "direction" | "lloq" | "uloq"))
                 || (kind == "aggregate_observation"
-                    && matches!(key.as_str(), "value" | "statistics"));
+                    && matches!(
+                        key.as_str(),
+                        "value" | "direction" | "lloq" | "uloq" | "statistics"
+                    ));
             if !permitted {
                 return Err(serde::de::Error::custom(format!(
                     "unknown field {key} in {kind} event record"
@@ -3248,7 +3277,10 @@ s1,3,1,100,,,,0,0,,0\n";
             .iter()
             .find(|record| matches!(record.event, EventKind::AggregateObservation { .. }))
             .expect("the aggregate record survives compilation");
-        let EventKind::AggregateObservation { value, statistics } = &aggregate.event else {
+        let EventKind::AggregateObservation {
+            value, statistics, ..
+        } = &aggregate.event
+        else {
             unreachable!("matched above")
         };
         assert_eq!(*value, Some(12.5));
@@ -3257,6 +3289,21 @@ s1,3,1,100,,,,0,0,,0\n";
         assert_eq!(statistics["n"].number(), Some(24.0));
         assert_eq!(statistics["sd"].number(), None);
         assert!(aggregate.event.is_observation());
+
+        // A reported summary that is itself below a reporting limit stays an aggregate record:
+        // the underlying sample size is known even though its mean is not.
+        let censored = load_event_document(&declared_document(
+            r#"{"subject":"s1","time":3.0,"order":null,"source_row":0,"kind":"aggregate_observation","statistics":{"n":16.0,"sd":{"missing":"not_reported"}},"lloq":0.1}"#,
+        ))
+        .unwrap()
+        .document;
+        let EventKind::AggregateObservation {
+            value, lloq, uloq, ..
+        } = &censored.records[0].event
+        else {
+            unreachable!("an aggregate record")
+        };
+        assert_eq!((*value, *lloq, *uloq), (None, Some(0.1), None));
 
         // "aggregate" is its own record state, not folded into "observed" (AGENTS.md: record
         // states are distinct).
@@ -3307,8 +3354,18 @@ s1,3,1,100,,,,0,0,,0\n";
                 "neither a reported value nor any summary statistic",
             ),
             (
+                // Observed and censored are still distinct: a reported summary is not also a
+                // limit, however the record is coded.
                 r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":1.0,"statistics":{"n":24.0,"sd":1.0},"lloq":0.5}"#,
-                "unknown field lloq in aggregate_observation event record",
+                "cannot also carry censoring limits",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","statistics":{"n":24.0,"sd":1.0},"direction":"right"}"#,
+                "right censoring requires uloq",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":1.0,"statistics":{"n":24.0,"sd":1.0},"n_censored":3}"#,
+                "unknown field n_censored in aggregate_observation event record",
             ),
         ];
         for (record, expected) in cases {

@@ -65,6 +65,25 @@ explicit missingness policy — and those declarations are written into the even
   Where that order is absent and the timestamp mixes series events with actions or
   observations, the ambiguity is fatal.
 
+## Declared summary statistics
+
+An event document may declare **summary statistics** (`summary_statistics`, issue #206): the
+further numbers an aggregate (MBMA) record reports about the underlying sample it summarizes — its
+size `n`, a reported SD or SE, a count below a reporting threshold, that threshold, an IQR bound.
+Each declaration carries an id, a `numeric` value type with its canonical unit and optional bounds,
+and an explicit missingness policy, exactly as a series or dose-tag declaration does. A marker or
+categorical declaration is rejected: a summary statistic enters likelihood expressions as a number.
+
+Every `aggregate_observation` record must resolve every declared statistic, either as a value
+inside its declared bounds or as an explicit declared missing state — absence is never read as
+missing, and an out-of-bounds value is fatal, never clamped. A model may only ever *name* a
+statistic (`{"op": "summary", "id": "n"}`, or a `sample_size_scaled` likelihood's
+`"n": {"kind": "event", "statistic": "n"}`); the value is data and lives here, which is what keeps
+a dataset-bound quantity out of the model artifact.
+
+CSV binding does not yet emit aggregate records: they are authored in the canonical event
+document. A summary-statistic column binding is separately scoped.
+
 The executable scope is one structural component with one or more continuous endpoints
 (issue #46). Covariates, ADDL/SS, nominal time derivations, offset conversions, and other
 unsupported semantics are rejected rather than partially interpreted.

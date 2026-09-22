@@ -1757,7 +1757,9 @@ zero-order-dosed depot"
                     ratio,
                 ));
             }
-            EventKind::AggregateObservation { value, .. } => {
+            EventKind::AggregateObservation {
+                value, lloq, uloq, ..
+            } => {
                 let ratio = concentration_with_absorption(
                     &state,
                     absorption,
@@ -1776,8 +1778,8 @@ zero-order-dosed depot"
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Aggregate,
                         observation: value,
-                        lloq: None,
-                        uloq: None,
+                        lloq,
+                        uloq,
                         exclusion_reason: None,
                         lag: None,
                         summary: None,
@@ -1843,7 +1845,7 @@ zero-order-dosed depot"
             }
         }
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),

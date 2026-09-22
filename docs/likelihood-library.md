@@ -388,8 +388,16 @@ n`, the standard variance-of-the-mean scaling (e.g. `N(IPRED, sigma)` becomes `N
 
 ```json
 {"kind": "sample_size_scaled",
- "n": {"kind": "constant", "value": 24.0},
+ "n": {"kind": "event", "statistic": "n"},
  "error": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+```
+
+with each record reporting its own `n`, typed against the event document's `summary_statistics`
+declaration (see [`data-binding.md`](data-binding.md)):
+
+```json
+{"subject": "study-1-arm-A", "time": 2.0, "source_row": 7,
+ "kind": "aggregate_observation", "value": 12.4, "statistics": {"n": 24.0}}
 ```
 
 - **`error`** is a [`TbsErrorModel`](#transform-both-sides-dtbs) — `additive_normal`, `proportional_normal`,
@@ -397,12 +405,14 @@ n`, the standard variance-of-the-mean scaling (e.g. `N(IPRED, sigma)` becomes `N
   "Transform-both-sides (dTBS)" section above (`u = pred` here, since there is no transform) — evaluated on
   the *raw* prediction (there is no transform here, unlike `transform_both_sides`): `nll =
   0.5*(ln(2*pi*V(pred)/n) + (y-pred)^2*n/V(pred))`.
-- **`n`** is currently `{"kind": "constant", "value": c}` only — a declared, fixed sample size. An
-  **event-declared per-record `n`** (the common MBMA case, where `n` varies by timepoint/arm) needs a new
-  `EventKind` variant threaded through every structural kernel's event loop; that is real, separately-scoped
-  work, tracked in issue #206 along with the richer composite-event case (`n` alongside a reported SD,
-  censored-count and threshold, scored by a joint truncated-normal/censored likelihood) — not implemented
-  here. Model-parameter-dependent `n` (e.g. `n` as a function of a covariate) is explicitly out of scope, per
+- **`n`** is `{"kind": "event", "statistic": "<id>"}`: the model names a declared summary statistic and
+  each record supplies its own value, which is the common MBMA case — `n` varies by timepoint and arm.
+  The `{"kind": "constant", "value": c}` binding this shipped with in #188 is **withdrawn** (issue #206):
+  a literal `n` inside the model package is dataset-bound data living in the model artifact, which breaks
+  the model/data-binding separation, the same rule that forbids reading a per-subject covariate out of
+  whatever column happens to sit at an event time. `n`'s admissible range is enforced per record against
+  the statistic's own declared numeric domain, not once at compile time against a literal.
+  Model-parameter-dependent `n` (e.g. `n` as a function of a covariate) is explicitly out of scope, per
   the original issue text: that belongs to ordinary covariate modeling, not this kind.
 - **Fisher weight**: `ClosedForm`. `I_eff(pred) = I(pred) + (n-1)/V(pred)`, **not** the naive `n * I(pred)` —
   the naive scaling is wrong for every kind but `additive_normal`, since the heteroscedastic correction term
@@ -410,7 +420,18 @@ n`, the standard variance-of-the-mean scaling (e.g. `N(IPRED, sigma)` becomes `N
   cancels in the `V'/V` ratio once `V -> V/n`). Verified against an independent finite-difference check of
   `1/V_eff + 0.5*(V_eff'/V_eff)^2` in `crates/mantra-model/src/lib.rs`'s
   `sample_size_scaled_fisher_weight_matches_finite_difference_hessian` test.
-- **Censoring**: left (BLQ) only, matching every built-in normal-family kind, at the scaled variance.
+- **Records**: `sample_size_scaled` is an *aggregate* likelihood, so it scores `aggregate_observation`
+  records and only those; pairing it with an ordinary observation, or an aggregate record with a
+  per-observation likelihood, is an explicit error in both directions (see
+  [`model-ir.md`](model-ir.md)).
+- **Censoring**: left (BLQ) only, matching every built-in normal-family kind, at the scaled variance —
+  a record whose *reported summary* is below a reporting limit, which an `aggregate_observation`
+  expresses by omitting `value` and carrying `lloq`. Censoring of the underlying sample (`m` of `n`
+  below a threshold) is a different thing and is not this kind; it is the composite case tracked in
+  issue #206.
+- **Simulation**: drawn from the summary's own sampling distribution, `N(pred, V(pred)/n)`, not from
+  the per-observation residual model. The record's declared statistics are design data and are carried
+  over, not redrawn.
 - **Architecture**: compiles by desugaring into an equivalent `custom` likelihood
   (`desugar_sample_size_scaled_likelihoods`, `crates/mantra-model/src/lib.rs`) before any other
   likelihood-kind dispatch runs, reusing `TbsErrorModel`'s own variance/Fisher-weight expression builders —

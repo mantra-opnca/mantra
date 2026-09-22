@@ -4,8 +4,8 @@ use crate::rng::KeyedRng;
 use crate::{simulate_subject, PredictionRecordState};
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
-    cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, ResidualError,
-    RuntimePolicy,
+    cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, LikelihoodRecord,
+    ResidualError, RuntimePolicy,
 };
 use mantra_types::{CensoringDirection, MantraError, ObservedLag, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
@@ -153,6 +153,34 @@ pub fn sample_observation_noise(
     rng: &mut KeyedRng,
 ) -> Result<f64> {
     sample_observation_noise_with_lag(residual, prediction, None, rng)
+}
+
+/// Draws an *aggregate* record's reported summary (issue #206).
+///
+/// A summary is not one draw from the per-observation residual model; it is a draw from the
+/// summary's own sampling distribution, whose variance the likelihood declares
+/// ([`mantra_model::CompiledAggregate::summary_variance`] — `V(pred)/n` for
+/// `sample_size_scaled`). The record's declared statistics are design data, carried over from the
+/// template record exactly the way a censored record's limits are, not redrawn.
+pub fn sample_aggregate_summary(
+    residual: &ResidualError,
+    prediction: f64,
+    record: &LikelihoodRecord<'_>,
+    rng: &mut KeyedRng,
+) -> Result<f64> {
+    let variance = residual
+        .summary_variance(prediction, record)
+        .ok_or_else(|| {
+            MantraError::Unsupported(
+                "this likelihood declares no summary variance, so an aggregate record cannot be simulated from it".into(),
+            )
+        })?;
+    if !variance.is_finite() || variance < 0.0 {
+        return Err(MantraError::Numerical(format!(
+            "aggregate summary variance must be finite and non-negative, got {variance}"
+        )));
+    }
+    Ok(prediction + variance.sqrt() * rng.sample_standard_normal())
 }
 
 /// [`sample_observation_noise`] for a record that may carry an observed lag (issue #82, stage 6):
@@ -380,16 +408,23 @@ fn add_residual_noise(
                 }
             }
             // An aggregate record's reported value is a summary of an underlying sample, so the
-            // per-observation residual samplers above would draw it on the wrong scale. Simulating
-            // it needs the aggregate likelihood's own value term, which arrives with the
-            // `aggregate_likelihood` kind (issue #206); until then this is an explicit error
-            // rather than a silently mis-scaled draw.
+            // per-observation samplers above would draw it on the wrong scale: it is drawn from
+            // the summary's own sampling distribution instead (issue #206). The record stays
+            // aggregate, and its declared statistics — design data, like a sampling time — are
+            // carried over rather than redrawn.
             PredictionRecordState::Aggregate => {
-                return Err(MantraError::Unsupported(format!(
-                    "simulation does not yet support aggregate (summary-statistic) records \
-(issue #206): subject {} source row {}",
-                    pred.subject.0, pred.source_row
-                )))
+                let residual = model.endpoint_residual(pred.endpoint);
+                if let Some(rng) = residual_rng.as_mut() {
+                    let value = sample_aggregate_summary(
+                        residual,
+                        pred.prediction,
+                        &pred.likelihood_record(),
+                        rng,
+                    )?;
+                    (Some(value), PredictionRecordState::Aggregate)
+                } else {
+                    (Some(pred.prediction), PredictionRecordState::Aggregate)
+                }
             }
             PredictionRecordState::Missing => (None, PredictionRecordState::Missing),
             PredictionRecordState::Excluded => (None, PredictionRecordState::Excluded),

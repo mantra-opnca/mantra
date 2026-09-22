@@ -590,6 +590,22 @@ pub enum Expression {
     HasLag,
     /// Time elapsed since that previous observation (same definedness as `lag`).
     Dt,
+    /// A declared summary statistic of an aggregate (MBMA) record — its sample size `n`, a
+    /// reported SD or SE, a censored count, a reporting threshold (issue #206). Data, never a
+    /// function of the parameters, so a record's eta derivatives stay per-record. Defined only
+    /// where `has_summary` on the same `id` is 1: reading it on a record that does not report it
+    /// — an ordinary observation, or an aggregate record that declared it missing — is an
+    /// explicit error, so a likelihood must take a `select` branch that does not read it. Legal
+    /// only inside likelihood expressions.
+    Summary {
+        id: SemanticId,
+    },
+    /// 1 when the record reports the named summary statistic as a number, else 0 (the record is
+    /// not an aggregate one, or declared that statistic missing). Always defined inside a
+    /// likelihood expression; the `has_lag` analogue.
+    HasSummary {
+        id: SemanticId,
+    },
     Add {
         args: Vec<Expression>,
     },
@@ -1748,18 +1764,20 @@ pub enum TbsErrorModel {
     },
 }
 
-/// How a `sample_size_scaled` (MBMA, issue #188) likelihood's declared sample size `n` is
-/// obtained. Only `constant` is implemented today: an event-declared per-record `n` needs a new
-/// `EventKind` variant (mirroring how `lloq`/`uloq` arrived on the new `CensoredObservation`
-/// variant, never as a field added to the ubiquitous `Observation` one) and touches every
-/// structural kernel's event loop — a real, separately-scoped piece of follow-on work, not
-/// started here (see `docs/likelihood-library.md`'s MBMA section for the design). A tagged enum
-/// with one variant today rather than a bare `f64` field so adding `event` later is additive, not
-/// a breaking wire change.
+/// How a `sample_size_scaled` (MBMA, issue #188) likelihood's sample size `n` is obtained: by
+/// naming a declared summary statistic that each aggregate record reports (issue #206).
+///
+/// The `constant` binding this started as is withdrawn. A literal `n` inside the model package is
+/// dataset-bound data living in the model artifact, which breaks the model/data-binding
+/// separation the project's invariants require — the same rule that forbids reading a per-subject
+/// covariate out of whatever column happens to sit at an event time. The model may name a
+/// statistic; the events supply its value. A tagged enum rather than a bare `SemanticId` so
+/// another binding source stays an additive wire change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum NBinding {
-    Constant { value: f64 },
+    /// The declared summary statistic each record reports `n` as.
+    Event { statistic: SemanticId },
 }
 
 /// One shape hyperparameter of a declared `RandomEffectTransform` and its admissible set (issue
@@ -1968,6 +1986,24 @@ pub enum ExpectedInformationSupport {
     Unsupported(&'static str),
 }
 
+/// What a compiled likelihood needs in order to score an *aggregate* record — one whose value
+/// summarizes an underlying sample rather than being one observation of it (issue #206).
+///
+/// Its presence is the permission: [`ResidualError::scores_aggregate_records`] is exactly
+/// `aggregate.is_some()`, so a per-observation family paired with an aggregate record is rejected
+/// rather than silently read on the wrong scale.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledAggregate {
+    /// The declared summary statistics this likelihood reads. A record that does not report all
+    /// of them cannot be scored by it.
+    pub statistic_ids: Vec<SemanticId>,
+    /// The variance of the *reported summary* at a prediction — `V(pred)/n` for
+    /// `sample_size_scaled` — as an expression over the prediction and the record's statistics.
+    /// Simulation draws the summary from this, instead of the per-observation residual model,
+    /// which would be wrong by a factor of the sample size.
+    pub summary_variance: Expression,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledCustomLikelihood {
     /// Which likelihood this is. Every consumer that needs family-specific behaviour (simulation,
@@ -1999,6 +2035,9 @@ pub struct CompiledCustomLikelihood {
     /// subject-level forward algorithm evaluates. `observed_nll` is then a sentinel that errors,
     /// so a path that scores records independently fails loudly instead of mis-scoring.
     pub hidden_markov: Option<CompiledHiddenMarkov>,
+    /// For a likelihood that scores aggregate (summary-statistic) records: see
+    /// [`CompiledAggregate`]. `None` for every per-observation likelihood.
+    pub aggregate: Option<CompiledAggregate>,
 }
 
 /// A compiled `hidden_markov_likelihood`. Tables are indexed by declared state order. A chain uses
@@ -2411,10 +2450,32 @@ impl ResidualError {
     /// record would be wrong by a factor of the sample size, so the engine rejects the pairing
     /// explicitly rather than scoring it.
     pub fn scores_aggregate_records(&self) -> bool {
-        // No likelihood kind scores one yet: the `aggregate_likelihood` kind is the next stage of
-        // issue #206, and this becomes `custom.aggregate.is_some()` when it lands. Until then an
-        // aggregate record has a home in the data layer and is rejected, loudly, at scoring.
-        false
+        match self {
+            Self::Custom(custom) => custom.aggregate.is_some(),
+            _ => false,
+        }
+    }
+
+    /// The variance of an aggregate record's *reported summary* under this error model, read with
+    /// the record's own statistics (issue #206), or `None` when this model does not score
+    /// aggregate records at all.
+    pub fn summary_variance(&self, prediction: f64, record: &LikelihoodRecord<'_>) -> Option<f64> {
+        let Self::Custom(custom) = self else {
+            return None;
+        };
+        let aggregate = custom.aggregate.as_ref()?;
+        let mut params = BTreeMap::new();
+        for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
+            params.insert(id.clone(), *value);
+        }
+        evaluate_likelihood_expression_for_record(
+            &aggregate.summary_variance,
+            &BTreeMap::new(),
+            &params,
+            prediction,
+            record,
+        )
+        .ok()
     }
 
     /// Computes the derivative of the expected observation w.r.t. prediction: d(E[Y])/d(pred).
@@ -2477,7 +2538,22 @@ impl ResidualError {
     /// prediction-dependent variance itself, not just the leading `1/variance` term, so it
     /// matches the true expected information rather than a Gauss-Newton approximation that
     /// drops it.
+    /// [`Self::fisher_weight`] for a record whose data the weight may depend on (issue #206): an
+    /// aggregate record's weight reads its own sample size, so it cannot be computed from the
+    /// prediction alone the way every per-observation family's can.
+    pub fn fisher_weight_for_record(&self, prediction: f64, record: &LikelihoodRecord<'_>) -> f64 {
+        self.fisher_weight_inner(prediction, record)
+    }
+
     pub fn fisher_weight(&self, prediction: f64, lag: Option<ObservedLag>) -> f64 {
+        self.fisher_weight_inner(
+            prediction,
+            &LikelihoodRecord::new(None, CensoringLimits::NONE).with_lag(lag),
+        )
+    }
+
+    fn fisher_weight_inner(&self, prediction: f64, record: &LikelihoodRecord<'_>) -> f64 {
+        let lag = record.lag;
         match self {
             Self::LogNormal { sigma_log } => 1.0 / (sigma_log * prediction.max(1e-12)).powi(2),
             Self::Additive { .. } => 1.0 / self.variance(prediction, lag),
@@ -2529,14 +2605,18 @@ impl ResidualError {
                         params.insert(id.clone(), *val);
                     }
                     let defs = BTreeMap::new();
-                    evaluate_likelihood_expression_with_lag(
+                    // The weight sees the record's own data (its summary statistics and lag), but
+                    // never its observation or censoring limits: it is an expectation over `Y`,
+                    // not an evaluation at the realised one.
+                    let weight_record = LikelihoodRecord::new(None, CensoringLimits::NONE)
+                        .with_lag(lag)
+                        .with_summary(record.summary);
+                    evaluate_likelihood_expression_for_record(
                         fw_expr,
                         &defs,
                         &params,
                         prediction,
-                        None,
-                        CensoringLimits::NONE,
-                        lag,
+                        &weight_record,
                     )
                     .unwrap_or(1.0)
                     .max(0.0)
@@ -3009,6 +3089,10 @@ pub struct CompiledEndpoint {
     /// stage 6). Only then does execution derive each record's [`ObservedLag`]; every other model
     /// is scored and reported exactly as before.
     pub reads_observed_lag: bool,
+    /// The declared summary-statistic ids this endpoint's likelihood reads through a `summary` or
+    /// `has_summary` leaf (issue #206). Empty for every model without them, and only a non-empty
+    /// set makes execution attach `Prediction::summary`, so every other report is unchanged.
+    pub summary_statistic_ids: BTreeSet<SemanticId>,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExecutableModelPlan {
@@ -8581,8 +8665,18 @@ const NO_DT_MESSAGE: &str = "the dt leaf was read on a record with no lag (its i
 preceding record of the same subject and endpoint is not an observation); guard it with \
 `select` on `has_lag`";
 
+/// The `summary` counterpart of [`NO_LAG_MESSAGE`], naming the statistic that was missing.
+fn no_summary_message(id: &SemanticId) -> String {
+    format!(
+        "the summary leaf '{}' was read on a record that does not report it (it is not an \
+aggregate record, or it declared that statistic missing); guard it with `select` on \
+`has_summary`",
+        id.0
+    )
+}
+
 /// Dynamic leaf values for evaluating likelihood expressions.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct LikelihoodLeaves<T> {
     pub prediction: Option<T>,
     pub observation: Option<T>,
@@ -8591,6 +8685,10 @@ pub struct LikelihoodLeaves<T> {
     pub lag: Option<T>,
     pub dt: Option<T>,
     pub has_lag: Option<T>,
+    /// The declared summary statistics an aggregate record reports (issue #206), by id. A
+    /// statistic the record declared missing is absent, so `has_summary` is 0 for it and reading
+    /// `summary` on it is an error — exactly the `lag`/`has_lag` contract, per statistic.
+    pub summary: BTreeMap<SemanticId, T>,
 }
 
 /// `-x`, shared by the `Negate` arm itself and the internal `Sinh`/`Cosh`/`Tanh`/`Expit`
@@ -9267,7 +9365,9 @@ fn lower_tape_expression(
         | Expression::Uloq
         | Expression::Lag
         | Expression::HasLag
-        | Expression::Dt => {
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => {
             // Defensive only: `validate_ode_component_references` already rejects these leaves
             // inside a `generic_ode` component's `derivatives`.
             return Err(MantraError::Validation(
@@ -9727,6 +9827,24 @@ fn evaluate_expression_forward<T: DualNumber>(
             .ok_or_else(|| {
                 MantraError::Validation("has_lag leaf evaluated outside likelihood context".into())
             })?,
+        Expression::Summary { id } => leaves
+            .and_then(|l| l.summary.get(id))
+            .cloned()
+            .ok_or_else(|| MantraError::Validation(no_summary_message(id)))?,
+        // A summary statistic is record data, so its indicator carries no derivative. The
+        // dimension comes from `prediction`, which every likelihood context populates.
+        Expression::HasSummary { id } => {
+            let present = leaves.is_some_and(|l| l.summary.contains_key(id));
+            let dimension = leaves
+                .and_then(|l| l.prediction.as_ref())
+                .map(DualNumber::dimension)
+                .ok_or_else(|| {
+                    MantraError::Validation(
+                        "has_summary leaf evaluated outside likelihood context".into(),
+                    )
+                })?;
+            T::constant(if present { 1.0 } else { 0.0 }, dimension)
+        }
         Expression::Individual { id } => {
             evaluate_individual_forward(id, definitions, fixed, random, state, cache, visiting)?
         }
@@ -10079,6 +10197,18 @@ fn evaluate_expression(
         Expression::HasLag => leaves.and_then(|l| l.has_lag).ok_or_else(|| {
             MantraError::Validation("has_lag leaf evaluated outside likelihood context".into())
         })?,
+        Expression::Summary { id } => leaves
+            .and_then(|l| l.summary.get(id))
+            .copied()
+            .ok_or_else(|| MantraError::Validation(no_summary_message(id)))?,
+        Expression::HasSummary { id } => {
+            if leaves.is_none() {
+                return Err(MantraError::Validation(
+                    "has_summary leaf evaluated outside likelihood context".into(),
+                ));
+            }
+            f64::from(u8::from(leaves.is_some_and(|l| l.summary.contains_key(id))))
+        }
         Expression::Individual { id } => {
             evaluate_individual(id, definitions, fixed, random, cache, visiting)?
         }
@@ -10404,45 +10534,87 @@ fn evaluate_expression(
     }
 }
 
-pub fn evaluate_likelihood_expression(
-    expression: &Expression,
-    definitions: &BTreeMap<SemanticId, Expression>,
-    parameters: &BTreeMap<SemanticId, f64>,
-    prediction: f64,
-    observation: Option<f64>,
-    censoring: CensoringLimits,
-) -> Result<f64> {
-    evaluate_likelihood_expression_with_lag(
-        expression,
-        definitions,
-        parameters,
-        prediction,
-        observation,
-        censoring,
-        None,
-    )
+/// The per-record data a likelihood expression may read: the observed value, the censoring
+/// limits, the observed lag (issue #82, stage 6) and the declared summary statistics (issue
+/// #206). Grouped into one argument so a new data leaf adds a field here rather than yet another
+/// `_with_x` evaluator variant; the `_with_lag` entry points below remain as thin wrappers.
+#[derive(Debug, Clone, Default)]
+pub struct LikelihoodRecord<'a> {
+    pub observation: Option<f64>,
+    pub censoring: CensoringLimits,
+    pub lag: Option<ObservedLag>,
+    pub summary: Option<&'a BTreeMap<SemanticId, f64>>,
 }
 
-/// [`evaluate_likelihood_expression`] for a record that may carry an [`ObservedLag`] (issue #82,
-/// stage 6): `has_lag` is 1 with a lag and 0 without, and `lag`/`dt` are errors without one.
-pub fn evaluate_likelihood_expression_with_lag(
+impl<'a> LikelihoodRecord<'a> {
+    pub fn new(observation: Option<f64>, censoring: CensoringLimits) -> Self {
+        Self {
+            observation,
+            censoring,
+            lag: None,
+            summary: None,
+        }
+    }
+
+    pub fn with_lag(mut self, lag: Option<ObservedLag>) -> Self {
+        self.lag = lag;
+        self
+    }
+
+    pub fn with_summary(mut self, summary: Option<&'a BTreeMap<SemanticId, f64>>) -> Self {
+        self.summary = summary;
+        self
+    }
+
+    /// The record's leaves as plain `f64`s.
+    fn leaves(&self, prediction: f64) -> LikelihoodLeaves<f64> {
+        LikelihoodLeaves {
+            prediction: Some(prediction),
+            observation: self.observation,
+            lloq: self.censoring.lloq,
+            uloq: self.censoring.uloq,
+            lag: self.lag.map(|lag| lag.value),
+            dt: self.lag.map(|lag| lag.dt),
+            has_lag: Some(if self.lag.is_some() { 1.0 } else { 0.0 }),
+            summary: self.summary.cloned().unwrap_or_default(),
+        }
+    }
+
+    /// The record's leaves as derivative-free constants of `prediction`'s carrier: every one of
+    /// them is data, so none carries a derivative.
+    fn leaves_forward<T: DualNumber>(&self, prediction: &T) -> LikelihoodLeaves<T> {
+        let dimension = prediction.dimension();
+        let constant = |value: f64| T::constant(value, dimension);
+        LikelihoodLeaves {
+            prediction: Some(prediction.clone()),
+            observation: self.observation.map(constant),
+            lloq: self.censoring.lloq.map(constant),
+            uloq: self.censoring.uloq.map(constant),
+            lag: self.lag.map(|lag| constant(lag.value)),
+            dt: self.lag.map(|lag| constant(lag.dt)),
+            has_lag: Some(constant(if self.lag.is_some() { 1.0 } else { 0.0 })),
+            summary: self
+                .summary
+                .map(|summary| {
+                    summary
+                        .iter()
+                        .map(|(id, value)| (id.clone(), constant(*value)))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        }
+    }
+}
+
+/// Evaluates a likelihood expression against one record's data.
+pub fn evaluate_likelihood_expression_for_record(
     expression: &Expression,
     definitions: &BTreeMap<SemanticId, Expression>,
     parameters: &BTreeMap<SemanticId, f64>,
     prediction: f64,
-    observation: Option<f64>,
-    censoring: CensoringLimits,
-    lag: Option<ObservedLag>,
+    record: &LikelihoodRecord<'_>,
 ) -> Result<f64> {
-    let leaves = LikelihoodLeaves {
-        prediction: Some(prediction),
-        observation,
-        lloq: censoring.lloq,
-        uloq: censoring.uloq,
-        lag: lag.map(|lag| lag.value),
-        dt: lag.map(|lag| lag.dt),
-        has_lag: Some(if lag.is_some() { 1.0 } else { 0.0 }),
-    };
+    let leaves = record.leaves(prediction);
     let random = BTreeMap::new();
     let mut cache = BTreeMap::new();
     let mut visiting = BTreeSet::new();
@@ -10457,48 +10629,15 @@ pub fn evaluate_likelihood_expression_with_lag(
     )
 }
 
-pub fn evaluate_likelihood_expression_forward<T: DualNumber>(
+/// Forward-mode [`evaluate_likelihood_expression_for_record`]; every data leaf is a constant.
+pub fn evaluate_likelihood_expression_forward_for_record<T: DualNumber>(
     expression: &Expression,
     definitions: &BTreeMap<SemanticId, Expression>,
     parameters: &BTreeMap<SemanticId, T>,
     prediction: &T,
-    observation: Option<f64>,
-    censoring: CensoringLimits,
+    record: &LikelihoodRecord<'_>,
 ) -> Result<T> {
-    evaluate_likelihood_expression_forward_with_lag(
-        expression,
-        definitions,
-        parameters,
-        prediction,
-        observation,
-        censoring,
-        None,
-    )
-}
-
-/// Forward-mode [`evaluate_likelihood_expression_with_lag`]; the lag leaves are constants.
-pub fn evaluate_likelihood_expression_forward_with_lag<T: DualNumber>(
-    expression: &Expression,
-    definitions: &BTreeMap<SemanticId, Expression>,
-    parameters: &BTreeMap<SemanticId, T>,
-    prediction: &T,
-    observation: Option<f64>,
-    censoring: CensoringLimits,
-    lag: Option<ObservedLag>,
-) -> Result<T> {
-    let dimension = prediction.dimension();
-    let leaves = LikelihoodLeaves {
-        prediction: Some(prediction.clone()),
-        observation: observation.map(|v| T::constant(v, dimension)),
-        lloq: censoring.lloq.map(|v| T::constant(v, dimension)),
-        uloq: censoring.uloq.map(|v| T::constant(v, dimension)),
-        lag: lag.map(|lag| T::constant(lag.value, dimension)),
-        dt: lag.map(|lag| T::constant(lag.dt, dimension)),
-        has_lag: Some(T::constant(
-            if lag.is_some() { 1.0 } else { 0.0 },
-            dimension,
-        )),
-    };
+    let leaves = record.leaves_forward(prediction);
     let random = BTreeMap::new();
     let state = BTreeMap::new();
     let mut cache = BTreeMap::new();
@@ -10512,6 +10651,79 @@ pub fn evaluate_likelihood_expression_forward_with_lag<T: DualNumber>(
         &mut cache,
         &mut visiting,
         Some(&leaves),
+    )
+}
+
+pub fn evaluate_likelihood_expression(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+    parameters: &BTreeMap<SemanticId, f64>,
+    prediction: f64,
+    observation: Option<f64>,
+    censoring: CensoringLimits,
+) -> Result<f64> {
+    evaluate_likelihood_expression_for_record(
+        expression,
+        definitions,
+        parameters,
+        prediction,
+        &LikelihoodRecord::new(observation, censoring),
+    )
+}
+
+/// [`evaluate_likelihood_expression`] for a record that may carry an [`ObservedLag`] (issue #82,
+/// stage 6): `has_lag` is 1 with a lag and 0 without, and `lag`/`dt` are errors without one.
+pub fn evaluate_likelihood_expression_with_lag(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+    parameters: &BTreeMap<SemanticId, f64>,
+    prediction: f64,
+    observation: Option<f64>,
+    censoring: CensoringLimits,
+    lag: Option<ObservedLag>,
+) -> Result<f64> {
+    evaluate_likelihood_expression_for_record(
+        expression,
+        definitions,
+        parameters,
+        prediction,
+        &LikelihoodRecord::new(observation, censoring).with_lag(lag),
+    )
+}
+
+pub fn evaluate_likelihood_expression_forward<T: DualNumber>(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+    parameters: &BTreeMap<SemanticId, T>,
+    prediction: &T,
+    observation: Option<f64>,
+    censoring: CensoringLimits,
+) -> Result<T> {
+    evaluate_likelihood_expression_forward_for_record(
+        expression,
+        definitions,
+        parameters,
+        prediction,
+        &LikelihoodRecord::new(observation, censoring),
+    )
+}
+
+/// Forward-mode [`evaluate_likelihood_expression_with_lag`]; the lag leaves are constants.
+pub fn evaluate_likelihood_expression_forward_with_lag<T: DualNumber>(
+    expression: &Expression,
+    definitions: &BTreeMap<SemanticId, Expression>,
+    parameters: &BTreeMap<SemanticId, T>,
+    prediction: &T,
+    observation: Option<f64>,
+    censoring: CensoringLimits,
+    lag: Option<ObservedLag>,
+) -> Result<T> {
+    evaluate_likelihood_expression_forward_for_record(
+        expression,
+        definitions,
+        parameters,
+        prediction,
+        &LikelihoodRecord::new(observation, censoring).with_lag(lag),
     )
 }
 
@@ -10807,7 +11019,41 @@ model-sourced {name} would make event times depend on them (issue #99)"
                 .as_ref()
                 .map_or(&[][..], |occasion| &occasion.kappa_ids),
         )?;
+        self.mark_aggregate_endpoints(&mut plan)?;
         Ok(plan)
+    }
+
+    /// Marks every compiled endpoint whose *original* likelihood scores an aggregate
+    /// (summary-statistic) record (issue #206). Resolved against the restored, undesugared model
+    /// for the same reason the random-effect-transform reporting above is: desugaring erases the
+    /// authored kind, and aggregate-ness is a property of the kind, not of the expressions it
+    /// happened to produce.
+    fn mark_aggregate_endpoints(&self, plan: &mut ExecutableModelPlan) -> Result<()> {
+        for (index, endpoint) in self.endpoints.iter().enumerate() {
+            let ObservationLikelihood::SampleSizeScaled { n, error } = &endpoint.likelihood else {
+                continue;
+            };
+            let NBinding::Event { statistic } = n;
+            let ResidualError::Custom(custom) = &mut plan.endpoints[index].residual else {
+                return Err(MantraError::Validation(format!(
+                    "endpoint {} declares sample_size_scaled but did not compile to a custom \
+likelihood",
+                    endpoint.id.0
+                )));
+            };
+            custom.aggregate = Some(CompiledAggregate {
+                statistic_ids: vec![statistic.clone()],
+                // `V_eff(pred) = V(pred) / n`: the variance of the reported *mean*, which is what
+                // simulation must draw from.
+                summary_variance: Expression::Divide {
+                    numerator: Box::new(tbs_error_variance_expr(error, Expression::Prediction)),
+                    denominator: Box::new(Expression::Summary {
+                        id: statistic.clone(),
+                    }),
+                },
+            });
+        }
+        Ok(())
     }
 
     /// Validates one endpoint against the compiled component and resolves its readout and error
@@ -11766,6 +12012,7 @@ must own disjoint residual parameters so per-endpoint residual coordinates stay 
                 residual,
                 residual_range: residual_offset..residual_offset + residual_ids.len(),
                 reads_observed_lag: likelihood_reads_observed_lag(&endpoint.likelihood),
+                summary_statistic_ids: likelihood_summary_statistic_ids(&endpoint.likelihood),
             });
             residual_offset += residual_ids.len();
         }
@@ -12073,15 +12320,20 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             for shape in tbs_error_shape_parameters(error) {
                 require_transform_both_sides_shape_parameter(&shape, &endpoint.id, self)?;
             }
-            let NBinding::Constant { value: n_value } = n;
-            if !n_value.is_finite() || *n_value <= 0.0 {
+            let NBinding::Event { statistic } = n;
+            if statistic.0.trim().is_empty() {
                 return Err(MantraError::Validation(format!(
-                    "endpoint {}'s sample_size_scaled likelihood declares n = {n_value}, which \
-must be finite and positive",
+                    "endpoint {}'s sample_size_scaled likelihood names an empty summary statistic \
+for n",
                     endpoint.id.0
                 )));
             }
-            let n_expr = Expression::Constant { value: *n_value };
+            // `n`'s admissible range (finite, at least 1) is a property of the data, so it is
+            // enforced per record against the statistic's own declared numeric domain rather than
+            // once here against a literal.
+            let n_expr = Expression::Summary {
+                id: statistic.clone(),
+            };
             let v = tbs_error_variance_expr(error, Expression::Prediction);
             let v_eff = Expression::Divide {
                 numerator: Box::new(v.clone()),
@@ -12470,7 +12722,9 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Uloq
         | Expression::Lag
         | Expression::HasLag
-        | Expression::Dt => false,
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => false,
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => args.iter().any(contains_transformed_random_effect),
@@ -12568,7 +12822,9 @@ fn mask_transformed_random_effects(
         | Expression::Uloq
         | Expression::Lag
         | Expression::HasLag
-        | Expression::Dt => expression.clone(),
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => expression.clone(),
         Expression::Add { args } => Expression::Add {
             args: args
                 .iter()
@@ -12778,7 +13034,9 @@ fn substitute_random_effect_transforms(
         | Expression::Uloq
         | Expression::Lag
         | Expression::HasLag
-        | Expression::Dt => {}
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => {}
         Expression::Add { args }
         | Expression::Multiply { args }
         | Expression::Logsumexp { args } => {
@@ -13758,7 +14016,9 @@ fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::Uloq
         | Expression::Lag
         | Expression::HasLag
-        | Expression::Dt => true,
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => true,
         Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -13859,12 +14119,14 @@ fn visit_expression_references(
         | Expression::Uloq
         | Expression::Lag
         | Expression::HasLag
-        | Expression::Dt => {
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => {
             if allow_likelihood_leaves {
                 Ok(())
             } else {
                 Err(MantraError::Validation(
-                    "likelihood leaves (prediction, observation, lloq, uloq, lag, has_lag, dt) are only valid inside likelihood expressions".into(),
+                    "likelihood leaves (prediction, observation, lloq, uloq, lag, has_lag, dt, summary, has_summary) are only valid inside likelihood expressions".into(),
                 ))
             }
         }
@@ -14514,7 +14776,59 @@ fn likelihood_reads_observed_lag(likelihood: &ObservationLikelihood) -> bool {
     }
 }
 
+/// The declared summary-statistic ids `likelihood` reads through a `summary`/`has_summary` leaf
+/// (issue #206). Compile-time only, and walks the serialized expression tree for the same reason
+/// [`likelihood_reads_observed_lag`] does: a new likelihood kind that nests expressions is covered
+/// without being enumerated here.
+fn likelihood_summary_statistic_ids(likelihood: &ObservationLikelihood) -> BTreeSet<SemanticId> {
+    fn walk(value: &serde_json::Value, out: &mut BTreeSet<SemanticId>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                if matches!(
+                    map.get("op").and_then(serde_json::Value::as_str),
+                    Some("summary" | "has_summary")
+                ) {
+                    if let Some(id) = map.get("id").and_then(serde_json::Value::as_str) {
+                        out.insert(SemanticId(id.to_owned()));
+                    }
+                }
+                for nested in map.values() {
+                    walk(nested, out);
+                }
+            }
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    walk(item, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut ids = BTreeSet::new();
+    if let Ok(value) = serde_json::to_value(likelihood) {
+        walk(&value, &mut ids);
+    }
+    ids
+}
+
 impl ExecutableModelPlan {
+    /// Every declared summary statistic any endpoint's likelihood reads (issue #206). Empty unless
+    /// the model uses the `summary`/`has_summary` leaves, which is what keeps execution and every
+    /// report byte-for-byte unchanged for every other model.
+    pub fn summary_statistic_ids(&self) -> BTreeSet<SemanticId> {
+        self.endpoints
+            .iter()
+            .flat_map(|endpoint| endpoint.summary_statistic_ids.iter().cloned())
+            .collect()
+    }
+
+    /// True when any endpoint's likelihood reads a declared summary statistic.
+    pub fn reads_summary_statistics(&self) -> bool {
+        self.endpoints
+            .iter()
+            .any(|endpoint| !endpoint.summary_statistic_ids.is_empty())
+    }
+
     /// True when any endpoint's likelihood conditions on the previous observed value.
     pub fn uses_observed_lag(&self) -> bool {
         self.endpoints
@@ -14603,6 +14917,7 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: None,
                 hidden_markov: None,
+                aggregate: None,
             }))
         }
         ObservationLikelihood::Distribution { family, parameters } => {
@@ -14626,6 +14941,7 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: None,
                 hidden_markov: None,
+                aggregate: None,
             }))
         }
         ObservationLikelihood::ObservedLagLikelihood {
@@ -14655,6 +14971,7 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: Some(built.compiled),
                 hidden_markov: None,
+                aggregate: None,
             }))
         }
         ObservationLikelihood::HiddenMarkovLikelihood {
@@ -14693,6 +15010,7 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: None,
                 hidden_markov: Some(built.compiled),
+                aggregate: None,
             }))
         }
         ObservationLikelihood::MixedLikelihood { components } => {
@@ -14717,6 +15035,7 @@ pub fn resolve_likelihood(
                 mixed: Some(built.compiled),
                 observed_lag: None,
                 hidden_markov: None,
+                aggregate: None,
             }))
         }
         ObservationLikelihood::Poisson => {
@@ -14760,6 +15079,7 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: None,
                 hidden_markov: None,
+                aggregate: None,
             }))
         }
         ObservationLikelihood::NegativeBinomial { alpha } => {
@@ -14840,6 +15160,7 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: None,
                 hidden_markov: None,
+                aggregate: None,
             }))
         }
         ObservationLikelihood::ExponentialTte => {
@@ -14875,6 +15196,7 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: None,
                 hidden_markov: None,
+                aggregate: None,
             }))
         }
         ObservationLikelihood::BernoulliLogit => {
@@ -14914,6 +15236,7 @@ pub fn resolve_likelihood(
                 mixed: None,
                 observed_lag: None,
                 hidden_markov: None,
+                aggregate: None,
             }))
         }
     };
@@ -18395,7 +18718,7 @@ mod tests {
             .push(serde_json::json!(
                 {"id": "DV_MBMA", "component": "PK", "prediction": "central_concentration",
                  "likelihood": {"kind": "sample_size_scaled",
-                     "n": {"kind": "constant", "value": 12.0},
+                     "n": {"kind": "event", "statistic": "n"},
                      "error": {"kind": "proportional_normal", "sigma_prop": "SIGMA_MBMA_PROP"}}}
             ));
         package.scientific_model = serde_json::from_value(model).unwrap();
@@ -18418,13 +18741,13 @@ mod tests {
         for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
             params.insert(id.clone(), *value);
         }
-        let nll = evaluate_likelihood_expression(
+        let summary = BTreeMap::from([(SemanticId("n".into()), n)]);
+        let nll = evaluate_likelihood_expression_for_record(
             &custom.observed_nll,
             &BTreeMap::new(),
             &params,
             pred,
-            Some(obs),
-            CensoringLimits::NONE,
+            &LikelihoodRecord::new(Some(obs), CensoringLimits::NONE).with_summary(Some(&summary)),
         )
         .unwrap();
         let variance = (sigma_prop * pred).powi(2) / n;
@@ -18471,7 +18794,7 @@ mod tests {
             .push(serde_json::json!(
                 {"id": "DV_MBMA", "component": "PK", "prediction": "central_concentration",
                  "likelihood": {"kind": "sample_size_scaled",
-                     "n": {"kind": "constant", "value": n},
+                     "n": {"kind": "event", "statistic": "n"},
                      "error": {"kind": "combined_normal", "sigma_add": "SIGMA_MBMA_ADD",
                                "sigma_prop": "SIGMA_MBMA_PROP"}}}
             ));
@@ -18508,13 +18831,13 @@ mod tests {
         let expected_fisher_weight = 1.0 / v_eff + 0.5 * (v_eff_prime / v_eff).powi(2);
 
         let fisher_weight_expr = custom.fisher_weight.as_ref().unwrap();
-        let fisher_weight = evaluate_likelihood_expression(
+        let summary = BTreeMap::from([(SemanticId("n".into()), n)]);
+        let fisher_weight = evaluate_likelihood_expression_for_record(
             fisher_weight_expr,
             &BTreeMap::new(),
             &params,
             pred0,
-            None,
-            CensoringLimits::NONE,
+            &LikelihoodRecord::new(None, CensoringLimits::NONE).with_summary(Some(&summary)),
         )
         .unwrap();
         assert!(

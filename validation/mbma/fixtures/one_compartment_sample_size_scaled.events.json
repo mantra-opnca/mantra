@@ -5,6 +5,19 @@
     "amount": "mg",
     "concentration": "mg/L"
   },
+  "summary_statistics": [
+    {
+      "id": "n",
+      "value": {
+        "type": "numeric",
+        "unit": "1",
+        "lower": 1.0
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    }
+  ],
   "records": [
     {
       "subject": "subject-1",
@@ -20,48 +33,66 @@
       "time": 0.5,
       "order": null,
       "source_row": 1,
-      "kind": "observation",
-      "value": 1.86
+      "kind": "aggregate_observation",
+      "value": 1.86,
+      "statistics": {
+        "n": 12.0
+      }
     },
     {
       "subject": "subject-1",
       "time": 1.0,
       "order": null,
       "source_row": 2,
-      "kind": "observation",
-      "value": 2.75
+      "kind": "aggregate_observation",
+      "value": 2.75,
+      "statistics": {
+        "n": 24.0
+      }
     },
     {
       "subject": "subject-1",
       "time": 2.0,
       "order": null,
       "source_row": 3,
-      "kind": "observation",
-      "value": 3.14
+      "kind": "aggregate_observation",
+      "value": 3.14,
+      "statistics": {
+        "n": 8.0
+      }
     },
     {
       "subject": "subject-1",
       "time": 4.0,
       "order": null,
       "source_row": 4,
-      "kind": "observation",
-      "value": 2.48
+      "kind": "aggregate_observation",
+      "value": 2.48,
+      "statistics": {
+        "n": 36.0
+      }
     },
     {
       "subject": "subject-1",
       "time": 8.0,
       "order": null,
       "source_row": 5,
-      "kind": "observation",
-      "value": 1.17
+      "kind": "aggregate_observation",
+      "value": 1.17,
+      "statistics": {
+        "n": 18.0
+      }
     },
     {
       "subject": "subject-1",
       "time": 24.0,
       "order": null,
       "source_row": 6,
-      "kind": "censored_observation",
-      "lloq": 0.1
+      "kind": "aggregate_observation",
+      "lloq": 0.1,
+      "statistics": {
+        "n": 16.0
+      }
     },
     {
       "subject": "subject-2",
@@ -77,40 +108,55 @@
       "time": 0.5,
       "order": null,
       "source_row": 8,
-      "kind": "observation",
-      "value": 2.1
+      "kind": "aggregate_observation",
+      "value": 2.1,
+      "statistics": {
+        "n": 12.0
+      }
     },
     {
       "subject": "subject-2",
       "time": 1.0,
       "order": null,
       "source_row": 9,
-      "kind": "observation",
-      "value": 3.05
+      "kind": "aggregate_observation",
+      "value": 3.05,
+      "statistics": {
+        "n": 24.0
+      }
     },
     {
       "subject": "subject-2",
       "time": 2.0,
       "order": null,
       "source_row": 10,
-      "kind": "observation",
-      "value": 3.31
+      "kind": "aggregate_observation",
+      "value": 3.31,
+      "statistics": {
+        "n": 8.0
+      }
     },
     {
       "subject": "subject-2",
       "time": 4.0,
       "order": null,
       "source_row": 11,
-      "kind": "observation",
-      "value": 2.61
+      "kind": "aggregate_observation",
+      "value": 2.61,
+      "statistics": {
+        "n": 36.0
+      }
     },
     {
       "subject": "subject-2",
       "time": 8.0,
       "order": null,
       "source_row": 12,
-      "kind": "observation",
-      "value": 1.21
+      "kind": "aggregate_observation",
+      "value": 1.21,
+      "statistics": {
+        "n": 18.0
+      }
     },
     {
       "subject": "subject-2",

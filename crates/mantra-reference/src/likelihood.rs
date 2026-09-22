@@ -1007,6 +1007,7 @@ mod tests {
             mixed: None,
             observed_lag: None,
             hidden_markov: None,
+            aggregate: None,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Add {
@@ -1068,6 +1069,7 @@ mod tests {
             mixed: None,
             observed_lag: None,
             hidden_markov: None,
+            aggregate: None,
             parameter_ids: vec![],
             parameter_values: vec![],
             observed_nll: Expression::Subtract {

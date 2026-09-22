@@ -12,15 +12,14 @@
 //!
 //! The chain runs over the whole subject, across occasions and resets. It is derived from the
 //! subject's records before any kernel or adjoint chunk splits them, then attached to each
-//! [`Prediction`] by `(source_row, endpoint)`.
+//! [`Prediction`](crate::Prediction) by `(source_row, endpoint)` --- see
+//! [`crate::record_data::attach_record_data`], which attaches every per-record datum in one pass.
 
 use std::collections::BTreeMap;
 
 use mantra_data::{execution_order, EventKind, SubjectEvents};
 use mantra_model::ExecutableModelPlan;
 use mantra_types::{MantraError, ObservedLag, Result};
-
-use crate::Prediction;
 
 /// A record's identity within its subject: its source row and resolved endpoint index.
 pub type LagKey = (usize, usize);
@@ -60,23 +59,4 @@ their lag would be ambiguous",
         };
     }
     Ok(lags)
-}
-
-/// Sets `lag` on every prediction of `subject` that has one. A no-op for a plan whose likelihoods
-/// do not read a lag leaf.
-pub(crate) fn attach_observed_lags<'a>(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    predictions: impl IntoIterator<Item = &'a mut Prediction>,
-) -> Result<()> {
-    if !model.uses_observed_lag() {
-        return Ok(());
-    }
-    let lags = observed_lags(model, subject)?;
-    for prediction in predictions {
-        prediction.lag = lags
-            .get(&(prediction.source_row, prediction.endpoint))
-            .copied();
-    }
-    Ok(())
 }

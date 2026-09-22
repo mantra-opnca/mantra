@@ -288,7 +288,9 @@ closed form; use generic_ode instead)"
                     ratio,
                 ));
             }
-            EventKind::AggregateObservation { value, .. } => {
+            EventKind::AggregateObservation {
+                value, lloq, uloq, ..
+            } => {
                 let ratio = central.divide(&volume);
                 predictions.push((
                     Prediction {
@@ -299,8 +301,8 @@ closed form; use generic_ode instead)"
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Aggregate,
                         observation: value,
-                        lloq: None,
-                        uloq: None,
+                        lloq,
+                        uloq,
                         exclusion_reason: None,
                         lag: None,
                         summary: None,
@@ -350,7 +352,7 @@ closed form; use generic_ode instead)"
             }
         }
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),

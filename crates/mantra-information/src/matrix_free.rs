@@ -108,6 +108,7 @@ where
                     model.endpoint_residual(base[row].endpoint),
                     base[row].prediction,
                     base[row].lag,
+                    base[row].summary.as_ref(),
                 );
                 records.push(WeightedRecordSensitivity {
                     weight,

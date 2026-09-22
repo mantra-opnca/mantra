@@ -679,7 +679,9 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                     pred_dual,
                 ));
             }
-            EventKind::AggregateObservation { value, .. } => {
+            EventKind::AggregateObservation {
+                value, lloq, uloq, ..
+            } => {
                 let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
                 let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
                 let pred_val = pred_dual.value();
@@ -692,8 +694,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         prediction: pred_val,
                         record_state: PredictionRecordState::Aggregate,
                         observation: *value,
-                        lloq: None,
-                        uloq: None,
+                        lloq: *lloq,
+                        uloq: *uloq,
                         exclusion_reason: None,
                         lag: None,
                         summary: None,
@@ -753,7 +755,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         }
     }
 
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),

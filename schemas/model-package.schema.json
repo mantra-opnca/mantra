@@ -706,6 +706,42 @@
         },
         {
           "additionalProperties": false,
+          "description": "A declared summary statistic of an aggregate (MBMA) record — its sample size `n`, a\nreported SD or SE, a censored count, a reporting threshold (issue #206). Data, never a\nfunction of the parameters, so a record's eta derivatives stay per-record. Defined only\nwhere `has_summary` on the same `id` is 1: reading it on a record that does not report it\n— an ordinary observation, or an aggregate record that declared it missing — is an\nexplicit error, so a likelihood must take a `select` branch that does not read it. Legal\nonly inside likelihood expressions.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "summary",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "1 when the record reports the named summary statistic as a number, else 0 (the record is\nnot an aggregate one, or declared that statistic missing). Always defined inside a\nlikelihood expression; the `has_lag` analogue.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_summary",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {
@@ -2223,23 +2259,23 @@
       ]
     },
     "NBinding": {
-      "description": "How a `sample_size_scaled` (MBMA, issue #188) likelihood's declared sample size `n` is\nobtained. Only `constant` is implemented today: an event-declared per-record `n` needs a new\n`EventKind` variant (mirroring how `lloq`/`uloq` arrived on the new `CensoredObservation`\nvariant, never as a field added to the ubiquitous `Observation` one) and touches every\nstructural kernel's event loop — a real, separately-scoped piece of follow-on work, not\nstarted here (see `docs/likelihood-library.md`'s MBMA section for the design). A tagged enum\nwith one variant today rather than a bare `f64` field so adding `event` later is additive, not\na breaking wire change.",
+      "description": "How a `sample_size_scaled` (MBMA, issue #188) likelihood's sample size `n` is obtained: by\nnaming a declared summary statistic that each aggregate record reports (issue #206).\n\nThe `constant` binding this started as is withdrawn. A literal `n` inside the model package is\ndataset-bound data living in the model artifact, which breaks the model/data-binding\nseparation the project's invariants require — the same rule that forbids reading a per-subject\ncovariate out of whatever column happens to sit at an event time. The model may name a\nstatistic; the events supply its value. A tagged enum rather than a bare `SemanticId` so\nanother binding source stays an additive wire change.",
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "The declared summary statistic each record reports `n` as.",
           "properties": {
             "kind": {
-              "const": "constant",
+              "const": "event",
               "type": "string"
             },
-            "value": {
-              "format": "double",
-              "type": "number"
+            "statistic": {
+              "type": "string"
             }
           },
           "required": [
             "kind",
-            "value"
+            "statistic"
           ],
           "type": "object"
         }

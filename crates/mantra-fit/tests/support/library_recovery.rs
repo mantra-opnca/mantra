@@ -8,8 +8,12 @@
 
 #![allow(dead_code)]
 
+use std::collections::BTreeMap;
+
 use mantra_data::{
-    compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
+    compile_event_document, compile_events, CanonicalEventDocument, DeclaredValueType,
+    DoseAdministration, EventKind, EventRecord, MissingnessDeclaration, SegmentedPopulation,
+    SummaryStatisticDeclaration, SummaryStatisticValue, EVENTS_SCHEMA,
 };
 use mantra_engine::{simulate_subject_stochastic, SimulationConfig};
 use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
@@ -41,6 +45,12 @@ pub struct Scenario {
     pub likelihood: Option<Value>,
     /// Observation times per subject; `TIMES` when `None`.
     pub times: Option<&'static [f64]>,
+    /// For an aggregate (MBMA) endpoint (issue #206): the per-record sample sizes, cycled over the
+    /// scenario's times, which every record reports as a declared summary statistic `n`. Each
+    /// record then becomes an `aggregate_observation` rather than an `observation`, because that
+    /// is what an aggregate likelihood scores. `None` for every per-observation scenario, which
+    /// keeps their generated populations byte-for-byte what they were.
+    pub aggregate_sample_sizes: Option<&'static [f64]>,
 }
 
 pub fn scenarios() -> Vec<Scenario> {
@@ -57,6 +67,7 @@ pub fn scenarios() -> Vec<Scenario> {
             parameters: json!({"mu": {"prediction": {}}, "alpha": {"residual": {"id": "SHAPE"}}}),
             residuals: vec![("SHAPE", 25.0, json!("positive"), 12.0)],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         // Heavy-tailed continuous: Student-t with both degrees of freedom and scale estimated.
         Scenario {
@@ -77,6 +88,7 @@ pub fn scenarios() -> Vec<Scenario> {
                 ("SCALE", 0.25, json!("positive"), 0.6),
             ],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         // Overdispersed counts: negative binomial (mean, phi) with the mean = prediction.
         Scenario {
@@ -90,6 +102,7 @@ pub fn scenarios() -> Vec<Scenario> {
             parameters: json!({"mu": {"prediction": {}}, "phi": {"residual": {"id": "PHI"}}}),
             residuals: vec![("PHI", 6.0, json!("positive"), 2.5)],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         // Proportions on (0, 1): beta by mean and precision. Issue #82 stage 8 gave `beta_proportion`
         // a closed-form Fisher weight for `mu` (via trigamma), so the default `Rtr` now works here
@@ -105,6 +118,7 @@ pub fn scenarios() -> Vec<Scenario> {
             parameters: json!({"mu": {"prediction": {}}, "kappa": {"residual": {"id": "KAPPA"}}}),
             residuals: vec![("KAPPA", 40.0, json!("positive"), 15.0)],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         // Skewed continuous responses: skew-normal by location, scale and a fixed shape. Its Fisher
         // weight is still `Unsupported` (a structurally different derivation than the trigamma gap
@@ -126,6 +140,7 @@ pub fn scenarios() -> Vec<Scenario> {
             }),
             residuals: vec![("OMEGA_SN", 0.3, json!("positive"), 0.7)],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
     ]
 }
@@ -153,6 +168,7 @@ pub fn residual_model_scenarios() -> Vec<Scenario> {
                 ("POWER", 1.3, json!("real"), 0.8),
             ],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         Scenario {
             label: "combined_sd_normal",
@@ -170,6 +186,7 @@ pub fn residual_model_scenarios() -> Vec<Scenario> {
                 ("SIGMA_PROP", 0.15, json!("nonnegative"), 0.3),
             ],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         // `transform_both_sides` is not exercised here: this module's generic `simulated_population`
         // draws from the production `custom`-likelihood fallback sampler (a plain Gaussian around
@@ -182,11 +199,11 @@ pub fn residual_model_scenarios() -> Vec<Scenario> {
         // combined with an error model that also scales as a power of the transformed prediction is
         // a much harder-to-separate combination).
         Scenario {
-            label: "sample_size_scaled (n = 12, proportional error)",
+            label: "sample_size_scaled (event-declared n, proportional error)",
             family: "sample_size_scaled",
             likelihood: Some(json!({
                 "kind": "sample_size_scaled",
-                "n": {"kind": "constant", "value": 12.0},
+                "n": {"kind": "event", "statistic": "n"},
                 "error": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}
             })),
             times: None,
@@ -196,6 +213,10 @@ pub fn residual_model_scenarios() -> Vec<Scenario> {
             parameters: Value::Null,
             residuals: vec![("SIGMA_PROP", 0.15, json!("nonnegative"), 0.3)],
             mixed: None,
+            // `n` varies by record, as it does in real MBMA data: a fit that read a single
+            // constant `n` cannot recover `SIGMA_PROP` from these, because each record's
+            // precision differs by up to a factor of 4.5.
+            aggregate_sample_sizes: Some(&[12.0, 24.0, 6.0, 36.0, 18.0, 9.0]),
         },
     ]
 }
@@ -219,6 +240,7 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
             structural: (4.0, 20.0),
             parameters: Value::Null,
             residuals: vec![("LOGIT_ZERO", -0.7, json!("real"), 0.6)],
+            aggregate_sample_sizes: None,
             mixed: Some(json!([
                 poisson,
                 zero(json!({"residual": {"id": "LOGIT_ZERO"}}))
@@ -234,6 +256,7 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
             structural: (4.0, 20.0),
             parameters: Value::Null,
             residuals: vec![("LOGIT_ZERO", 0.8, json!("real"), -0.5)],
+            aggregate_sample_sizes: None,
             mixed: Some(json!([
                 hurdle,
                 zero(json!({"residual": {"id": "LOGIT_ZERO"}}))
@@ -249,6 +272,7 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
             structural: (4.0, 20.0),
             parameters: Value::Null,
             residuals: vec![("LOGIT_UNIFORM", -0.9, json!("real"), 0.5)],
+            aggregate_sample_sizes: None,
             mixed: Some(json!([
                 {"kind": "distribution", "family": "shifted_binomial",
                  "parameters": {"n": {"constant": {"value": 4.0}},
@@ -272,6 +296,7 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
                 ("KAPPA", 40.0, json!("positive"), 15.0),
                 ("LOGIT_ZERO", -0.5, json!("real"), 0.7),
             ],
+            aggregate_sample_sizes: None,
             mixed: Some(json!([
                 {"kind": "distribution", "family": "beta_proportion",
                  "parameters": {"mu": {"prediction": {}}, "kappa": {"residual": {"id": "KAPPA"}}}},
@@ -291,6 +316,7 @@ pub fn mixed_scenarios() -> Vec<Scenario> {
                 ("A", 0.5, json!("real"), -0.5),
                 ("B", -0.3, json!("real"), 0.1),
             ],
+            aggregate_sample_sizes: None,
             mixed: Some(json!([
                 poisson,
                 zero(json!({"linear_in_prediction": {
@@ -344,6 +370,7 @@ pub fn lag_scenarios() -> Vec<Scenario> {
             parameters: Value::Null,
             residuals: vec![("BETA", 1.2, json!("real"), 0.3)],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         Scenario {
             label: "ordinal_markov (three states, state shifts)",
@@ -365,6 +392,7 @@ pub fn lag_scenarios() -> Vec<Scenario> {
                 ("G3", 0.4, json!("real"), 0.9),
             ],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         Scenario {
             label: "poisson_ar (counts with a log1p(lag) term)",
@@ -380,6 +408,7 @@ pub fn lag_scenarios() -> Vec<Scenario> {
             parameters: Value::Null,
             residuals: vec![("RHO", 0.5, json!("real"), 0.1)],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
         Scenario {
             label: "gaussian_ar_dt (lag and time-gap terms)",
@@ -400,6 +429,7 @@ pub fn lag_scenarios() -> Vec<Scenario> {
                 ("TAU", -0.6, json!("real"), 0.3),
             ],
             mixed: None,
+            aggregate_sample_sizes: None,
         },
     ]
 }
@@ -499,17 +529,25 @@ pub fn simulated_population(scenario: &Scenario, seed: u64) -> SegmentedPopulati
                 tags: Default::default(),
             },
         ));
-        for &time in scenario.times.unwrap_or(&TIMES) {
+        for (index, &time) in scenario.times.unwrap_or(&TIMES).iter().enumerate() {
             row += 1;
-            records.push(record(
-                &subject,
-                row,
-                time,
-                EventKind::Observation { value: 1.0 },
-            ));
+            let event = match scenario.aggregate_sample_sizes {
+                Some(sizes) => EventKind::AggregateObservation {
+                    value: Some(1.0),
+                    direction: Default::default(),
+                    lloq: None,
+                    uloq: None,
+                    statistics: BTreeMap::from([(
+                        "n".to_owned(),
+                        SummaryStatisticValue::Number(sizes[index % sizes.len()]),
+                    )]),
+                },
+                None => EventKind::Observation { value: 1.0 },
+            };
+            records.push(record(&subject, row, time, event));
         }
     }
-    let template = compile_events(&records).unwrap();
+    let template = compile(scenario, &records);
     let config = SimulationConfig {
         seed,
         replicates: 1,
@@ -529,15 +567,48 @@ pub fn simulated_population(scenario: &Scenario, seed: u64) -> SegmentedPopulati
         }
     }
     for r in &mut records {
-        if let EventKind::Observation { value } = &mut r.event {
-            *value = observed
+        let simulated = |subject: &str, row: usize| {
+            observed
                 .iter()
-                .find(|(s, row, _)| *s == r.subject.0 && *row == r.source_row)
+                .find(|(s, r, _)| s == subject && *r == row)
                 .map(|(_, _, v)| *v)
-                .expect("every observation was simulated");
+                .expect("every observation was simulated")
+        };
+        match &mut r.event {
+            EventKind::Observation { value } => *value = simulated(&r.subject.0, r.source_row),
+            EventKind::AggregateObservation { value, .. } => {
+                *value = Some(simulated(&r.subject.0, r.source_row))
+            }
+            _ => {}
         }
     }
-    compile_events(&records).unwrap()
+    compile(scenario, &records)
+}
+
+/// Compiles the generated records, with the summary-statistic declarations an aggregate scenario's
+/// records are typed against (issue #206). A per-observation scenario goes through
+/// `compile_events` exactly as before.
+fn compile(scenario: &Scenario, records: &[EventRecord]) -> SegmentedPopulation {
+    let Some(_) = scenario.aggregate_sample_sizes else {
+        return compile_events(records).unwrap();
+    };
+    let document = CanonicalEventDocument {
+        schema_version: EVENTS_SCHEMA.to_owned(),
+        units: None,
+        series: Vec::new(),
+        dose_tags: Vec::new(),
+        summary_statistics: vec![SummaryStatisticDeclaration {
+            id: "n".to_owned(),
+            value: DeclaredValueType::Numeric {
+                unit: "1".to_owned(),
+                lower: Some(1.0),
+                upper: None,
+            },
+            missingness: MissingnessDeclaration::Forbidden,
+        }],
+        records: records.to_vec(),
+    };
+    compile_event_document(&document).unwrap()
 }
 
 pub struct Recovery {

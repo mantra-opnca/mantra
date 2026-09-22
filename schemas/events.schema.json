@@ -323,17 +323,34 @@
           "type": "object"
         },
         {
-          "description": "An aggregate (summary-statistic) observation (issue #206): the record summarizes an\nunderlying sample rather than being one observation of it, as in meta-analysis of summary\ndata (MBMA). `value` is the record's own reported summary — the DV, usually a mean or a\nmedian — and `statistics` are the further declared summary values it reports about that\nsample: its size `n`, a reported SD or SE, a count below a reporting threshold, the\nthreshold itself.\n\nThis is a distinct record state, not an `Observation` with extra fields: what an aggregate\nrecord's likelihood scores, what a diagnostic residual means for it, and what simulating it\nrequires are all different. Censoring *of the underlying sample* (`m` of `n` below a\nthreshold) is carried here as declared statistics, never by also being a\n`CensoredObservation`, which says something else entirely — that this record's own value is\nunobserved.\n\n`value` is absent only for a fully-censored record (`n_censored == n`): no summary of the\nretained observations exists, because none were retained. A record with neither a `value`\nnor any statistic is rejected, never silently skipped.",
+          "description": "An aggregate (summary-statistic) observation (issue #206): the record summarizes an\nunderlying sample rather than being one observation of it, as in meta-analysis of summary\ndata (MBMA). `value` is the record's own reported summary — the DV, usually a mean or a\nmedian — and `statistics` are the further declared summary values it reports about that\nsample: its size `n`, a reported SD or SE, a count below a reporting threshold, the\nthreshold itself.\n\nThis is a distinct record state, not an `Observation` with extra fields: what an aggregate\nrecord's likelihood scores, what a diagnostic residual means for it, and what simulating it\nrequires are all different. Censoring *of the underlying sample* (`m` of `n` below a\nthreshold) is carried here as declared statistics, never by also being a\n`CensoredObservation`, which says something else entirely — that this record's own value is\nunobserved.\n\nWhether the reported summary was itself observed is orthogonal to its being a summary, so\nthis variant carries its own censoring limits rather than forcing a choice between the two\nstates: `value` present is an observed summary; `value` absent with the limits its\n`direction` names is a summary known only to lie beyond a reporting limit (a study\nreporting \"mean < LLOQ\"), or a fully-censored sample (`n_censored == n`) with no retained\nobservations to summarize. A record with neither a `value` nor any statistic is rejected,\nnever silently skipped, and an observed summary may not also carry limits.",
           "properties": {
+            "direction": {
+              "$ref": "#/$defs/CensoringDirection"
+            },
             "kind": {
               "const": "aggregate_observation",
               "type": "string"
+            },
+            "lloq": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
             },
             "statistics": {
               "additionalProperties": {
                 "$ref": "#/$defs/SummaryStatisticValue"
               },
               "type": "object"
+            },
+            "uloq": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
             },
             "value": {
               "format": "double",

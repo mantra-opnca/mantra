@@ -153,8 +153,8 @@
         "likelihood": {
           "kind": "sample_size_scaled",
           "n": {
-            "kind": "constant",
-            "value": 12.0
+            "kind": "event",
+            "statistic": "n"
           },
           "error": {
             "kind": "proportional_normal",

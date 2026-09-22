@@ -292,7 +292,9 @@ extravascular dose"
                     ratio,
                 ));
             }
-            mantra_data::EventKind::AggregateObservation { value, .. } => {
+            mantra_data::EventKind::AggregateObservation {
+                value, lloq, uloq, ..
+            } => {
                 let ratio = state.central.divide(&v);
                 predictions.push((
                     Prediction {
@@ -303,8 +305,8 @@ extravascular dose"
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Aggregate,
                         observation: *value,
-                        lloq: None,
-                        uloq: None,
+                        lloq: *lloq,
+                        uloq: *uloq,
                         exclusion_reason: None,
                         lag: None,
                         summary: None,
@@ -354,7 +356,7 @@ extravascular dose"
             }
         }
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),

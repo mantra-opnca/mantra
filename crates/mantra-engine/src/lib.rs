@@ -20,6 +20,7 @@ pub mod occasion_population;
 pub mod occasions;
 pub mod ode;
 mod posterior_variance;
+mod record_data;
 pub mod rng;
 mod rodas4;
 mod rodas4_jet;
@@ -28,6 +29,7 @@ mod shared_block_solver;
 pub mod shrink_to_prior_mean;
 pub mod simulate;
 pub mod structural_marginalization;
+pub mod summary_statistics;
 pub mod telemetry;
 mod transit_absorption;
 pub mod variability;
@@ -144,6 +146,21 @@ impl Prediction {
     pub fn censoring(&self) -> mantra_types::CensoringLimits {
         mantra_types::CensoringLimits::new(self.lloq, self.uloq)
     }
+
+    /// This record's data as a likelihood evaluation context: its observation, censoring limits,
+    /// observed lag (issue #82, stage 6) and declared summary statistics (issue #206).
+    pub fn likelihood_record(&self) -> mantra_model::LikelihoodRecord<'_> {
+        mantra_model::LikelihoodRecord::new(self.observation, self.censoring())
+            .with_lag(self.lag)
+            .with_summary(self.summary.as_ref())
+    }
+
+    /// This record's Fisher (expected) weight under `residual`. Goes through
+    /// [`ResidualError::fisher_weight_for_record`] rather than the prediction-only
+    /// `fisher_weight`, because an aggregate record's weight reads its own sample size.
+    pub fn fisher_weight(&self, residual: &ResidualError) -> f64 {
+        residual.fisher_weight_for_record(self.prediction, &self.likelihood_record())
+    }
 }
 
 /// The left (BLQ) limit of a record scored by a built-in Gaussian likelihood. Those likelihoods
@@ -174,22 +191,38 @@ pub(crate) fn require_scorable_record(
     prediction: &Prediction,
     residual: &ResidualError,
 ) -> Result<()> {
-    if prediction.record_state != PredictionRecordState::Aggregate
-        || residual.scores_aggregate_records()
-    {
+    let aggregate_record = prediction.record_state == PredictionRecordState::Aggregate;
+    let aggregate_likelihood = residual.scores_aggregate_records();
+    if aggregate_record == aggregate_likelihood {
         return Ok(());
     }
+    if aggregate_record {
+        return Err(MantraError::Unsupported(format!(
+            "subject {} source row {} is an aggregate (summary-statistic) record, which only an \
+aggregate likelihood can score; scoring it with a per-observation likelihood would read a summary \
+of {} underlying observations as though it were one of them",
+            prediction.subject.0,
+            prediction.source_row,
+            prediction
+                .summary
+                .as_ref()
+                .and_then(|summary| summary.iter().find(|(id, _)| id.0 == "n"))
+                .map_or_else(|| "its".to_string(), |(_, n)| format!("{n}")),
+        )));
+    }
+    // The converse, and just as wrong: an aggregate likelihood reads statistics an ordinary
+    // observation does not report, so it would either fail on a missing leaf or -- worse, once a
+    // model guards its reads -- score a single observation as though it summarized a sample.
     Err(MantraError::Unsupported(format!(
-        "subject {} source row {} is an aggregate (summary-statistic) record, which only an \
-`aggregate_likelihood` endpoint can score; scoring it with a per-observation likelihood would \
-read a summary of {} underlying observations as though it were one of them",
+        "subject {} source row {} is an ordinary {} record on an endpoint whose likelihood scores \
+aggregate (summary-statistic) records; an aggregate endpoint's records declare the summary \
+statistics it reads, so record it as an `aggregate_observation`",
         prediction.subject.0,
         prediction.source_row,
-        prediction
-            .summary
-            .as_ref()
-            .and_then(|summary| summary.iter().find(|(id, _)| id.0 == "n"))
-            .map_or_else(|| "its".to_string(), |(_, n)| format!("{n}")),
+        match prediction.record_state {
+            PredictionRecordState::Censored => "censored",
+            _ => "observed",
+        },
     )))
 }
 
@@ -2463,7 +2496,9 @@ instantaneous extravascular dose"
                     ratio,
                 ));
             }
-            EventKind::AggregateObservation { value, .. } => {
+            EventKind::AggregateObservation {
+                value, lloq, uloq, ..
+            } => {
                 let ratio = state.central.divide(&v);
                 predictions.push((
                     Prediction {
@@ -2474,8 +2509,8 @@ instantaneous extravascular dose"
                         prediction: ratio.value(),
                         record_state: PredictionRecordState::Aggregate,
                         observation: value,
-                        lloq: None,
-                        uloq: None,
+                        lloq,
+                        uloq,
                         exclusion_reason: None,
                         lag: None,
                         summary: None,
@@ -2525,7 +2560,7 @@ instantaneous extravascular dose"
             }
         }
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -3744,7 +3779,7 @@ pub fn subject_data_fisher_information(
         }
         let residual = model.endpoint_residual(prediction.endpoint);
         require_scorable_record(prediction, residual)?;
-        let weight = residual.fisher_weight(prediction.prediction, prediction.lag);
+        let weight = prediction.fisher_weight(residual);
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_derivatives) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_derivatives) {
                 *cell += weight * left * right;

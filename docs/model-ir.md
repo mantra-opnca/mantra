@@ -108,7 +108,7 @@ branch, so a domain error in the branch that does not apply (for instance the `l
 quantity that is only meaningful when the condition fails) never surfaces. The comparison is
 decided on plain values and is not differentiated. That is exact rather than a subgradient
 convention only because `lhs` and `rhs` may read nothing but constants and the record's data
-(`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`), which the compiler enforces: a condition that read a parameter, random
+(`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`, `has_summary`), which the compiler enforces: a condition that read a parameter, random
 effect, prediction, or state would make the likelihood a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
 exact floating-point equality, intended for integer-valued data (zero inflation). `select`,
@@ -156,6 +156,31 @@ stays per-record. Only a plan whose likelihoods read a lag leaf derives lags; ev
 its reports, are unchanged. Conditioning on a latent state is the `hidden_markov_likelihood` kind (`docs/likelihood-library.md`, #82): there
 the conditioning variable is not data, the likelihood is a subject-level forward-algorithm marginal, and the
 lag leaves play no part. Conditioning on a previous *prediction* is not provided.
+
+**Aggregate records and summary statistics (issue #206).** A record may *summarize* an underlying
+sample rather than be one observation of it, as in meta-analysis of summary data (MBMA). Such a
+record is the distinct event kind `aggregate_observation` and the distinct record state
+`aggregate`: it carries its own reported summary (the DV — a mean or a median) plus the further
+numbers it reports about that sample, each typed against a `summary_statistics` declaration in the
+event document (see [`data-binding.md`](data-binding.md)). Two data leaves read them: `summary`
+(`{"op": "summary", "id": "n"}`) and `has_summary`, with exactly the `lag`/`has_lag` contract —
+reading `summary` for a statistic the record does not report is an explicit error, never zero, so
+a likelihood must guard it with `select` on `has_summary`. A statistic is *data*: it never depends
+on a parameter, prediction or random effect, so every eta derivative of a record's contribution
+stays per-record, and only a plan whose likelihoods read a summary leaf attaches them at all.
+
+Aggregate-ness and censoring are orthogonal, so `aggregate_observation` carries its own
+`direction`/`lloq`/`uloq`: a record with a reported `value` is an observed summary and may not also
+carry limits; one without is a summary known only to lie beyond a reporting limit. Censoring of the
+*underlying sample* — `m` of `n` observations below a threshold — is not this; it is reported as
+declared statistics, because such a record still has an observed summary.
+
+The pairing is checked in both directions and rejected by name: only a likelihood that scores
+summaries may score an aggregate record (otherwise a summary of `n` observations would be read as
+though it were one of them, wrong by a factor of `n` with nothing in the output to say so), and
+such a likelihood may not score an ordinary record. Simulation draws an aggregate record from the
+summary's own sampling distribution, and its declared statistics are design data carried over from
+the template record, exactly as a censored record's limits are.
 
 **Likelihood families, samplers and expected information (issue #82).** A compiled
 non-Gaussian likelihood carries a typed `LikelihoodFamily` tag (`poisson`, `negative_binomial`,

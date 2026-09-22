@@ -88,11 +88,18 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `docs/likelihood-library.md`), with any of the five built-in normal-family kinds as the error structure
   evaluated on the transformed prediction; it desugars into a `custom` likelihood at compile time
   (`desugar_transform_both_sides_likelihoods`), so it needs no new derivative code. `sample_size_scaled`
-  (MBMA) scales any of the five normal-family kinds' variance by a declared `n` (`V_eff = V(pred)/n`),
+  (MBMA) scales any of the five normal-family kinds' variance by `n` (`V_eff = V(pred)/n`),
   with Fisher weight `I(pred) + (n-1)/V(pred)` — not the naive `n * I(pred)`, wrong for every kind but
-  `additive_normal` — reusing the same desugaring pattern; `n` is a declared constant only today, since
-  the common per-record event-declared case needs a new `EventKind` variant across every structural
-  kernel (issue #206). Every compiled
+  `additive_normal` — reusing the same desugaring pattern. Issue #206 makes `n` **event-declared**:
+  a record that summarizes an underlying sample is the distinct `aggregate_observation` event kind
+  and `PredictionRecordState::Aggregate` state, carrying declared `summary_statistics` (typed against
+  the event document, reusing #60's declared-values substrate) that likelihood expressions read
+  through the `summary`/`has_summary` data leaves, on exactly the `lag`/`has_lag` contract. The
+  model may only *name* a statistic; `NBinding::Constant` is withdrawn because a literal `n` in the
+  model package is dataset-bound data in the model artifact. Aggregate-ness and censoring are
+  orthogonal (the variant carries its own limits, for a reported summary below a reporting limit);
+  censoring of the underlying sample is the composite case still open in #206. An aggregate record
+  and a per-observation likelihood are an explicit error in both directions. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.

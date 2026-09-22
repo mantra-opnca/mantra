@@ -320,7 +320,9 @@ compartment names): absorption-stage state is dose history and cannot be partial
                     conc,
                 ));
             }
-            EventKind::AggregateObservation { value, .. } => {
+            EventKind::AggregateObservation {
+                value, lloq, uloq, ..
+            } => {
                 let conc = evaluate_concentration_at_time(
                     record.time,
                     &historical_doses,
@@ -342,8 +344,8 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         prediction: conc.value(),
                         record_state: PredictionRecordState::Aggregate,
                         observation: value,
-                        lloq: None,
-                        uloq: None,
+                        lloq,
+                        uloq,
                         exclusion_reason: None,
                         lag: None,
                         summary: None,
@@ -416,7 +418,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
         }
     }
 
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),
@@ -1049,9 +1051,9 @@ compartment names): absorption-stage state is dose history and cannot be partial
             EventKind::CensoredObservation { lloq, uloq, .. } => {
                 (PredictionRecordState::Censored, None, *lloq, *uloq, None)
             }
-            EventKind::AggregateObservation { value, .. } => {
-                (PredictionRecordState::Aggregate, *value, None, None, None)
-            }
+            EventKind::AggregateObservation {
+                value, lloq, uloq, ..
+            } => (PredictionRecordState::Aggregate, *value, *lloq, *uloq, None),
             EventKind::MissingObservation => {
                 (PredictionRecordState::Missing, None, None, None, None)
             }
@@ -1095,7 +1097,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
             conc,
         ));
     }
-    crate::observed_lag::attach_observed_lags(
+    crate::record_data::attach_record_data(
         model,
         subject,
         predictions.iter_mut().map(|(prediction, _)| prediction),

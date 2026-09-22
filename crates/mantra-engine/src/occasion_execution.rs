@@ -261,7 +261,9 @@ extravascular dose"
                             summary: None,
                         });
                     }
-                    EventKind::AggregateObservation { value, .. } => {
+                    EventKind::AggregateObservation {
+                        value, lloq, uloq, ..
+                    } => {
                         predictions.push(Prediction {
                             subject: subject.subject.clone(),
                             time: record.time,
@@ -270,8 +272,8 @@ extravascular dose"
                             prediction: state.central.divide(&v).value(),
                             record_state: PredictionRecordState::Aggregate,
                             observation: *value,
-                            lloq: None,
-                            uloq: None,
+                            lloq: *lloq,
+                            uloq: *uloq,
                             exclusion_reason: None,
                             lag: None,
                             summary: None,
@@ -311,7 +313,7 @@ extravascular dose"
                     }
                 }
             }
-            crate::observed_lag::attach_observed_lags(model, subject, predictions.iter_mut())?;
+            crate::record_data::attach_record_data(model, subject, predictions.iter_mut())?;
             Ok(predictions)
         }
         CompiledComponent::GenericOde(_) => {
@@ -781,7 +783,9 @@ extravascular dose"
                             &ratio,
                         )?;
                     }
-                    EventKind::AggregateObservation { value, .. } => {
+                    EventKind::AggregateObservation {
+                        value, lloq, uloq, ..
+                    } => {
                         let ratio = state.central.divide(&v);
                         push(
                             &mut sensitivities,
@@ -790,8 +794,8 @@ extravascular dose"
                             record,
                             PredictionRecordState::Aggregate,
                             *value,
-                            None,
-                            None,
+                            *lloq,
+                            *uloq,
                             None,
                             &ratio,
                         )?;
@@ -829,7 +833,7 @@ extravascular dose"
                 }
                 carry_over.observe([&state.gut, &state.central]);
             }
-            crate::observed_lag::attach_observed_lags(
+            crate::record_data::attach_record_data(
                 model,
                 subject,
                 sensitivities
@@ -1394,7 +1398,9 @@ extravascular dose"
                             dual: ratio,
                         });
                     }
-                    EventKind::AggregateObservation { value, .. } => {
+                    EventKind::AggregateObservation {
+                        value, lloq, uloq, ..
+                    } => {
                         let ratio = state.central.divide(&v);
                         sensitivities.push(PredictionJointHigherOrderSensitivity {
                             prediction: Prediction {
@@ -1405,8 +1411,8 @@ extravascular dose"
                                 prediction: ratio.value,
                                 record_state: PredictionRecordState::Aggregate,
                                 observation: *value,
-                                lloq: None,
-                                uloq: None,
+                                lloq: *lloq,
+                                uloq: *uloq,
                                 exclusion_reason: None,
                                 lag: None,
                                 summary: None,
@@ -1456,7 +1462,7 @@ extravascular dose"
                     }
                 }
             }
-            crate::observed_lag::attach_observed_lags(
+            crate::record_data::attach_record_data(
                 model,
                 subject,
                 sensitivities
@@ -2309,9 +2315,7 @@ pub(crate) fn subject_occasion_aware_data_fisher_information(
         ) {
             continue;
         }
-        let weight = model
-            .endpoint_residual(prediction.endpoint)
-            .fisher_weight(prediction.prediction, prediction.lag);
+        let weight = prediction.fisher_weight(model.endpoint_residual(prediction.endpoint));
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_gradient) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_gradient) {
                 *cell += weight * left * right;
@@ -2353,9 +2357,7 @@ pub(crate) fn subject_occasion_aware_screening_inputs(
         ) {
             continue;
         }
-        let weight = model
-            .endpoint_residual(prediction.endpoint)
-            .fisher_weight(prediction.prediction, prediction.lag);
+        let weight = prediction.fisher_weight(model.endpoint_residual(prediction.endpoint));
         for (cell, g) in information_diagonal
             .iter_mut()
             .zip(&sensitivity.eta_gradient)
