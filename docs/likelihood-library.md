@@ -290,6 +290,74 @@ records. It is documented, with its evidence and a seizure-count worked example,
   chains.
 - `hidden_markov_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
+## Transform-both-sides (dTBS)
+
+The `transform_both_sides` endpoint kind (issue #188) treats the observation as if it had already been
+transformed onto (approximate) normality: the model is fit on the *transformed* scale directly, so a modeler
+never hand-transforms `Y` or `IPRED` — the residual is `g(y) - g(pred)`, not `y - pred`, and the chosen error
+model's own variance is evaluated at the *transformed* prediction `g(pred)`, not `pred`.
+
+```json
+{"kind": "transform_both_sides",
+ "transform": {"kind": "box_cox", "lambda": {"residual": {"id": "LAMBDA"}}},
+ "error": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+```
+
+`nll = 0.5*(ln(2*pi*V(g(pred))) + (g(y)-g(pred))^2/V(g(pred))) - ln|dg/dy(y)|`, the last term the Jacobian a
+change of variables in the density requires.
+
+- **`transform`** is one of:
+  - `box_cox`: `g(y) = (y^lambda - 1)/lambda`, the classical Box & Cox (1964) power transform, with the
+    removable-singularity limit `g(y) = ln(y)` at `lambda = 0` — so a fitted `lambda` near `0` recovers
+    `log_normal`'s own formula exactly, the "log by default" case. Requires `y > 0` and `pred > 0`, like
+    `log_normal`. Built by composing the existing `Expression::BoxCox` node (issue #110's *different*,
+    exponential-family `(exp(lambda*u)-1)/lambda` transform) with `u = ln(y)` — `(exp(lambda*ln(y))-1)/lambda =
+    (y^lambda-1)/lambda` exactly — which reuses that node's already-validated numerical stability near
+    `lambda = 0` directly, rather than a second primitive with the same removable singularity to re-solve.
+  - `tukey_gh`: Tukey's g-and-h transform (Wang et al. 2021's parametrization — see
+    `RandomEffectTransform::TukeyGH`'s doc comment), reused here as a flexible skew-and-kurtosis-controlling
+    *forward* transform applied directly to `y`: `g(y) = s * ((exp(g*y)-1)/g) * exp(h*y^2/2)`. `g` unrestricted,
+    `h` in `[0, inf)`, `s` (if given) positive.
+  - `heavy_tail_t_dist`: the truncated Cornish-Fisher normal-to-t transform (see
+    `RandomEffectTransform::HeavyTailTDist`'s doc comment), reused as a kurtosis-controlling forward transform.
+    `df` in `(HEAVY_TAIL_T_DIST_MIN_DF, inf)`.
+  - **Not offered**: Yeo & Johnson (2000)'s generalization of Box-Cox to `y <= 0` is genuinely piecewise in the
+    sign of `y`, and the grammar's `select` op may condition only on declared record data (`observation`,
+    `lloq`, `uloq`, `lag`, `has_lag`, `dt`) — never `prediction`, which depends on the fitted structural
+    parameters through the PK model, exactly the kind of parameter-dependent branch the derivative contract
+    does not cover. `g(pred)` therefore has no way to branch on `pred`'s sign, so Yeo-Johnson cannot be built
+    as a `transform_both_sides` forward map under the current grammar — a structural limitation, not an
+    unimplemented one. `RandomEffectTransform`'s own `shash` and `box_cox` (the exponential-family one) are
+    likewise not reused here: an earlier draft of this feature reused them directly, which was wrong — they
+    describe a random effect's *own* distribution shape, a different problem with no log-transform special
+    case, not a residual-normalizing transform.
+- **`error`** is one of `additive_normal`, `proportional_normal`, `combined_normal`, `power_normal`,
+  `combined_sd_normal` (`docs/likelihood-library.md`'s "Built-in normal-family residual models" section
+  above), each evaluated at `V(g(pred))` instead of `V(pred)` — so `proportional_normal` here means "variance
+  scales with the transformed prediction". Every shape/scale parameter of both `transform` and `error` must
+  have `role: residual`.
+- **Censoring**: left (BLQ) only, matching every other built-in normal-family kind —
+  `-ln(Phi((g(lloq)-g(pred))/sqrt(V(g(pred)))))`, no Jacobian term (censoring contributes a probability, not a
+  density).
+- **Fisher weight**: `ClosedForm`, works with the default `Rtr` optimizer. `I_outer(pred) = I(g(pred)) *
+  g'(pred)^2` — Fisher information scales by the squared score-transformation derivative under
+  reparametrization (`score_outer = score_inner * g'(pred)`, `g'(pred)` constant w.r.t. the expectation over
+  `Y`), with `I(u)` the chosen `error` kind's own closed-form Fisher weight (evaluated at `u = g(pred)`).
+- **Diagnostics (IPRED)**: no closed-form inverse transform is offered for `tukey_gh`/`heavy_tail_t_dist` (and
+  `box_cox` isn't special-cased for one either, for uniformity); `expected_observation` falls back to
+  `prediction` itself, the same convention the library documents for every other family without a closed-form
+  mean.
+- **Simulation**: `transform_both_sides` desugars into a `custom` likelihood at compile time (see
+  Architecture below), which keeps `custom`'s own historical Gaussian-around-the-prediction draw — **not**
+  the transformed-scale distribution its expressions encode. Simulating the true dTBS-generating process (draw
+  on the transformed scale, invert the transform) is not yet implemented; treat simulated output from a
+  `transform_both_sides` endpoint as approximate until it is.
+- **Architecture**: compiles by desugaring into an equivalent `custom` likelihood
+  (`desugar_transform_both_sides_likelihoods`, `crates/mantra-model/src/lib.rs`) before any other
+  likelihood-kind dispatch runs, so every derivative, diagnostic and reporting path this grammar already has
+  for `custom` applies unchanged — no new native `ResidualError` variant, no new derivative code.
+- `transform_both_sides` is not translated by the PharmPy adapter (explicit unsupported error).
+
 ## Simulation
 
 Each family is drawn from its own distribution: inverse-CDF where the quantile function is closed-form,
@@ -305,5 +373,6 @@ independent natural-scale oracle, AD derivatives through order 4, normalisation,
 quadrature, sampler goodness of fit, and parameter-recovery fits through the production optimizers,
 with generated tables and figures. The lagged kind has its own slice,
 [`validation/observed_lag_likelihoods/`](../validation/observed_lag_likelihoods/README.md), the mixture kind has its own slice,
-[`validation/mixed_likelihoods/`](../validation/mixed_likelihoods/README.md), and the hidden-Markov kind has
-[`validation/hidden_markov_likelihoods/`](../validation/hidden_markov_likelihoods/README.md).
+[`validation/mixed_likelihoods/`](../validation/mixed_likelihoods/README.md), the hidden-Markov kind has
+[`validation/hidden_markov_likelihoods/`](../validation/hidden_markov_likelihoods/README.md), and the
+transform-both-sides kind has [`validation/tbs_likelihoods/`](../validation/tbs_likelihoods/README.md).

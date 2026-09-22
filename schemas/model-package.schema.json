@@ -2325,6 +2325,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "Transform-both-sides (dTBS, issue #188): treats the observation as if it had already been\ntransformed onto (approximate) normality — the residual is `g(y) - g(pred)`, not `y -\npred`, and `error`'s own variance structure (additive/proportional/combined/power/\ncombined-SD) is evaluated on `g(pred)`, not `pred`, so e.g. `proportional_normal` here\nmeans \"variance scales with the *transformed* prediction\". `nll = 0.5*(ln(2*pi*V(g(pred)))\n+ (g(y)-g(pred))^2/V(g(pred))) - ln|dg/dy(y)|`. `transform` is a [`TbsTransform`] —\n`box_cox` (whose `lambda -> 0` limit is exactly `log_normal`'s formula, the \"log by\ndefault\" case the issue asks for), `tukey_gh`, `heavy_tail_t_dist` — every shape parameter\nof which must have `role: residual` (it is part of the likelihood, not a fitted structural\ncoordinate), same as `error`'s own scale/shape parameters. Compiles by desugaring into an\nequivalent `Custom` likelihood (`desugar_transform_both_sides_likelihoods`) before any\nother likelihood-kind dispatch runs, so every derivative, simulation and diagnostic path\nthis grammar already has for `Custom` applies unchanged. See\n`docs/likelihood-library.md`'s \"Transform-both-sides (dTBS)\" section.",
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/TbsErrorModel"
+            },
+            "kind": {
+              "const": "transform_both_sides",
+              "type": "string"
+            },
+            "transform": {
+              "$ref": "#/$defs/TbsTransform"
+            }
+          },
+          "required": [
+            "kind",
+            "transform",
+            "error"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "kind": {
               "const": "log_normal",
@@ -3775,6 +3797,177 @@
             "compartments",
             "transfers",
             "dose_compartment"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TbsErrorModel": {
+      "description": "The error (residual variance) structure a `transform_both_sides` (dTBS, issue #188) likelihood\napplies on the *transformed* scale: the residual is `g(y) - g(pred)` rather than `y - pred`,\nand — critically — the variance is a function of `g(pred)`, not `pred` (so `proportional_normal`\nhere means \"variance scales with the transformed prediction\", not the raw one). Mirrors\n`additive_normal`/`proportional_normal`/`combined_normal`/`power_normal`/`combined_sd_normal`'s\nexact field shapes; a dedicated type (rather than reusing `ObservationLikelihood` and rejecting\nthe other variants at compile time) so the grammar itself rules out nesting\n`transform_both_sides` or a non-normal-family kind as the inner error model.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "additive_normal",
+              "type": "string"
+            },
+            "sigma_add": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_add"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "proportional_normal",
+              "type": "string"
+            },
+            "sigma_prop": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_prop"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "combined_normal",
+              "type": "string"
+            },
+            "sigma_add": {
+              "type": "string"
+            },
+            "sigma_prop": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_add",
+            "sigma_prop"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "power_normal",
+              "type": "string"
+            },
+            "power": {
+              "type": "string"
+            },
+            "sigma_prop": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_prop",
+            "power"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "combined_sd_normal",
+              "type": "string"
+            },
+            "sigma_add": {
+              "type": "string"
+            },
+            "sigma_prop": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "sigma_add",
+            "sigma_prop"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TbsTransform": {
+      "description": "A transform-both-sides (dTBS, issue #188) forward map `g`, applied directly to the observation\nand prediction so a `transform_both_sides` likelihood can fit as if `y` had already been\ntransformed to (approximate) normality — a genuinely different problem from\n`RandomEffectTransform`'s (shaping a random effect's *own* distribution), so it is its own\ntype rather than a reuse of that one: an earlier draft of this feature reused\n`RandomEffectTransform::BoxCox`/`TukeyGH` directly, which was wrong (those are a different,\nexponential-family parametrization with no log-transform special case at all — see each\nvariant's own doc comment here for the correction).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The classical Box & Cox (1964) power transform: `g(y) = (y^lambda - 1) / lambda` for\n`lambda != 0`, with the removable-singularity limit `g(y) = ln(y)` at `lambda = 0` — so a\nfitted `lambda` near `0` recovers `log_normal`'s own formula exactly, the \"log by default\"\ncase the issue asks for. Requires `y > 0` (and `pred > 0`), like `log_normal`. `g'(y) =\ny^(lambda-1) > 0` for every `y > 0` and every real `lambda`, so the transform is monotone\nfor any declared `lambda` — no admissibility restriction on it, unlike `tukey_gh`'s `h`.\nDesugars to `Expression::BoxCox { lambda, arg: Log { arg: y } }`: `Expression::BoxCox`'s\nown formula is `(exp(lambda*u) - 1) / lambda`, so substituting `u = ln(y)` gives exactly\n`(y^lambda - 1) / lambda` — this reuses that node's existing, already-validated\nnear-`lambda = 0` numerical stability (`expm1_over_arg`'s Taylor-series switch) directly,\nrather than a new primitive with the same removable-singularity problem to re-solve.",
+          "properties": {
+            "kind": {
+              "const": "box_cox",
+              "type": "string"
+            },
+            "lambda": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "lambda"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Tukey's g-and-h transform (Wang et al. 2021's parametrization — see\n`RandomEffectTransform::TukeyGH`'s doc comment for the formula and provenance), reused here\nas a flexible skew-and-kurtosis-controlling *forward* transform applied directly to `y`\n(not as the inverse of a generative map): `g(y) = s * ((exp(g*y)-1)/g) * exp(h*y^2/2)`.\nSame admissibility as the eta-transform version: `g` unrestricted, `h` in `[0, inf)`, `s`\n(if given) positive.",
+          "properties": {
+            "g": {
+              "type": "string"
+            },
+            "h": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "tukey_gh",
+              "type": "string"
+            },
+            "s": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "g",
+            "h"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The truncated Cornish-Fisher normal-to-t transform (see\n`RandomEffectTransform::HeavyTailTDist`'s doc comment for the polynomial and provenance),\nreused here as a kurtosis-controlling forward transform applied directly to `y`. Same\nadmissibility as the eta-transform version: `df` in `(HEAVY_TAIL_T_DIST_MIN_DF, inf)`.",
+          "properties": {
+            "df": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "heavy_tail_t_dist",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "df"
           ],
           "type": "object"
         }

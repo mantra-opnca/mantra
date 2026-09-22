@@ -1355,6 +1355,24 @@ pub enum ObservationLikelihood {
         sigma_add: SemanticId,
         sigma_prop: SemanticId,
     },
+    /// Transform-both-sides (dTBS, issue #188): treats the observation as if it had already been
+    /// transformed onto (approximate) normality — the residual is `g(y) - g(pred)`, not `y -
+    /// pred`, and `error`'s own variance structure (additive/proportional/combined/power/
+    /// combined-SD) is evaluated on `g(pred)`, not `pred`, so e.g. `proportional_normal` here
+    /// means "variance scales with the *transformed* prediction". `nll = 0.5*(ln(2*pi*V(g(pred)))
+    /// + (g(y)-g(pred))^2/V(g(pred))) - ln|dg/dy(y)|`. `transform` is a [`TbsTransform`] —
+    /// `box_cox` (whose `lambda -> 0` limit is exactly `log_normal`'s formula, the "log by
+    /// default" case the issue asks for), `tukey_gh`, `heavy_tail_t_dist` — every shape parameter
+    /// of which must have `role: residual` (it is part of the likelihood, not a fitted structural
+    /// coordinate), same as `error`'s own scale/shape parameters. Compiles by desugaring into an
+    /// equivalent `Custom` likelihood (`desugar_transform_both_sides_likelihoods`) before any
+    /// other likelihood-kind dispatch runs, so every derivative, simulation and diagnostic path
+    /// this grammar already has for `Custom` applies unchanged. See
+    /// `docs/likelihood-library.md`'s "Transform-both-sides (dTBS)" section.
+    TransformBothSides {
+        transform: TbsTransform,
+        error: TbsErrorModel,
+    },
     LogNormal {
         sigma_log: SemanticId,
     },
@@ -1582,6 +1600,135 @@ pub enum RandomEffectTransform {
         h: SemanticId,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         s: Option<SemanticId>,
+    },
+}
+
+/// A transform-both-sides (dTBS, issue #188) forward map `g`, applied directly to the observation
+/// and prediction so a `transform_both_sides` likelihood can fit as if `y` had already been
+/// transformed to (approximate) normality — a genuinely different problem from
+/// `RandomEffectTransform`'s (shaping a random effect's *own* distribution), so it is its own
+/// type rather than a reuse of that one: an earlier draft of this feature reused
+/// `RandomEffectTransform::BoxCox`/`TukeyGH` directly, which was wrong (those are a different,
+/// exponential-family parametrization with no log-transform special case at all — see each
+/// variant's own doc comment here for the correction).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TbsTransform {
+    /// The classical Box & Cox (1964) power transform: `g(y) = (y^lambda - 1) / lambda` for
+    /// `lambda != 0`, with the removable-singularity limit `g(y) = ln(y)` at `lambda = 0` — so a
+    /// fitted `lambda` near `0` recovers `log_normal`'s own formula exactly, the "log by default"
+    /// case the issue asks for. Requires `y > 0` (and `pred > 0`), like `log_normal`. `g'(y) =
+    /// y^(lambda-1) > 0` for every `y > 0` and every real `lambda`, so the transform is monotone
+    /// for any declared `lambda` — no admissibility restriction on it, unlike `tukey_gh`'s `h`.
+    /// Desugars to `Expression::BoxCox { lambda, arg: Log { arg: y } }`: `Expression::BoxCox`'s
+    /// own formula is `(exp(lambda*u) - 1) / lambda`, so substituting `u = ln(y)` gives exactly
+    /// `(y^lambda - 1) / lambda` — this reuses that node's existing, already-validated
+    /// near-`lambda = 0` numerical stability (`expm1_over_arg`'s Taylor-series switch) directly,
+    /// rather than a new primitive with the same removable-singularity problem to re-solve.
+    BoxCox { lambda: SemanticId },
+    // Yeo & Johnson (2000)'s generalization (handling `y <= 0`, unlike `box_cox` above) is not
+    // offered: its formula is genuinely piecewise in the sign of `y`, and the grammar's `select`
+    // op may condition only on declared record data (`observation`, `lloq`, `uloq`, `lag`,
+    // `has_lag`, `dt`) — never `prediction`, which depends on the fitted structural parameters
+    // through the PK model, exactly the kind of parameter-dependent branch the derivative
+    // contract does not cover (`docs/model-ir.md`'s `select` section). `g(pred)` therefore has no
+    // way to branch on `pred`'s sign, so Yeo-Johnson cannot be built as a `transform_both_sides`
+    // forward map under the current grammar.
+    /// Tukey's g-and-h transform (Wang et al. 2021's parametrization — see
+    /// `RandomEffectTransform::TukeyGH`'s doc comment for the formula and provenance), reused here
+    /// as a flexible skew-and-kurtosis-controlling *forward* transform applied directly to `y`
+    /// (not as the inverse of a generative map): `g(y) = s * ((exp(g*y)-1)/g) * exp(h*y^2/2)`.
+    /// Same admissibility as the eta-transform version: `g` unrestricted, `h` in `[0, inf)`, `s`
+    /// (if given) positive.
+    TukeyGh {
+        g: SemanticId,
+        h: SemanticId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        s: Option<SemanticId>,
+    },
+    /// The truncated Cornish-Fisher normal-to-t transform (see
+    /// `RandomEffectTransform::HeavyTailTDist`'s doc comment for the polynomial and provenance),
+    /// reused here as a kurtosis-controlling forward transform applied directly to `y`. Same
+    /// admissibility as the eta-transform version: `df` in `(HEAVY_TAIL_T_DIST_MIN_DF, inf)`.
+    HeavyTailTDist { df: SemanticId },
+}
+
+impl TbsTransform {
+    /// Every shape hyperparameter this transform references, with its admissible set — mirrors
+    /// `RandomEffectTransform::shape_parameters`'s contract exactly (see that method's doc
+    /// comment), but `box_cox`'s `lambda` is unrestricted (monotone for every real value for
+    /// `y > 0`, unlike the eta-transform `box_cox`, which needs no restriction either but for a
+    /// different reason — see this type's own variant doc comments).
+    pub fn shape_parameters(&self) -> Vec<ShapeParameter<'_>> {
+        const UNRESTRICTED: &str = "the transform is increasing in y for every real value";
+        const POSITIVE_SCALE: &str =
+            "a non-positive value reverses (or collapses) the transform's direction in y";
+        let shape = |name, id, admissible_lower_bound, admissibility_reason| ShapeParameter {
+            name,
+            id,
+            admissible_lower_bound,
+            admissible_lower_inclusive: false,
+            admissibility_reason,
+        };
+        match self {
+            Self::BoxCox { lambda } => vec![shape("lambda", lambda, None, UNRESTRICTED)],
+            Self::TukeyGh { g, h, s } => {
+                let mut shapes = vec![
+                    shape("g", g, None, UNRESTRICTED),
+                    ShapeParameter {
+                        name: "h",
+                        id: h,
+                        admissible_lower_bound: Some(0.0),
+                        admissible_lower_inclusive: true,
+                        admissibility_reason: "for h < 0 the exp(h*y^2/2) factor turns the \
+transform back toward zero in the tails, so it is not monotone",
+                    },
+                ];
+                if let Some(s) = s {
+                    shapes.push(shape("s", s, Some(0.0), POSITIVE_SCALE));
+                }
+                shapes
+            }
+            Self::HeavyTailTDist { df } => vec![shape(
+                "df",
+                df,
+                Some(HEAVY_TAIL_T_DIST_MIN_DF),
+                "the truncated Cornish-Fisher polynomial's slope at y = 0 is 1 + 1/(4 df) + \
+1/(32 df^2) - 5/(128 df^3), which is zero at df = 1/4 and negative below, so the transform is \
+monotone only above it",
+            )],
+        }
+    }
+}
+
+/// The error (residual variance) structure a `transform_both_sides` (dTBS, issue #188) likelihood
+/// applies on the *transformed* scale: the residual is `g(y) - g(pred)` rather than `y - pred`,
+/// and — critically — the variance is a function of `g(pred)`, not `pred` (so `proportional_normal`
+/// here means "variance scales with the transformed prediction", not the raw one). Mirrors
+/// `additive_normal`/`proportional_normal`/`combined_normal`/`power_normal`/`combined_sd_normal`'s
+/// exact field shapes; a dedicated type (rather than reusing `ObservationLikelihood` and rejecting
+/// the other variants at compile time) so the grammar itself rules out nesting
+/// `transform_both_sides` or a non-normal-family kind as the inner error model.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TbsErrorModel {
+    AdditiveNormal {
+        sigma_add: SemanticId,
+    },
+    ProportionalNormal {
+        sigma_prop: SemanticId,
+    },
+    CombinedNormal {
+        sigma_add: SemanticId,
+        sigma_prop: SemanticId,
+    },
+    PowerNormal {
+        sigma_prop: SemanticId,
+        power: SemanticId,
+    },
+    CombinedSdNormal {
+        sigma_add: SemanticId,
+        sigma_prop: SemanticId,
     },
 }
 
@@ -10603,7 +10750,8 @@ model-sourced {name} would make event times depend on them (issue #99)"
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
-        let desugared = self.desugar_random_effect_transforms()?;
+        let desugared_tbs = self.desugar_transform_both_sides_likelihoods()?;
+        let desugared = desugared_tbs.desugar_random_effect_transforms()?;
         let mut plan = desugared.compile_desugared()?;
         // Restore the ORIGINAL, undesugared model on the plan (matches every other declarative
         // sugar's precedent — e.g. `iov_lumped`/`same` are likewise stored un-expanded) and
@@ -11847,6 +11995,136 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         Ok(plan)
     }
 
+    /// Desugars every endpoint's `transform_both_sides` (dTBS, issue #188) likelihood into an
+    /// equivalent `Custom` likelihood, returning a rewritten model for `compile_desugared` (and
+    /// `desugar_random_effect_transforms`, which runs after this pass) to compile exactly as if
+    /// the user had hand-authored the composed `observed_nll`/`censored_nll`/`fisher_weight`
+    /// expressions — mirrors `desugar_random_effect_transforms`'s own precedent below (a no-op
+    /// clone when nothing needs desugaring, `RandomEffectTransform::HeavyTail` explicitly
+    /// rejected, every shape parameter's role and domain validated against `self.parameters`
+    /// before building the substitute expressions). `plan.model` is restored to this method's
+    /// undesugared input afterward (`compile`), matching every other declarative sugar's
+    /// precedent, so `transform_both_sides` is still what reports/round-trips see.
+    fn desugar_transform_both_sides_likelihoods(&self) -> Result<ScientificModel> {
+        if !self.endpoints.iter().any(|endpoint| {
+            matches!(
+                endpoint.likelihood,
+                ObservationLikelihood::TransformBothSides { .. }
+            )
+        }) {
+            return Ok(self.clone());
+        }
+        let mut model = self.clone();
+        for endpoint in &mut model.endpoints {
+            let ObservationLikelihood::TransformBothSides { transform, error } =
+                &endpoint.likelihood
+            else {
+                continue;
+            };
+            for shape in transform.shape_parameters() {
+                require_transform_both_sides_shape_parameter(&shape, &endpoint.id, self)?;
+            }
+            for shape in tbs_error_shape_parameters(error) {
+                require_transform_both_sides_shape_parameter(&shape, &endpoint.id, self)?;
+            }
+            // `power_normal`'s `power` (if `error` is one) is validated by the generic
+            // `Custom`-parameter role check (`compile_endpoint`) once desugared, exactly like its
+            // native counterpart — no separate domain check, matching `power_normal`'s own.
+            let g_y = tbs_transform_value_expr(transform, Expression::Observation);
+            let g_pred = tbs_transform_value_expr(transform, Expression::Prediction);
+            let variance = tbs_error_variance_expr(error, g_pred.clone());
+            let diff = Expression::Subtract {
+                left: Box::new(g_y),
+                right: Box::new(g_pred.clone()),
+            };
+            let gaussian_term = Expression::Multiply {
+                args: vec![
+                    Expression::Constant { value: 0.5 },
+                    Expression::Add {
+                        args: vec![
+                            Expression::Log {
+                                arg: Box::new(Expression::Multiply {
+                                    args: vec![
+                                        Expression::Constant {
+                                            value: 2.0 * std::f64::consts::PI,
+                                        },
+                                        variance.clone(),
+                                    ],
+                                }),
+                            },
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Multiply {
+                                    args: vec![diff.clone(), diff],
+                                }),
+                                denominator: Box::new(variance.clone()),
+                            },
+                        ],
+                    },
+                ],
+            };
+            // The Jacobian term (`-ln|dg/dy(y)|`) is a function of the observation and the
+            // transform's own shape parameters only, never `pred` — exactly like `log_normal`'s
+            // `+observation.ln()` term, which this generalizes.
+            let jacobian_term =
+                tbs_transform_log_abs_derivative_expr(transform, Expression::Observation);
+            let observed_nll = Expression::Subtract {
+                left: Box::new(gaussian_term),
+                right: Box::new(jacobian_term),
+            };
+            // Censored (BLQ) branch: `-ln(Phi((g(lloq)-g(pred))/sqrt(V(g(pred)))))`, no Jacobian
+            // term (censoring contributes a probability, not a density) — mirrors `log_normal`'s
+            // own censored branch, generalized to `g` and to `error`'s own variance. `log_ndtr`
+            // is `ln(Phi(x))`, numerically stable in both tails.
+            let g_lloq = tbs_transform_value_expr(transform, Expression::Lloq);
+            let censored_z = Expression::Divide {
+                numerator: Box::new(Expression::Subtract {
+                    left: Box::new(g_lloq),
+                    right: Box::new(g_pred.clone()),
+                }),
+                denominator: Box::new(Expression::Sqrt {
+                    arg: Box::new(variance),
+                }),
+            };
+            let censored_nll = Expression::Multiply {
+                args: vec![
+                    Expression::Constant { value: -1.0 },
+                    Expression::LogNdtr {
+                        arg: Box::new(censored_z),
+                    },
+                ],
+            };
+            // Closed-form Fisher weight: `I_outer(pred) = I(g(pred)) * g'(pred)^2` — see
+            // `tbs_error_fisher_weight_expr`'s doc comment for the reparametrization identity.
+            let ln_g_prime_pred = tbs_transform_log_abs_derivative_expr(transform, g_pred.clone());
+            let g_prime_pred_squared = Expression::Exp {
+                arg: Box::new(Expression::Multiply {
+                    args: vec![Expression::Constant { value: 2.0 }, ln_g_prime_pred],
+                }),
+            };
+            let fisher_weight = Expression::Multiply {
+                args: vec![
+                    tbs_error_fisher_weight_expr(error, g_pred),
+                    g_prime_pred_squared,
+                ],
+            };
+            endpoint.likelihood = ObservationLikelihood::Custom {
+                parameters: transform_both_sides_parameter_ids(transform, error),
+                observed_nll,
+                censored_nll: Some(censored_nll),
+                right_censored_nll: None,
+                interval_censored_nll: None,
+                fisher_weight: Some(fisher_weight),
+                // No closed-form inverse transform for `tukey_gh`/`heavy_tail_t_dist` (and no
+                // benefit to special-casing `box_cox`'s own closed-form inverse just for this):
+                // omitted, so diagnostics fall back to `prediction` itself, the same convention
+                // the library already documents for every other family without a closed-form
+                // mean.
+                expected_observation: None,
+            };
+        }
+        Ok(model)
+    }
+
     /// Validates and expands `random_effect_transforms` declarations (issue #110) into ordinary
     /// `Expression` composition wrapping each declared effect's own `RandomEffect { id }` leaf,
     /// returning a rewritten model for `compile_desugared` to compile exactly as if the user had
@@ -11973,35 +12251,12 @@ another declaration — each random effect has at most one declared transform",
             for shape in declaration.transform.shape_parameters() {
                 require_shape_parameter(&shape, &declaration.id)?;
             }
-            let substitute = match &declaration.transform {
-                RandomEffectTransform::Shash {
-                    epsilon,
-                    delta,
-                    mu,
-                    sigma,
-                } => shash_substitute(
-                    &declaration.effect,
-                    epsilon,
-                    delta,
-                    mu.as_ref(),
-                    sigma.as_ref(),
-                ),
-                RandomEffectTransform::BoxCox { lambda } => Expression::BoxCox {
-                    lambda: Box::new(Expression::Fixed { id: lambda.clone() }),
-                    arg: Box::new(Expression::RandomEffect {
-                        id: declaration.effect.clone(),
-                    }),
+            let substitute = transform_value_expr(
+                &declaration.transform,
+                Expression::RandomEffect {
+                    id: declaration.effect.clone(),
                 },
-                RandomEffectTransform::HeavyTail { .. } => {
-                    unreachable!("heavy_tail is rejected before desugaring")
-                }
-                RandomEffectTransform::HeavyTailTDist { df } => {
-                    heavy_tail_tdist_substitute(&declaration.effect, df)
-                }
-                RandomEffectTransform::TukeyGH { g, h, s } => {
-                    tukey_gh_substitute(&declaration.effect, g, h, s.as_ref())
-                }
-            };
+            );
             // Wrapped uniformly for every transform kind (issue #110): this is what lets
             // `iov_lumped`'s masking short-circuit a masked effect's *entire* transformed output
             // to zero via `with_transform_masked_definitions`, rather than only zeroing the raw
@@ -12443,22 +12698,489 @@ fn substitute_random_effect_transforms(
     }
 }
 
+/// Dispatches to the right `*_substitute` builder for a declared `random_effect_transforms`
+/// entry's forward map `g(z)`, applied to its own effect's `RandomEffect { id }` leaf.
+fn transform_value_expr(transform: &RandomEffectTransform, z: Expression) -> Expression {
+    match transform {
+        RandomEffectTransform::Shash {
+            epsilon,
+            delta,
+            mu,
+            sigma,
+        } => shash_substitute(z, epsilon, delta, mu.as_ref(), sigma.as_ref()),
+        RandomEffectTransform::BoxCox { lambda } => Expression::BoxCox {
+            lambda: Box::new(Expression::Fixed { id: lambda.clone() }),
+            arg: Box::new(z),
+        },
+        RandomEffectTransform::HeavyTail { .. } => {
+            unreachable!("heavy_tail is rejected before desugaring")
+        }
+        RandomEffectTransform::HeavyTailTDist { df } => heavy_tail_tdist_substitute(z, df),
+        RandomEffectTransform::TukeyGH { g, h, s } => tukey_gh_substitute(z, g, h, s.as_ref()),
+    }
+}
+
+/// Dispatches to the right builder for a `transform_both_sides` (dTBS, issue #188) likelihood's
+/// forward map `g(z)`, applied to an arbitrary leaf `z` (`Observation`/`Prediction`/`Lloq`).
+/// `tukey_gh`/`heavy_tail_t_dist` reuse the exact same low-level builders the eta-transform
+/// library uses (the formulas are identical, just applied to a different leaf — see
+/// `TbsTransform`'s own doc comment on why `box_cox` does *not* similarly reuse
+/// `RandomEffectTransform::BoxCox`).
+fn tbs_transform_value_expr(transform: &TbsTransform, z: Expression) -> Expression {
+    match transform {
+        // (y^lambda - 1)/lambda via `Expression::BoxCox { lambda, arg: ln(y) }` — see
+        // `TbsTransform::BoxCox`'s doc comment for the identity.
+        TbsTransform::BoxCox { lambda } => Expression::BoxCox {
+            lambda: Box::new(Expression::Fixed { id: lambda.clone() }),
+            arg: Box::new(Expression::Log { arg: Box::new(z) }),
+        },
+        TbsTransform::TukeyGh { g, h, s } => tukey_gh_substitute(z, g, h, s.as_ref()),
+        TbsTransform::HeavyTailTDist { df } => heavy_tail_tdist_substitute(z, df),
+    }
+}
+
+/// The residual-parameter ids `error`'s own variance formula references, in the exact field
+/// order used elsewhere for the equivalent built-in kind (`likelihood_residual_parameter_ids`).
+fn tbs_error_parameter_ids(error: &TbsErrorModel) -> Vec<SemanticId> {
+    match error {
+        TbsErrorModel::AdditiveNormal { sigma_add } => vec![sigma_add.clone()],
+        TbsErrorModel::ProportionalNormal { sigma_prop } => vec![sigma_prop.clone()],
+        TbsErrorModel::CombinedNormal {
+            sigma_add,
+            sigma_prop,
+        } => vec![sigma_add.clone(), sigma_prop.clone()],
+        TbsErrorModel::PowerNormal { sigma_prop, power } => {
+            vec![sigma_prop.clone(), power.clone()]
+        }
+        TbsErrorModel::CombinedSdNormal {
+            sigma_add,
+            sigma_prop,
+        } => vec![sigma_add.clone(), sigma_prop.clone()],
+    }
+}
+
+/// The residual-parameter ids a `transform_both_sides` (dTBS, issue #188) likelihood references,
+/// in the exact order its desugared `Custom.parameters` list uses: `error`'s own ids first
+/// (`tbs_error_parameter_ids`), then `transform`'s own shape parameters
+/// (`TbsTransform::shape_parameters()` order). A shared helper so
+/// `likelihood_residual_parameter_ids` (called against both the desugared `Custom` likelihood
+/// and the restored, undesugared `plan.model` used for reporting — see
+/// `ExecutableModelPlan::residual_parameter_ids`) and `desugar_transform_both_sides_likelihoods`
+/// can never drift apart.
+fn transform_both_sides_parameter_ids(
+    transform: &TbsTransform,
+    error: &TbsErrorModel,
+) -> Vec<SemanticId> {
+    let mut ids = tbs_error_parameter_ids(error);
+    ids.extend(
+        transform
+            .shape_parameters()
+            .into_iter()
+            .map(|shape| shape.id.clone()),
+    );
+    ids
+}
+
+/// `error`'s own scale parameters, as `ShapeParameter`s admissible in `[0, inf)` — reuses the
+/// same struct `TbsTransform::shape_parameters` uses so both flow through the same
+/// `require_transform_both_sides_shape_parameter` validation. `power_normal`'s `power` is
+/// omitted here, exactly like `power_normal`'s own domain check
+/// (`ObservationLikelihood::PowerNormal`'s compile-time treatment): it is a shape exponent, not a
+/// scale, and unrestricted.
+fn tbs_error_shape_parameters(error: &TbsErrorModel) -> Vec<ShapeParameter<'_>> {
+    const SCALE: &str =
+        "a negative or unbounded-below scale is not a valid standard deviation contribution";
+    let scale = |name, id| ShapeParameter {
+        name,
+        id,
+        admissible_lower_bound: Some(0.0),
+        admissible_lower_inclusive: true,
+        admissibility_reason: SCALE,
+    };
+    match error {
+        TbsErrorModel::AdditiveNormal { sigma_add } => vec![scale("sigma_add", sigma_add)],
+        TbsErrorModel::ProportionalNormal { sigma_prop } => vec![scale("sigma_prop", sigma_prop)],
+        TbsErrorModel::CombinedNormal {
+            sigma_add,
+            sigma_prop,
+        } => vec![
+            scale("sigma_add", sigma_add),
+            scale("sigma_prop", sigma_prop),
+        ],
+        TbsErrorModel::PowerNormal { sigma_prop, .. } => vec![scale("sigma_prop", sigma_prop)],
+        TbsErrorModel::CombinedSdNormal {
+            sigma_add,
+            sigma_prop,
+        } => vec![
+            scale("sigma_add", sigma_add),
+            scale("sigma_prop", sigma_prop),
+        ],
+    }
+}
+
+/// `V(u)`, `error`'s own variance as a function of `u` — the *transformed* prediction `g(pred)`
+/// (issue #188), not `pred` itself. Mirrors each built-in kind's own `ResidualError::variance`
+/// formula exactly (`variance` method above), as an `Expression` tree so `transform_both_sides`
+/// gets its derivative contract from the same generic AD tape every other `Custom` likelihood
+/// uses, rather than a second, hand-derived native implementation. `Pow`'s base must be strictly
+/// positive, so `power_normal`'s `|u|^power` floors `|u|` the same way the native kind floors its
+/// own variance (`.max(1e-24)`-style) — a numerical edge at `u = 0`, not a crash.
+fn tbs_error_variance_expr(error: &TbsErrorModel, u: Expression) -> Expression {
+    fn fixed(id: &SemanticId) -> Expression {
+        Expression::Fixed { id: id.clone() }
+    }
+    fn sq(e: Expression) -> Expression {
+        Expression::Multiply {
+            args: vec![e.clone(), e],
+        }
+    }
+    fn abs_floor(u: Expression) -> Expression {
+        Expression::Max {
+            left: Box::new(Expression::Abs { arg: Box::new(u) }),
+            right: Box::new(Expression::Constant { value: 1e-12 }),
+        }
+    }
+    match error {
+        TbsErrorModel::AdditiveNormal { sigma_add } => sq(fixed(sigma_add)),
+        TbsErrorModel::ProportionalNormal { sigma_prop } => sq(Expression::Multiply {
+            args: vec![fixed(sigma_prop), u],
+        }),
+        TbsErrorModel::CombinedNormal {
+            sigma_add,
+            sigma_prop,
+        } => Expression::Add {
+            args: vec![
+                sq(fixed(sigma_add)),
+                sq(Expression::Multiply {
+                    args: vec![fixed(sigma_prop), u],
+                }),
+            ],
+        },
+        TbsErrorModel::PowerNormal { sigma_prop, power } => sq(Expression::Multiply {
+            args: vec![
+                fixed(sigma_prop),
+                Expression::Pow {
+                    base: Box::new(abs_floor(u)),
+                    exponent: Box::new(fixed(power)),
+                },
+            ],
+        }),
+        TbsErrorModel::CombinedSdNormal {
+            sigma_add,
+            sigma_prop,
+        } => sq(Expression::Add {
+            args: vec![
+                fixed(sigma_add),
+                Expression::Multiply {
+                    args: vec![fixed(sigma_prop), Expression::Abs { arg: Box::new(u) }],
+                },
+            ],
+        }),
+    }
+}
+
+/// `I(u)`, `error`'s own Fisher weight as a function of `u` — the building block
+/// `transform_both_sides`'s overall Fisher weight needs: `I_outer(pred) = I(g(pred)) *
+/// g'(pred)^2` (Fisher information scales by the squared score-transformation derivative under
+/// reparametrization: `score_outer = score_inner * g'(pred)`, `g'(pred)` constant w.r.t. the
+/// expectation over `Y`, so `E[score_outer^2] = E[score_inner^2] * g'(pred)^2`). Mirrors each
+/// built-in kind's own `ResidualError::fisher_weight` formula, simplified where an
+/// otherwise-needed `sign(u)` cancels once squared (`power_normal`'s and `combined_sd_normal`'s
+/// own `fisher_weight` divide by `sign(pred)`-carrying derivatives, then square them — `sign(u)`
+/// is not something this desugaring could build anyway, since `u = g(pred)` is not record data
+/// `select` may condition on): each formula below is cross-checked to match the corresponding
+/// native `fisher_weight` exactly (substituting `u` for `pred`) in this file's
+/// `transform_both_sides_fisher_weight_matches_native_kind_fisher_weight` test.
+fn tbs_error_fisher_weight_expr(error: &TbsErrorModel, u: Expression) -> Expression {
+    fn fixed(id: &SemanticId) -> Expression {
+        Expression::Fixed { id: id.clone() }
+    }
+    fn recip(e: Expression) -> Expression {
+        Expression::Divide {
+            numerator: Box::new(Expression::Constant { value: 1.0 }),
+            denominator: Box::new(e),
+        }
+    }
+    match error {
+        TbsErrorModel::AdditiveNormal { .. } => recip(tbs_error_variance_expr(
+            error,
+            Expression::Constant { value: 0.0 },
+        )),
+        // I(u) = 1/V + 2/u^2 (the sign(u) that `dV/du / V = 2*sign(u)/|u|` would otherwise need
+        // cancels exactly once squared: `(2*sign(u)/|u|)^2 = 4/u^2`).
+        TbsErrorModel::ProportionalNormal { .. } => {
+            let v = tbs_error_variance_expr(error, u.clone());
+            Expression::Add {
+                args: vec![
+                    recip(v),
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Constant { value: 2.0 }),
+                        denominator: Box::new(Expression::Multiply {
+                            args: vec![u.clone(), u],
+                        }),
+                    },
+                ],
+            }
+        }
+        // No clean cancellation here (the sigma_add^2 term keeps `dV/du / V` from reducing to a
+        // function of `u` alone): built directly from `dV/du = 2*sigma_prop^2*u`, matching the
+        // native `Combined::fisher_weight`'s own (unsimplified) formula exactly.
+        TbsErrorModel::CombinedNormal { sigma_prop, .. } => {
+            let v = tbs_error_variance_expr(error, u.clone());
+            let dv_du = Expression::Multiply {
+                args: vec![
+                    Expression::Constant { value: 2.0 },
+                    fixed(sigma_prop),
+                    fixed(sigma_prop),
+                    u,
+                ],
+            };
+            let ratio = Expression::Divide {
+                numerator: Box::new(dv_du),
+                denominator: Box::new(v.clone()),
+            };
+            Expression::Add {
+                args: vec![
+                    recip(v),
+                    Expression::Multiply {
+                        args: vec![Expression::Constant { value: 0.5 }, ratio.clone(), ratio],
+                    },
+                ],
+            }
+        }
+        // I(u) = 1/V + 2*power^2/u^2 (`dV/du / V = 2*power*sign(u)/|u|`, squares to
+        // `4*power^2/u^2`).
+        TbsErrorModel::PowerNormal { power, .. } => {
+            let v = tbs_error_variance_expr(error, u.clone());
+            Expression::Add {
+                args: vec![
+                    recip(v),
+                    Expression::Divide {
+                        numerator: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Constant { value: 2.0 },
+                                fixed(power),
+                                fixed(power),
+                            ],
+                        }),
+                        denominator: Box::new(Expression::Multiply {
+                            args: vec![u.clone(), u],
+                        }),
+                    },
+                ],
+            }
+        }
+        // I(u) = (1 + 2*sigma_prop^2) / V (`dV/du / V = 2*sigma_prop*sign(u)/sigma(u)`, and
+        // `V = sigma(u)^2`, so the squared term is `4*sigma_prop^2/V` exactly — no `u`-dependence
+        // survives beyond `V` itself).
+        TbsErrorModel::CombinedSdNormal { sigma_prop, .. } => {
+            let v = tbs_error_variance_expr(error, u);
+            Expression::Divide {
+                numerator: Box::new(Expression::Add {
+                    args: vec![
+                        Expression::Constant { value: 1.0 },
+                        Expression::Multiply {
+                            args: vec![
+                                Expression::Constant { value: 2.0 },
+                                fixed(sigma_prop),
+                                fixed(sigma_prop),
+                            ],
+                        },
+                    ],
+                }),
+                denominator: Box::new(v),
+            }
+        }
+    }
+}
+
+/// Validates one `transform_both_sides` (dTBS, issue #188) residual parameter — a shape
+/// parameter of `transform`, or a scale of `error` (`tbs_error_shape_parameters`): it must be
+/// declared with `role: residual` (it is part of the likelihood, not the fitted structural
+/// coordinate block a random-effect transform's own shape parameters share — see
+/// `desugar_random_effect_transforms`'s `require_shape_parameter`, which this mirrors with the
+/// residual role) and its domain must lie inside its admissible set.
+fn require_transform_both_sides_shape_parameter(
+    shape: &ShapeParameter<'_>,
+    endpoint_id: &SemanticId,
+    model: &ScientificModel,
+) -> Result<()> {
+    let (id, name) = (shape.id, shape.name);
+    let parameter = model
+        .parameters
+        .iter()
+        .find(|p| p.id == *id)
+        .ok_or_else(|| {
+            MantraError::Validation(format!(
+                "endpoint {}'s transform_both_sides likelihood references unresolved {name} \
+parameter {}",
+                endpoint_id.0, id.0
+            ))
+        })?;
+    if parameter.role != ParameterRole::Residual {
+        return Err(MantraError::Validation(format!(
+            "endpoint {}'s transform_both_sides likelihood's {name} parameter {} must have role \
+'residual' — it is part of the likelihood, not the fitted structural coordinate block",
+            endpoint_id.0, id.0
+        )));
+    }
+    if !domain_lies_within(
+        &parameter.domain,
+        shape.admissible_lower_bound,
+        shape.admissible_lower_inclusive,
+    ) {
+        let relation = if shape.admissible_lower_inclusive {
+            ">="
+        } else {
+            ">"
+        };
+        let bound = shape
+            .admissible_lower_bound
+            .map_or("".to_string(), |lower| {
+                format!(" ({name} {relation} {lower})")
+            });
+        return Err(MantraError::Validation(format!(
+            "endpoint {}'s transform_both_sides likelihood's {name} parameter {} declares domain \
+{:?}, which is not contained in {name}'s admissible set{bound}: {}. Declare a domain inside it, \
+e.g. greater_than or bounded with lower >= the bound",
+            endpoint_id.0, id.0, parameter.domain, shape.admissibility_reason
+        )));
+    }
+    Ok(())
+}
+
+/// `ln|dg/dz|` at leaf `z`, for a `transform_both_sides` (dTBS, issue #188) likelihood's forward
+/// map `g` — the Jacobian term the observed branch needs at `z = Observation`, and the building
+/// block its closed-form Fisher weight needs (`exp(2*that)`, evaluated at `z = Prediction`, is
+/// `g'(pred)^2`). Every family's `g'` is positive wherever the declared shape parameters satisfy
+/// `TbsTransform::shape_parameters`'s admissibility bounds, so no `abs` is needed — see
+/// `docs/likelihood-library.md`'s "Transform-both-sides (dTBS)" section for each derivation.
+fn tbs_transform_log_abs_derivative_expr(transform: &TbsTransform, z: Expression) -> Expression {
+    fn ln(arg: Expression) -> Expression {
+        Expression::Log { arg: Box::new(arg) }
+    }
+    fn fixed(id: &SemanticId) -> Expression {
+        Expression::Fixed { id: id.clone() }
+    }
+    fn constant(value: f64) -> Expression {
+        Expression::Constant { value }
+    }
+    match transform {
+        // g(y) = BoxCox{lambda, ln(y)} = (y^lambda - 1)/lambda; g'(y) = y^(lambda-1) > 0 for
+        // every y > 0 and any real lambda: ln|g'(y)| = (lambda - 1) * ln(y).
+        TbsTransform::BoxCox { lambda } => Expression::Multiply {
+            args: vec![
+                Expression::Subtract {
+                    left: Box::new(fixed(lambda)),
+                    right: Box::new(constant(1.0)),
+                },
+                ln(z),
+            ],
+        },
+        // g(z) is the Cornish-Fisher polynomial (`heavy_tail_tdist_substitute`); g'(z) is its
+        // term-by-term derivative in z, a plain polynomial in z and 1/df, positive throughout
+        // exactly when df > HEAVY_TAIL_T_DIST_MIN_DF (the same bound that makes the forward map
+        // itself monotone): g'(z) = 1 + (3z^2+1)/(4df) + (25z^4+48z^2+3)/(96df^2) +
+        // (21z^6+95z^4+51z^2-15)/(384df^3).
+        TbsTransform::HeavyTailTDist { df } => {
+            fn mul(args: Vec<Expression>) -> Expression {
+                Expression::Multiply { args }
+            }
+            fn add(args: Vec<Expression>) -> Expression {
+                Expression::Add { args }
+            }
+            let df_expr = fixed(df);
+            let z2 = mul(vec![z.clone(), z.clone()]);
+            let z4 = mul(vec![z2.clone(), z2.clone()]);
+            let z6 = mul(vec![z2.clone(), z4.clone()]);
+            let df2 = mul(vec![df_expr.clone(), df_expr.clone()]);
+            let df3 = mul(vec![df2.clone(), df_expr.clone()]);
+            // (3*z^2 + 1) / (4*df)
+            let term2 = Expression::Divide {
+                numerator: Box::new(add(vec![
+                    mul(vec![constant(3.0), z2.clone()]),
+                    constant(1.0),
+                ])),
+                denominator: Box::new(mul(vec![constant(4.0), df_expr])),
+            };
+            // (25*z^4 + 48*z^2 + 3) / (96*df^2)
+            let term3 = Expression::Divide {
+                numerator: Box::new(add(vec![
+                    mul(vec![constant(25.0), z4.clone()]),
+                    mul(vec![constant(48.0), z2.clone()]),
+                    constant(3.0),
+                ])),
+                denominator: Box::new(mul(vec![constant(96.0), df2])),
+            };
+            // (21*z^6 + 95*z^4 + 51*z^2 - 15) / (384*df^3)
+            let term4 = Expression::Divide {
+                numerator: Box::new(Expression::Subtract {
+                    left: Box::new(add(vec![
+                        mul(vec![constant(21.0), z6]),
+                        mul(vec![constant(95.0), z4]),
+                        mul(vec![constant(51.0), z2]),
+                    ])),
+                    right: Box::new(constant(15.0)),
+                }),
+                denominator: Box::new(mul(vec![constant(384.0), df3])),
+            };
+            ln(add(vec![constant(1.0), term2, term3, term4]))
+        }
+        // g(z) = s*boxcox(g,z)*exp(h*z^2/2), boxcox(g,z) = (exp(g*z)-1)/g; g'(z) =
+        // s*exp(h*z^2/2)*[exp(g*z) + h*z*boxcox(g,z)] (boxcox's own z-derivative is exp(g*z), the
+        // same identity `Expression::BoxCox` itself carries). h >= 0 and s > 0 by declared
+        // domain, so the bracket is positive wherever g' is (the same monotonicity
+        // `shape_parameters` already enforces): ln|g'| = ln(s) + h*z^2/2 + ln(exp(g*z) +
+        // h*z*boxcox(g,z)).
+        TbsTransform::TukeyGh { g, h, s } => {
+            let exp_gz = Expression::Exp {
+                arg: Box::new(Expression::Multiply {
+                    args: vec![fixed(g), z.clone()],
+                }),
+            };
+            let box_cox_gz = Expression::BoxCox {
+                lambda: Box::new(fixed(g)),
+                arg: Box::new(z.clone()),
+            };
+            let bracket = Expression::Add {
+                args: vec![
+                    exp_gz,
+                    Expression::Multiply {
+                        args: vec![fixed(h), z.clone(), box_cox_gz],
+                    },
+                ],
+            };
+            let h_term = Expression::Multiply {
+                args: vec![constant(0.5), fixed(h), z.clone(), z],
+            };
+            let mut terms = vec![h_term, ln(bracket)];
+            if let Some(s) = s {
+                terms.push(ln(fixed(s)));
+            }
+            Expression::Add { args: terms }
+        }
+    }
+}
+
 /// Builds the SHASH (Jones & Pewsey 2009) forward-map substitute for one declared transform
 /// (issue #110): `mu + sigma * sinh((asinh(RandomEffect{effect}) + epsilon) / delta)`, `mu`/
 /// `sigma` omitted entirely (rather than multiplied/added as literal `0`/`1`) when not declared,
 /// so the desugared expression is exactly what a model author would hand-write for the common
 /// `mu=0, sigma=1` case. Composed entirely from pre-existing `Expression` primitives — no new
 /// grammar operator, no new derivative code.
+///
+/// Takes the leaf to transform as an `Expression` rather than only a `SemanticId` random effect
+/// (issue #188): `transform_both_sides` reuses this exact builder with `Expression::Observation`/
+/// `Expression::Prediction` in `z`'s place, since the shape-parameter math is identical whatever
+/// `z` names.
 fn shash_substitute(
-    effect: &SemanticId,
+    z: Expression,
     epsilon: &SemanticId,
     delta: &SemanticId,
     mu: Option<&SemanticId>,
     sigma: Option<&SemanticId>,
 ) -> Expression {
-    let asinh_z = Expression::Asinh {
-        arg: Box::new(Expression::RandomEffect { id: effect.clone() }),
-    };
+    let asinh_z = Expression::Asinh { arg: Box::new(z) };
     let shifted = Expression::Add {
         args: vec![
             asinh_z,
@@ -12495,7 +13217,9 @@ fn shash_substitute(
 /// `Expression` primitives — no new grammar operator, no new derivative code. Integer powers of
 /// `z` are built by repeated `multiply` rather than `pow`, since `z` may be negative and `Pow`'s
 /// `base` must be positive.
-fn heavy_tail_tdist_substitute(effect: &SemanticId, df: &SemanticId) -> Expression {
+/// Takes the leaf to transform as an `Expression` (see `shash_substitute`'s doc comment on why —
+/// issue #188).
+fn heavy_tail_tdist_substitute(z: Expression, df: &SemanticId) -> Expression {
     fn mul(args: Vec<Expression>) -> Expression {
         Expression::Multiply { args }
     }
@@ -12505,7 +13229,6 @@ fn heavy_tail_tdist_substitute(effect: &SemanticId, df: &SemanticId) -> Expressi
     fn constant(value: f64) -> Expression {
         Expression::Constant { value }
     }
-    let z = Expression::RandomEffect { id: effect.clone() };
     let df = Expression::Fixed { id: df.clone() };
     let z2 = mul(vec![z.clone(), z.clone()]);
     let z4 = mul(vec![z2.clone(), z2.clone()]);
@@ -12549,14 +13272,14 @@ fn heavy_tail_tdist_substitute(effect: &SemanticId, df: &SemanticId) -> Expressi
 /// different arithmetic; the `exp(h*z^2/2)` factor composes from pre-existing primitives, no
 /// singularity for any real `h`. `s` is omitted entirely (rather than multiplied as a literal
 /// `1`) when not declared, matching `shash_substitute`'s own convention for optional scale/
-/// location parameters.
+/// location parameters. Takes the leaf to transform as an `Expression` (see `shash_substitute`'s
+/// doc comment on why — issue #188).
 fn tukey_gh_substitute(
-    effect: &SemanticId,
+    z: Expression,
     g: &SemanticId,
     h: &SemanticId,
     s: Option<&SemanticId>,
 ) -> Expression {
-    let z = Expression::RandomEffect { id: effect.clone() };
     let box_cox_term = Expression::BoxCox {
         lambda: Box::new(Expression::Fixed { id: g.clone() }),
         arg: Box::new(z.clone()),
@@ -13514,6 +14237,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::CombinedNormal { .. } => "combined_normal",
         ObservationLikelihood::PowerNormal { .. } => "power_normal",
         ObservationLikelihood::CombinedSdNormal { .. } => "combined_sd_normal",
+        ObservationLikelihood::TransformBothSides { .. } => "transform_both_sides",
         ObservationLikelihood::LogNormal { .. } => "log_normal",
         ObservationLikelihood::Custom { .. } => "custom",
         ObservationLikelihood::Poisson => "poisson",
@@ -13544,6 +14268,9 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
             sigma_add,
             sigma_prop,
         } => vec![sigma_add.clone(), sigma_prop.clone()],
+        ObservationLikelihood::TransformBothSides { transform, error } => {
+            transform_both_sides_parameter_ids(transform, error)
+        }
         ObservationLikelihood::LogNormal { sigma_log } => vec![sigma_log.clone()],
         ObservationLikelihood::Custom { parameters, .. } => parameters.clone(),
         ObservationLikelihood::Poisson => vec![],
@@ -13663,6 +14390,10 @@ pub fn resolve_likelihood(
             sigma_add: value(sigma_add)?,
             sigma_prop: value(sigma_prop)?,
         },
+        ObservationLikelihood::TransformBothSides { .. } => unreachable!(
+            "transform_both_sides is desugared into a custom likelihood \
+(desugar_transform_both_sides_likelihoods) before resolve_likelihood ever runs"
+        ),
         ObservationLikelihood::LogNormal { sigma_log } => ResidualError::LogNormal {
             sigma_log: value(sigma_log)?,
         },
@@ -17190,6 +17921,306 @@ mod tests {
         };
         *administration = AdministrationRoute::IvBolus;
         assert!(package.validate().is_err());
+    }
+
+    /// The hand-derived closed-form `ln|dg/dz|` this file's `tbs_transform_log_abs_derivative_expr`
+    /// builds for each `TbsTransform` family must agree with an independent central-difference of
+    /// that same family's own forward map (`tbs_transform_value_expr`) — the correctness check
+    /// `docs/likelihood-library.md`'s "Transform-both-sides (dTBS)" section promises, since a
+    /// wrong Jacobian formula would otherwise only show up as a subtle bias in fitted parameters,
+    /// not a crash or an FD-vs-analytic *self*-consistency failure (the Jacobian term is constant
+    /// in `pred`, so a joint-derivative FD check against `pred` alone can't catch it).
+    #[test]
+    fn transform_both_sides_jacobian_matches_finite_difference_of_each_forward_map() {
+        let mut params = BTreeMap::new();
+        params.insert(SemanticId("LAMBDA".into()), 0.4);
+        params.insert(SemanticId("G".into()), 0.3);
+        params.insert(SemanticId("H".into()), 0.15);
+        params.insert(SemanticId("S".into()), 1.1);
+        params.insert(SemanticId("DF".into()), 8.0);
+
+        let g_at = |transform: &TbsTransform, z: f64| -> f64 {
+            let expr = tbs_transform_value_expr(transform, Expression::Constant { value: z });
+            evaluate_likelihood_expression(
+                &expr,
+                &BTreeMap::new(),
+                &params,
+                0.0,
+                None,
+                CensoringLimits::NONE,
+            )
+            .unwrap()
+        };
+        let check = |name: &str, transform: &TbsTransform, z0: f64| {
+            let h = 1e-5;
+            let fd_derivative = (g_at(transform, z0 + h) - g_at(transform, z0 - h)) / (2.0 * h);
+            let ln_abs_derivative_expr = tbs_transform_log_abs_derivative_expr(
+                transform,
+                Expression::Constant { value: z0 },
+            );
+            let ln_abs_derivative = evaluate_likelihood_expression(
+                &ln_abs_derivative_expr,
+                &BTreeMap::new(),
+                &params,
+                0.0,
+                None,
+                CensoringLimits::NONE,
+            )
+            .unwrap();
+            let expected = fd_derivative.abs().ln();
+            assert!(
+                (ln_abs_derivative - expected).abs() < 1e-4,
+                "{name} at z={z0}: analytic ln|g'|={ln_abs_derivative}, fd-based={expected}"
+            );
+        };
+
+        // box_cox needs y > 0 (it composes through Log).
+        let box_cox = TbsTransform::BoxCox {
+            lambda: SemanticId("LAMBDA".into()),
+        };
+        for z0 in [0.2, 0.7, 2.1, 5.5] {
+            check("box_cox", &box_cox, z0);
+        }
+
+        // tukey_gh and heavy_tail_t_dist are defined for any real z.
+        let cases: Vec<(&str, TbsTransform)> = vec![
+            (
+                "tukey_gh",
+                TbsTransform::TukeyGh {
+                    g: SemanticId("G".into()),
+                    h: SemanticId("H".into()),
+                    s: None,
+                },
+            ),
+            (
+                "tukey_gh_with_s",
+                TbsTransform::TukeyGh {
+                    g: SemanticId("G".into()),
+                    h: SemanticId("H".into()),
+                    s: Some(SemanticId("S".into())),
+                },
+            ),
+            (
+                "heavy_tail_t_dist",
+                TbsTransform::HeavyTailTDist {
+                    df: SemanticId("DF".into()),
+                },
+            ),
+        ];
+        for (name, transform) in &cases {
+            for z0 in [-1.5, -0.3, 0.0, 0.7, 2.1] {
+                check(name, transform, z0);
+            }
+        }
+    }
+
+    /// `transform_both_sides` (dTBS, issue #188) compiles by desugaring into a `custom`
+    /// likelihood, and its NLL matches a value computed by hand from the documented formula
+    /// (not by delegating to the same expression-building code under test).
+    #[test]
+    fn transform_both_sides_box_cox_compiles_and_matches_a_hand_computed_nll() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let mut model = serde_json::to_value(&package.scientific_model).unwrap();
+        model["parameters"].as_array_mut().unwrap().extend([
+            serde_json::json!({"id": "LAMBDA", "value": 0.4, "unit": {"symbol": "1"},
+                "domain": "real", "role": "residual"}),
+            serde_json::json!({"id": "SIGMA_TBS", "value": 0.2, "unit": {"symbol": "1"},
+                "domain": "nonnegative", "role": "residual"}),
+        ]);
+        model["endpoints"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!(
+                {"id": "DV_TBS", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "transform_both_sides",
+                     "transform": {"kind": "box_cox", "lambda": "LAMBDA"},
+                     "error": {"kind": "additive_normal", "sigma_add": "SIGMA_TBS"}}}
+            ));
+        package.scientific_model = serde_json::from_value(model).unwrap();
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.endpoint_count(), 2);
+        // Desugars into a `custom` likelihood — no native `ResidualError::TransformBothSides`
+        // variant exists.
+        assert!(matches!(
+            plan.endpoint_residual(1),
+            ResidualError::Custom(_)
+        ));
+        // `plan.model` (restored, undesugared) still reports `transform_both_sides` and its
+        // correct residual-parameter order (`sigma_add` then the transform's own shape params).
+        let ids = plan.residual_parameter_ids();
+        assert_eq!(
+            &ids[ids.len() - 2..],
+            &[SemanticId("SIGMA_TBS".into()), SemanticId("LAMBDA".into()),]
+        );
+
+        let (pred, obs, lambda, sigma) = (2.0_f64, 2.3_f64, 0.4_f64, 0.2_f64);
+        let ResidualError::Custom(custom) = plan.endpoint_residual(1) else {
+            unreachable!("checked above")
+        };
+        let mut params = BTreeMap::new();
+        for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
+            params.insert(id.clone(), *value);
+        }
+        let nll = evaluate_likelihood_expression(
+            &custom.observed_nll,
+            &BTreeMap::new(),
+            &params,
+            pred,
+            Some(obs),
+            CensoringLimits::NONE,
+        )
+        .unwrap();
+        // g(y) = (y^lambda - 1)/lambda (the classical Box-Cox power transform); g'(y) =
+        // y^(lambda-1) > 0 for y > 0, so the Jacobian term is exactly (lambda-1)*ln(y).
+        let g = |z: f64| (z.powf(lambda) - 1.0) / lambda;
+        let diff = g(obs) - g(pred);
+        let variance = sigma * sigma;
+        let expected = 0.5
+            * ((2.0 * std::f64::consts::PI * variance).ln() + diff * diff / variance)
+            - (lambda - 1.0) * obs.ln();
+        assert!(
+            (nll - expected).abs() < 1e-9,
+            "nll={nll}, expected={expected}"
+        );
+    }
+
+    /// The error model is not constrained to additive: `transform_both_sides` with
+    /// `proportional_normal` (issue #188) has the residual variance scale with the *transformed*
+    /// prediction `g(pred)`, not the raw one — checked against a value computed by hand from the
+    /// documented formula (not by delegating to the same expression-building code under test).
+    #[test]
+    fn transform_both_sides_proportional_error_scales_with_the_transformed_prediction() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        let mut model = serde_json::to_value(&package.scientific_model).unwrap();
+        model["parameters"].as_array_mut().unwrap().extend([
+            serde_json::json!({"id": "LAMBDA", "value": 0.4, "unit": {"symbol": "1"},
+                "domain": "real", "role": "residual"}),
+            serde_json::json!({"id": "SIGMA_TBS_PROP", "value": 0.15, "unit": {"symbol": "1"},
+                "domain": "nonnegative", "role": "residual"}),
+        ]);
+        model["endpoints"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!(
+                {"id": "DV_TBS", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "transform_both_sides",
+                     "transform": {"kind": "box_cox", "lambda": "LAMBDA"},
+                     "error": {"kind": "proportional_normal", "sigma_prop": "SIGMA_TBS_PROP"}}}
+            ));
+        package.scientific_model = serde_json::from_value(model).unwrap();
+        let plan = package.compile().unwrap();
+
+        let (pred, obs, lambda, sigma_prop) = (2.0_f64, 2.3_f64, 0.4_f64, 0.15_f64);
+        let ResidualError::Custom(custom) = plan.endpoint_residual(1) else {
+            unreachable!("transform_both_sides desugars into a custom likelihood")
+        };
+        let mut params = BTreeMap::new();
+        for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
+            params.insert(id.clone(), *value);
+        }
+        let nll = evaluate_likelihood_expression(
+            &custom.observed_nll,
+            &BTreeMap::new(),
+            &params,
+            pred,
+            Some(obs),
+            CensoringLimits::NONE,
+        )
+        .unwrap();
+        let g = |z: f64| (z.powf(lambda) - 1.0) / lambda;
+        let diff = g(obs) - g(pred);
+        // Variance scales with g(pred), NOT pred — the point of the test.
+        let variance = (sigma_prop * g(pred)).powi(2);
+        let expected = 0.5
+            * ((2.0 * std::f64::consts::PI * variance).ln() + diff * diff / variance)
+            - (lambda - 1.0) * obs.ln();
+        assert!(
+            (nll - expected).abs() < 1e-9,
+            "nll={nll}, expected={expected}"
+        );
+    }
+
+    /// `tbs_error_fisher_weight_expr`'s per-kind simplifications (issue #188, which cancel a
+    /// `sign(u)` the general reparametrization formula would otherwise need) must agree with the
+    /// corresponding native `ResidualError::fisher_weight` (Stage A, already independently
+    /// tested), evaluated with `u` in `prediction`'s place — the cross-check this file's
+    /// `tbs_error_fisher_weight_expr` doc comment promises.
+    #[test]
+    fn transform_both_sides_fisher_weight_matches_native_kind_fisher_weight() {
+        let mut params = BTreeMap::new();
+        params.insert(SemanticId("SIGMA_ADD".into()), 0.3);
+        params.insert(SemanticId("SIGMA_PROP".into()), 0.15);
+        params.insert(SemanticId("POWER".into()), 1.3);
+
+        let cases: Vec<(&str, TbsErrorModel, ResidualError)> = vec![
+            (
+                "additive_normal",
+                TbsErrorModel::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+                ResidualError::Additive { sigma_add: 0.3 },
+            ),
+            (
+                "proportional_normal",
+                TbsErrorModel::ProportionalNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+                ResidualError::Proportional { sigma_prop: 0.15 },
+            ),
+            (
+                "combined_normal",
+                TbsErrorModel::CombinedNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+                ResidualError::Combined {
+                    sigma_add: 0.3,
+                    sigma_prop: 0.15,
+                },
+            ),
+            (
+                "power_normal",
+                TbsErrorModel::PowerNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                    power: SemanticId("POWER".into()),
+                },
+                ResidualError::Power {
+                    sigma_prop: 0.15,
+                    power: 1.3,
+                },
+            ),
+            (
+                "combined_sd_normal",
+                TbsErrorModel::CombinedSdNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+                ResidualError::CombinedSd {
+                    sigma_add: 0.3,
+                    sigma_prop: 0.15,
+                },
+            ),
+        ];
+        for (name, tbs_error, native) in &cases {
+            for u in [0.5, 1.2, 3.0, -0.8, -2.5] {
+                let expr =
+                    tbs_error_fisher_weight_expr(tbs_error, Expression::Constant { value: u });
+                let actual = evaluate_likelihood_expression(
+                    &expr,
+                    &BTreeMap::new(),
+                    &params,
+                    0.0,
+                    None,
+                    CensoringLimits::NONE,
+                )
+                .unwrap();
+                let expected = native.fisher_weight(u, None);
+                assert!(
+                    (actual - expected).abs() < 1e-9 * expected.abs().max(1.0),
+                    "{name} at u={u}: tbs expr={actual}, native={expected}"
+                );
+            }
+        }
     }
 
     /// `power_normal`/`combined_sd_normal` (issue #188) compile with the declared field order,

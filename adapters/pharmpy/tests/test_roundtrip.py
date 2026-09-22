@@ -297,6 +297,27 @@ def test_combined_sd_normal_stops_translation():
         raise AssertionError("a combined_sd_normal likelihood was silently translated")
 
 
+def test_transform_both_sides_stops_translation():
+    """Issue #188: `transform_both_sides` (dTBS) has no PharmPy equivalent construct, so
+    translation must stop with an explicit unsupported error rather than silently falling back
+    to a Gaussian model on the untransformed scale."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    residual = next(p["id"] for p in parameters if p["role"] == "residual")
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "transform_both_sides",
+        "transform": {"kind": "box_cox", "lambda": residual},
+        "error": {"kind": "additive_normal", "sigma_add": residual},
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: transform_both_sides" in str(error)
+    else:
+        raise AssertionError("a transform_both_sides likelihood was silently translated")
+
+
 def test_occasion_level_block_stops_export():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())

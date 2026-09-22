@@ -79,7 +79,15 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   subject level (`mantra-engine/src/hidden_markov.rs`), not a sum of per-record terms; it has no per-record
   Fisher weight (`ExpectedInformationSupport::MonteCarloScore`), so the fitters' metric is a Monte Carlo score
   outer product, and the block-eliminated occasion carrier, diagnostics and censored records are explicit
-  errors. Every compiled
+  errors. Issue #188 extends the built-in normal family with `power_normal` (`sigma = sigma_prop *
+  |pred|^power`) and `combined_sd_normal` (SD-additive `sigma = sigma_add + sigma_prop*|pred|`, vs.
+  `combined_normal`'s variance-additive form) as native `ResidualError` variants, and adds
+  `transform_both_sides` (dTBS): the residual is `g(y) - g(pred)` on a fitted transform's scale (`box_cox`,
+  `tukey_gh` or `heavy_tail_t_dist`, reusing the eta-transform library's formulas but as forward maps applied
+  directly to the observation/prediction, not as a reuse of `RandomEffectTransform` itself — see
+  `docs/likelihood-library.md`), with any of the five built-in normal-family kinds as the error structure
+  evaluated on the transformed prediction; it desugars into a `custom` likelihood at compile time
+  (`desugar_transform_both_sides_likelihoods`), so it needs no new derivative code. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.
