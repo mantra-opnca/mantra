@@ -72,9 +72,26 @@ fn main() {
     .unwrap()
     .document;
     let population = compile_events(&events.records).unwrap();
-    let policy = RuntimePolicy::default();
-    let repeats = 10u32;
+    let mut repeats = 2u32;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--repeats" => {
+                repeats = args
+                    .next()
+                    .expect("--repeats expects an integer")
+                    .parse()
+                    .expect("valid integer for --repeats")
+            }
+            "--mode" => {
+                let mode = args.next().expect("--mode expects smoke|full");
+                repeats = if mode == "smoke" { 2 } else { 10 };
+            }
+            other => panic!("unknown argument '{other}'"),
+        }
+    }
 
+    let policy = RuntimePolicy::default();
     let full =
         population_laplace_nll_implicit_function_theorem_closure(&model, &population, &policy)
             .unwrap();

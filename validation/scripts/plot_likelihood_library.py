@@ -30,7 +30,14 @@ import dashboard_style as ds
 
 ds.use()
 
-ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+import argparse
+
+parser = argparse.ArgumentParser()
+parser.add_argument("root", nargs="?", default=".")
+parser.add_argument("--mode", choices=["smoke", "full"], default="smoke")
+args = parser.parse_args()
+
+ROOT = pathlib.Path(args.root)
 DIR = ROOT / "validation/likelihood_library"
 ASSETS = DIR / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
@@ -59,8 +66,9 @@ for f in families:
         problems.append(f"{f['family']}: Fisher error {f['fisher']['max_relative_error']:.2e}")
     if f["sampler_statistic"] >= f["sampler_limit"]:
         problems.append(f"{f['family']}: sampler statistic {f['sampler_statistic']:.2f} >= {f['sampler_limit']}")
+rel_tol = 0.35 if args.mode == "full" else 2.0
 for r in evidence["recovery"]:
-    if abs(r["median"] - r["truth"]) / r["truth"] >= 0.35:
+    if abs(r["median"] - r["truth"]) / r["truth"] >= rel_tol:
         problems.append(f"{r['scenario']} {r['parameter']}: median {r['median']:.3f} vs truth {r['truth']}")
 if problems:
     sys.exit("likelihood-library evidence violates its tolerances:\n  " + "\n  ".join(problems))

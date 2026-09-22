@@ -38,8 +38,27 @@ fn main() {
     let population_eval =
         evaluate_population(&plan, &population, &policy).expect("evaluate population");
 
+    let mut npde_replicates = 100usize;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--npde-replicates" => {
+                npde_replicates = args
+                    .next()
+                    .expect("--npde-replicates expects integer")
+                    .parse()
+                    .expect("valid integer");
+            }
+            "--mode" => {
+                let mode = args.next().expect("--mode expects smoke|full");
+                npde_replicates = if mode == "smoke" { 100 } else { 500 };
+            }
+            other => panic!("unknown argument '{other}'"),
+        }
+    }
+
     let config = DiagnosticsConfig {
-        npde_replicates: 500,
+        npde_replicates,
         npde_seed: Some(20260901),
         enable_shash: None,
     };

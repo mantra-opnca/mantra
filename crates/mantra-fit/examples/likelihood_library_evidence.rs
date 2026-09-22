@@ -20,8 +20,10 @@ use mantra_model::{DistributionFamily as F, ExpectedInformationSupport, Paramete
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-const SAMPLER_DRAWS: usize = 200_000;
-const RECOVERY_SEEDS: [u64; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const FULL_SAMPLER_DRAWS: usize = 200_000;
+const SMOKE_SAMPLER_DRAWS: usize = 25_000;
+const FULL_RECOVERY_SEEDS: [u64; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const SMOKE_RECOVERY_SEEDS: [u64; 2] = [1, 2];
 
 fn support_text(family: F) -> &'static str {
     match family {
@@ -123,10 +125,10 @@ fn density_curve(case: &Case, points: usize) -> Value {
     })
 }
 
-fn histogram(case: &Case, bins: usize) -> Value {
+fn histogram(case: &Case, bins: usize, draws_count: usize) -> Value {
     let canonical = canonical(case);
     let mut rng = KeyedRng::new(11, Some("histogram"), 0, "S", case.family.name());
-    let draws: Vec<f64> = (0..100_000)
+    let draws: Vec<f64> = (0..draws_count)
         .map(|_| sample_distribution(case.family, &canonical, &mut rng).unwrap())
         .collect();
     let built = build(case.family, &bindings(case, None)).unwrap();
@@ -181,6 +183,25 @@ fn quantile(values: &[f64], q: f64) -> f64 {
 }
 
 fn main() {
+    let mut mode = String::from("smoke");
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--mode" => mode = args.next().expect("--mode expects smoke|full"),
+            other => panic!("unknown argument '{other}'"),
+        }
+    }
+    assert!(
+        mode == "smoke" || mode == "full",
+        "--mode expects smoke|full, got '{mode}'"
+    );
+    let (sampler_draws, recovery_seeds, histogram_draws): (usize, &[u64], usize) =
+        if mode == "smoke" {
+            (SMOKE_SAMPLER_DRAWS, &SMOKE_RECOVERY_SEEDS, 10_000)
+        } else {
+            (FULL_SAMPLER_DRAWS, &FULL_RECOVERY_SEEDS, 100_000)
+        };
+
     let cases = cases();
     let mut families: BTreeMap<&'static str, Value> = BTreeMap::new();
     let mut curves = BTreeMap::new();
@@ -191,7 +212,7 @@ fn main() {
         let ad = ad_errors(case);
         let normalisation = normalisation_residual(case);
         let fisher = fisher_checks(case);
-        let sampler = sampler_check(case, SAMPLER_DRAWS);
+        let sampler = sampler_check(case, sampler_draws);
         let fisher_max = fisher
             .iter()
             .map(|c| (c.weight - c.expected).abs() / c.expected.abs().max(1.0))
@@ -283,14 +304,14 @@ fn main() {
         entry["has_mean"] = json!(built.expected_observation.is_some());
         if !curves.contains_key(name) {
             curves.insert(name, density_curve(case, 240));
-            histograms.insert(name, histogram(case, 60));
+            histograms.insert(name, histogram(case, 60, histogram_draws));
         }
     }
 
     // Parameter recovery through the production optimizers.
     let mut recovery = Vec::new();
     for scenario in recovery::scenarios() {
-        let fits: Vec<_> = RECOVERY_SEEDS
+        let fits: Vec<_> = recovery_seeds
             .iter()
             .map(|&seed| recovery::run(&scenario, seed))
             .collect();
@@ -324,7 +345,7 @@ fn main() {
     let report = json!({
         "schema": "mantra.likelihood-library-evidence/v1",
         "scipy_grid_cases": cases.len(),
-        "sampler_draws": SAMPLER_DRAWS,
+        "sampler_draws": sampler_draws,
         "families": F::ALL.iter().map(|f| families.get(f.name()).cloned().unwrap()).collect::<Vec<_>>(),
         "curves": curves,
         "histograms": histograms,

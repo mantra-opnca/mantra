@@ -82,7 +82,23 @@ fn main() {
             .sum()
     };
 
-    let steps = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6];
+    let mut mode = String::from("smoke");
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--mode" => mode = args.next().expect("--mode expects smoke|full"),
+            other => panic!("unknown argument '{other}'"),
+        }
+    }
+    assert!(
+        mode == "smoke" || mode == "full",
+        "--mode expects smoke|full, got '{mode}'"
+    );
+    let steps = if mode == "smoke" {
+        vec![1e-3, 1e-4, 1e-5]
+    } else {
+        vec![1e-2, 1e-3, 1e-4, 1e-5, 1e-6]
+    };
     let mut rows = Vec::new();
     for &step in &steps {
         let (fd_gradient, fd_hessian) = mantra_reference::finite_difference_gradient_hessian(

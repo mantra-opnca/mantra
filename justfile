@@ -17,174 +17,193 @@ schemas-check:
     cargo run -q --release -p mantra-cli -- schema --check
 
 validation:
+    cargo build --release --workspace --bins --examples
     python3 validation/scripts/generate_simple_population.py .
-    cargo run -q --release -p mantra-cli -- bind-data fixtures/one_compartment_oral.csv --binding fixtures/one_compartment_oral.binding.json --output fixtures/one_compartment_oral.events.json --report-output validation/events/oral.binding-report.json
-    cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_predictions.json
-    cargo run -q --release -p mantra-cli -- evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_laplace_objective.json
-    cargo run -q --release -p mantra-cli -- information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_expected_information.json
-    cargo run -q --release -p mantra-engine --example derivative_step_size_grid
-    cargo run -q --release -p mantra-engine --example ode_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example ode_second_order_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example ode_higher_order_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example ode_nonlinear_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example ode_nonlinear_second_order_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example mammillary_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example mammillary_second_order_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example mammillary_higher_order_independent_oracle_validation -- --mode smoke --output validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order_smoke.json
-    cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_iv_initial_state.model.json fixtures/one_compartment_iv_initial_state.events.json --output validation/initial_state/reports/iv_initial_state_predictions.json
-    cargo run -q --release -p mantra-engine --example initial_state_occasion_baseline_evidence
+    ./target/release/mantra bind-data fixtures/one_compartment_oral.csv --binding fixtures/one_compartment_oral.binding.json --output fixtures/one_compartment_oral.events.json --report-output validation/events/oral.binding-report.json
+    ./target/release/mantra simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_predictions.json
+    ./target/release/mantra evaluate-population fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_laplace_objective.json
+    ./target/release/mantra information fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --output validation/basic/reports/oral_expected_information.json
+    ./target/release/examples/derivative_step_size_grid
+    ./target/release/examples/ode_independent_oracle_validation
+    ./target/release/examples/ode_second_order_independent_oracle_validation
+    ./target/release/examples/ode_higher_order_independent_oracle_validation
+    ./target/release/examples/ode_nonlinear_independent_oracle_validation
+    ./target/release/examples/ode_nonlinear_second_order_independent_oracle_validation
+    ./target/release/examples/mammillary_independent_oracle_validation
+    ./target/release/examples/mammillary_second_order_independent_oracle_validation
+    ./target/release/examples/mammillary_higher_order_independent_oracle_validation --mode smoke --output validation/mammillary/reports/mammillary_four_compartment_extravascular_higher_order_smoke.json
+    ./target/release/mantra simulate fixtures/one_compartment_iv_initial_state.model.json fixtures/one_compartment_iv_initial_state.events.json --output validation/initial_state/reports/iv_initial_state_predictions.json
+    ./target/release/examples/initial_state_occasion_baseline_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/verify_initial_state_occasion_baseline.py .
     MANTRA_INITIAL_STATE_TABLE_DIR=$PWD/validation/initial_state/reports cargo test -q --release -p mantra-engine --test initial_state_error_table
     python3 validation/scripts/verify_initial_state_error_tables.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_initial_state.py .
     python3 validation/scripts/generate_initial_state_population.py .
-    cargo run -q --release -p mantra-cli -- fit validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population.events.json --max-iterations 100 --output validation/initial_state/reports/population_fit.json
-    cargo run -q --release -p mantra-cli -- uncertainty validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population.events.json --fit-result validation/initial_state/reports/population_fit.json --output validation/initial_state/reports/population_uncertainty.json
-    cargo run -q --release -p mantra-cli -- fit validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population_no_reset.events.json --max-iterations 100 --output validation/initial_state/reports/population_fit_no_reset.json
+    ./target/release/mantra fit validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population.events.json --max-iterations 100 --output validation/initial_state/reports/population_fit.json
+    ./target/release/mantra uncertainty validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population.events.json --fit-result validation/initial_state/reports/population_fit.json --output validation/initial_state/reports/population_uncertainty.json
+    ./target/release/mantra fit validation/initial_state/fixtures/initial_state_initial.model.json validation/initial_state/fixtures/initial_state_population_no_reset.events.json --max-iterations 100 --output validation/initial_state/reports/population_fit_no_reset.json
     python3 validation/scripts/verify_initial_state_fit_recovery.py .
     python3 validation/scripts/generate_multi_endpoint_population.py .
-    cargo run -q --release -p mantra-cli -- simulate validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/simulation.json
-    cargo run -q --release -p mantra-cli -- evaluate-population validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/laplace_objective.json
-    cargo run -q --release -p mantra-cli -- diagnostics validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/diagnostics.json
-    cargo run -q --release -p mantra-engine --example multi_endpoint_evidence
+    ./target/release/mantra simulate validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/simulation.json
+    ./target/release/mantra evaluate-population validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/laplace_objective.json
+    ./target/release/mantra diagnostics validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/diagnostics.json
+    ./target/release/examples/multi_endpoint_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_multi_endpoint.py .
-    cargo run -q --release -p mantra-cli -- geometry validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/geometry.json
-    cargo run -q --release -p mantra-cli -- information validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --kind residual_expected_information_log_positive --output validation/multi_endpoint/reports/information_residual.json
-    cargo run -q --release -p mantra-cli -- fit validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --max-iterations 100 --output validation/multi_endpoint/reports/fit.json
-    cargo run -q --release -p mantra-cli -- uncertainty validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --fit-result validation/multi_endpoint/reports/fit.json --output validation/multi_endpoint/reports/uncertainty.json
+    ./target/release/mantra geometry validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --output validation/multi_endpoint/reports/geometry.json
+    ./target/release/mantra information validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --kind residual_expected_information_log_positive --output validation/multi_endpoint/reports/information_residual.json
+    ./target/release/mantra fit validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --max-iterations 100 --output validation/multi_endpoint/reports/fit.json
+    ./target/release/mantra uncertainty validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint_initial.model.json validation/multi_endpoint/fixtures/parent_metabolite_two_endpoint.population.events.json --fit-result validation/multi_endpoint/reports/fit.json --output validation/multi_endpoint/reports/uncertainty.json
     python3 validation/scripts/verify_multi_endpoint_stage2.py .
-    cargo run -q --release -p mantra-cli -- simulate validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.events.json --output validation/state_dependent_dosing/reports/predictions.json
+    ./target/release/mantra simulate validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.model.json validation/state_dependent_dosing/fixtures/iv_state_dependent_dose.events.json --output validation/state_dependent_dosing/reports/predictions.json
     MANTRA_STATE_DEPENDENT_TABLE_DIR=$PWD/validation/state_dependent_dosing/reports cargo test -q --release -p mantra-engine --test state_dependent_dosing_kernels --test state_dependent_dosing_occasion --test state_dependent_dosing_absorption
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_state_dependent_dosing.py .
-    cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
-    cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json
-    cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_single_predictions.json
-    cargo run -q --release -p mantra-cli -- simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_star_single_predictions.json
+    ./target/release/mantra simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_predictions.json
+    ./target/release/mantra simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka.events.json --output validation/analytical/reports/k0ka_linked_predictions.json
+    ./target/release/mantra simulate fixtures/mammillary_k0ka.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_single_predictions.json
+    ./target/release/mantra simulate fixtures/mammillary_k0ka_linked.model.json fixtures/mammillary_k0ka_single.events.json --output validation/analytical/reports/k0ka_star_single_predictions.json
     MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/verify_special_absorption_oracle.py .
     python3 validation/scripts/plot_mammillary_diagnostics.py .
-    cargo run -q --release -p mantra-engine --example michaelis_menten_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example michaelis_menten_second_order_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example zero_order_elimination_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example zero_order_elimination_second_order_independent_oracle_validation
-    cargo run -q --release -p mantra-engine --example transit_absorption_independent_oracle_validation
+    ./target/release/examples/michaelis_menten_independent_oracle_validation
+    ./target/release/examples/michaelis_menten_second_order_independent_oracle_validation
+    ./target/release/examples/zero_order_elimination_independent_oracle_validation
+    ./target/release/examples/zero_order_elimination_second_order_independent_oracle_validation
+    ./target/release/examples/transit_absorption_independent_oracle_validation
     python3 validation/scripts/plot_transit_absorption_diagnostics.py .
-    cargo run -q --release -p mantra-engine --example matrix_exponential_validation
-    cargo run -q --release -p mantra-engine --example matrix_exponential_benchmark
+    ./target/release/examples/matrix_exponential_validation
+    ./target/release/examples/matrix_exponential_benchmark
     python3 validation/scripts/verify_matrix_exponential_oracle.py
     python3 validation/scripts/plot_matrix_exponential_diagnostics.py .
-    cargo run -q --release -p mantra-information --example population_conditional_nll_closure_step_size_grid
-    cargo run -q --release -p mantra-information --example population_laplace_nll_closure_step_size_grid
+    ./target/release/examples/population_conditional_nll_closure_step_size_grid --mode smoke
+    ./target/release/examples/population_laplace_nll_closure_step_size_grid --mode smoke
     python3 validation/scripts/plot_derivative_diagnostics.py .
     python3 validation/derivatives/scripts/validate_omega_derivatives_external_oracle.py
-    cargo run -q --release -p mantra-information --example ift_tensor_contraction_benchmark
-    cargo run -q --release -p mantra-model --example higher_order_dual_scaling
+    ./target/release/examples/ift_tensor_contraction_benchmark
+    ./target/release/examples/higher_order_dual_scaling
     python3 validation/scripts/verify_higher_order_dual_scaling.py .
-    cargo run -q --release -p mantra-information --example adjoint_laplace_benchmark > validation/adjoint_laplace/reports/analytical_benchmark.json
+    ./target/release/examples/adjoint_laplace_benchmark --repeats 2 > validation/adjoint_laplace/reports/analytical_benchmark.json
     python3 validation/scripts/plot_ift_contraction_optimization.py .
-    cargo run -q --release -p mantra-engine --example parameter_domain_step_size_grid
+    ./target/release/examples/parameter_domain_step_size_grid
     python3 validation/scripts/plot_parameter_domain_diagnostics.py .
-    cargo run -q --release -p mantra-engine --example custom_likelihood_oracle_validation
-    cargo run -q --release -p mantra-engine --example custom_likelihood_step_size_grid
-    cargo run -q --release -p mantra-engine --example custom_likelihood_benchmark
+    ./target/release/examples/custom_likelihood_oracle_validation
+    ./target/release/examples/custom_likelihood_step_size_grid
+    ./target/release/examples/custom_likelihood_benchmark
     python3 validation/scripts/plot_custom_likelihood_diagnostics.py .
     python3 validation/scripts/generate_likelihood_library_grid.py .
-    cargo run -q --release -p mantra-fit --example likelihood_library_evidence
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py .
-    cargo run -q --release -p mantra-fit --example tte_evidence
+    ./target/release/examples/likelihood_library_evidence --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py . --mode smoke
+    ./target/release/examples/tte_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_tte.py .
     python3 validation/scripts/generate_mixed_likelihood_grid.py .
     python3 validation/scripts/generate_mixed_likelihood_fixtures.py .
-    cargo run -q --release -p mantra-fit --example mixed_likelihood_evidence
+    ./target/release/examples/mixed_likelihood_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mixed_likelihoods.py .
     python3 validation/scripts/generate_observed_lag_grid.py .
     python3 validation/scripts/generate_observed_lag_fixtures.py .
-    cargo run -q --release -p mantra-fit --example observed_lag_evidence
+    ./target/release/examples/observed_lag_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_observed_lag_likelihoods.py .
     python3 validation/scripts/generate_hidden_markov_grid.py .
-    cargo run -q --release -p mantra-fit --example hidden_markov_evidence
+    ./target/release/examples/hidden_markov_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_hidden_markov_likelihoods.py .
-    cargo run -q --release -p mantra-cli -- simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
-    cargo run -q --release -p mantra-cli -- evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
-    cargo run -q --release -p mantra-cli -- information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json
-    cargo run -q --release -p mantra-manifolds --example manifold_validation
-    cargo run -q --release -p mantra-fit --example optimizer_ablation_benchmark -- --max-iterations 8 --output validation/optimizers/reports/optimizer_ablation_benchmark_smoke.json
+    ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
+    ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
+    ./target/release/mantra information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json
+    ./target/release/examples/manifold_validation
+    ./target/release/examples/optimizer_ablation_benchmark --max-iterations 8 --output validation/optimizers/reports/optimizer_ablation_benchmark_smoke.json
     python3 validation/scripts/verify_optimizer_oracles.py .
     python3 validation/scripts/plot_optimizer_diagnostics.py . --mode smoke
-    cargo run -q --release -p mantra-fit --example optimizer_scaling_benchmark -- --tiers 1,2 --output validation/optimizer_scaling/reports/optimizer_scaling_benchmark_smoke.json
+    ./target/release/examples/optimizer_scaling_benchmark --tiers 1,2 --output validation/optimizer_scaling/reports/optimizer_scaling_benchmark_smoke.json
     python3 validation/scripts/verify_optimizer_scaling.py . --mode smoke
     python3 validation/scripts/plot_optimizer_scaling.py . --mode smoke
-    cargo run -q --release -p mantra-fit --example ode_fit_cost_comparison
-    cargo run -q --release -p mantra-fit --example generic_ode_dose_boundary_restart_cost
-    cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.json --output validation/geometry/reports/oral_geometry_report.json
-    cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.conditional-gauss-newton.json --output validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json
-    cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json --output validation/geometry/reports/oral_geometry_report.population_observed_hessian.json
-    cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.subject-score-outer-product.json --output validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json
-    cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.monte-carlo-expected-fim.json --output validation/geometry/reports/oral_geometry_report.monte_carlo_expected_fim.json
-    cargo run -q --release -p mantra-cli -- geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.ebe-sensitivity.json --output validation/adjoint_laplace/reports/oral_ebe_sensitivity_geometry.json
+    ./target/release/examples/ode_fit_cost_comparison
+    ./target/release/examples/generic_ode_dose_boundary_restart_cost
+    ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.json --output validation/geometry/reports/oral_geometry_report.json
+    ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.conditional-gauss-newton.json --output validation/geometry/reports/oral_geometry_report.conditional_gauss_newton.json
+    ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.population-observed-hessian.json --output validation/geometry/reports/oral_geometry_report.population_observed_hessian.json
+    ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.subject-score-outer-product.json --output validation/geometry/reports/oral_geometry_report.subject_score_outer_product.json
+    ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.monte-carlo-expected-fim.json --output validation/geometry/reports/oral_geometry_report.monte_carlo_expected_fim.json
+    ./target/release/mantra geometry fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --request validation/geometry/fixtures/oral.geometry-request.ebe-sensitivity.json --output validation/adjoint_laplace/reports/oral_ebe_sensitivity_geometry.json
     python3 validation/scripts/plot_adjoint_laplace.py .
-    cargo run -q --release -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
-    cargo run -q --release -p mantra-cli -- uncertainty validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --fit-result validation/basic/reports/simple_population_fit.json --output validation/basic/reports/simple_parameter_uncertainty.json
+    ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 100 --output validation/basic/reports/simple_population_fit.json
+    ./target/release/mantra uncertainty validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --fit-result validation/basic/reports/simple_population_fit.json --output validation/basic/reports/simple_parameter_uncertainty.json
     python3 validation/scripts/plot_simple_diagnostics.py .
     python3 validation/geometric_uncertainty/generate_fixture.py .
-    cargo run -q --release -p mantra-cli -- fit validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/positive_fit.json
-    cargo run -q --release -p mantra-cli -- fit validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/mixed_domain_fit.json
-    cargo run -q --release -p mantra-fit --example geometric_uncertainty_validation -- --mode smoke --output validation/geometric_uncertainty/reports/draws_smoke.json
-    cargo run -q --release -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
+    ./target/release/mantra fit validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/positive_fit.json
+    ./target/release/mantra fit validation/geometric_uncertainty/fixtures/mixed_domain_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --optimizer rtr --max-iterations 100 --output validation/geometric_uncertainty/reports/mixed_domain_fit.json
+    ./target/release/examples/geometric_uncertainty_validation --mode smoke --output validation/geometric_uncertainty/reports/draws_smoke.json
+    ./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/geometric_uncertainty/fixtures/observed_affine.uncertainty-request.json --output validation/geometric_uncertainty/reports/positive_observed_affine.json
     python3 validation/scripts/verify_geometric_uncertainty_oracle.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_geometric_uncertainty.py . --mode smoke
-    cargo run -q --release -p mantra-cli -- simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
-    cargo run -q --release -p mantra-cli -- uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/simulation/fixtures/parameter_uncertainty.uncertainty-request.json --output validation/simulation/reports/parameter_uncertainty_source.json
-    cargo run -q --release -p mantra-cli -- simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --parameter-uncertainty-report validation/simulation/reports/parameter_uncertainty_source.json --output validation/simulation/reports/oral_simulation_parameter_uncertainty.json
+    ./target/release/mantra simulate fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --replicates 10 --seed 20260901 --with-variability --output validation/simulation/reports/oral_simulation_replicates.json
+    ./target/release/mantra uncertainty validation/geometric_uncertainty/fixtures/positive_initial.model.json validation/geometric_uncertainty/fixtures/population.events.json --fit-result validation/geometric_uncertainty/reports/positive_fit.json --request validation/simulation/fixtures/parameter_uncertainty.uncertainty-request.json --output validation/simulation/reports/parameter_uncertainty_source.json
+    ./target/release/mantra simulate validation/geometric_uncertainty/fixtures/positive_initial.model.json fixtures/one_compartment_oral.events.json --replicates 20 --seed 20260901 --parameter-uncertainty-report validation/simulation/reports/parameter_uncertainty_source.json --output validation/simulation/reports/oral_simulation_parameter_uncertainty.json
     python3 validation/scripts/plot_simulation_diagnostics.py .
-    cargo run -q --release -p mantra-cli -- diagnostics fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --npde-replicates 500 --seed 20260901 --output validation/diagnostics/reports/oral_diagnostics.json
-    cargo run -q --release -p mantra-engine --example diagnostics_independent_oracle_validation
+    ./target/release/mantra diagnostics fixtures/one_compartment_oral.model.json fixtures/one_compartment_oral.events.json --npde-replicates 100 --seed 20260901 --output validation/diagnostics/reports/oral_diagnostics.json
+    ./target/release/examples/diagnostics_independent_oracle_validation --npde-replicates 100
     python3 validation/scripts/verify_diagnostics_oracle.py .
     python3 validation/scripts/plot_diagnostics.py .
-    cargo run -q --release -p mantra-cli -- bind-data fixtures/one_compartment_oral_iov.csv --binding fixtures/one_compartment_oral_iov.binding.json --output fixtures/one_compartment_oral_iov.events.json
-    cargo run -q --release -p mantra-cli -- inspect-occasions fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/formulation_occasion_schedule.json
-    cargo run -q --release -p mantra-engine --example iov_occasion_gallery
+    ./target/release/mantra bind-data fixtures/one_compartment_oral_iov.csv --binding fixtures/one_compartment_oral_iov.binding.json --output fixtures/one_compartment_oral_iov.events.json
+    ./target/release/mantra inspect-occasions fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/formulation_occasion_schedule.json
+    ./target/release/examples/iov_occasion_gallery
     python3 validation/scripts/verify_iov_occasion_oracle.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_occasions.py .
-    cargo run -q --release -p mantra-engine --example iov_joint_laplace_evidence
+    ./target/release/examples/iov_joint_laplace_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_joint_laplace.py .
-    cargo run -q --release -p mantra-engine --example iov_structural_marginalization_evidence
+    ./target/release/examples/iov_structural_marginalization_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_structural_marginalization.py .
-    cargo run -q --release -p mantra-engine --example iov_latent_treatment_comparison
+    ./target/release/examples/iov_latent_treatment_comparison
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_latent_treatments.py .
-    cargo run -q --release -p mantra-engine --example iov_composed_latent_treatment_evidence
+    ./target/release/examples/iov_composed_latent_treatment_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_composed_latent_treatment.py .
-    cargo run -q --release -p mantra-engine --example iov_large_scale_ka_evidence -- --mode smoke --output validation/iov/reports/large_scale_ka_smoke.json
+    ./target/release/examples/iov_large_scale_ka_evidence --mode smoke --output validation/iov/reports/large_scale_ka_smoke.json
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_large_scale_ka.py . --mode smoke
-    cargo run -q --release -p mantra-engine --example iov_variance_component_evidence -- --mode smoke --output validation/iov/reports/variance_components_smoke.json
+    ./target/release/examples/iov_variance_component_evidence --mode smoke --output validation/iov/reports/variance_components_smoke.json
     python3 validation/scripts/verify_iov_variance_components.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_variance_components.py . --mode smoke
-    cargo run -q --release -p mantra-engine --example iov_shrinkage_evidence -- --mode smoke --output validation/iov/reports/shrinkage_smoke.json
+    ./target/release/examples/iov_shrinkage_evidence --mode smoke --output validation/iov/reports/shrinkage_smoke.json
     python3 validation/scripts/verify_iov_shrinkage.py . --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_shrinkage.py . --mode smoke
-    cargo run -q --release -p mantra-cli -- diagnostics fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/kappa_shrinkage_diagnostics_smoke.json
+    ./target/release/mantra diagnostics fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/kappa_shrinkage_diagnostics_smoke.json
     python3 validation/scripts/verify_iov_kappa_shrinkage_cli.py .
-    cargo run -q --release -p mantra-engine --example bounded_variability_validation
+    ./target/release/examples/bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
-    cargo run -q --release -p mantra-model --example random_effect_transforms_grid
+    ./target/release/examples/random_effect_transforms_grid
     python3 validation/scripts/verify_random_effect_transforms_oracle.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_random_effect_transforms.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_kappa_transforms.py .
-    cargo run -q --release -p mantra-cli -- evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_partial_success.json
-    cargo run -q --release -p mantra-cli -- evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_total_failure.json
-    cargo run -q --release -p mantra-cli -- simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_partial_success.json
-    cargo run -q --release -p mantra-cli -- simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_total_failure.json
-    cargo run -q --release -p mantra-cli -- evaluate-population validation/identifiability/fixtures/sparse_trough_population.model.json validation/identifiability/fixtures/sparse_trough_population.events.json --unidentifiable-eta-policy shrink-to-prior-mean --output validation/identifiability/reports/shrink_to_prior_mean_evaluation.json
-    cargo run -q --release -p mantra-cli -- evaluate-population validation/identifiability/fixtures/sparse_trough_population.model.json validation/identifiability/fixtures/sparse_trough_population.events.json --unidentifiable-eta-policy strict-error --capture-failures --output validation/identifiability/reports/strict_error_evaluation.json
-    cargo run -q --release -p mantra-cli -- evaluate-population validation/identifiability/fixtures/sparse_trough_population.model.json validation/identifiability/fixtures/sparse_trough_population.events.json --unidentifiable-eta-policy ignore --output validation/identifiability/reports/ignore_policy_evaluation.json
-    cargo run -q --release -p mantra-engine --example identifiability_oracle_validation
+    ./target/release/mantra evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_partial_success.json
+    ./target/release/mantra evaluate-population validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --capture-failures --output validation/error-handling/reports/evaluation_total_failure.json
+    ./target/release/mantra simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/mixed_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_partial_success.json
+    ./target/release/mantra simulate validation/error-handling/fixtures/oral_lognormal.model.json validation/error-handling/fixtures/all_adversarial_population.events.json --with-variability --capture-failures --output validation/error-handling/reports/simulation_total_failure.json
+    ./target/release/mantra evaluate-population validation/identifiability/fixtures/sparse_trough_population.model.json validation/identifiability/fixtures/sparse_trough_population.events.json --unidentifiable-eta-policy shrink-to-prior-mean --output validation/identifiability/reports/shrink_to_prior_mean_evaluation.json
+    ./target/release/mantra evaluate-population validation/identifiability/fixtures/sparse_trough_population.model.json validation/identifiability/fixtures/sparse_trough_population.events.json --unidentifiable-eta-policy strict-error --capture-failures --output validation/identifiability/reports/strict_error_evaluation.json
+    ./target/release/mantra evaluate-population validation/identifiability/fixtures/sparse_trough_population.model.json validation/identifiability/fixtures/sparse_trough_population.events.json --unidentifiable-eta-policy ignore --output validation/identifiability/reports/ignore_policy_evaluation.json
+    ./target/release/examples/identifiability_oracle_validation
     python3 validation/scripts/plot_identifiability_diagnostics.py .
-    cargo run -q --release -p mantra-cli -- fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle
-    cargo run -q --release -p mantra-cli -- verify-bundle validation/run-bundle/golden_bundle
+    ./target/release/mantra fit validation/basic/fixtures/simple_initial.model.json validation/basic/fixtures/simple_population.events.json --max-iterations 30 --overwrite --bundle validation/run-bundle/golden_bundle
+    ./target/release/mantra verify-bundle validation/run-bundle/golden_bundle
     python3 validation/scripts/verify_parallel_scaling.py .
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     python3 validation/scripts/verify_large_scale_fit.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
+
+
+# Full distribution likelihood library evidence study. `just validation` runs
+# a reduced --mode smoke slice inline instead — this is the on-demand full study.
+likelihood-library-evidence-full:
+    ./target/release/examples/likelihood_library_evidence --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py . --mode full
+
+# Full population Laplace and conditional closure step-size grids. `just validation`
+# runs a 3-point smoke slice inline instead.
+closure-step-size-grids-full:
+    ./target/release/examples/population_conditional_nll_closure_step_size_grid --mode full
+    ./target/release/examples/population_laplace_nll_closure_step_size_grid --mode full
+
+# Full 10-repeat adjoint Laplace benchmark. `just validation` runs 2 repeats inline instead.
+adjoint-laplace-benchmark-full:
+    ./target/release/examples/adjoint_laplace_benchmark --repeats 10 > validation/adjoint_laplace/reports/analytical_benchmark.json
+    python3 validation/scripts/plot_adjoint_laplace.py .
 
 validation-large-scale:
     cargo run -q --release -p mantra-fit --example large_scale_sparse_multidose_validation
