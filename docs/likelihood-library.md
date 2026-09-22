@@ -428,6 +428,63 @@ With `alpha = (c - pred)/sigma`, inverse Mills ratio `lambda = phi(alpha)/(1 - P
   own left-censored branch, and is a different thing from the underlying sample's censoring.
 - `mbma_truncated_summary` is not translated by the PharmPy adapter (explicit unsupported error).
 
+## MBMA order-statistic summary (`mbma_order_statistic_summary`)
+
+Many meta-analysis sources report a **median and interquartile range** rather than a mean and SD.
+Standard practice converts those to a mean and SD by the Wan/Luo/Hozo moment formulas and then
+scores them as if they had been reported that way — an approximation on top of an approximation that
+throws away what the numbers actually are. This kind scores them as *order statistics* of the
+underlying sample, through their exact joint density (issue #206).
+
+```json
+{"kind": "mbma_order_statistic_summary",
+ "error": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"},
+ "sample_size": "n",
+ "quantiles": [{"probability": 0.25, "statistic": "q1"},
+               {"probability": 0.5},
+               {"probability": 0.75, "statistic": "q3"}]}
+```
+
+With ranks `r_i = p_i (n + 1)`, `F_i = Phi((x_i - pred)/sigma)`, spacings `s_1 = F_1`,
+`s_i = F_i - F_{i-1}`, `s_{k+1} = 1 - F_k`, and `a_1 = r_1`, `a_i = r_i - r_{i-1}`,
+`a_{k+1} = n - r_k + 1`:
+
+`nll = -[ lnGamma(n+1) - sum_j lnGamma(a_j) + sum_j (a_j - 1) ln s_j + sum_i ln f(x_i) ]`
+
+- **`quantiles`** are in strictly increasing probability, each in `(0, 1)`. Exactly one omits
+  `statistic` and is bound to the record's own reported value, so the record has a DV. Any number of
+  quantiles is accepted: a median alone, a median and IQR, or a finer set.
+- **Continuous ranks keep this a proper density.** `r_i = p_i(n+1)` is not an integer in general, so
+  this interpolates the discrete order-statistic density — but the `a_j` sum to exactly `n + 1` for
+  any `n`, which makes the expression the exact `Dirichlet(a_1, ..., a_{k+1})` density of the
+  spacings pushed through `F`. It **integrates to one**, checked at non-integer ranks as well as
+  integer ones, and at an `n` where the ranks are integers it *is* the discrete joint
+  order-statistic density (checked against explicit factorials, for a median alone and for a
+  quartile triple), not an approximation of it. The density also matches a Monte Carlo histogram of
+  the actual order statistic of normal draws, and is checked to *differ* from the Wan/Luo
+  conversion — otherwise the kind would have no reason to exist.
+- **`error`** may be any of the five normal-family kinds: a prediction-dependent `sigma` enters only
+  through `F` and `f`, both differentiated exactly, and there is no closed-form Fisher weight whose
+  derivation could omit a term. (This is the opposite of `mbma_truncated_summary`, which needs
+  `additive_normal` for exactly that reason.)
+- **Fisher weight**: `MonteCarloScore`. The score involves `phi(Phi^-1(U))/spacing` terms whose
+  Dirichlet expectation is not analytic, so no closed form is declared — the same contract
+  `hidden_markov_likelihood` has, which the default `Rtr` fits. The expected-FIM information kinds
+  and the natural-gradient/Fisher-scoring optimizers reject it by name.
+- **Numerics**: the two tail spacings go through `log_ndtr`, so neither underflows; the interior
+  differences are formed from `erf` and are `O(1/k)` apart for realistic quantiles, where a plain
+  subtraction loses nothing. Quantiles reported out of order make a spacing non-positive, which
+  `log` rejects — the record is wrong, and saying so beats scoring it.
+- **Censoring** is an explicit error: a censored reported quantile would censor every quantile below
+  it too, so the joint density is not the marginal, and that has not been derived.
+- **Diagnostics/simulation**: `E[X_(r)]` has no elementary closed form, so diagnostics fall back to
+  the prediction (the convention every family without one uses), and simulation keeps `custom`'s
+  Gaussian-around-prediction draw — a documented gap, not the order statistic's own distribution.
+- **Architecture**: sugar. It lowers to an `aggregate_likelihood` with a single `custom` term (the
+  density is joint over the quantiles, so it is one term rather than several — the
+  "one `custom` term is the general one-expression form" idiom).
+- `mbma_order_statistic_summary` is not translated by the PharmPy adapter (explicit unsupported error).
+
 ## Aggregate likelihoods: scoring what one summary record reports
 
 The `aggregate_likelihood` endpoint kind (issue #206) scores an **aggregate record** — one that

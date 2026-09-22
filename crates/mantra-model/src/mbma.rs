@@ -47,6 +47,46 @@
 //! moments' derivatives pick up `sigma'(pred)` terms that have not been derived here; the other
 //! four normal-family kinds are therefore rejected by name rather than scored with a weight that
 //! quietly omits them.
+//!
+//! # The order-statistic summary (`mbma_order_statistic_summary`)
+//!
+//! Many meta-analysis sources report a **median and interquartile range** instead of a mean and SD.
+//! Standard practice converts those to a mean and SD by the Wan/Luo/Hozo moment formulas and then
+//! scores them as if they had been reported that way. That is an approximation on top of an
+//! approximation, and it throws away what the reported numbers actually are: *order statistics* of
+//! the underlying sample, whose joint density is available in closed form.
+//!
+//! For reported quantiles at probabilities `p_1 < ... < p_k`, with ranks `r_i = p_i (n + 1)`,
+//! `F_i = Phi((x_i - pred)/sigma)`, spacings `s_1 = F_1`, `s_i = F_i - F_{i-1}`,
+//! `s_{k+1} = 1 - F_k`, and Dirichlet parameters `a_1 = r_1`, `a_i = r_i - r_{i-1}`,
+//! `a_{k+1} = n - r_k + 1`:
+//!
+//! ```text
+//! nll = -[ lnGamma(n+1) - sum_j lnGamma(a_j) + sum_j (a_j - 1) ln s_j + sum_i ln f(x_i) ]
+//! ```
+//!
+//! **Continuous ranks keep this a proper density.** `r_i = p_i(n+1)` is not an integer in general,
+//! so this is an interpolation of the discrete order-statistic density — but a principled one: the
+//! `a_j` sum to exactly `n + 1` for any `n`, so the expression above is the exact
+//! `Dirichlet(a_1, ..., a_{k+1})` density of the spacings pushed through `F`, and it integrates to
+//! one. (For quartiles every `a_j` is `(n+1)/4`.) At an `n` where the ranks happen to be integers
+//! it *is* the discrete joint order-statistic density, not an approximation of it. This is why the
+//! convention was chosen over declaring the ranks or adding a rounding primitive.
+//!
+//! The two tail spacings use `log_ndtr` directly, so neither underflows; the interior differences
+//! `F_i - F_{i-1}` are formed from `erf` and are `O(1/k)` apart for realistic quantiles, where a
+//! plain subtraction loses nothing. Quantiles reported out of order make a spacing non-positive,
+//! which `log` rejects — the record is wrong, and saying so beats scoring it.
+//!
+//! Unlike the truncated composite this accepts **any** of the five normal-family error models: a
+//! prediction-dependent `sigma` enters only through `F_i` and `f(x_i)`, both of which the
+//! expression grammar differentiates exactly, and there is no closed-form Fisher weight whose
+//! derivation could omit a term. There is no closed form because the score involves
+//! `phi(Phi^-1(U))/spacing` terms whose Dirichlet expectation is not analytic, so the kind declares
+//! `MonteCarloScore` — the same contract `hidden_markov_likelihood` has, which the default `Rtr`
+//! fits. A censored record (the reported median itself below a reporting limit) is an explicit
+//! error: the other quantiles below it would be censored too, so the joint density is not the
+//! marginal, and that has not been derived.
 
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -421,4 +461,188 @@ summary statistic '{}'",
             parameters,
         ),
     ])
+}
+
+/// One reported quantile of an MBMA order-statistic summary.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MbmaQuantile {
+    /// Where in the ordered sample it sits, in `(0, 1)`: `0.5` for a median, `0.25`/`0.75` for the
+    /// interquartile bounds. The rank is `probability * (n + 1)` — see this module's header for why
+    /// that continuous convention keeps the density proper.
+    pub probability: f64,
+    /// The declared summary statistic reporting this quantile's value. Exactly one quantile omits
+    /// it and is bound to the record's own reported value, so the record has a DV that diagnostics
+    /// and reports can read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub statistic: Option<SemanticId>,
+}
+
+/// `ln phi(z) - ln sigma`, the log-density of an observation at standardized position `z`.
+fn ln_normal_density(z: &Expression, sigma: &Expression) -> Expression {
+    sub(
+        sub(
+            neg(div(sq(z.clone()), c(2.0))),
+            c(0.5 * (2.0 * std::f64::consts::PI).ln()),
+        ),
+        Expression::Log {
+            arg: Box::new(sigma.clone()),
+        },
+    )
+}
+
+/// `Phi(z) = (1 + erf(z/sqrt(2)))/2`. Used only for the *interior* spacings, whose differences are
+/// `O(1/k)` for realistic quantiles; the two tails go through `log_ndtr` instead, which does not
+/// underflow.
+fn normal_cdf(z: &Expression) -> Expression {
+    div(
+        add(vec![
+            c(1.0),
+            Expression::Erf {
+                arg: Box::new(div(z.clone(), c(std::f64::consts::SQRT_2))),
+            },
+        ]),
+        c(2.0),
+    )
+}
+
+/// Validates the declared quantile list and returns it with the value-bound entry identified.
+fn checked_quantiles<'a>(
+    endpoint: &SemanticId,
+    quantiles: &'a [MbmaQuantile],
+) -> Result<&'a [MbmaQuantile]> {
+    if quantiles.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "endpoint {}: mbma_order_statistic_summary declares no quantiles, so it scores nothing",
+            endpoint.0
+        )));
+    }
+    let mut previous = 0.0;
+    for quantile in quantiles {
+        if !(quantile.probability > 0.0 && quantile.probability < 1.0) {
+            return Err(MantraError::Validation(format!(
+                "endpoint {}: mbma_order_statistic_summary quantile probability {} must lie in \
+(0, 1)",
+                endpoint.0, quantile.probability
+            )));
+        }
+        if quantile.probability <= previous {
+            return Err(MantraError::Validation(format!(
+                "endpoint {}: mbma_order_statistic_summary quantile probabilities must be strictly \
+increasing, but {} follows {previous}",
+                endpoint.0, quantile.probability
+            )));
+        }
+        previous = quantile.probability;
+    }
+    let value_bound = quantiles
+        .iter()
+        .filter(|quantile| quantile.statistic.is_none())
+        .count();
+    if value_bound != 1 {
+        return Err(MantraError::Validation(format!(
+            "endpoint {}: exactly one mbma_order_statistic_summary quantile must omit `statistic` \
+and so be bound to the record's own reported value, but {value_bound} do",
+            endpoint.0
+        )));
+    }
+    let mut seen = Vec::new();
+    for statistic in quantiles.iter().filter_map(|q| q.statistic.as_ref()) {
+        if seen.contains(&statistic) {
+            return Err(MantraError::Validation(format!(
+                "endpoint {}: mbma_order_statistic_summary names summary statistic '{}' for two \
+quantiles",
+                endpoint.0, statistic.0
+            )));
+        }
+        seen.push(statistic);
+    }
+    Ok(quantiles)
+}
+
+/// Desugars an `mbma_order_statistic_summary` likelihood into the equivalent aggregate term list: a
+/// single `custom` term over the record's value, reading the other reported quantiles as summary
+/// statistics. The density is joint over the quantiles, so it is one term rather than several —
+/// exactly the "one `custom` term is the general one-expression form" idiom.
+pub(crate) fn order_statistic_summary_terms(
+    endpoint: &SemanticId,
+    error: &TbsErrorModel,
+    sample_size: &SemanticId,
+    quantiles: &[MbmaQuantile],
+) -> Result<Vec<AggregateTerm>> {
+    let quantiles = checked_quantiles(endpoint, quantiles)?;
+    let n = summary(sample_size);
+    let sigma = Expression::Sqrt {
+        arg: Box::new(crate::tbs_error_variance_expr(
+            error,
+            Expression::Prediction,
+        )),
+    };
+
+    // Each quantile's standardized position, its log-density, and its CDF.
+    let positions: Vec<Expression> = quantiles
+        .iter()
+        .map(|quantile| {
+            let x = match &quantile.statistic {
+                Some(statistic) => summary(statistic),
+                None => Expression::Observation,
+            };
+            div(sub(x, Expression::Prediction), sigma.clone())
+        })
+        .collect();
+
+    // `r_i = p_i (n + 1)`; the Dirichlet parameters are the rank gaps, and they sum to `n + 1`.
+    let rank = |probability: f64| mul(vec![c(probability), add(vec![n.clone(), c(1.0)])]);
+    let mut parameters = Vec::with_capacity(quantiles.len() + 1);
+    parameters.push(rank(quantiles[0].probability));
+    for pair in quantiles.windows(2) {
+        parameters.push(rank(pair[1].probability - pair[0].probability));
+    }
+    parameters.push(add(vec![
+        sub(n.clone(), rank(quantiles[quantiles.len() - 1].probability)),
+        c(1.0),
+    ]));
+
+    // The spacings: the two tails through `log_ndtr`, the interior as `erf` differences.
+    let mut log_spacings = Vec::with_capacity(parameters.len());
+    log_spacings.push(log_ndtr(positions[0].clone()));
+    for pair in positions.windows(2) {
+        log_spacings.push(Expression::Log {
+            arg: Box::new(sub(normal_cdf(&pair[1]), normal_cdf(&pair[0]))),
+        });
+    }
+    log_spacings.push(log_ndtr(neg(positions[positions.len() - 1].clone())));
+
+    let mut terms = vec![lgamma(add(vec![n.clone(), c(1.0)]))];
+    for (parameter, log_spacing) in parameters.iter().zip(&log_spacings) {
+        terms.push(neg(lgamma(parameter.clone())));
+        terms.push(mul(vec![
+            sub(parameter.clone(), c(1.0)),
+            log_spacing.clone(),
+        ]));
+    }
+    for position in &positions {
+        terms.push(ln_normal_density(position, &sigma));
+    }
+
+    Ok(vec![AggregateTerm {
+        id: SemanticId("order_statistics".into()),
+        observation: AggregateObservationSource::Value,
+        likelihood: Box::new(ObservationLikelihood::Custom {
+            parameters: crate::tbs_error_parameter_ids(error),
+            observed_nll: neg(add(terms)),
+            // A censored reported quantile would censor every quantile below it too, so the joint
+            // density is not the marginal; the missing slot is an explicit error by name.
+            censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
+            // No closed form: the score involves `phi(Phi^-1(U))/spacing` terms whose Dirichlet
+            // expectation is not analytic. Omitting it makes the aggregate declare
+            // `MonteCarloScore`, which the default `Rtr` fits.
+            fisher_weight: None,
+            // `E[X_(s)]` has no elementary closed form either, so diagnostics fall back to the
+            // prediction, the same convention every other family without one uses.
+            expected_observation: None,
+        }),
+    }])
 }

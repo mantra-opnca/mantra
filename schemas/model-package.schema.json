@@ -2179,6 +2179,28 @@
       ],
       "type": "object"
     },
+    "MbmaQuantile": {
+      "additionalProperties": false,
+      "description": "One reported quantile of an MBMA order-statistic summary.",
+      "properties": {
+        "probability": {
+          "description": "Where in the ordered sample it sits, in `(0, 1)`: `0.5` for a median, `0.25`/`0.75` for the\ninterquartile bounds. The rank is `probability * (n + 1)` — see this module's header for why\nthat continuous convention keeps the density proper.",
+          "format": "double",
+          "type": "number"
+        },
+        "statistic": {
+          "description": "The declared summary statistic reporting this quantile's value. Exactly one quantile omits\nit and is bound to the record's own reported value, so the record has a DV that diagnostics\nand reports can read.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "probability"
+      ],
+      "type": "object"
+    },
     "MixedComponent": {
       "description": "One component of a mixture. Exactly one component omits `weight`; it is the reference.",
       "oneOf": [
@@ -2769,6 +2791,37 @@
             "kind",
             "error",
             "sample_size"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The MBMA order-statistic summary likelihood (issue #206): a reported median and\ninterquartile range scored as what they are — *order statistics* of the underlying sample —\nthrough their exact joint density, instead of being converted to a mean and SD by the\nWan/Luo moment formulas first. Sugar for an [`Self::AggregateLikelihood`] with one `custom`\nterm; see [`crate::mbma`] for the density, why the continuous rank convention\n`r = p*(n+1)` keeps it a proper Dirichlet interpolation, and why it declares\n`MonteCarloScore`.",
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/TbsErrorModel"
+            },
+            "kind": {
+              "const": "mbma_order_statistic_summary",
+              "type": "string"
+            },
+            "quantiles": {
+              "description": "The reported quantiles, in strictly increasing probability. Exactly one omits\n`statistic` and is bound to the record's own reported value.",
+              "items": {
+                "$ref": "#/$defs/MbmaQuantile"
+              },
+              "type": "array"
+            },
+            "sample_size": {
+              "description": "The declared summary statistic holding the underlying sample size `n`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "error",
+            "sample_size",
+            "quantiles"
           ],
           "type": "object"
         },

@@ -1,0 +1,162 @@
+[
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.86,
+    "prediction": 2.1361546916515985,
+    "record_state": "aggregate",
+    "source_row": 1,
+    "subject": "subject-1",
+    "summary": {
+      "n": 12.0,
+      "q1": 1.395,
+      "q3": 2.325
+    },
+    "time": 0.5
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 2.75,
+    "prediction": 3.105219246994678,
+    "record_state": "aggregate",
+    "source_row": 2,
+    "subject": "subject-1",
+    "summary": {
+      "n": 24.0,
+      "q1": 2.0625,
+      "q3": 3.4375
+    },
+    "time": 1.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 3.14,
+    "prediction": 3.47761255647736,
+    "record_state": "aggregate",
+    "source_row": 3,
+    "subject": "subject-1",
+    "summary": {
+      "n": 8.0,
+      "q1": 2.355,
+      "q3": 3.925
+    },
+    "time": 2.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 2.48,
+    "prediction": 2.646595302409209,
+    "record_state": "aggregate",
+    "source_row": 4,
+    "subject": "subject-1",
+    "summary": {
+      "n": 36.0,
+      "q1": 1.86,
+      "q3": 3.1
+    },
+    "time": 4.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.17,
+    "prediction": 1.210972735548987,
+    "record_state": "aggregate",
+    "source_row": 5,
+    "subject": "subject-1",
+    "summary": {
+      "n": 18.0,
+      "q1": 0.8775,
+      "q3": 1.4625
+    },
+    "time": 8.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 2.1,
+    "prediction": 2.1361546916515985,
+    "record_state": "aggregate",
+    "source_row": 8,
+    "subject": "subject-2",
+    "summary": {
+      "n": 12.0,
+      "q1": 1.575,
+      "q3": 2.625
+    },
+    "time": 0.5
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 3.05,
+    "prediction": 3.105219246994678,
+    "record_state": "aggregate",
+    "source_row": 9,
+    "subject": "subject-2",
+    "summary": {
+      "n": 24.0,
+      "q1": 2.2875,
+      "q3": 3.8125
+    },
+    "time": 1.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 3.31,
+    "prediction": 3.47761255647736,
+    "record_state": "aggregate",
+    "source_row": 10,
+    "subject": "subject-2",
+    "summary": {
+      "n": 8.0,
+      "q1": 2.4825,
+      "q3": 4.1375
+    },
+    "time": 2.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 2.61,
+    "prediction": 2.646595302409209,
+    "record_state": "aggregate",
+    "source_row": 11,
+    "subject": "subject-2",
+    "summary": {
+      "n": 36.0,
+      "q1": 1.9575,
+      "q3": 3.2625
+    },
+    "time": 4.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 1.21,
+    "prediction": 1.210972735548987,
+    "record_state": "aggregate",
+    "source_row": 12,
+    "subject": "subject-2",
+    "summary": {
+      "n": 18.0,
+      "q1": 0.9075,
+      "q3": 1.5125
+    },
+    "time": 8.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": null,
+    "prediction": 0.04937848229225605,
+    "record_state": "missing",
+    "source_row": 13,
+    "subject": "subject-2",
+    "time": 24.0
+  }
+]

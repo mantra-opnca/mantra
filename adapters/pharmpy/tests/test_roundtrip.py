@@ -388,6 +388,32 @@ def test_mbma_truncated_summary_stops_translation():
         raise AssertionError("an mbma_truncated_summary was silently translated")
 
 
+def test_mbma_order_statistic_summary_stops_translation():
+    """Issue #206: `mbma_order_statistic_summary` scores a reported median and IQR through their
+    joint order-statistic density. PharmPy has no equivalent, and translating it as the underlying
+    error model would silently turn order statistics back into individual observations."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    residual = next(p["id"] for p in parameters if p["role"] == "residual")
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "mbma_order_statistic_summary",
+        "error": {"kind": "additive_normal", "sigma_add": residual},
+        "sample_size": "n",
+        "quantiles": [
+            {"probability": 0.25, "statistic": "q1"},
+            {"probability": 0.5},
+            {"probability": 0.75, "statistic": "q3"},
+        ],
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: mbma_order_statistic_summary" in str(error)
+    else:
+        raise AssertionError("an mbma_order_statistic_summary was silently translated")
+
+
 def test_occasion_level_block_stops_export():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())

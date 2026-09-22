@@ -1476,6 +1476,21 @@ pub enum ObservationLikelihood {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         censoring: Option<mbma::MbmaCensoring>,
     },
+    /// The MBMA order-statistic summary likelihood (issue #206): a reported median and
+    /// interquartile range scored as what they are — *order statistics* of the underlying sample —
+    /// through their exact joint density, instead of being converted to a mean and SD by the
+    /// Wan/Luo moment formulas first. Sugar for an [`Self::AggregateLikelihood`] with one `custom`
+    /// term; see [`crate::mbma`] for the density, why the continuous rank convention
+    /// `r = p*(n+1)` keeps it a proper Dirichlet interpolation, and why it declares
+    /// `MonteCarloScore`.
+    MbmaOrderStatisticSummary {
+        error: TbsErrorModel,
+        /// The declared summary statistic holding the underlying sample size `n`.
+        sample_size: SemanticId,
+        /// The reported quantiles, in strictly increasing probability. Exactly one omits
+        /// `statistic` and is bound to the record's own reported value.
+        quantiles: Vec<mbma::MbmaQuantile>,
+    },
     /// A likelihood over the several quantities one *aggregate* record reports (issue #206): a
     /// list of terms, each an ordinary likelihood scored against one of them, summed.
     ///
@@ -12417,29 +12432,44 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             matches!(
                 endpoint.likelihood,
                 ObservationLikelihood::MbmaTruncatedSummary { .. }
+                    | ObservationLikelihood::MbmaOrderStatisticSummary { .. }
             )
         }) {
             return Ok(self.clone());
         }
         let mut model = self.clone();
         for endpoint in &mut model.endpoints {
-            let ObservationLikelihood::MbmaTruncatedSummary {
-                error,
-                sample_size,
-                censoring,
-            } = &endpoint.likelihood
-            else {
-                continue;
+            let error = match &endpoint.likelihood {
+                ObservationLikelihood::MbmaTruncatedSummary { error, .. }
+                | ObservationLikelihood::MbmaOrderStatisticSummary { error, .. } => error.clone(),
+                _ => continue,
             };
-            for shape in tbs_error_shape_parameters(error) {
+            for shape in tbs_error_shape_parameters(&error) {
                 require_transform_both_sides_shape_parameter(&shape, &endpoint.id, self)?;
             }
-            let terms = mbma::truncated_summary_terms(
-                &endpoint.id,
-                error,
-                sample_size,
-                censoring.as_ref(),
-            )?;
+            let terms = match &endpoint.likelihood {
+                ObservationLikelihood::MbmaTruncatedSummary {
+                    sample_size,
+                    censoring,
+                    ..
+                } => mbma::truncated_summary_terms(
+                    &endpoint.id,
+                    &error,
+                    sample_size,
+                    censoring.as_ref(),
+                )?,
+                ObservationLikelihood::MbmaOrderStatisticSummary {
+                    sample_size,
+                    quantiles,
+                    ..
+                } => mbma::order_statistic_summary_terms(
+                    &endpoint.id,
+                    &error,
+                    sample_size,
+                    quantiles,
+                )?,
+                _ => unreachable!("matched above"),
+            };
             endpoint.likelihood = ObservationLikelihood::AggregateLikelihood { terms };
         }
         Ok(model)
@@ -14864,6 +14894,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::HiddenMarkovLikelihood { .. } => "hidden_markov_likelihood",
         ObservationLikelihood::AggregateLikelihood { .. } => "aggregate_likelihood",
         ObservationLikelihood::MbmaTruncatedSummary { .. } => "mbma_truncated_summary",
+        ObservationLikelihood::MbmaOrderStatisticSummary { .. } => "mbma_order_statistic_summary",
     }
 }
 
@@ -14891,7 +14922,10 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
         // The union of the terms', in declared term order: the same order `aggregate::combine`
         // builds the desugared `custom` likelihood's parameter list in, so the joint-derivative
         // coordinate ordering matches.
-        ObservationLikelihood::MbmaTruncatedSummary { error, .. } => tbs_error_parameter_ids(error),
+        ObservationLikelihood::MbmaTruncatedSummary { error, .. }
+        | ObservationLikelihood::MbmaOrderStatisticSummary { error, .. } => {
+            tbs_error_parameter_ids(error)
+        }
         ObservationLikelihood::AggregateLikelihood { terms } => {
             let mut ids: Vec<SemanticId> = Vec::new();
             for term in terms {
@@ -15366,7 +15400,8 @@ pub fn resolve_likelihood(
         // Desugared into a `custom` likelihood by `desugar_aggregate_likelihoods` before any
         // dispatch runs, exactly like `transform_both_sides`/`sample_size_scaled`.
         ObservationLikelihood::AggregateLikelihood { .. }
-        | ObservationLikelihood::MbmaTruncatedSummary { .. } => {
+        | ObservationLikelihood::MbmaTruncatedSummary { .. }
+        | ObservationLikelihood::MbmaOrderStatisticSummary { .. } => {
             unreachable!("aggregate likelihoods are desugared before resolve_likelihood")
         }
         ObservationLikelihood::ExponentialTte => {

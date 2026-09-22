@@ -106,9 +106,14 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   `mbma_truncated_summary` is the named composite for the motivating case (a reported mean scored
   against truncated moments jointly with the censored count); it *lowers to* a term list, requires
   `additive_normal`, and scores the mean and count only — a reported dispersion needs the non-zero
-  `Cov(Ybar, S^2)` truncation induces and is not derived. The median/IQR order-statistic composite
-  and the quantitative scipy/Monte-Carlo evidence for the approximation are still open in #206;
-  `validation/mbma/README.md` carries the stage table, the derivation and the research questions. Every compiled
+  `Cov(Ybar, S^2)` truncation induces and is not derived. `mbma_order_statistic_summary` scores a
+  reported median and IQR through their exact joint order-statistic density on the decided
+  continuous-rank convention `r = p(n+1)`, whose Dirichlet parameters sum to `n+1` so the
+  interpolation is a *proper* density (it integrates to one, and equals the discrete density where
+  the ranks are integers); it accepts any normal-family error but declares `MonteCarloScore`.
+  Quantitative scipy/Monte-Carlo evidence for the truncated composite's central-limit approximation
+  is still open in #206; `validation/mbma/README.md` carries the stage table, the derivations and
+  the research questions. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.

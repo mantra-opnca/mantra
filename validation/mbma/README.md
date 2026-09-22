@@ -10,7 +10,7 @@ landed in stages.
 | 2 | Event-declared `n`: the `summary`/`has_summary` data leaves, `Prediction::summary`, record-aware Fisher weights, and `sample_size_scaled` reading `n` from the record instead of the model | **Complete** |
 | 3 | The general `aggregate_likelihood` kind: a term list over the record's reported quantities, each term any existing likelihood with its `observation` leaf rebound | **Complete** |
 | 4a | The named `mbma_truncated_summary` composite: a reported mean scored against truncated moments jointly with the censored count | **Complete** |
-| 4b | The exact order-statistic likelihood for a reported median and IQR | **Not started** — the density is written out under "Stage 4b: the derivation" below |
+| 4b | `mbma_order_statistic_summary`: the exact order-statistic likelihood for a reported median and IQR, on the **continuous-rank** convention `r = p(n+1)` (decided by the project owner) | **Complete** |
 | 5 | Quantitative evidence: a committed scipy/Monte-Carlo oracle grid, an evidence example, generated tables and figures, and the research questions answered as measured numbers | **Not started** |
 
 The kinds themselves are documented, with their formulas and scope, in
@@ -146,23 +146,34 @@ which is also expressible here (`lgamma` for the factorials, `log_ndtr` for $F$)
 $F_s - F_r$ differences are well separated for quartiles, so no stable $\ln(\Phi(b)-\Phi(a))$ leaf
 is needed. How much the standard conversion loses against it is RQ5.
 
-**The open question that stopped 4b from landing with 4a.** The ranks $r < s < t$ are functions of
-the *data*: for a reported median and IQR they are about $q(n+1)$ with $q = 0.25, 0.5, 0.75$, and
-`n` varies per record. The expression grammar has no `ceil`/`floor`, so the ranks cannot be derived
-from `n` as integers inside a likelihood expression. The three candidate resolutions each need
-deciding and validating rather than picking:
+**The rank convention (decided: continuous ranks).** The ranks are functions of the *data* — about
+$q(n+1)$, with `n` varying per record — and the expression grammar has no `ceil`/`floor`, so they
+cannot be derived from `n` as integers inside a likelihood expression. Three resolutions were on the
+table: continuous ranks $r = q(n+1)$, declared ranks as summary statistics, or a data-only
+`floor`/`ceil` leaf. The project owner chose **continuous ranks**, and that turned out to be better
+than an interpolation whose error needs bounding: writing $a_1 = r_1$, $a_i = r_i - r_{i-1}$,
+$a_{k+1} = n - r_k + 1$, the parameters sum to exactly $n+1$ for **any** $n$, so the expression is
+the exact $\mathrm{Dirichlet}(a_1, \ldots, a_{k+1})$ density of the spacings pushed through $F$.
+It therefore **integrates to one** rather than being an unnormalized interpolation — which is the
+headline test — and at an $n$ where the ranks happen to be integers it *is* the discrete joint
+order-statistic density, not an approximation of it. For quartiles every $a_j$ is $(n+1)/4$.
 
-1. **Continuous ranks.** Use $r = q(n+1)$ directly; `lgamma` extends the factorials smoothly, so
-   the density stays well-defined, but it is then an interpolation of the discrete order-statistic
-   density rather than that density, and the interpolation error needs bounding.
-2. **Declared ranks.** Require the study's actual order-statistic ranks as declared summary
-   statistics. Exact, and honest about what a study reported, but it asks the data preparer for
-   something meta-analysis sources rarely state.
-3. **An integer-rounding expression leaf.** Add `floor`/`ceil` restricted to record data, where the
-   branch cannot move under a parameter perturbation — the same argument that makes `select` exact.
-   Cheapest at the call site; a new grammar primitive to justify.
+## Stage 4b evidence (every commit)
 
-None is obviously right, so it is a decision gate rather than an implementation detail.
+`crates/mantra-engine/tests/mbma_order_statistic_summary.rs`:
+
+| Invariant | Oracle | Negative control |
+|---|---|---|
+| The continuous-rank density is **proper** | Simpson integration over the reported quantile's range equals 1 to 2e-4 at $n = 9, 10, 23, 40$ — i.e. at non-integer ranks 5.5 and 20.5, the case the convention exists for, as well as integer 5 and 12 | A normalizer wrong by any factor of $n$ fails |
+| At an integer rank it is the *discrete* density | The single order statistic's density from explicit factorials, to 1e-8 relative at five positions | — |
+| The **joint** quartile density likewise | The three-quantile density from explicit factorials at $n = 7$ (ranks 2, 4, 6), to 1e-7 relative | — |
+| It describes the sampling process it claims to | A 200k-draw Monte Carlo histogram of the 5th of 9 normal draws, compared bin-by-bin against the density *integrated across each bin* (a midpoint rule's $O(w^2)$ bias exceeds the sampling error at this precision), within 4 binomial standard errors | — |
+| It is not standard practice | — | The Wan/Luo mean-and-SD conversion, which must differ by more than 1 nat; otherwise the kind has no reason to exist |
+| Exact derivatives and the information contract | Gradient and Hessian vs. finite differences of the composed objective; `MonteCarloScore` declared | — |
+| Data and declaration rejections | Out-of-order reported quantiles (a non-positive spacing); empty list, out-of-range probability, no or several value-bound quantiles, a statistic named twice | — |
+
+$\Phi$ in the oracles is integrated by Simpson rather than taken from an `erf` approximation: A&S
+7.1.26's ~1.5e-7 is not accurate enough once a density multiplies $\ln \Phi$ by $n$.
 
 ## Stage 5: the research questions
 
@@ -172,7 +183,7 @@ None is obviously right, so it is a decision gate rather than an implementation 
 | RQ2 | Error of the bivariate $(\bar Y, S)$ approximation vs. $k$ and censored fraction | `scipy.stats.truncnorm` + Monte Carlo |
 | RQ3 | Does the binomial censored-count term carry information the truncated moments do not? | The composite with vs. without the term |
 | RQ4 | Do the terms' Fisher weights sum to $E[\text{score}^2]$ of the composite? | Quadrature / Monte Carlo score outer product |
-| RQ5 | How much does the Wan/Luo median–IQR conversion lose against the exact order-statistic form? | The exact density above |
+| RQ5 | How much does the Wan/Luo median–IQR conversion lose against the exact order-statistic form? | 4b's density; a *qualitative* answer (they differ by more than 1 nat on a realistic record) is already committed, the magnitude as a function of `n` is not |
 | RQ6 | Deferred, documented: `n` as a function of a covariate — out of scope per #188, that is ordinary covariate modeling | — |
 
 ## Known limitations
@@ -184,7 +195,10 @@ None is obviously right, so it is a decision gate rather than an implementation 
 - `mbma_truncated_summary` requires `additive_normal` and scores the mean and count only; a
   reported dispersion, and a prediction-dependent $\sigma$, must be authored in the term grammar by
   hand.
-- The median–IQR order-statistic composite does not exist yet.
-- The research questions below are stated but not yet answered with measured numbers: stage 4a's
-  evidence bounds the *implementation* against integrated moments, not the central-limit
-  approximation itself against simulation.
+- `mbma_order_statistic_summary` declares `MonteCarloScore`, so the expected-FIM information kinds
+  and the natural-gradient/Fisher-scoring optimizers reject it by name; the default `Rtr` fits it.
+  A censored reported quantile is an explicit error, and its simulation keeps `custom`'s
+  Gaussian-around-prediction draw rather than the order statistic's own distribution.
+- The research questions below are stated but not yet answered with measured numbers: stages 4a/4b
+  bound the *implementations* against integrated moments and the discrete density, not the
+  central-limit approximation in 4a against simulation.
