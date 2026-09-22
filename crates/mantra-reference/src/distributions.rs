@@ -249,8 +249,17 @@ pub fn reference_log_density(family: F, y: f64, p: &[f64]) -> Result<f64, String
     }
 }
 
-/// `ln P(Y <= y)` for the families whose CDF is closed-form; `None` otherwise.
+/// `ln P(Y < y)` (the strict left tail, matching production's own convention) for a family whose
+/// CDF is closed-form; `None` for the four families with no production CDF at all (`skew_normal`,
+/// `beta_binomial`, `shifted_binomial`, `ordered_logistic`). Covers the original elementary-CDF
+/// families below plus, via [`extended_log_cdf`], the issue #82 stage 8 incomplete-gamma/-beta and
+/// elementary discrete step families (issue #204) — by a genuinely different algorithm from
+/// production's continued-fraction/series evaluation in each case (direct pmf summation for the
+/// discrete families, quadrature of [`reference_log_density`] for the continuous ones).
 pub fn reference_log_cdf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>> {
+    if let Some(result) = extended_log_cdf(family, y, p) {
+        return Some(result);
+    }
     let cdf = match family {
         F::Normal => reference_normal_cdf((y - p[0]) / p[1]),
         F::Cauchy => 0.5 + ((y - p[0]) / p[1]).atan() / PI,
@@ -291,10 +300,14 @@ fn natural_cdf(family: F, y: f64, p: &[f64]) -> Option<f64> {
         .map(f64::exp)
 }
 
-/// `ln P(Y > y)` for the families whose survival function is closed-form; `None` otherwise. Each
-/// survival function is written directly (not as `1 - CDF`), so a tail where the CDF is within
-/// rounding of 1 is still accurate.
+/// `ln P(Y > y)` for the families whose survival function is closed-form; `None` for the four
+/// families with no production CDF at all (see [`reference_log_cdf`]). Each survival function is
+/// written directly (not as `1 - CDF`), so a tail where the CDF is within rounding of 1 is still
+/// accurate; the same is true of the issue #204 extension in [`extended_log_sf`].
 pub fn reference_log_sf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>> {
+    if let Some(result) = extended_log_sf(family, y, p) {
+        return Some(result);
+    }
     let survival = match family {
         F::Normal => reference_normal_cdf(-(y - p[0]) / p[1]),
         F::Cauchy => 0.5 - ((y - p[0]) / p[1]).atan() / PI,
@@ -346,6 +359,294 @@ pub fn reference_interval_log_mass(
     } else {
         Err(format!("interval mass {mass} is not representable"))
     })
+}
+
+// ---- issue #82 stage 8 oracle extension: incomplete-gamma/-beta and discrete step CDFs
+// (issue #204) ---------------------------------------------------------------------------------
+//
+// Production computes these families' CDFs/SFs with `lgamma_p`/`lgamma_q`/`lgamma_ix` — a
+// continued-fraction/series evaluation of the regularized incomplete gamma/beta functions. The
+// oracle must not share that algorithm, so: the discrete families are checked by direct pmf
+// summation (exact, no series), and the continuous families by numerical quadrature of this
+// module's own elementary `reference_log_density` under a smoothing change of variables (the same
+// substitutions `library_grid.rs`'s `integrate()` uses for these family shapes), never by forming
+// an incomplete gamma/beta value directly.
+
+/// `ln P(Y < y)` for a discrete or continuous stage-8 family; `None` for every other family
+/// (handled, if at all, by the elementary closed forms in [`reference_log_cdf`]).
+fn extended_log_cdf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>> {
+    match family {
+        F::Poisson
+        | F::NegBinomial2
+        | F::Binomial
+        | F::Bernoulli
+        | F::Geometric
+        | F::DiscreteUniform => Some(discrete_log_cdf(family, y, p)),
+        F::Gamma
+        | F::GammaMean
+        | F::InvGamma
+        | F::ChiSquare
+        | F::StudentT
+        | F::Beta
+        | F::BetaProportion => Some(continuous_log_cdf(family, y, p)),
+        _ => None,
+    }
+}
+
+/// `ln P(Y > y)`; see [`extended_log_cdf`].
+fn extended_log_sf(family: F, y: f64, p: &[f64]) -> Option<Result<f64, String>> {
+    match family {
+        F::Poisson
+        | F::NegBinomial2
+        | F::Binomial
+        | F::Bernoulli
+        | F::Geometric
+        | F::DiscreteUniform => Some(discrete_log_sf(family, y, p)),
+        F::Gamma
+        | F::GammaMean
+        | F::InvGamma
+        | F::ChiSquare
+        | F::StudentT
+        | F::Beta
+        | F::BetaProportion => Some(continuous_log_sf(family, y, p)),
+        _ => None,
+    }
+}
+
+// -- discrete: direct pmf summation --------------------------------------------------------------
+
+/// The integer lower bound of a discrete stage-8 family's support.
+fn discrete_lower_bound(family: F, p: &[f64]) -> f64 {
+    match family {
+        F::DiscreteUniform => p[0],
+        F::Poisson | F::NegBinomial2 | F::Binomial | F::Bernoulli | F::Geometric => 0.0,
+        _ => unreachable!("discrete_lower_bound called for a non-stage-8-discrete family"),
+    }
+}
+
+/// The integer upper bound of a discrete stage-8 family's support, `None` when unbounded above.
+fn discrete_upper_bound(family: F, p: &[f64]) -> Option<f64> {
+    match family {
+        F::Binomial => Some(p[0]),
+        F::Bernoulli => Some(1.0),
+        F::DiscreteUniform => Some(p[1]),
+        F::Poisson | F::NegBinomial2 | F::Geometric => None,
+        _ => unreachable!("discrete_upper_bound called for a non-stage-8-discrete family"),
+    }
+}
+
+/// `ln P(Y < y)` for a stage-8 discrete family: sums `pmf(k)` over the integers `k` from the
+/// support's lower bound up to (not including) `y` — the same strict convention production and the
+/// scipy grid use, so `y` at or below the lower bound sums to `0.0` and correctly falls into the
+/// `Err` branch (the shared `P = 0` domain-error boundary).
+fn discrete_log_cdf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
+    let mut total = 0.0;
+    let mut k = discrete_lower_bound(family, p);
+    while k < y - 0.5 {
+        total += reference_log_density(family, k, p)
+            .map(f64::exp)
+            .unwrap_or(0.0);
+        k += 1.0;
+    }
+    if total > 0.0 && total.is_finite() {
+        Ok(total.ln())
+    } else {
+        Err(format!(
+            "CDF {total} is not representable on the natural scale"
+        ))
+    }
+}
+
+/// `ln P(Y > y)` for a stage-8 discrete family: sums `pmf(k)` over the integers `k` from `y + 1` up
+/// to the support's upper bound, or (for the three unbounded-above families) until the term is
+/// negligible relative to the running total. Written as a direct forward sum, not `1 - CDF`, so it
+/// stays accurate deep in the right tail.
+fn discrete_log_sf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
+    let upper = discrete_upper_bound(family, p);
+    let mut total = 0.0_f64;
+    let mut k = y + 1.0;
+    let mut steps = 0;
+    loop {
+        if let Some(u) = upper {
+            if k > u + 0.5 {
+                break;
+            }
+        }
+        let term = reference_log_density(family, k, p)
+            .map(f64::exp)
+            .unwrap_or(0.0);
+        total += term;
+        steps += 1;
+        if upper.is_none() && steps > 20 && term < total * 1e-17 {
+            break;
+        }
+        if steps > 200_000 {
+            break; // safety cap; unreached for the grid's moderate parameters
+        }
+        k += 1.0;
+    }
+    if total > 0.0 && total.is_finite() {
+        Ok(total.ln())
+    } else {
+        Err(format!(
+            "survival {total} is not representable on the natural scale"
+        ))
+    }
+}
+
+// -- continuous: quadrature of `reference_log_density` under a smoothing substitution -----------
+
+/// A change of variables `u -> (y, dy/du)` that keeps a stage-8 continuous family's density smooth
+/// and finite over a fixed `u`-range, mirroring `library_grid.rs`'s `integrate()` substitutions.
+enum Substitution {
+    /// `y = exp(u)`, `u` real -- the positive half-line families (no power-law singularity at 0
+    /// survives multiplication by the Jacobian `y`).
+    Exponential,
+    /// `y = centre + scale * tan(u)`, `u` in `(-B, B)` -- the real-line family (`student_t`).
+    Tan { centre: f64, scale: f64 },
+    /// `y = expit(u)`, `u` real -- the `(0, 1)` families.
+    Expit,
+}
+
+impl Substitution {
+    fn for_family(family: F, p: &[f64]) -> Self {
+        match family {
+            F::Gamma | F::GammaMean | F::InvGamma | F::ChiSquare => Substitution::Exponential,
+            F::StudentT => Substitution::Tan {
+                centre: p[1],
+                scale: p[2],
+            },
+            F::Beta | F::BetaProportion => Substitution::Expit,
+            _ => {
+                unreachable!("Substitution::for_family called for a non-stage-8-continuous family")
+            }
+        }
+    }
+
+    /// The fixed `(lower, upper)` bound on `u` the quadrature integrates within.
+    fn bounds(&self) -> (f64, f64) {
+        match self {
+            Substitution::Exponential | Substitution::Expit => (-40.0, 40.0),
+            // `tan` blows up at +/- pi/2; stopped just short of the poles, as in `integrate()`.
+            Substitution::Tan { .. } => (-1.569, 1.569),
+        }
+    }
+
+    /// `(y(u), dy/du)`.
+    fn eval(&self, u: f64) -> (f64, f64) {
+        match self {
+            Substitution::Exponential => (u.exp(), u.exp()),
+            Substitution::Tan { centre, scale } => {
+                (centre + scale * u.tan(), scale / u.cos().powi(2))
+            }
+            Substitution::Expit => {
+                let y = 1.0 / (1.0 + (-u).exp());
+                (y, y * (1.0 - y))
+            }
+        }
+    }
+
+    /// `u(y)`, the inverse of `eval`'s first component.
+    fn inverse(&self, y: f64) -> f64 {
+        match self {
+            Substitution::Exponential => y.ln(),
+            Substitution::Tan { centre, scale } => ((y - centre) / scale).atan(),
+            Substitution::Expit => (y / (1.0 - y)).ln(),
+        }
+    }
+}
+
+/// Absolute-mass tolerance for [`continuous_log_cdf`]/[`continuous_log_sf`]'s quadrature: loose
+/// enough to keep the per-call evaluation count small (`ks_distance` only needs ~1000 calls per
+/// case now, not one per draw, but `production_expressions_match_scipy_and_the_independent_oracle`
+/// still holds the resulting `ln(mass)` to `1e-8` relative), yet tight enough to clear that bound
+/// with margin across every stage-8 family and case.
+const QUADRATURE_TOL: f64 = 1e-10;
+
+/// Adaptive Simpson quadrature of `f` on `[a, b]`: a numerical-integration algorithm, independent
+/// of the continued-fraction/series incomplete-gamma/-beta evaluation this oracle is checking.
+fn adaptive_simpson(f: &dyn Fn(f64) -> f64, a: f64, b: f64, tol: f64) -> f64 {
+    fn simpson(fa: f64, fb: f64, fm: f64, width: f64) -> f64 {
+        width / 6.0 * (fa + 4.0 * fm + fb)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn recurse(
+        f: &dyn Fn(f64) -> f64,
+        a: f64,
+        b: f64,
+        fa: f64,
+        fb: f64,
+        fm: f64,
+        whole: f64,
+        tol: f64,
+        depth: u32,
+    ) -> f64 {
+        let m = (a + b) / 2.0;
+        let (lm, rm) = ((a + m) / 2.0, (m + b) / 2.0);
+        let (flm, frm) = (f(lm), f(rm));
+        let left = simpson(fa, fm, flm, m - a);
+        let right = simpson(fm, fb, frm, b - m);
+        let combined = left + right;
+        if depth == 0 || (combined - whole).abs() <= 15.0 * tol {
+            combined + (combined - whole) / 15.0
+        } else {
+            recurse(f, a, m, fa, fm, flm, left, tol / 2.0, depth - 1)
+                + recurse(f, m, b, fm, fb, frm, right, tol / 2.0, depth - 1)
+        }
+    }
+    let (fa, fb) = (f(a), f(b));
+    let m = (a + b) / 2.0;
+    let fm = f(m);
+    let whole = simpson(fa, fb, fm, b - a);
+    recurse(f, a, b, fa, fb, fm, whole, tol, 40)
+}
+
+/// The substituted integrand `density(y(u)) * dy/du`, `0.0` outside the family's support.
+fn substituted_density<'a>(
+    family: F,
+    sub: &'a Substitution,
+    p: &'a [f64],
+) -> impl Fn(f64) -> f64 + 'a {
+    move |u: f64| {
+        let (y, jacobian) = sub.eval(u);
+        reference_log_density(family, y, p)
+            .map(|ld| ld.exp() * jacobian)
+            .unwrap_or(0.0)
+    }
+}
+
+/// `ln P(Y < y)` for a stage-8 continuous family, by quadrature from the substituted support's
+/// lower bound up to `y`'s image.
+fn continuous_log_cdf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
+    let sub = Substitution::for_family(family, p);
+    let (lower, _) = sub.bounds();
+    let target = sub.inverse(y);
+    let integrand = substituted_density(family, &sub, p);
+    let mass = adaptive_simpson(&integrand, lower, target, QUADRATURE_TOL);
+    if mass > 0.0 && mass.is_finite() {
+        Ok(mass.ln())
+    } else {
+        Err(format!(
+            "CDF {mass} is not representable on the natural scale"
+        ))
+    }
+}
+
+/// `ln P(Y > y)` for a stage-8 continuous family, by quadrature from `y`'s image up to the
+/// substituted support's upper bound -- a direct right-tail integral, not `1 - CDF`.
+fn continuous_log_sf(family: F, y: f64, p: &[f64]) -> Result<f64, String> {
+    let sub = Substitution::for_family(family, p);
+    let (_, upper) = sub.bounds();
+    let target = sub.inverse(y);
+    let integrand = substituted_density(family, &sub, p);
+    let mass = adaptive_simpson(&integrand, target, upper, QUADRATURE_TOL);
+    if mass > 0.0 && mass.is_finite() {
+        Ok(mass.ln())
+    } else {
+        Err(format!(
+            "survival {mass} is not representable on the natural scale"
+        ))
+    }
 }
 
 /// `E[Y]` where it exists in closed form (the same set production supplies).

@@ -11685,7 +11685,7 @@
       "right_vs_scipy": 4.535556941797959e-16,
       "sampler": "Box-Muller normal",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.24158967381113491,
+      "sampler_statistic": 0.24158929183422198,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
@@ -11724,9 +11724,9 @@
       ],
       "right_vs_scipy": 1.6209256159527285e-14,
       "sampler": "normal / sqrt(chi-square / nu)",
-      "sampler_limit": 5.0,
-      "sampler_statistic": 1.3290873308045807,
-      "sampler_statistic_name": "max |z| of mean and variance",
+      "sampler_limit": 1.0,
+      "sampler_statistic": 0.37915040530491145,
+      "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
     {
@@ -11763,7 +11763,7 @@
       "right_vs_scipy": 4.657720580927497e-16,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.26947803006025783,
+      "sampler_statistic": 0.2694489439820314,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
@@ -11801,7 +11801,7 @@
       "right_vs_scipy": 0.0,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.5246872339516685,
+      "sampler_statistic": 0.5246845542055308,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
@@ -11839,7 +11839,7 @@
       "right_vs_scipy": 8.673617379884035e-17,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.35425225674205535,
+      "sampler_statistic": 0.3542516152671659,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
@@ -11877,7 +11877,7 @@
       "right_vs_scipy": 1.657204155801965e-16,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.45897165283862396,
+      "sampler_statistic": 0.458959449189168,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "real line"
     },
@@ -11953,7 +11953,7 @@
       "right_vs_scipy": 3.260631818646575e-16,
       "sampler": "Box-Muller normal",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.3803017716717234,
+      "sampler_statistic": 0.38032879572141187,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -11990,9 +11990,9 @@
       ],
       "right_vs_scipy": 2.5479653976610885e-15,
       "sampler": "Marsaglia-Tsang gamma",
-      "sampler_limit": 5.0,
-      "sampler_statistic": 1.8124923528883643,
-      "sampler_statistic_name": "max |z| of mean and variance",
+      "sampler_limit": 1.0,
+      "sampler_statistic": 0.3772999139972593,
+      "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
     {
@@ -12028,9 +12028,9 @@
       ],
       "right_vs_scipy": 6.917118589570223e-16,
       "sampler": "Marsaglia-Tsang gamma",
-      "sampler_limit": 5.0,
-      "sampler_statistic": 0.438688532774233,
-      "sampler_statistic_name": "max |z| of mean and variance",
+      "sampler_limit": 1.0,
+      "sampler_statistic": 0.3153613068823829,
+      "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
     {
@@ -12066,9 +12066,9 @@
       ],
       "right_vs_scipy": 1.3322676295501878e-15,
       "sampler": "Marsaglia-Tsang gamma",
-      "sampler_limit": 5.0,
-      "sampler_statistic": 2.4479193757987394,
-      "sampler_statistic_name": "max |z| of mean and variance",
+      "sampler_limit": 1.0,
+      "sampler_statistic": 0.379056675965793,
+      "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
     {
@@ -12101,9 +12101,9 @@
       ],
       "right_vs_scipy": 2.4380560517766374e-15,
       "sampler": "Marsaglia-Tsang gamma",
-      "sampler_limit": 5.0,
-      "sampler_statistic": 1.5303991592840376,
-      "sampler_statistic_name": "max |z| of mean and variance",
+      "sampler_limit": 1.0,
+      "sampler_statistic": 0.5823615500424172,
+      "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
     {
@@ -12137,7 +12137,7 @@
       "right_vs_scipy": 1.8503717077085943e-16,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.3642701072211317,
+      "sampler_statistic": 0.36427101016582336,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y >= 0"
     },
@@ -12175,7 +12175,7 @@
       "right_vs_scipy": 0.0,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.2181604860142631,
+      "sampler_statistic": 0.2181796474295407,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -12213,7 +12213,7 @@
       "right_vs_scipy": 2.047841211539562e-16,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.22789949022134615,
+      "sampler_statistic": 0.22790608075022323,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -12251,7 +12251,7 @@
       "right_vs_scipy": 6.069156167689631e-16,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.34560331795336896,
+      "sampler_statistic": 0.34560585320570636,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -12289,7 +12289,7 @@
       "right_vs_scipy": 5.584153177490125e-16,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.31654169595728016,
+      "sampler_statistic": 0.31653319135011204,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -12327,7 +12327,7 @@
       "right_vs_scipy": 0.0,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.22412544114519295,
+      "sampler_statistic": 0.22413942057393024,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -12362,7 +12362,7 @@
       "right_vs_scipy": 1.8762769116165147e-16,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.2719132590730048,
+      "sampler_statistic": 0.27189315690214705,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y > 0"
     },
@@ -12398,7 +12398,7 @@
       "right_vs_scipy": 2.1881758013937973e-16,
       "sampler": "inverse CDF",
       "sampler_limit": 1.0,
-      "sampler_statistic": 0.44146155861871433,
+      "sampler_statistic": 0.4414816337391353,
       "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "y >= y_min"
     },
@@ -12434,9 +12434,9 @@
       ],
       "right_vs_scipy": 2.4424906541753444e-15,
       "sampler": "gamma ratio",
-      "sampler_limit": 5.0,
-      "sampler_statistic": 1.4189300400758353,
-      "sampler_statistic_name": "max |z| of mean and variance",
+      "sampler_limit": 1.0,
+      "sampler_statistic": 0.29077325196504356,
+      "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "0 < y < 1"
     },
     {
@@ -12472,9 +12472,9 @@
       ],
       "right_vs_scipy": 5.773159728050814e-15,
       "sampler": "gamma ratio",
-      "sampler_limit": 5.0,
-      "sampler_statistic": 0.7649816687443082,
-      "sampler_statistic_name": "max |z| of mean and variance",
+      "sampler_limit": 1.0,
+      "sampler_statistic": 0.2897866732277862,
+      "sampler_statistic_name": "KS distance / critical (p = 1e-6)",
       "support": "0 < y < 1"
     },
     {

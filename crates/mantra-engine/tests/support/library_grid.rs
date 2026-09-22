@@ -293,18 +293,53 @@ pub fn expected_score_squared(case: &Case, primary_index: usize, link: Parameter
     }
 }
 
-/// Kolmogorov–Smirnov distance of `draws` from the oracle CDF.
+/// Kolmogorov–Smirnov distance of `draws` from the oracle CDF. Evaluates the (possibly
+/// quadrature-backed, issue #204) oracle CDF at only ~1000 anchors spread through the sorted draws
+/// rather than independently at all of them -- a draw between two anchors gets the cdf linearly
+/// interpolated, which is far more than accurate enough for a goodness-of-fit statistic compared
+/// against a critical value with a generous margin, and turns what would otherwise be tens of
+/// thousands of from-scratch quadratures into about a thousand.
 pub fn ks_distance(family: F, canonical: &[f64], draws: &mut [f64]) -> f64 {
     draws.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let n = draws.len() as f64;
-    draws
-        .iter()
-        .enumerate()
-        .map(|(i, &x)| {
+    let n = draws.len();
+    let stride = (n / 1000).max(1);
+    let mut anchor_indices: Vec<usize> = (0..n).step_by(stride).collect();
+    if *anchor_indices.last().unwrap() != n - 1 {
+        anchor_indices.push(n - 1);
+    }
+    let anchors: Vec<(f64, f64)> = anchor_indices
+        .into_iter()
+        .map(|i| {
+            let x = draws[i];
             let cdf = reference_log_cdf(family, x, canonical)
                 .unwrap()
                 .unwrap()
                 .exp();
+            (x, cdf)
+        })
+        .collect();
+    let cdf_at = |x: f64| -> f64 {
+        let idx = anchors.partition_point(|&(ax, _)| ax <= x);
+        if idx == 0 {
+            anchors[0].1
+        } else if idx >= anchors.len() {
+            anchors[anchors.len() - 1].1
+        } else {
+            let (x0, y0) = anchors[idx - 1];
+            let (x1, y1) = anchors[idx];
+            if x1 > x0 {
+                y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+            } else {
+                y0
+            }
+        }
+    };
+    let n = n as f64;
+    draws
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            let cdf = cdf_at(x);
             ((i + 1) as f64 / n - cdf)
                 .abs()
                 .max((cdf - i as f64 / n).abs())
@@ -405,13 +440,14 @@ pub fn production_errors(case: &Case) -> ProductionErrors {
                     let censored = eval(expression, case, 0.0, None, Some(y)).unwrap();
                     let scipy = rel(censored, -target);
                     out.censored_vs_scipy = Some(out.censored_vs_scipy.unwrap_or(0.0).max(scipy));
-                    // `mantra-reference` does not yet cover every family's CDF (issue #204); only
-                    // compare where it does, rather than requiring parity with the scipy grid.
-                    if let Some(reference) = reference_log_cdf(case.family, y, &canonical) {
-                        let reference = rel(censored, -reference.unwrap());
-                        out.censored_vs_reference =
-                            Some(out.censored_vs_reference.unwrap_or(0.0).max(reference));
-                    }
+                    let reference = rel(
+                        censored,
+                        -reference_log_cdf(case.family, y, &canonical)
+                            .unwrap()
+                            .unwrap(),
+                    );
+                    out.censored_vs_reference =
+                        Some(out.censored_vs_reference.unwrap_or(0.0).max(reference));
                 }
                 // scipy and MANTRA agree this `y` is an exact `P = 0` boundary (e.g. `P(Y < 0)` on
                 // a nonnegative count): both reject it as a domain error rather than returning
@@ -435,11 +471,14 @@ pub fn production_errors(case: &Case) -> ProductionErrors {
                             .unwrap();
                     out.right_vs_scipy =
                         Some(out.right_vs_scipy.unwrap_or(0.0).max(rel(right, -target)));
-                    if let Some(reference) = reference_log_sf(case.family, y, &canonical) {
-                        let reference = rel(right, -reference.unwrap());
-                        out.right_vs_reference =
-                            Some(out.right_vs_reference.unwrap_or(0.0).max(reference));
-                    }
+                    let reference = rel(
+                        right,
+                        -reference_log_sf(case.family, y, &canonical)
+                            .unwrap()
+                            .unwrap(),
+                    );
+                    out.right_vs_reference =
+                        Some(out.right_vs_reference.unwrap_or(0.0).max(reference));
                 }
                 None => {
                     assert!(
@@ -463,15 +502,15 @@ pub fn production_errors(case: &Case) -> ProductionErrors {
                             .unwrap_or(0.0)
                             .max(rel(interval, -log_mass)),
                     );
-                    if let Some(reference) =
+                    let reference =
                         reference_interval_log_mass(case.family, lower, upper, &canonical)
-                    {
-                        out.interval_vs_reference = Some(
-                            out.interval_vs_reference
-                                .unwrap_or(0.0)
-                                .max(rel(interval, -reference.unwrap())),
-                        );
-                    }
+                            .unwrap()
+                            .unwrap();
+                    out.interval_vs_reference = Some(
+                        out.interval_vs_reference
+                            .unwrap_or(0.0)
+                            .max(rel(interval, -reference)),
+                    );
                 }
                 // Same `P = 0` boundary as `logcdf`'s `None` case (production's interval formula
                 // reuses the left-censoring piece at `lower`).
@@ -668,11 +707,7 @@ pub fn sampler_check(case: &Case, n: usize) -> SamplerCheck {
             statistic: statistic / (df as f64 + 6.0 * (2.0 * df as f64).sqrt()),
             limit: 1.0,
         }
-    } else if case.logcdf.is_some()
-        && reference_log_cdf(case.family, case.y[0], &canonical).is_some()
-    {
-        // `mantra-reference` does not yet cover every censorable family's CDF (issue #204); where
-        // it doesn't, the moment check below is this family's sampler evidence instead.
+    } else if case.logcdf.is_some() {
         let d = ks_distance(case.family, &canonical, &mut draws);
         SamplerCheck {
             statistic_name: "KS distance / critical (p = 1e-6)",
