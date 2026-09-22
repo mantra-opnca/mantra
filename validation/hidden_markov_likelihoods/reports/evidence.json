@@ -901,103 +901,103 @@
       },
       {
         "matched": {
-          "ks": 0.02169895341114718,
-          "mean": 0.004911037386916673,
+          "ks": 0.0216989534111479,
+          "mean": 0.00491103753218043,
           "qq": [
             {
-              "observed": -1.848919322262035,
+              "observed": -1.8489193222622742,
               "theoretical": -1.9599639845400523
             },
             {
-              "observed": -1.5440884580649288,
+              "observed": -1.5440884580649386,
               "theoretical": -1.6448536269514724
             },
             {
-              "observed": -1.3272165112029795,
+              "observed": -1.327216511202976,
               "theoretical": -1.4395314709384537
             },
             {
-              "observed": -1.1787417575131887,
+              "observed": -1.178741757513187,
               "theoretical": -1.2815515655445995
             },
             {
-              "observed": -1.061209927410119,
+              "observed": -1.0612099274101179,
               "theoretical": -1.1503493803760079
             },
             {
-              "observed": -0.9754535960974675,
+              "observed": -0.9754535960974681,
               "theoretical": -1.0364333894937894
             },
             {
-              "observed": -0.9104819205248511,
+              "observed": -0.9104819205248526,
               "theoretical": -0.9345892910734801
             },
             {
-              "observed": -0.8592773226730634,
+              "observed": -0.8592773226730657,
               "theoretical": -0.8416212335729141
             },
             {
-              "observed": -0.7997290233153236,
+              "observed": -0.7997290233153248,
               "theoretical": -0.7554150263604691
             },
             {
-              "observed": -0.6970625065112133,
+              "observed": -0.6970625065112145,
               "theoretical": -0.6744897501960818
             },
             {
-              "observed": -0.607289251420717,
+              "observed": -0.607289251420721,
               "theoretical": -0.5977601260424785
             },
             {
-              "observed": -0.524153031558902,
+              "observed": -0.524153031558903,
               "theoretical": -0.5244005127080409
             },
             {
-              "observed": -0.45310022517712806,
+              "observed": -0.4531002251771251,
               "theoretical": -0.4537621901698794
             },
             {
-              "observed": -0.38417437302447893,
+              "observed": -0.3841743730244787,
               "theoretical": -0.3853204664075678
             },
             {
-              "observed": -0.30217676238262053,
+              "observed": -0.3021767623826198,
               "theoretical": -0.3186393639643752
             },
             {
-              "observed": -0.23871299779416855,
+              "observed": -0.2387129977941743,
               "theoretical": -0.2533471031357999
             },
             {
-              "observed": -0.16723359803553603,
+              "observed": -0.16723359803554622,
               "theoretical": -0.18911842627279257
             },
             {
-              "observed": -0.105394140135257,
+              "observed": -0.10539414013525587,
               "theoretical": -0.12566134685507407
             },
             {
-              "observed": -0.041385585193947354,
+              "observed": -0.04138558519394833,
               "theoretical": -0.06270677794321391
             },
             {
-              "observed": 0.0013775971393468315,
+              "observed": 0.0013775971393451619,
               "theoretical": -6.957290648884591e-17
             },
             {
-              "observed": 0.043552913706541026,
+              "observed": 0.043552913706539916,
               "theoretical": 0.06270677794321372
             },
             {
-              "observed": 0.07948428347936362,
+              "observed": 0.0794842834793639,
               "theoretical": 0.12566134685507402
             },
             {
-              "observed": 0.14806642558832073,
+              "observed": 0.1480664255883227,
               "theoretical": 0.18911842627279218
             },
             {
-              "observed": 0.22016547231234027,
+              "observed": 0.22016547231233227,
               "theoretical": 0.25334710313579967
             },
             {
@@ -1005,19 +1005,19 @@
               "theoretical": 0.318639363964375
             },
             {
-              "observed": 0.3742688196019784,
+              "observed": 0.37426881960198405,
               "theoretical": 0.38532046640756756
             },
             {
-              "observed": 0.4498867723620885,
+              "observed": 0.44988677236208907,
               "theoretical": 0.4537621901698793
             },
             {
-              "observed": 0.526449959272484,
+              "observed": 0.5264499592724872,
               "theoretical": 0.5244005127080404
             },
             {
-              "observed": 0.598453798830962,
+              "observed": 0.5984537988309756,
               "theoretical": 0.5977601260424783
             },
             {
@@ -1025,19 +1025,19 @@
               "theoretical": 0.6744897501960814
             },
             {
-              "observed": 0.7058175742310435,
+              "observed": 0.7058175742309918,
               "theoretical": 0.7554150263604691
             },
             {
-              "observed": 0.7878053018933538,
+              "observed": 0.7878053018933544,
               "theoretical": 0.8416212335729139
             },
             {
-              "observed": 0.8928372537336751,
+              "observed": 0.8928372537336811,
               "theoretical": 0.9345892910734797
             },
             {
-              "observed": 1.0143183913562646,
+              "observed": 1.0143183913562643,
               "theoretical": 1.036433389493789
             },
             {
@@ -1045,7 +1045,7 @@
               "theoretical": 1.1503493803760074
             },
             {
-              "observed": 1.2299525071621016,
+              "observed": 1.2299525071620636,
               "theoretical": 1.2815515655445995
             },
             {
@@ -1053,52 +1053,52 @@
               "theoretical": 1.4395314709384532
             },
             {
-              "observed": 1.6274243241719997,
+              "observed": 1.6274243241719806,
               "theoretical": 1.644853626951471
             },
             {
-              "observed": 2.00234897444752,
+              "observed": 2.002348974447311,
               "theoretical": 1.9599639845400514
             }
           ],
           "records": 5600,
-          "sd": 0.9682784960121417
+          "sd": 0.9682784963284758
         },
         "scenario": "two_state",
         "wrong": {
-          "ks": 0.17552843016380437,
-          "mean": 0.016690449379536794,
+          "ks": 0.17552843016380415,
+          "mean": 0.016690449379532412,
           "qq": [
             {
               "observed": -1.7444732632260596,
               "theoretical": -1.9599639845400523
             },
             {
-              "observed": -1.4737829610967925,
+              "observed": -1.4737829610967919,
               "theoretical": -1.6448536269514724
             },
             {
-              "observed": -1.2120463449028387,
+              "observed": -1.2120463449028427,
               "theoretical": -1.4395314709384537
             },
             {
-              "observed": -1.0220296794233474,
+              "observed": -1.022029679423342,
               "theoretical": -1.2815515655445995
             },
             {
-              "observed": -0.9227333790985769,
+              "observed": -0.9227333790985789,
               "theoretical": -1.1503493803760079
             },
             {
-              "observed": -0.8697964096818958,
+              "observed": -0.869796409681897,
               "theoretical": -1.0364333894937894
             },
             {
-              "observed": -0.8183746126353201,
+              "observed": -0.8183746126353214,
               "theoretical": -0.9345892910734801
             },
             {
-              "observed": -0.7729350481928846,
+              "observed": -0.7729350481928808,
               "theoretical": -0.8416212335729141
             },
             {
@@ -1106,59 +1106,59 @@
               "theoretical": -0.7554150263604691
             },
             {
-              "observed": -0.5683962381356673,
+              "observed": -0.5683962381356668,
               "theoretical": -0.6744897501960818
             },
             {
-              "observed": -0.46784025094516213,
+              "observed": -0.46784025094516274,
               "theoretical": -0.5977601260424785
             },
             {
-              "observed": -0.37127682986512955,
+              "observed": -0.37127682986512706,
               "theoretical": -0.5244005127080409
             },
             {
-              "observed": -0.2758251464885967,
+              "observed": -0.27582514648858697,
               "theoretical": -0.4537621901698794
             },
             {
-              "observed": -0.19409556652451246,
+              "observed": -0.19409556652450358,
               "theoretical": -0.3853204664075678
             },
             {
-              "observed": -0.11525467062665447,
+              "observed": -0.11525467062665531,
               "theoretical": -0.3186393639643752
             },
             {
-              "observed": -0.04367822282792691,
+              "observed": -0.04367822282792509,
               "theoretical": -0.2533471031357999
             },
             {
-              "observed": -0.01409305504049394,
+              "observed": -0.014093055040494634,
               "theoretical": -0.18911842627279257
             },
             {
-              "observed": 0.01754746812639947,
+              "observed": 0.017547468126398357,
               "theoretical": -0.12566134685507407
             },
             {
-              "observed": 0.045838063390255875,
+              "observed": 0.04583806339026089,
               "theoretical": -0.06270677794321391
             },
             {
-              "observed": 0.14154697142621633,
+              "observed": 0.14154697142622025,
               "theoretical": -6.957290648884591e-17
             },
             {
-              "observed": 0.2248508551149734,
+              "observed": 0.22485085511497285,
               "theoretical": 0.06270677794321372
             },
             {
-              "observed": 0.2972628060984399,
+              "observed": 0.297262806098435,
               "theoretical": 0.12566134685507402
             },
             {
-              "observed": 0.3119453185018496,
+              "observed": 0.31194531850185014,
               "theoretical": 0.18911842627279218
             },
             {
@@ -1166,19 +1166,19 @@
               "theoretical": 0.25334710313579967
             },
             {
-              "observed": 0.445312565998307,
+              "observed": 0.44531256599830177,
               "theoretical": 0.318639363964375
             },
             {
-              "observed": 0.506323987559848,
+              "observed": 0.5063239875598476,
               "theoretical": 0.38532046640756756
             },
             {
-              "observed": 0.5381963416254076,
+              "observed": 0.5381963416254075,
               "theoretical": 0.4537621901698793
             },
             {
-              "observed": 0.6196254084554974,
+              "observed": 0.6196254084555013,
               "theoretical": 0.5244005127080404
             },
             {
@@ -1186,7 +1186,7 @@
               "theoretical": 0.5977601260424783
             },
             {
-              "observed": 0.7796570111796002,
+              "observed": 0.7796570111796003,
               "theoretical": 0.6744897501960814
             },
             {
@@ -1194,7 +1194,7 @@
               "theoretical": 0.7554150263604691
             },
             {
-              "observed": 0.8682934052303424,
+              "observed": 0.8682934052303428,
               "theoretical": 0.8416212335729139
             },
             {
@@ -1202,23 +1202,23 @@
               "theoretical": 0.9345892910734797
             },
             {
-              "observed": 0.9049531165292287,
+              "observed": 0.904953116529237,
               "theoretical": 1.036433389493789
             },
             {
-              "observed": 0.9061216742036142,
+              "observed": 0.9061216742036212,
               "theoretical": 1.1503493803760074
             },
             {
-              "observed": 0.9061599254482775,
+              "observed": 0.9061599254482763,
               "theoretical": 1.2815515655445995
             },
             {
-              "observed": 0.9061602331918528,
+              "observed": 0.9061602331918537,
               "theoretical": 1.4395314709384532
             },
             {
-              "observed": 0.9061602335925267,
+              "observed": 0.9061602335925262,
               "theoretical": 1.644853626951471
             },
             {
@@ -1227,7 +1227,7 @@
             }
           ],
           "records": 5600,
-          "sd": 0.7922423359779088
+          "sd": 0.7922423359779083
         },
         "wrong_parameter": "DELTA",
         "wrong_shift": 1.5
@@ -1354,83 +1354,6 @@
     ]
   },
   "generality": {
-    "beta_default_rtr": {
-      "runs": [
-        {
-          "converged": true,
-          "estimate": 46.1941918153967,
-          "final_gradient_norm": 1.961102350731429e-6,
-          "iterations": 8,
-          "seconds": 0.309214042,
-          "seed": 1
-        },
-        {
-          "converged": true,
-          "estimate": 40.12273141608701,
-          "final_gradient_norm": 8.545453172952632e-7,
-          "iterations": 8,
-          "seconds": 0.309217458,
-          "seed": 2
-        },
-        {
-          "converged": true,
-          "estimate": 36.61312057400185,
-          "final_gradient_norm": 2.190263134478241e-6,
-          "iterations": 8,
-          "seconds": 0.322251375,
-          "seed": 3
-        },
-        {
-          "converged": true,
-          "estimate": 44.51264703666433,
-          "final_gradient_norm": 0.000028099201121355965,
-          "iterations": 52,
-          "seconds": 0.333313666,
-          "seed": 4
-        },
-        {
-          "converged": true,
-          "estimate": 36.010369914650205,
-          "final_gradient_norm": 2.1000813213606725e-6,
-          "iterations": 8,
-          "seconds": 0.310573,
-          "seed": 5
-        },
-        {
-          "converged": true,
-          "estimate": 36.56151598966161,
-          "final_gradient_norm": 1.162422296734756e-6,
-          "iterations": 8,
-          "seconds": 0.317878958,
-          "seed": 6
-        },
-        {
-          "converged": true,
-          "estimate": 40.06500149044262,
-          "final_gradient_norm": 2.256738903233151e-6,
-          "iterations": 8,
-          "seconds": 0.307556334,
-          "seed": 7
-        },
-        {
-          "converged": true,
-          "estimate": 33.255438071226024,
-          "final_gradient_norm": 1.9444817303933996e-6,
-          "iterations": 9,
-          "seconds": 0.343940292,
-          "seed": 8
-        },
-        {
-          "converged": true,
-          "estimate": 39.44126676389358,
-          "final_gradient_norm": 1.2462677273916333e-6,
-          "iterations": 8,
-          "seconds": 0.308716542,
-          "seed": 9
-        }
-      ],
-      "truth_kappa": 40.0
-    },
     "occasion_chain": {
       "converged": false,
       "iterations": 40,
@@ -1520,7 +1443,7 @@
           "metric_is_monte_carlo": true,
           "objective_final": 389.2332204028592,
           "objective_first": 390.45474888925787,
-          "seconds": 8.170270334,
+          "seconds": 9.861196667,
           "seed": 4
         },
         {
@@ -1529,7 +1452,7 @@
           "metric_is_monte_carlo": true,
           "objective_final": 394.9896650915064,
           "objective_first": 400.16491425992916,
-          "seconds": 5.756285666,
+          "seconds": 6.38565775,
           "seed": 11
         },
         {
@@ -1538,11 +1461,11 @@
           "metric_is_monte_carlo": true,
           "objective_final": 400.82671543461936,
           "objective_first": 401.38630215885553,
-          "seconds": 7.943315042,
+          "seconds": 9.2606265,
           "seed": 22
         }
       ],
-      "seconds": 8.170270334,
+      "seconds": 9.861196667,
       "seeds": [
         4,
         11,
@@ -1800,6 +1723,83 @@
         }
       ],
       "uncertainty_status": "Warning"
+    },
+    "skew_default_rtr": {
+      "runs": [
+        {
+          "converged": true,
+          "estimate": 0.27968444660078706,
+          "final_gradient_norm": 8.834781782863723e-7,
+          "iterations": 12,
+          "seconds": 0.339504,
+          "seed": 1
+        },
+        {
+          "converged": true,
+          "estimate": 0.31322970148869034,
+          "final_gradient_norm": 6.759795718328826e-6,
+          "iterations": 11,
+          "seconds": 0.337629708,
+          "seed": 2
+        },
+        {
+          "converged": true,
+          "estimate": 0.29370587022373035,
+          "final_gradient_norm": 3.4219718741888426e-7,
+          "iterations": 11,
+          "seconds": 0.330925083,
+          "seed": 3
+        },
+        {
+          "converged": true,
+          "estimate": 0.2838630269197067,
+          "final_gradient_norm": 1.7056741692780606e-6,
+          "iterations": 12,
+          "seconds": 0.329197,
+          "seed": 4
+        },
+        {
+          "converged": true,
+          "estimate": 0.29442946884105414,
+          "final_gradient_norm": 8.287940491544527e-6,
+          "iterations": 11,
+          "seconds": 0.3279605,
+          "seed": 5
+        },
+        {
+          "converged": true,
+          "estimate": 0.2852584172625801,
+          "final_gradient_norm": 6.4623499830987985e-9,
+          "iterations": 12,
+          "seconds": 0.352370041,
+          "seed": 6
+        },
+        {
+          "converged": true,
+          "estimate": 0.3002859694338732,
+          "final_gradient_norm": 9.866876378184079e-8,
+          "iterations": 11,
+          "seconds": 0.3287485,
+          "seed": 7
+        },
+        {
+          "converged": true,
+          "estimate": 0.3007588049894156,
+          "final_gradient_norm": 2.676391336418964e-6,
+          "iterations": 11,
+          "seconds": 0.32572125,
+          "seed": 8
+        },
+        {
+          "converged": true,
+          "estimate": 0.28702519109720026,
+          "final_gradient_norm": 9.284531275271537e-6,
+          "iterations": 11,
+          "seconds": 0.326122834,
+          "seed": 9
+        }
+      ],
+      "truth_omega": 0.3
     }
   },
   "implementation": {
@@ -1845,29 +1845,29 @@
     "cost_subject_records": 26,
     "path_cost": [
       {
-        "hidden_markov_ms": 0.079272925,
+        "hidden_markov_ms": 0.076777075,
         "path": "objective value",
-        "plain_poisson_ms": 0.036307275
+        "plain_poisson_ms": 0.03686665
       },
       {
-        "hidden_markov_ms": 0.23165937500000003,
+        "hidden_markov_ms": 0.22654792499999998,
         "path": "eta gradient + Hessian",
-        "plain_poisson_ms": 0.1584271
+        "plain_poisson_ms": 0.15333957499999998
       },
       {
-        "hidden_markov_ms": 1.06818645,
+        "hidden_markov_ms": 1.0533260500000001,
         "path": "joint gradient + Hessian",
-        "plain_poisson_ms": 0.7008156249999999
+        "plain_poisson_ms": 0.68509895
       },
       {
-        "hidden_markov_ms": 47.909377075,
+        "hidden_markov_ms": 48.166275,
         "path": "joint orders 3+4 (dense)",
-        "plain_poisson_ms": 5.0997062500000006
+        "plain_poisson_ms": 4.977600000000001
       },
       {
-        "hidden_markov_ms": 4.93418855,
+        "hidden_markov_ms": 4.9266948,
         "path": "two-phase adjoint gradient",
-        "plain_poisson_ms": 2.5181697749999996
+        "plain_poisson_ms": 2.533553125
       }
     ],
     "theta": {
@@ -1875,7 +1875,7 @@
       "metric_layout": "block-diagonal [fixed | omega | residual]; the closure's theta is [fixed; residual; omega; pi]",
       "monte_carlo_metric": {
         "replicates": 16,
-        "seconds_per_assembly": 0.47581375,
+        "seconds_per_assembly": 0.438907083,
         "subject_scores": 320,
         "subjects": 20
       },
@@ -1939,7 +1939,7 @@
     "fraction_subject_hessians_indefinite": 0.9458333333333333,
     "positive_semidefinite": true,
     "samples": 60,
-    "seconds": 0.839819541,
+    "seconds": 0.833132709,
     "subject_draws": 480,
     "subjects": 8
   },
@@ -2101,7 +2101,7 @@
         "final_gradient_norm": 0.0007594013445938108,
         "iterations": 40,
         "objective": 1282.2468565005413,
-        "seconds": 9.347540167,
+        "seconds": 8.879623042,
         "seed": 1
       },
       {
@@ -2109,7 +2109,7 @@
         "final_gradient_norm": 0.000013223947397033466,
         "iterations": 40,
         "objective": 1229.8759191163747,
-        "seconds": 6.197447583,
+        "seconds": 6.00625225,
         "seed": 2
       },
       {
@@ -2117,7 +2117,7 @@
         "final_gradient_norm": 7.958977034001623e-7,
         "iterations": 8,
         "objective": 1243.8225269560912,
-        "seconds": 4.054493458,
+        "seconds": 3.964834625,
         "seed": 3
       },
       {
@@ -2125,7 +2125,7 @@
         "final_gradient_norm": 4.124312261564254e-6,
         "iterations": 13,
         "objective": 1274.6505629111718,
-        "seconds": 5.501243667,
+        "seconds": 5.383298416,
         "seed": 4
       },
       {
@@ -2133,7 +2133,7 @@
         "final_gradient_norm": 4.809736158499202e-6,
         "iterations": 14,
         "objective": 1284.6099196254206,
-        "seconds": 5.602029625,
+        "seconds": 5.5280647080000005,
         "seed": 5
       },
       {
@@ -2141,7 +2141,7 @@
         "final_gradient_norm": 6.019592742281188e-7,
         "iterations": 14,
         "objective": 1243.409723486222,
-        "seconds": 6.066470334,
+        "seconds": 5.9894870000000004,
         "seed": 6
       },
       {
@@ -2149,7 +2149,7 @@
         "final_gradient_norm": 4.013729674415298e-6,
         "iterations": 26,
         "objective": 1298.6193170480174,
-        "seconds": 8.5565885,
+        "seconds": 8.13400625,
         "seed": 7
       },
       {
@@ -2157,7 +2157,7 @@
         "final_gradient_norm": 1.2792428485565068e-6,
         "iterations": 14,
         "objective": 1253.5118205493764,
-        "seconds": 5.392225125,
+        "seconds": 5.2108782080000005,
         "seed": 8
       },
       {
@@ -2165,7 +2165,7 @@
         "final_gradient_norm": 8.392956345970352e-6,
         "iterations": 23,
         "objective": 1275.5392235175068,
-        "seconds": 10.525876833,
+        "seconds": 11.116707042,
         "seed": 9
       }
     ],

@@ -105,10 +105,10 @@ for c in decoding["pseudo_residuals"]:
 assert censoring["censored"] > 0 and censoring["censored"] < censoring["scored"], "the design must mix censored and observed records"
 assert censoring["viterbi_agreement"] > 0.9, "Viterbi should recover the true state on this well-separated design"
 assert gap["max_abs_z"] < TOL["gap_z"], "gap-dependent transition frequencies vs the declared probabilities"
-beta_estimates = [r["estimate"] for r in generality["beta_default_rtr"]["runs"]]
-beta_estimates.sort()
-beta_median = beta_estimates[len(beta_estimates) // 2]
-assert abs(beta_median - generality["beta_default_rtr"]["truth_kappa"]) / generality["beta_default_rtr"]["truth_kappa"] < TOL["beta_recovery"], "beta_proportion median recovery under the default Rtr"
+skew_estimates = [r["estimate"] for r in generality["skew_default_rtr"]["runs"]]
+skew_estimates.sort()
+skew_median = skew_estimates[len(skew_estimates) // 2]
+assert abs(skew_median - generality["skew_default_rtr"]["truth_omega"]) / generality["skew_default_rtr"]["truth_omega"] < TOL["beta_recovery"], "skew_normal median recovery under the default Rtr"
 occ = generality["occasion_chain"]
 for run in occ["runs"]:
     assert run["objective_final"] <= run["objective_first"], (run["seed"], "the occasion fit must not increase the objective")
@@ -375,7 +375,10 @@ for ax, c in zip(axes[0], decoding["pseudo_residuals"]):
     ax.set_title(f"{c['scenario']}: forward pseudo-residual calibration")
     ax.legend(fontsize=7)
 fig.suptitle("Forward pseudo-residuals are N(0, 1) under the sampling model, not under a shifted emission", y=1.02)
-save(fig, "hidden-markov-decoding")
+fig.tight_layout()
+for ext in ("png", "svg"):
+    fig.savefig(ASSETS / f"hidden-markov-decoding.{ext}", dpi=140, bbox_inches="tight")
+plt.close(fig)
 
 # ---- censoring: a long censored biomarker run ------------------------------------------------------------------
 
@@ -426,16 +429,16 @@ save(fig, "hidden-markov-gap")
 
 fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
 ax = axes[0]
-beta_runs = generality["beta_default_rtr"]["runs"]
-estimates = sorted(r["estimate"] for r in beta_runs)
+skew_runs = generality["skew_default_rtr"]["runs"]
+estimates = sorted(r["estimate"] for r in skew_runs)
 median = estimates[len(estimates) // 2]
-ax.axvline(generality["beta_default_rtr"]["truth_kappa"], color=ds.ORANGE, linestyle="--", label="truth")
+ax.axvline(generality["skew_default_rtr"]["truth_omega"], color=ds.ORANGE, linestyle="--", label="truth")
 ax.scatter(estimates, range(len(estimates)), color=ds.PURPLE, s=40, zorder=3)
 ax.axvline(median, color=ds.TEAL, linestyle=":", label=f"median {median:.1f}")
 ax.set_yticks(range(len(estimates)))
-ax.set_yticklabels([f"seed {r['seed']}" for r in sorted(beta_runs, key=lambda r: r["estimate"])], fontsize=7)
-ax.set_xlabel("KAPPA estimate")
-ax.set_title("beta_proportion (no closed-form Fisher weight)\nfits through the default Rtr via the Monte Carlo metric")
+ax.set_yticklabels([f"seed {r['seed']}" for r in sorted(skew_runs, key=lambda r: r["estimate"])], fontsize=7)
+ax.set_xlabel("OMEGA_SN estimate")
+ax.set_title("skew_normal (no closed-form Fisher weight)\nfits through the default Rtr via the Monte Carlo metric")
 ax.legend(fontsize=7)
 ax = axes[1]
 occ = generality["occasion_chain"]
@@ -522,6 +525,18 @@ for c in decoding["pseudo_residuals"]:
 lines += ["", f"Limits: decoding agreement `{TOL['decode_agreement']:g}`; matched KS `< {TOL['pseudo_ks_matched']:g}`; "
           f"wrong-model KS `> {TOL['pseudo_ks_wrong']:g}` ({sum(c['matched']['records'] for c in decoding['pseudo_residuals'])} "
           "records per matched run).", "",
+          "The `biomarker` scenario behind the left panel below is a two-state disease-severity chain — `low` and "
+          "`high` — observed through one continuous marker rather than a count: `low` is `Normal(pred, SIG)`, "
+          "`high` is `Normal(pred + SHIFT, SIG)` with `SHIFT = 3.0`, `SIG = 0.8`, and transitions "
+          "`P(low -> high) = expit(T_QA) = 0.18`/record, `P(high -> low) = expit(T_AQ) = 0.31`/record (fixture: "
+          "`crates/mantra-engine/tests/support/hidden_markov_scenarios.rs::biomarker`). It is the scenario the "
+          "censored-emissions figure below uses too, since a continuous marker (unlike a Poisson count) is what "
+          "gives a BLQ-style detection limit. Each QQ panel plots a forward pseudo-residual quantile against its "
+          "theoretical `N(0, 1)` quantile twice: once scored under the model the data was actually simulated from "
+          "(`matched`, teal — on the `y = x` line if the chain, its transitions and its emissions are all correct) "
+          "and once scored as if `SHIFT` (`biomarker`, left) or `DELTA` (`two_state`, right) were 1.5 larger than "
+          "the truth (`wrong`, pink — visibly off the line in the tails, with a larger Kolmogorov-Smirnov "
+          "statistic in the legend). A residual diagnostic is only useful if it does both.", "",
           "![Decoding](assets/hidden-markov-decoding.png)", "",
           "### Censored emissions", "",
           "A state's censored branch (the library family's own CDF) scores a censored record without dropping it "
@@ -544,13 +559,13 @@ lines += ["", f"Limits: decoding agreement `{TOL['decode_agreement']:g}`; matche
           "![Gap-dependent transitions](assets/hidden-markov-gap.png)", "",
           "### Generality: the Monte Carlo metric is not hidden-Markov-only", "",
           "The Monte Carlo score-outer-product metric applies to any likelihood with no usable per-record Fisher "
-          "weight, not only a hidden-Markov chain: `beta_proportion` (needs trigamma for a closed form) used to be "
+          "weight, not only a hidden-Markov chain: `skew_normal` (needs Owen's T for a closed form) used to be "
           "refused by every Fisher-type optimizer and had to run under a gradient-only one (`Lbfgs`); it now fits "
           "through the **default `Rtr`**.", "",
-          f"| | over {len(generality['beta_default_rtr']['runs'])} seeds |", "|---|---|",
-          f"| truth (`KAPPA`) | {generality['beta_default_rtr']['truth_kappa']:g} |",
-          f"| median estimate | {sorted(r['estimate'] for r in generality['beta_default_rtr']['runs'])[len(generality['beta_default_rtr']['runs']) // 2]:.2f} |",
-          f"| converged (strict `1e-5` certificate) | {sum(1 for r in generality['beta_default_rtr']['runs'] if r['converged'])}/{len(generality['beta_default_rtr']['runs'])} |",
+          f"| | over {len(generality['skew_default_rtr']['runs'])} seeds |", "|---|---|",
+          f"| truth (`OMEGA_SN`) | {generality['skew_default_rtr']['truth_omega']:g} |",
+          f"| median estimate | {sorted(r['estimate'] for r in generality['skew_default_rtr']['runs'])[len(generality['skew_default_rtr']['runs']) // 2]:.2f} |",
+          f"| converged (strict `1e-5` certificate) | {sum(1 for r in generality['skew_default_rtr']['runs'] if r['converged'])}/{len(generality['skew_default_rtr']['runs'])} |",
           "", "A hidden-Markov chain with a **state-independent** occasion-level random effect (IOV on `CL`, "
           "the chain running unchanged across the occasion switch) fits through the occasion-aware trust-region "
           "fitter (`fit_trust_region_occasion_experimental`), whose metric is likewise the Monte Carlo score outer "

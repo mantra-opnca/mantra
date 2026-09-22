@@ -1094,6 +1094,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "`psi'(x)`, the derivative of `digamma` (issue #82, stage 8a: closed-form Fisher weights for\nthe beta/gamma-family shape parameters need it). Requires `x > 0`.",
+          "properties": {
+            "arg": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "trigamma",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "arg"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "`ln(1 + x)`, exact near `x = 0`; requires `x > -1`.",
           "properties": {
             "arg": {
@@ -1183,6 +1201,146 @@
             "op",
             "left",
             "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The regularized lower incomplete gamma function `P(a, x) = gamma(a, x) / Gamma(a)` (issue\n#82, stage 8a). Requires `a > 0`, `x >= 0`. Legal only inside likelihood expressions (it has\nno elementary closed-form derivative with respect to `a`; the compiler evaluates it, and\npropagates its exact derivative, by running its defining series/continued-fraction algorithm\ndirectly over the dual-number carrier rather than composing a hand-derived closed form — see\n`regularized_gamma_p_dual`).",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lgamma_p",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The regularized upper incomplete gamma function `Q(a, x) = 1 - P(a, x)`, evaluated directly\n(not as `1 - lgamma_p`) so it stays accurate deep in its own tail. Same domain and\nderivative-propagation note as `LgammaP`.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lgamma_q",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The regularized incomplete beta function `I_x(a, b)` (issue #82, stage 8a). Requires\n`a > 0`, `b > 0`, `0 <= x <= 1`. Same derivative-propagation note as `LgammaP`.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "b": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "lgamma_ix",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "x",
+            "a",
+            "b"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln P(a, x)`, computed directly in log space rather than as `lgamma_p(a, x).ln()` (issue #82,\nstage 8e), so it stays finite deep in `P`'s own vanishing tail, where the linear value\nunderflows to an exact `0.0` well before the true probability is anywhere near the smallest\nrepresentable `f64` — not a rare pathology: a family's observed value looking \"surprising\"\nunder a trial parameter is routine during a conditional-mode search or a genuinely mismatched\nfit. Same domain and derivative-propagation note as `LgammaP`; used by `Cdf` construction, not\ndirectly authored by a model.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "ln_lgamma_p",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln Q(a, x)`; see `LnLgammaP`.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "ln_lgamma_q",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`ln I_x(a, b)`; see `LnLgammaP`.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Expression"
+            },
+            "b": {
+              "$ref": "#/$defs/Expression"
+            },
+            "op": {
+              "const": "ln_lgamma_ix",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "x",
+            "a",
+            "b"
           ],
           "type": "object"
         },
@@ -1502,6 +1660,43 @@
           "type": "object"
         }
       ]
+    },
+    "HiddenGeneratorRow": {
+      "additionalProperties": false,
+      "description": "One row of the continuous-time generator matrix `Q` (issue #82, stage 8f): the non-negative\nrates out of `from`. `Q`'s diagonal entry for `from` (`-sum` of these rates) is derived, never\ndeclared, so a row always sums to zero by construction.",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "items": {
+            "$ref": "#/$defs/HiddenGeneratorTarget"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "HiddenGeneratorTarget": {
+      "additionalProperties": false,
+      "description": "The non-negative instantaneous rate of moving directly from the row's `from` state to `state`.",
+      "properties": {
+        "rate": {
+          "$ref": "#/$defs/TermCoefficient"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "rate"
+      ],
+      "type": "object"
     },
     "HiddenState": {
       "additionalProperties": false,
@@ -2339,7 +2534,15 @@
               },
               "type": "array"
             },
+            "transition_rates": {
+              "description": "Continuous-time transitions (issue #82, stage 8f): `exp(Q dt)` from a generator matrix\n`Q` built from these non-negative rates (`Q`'s diagonal, `-sum` of its row, is derived,\nnever declared), evaluated fresh at every step's own gap `dt` — the continuous-time\nanalogue of `transitions`' gap terms, which do not apply here. See\n`docs/likelihood-library.md`.",
+              "items": {
+                "$ref": "#/$defs/HiddenGeneratorRow"
+              },
+              "type": "array"
+            },
             "transitions": {
+              "description": "Discrete-step relative-logit transitions (stage 7). Exactly one of `transitions`/\n`transition_rates` may be non-empty (issue #82, stage 8f).",
               "items": {
                 "$ref": "#/$defs/HiddenTransitionRow"
               },
@@ -2349,8 +2552,7 @@
           "required": [
             "kind",
             "states",
-            "initial",
-            "transitions"
+            "initial"
           ],
           "type": "object"
         }

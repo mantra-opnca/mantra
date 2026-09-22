@@ -89,26 +89,29 @@ multivariate support the grammar does not have): `von_mises`, `wiener`, multivar
 
 ## Censoring, means and information
 
-- **Censoring** is provided in all three directions for every family except `skew_normal` and
-  `beta_binomial` (below): `normal`, `cauchy`, `double_exponential`, `logistic`, `gumbel`, `lognormal`,
-  `exponential`, `weibull`, `frechet`, `rayleigh`, `pareto` have an elementary closed-form CDF;
-  `gamma`, `gamma_mean`, `inv_gamma`, `chi_square`, `poisson` (via the regularized incomplete gamma
-  `lgamma_p`/`lgamma_q`) and `student_t`, `beta`, `beta_proportion`, `binomial`, `neg_binomial_2` (via
-  the regularized incomplete beta `lgamma_ix`) get theirs from the issue #82 stage 8 special-functions
-  substrate; `bernoulli`, `geometric`, `discrete_uniform` have their own elementary step-function CDF
-  (stage 8b) that needs no new special function, only an integer-valued threshold (checked explicitly:
-  the grammar has no `floor`, so a non-integer `lloq`/`uloq` on a discrete family is a record error
-  rather than a silently interpolated value). A left record (BLQ) contributes `-ln P(Y < lloq)`, a
-  right record `-ln P(Y > uloq)` (time-to-event: the event has not happened by `uloq`), and an interval
-  record `-ln P(lloq < Y < uloq)`. Each family supplies `ln F` and `ln(1 - F)` in a form stable in the
-  tail it serves, and the interval is formed as `ln F(u) + ln(1 - F(l)/F(u))`; far in the upper tail
-  (`F(lloq)` within rounding of 1) that mass is a difference of nearly equal CDFs and loses relative
-  precision. `skew_normal` and `beta_binomial` still **reject a censored record of any direction with an
-  explicit error naming the direction**: `skew_normal`'s CDF needs Owen's T function, a different
-  special function from the incomplete gamma/beta family and out of scope for issue #82 — an explicit,
-  permanent limitation, the same treatment as the already-rejected Stan families below; `beta_binomial`'s
-  CDF is a sum that does not reduce to a single regularized-incomplete-beta call the way
-  `binomial`/`neg_binomial_2`'s do.
+- **Censoring** is provided in all three directions for every family except `skew_normal`,
+  `beta_binomial`, `shifted_binomial` and `ordered_logistic` (below): `normal`, `cauchy`,
+  `double_exponential`, `logistic`, `gumbel`, `lognormal`, `exponential`, `weibull`, `frechet`,
+  `rayleigh`, `pareto` have an elementary closed-form CDF; `gamma`, `gamma_mean`, `inv_gamma`,
+  `chi_square`, `poisson` (via the regularized incomplete gamma `lgamma_p`/`lgamma_q`) and `student_t`,
+  `beta`, `beta_proportion`, `binomial`, `neg_binomial_2` (via the regularized incomplete beta
+  `lgamma_ix`) get theirs from the issue #82 stage 8 special-functions substrate; `bernoulli`,
+  `geometric`, `discrete_uniform` have their own elementary step-function CDF (stage 8b) that needs no
+  new special function, only an integer-valued threshold (checked explicitly: the grammar has no
+  `floor`, so a non-integer `lloq`/`uloq` on a discrete family is a record error rather than a silently
+  interpolated value). A left record (BLQ) contributes `-ln P(Y < lloq)`, a right record
+  `-ln P(Y > uloq)` (time-to-event: the event has not happened by `uloq`), and an interval record
+  `-ln P(lloq < Y < uloq)`. Each family supplies `ln F` and `ln(1 - F)` in a form stable in the tail it
+  serves, and the interval is formed as `ln F(u) + ln(1 - F(l)/F(u))`; far in the upper tail (`F(lloq)`
+  within rounding of 1) that mass is a difference of nearly equal CDFs and loses relative precision.
+  `skew_normal`, `beta_binomial`, `shifted_binomial` and `ordered_logistic` still **reject a censored
+  record of any direction with an explicit error naming the direction**: `skew_normal`'s CDF needs
+  Owen's T function, a different special function from the incomplete gamma/beta family and out of
+  scope for issue #82 — an explicit, permanent limitation, the same treatment as the already-rejected
+  Stan families below; `beta_binomial`'s and `shifted_binomial`'s CDFs are sums that do not reduce to a
+  single regularized-incomplete-beta call the way `binomial`/`neg_binomial_2`'s do; `ordered_logistic`'s
+  "censoring" would mean a cutpoint-indexed sum of the elementary logistic CDF, a different shape of
+  computation from every other family's single-argument `F(lloq)`/`F(uloq)` and not implemented.
 - **Expected observation** (the mean, used for IPRED/PRED diagnostics) is provided where it exists in
   closed form; otherwise diagnostics fall back to the prediction itself, and the coverage matrix in
   [`validation/likelihood_library/README.md`](../validation/likelihood_library/README.md) lists which
@@ -257,8 +260,9 @@ records. It is documented, with its evidence and a seizure-count worked example,
   per-record residual, which a chain does not have -- state decoding's forward pseudo-residuals are the
   chain-appropriate diagnostic instead). A discrete or `mixed_likelihood` emission still has no CDF (hence no
   censoring, no decoding pseudo-residual there) for a family that itself has none (`skew_normal`, `beta_binomial`,
-  and a `mixed_likelihood` with a non-empty `exclude` list): the same permanent/documented gap as the plain
-  `distribution`/`mixed_likelihood` kinds, not specific to hidden-Markov chains.
+  `shifted_binomial`, `ordered_logistic`, and a `mixed_likelihood` with a non-empty `exclude` list): the same
+  permanent/documented gap as the plain `distribution`/`mixed_likelihood` kinds, not specific to hidden-Markov
+  chains.
 - `hidden_markov_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
 
 ## Simulation

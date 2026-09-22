@@ -151,17 +151,42 @@ CASES = {
 }
 
 # Families whose scipy CDF is a closed form MANTRA also implements for left, right and interval
-# censoring.
+# censoring (issue #82 stage 8: the incomplete-gamma/-beta families and the elementary discrete
+# step functions joined the original elementary-CDF continuous families).
 CENSORED = {
-    "normal", "cauchy", "double_exponential", "logistic", "gumbel", "lognormal",
-    "exponential", "weibull", "weibull_ph", "gompertz", "log_logistic", "frechet", "rayleigh",
-    "pareto",
+    "normal", "student_t", "cauchy", "double_exponential", "logistic", "gumbel", "lognormal",
+    "gamma", "gamma_mean", "inv_gamma", "chi_square", "exponential", "weibull", "weibull_ph",
+    "gompertz", "log_logistic", "frechet", "rayleigh", "pareto", "beta", "beta_proportion",
+    "poisson", "neg_binomial_2", "binomial", "bernoulli", "geometric", "discrete_uniform",
 }
+
+DISCRETE = {
+    "poisson", "neg_binomial_2", "binomial", "bernoulli", "beta_binomial",
+    "geometric", "shifted_binomial", "discrete_uniform",
+}
+
+
+def discrete_bounds(family, params):
+    """`(lower, upper)` integer support bounds for a discrete family; `upper` is `None` when the
+    support is unbounded above. Used to null out a censoring entry MANTRA itself rejects as a
+    domain error (an exact `P = 0` boundary: e.g. `P(Y < 0)` on a nonnegative-count family), rather
+    than compare against `-inf`."""
+    if family in {"poisson", "neg_binomial_2", "geometric"}:
+        return 0, None
+    if family == "binomial":
+        return 0, int(params["n"])
+    if family == "bernoulli":
+        return 0, 1
+    if family == "discrete_uniform":
+        return int(params["lower"]), int(params["upper"])
+    raise ValueError(family)
+
 
 cases = []
 for family, sets in CASES.items():
     for params, ys in sets:
         d = frozen(family, params)
+        discrete = family in DISCRETE
         if d is None:
             logpdf = [ordered_logistic_logpmf(params, y) for y in ys]
             # Moments of the discrete distribution from its own pmf.
@@ -172,24 +197,55 @@ for family, sets in CASES.items():
             logsf = None
             interval = None
         else:
-            discrete = family in {
-                "poisson", "neg_binomial_2", "binomial", "bernoulli", "beta_binomial",
-                "geometric", "shifted_binomial", "discrete_uniform",
-            }
             logpdf = [float(d.logpmf(y) if discrete else d.logpdf(y)) for y in ys]
             mean = float(d.mean())
             variance = float(d.var())
-            logcdf = [float(d.logcdf(y)) for y in ys] if family in CENSORED else None
-            logsf = [float(d.logsf(y)) for y in ys] if family in CENSORED else None
-            # log P(lower < Y < upper) on the natural scale, for pairs two grid points apart.
-            interval = (
-                [
+            if family in CENSORED and discrete:
+                lower, upper = discrete_bounds(family, params)
+                # MANTRA's contract is strict: `-ln P(Y < lloq)` and `-ln P(Y > uloq)`. scipy's
+                # logcdf/logsf are the non-strict `P(Y <= y)`/`P(Y > y)`; logsf is already the
+                # strict form, logcdf needs the `y - 1` shift. `None` at an exact `P = 0` boundary
+                # (`y` at or below the lower support bound for logcdf, at or above the upper bound
+                # for logsf) — MANTRA rejects that as a domain error rather than returning `-inf`,
+                # so the Rust side checks agreement (it errors too) instead of a numeric comparison.
+                with np.errstate(divide="ignore"):
+                    logcdf = [None if y <= lower else float(d.logcdf(y - 1)) for y in ys]
+                    logsf = [
+                        None if upper is not None and y >= upper else float(d.logsf(y))
+                        for y in ys
+                    ]
+            elif family in CENSORED:
+                logcdf = [float(d.logcdf(y)) for y in ys]
+                logsf = [float(d.logsf(y)) for y in ys]
+            else:
+                logcdf = None
+                logsf = None
+            # log P(lower <= Y < upper) on the natural scale, for pairs two grid points apart.
+            # MANTRA's discrete interval contribution is `F(upper) - F(lower)` with the same strict
+            # `F(x) = P(Y < x)` used for left-censoring (scipy: `cdf(x - 1)`), so it is inclusive at
+            # `lower` and exclusive at `upper` -- not the continuous families' `lo < Y < hi`.
+            # `log_mass` is `None` when `lo` sits at (or below) the family's exact lower support
+            # boundary: `F(lo)` there needs the same shape parameter as plain left-censoring at
+            # `lo`, which MANTRA rejects as a domain error (a `P = 0` boundary), independent of
+            # whether the requested mass is nonzero.
+            if family in CENSORED and discrete:
+                lower, _ = discrete_bounds(family, params)
+                with np.errstate(divide="ignore"):
+                    interval = [
+                        [
+                            float(lo),
+                            float(hi),
+                            None if lo <= lower else float(np.log(d.cdf(hi - 1) - d.cdf(lo - 1))),
+                        ]
+                        for lo, hi in zip(ys[:-2], ys[2:])
+                    ]
+            elif family in CENSORED:
+                interval = [
                     [float(lo), float(hi), float(np.log(d.cdf(hi) - d.cdf(lo)))]
                     for lo, hi in zip(ys[:-2], ys[2:])
                 ]
-                if family in CENSORED
-                else None
-            )
+            else:
+                interval = None
         if not (np.isfinite(mean) and np.isfinite(variance)):
             mean = None if not np.isfinite(mean) else mean
             variance = None if not np.isfinite(variance) else variance
