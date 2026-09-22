@@ -130,6 +130,76 @@ pub fn scenarios() -> Vec<Scenario> {
     ]
 }
 
+/// Residual-model scenarios (issue #188): `power_normal`, `combined_sd_normal` and
+/// `sample_size_scaled` (`transform_both_sides` has its own dedicated recovery study — see the
+/// comment above the removed scenario below). All declare
+/// `ExpectedInformationSupport::ClosedForm`, so the default `Rtr` fits them, same as the plain
+/// additive-family kinds.
+pub fn residual_model_scenarios() -> Vec<Scenario> {
+    vec![
+        Scenario {
+            label: "power_normal",
+            family: "power_normal",
+            likelihood: Some(
+                json!({"kind": "power_normal", "sigma_prop": "SIGMA_PROP", "power": "POWER"}),
+            ),
+            times: None,
+            optimizer: OptimizerKind::Rtr,
+            dose: 100.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![
+                ("SIGMA_PROP", 0.15, json!("nonnegative"), 0.3),
+                ("POWER", 1.3, json!("real"), 0.8),
+            ],
+            mixed: None,
+        },
+        Scenario {
+            label: "combined_sd_normal",
+            family: "combined_sd_normal",
+            likelihood: Some(
+                json!({"kind": "combined_sd_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}),
+            ),
+            times: None,
+            optimizer: OptimizerKind::Rtr,
+            dose: 100.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![
+                ("SIGMA_ADD", 0.3, json!("nonnegative"), 0.6),
+                ("SIGMA_PROP", 0.15, json!("nonnegative"), 0.3),
+            ],
+            mixed: None,
+        },
+        // `transform_both_sides` is not exercised here: this module's generic `simulated_population`
+        // draws from the production `custom`-likelihood fallback sampler (a plain Gaussian around
+        // the raw prediction), which does not respect `box_cox`'s `y > 0` requirement and fails the
+        // fit's conditional-mode search. `transform_both_sides` has its own dedicated recovery study
+        // with a proper box_cox-consistent hand-simulator, in
+        // `crates/mantra-fit/examples/tbs_likelihood_evidence.rs` /
+        // `validation/tbs_likelihoods/README.md` — see that study's own note on why it pairs
+        // `box_cox` with `additive_normal`, not `proportional_normal` (a fitted power transform
+        // combined with an error model that also scales as a power of the transformed prediction is
+        // a much harder-to-separate combination).
+        Scenario {
+            label: "sample_size_scaled (n = 12, proportional error)",
+            family: "sample_size_scaled",
+            likelihood: Some(json!({
+                "kind": "sample_size_scaled",
+                "n": {"kind": "constant", "value": 12.0},
+                "error": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}
+            })),
+            times: None,
+            optimizer: OptimizerKind::Rtr,
+            dose: 100.0,
+            structural: (4.0, 20.0),
+            parameters: Value::Null,
+            residuals: vec![("SIGMA_PROP", 0.15, json!("nonnegative"), 0.3)],
+            mixed: None,
+        },
+    ]
+}
+
 /// Mixture and inflation scenarios (issue #82, stage 5). A mixture has no closed-form Fisher weight,
 /// but its exact expectation is summed at run time, so the default `Rtr` fits them.
 pub fn mixed_scenarios() -> Vec<Scenario> {

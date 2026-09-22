@@ -335,7 +335,29 @@ change of variables in the density requires.
   `combined_sd_normal` (`docs/likelihood-library.md`'s "Built-in normal-family residual models" section
   above), each evaluated at `V(g(pred))` instead of `V(pred)` — so `proportional_normal` here means "variance
   scales with the transformed prediction". Every shape/scale parameter of both `transform` and `error` must
-  have `role: residual`.
+  have `role: residual`. Written out, `V(g(pred))` per `error` kind (`u = g(pred)`, the transformed
+  prediction):
+
+  | `error` | `V(u)` |
+  |---|---|
+  | `additive_normal` | `sigma_add^2` |
+  | `proportional_normal` | `(sigma_prop * u)^2` |
+  | `combined_normal` | `sigma_add^2 + (sigma_prop * u)^2` |
+  | `power_normal` | `(sigma_prop * \|u\|^power)^2` |
+  | `combined_sd_normal` | `(sigma_add + sigma_prop * \|u\|)^2` |
+
+  **This is not the classical NONMEM/Monolix "log-transform-both-sides with combined error" trick.** That
+  pattern (e.g. NONMEM `$ERROR`: `Y = LOG(IPRED) + EPS(1)*SQRT(SIGMA_PROP**2 + (SIGMA_ADD/IPRED)**2)`) is a
+  **first-order delta-method linearization** of an *identity-scale* combined-normal model
+  (`Y ~ N(IPRED, sigma_add^2 + (sigma_prop*IPRED)^2)`) onto the log scale: since `d(ln y)/dy = 1/y`,
+  `Var(ln Y) ≈ Var(Y)/IPRED^2 = sigma_prop^2 + (sigma_add/IPRED)^2` — proportional error becomes a *constant*
+  term on the log scale, and additive error becomes a term that *shrinks* as `1/IPRED`. `transform_both_sides`'s
+  `combined_normal` is a different, **exact** (not linearized) model: `sigma_add^2 + (sigma_prop*g(pred))^2` is
+  the actual declared variance *on the transformed scale*, growing with `g(pred)` (e.g. `ln(pred)`), not
+  shrinking as `1/pred`. The two are genuinely different distributions, not two notations for the same one —
+  reproducing NONMEM's exact delta-method formula needs a `custom` likelihood today (it is not one of the five
+  `error` kinds above); if this is a pattern you need supported as a named built-in `error` kind, say so and
+  it can be scoped as a follow-up to issue #188.
 - **Censoring**: left (BLQ) only, matching every other built-in normal-family kind —
   `-ln(Phi((g(lloq)-g(pred))/sqrt(V(g(pred)))))`, no Jacobian term (censoring contributes a probability, not a
   density).
@@ -371,8 +393,10 @@ n`, the standard variance-of-the-mean scaling (e.g. `N(IPRED, sigma)` becomes `N
 ```
 
 - **`error`** is a [`TbsErrorModel`](#transform-both-sides-dtbs) — `additive_normal`, `proportional_normal`,
-  `combined_normal`, `power_normal` or `combined_sd_normal` — evaluated on the *raw* prediction (there is no
-  transform here, unlike `transform_both_sides`): `nll = 0.5*(ln(2*pi*V(pred)/n) + (y-pred)^2*n/V(pred))`.
+  `combined_normal`, `power_normal` or `combined_sd_normal`, `V(pred)` per kind exactly the table in the
+  "Transform-both-sides (dTBS)" section above (`u = pred` here, since there is no transform) — evaluated on
+  the *raw* prediction (there is no transform here, unlike `transform_both_sides`): `nll =
+  0.5*(ln(2*pi*V(pred)/n) + (y-pred)^2*n/V(pred))`.
 - **`n`** is currently `{"kind": "constant", "value": c}` only — a declared, fixed sample size. An
   **event-declared per-record `n`** (the common MBMA case, where `n` varies by timepoint/arm) needs a new
   `EventKind` variant threaded through every structural kernel's event loop; that is real, separately-scoped

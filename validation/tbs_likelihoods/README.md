@@ -75,6 +75,28 @@ For each transform family and shape-parameter setting, `observed_nll` and the cl
 ### Figure
 
 ![Accuracy](assets/tbs-likelihoods-accuracy.png)
+
+### Parameter recovery through the default `Rtr`
+
+`box_cox` paired with `additive_normal` — the classical dTBS pairing, since the transform's job is to bring the data onto a scale where additive, constant-variance noise applies (a fitted transform combined with an error model that *also* scales as a power of the transformed prediction, e.g. `proportional_normal`, makes the two jointly control something like a power-law scaling of variance with `pred` — a much harder-to-separate combination not exercised here; `proportional_normal`'s formula correctness on the transformed scale is checked directly above, and in `transform_both_sides_proportional_error_scales_with_the_transformed_prediction`). 9 independent datasets (60 subjects, 6 observations each) are simulated from the true transformed-scale generating process (drawing `z ~ N(0,1)` and inverting `box_cox` in closed form — not the production `custom`-likelihood fallback sampler described in "Known limitation" below) and refit from a perturbed start.
+
+| parameter | truth | median estimate | IQR | converged |
+|---|--:|--:|---|:-:|
+| `LAMBDA` | 0.4 | 0.386 (-3.4%) | 0.366 to 0.404 | 9/9 |
+| `SIGMA_ADD` | 0.15 | 0.146 (-2.9%) | 0.143 to 0.15 | 9/9 |
+
+As a cross-check independent of the optimizer: summing the production `observed_nll` over every simulated `(pred, y)` pair, the true parameters give -39.56, the fit's median estimate gives -39.40 — the two agree closely, as expected for a converged fit recovering the true optimum (not just a lower-NLL point the search happened to prefer).
+
+### Skew normalization
+
+The same simulated data, viewed on the identity scale (`y - pred`) vs. the `box_cox`-transformed scale (`g(y) - g(pred)`) it is actually fit on: the transform's job is to make this second distribution closer to a symmetric, constant-variance Gaussian.
+
+| scale | skewness |
+|---|--:|
+| identity (`y - pred`) | 0.156 |
+| `box_cox`-transformed (`g(y) - g(pred)`) | 0.038 |
+
+![Skew normalization](assets/tbs-likelihoods-skew.png)
 <!-- evidence:end -->
 
 ## Known limitation

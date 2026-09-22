@@ -106,6 +106,8 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_hidden_markov_likelihoods.py .
     ./target/release/examples/tbs_likelihood_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_tbs_likelihoods.py .
+    ./target/release/examples/residual_model_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_residual_models.py .
     ./target/release/mantra simulate validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.events.json --output validation/tbs_likelihoods/reports/box_cox_predictions.json
     ./target/release/mantra evaluate-population validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.model.json validation/tbs_likelihoods/fixtures/one_compartment_tbs_box_cox.events.json --output validation/tbs_likelihoods/reports/box_cox_laplace_objective.json
     ./target/release/mantra simulate validation/mbma/fixtures/one_compartment_sample_size_scaled.model.json validation/mbma/fixtures/one_compartment_sample_size_scaled.events.json --output validation/mbma/reports/sample_size_scaled_predictions.json

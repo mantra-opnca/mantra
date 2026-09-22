@@ -10,12 +10,36 @@
 //! `validation/scripts/plot_tbs_likelihoods.py` renders the figure and README table from this
 //! file; nothing in the README is typed by hand.
 
-use mantra_model::{evaluate_likelihood_expression, CensoringLimits, ResidualError};
+use mantra_data::{
+    compile_events, DoseAdministration, EventKind, EventRecord, SegmentedPopulation,
+};
+use mantra_engine::rng::KeyedRng;
+use mantra_engine::{simulate_subject_stochastic, SimulationConfig};
+use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_model::{
+    evaluate_likelihood_expression, CensoringLimits, ExecutableModelPlan, ResidualError,
+    RuntimePolicy,
+};
+use mantra_types::SubjectId;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+const RECOVERY_SUBJECTS: usize = 60;
+const RECOVERY_TIMES: [f64; 6] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0];
+const RECOVERY_DOSE: f64 = 100.0;
+const RECOVERY_OMEGA: f64 = 0.09;
+const RECOVERY_SEEDS: [u64; 9] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const TRUE_LAMBDA: f64 = 0.4;
+const TRUE_SIGMA_ADD: f64 = 0.15;
+
 fn rel_err(got: f64, want: f64) -> f64 {
     (got - want).abs() / (1.0 + want.abs())
+}
+
+fn quantile(values: &[f64], q: f64) -> f64 {
+    let mut v = values.to_vec();
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    v[((v.len() - 1) as f64 * q).round() as usize]
 }
 
 /// Builds a one-endpoint model package around the standard one-compartment-oral fixture's PK
@@ -260,6 +284,205 @@ fn heavy_tail_t_dist_case(df: f64, sigma_add: f64) -> Value {
     })
 }
 
+/// A `box_cox`/`proportional_normal` transform-both-sides plan on an IV-bolus one-compartment
+/// model, for the recovery and skew-normalization study below.
+// The recovery study pairs `box_cox` with `additive_normal` (not `proportional_normal`, which
+// `box_cox_case`/`tukey_gh_case` above already verify for formula correctness): the classical
+// dTBS use case, since the whole point of the transform is to bring the data onto a scale where
+// *additive*, constant-variance noise applies. `proportional_normal` on an already-power-law
+// (box_cox) scale makes lambda and sigma_prop both control something like a power-law scaling of
+// variance with `pred`, a much harder-to-separate combination — not the case this recovery study
+// is trying to demonstrate.
+fn tbs_recovery_plan(structural: (f64, f64), lambda: f64, sigma_add: f64) -> ExecutableModelPlan {
+    let document = json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "tbs-recovery",
+            "parameters": [
+                {"id": "CL", "value": structural.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": structural.1, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "LAMBDA", "value": lambda, "unit": {"symbol": "1"}, "domain": "real", "role": "residual"},
+                {"id": "SIGMA_ADD", "value": sigma_add, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"},
+            ],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": [[RECOVERY_OMEGA]]}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+            ],
+            "components": [{"kind": "one_compartment_linear", "id": "PK",
+                            "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration",
+                           "likelihood": {"kind": "transform_both_sides",
+                               "transform": {"kind": "box_cox", "lambda": "LAMBDA"},
+                               "error": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}}],
+        },
+        "data_bindings": [], "capability_requirements": [], "extensions": {},
+    });
+    mantra_model::load_model_package(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+fn record(subject: &str, row: usize, time: f64, event: EventKind) -> EventRecord {
+    EventRecord {
+        endpoint: None,
+        subject: SubjectId(subject.into()),
+        time,
+        order: None,
+        source_row: row,
+        event,
+    }
+}
+
+/// Simulates a population from the *true* transformed-scale generating process: draws the
+/// structural prediction (with random effects, no residual noise — the production simulator's
+/// deterministic path) at every subject/time, then draws `z ~ N(0, 1)` itself and inverts
+/// `box_cox` in closed form (`y = (1 + lambda*(g(pred) + sigma*z))^(1/lambda)`) — the transform
+/// the production `custom`-likelihood fallback sampler does *not* perform (this example's own
+/// stand-in for the not-yet-built `LikelihoodFamily`-tagged sampler the README's "Known
+/// limitation" section describes). Returns the compiled population plus every `(pred, y)` pair,
+/// for the skew-normalization comparison.
+fn simulate_tbs_population(
+    truth: &ExecutableModelPlan,
+    lambda: f64,
+    sigma_add: f64,
+    seed: u64,
+) -> (SegmentedPopulation, Vec<(f64, f64)>) {
+    let mut records = Vec::new();
+    for s in 0..RECOVERY_SUBJECTS {
+        let subject = format!("S{s:03}");
+        let mut row = 0;
+        records.push(record(
+            &subject,
+            row,
+            0.0,
+            EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(RECOVERY_DOSE),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        ));
+        for &time in &RECOVERY_TIMES {
+            row += 1;
+            records.push(record(
+                &subject,
+                row,
+                time,
+                EventKind::Observation { value: 1.0 },
+            ));
+        }
+    }
+    let template = compile_events(&records).unwrap();
+    let config = SimulationConfig {
+        seed,
+        replicates: 1,
+        with_random_effects: true,
+        with_residual_noise: false,
+        run_id: None,
+        capture_failures: false,
+        generic_ode_solver: Default::default(),
+    };
+    let mut observed = Vec::new();
+    let mut pairs = Vec::new();
+    for subject in &template.subjects {
+        let simulated = simulate_subject_stochastic(truth, subject, 0, &config).unwrap();
+        let mut rng = KeyedRng::new(seed, None, 0, &subject.subject.0, "tbs_box_cox_noise");
+        for r in simulated {
+            let pred = r.prediction;
+            let g_pred = (pred.powf(lambda) - 1.0) / lambda;
+            // additive_normal on the transformed scale: g(Y) ~ N(g_pred, sigma_add^2), i.e.
+            // g(Y) = g_pred + sigma_add * z. Guard the removable domain (1 + lambda*g(Y) must
+            // stay positive); resampling on a rare invalid draw is exact (not a biased
+            // truncation) since it only re-runs the same N(0,1) draw.
+            let y = loop {
+                let z = rng.sample_standard_normal();
+                let g_y = g_pred + sigma_add * z;
+                let base = 1.0 + lambda * g_y;
+                if base > 0.0 {
+                    break base.powf(1.0 / lambda);
+                }
+            };
+            observed.push((subject.subject.0.clone(), r.source_row, y));
+            pairs.push((pred, y));
+        }
+    }
+    for r in &mut records {
+        if let EventKind::Observation { value } = &mut r.event {
+            *value = observed
+                .iter()
+                .find(|(s, row, _)| *s == r.subject.0 && *row == r.source_row)
+                .map(|(_, _, v)| *v)
+                .expect("every observation was simulated");
+        }
+    }
+    (compile_events(&records).unwrap(), pairs)
+}
+
+/// Simulates `RECOVERY_SEEDS.len()` independent datasets from the true transformed-scale process,
+/// refits each from a perturbed start with the default `Rtr`, and returns per-parameter recovery
+/// summaries plus the pooled `(pred, y)` pairs from the first seed (for the skew-normalization
+/// figure — one dataset's worth is enough to show the shape).
+fn tbs_recovery_and_skew_study() -> (Vec<Value>, Vec<(f64, f64)>) {
+    let truth = tbs_recovery_plan((4.0, 20.0), TRUE_LAMBDA, TRUE_SIGMA_ADD);
+    let start = tbs_recovery_plan(
+        (4.0 * 1.3, 20.0 * 0.8),
+        TRUE_LAMBDA + 0.3,
+        TRUE_SIGMA_ADD * 1.5,
+    );
+    let mut lambda_estimates = Vec::new();
+    let mut sigma_estimates = Vec::new();
+    let mut converged = 0;
+    let mut first_pairs = Vec::new();
+    for (i, &seed) in RECOVERY_SEEDS.iter().enumerate() {
+        let (population, pairs) =
+            simulate_tbs_population(&truth, TRUE_LAMBDA, TRUE_SIGMA_ADD, seed);
+        if i == 0 {
+            first_pairs = pairs;
+        }
+        let config = FitConfig {
+            max_iterations: 120,
+            ..FitConfig::default()
+        };
+        let fit = fit_with_optimizer(
+            OptimizerKind::Rtr,
+            &start,
+            &population,
+            &RuntimePolicy::default(),
+            &config,
+        )
+        .unwrap();
+        if fit.converged {
+            converged += 1;
+        }
+        let fitted = fit.model.compile().expect("the fitted model recompiles");
+        let estimates = fitted.residual_parameter_values();
+        lambda_estimates.push(estimates.iter().find(|(n, _)| n == "LAMBDA").unwrap().1);
+        sigma_estimates.push(estimates.iter().find(|(n, _)| n == "SIGMA_ADD").unwrap().1);
+    }
+    let rows = vec![
+        json!({
+            "parameter": "LAMBDA", "truth": TRUE_LAMBDA,
+            "median": quantile(&lambda_estimates, 0.5),
+            "q25": quantile(&lambda_estimates, 0.25), "q75": quantile(&lambda_estimates, 0.75),
+            "converged": converged, "fits": RECOVERY_SEEDS.len(),
+        }),
+        json!({
+            "parameter": "SIGMA_ADD", "truth": TRUE_SIGMA_ADD,
+            "median": quantile(&sigma_estimates, 0.5),
+            "q25": quantile(&sigma_estimates, 0.25), "q75": quantile(&sigma_estimates, 0.75),
+            "converged": converged, "fits": RECOVERY_SEEDS.len(),
+        }),
+    ];
+    (rows, first_pairs)
+}
+
 fn main() {
     let mut cases = Vec::new();
     for &lambda in &[-1.5_f64, -0.5, 0.001, 0.4, 1.0, 2.5] {
@@ -281,11 +504,50 @@ fn main() {
         .map(|c| c["fisher_weight_max_rel_error"].as_f64().unwrap())
         .fold(0.0_f64, f64::max);
 
+    let (recovery, pairs) = tbs_recovery_and_skew_study();
+    // Cross-check kept even though the recovery study now uses the well-identified
+    // box_cox/additive_normal pairing: confirms the true generating parameters minimize the
+    // summed per-record `observed_nll` on the simulated data, independent of the optimizer.
+    let recovery_diagnostic = {
+        let residual = compile_tbs_model(
+            json!({"kind": "box_cox", "lambda": "LAMBDA"}),
+            json!({"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}),
+            vec![
+                json!({"id": "LAMBDA", "value": TRUE_LAMBDA, "unit": {"symbol": "1"}, "domain": "real", "role": "residual"}),
+                json!({"id": "SIGMA_ADD", "value": TRUE_SIGMA_ADD, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}),
+            ],
+        );
+        let nll_at = |lambda: f64, sigma_add: f64| -> f64 {
+            let params = params_of(&[("LAMBDA", lambda), ("SIGMA_ADD", sigma_add)]);
+            pairs
+                .iter()
+                .map(|(pred, y)| production_nll(&residual, &params, *pred, *y))
+                .sum::<f64>()
+        };
+        let fit_lambda = recovery[0]["median"].as_f64().unwrap();
+        let fit_sigma = recovery[1]["median"].as_f64().unwrap();
+        json!({
+            "nll_sum_at_truth": nll_at(TRUE_LAMBDA, TRUE_SIGMA_ADD),
+            "nll_sum_at_fit_median": nll_at(fit_lambda, fit_sigma),
+        })
+    };
+    let g = |z: f64| (z.powf(TRUE_LAMBDA) - 1.0) / TRUE_LAMBDA;
+    let raw_residuals: Vec<f64> = pairs.iter().map(|(pred, y)| y - pred).collect();
+    let transformed_residuals: Vec<f64> = pairs.iter().map(|(pred, y)| g(*y) - g(*pred)).collect();
+
     let report = json!({
         "cases": cases,
         "summary": {
             "max_nll_rel_error": max_nll_error,
             "max_fisher_weight_rel_error": max_fisher_error,
+        },
+        "recovery": recovery,
+        "recovery_diagnostic": recovery_diagnostic,
+        "skew_normalization": {
+            "lambda": TRUE_LAMBDA,
+            "sigma_add": TRUE_SIGMA_ADD,
+            "raw_residuals": raw_residuals,
+            "transformed_residuals": transformed_residuals,
         },
     });
     std::fs::create_dir_all("validation/tbs_likelihoods/reports").unwrap();
@@ -295,7 +557,7 @@ fn main() {
     )
     .unwrap();
     println!(
-        "wrote validation/tbs_likelihoods/reports/evidence.json ({} cases, max NLL rel error {:.2e}, max Fisher weight rel error {:.2e})",
-        cases.len(), max_nll_error, max_fisher_error
+        "wrote validation/tbs_likelihoods/reports/evidence.json ({} cases, max NLL rel error {:.2e}, max Fisher weight rel error {:.2e}, {} recovery rows, {} skew-plot residuals)",
+        cases.len(), max_nll_error, max_fisher_error, recovery.len(), pairs.len()
     );
 }
