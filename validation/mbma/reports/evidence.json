@@ -1,0 +1,432 @@
+{
+  "order_statistics": {
+    "bin_width": 0.11000000000000003,
+    "curve": [
+      {
+        "bin_probability": 1.1274877001281288e-6,
+        "centre": 2.416600230178197,
+        "density": 7.57030391626977e-6,
+        "discrete_density": 7.57030391626864e-6,
+        "empirical_probability": 0.0,
+        "standard_errors": 0.367829684178655
+      },
+      {
+        "bin_probability": 0.000015802786276760764,
+        "centre": 2.5266002301781967,
+        "density": 0.00011271326919881273,
+        "discrete_density": 0.0001127132691987945,
+        "empirical_probability": 0.000025,
+        "standard_errors": 0.8014630410783964
+      },
+      {
+        "bin_probability": 0.00016405283040677758,
+        "centre": 2.636600230178197,
+        "density": 0.001238003619864445,
+        "discrete_density": 0.0012380036198641822,
+        "empirical_probability": 0.00023333333333333333,
+        "standard_errors": 1.8738957119915094
+      },
+      {
+        "bin_probability": 0.0012503906993689804,
+        "centre": 2.746600230178197,
+        "density": 0.00993664303422025,
+        "discrete_density": 0.009936643034218661,
+        "empirical_probability": 0.0011916666666666666,
+        "standard_errors": 0.5756457681755837
+      },
+      {
+        "bin_probability": 0.006929875666693455,
+        "centre": 2.8566002301781968,
+        "density": 0.05766350906126292,
+        "discrete_density": 0.05766350906125408,
+        "empirical_probability": 0.007,
+        "standard_errors": 0.2928240133388083
+      },
+      {
+        "bin_probability": 0.027657226879695646,
+        "centre": 2.966600230178197,
+        "density": 0.23930753848701156,
+        "discrete_density": 0.23930753848698466,
+        "empirical_probability": 0.027425,
+        "standard_errors": 0.4905565720094585
+      },
+      {
+        "bin_probability": 0.07878286020959964,
+        "centre": 3.076600230178197,
+        "density": 0.7030202214589578,
+        "discrete_density": 0.7030202214588522,
+        "empirical_probability": 0.07844166666666667,
+        "standard_errors": 0.43872718932949817
+      },
+      {
+        "bin_probability": 0.159004302668917,
+        "centre": 3.1866002301781973,
+        "density": 1.4494971866943354,
+        "discrete_density": 1.4494971866942357,
+        "empirical_probability": 0.15840833333333335,
+        "standard_errors": 0.5645640401881674
+      },
+      {
+        "bin_probability": 0.22619429828399357,
+        "centre": 3.296600230178197,
+        "density": 2.0846707670436575,
+        "discrete_density": 2.084670767043543,
+        "empirical_probability": 0.227625,
+        "standard_errors": 1.1846305591151167
+      },
+      {
+        "bin_probability": 0.22619429828399357,
+        "centre": 3.406600230178197,
+        "density": 2.084670767043655,
+        "discrete_density": 2.0846707670435407,
+        "empirical_probability": 0.22591666666666665,
+        "standard_errors": 0.2298808300727142
+      },
+      {
+        "bin_probability": 0.15900430266891666,
+        "centre": 3.5166002301781973,
+        "density": 1.4494971866943278,
+        "discrete_density": 1.4494971866942323,
+        "empirical_probability": 0.16065,
+        "standard_errors": 1.5589754013994688
+      },
+      {
+        "bin_probability": 0.0787828602095996,
+        "centre": 3.626600230178197,
+        "density": 0.7030202214589557,
+        "discrete_density": 0.7030202214588495,
+        "empirical_probability": 0.0784,
+        "standard_errors": 0.49230469668277504
+      },
+      {
+        "bin_probability": 0.027657226879695632,
+        "centre": 3.736600230178197,
+        "density": 0.2393075384870108,
+        "discrete_density": 0.23930753848698402,
+        "empirical_probability": 0.026733333333333335,
+        "standard_errors": 1.951634761656966
+      },
+      {
+        "bin_probability": 0.006929875666693446,
+        "centre": 3.8466002301781974,
+        "density": 0.05766350906126251,
+        "discrete_density": 0.0576635090612538,
+        "empirical_probability": 0.00655,
+        "standard_errors": 1.5862784292674066
+      },
+      {
+        "bin_probability": 0.0012503906993689782,
+        "centre": 3.9566002301781973,
+        "density": 0.009936643034220224,
+        "discrete_density": 0.0099366430342186,
+        "empirical_probability": 0.00125,
+        "standard_errors": 0.003829853435325971
+      },
+      {
+        "bin_probability": 0.00016405283040677723,
+        "centre": 4.066600230178197,
+        "density": 0.0012380036198644429,
+        "discrete_density": 0.0012380036198641866,
+        "empirical_probability": 0.00014166666666666668,
+        "standard_errors": 0.6054998804642557
+      },
+      {
+        "bin_probability": 0.00001580278627676076,
+        "centre": 4.176600230178197,
+        "density": 0.00011271326919881273,
+        "discrete_density": 0.0001127132691987947,
+        "empirical_probability": 8.333333333333334e-6,
+        "standard_errors": 0.6509026158764633
+      },
+      {
+        "bin_probability": 1.127487700128143e-6,
+        "centre": 4.2866002301781965,
+        "density": 7.570303916269837e-6,
+        "discrete_density": 7.570303916268735e-6,
+        "empirical_probability": 0.0,
+        "standard_errors": 0.36782968417865736
+      }
+    ],
+    "monte_carlo_draws": 120000,
+    "normalization": [
+      {
+        "absolute_error": 3.3306690738754696e-15,
+        "integer_rank": true,
+        "integral": 1.0000000000000033,
+        "n": 7.0,
+        "rank": 4.0
+      },
+      {
+        "absolute_error": 1.021405182655144e-14,
+        "integer_rank": true,
+        "integral": 1.0000000000000102,
+        "n": 9.0,
+        "rank": 5.0
+      },
+      {
+        "absolute_error": 2.220446049250313e-16,
+        "integer_rank": false,
+        "integral": 1.0000000000000002,
+        "n": 10.0,
+        "rank": 5.5
+      },
+      {
+        "absolute_error": 9.103828801926284e-15,
+        "integer_rank": true,
+        "integral": 0.9999999999999909,
+        "n": 15.0,
+        "rank": 8.0
+      },
+      {
+        "absolute_error": 4.773959005888173e-15,
+        "integer_rank": true,
+        "integral": 0.9999999999999952,
+        "n": 23.0,
+        "rank": 12.0
+      },
+      {
+        "absolute_error": 3.9968028886505635e-15,
+        "integer_rank": false,
+        "integral": 1.000000000000004,
+        "n": 40.0,
+        "rank": 20.5
+      }
+    ],
+    "prediction": 3.351600230178197,
+    "sigma": 0.45
+  },
+  "recovery": [
+    {
+      "cl_estimates": [
+        4.096497244301643,
+        3.850296560163542,
+        3.977740197512211,
+        3.7771679351685794,
+        3.8464479840099606
+      ],
+      "cl_median": 3.850296560163542,
+      "cl_relative_error": -0.037425859959114516,
+      "cl_truth": 4.0,
+      "control": false,
+      "converged": 5,
+      "fits": 5,
+      "label": "mbma_truncated_summary",
+      "max_final_gradient_norm": 7.832063087417049e-6,
+      "sigma_estimates": [
+        0.46270404821178324,
+        0.45338282069881586,
+        0.4567310565029038,
+        0.46509280984127116,
+        0.4533452229183282
+      ],
+      "sigma_median": 0.4567310565029038,
+      "sigma_relative_error": 0.014957903339786194,
+      "sigma_start": 0.9900000000000001,
+      "sigma_truth": 0.45
+    },
+    {
+      "cl_estimates": [
+        3.4866045040291507,
+        3.36102425039254,
+        3.4044497438380366,
+        3.2523226181836677,
+        3.319987909457869
+      ],
+      "cl_median": 3.36102425039254,
+      "cl_relative_error": -0.159743937401865,
+      "cl_truth": 4.0,
+      "control": true,
+      "converged": 5,
+      "fits": 5,
+      "label": "sample_size_scaled (naive control)",
+      "max_final_gradient_norm": 6.143843229179588e-6,
+      "sigma_estimates": [
+        1.2826525621099636,
+        1.157221686934479,
+        1.237150137164357,
+        1.314850529146596,
+        1.2658034280195705
+      ],
+      "sigma_median": 1.2658034280195705,
+      "sigma_relative_error": 1.8128965067101566,
+      "sigma_start": 0.9900000000000001,
+      "sigma_truth": 0.45
+    },
+    {
+      "cl_estimates": [
+        3.8464881943007465,
+        4.013138576722587,
+        4.397229504159647,
+        4.181394188633684,
+        3.9708145204585104
+      ],
+      "cl_median": 4.013138576722587,
+      "cl_relative_error": 0.0032846441806466675,
+      "cl_truth": 4.0,
+      "control": false,
+      "converged": 5,
+      "fits": 5,
+      "label": "mbma_order_statistic_summary",
+      "max_final_gradient_norm": 2.2716630719432607e-6,
+      "sigma_estimates": [
+        0.4513051969500519,
+        0.443408739061888,
+        0.444467180392971,
+        0.44566067502815143,
+        0.44993601468193345
+      ],
+      "sigma_median": 0.44566067502815143,
+      "sigma_relative_error": -0.009642944381885732,
+      "sigma_start": 0.9900000000000001,
+      "sigma_truth": 0.45
+    },
+    {
+      "cl_estimates": [
+        4.071569921763507,
+        4.092107389511559,
+        4.025291175819337
+      ],
+      "cl_median": 4.071569921763507,
+      "cl_relative_error": 0.017892480440876657,
+      "cl_truth": 4.0,
+      "control": false,
+      "converged": 3,
+      "fits": 3,
+      "label": "mean + SD as two terms",
+      "max_final_gradient_norm": 8.217130429243941e-6,
+      "sigma_estimates": [
+        0.442087339662843,
+        0.4477581675419675,
+        0.44786520731027024
+      ],
+      "sigma_median": 0.4477581675419675,
+      "sigma_relative_error": -0.004981849906738889,
+      "sigma_start": 0.9900000000000001,
+      "sigma_truth": 0.45
+    }
+  ],
+  "truncated_moments": [
+    {
+      "censored_fraction": 0.0,
+      "mean": 3.351600230178199,
+      "mean_relative_error": 1.5900078029047927e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.351600230178146,
+      "oracle_variance": 0.005062499999999126,
+      "retained": 40.0,
+      "threshold": -0.24839976982180323,
+      "variance": 0.0050624999999997955,
+      "variance_relative_error": 1.3226731095845198e-13
+    },
+    {
+      "censored_fraction": 0.05,
+      "mean": 3.4004539545665318,
+      "mean_relative_error": 2.0764928832910006e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.400453954566461,
+      "oracle_variance": 0.0043145411059636145,
+      "retained": 38.0,
+      "threshold": 2.6114160980500394,
+      "variance": 0.004314541105941601,
+      "variance_relative_error": 5.102197515216193e-12
+    },
+    {
+      "censored_fraction": 0.1,
+      "mean": 3.4393493961444417,
+      "mean_relative_error": 2.9826747928072176e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.439349396144339,
+      "oracle_variance": 0.004005424928185588,
+      "retained": 36.0,
+      "threshold": 2.774902025683132,
+      "variance": 0.004005424928154319,
+      "variance_relative_error": 7.806726771030648e-12
+    },
+    {
+      "censored_fraction": 0.2,
+      "mean": 3.509078810407595,
+      "mean_relative_error": 9.428299539953513e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.509078810407926,
+      "oracle_variance": 0.003689334504317243,
+      "retained": 32.0,
+      "threshold": 2.9728706750704,
+      "variance": 0.0036893345043639224,
+      "variance_relative_error": 1.2652482522137004e-11
+    },
+    {
+      "censored_fraction": 0.3,
+      "mean": 3.575116910735393,
+      "mean_relative_error": 1.1303719320340626e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.5751169107353524,
+      "oracle_variance": 0.003564099130906051,
+      "retained": 28.0,
+      "threshold": 3.1156199994595895,
+      "variance": 0.00356409913090529,
+      "variance_relative_error": 2.135490336070809e-13
+    },
+    {
+      "censored_fraction": 0.4,
+      "mean": 3.641357130300852,
+      "mean_relative_error": 1.2439620115197124e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.6413571303008068,
+      "oracle_variance": 0.0035627856985227524,
+      "retained": 24.0,
+      "threshold": 3.2375940337671043,
+      "variance": 0.0035627856985190314,
+      "variance_relative_error": 1.0444023780361226e-12
+    },
+    {
+      "censored_fraction": 0.5,
+      "mean": 3.7106482825394864,
+      "mean_relative_error": 3.997301409240973e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.710648282539338,
+      "oracle_variance": 0.0036792248048301167,
+      "retained": 20.0,
+      "threshold": 3.351600230178197,
+      "variance": 0.003679224804778239,
+      "variance_relative_error": 1.4100191117085001e-11
+    },
+    {
+      "censored_fraction": 0.6,
+      "mean": 3.786235580362153,
+      "mean_relative_error": 2.2637053527679847e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.7862355803620673,
+      "oracle_variance": 0.003946452216977314,
+      "retained": 16.0,
+      "threshold": 3.4656064265892894,
+      "variance": 0.003946452216921622,
+      "variance_relative_error": 1.411202436327827e-11
+    },
+    {
+      "censored_fraction": 0.7,
+      "mean": 3.8731391514782993,
+      "mean_relative_error": 4.357031677486237e-14,
+      "naive_mean": 3.351600230178197,
+      "naive_variance": 0.0050625,
+      "oracle_mean": 3.8731391514781306,
+      "oracle_variance": 0.004464169045583184,
+      "retained": 12.0,
+      "threshold": 3.5875804608968043,
+      "variance": 0.004464169045521435,
+      "variance_relative_error": 1.3832186062032002e-11
+    }
+  ],
+  "truth": {
+    "cl": 4.0,
+    "sigma": 0.45,
+    "v": 20.0
+  }
+}

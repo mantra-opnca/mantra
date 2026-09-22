@@ -2064,12 +2064,16 @@ pub struct CompiledAggregate {
     /// The declared summary statistics this likelihood reads. A record that does not report all
     /// of them cannot be scored by it.
     pub statistic_ids: Vec<SemanticId>,
-    /// The variance of the *reported summary* at a prediction — `V(pred)/n` for
-    /// `sample_size_scaled` — as an expression over the prediction and the record's statistics.
-    /// Simulation draws the summary from this, instead of the per-observation residual model,
-    /// which would be wrong by a factor of the sample size. `None` for an `aggregate_likelihood`,
-    /// whose reported value is drawn from `value_residual` instead.
-    pub summary_variance: Option<Expression>,
+    /// The mean and variance of the *reported summary* at a prediction, as expressions over the
+    /// prediction and the record's statistics — `(pred, V(pred)/n)` for `sample_size_scaled`, and
+    /// `(mu_T, sigma_T^2/k)` for `mbma_truncated_summary`, whose reported mean is the mean of the
+    /// *retained* observations rather than of the whole sample.
+    ///
+    /// Simulation draws the summary from these, so it draws from what it fits. Without them it
+    /// would fall back to the per-observation residual model, wrong by a factor of the sample size
+    /// and, under truncation, centred on the wrong value. `None` for a general
+    /// `aggregate_likelihood`, whose reported value is drawn from `value_residual` instead.
+    pub summary_moments: Option<(Expression, Expression)>,
     /// For an `aggregate_likelihood`: the resolved likelihood of the term that scores the record's
     /// own reported value, whose own family sampler draws it. `None` when no term scores `value`
     /// (every term reads a statistic), in which case the record's value cannot be simulated and
@@ -2532,23 +2536,30 @@ impl ResidualError {
     /// The variance of an aggregate record's *reported summary* under this error model, read with
     /// the record's own statistics (issue #206), or `None` when this model does not score
     /// aggregate records at all.
-    pub fn summary_variance(&self, prediction: f64, record: &LikelihoodRecord<'_>) -> Option<f64> {
+    pub fn summary_moments(
+        &self,
+        prediction: f64,
+        record: &LikelihoodRecord<'_>,
+    ) -> Option<(f64, f64)> {
         let Self::Custom(custom) = self else {
             return None;
         };
-        let expression = custom.aggregate.as_ref()?.summary_variance.as_ref()?;
+        let (mean, variance) = custom.aggregate.as_ref()?.summary_moments.as_ref()?;
         let mut params = BTreeMap::new();
         for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
             params.insert(id.clone(), *value);
         }
-        evaluate_likelihood_expression_for_record(
-            expression,
-            &BTreeMap::new(),
-            &params,
-            prediction,
-            record,
-        )
-        .ok()
+        let evaluate = |expression: &Expression| {
+            evaluate_likelihood_expression_for_record(
+                expression,
+                &BTreeMap::new(),
+                &params,
+                prediction,
+                record,
+            )
+            .ok()
+        };
+        Some((evaluate(mean)?, evaluate(variance)?))
     }
 
     /// For an `aggregate_likelihood`: the resolved likelihood of the term scoring the record's own
@@ -11129,14 +11140,17 @@ likelihood",
             };
             custom.aggregate = Some(CompiledAggregate {
                 statistic_ids: vec![statistic.clone()],
-                // `V_eff(pred) = V(pred) / n`: the variance of the reported *mean*, which is what
-                // simulation must draw from.
-                summary_variance: Some(Expression::Divide {
-                    numerator: Box::new(tbs_error_variance_expr(error, Expression::Prediction)),
-                    denominator: Box::new(Expression::Summary {
-                        id: statistic.clone(),
-                    }),
-                }),
+                // The reported mean is centred on the prediction with variance `V(pred)/n` — the
+                // moments simulation must draw from.
+                summary_moments: Some((
+                    Expression::Prediction,
+                    Expression::Divide {
+                        numerator: Box::new(tbs_error_variance_expr(error, Expression::Prediction)),
+                        denominator: Box::new(Expression::Summary {
+                            id: statistic.clone(),
+                        }),
+                    },
+                )),
                 value_residual: None,
             });
         }
@@ -11149,6 +11163,16 @@ likelihood",
         for (index, endpoint) in lowered.endpoints.iter().enumerate() {
             let ObservationLikelihood::AggregateLikelihood { terms } = &endpoint.likelihood else {
                 continue;
+            };
+            // A named composite knows its reported summary's own moments, so it simulates from what
+            // it fits. The generic kind does not, and falls back to the value term's sampler.
+            let summary_moments = match &self.endpoints[index].likelihood {
+                ObservationLikelihood::MbmaTruncatedSummary {
+                    error,
+                    sample_size,
+                    censoring,
+                } => mbma::truncated_summary_moments(error, sample_size, censoring.as_ref()),
+                _ => None,
             };
             // The value term is resolved on its own so simulation can draw the reported value from
             // its own family sampler — a gamma-distributed reported SD is not drawn as a Gaussian.
@@ -11170,7 +11194,7 @@ likelihood",
             custom.expected_information = aggregate::combine(terms)?.expected_information;
             custom.aggregate = Some(CompiledAggregate {
                 statistic_ids: aggregate::statistic_ids(terms),
-                summary_variance: None,
+                summary_moments,
                 value_residual,
             });
         }

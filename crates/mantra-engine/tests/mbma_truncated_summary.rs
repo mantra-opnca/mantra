@@ -15,7 +15,10 @@
 use mantra_data::{
     compile_event_document, load_event_document, SegmentedPopulation, SubjectEvents,
 };
-use mantra_engine::{conditional_nll, observation_nll_for_plan, simulate_subject};
+use mantra_engine::{
+    conditional_nll, observation_nll_for_plan, simulate_subject, PredictionRecordState,
+    SimulationConfig,
+};
 use mantra_model::{
     load_model_package, ExecutableModelPlan, ExpectedInformationSupport, GenericOdeSolverPolicy,
 };
@@ -353,6 +356,99 @@ fn a_fully_censored_sample_scores_on_the_count_alone() {
     assert!(
         nll.is_finite() && (nll - expected).abs() < 1e-8,
         "fully-censored record scored {nll}, expected the count factor alone {expected}"
+    );
+}
+
+/// Simulation draws the reported summary from the *truncated* moments, so it draws from what it
+/// fits. A draw around the raw prediction with the per-observation variance — the `custom`
+/// Gaussian fallback this used to get — would be centred in the wrong place and too wide.
+#[test]
+fn simulation_draws_the_reported_summary_from_its_truncated_moments() {
+    use mantra_model::RuntimePolicy;
+    let plan = censored_plan();
+    let (n, m, threshold) = (30.0_f64, 11.0_f64, 2.2_f64);
+    let subjects = 400;
+    let mut records = Vec::new();
+    for index in 1..=subjects {
+        records.push(format!(
+            r#"{{"subject":"s{index}","time":0.0,"order":0,"source_row":0,"kind":"dose","administration":"iv","amount":100.0}}"#
+        ));
+        records.push(format!(
+            r#"{{"subject":"s{index}","time":2.0,"order":null,"source_row":1,"kind":"aggregate_observation","value":3.1,
+              "statistics":{{"n":{n},"n_censored":{m},"lloq":{threshold}}}}}"#
+        ));
+    }
+    let document: Value = serde_json::from_str(&format!(
+        r#"{{"schema_version":"mantra.events/v1alpha5",
+            "summary_statistics":[
+                {{"id":"n","value":{{"type":"numeric","unit":"1","lower":1.0}},"missingness":{{"policy":"forbidden"}}}},
+                {{"id":"n_censored","value":{{"type":"numeric","unit":"1","lower":0.0}},"missingness":{{"policy":"forbidden"}}}},
+                {{"id":"lloq","value":{{"type":"numeric","unit":"mg/L"}},"missingness":{{"policy":"forbidden"}}}}
+            ],
+            "records":[{}]}}"#,
+        records.join(",")
+    ))
+    .unwrap();
+    let loaded = load_event_document(serde_json::to_vec(&document).unwrap().as_slice()).unwrap();
+    let population = compile_event_document(&loaded.document).unwrap();
+    let report = mantra_engine::simulate_population_stochastic(
+        &plan,
+        &population,
+        &SimulationConfig {
+            seed: 90210,
+            with_random_effects: false,
+            ..SimulationConfig::default()
+        },
+        &RuntimePolicy::default(),
+        "model-hash",
+    )
+    .unwrap();
+    let drawn: Vec<f64> = report
+        .records
+        .iter()
+        .filter(|r| r.record_state == PredictionRecordState::Aggregate)
+        .filter_map(|r| r.simulated_observation)
+        .collect();
+    assert_eq!(drawn.len(), subjects);
+    let pred = report.records[0].prediction;
+    let mean = drawn.iter().sum::<f64>() / drawn.len() as f64;
+    let variance = drawn.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (drawn.len() - 1) as f64;
+
+    // The independently integrated truncated moments of the retained observations.
+    let (mu_t, sigma_t2) = truncated_moments(pred, SIGMA, threshold);
+    let expected_variance = sigma_t2 / (n - m);
+    let standard_error = (expected_variance / subjects as f64).sqrt();
+    assert!(
+        (mean - mu_t).abs() < 4.0 * standard_error,
+        "draws centre on {mean}, expected the truncated mean {mu_t} (4 se = {})",
+        4.0 * standard_error
+    );
+    assert!(
+        (variance / expected_variance - 1.0).abs() < 0.15,
+        "draw variance {variance} vs expected sigma_T^2/k {expected_variance}"
+    );
+    // Negative control. The obvious wrong draw is `N(pred, sigma^2/n)` — the per-observation model,
+    // which is what the `custom` Gaussian fallback gave before these moments existed. Its *variance*
+    // alone is a weak discriminator, because `sigma_T^2/k = (sigma^2/n) * g * n/k` and the two
+    // corrections partly cancel (`g < 1` narrows, `k < n` widens), so they can coincide by accident.
+    // The location does not: comparing the two candidates' total Gaussian log-likelihood of the
+    // drawn sample decides it outright.
+    let naive_variance = SIGMA * SIGMA / n;
+    let log_likelihood = |mu: f64, v: f64| {
+        drawn
+            .iter()
+            .map(|y| -0.5 * ((2.0 * std::f64::consts::PI * v).ln() + (y - mu).powi(2) / v))
+            .sum::<f64>()
+    };
+    let truncated = log_likelihood(mu_t, expected_variance);
+    let naive = log_likelihood(pred, naive_variance);
+    assert!(
+        truncated > naive + 50.0,
+        "the draws must be far better explained by the truncated moments ({truncated}) than by N(pred, sigma^2/n) ({naive})"
+    );
+    assert!(
+        (mean - pred).abs() > 4.0 * standard_error,
+        "the truncated mean must be distinguishable from the raw prediction {pred}"
     );
 }
 

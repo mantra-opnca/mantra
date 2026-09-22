@@ -168,13 +168,13 @@ pub fn sample_aggregate_summary(
     record: &LikelihoodRecord<'_>,
     rng: &mut KeyedRng,
 ) -> Result<f64> {
-    if let Some(variance) = residual.summary_variance(prediction, record) {
-        if !variance.is_finite() || variance < 0.0 {
+    if let Some((mean, variance)) = residual.summary_moments(prediction, record) {
+        if !mean.is_finite() || !variance.is_finite() || variance < 0.0 {
             return Err(MantraError::Numerical(format!(
-                "aggregate summary variance must be finite and non-negative, got {variance}"
+                "aggregate summary moments must be finite with non-negative variance, got mean {mean} and variance {variance}"
             )));
         }
-        return Ok(prediction + variance.sqrt() * rng.sample_standard_normal());
+        return Ok(mean + variance.sqrt() * rng.sample_standard_normal());
     }
     // An `aggregate_likelihood` draws its reported value from the term that scores it, using that
     // term's own family sampler: a gamma-distributed reported summary is not drawn as a Gaussian.
@@ -418,16 +418,21 @@ fn add_residual_noise(
             // carried over rather than redrawn.
             PredictionRecordState::Aggregate => {
                 let residual = model.endpoint_residual(pred.endpoint);
-                if let Some(rng) = residual_rng.as_mut() {
-                    let value = sample_aggregate_summary(
-                        residual,
-                        pred.prediction,
-                        &pred.likelihood_record(),
-                        rng,
-                    )?;
-                    (Some(value), PredictionRecordState::Aggregate)
-                } else {
-                    (Some(pred.prediction), PredictionRecordState::Aggregate)
+                match (residual_rng.as_mut(), pred.observation) {
+                    // A template record with no reported summary is a censored one: its summary was
+                    // not observed by design, so a replicate does not invent one, the same way a
+                    // missing record stays missing.
+                    (_, None) => (None, PredictionRecordState::Aggregate),
+                    (Some(rng), Some(_)) => {
+                        let value = sample_aggregate_summary(
+                            residual,
+                            pred.prediction,
+                            &pred.likelihood_record(),
+                            rng,
+                        )?;
+                        (Some(value), PredictionRecordState::Aggregate)
+                    }
+                    (None, Some(_)) => (Some(pred.prediction), PredictionRecordState::Aggregate),
                 }
             }
             PredictionRecordState::Missing => (None, PredictionRecordState::Missing),

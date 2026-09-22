@@ -111,9 +111,14 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   continuous-rank convention `r = p(n+1)`, whose Dirichlet parameters sum to `n+1` so the
   interpolation is a *proper* density (it integrates to one, and equals the discrete density where
   the ranks are integers); it accepts any normal-family error but declares `MonteCarloScore`.
-  Quantitative scipy/Monte-Carlo evidence for the truncated composite's central-limit approximation
-  is still open in #206; `validation/mbma/README.md` carries the stage table, the derivations and
-  the research questions. Every compiled
+  Both are backed by parameter recovery through the default `Rtr` from independently generated
+  underlying samples — the primary evidence — with the naive alternatives as controls (ignoring
+  censoring inflates the estimated per-observation SD by +181% on data the composite recovers from).
+  A reported dispersion is a further *term* beside the mean rather than a second endpoint, since
+  endpoints own disjoint residual parameters (#46); that factorization is what sidesteps the
+  `Cov(Ybar, S^2)` truncation induces. Still open in #206, and secondary: a scipy/Monte-Carlo grid
+  bounding the truncated composite's central-limit approximation. `validation/mbma/README.md`
+  carries the stage table, the derivations, the recovery table and the research questions. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.

@@ -419,11 +419,20 @@ With `alpha = (c - pred)/sigma`, inverse Mills ratio `lambda = phi(alpha)/(1 - P
   uncensored answers (`n/sigma^2` and `0`) with no threshold, and the sum is checked against
   `E[score^2]` derived by numerically differentiating independently integrated truncated moments.
 - **What is exact and what is not.** The count factor and the truncated moments are exact; the
-  *normal* shape of `Ybar | m` is a central-limit approximation, exact only as `k` grows. A
-  reported dispersion is **not** scored here: under truncation `Cov(Ybar, S^2) = mu_3T/k` is
-  non-zero, so the mean and SD are not a clean product, and that bivariate form is not yet derived.
-  Add a dispersion term by hand with `aggregate_likelihood` if you need one, and treat it as an
-  approximation until it is.
+  *normal* shape of `Ybar | m` is a central-limit approximation, exact only as `k` grows.
+- **A reported dispersion is a further term, not part of this kind.** A reported SD is scored as its
+  own contribution beside the mean, which is what sidesteps the non-zero
+  `Cov(Ybar, S^2) = mu_3T/k` truncation induces: the author declares a conditional independence
+  explicitly rather than a joint form being assumed for them. Add a `dispersion` term to an
+  `aggregate_likelihood` reading the `sd` statistic (the terms of one endpoint share its residual
+  parameters, so the same `sigma` serves both). It must be a *term* and not a second endpoint —
+  endpoints own disjoint residual parameters (issue #46), so two endpoints cannot share the `sigma`
+  they are both informative about, and the compiler says so by name. Under no censoring the sample
+  mean and SD of a normal sample are genuinely independent, so the factorization is exact there.
+- **Recovery.** Fitting this to summaries of independently drawn, genuinely censored samples recovers
+  the per-observation SD to +1.5% and the clearance to −3.7% through the default `Rtr`, where the
+  naive `N(pred, sigma^2/n)` on the same data is **+181%** biased on the SD — see
+  [`validation/mbma/`](../validation/mbma/README.md).
 - **Censoring of the reported summary itself** (a study reporting "mean < LLOQ") is the mean term's
   own left-censored branch, and is a different thing from the underlying sample's censoring.
 - `mbma_truncated_summary` is not translated by the PharmPy adapter (explicit unsupported error).
@@ -480,6 +489,9 @@ With ranks `r_i = p_i (n + 1)`, `F_i = Phi((x_i - pred)/sigma)`, spacings `s_1 =
 - **Diagnostics/simulation**: `E[X_(r)]` has no elementary closed form, so diagnostics fall back to
   the prediction (the convention every family without one uses), and simulation keeps `custom`'s
   Gaussian-around-prediction draw — a documented gap, not the order statistic's own distribution.
+- **Recovery.** Fitting this to the empirical quartiles of independently drawn samples recovers the
+  per-observation SD to −1.0% and the clearance to +0.3% through the default `Rtr` — see
+  [`validation/mbma/`](../validation/mbma/README.md).
 - **Architecture**: sugar. It lowers to an `aggregate_likelihood` with a single `custom` term (the
   density is joint over the quantiles, so it is one term rather than several — the
   "one `custom` term is the general one-expression form" idiom).
@@ -593,8 +605,11 @@ declaration (see [`data-binding.md`](data-binding.md)):
   below a threshold) is a different thing and is not this kind; it is the composite case tracked in
   issue #206.
 - **Simulation**: drawn from the summary's own sampling distribution, `N(pred, V(pred)/n)`, not from
-  the per-observation residual model. The record's declared statistics are design data and are carried
-  over, not redrawn.
+  the per-observation residual model. `mbma_truncated_summary` draws from `N(mu_T, sigma_T^2/k)` for
+  the same reason — the reported mean is the mean of the *retained* observations, so a draw centred
+  on the raw prediction would be in the wrong place as well as too wide. The record's declared
+  statistics are design data and are carried over, not redrawn; a record whose template reports no
+  summary (a censored one) is passed through rather than given an invented value.
 - **Architecture**: compiles by desugaring into an equivalent `custom` likelihood
   (`desugar_sample_size_scaled_likelihoods`, `crates/mantra-model/src/lib.rs`) before any other
   likelihood-kind dispatch runs, reusing `TbsErrorModel`'s own variance/Fisher-weight expression builders —

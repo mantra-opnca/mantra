@@ -409,6 +409,29 @@ fn uncensored_terms(
     }]
 }
 
+/// The moments of the reported summary a `mbma_truncated_summary` endpoint scores: `(mu_T,
+/// sigma_T^2/k)` under censoring, `(pred, sigma^2/n)` without it. Simulation draws from these, so it
+/// draws from what it fits — the per-observation residual model would be centred on `pred` rather
+/// than on the mean of the *retained* observations, and wrong by a factor of the sample size.
+pub(crate) fn truncated_summary_moments(
+    error: &TbsErrorModel,
+    sample_size: &SemanticId,
+    censoring: Option<&MbmaCensoring>,
+) -> Option<(Expression, Expression)> {
+    let TbsErrorModel::AdditiveNormal { sigma_add } = error else {
+        return None;
+    };
+    let sigma = fixed(sigma_add);
+    let Some(censoring) = censoring else {
+        return Some((Expression::Prediction, div(sq(sigma), summary(sample_size))));
+    };
+    let truncation = Truncation::new(sigma, sample_size, censoring);
+    Some((
+        truncation.truncated_mean(),
+        truncation.reported_mean_variance(),
+    ))
+}
+
 /// Desugars an `mbma_truncated_summary` likelihood into the equivalent aggregate term list.
 pub(crate) fn truncated_summary_terms(
     endpoint: &SemanticId,
