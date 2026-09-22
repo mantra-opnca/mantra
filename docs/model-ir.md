@@ -12,12 +12,15 @@ references; arithmetic (`add`, `subtract`, `multiply`, `divide`); `exp` and `log
 trigonometric (`sin`, `cos`, `tan`) and inverse trigonometric (`asin`, `acos`,
 `atan`) functions; hyperbolic (`sinh`, `cosh`, `tanh`) and inverse hyperbolic
 (`asinh`, `acosh`, `atanh`) functions; `logit` and `expit` (inverse logit);
-the log-gamma family (`lgamma`, `digamma`); the accuracy-critical special functions
+the log-gamma family (`lgamma`, `digamma`, `trigamma`); the accuracy-critical special functions
 `log1p`, `expm1`, `erf`, and `log_ndtr` (`ln Phi(x)` for the standard normal CDF, stable in
 both tails); `sqrt`, `abs`, `negate`, `pow`,
 `softplus`, `relu`, and the binary `min`/`max`; the likelihood-only operators `lbeta`
-(`ln B(a, b)`), the n-ary `logsumexp` (`ln sum exp(x_i)`, evaluated with the maximum
-subtracted so it cannot overflow, with softmax derivatives) and `select` (see below);
+(`ln B(a, b)`), `lgamma_p`/`lgamma_q` (the regularized lower/upper incomplete gamma functions
+`P(a, x)`/`Q(a, x) = 1 - P(a, x)`) and `lgamma_ix` (the regularized incomplete beta function
+`I_x(a, b)`) — issue #82, stage 8a; see below for why they propagate derivatives differently
+from every other operator here — the n-ary `logsumexp` (`ln sum exp(x_i)`, evaluated with the
+maximum subtracted so it cannot overflow, with softmax derivatives) and `select` (see below);
 `box_cox` (issue #110's
 random-effect-transform primitive — see below; never authored directly, produced only
 by desugaring a `random_effect_transforms` declaration); and, inside
@@ -54,12 +57,29 @@ example `asin(1)` is accepted (its value is defined; its derivative, which is no
 requested by every caller, is infinite) while `asin(1.5)` is rejected. The specific
 domain requirements are: `asin`/`acos` need `[-1, 1]`; `acosh` needs `x >= 1`;
 `atanh`/`logit` need the open interval `(-1, 1)`/`(0, 1)`; `sqrt` needs `x >= 0`;
-`lgamma`/`digamma` need `x > 0`; `log1p` needs `x > -1`; `lbeta` needs both arguments
-positive; `logsumexp` needs at least one argument; `pow(base, exponent)` needs `base > 0` (a variable,
-possibly negative, integer exponent is not specially handled). Plain `gamma` is
-intentionally absent from the grammar — it overflows `f64` past `x ≈ 171.6`, and the
-issue this grammar was extended for explicitly allows `lgamma` as the log-gamma
+`lgamma`/`digamma`/`trigamma` need `x > 0`; `log1p` needs `x > -1`; `lbeta` needs both
+arguments positive; `lgamma_p`/`lgamma_q` need `a > 0, x >= 0`; `lgamma_ix` needs
+`a > 0, b > 0, 0 <= x <= 1`; `logsumexp` needs at least one argument; `pow(base, exponent)`
+needs `base > 0` (a variable, possibly negative, integer exponent is not specially handled).
+Plain `gamma` is intentionally absent from the grammar — it overflows `f64` past `x ≈ 171.6`, and
+the issue this grammar was extended for explicitly allows `lgamma` as the log-gamma
 substitute.
+
+`lgamma_p`/`lgamma_q`/`lgamma_ix` propagate derivatives by a different mechanism than every other
+operator in this grammar. `partial P(a, x) / partial a` (and the analogous partial derivatives of
+`I_x(a, b)` with respect to `a`/`b`) has no elementary closed form (DLMF 8.11), so there is no
+`phi(x0), phi'(x0), ...` sequence to state the way `lgamma`'s or `erf`'s can be. Instead, the
+compiler differentiates directly through these functions' own defining series/continued-fraction
+algorithm, using the same generic dual-number arithmetic (`add`/`subtract`/`multiply`/`divide`/
+`exp`/`log`) every other operator's derivative is ultimately built from — the standard technique
+for auto-differentiating an iterative special-function kernel (used, for the same functions, by
+e.g. Stan's autodiff math library). The series/continued-fraction branch itself is decided on
+plain values, the same convention `select` uses below, so this remains exact rather than a
+subgradient choice. One narrow, documented consequence: at `x = 0` exactly, `lgamma_p`/`lgamma_q`
+return the exact constant `0`/`1` (true for every `a > 0`) rather than running the series, whose
+true `x`-derivative would diverge there when `a < 1` — a degenerate boundary (a censoring
+threshold of exactly zero together with a shape parameter fitted below one) not expected in
+practice, and the value itself is exact either way.
 
 `abs`, `min`, `max`, and `relu` (built on `max`) are not smooth everywhere, and use a
 documented subgradient convention rather than an approximation: at `abs`'s kink
@@ -80,8 +100,9 @@ convention only because `lhs` and `rhs` may read nothing but constants and the r
 effect, prediction, or state would make the likelihood a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
 exact floating-point equality, intended for integer-valued data (zero inflation). `select`,
-`lbeta`, and `logsumexp` are legal only inside likelihood expressions, not in
-individual-parameter definitions or a `generic_ode` component's `derivatives`.
+`lbeta`, `lgamma_p`, `lgamma_q`, `lgamma_ix`, and `logsumexp` are legal only inside likelihood
+expressions, not in individual-parameter definitions or a `generic_ode` component's `derivatives`.
+`trigamma` has no such restriction: like `lgamma`/`digamma`, it is legal anywhere an expression is.
 
 Compilation resolves the graph into an `ExecutableModelPlan`. The current executable
 subset is exactly one structural component — the analytical linear one-compartment

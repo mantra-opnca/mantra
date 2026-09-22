@@ -657,6 +657,11 @@ pub enum Expression {
     Digamma {
         arg: Box<Expression>,
     },
+    /// `psi'(x)`, the derivative of `digamma` (issue #82, stage 8a: closed-form Fisher weights for
+    /// the beta/gamma-family shape parameters need it). Requires `x > 0`.
+    Trigamma {
+        arg: Box<Expression>,
+    },
     /// `ln(1 + x)`, exact near `x = 0`; requires `x > -1`.
     Log1p {
         arg: Box<Expression>,
@@ -679,6 +684,30 @@ pub enum Expression {
     Lbeta {
         left: Box<Expression>,
         right: Box<Expression>,
+    },
+    /// The regularized lower incomplete gamma function `P(a, x) = gamma(a, x) / Gamma(a)` (issue
+    /// #82, stage 8a). Requires `a > 0`, `x >= 0`. Legal only inside likelihood expressions (it has
+    /// no elementary closed-form derivative with respect to `a`; the compiler evaluates it, and
+    /// propagates its exact derivative, by running its defining series/continued-fraction algorithm
+    /// directly over the dual-number carrier rather than composing a hand-derived closed form — see
+    /// `regularized_gamma_p_dual`).
+    LgammaP {
+        a: Box<Expression>,
+        x: Box<Expression>,
+    },
+    /// The regularized upper incomplete gamma function `Q(a, x) = 1 - P(a, x)`, evaluated directly
+    /// (not as `1 - lgamma_p`) so it stays accurate deep in its own tail. Same domain and
+    /// derivative-propagation note as `LgammaP`.
+    LgammaQ {
+        a: Box<Expression>,
+        x: Box<Expression>,
+    },
+    /// The regularized incomplete beta function `I_x(a, b)` (issue #82, stage 8a). Requires
+    /// `a > 0`, `b > 0`, `0 <= x <= 1`. Same derivative-propagation note as `LgammaP`.
+    LgammaIx {
+        x: Box<Expression>,
+        a: Box<Expression>,
+        b: Box<Expression>,
     },
     /// `ln(sum_i exp(args_i))`, evaluated with the maximum subtracted so it neither overflows nor
     /// underflows; its derivative is the softmax of the arguments. Requires at least one argument.
@@ -7637,10 +7666,12 @@ pub enum SpecialUnary {
     Expm1,
     Erf,
     LogNdtr,
+    /// `psi'(x)`, the derivative of `digamma`. Needs `x > 0`.
+    Trigamma,
 }
 
 /// The value of a [`SpecialUnary`] alone, with the grammar's domain rules: `log1p` requires
-/// `x > -1`; the others are defined on the whole real line.
+/// `x > -1`; `trigamma` requires `x > 0`; the others are defined on the whole real line.
 pub(crate) fn special_unary_value(op: SpecialUnary, x0: f64) -> Result<f64> {
     match op {
         SpecialUnary::Log1p => {
@@ -7654,6 +7685,14 @@ pub(crate) fn special_unary_value(op: SpecialUnary, x0: f64) -> Result<f64> {
         SpecialUnary::Expm1 => Ok(x0.exp_m1()),
         SpecialUnary::Erf => Ok(special_functions::erf(x0)),
         SpecialUnary::LogNdtr => Ok(special_functions::ln_ndtr(x0)),
+        SpecialUnary::Trigamma => {
+            if x0 <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "trigamma expression received a non-positive value".into(),
+                ));
+            }
+            Ok(special_functions::polygamma(1, x0))
+        }
     }
 }
 
@@ -7706,6 +7745,13 @@ pub(crate) fn special_unary_outer(op: SpecialUnary, x0: f64) -> Result<[f64; 5]>
             let f4 = -2.0 * f2 - x0 * f3 - 2.0 * f2 * f2 - 2.0 * r * f3;
             [value, r, f2, f3, f4]
         }
+        SpecialUnary::Trigamma => [
+            value,
+            special_functions::polygamma(2, x0),
+            special_functions::polygamma(3, x0),
+            special_functions::polygamma(4, x0),
+            special_functions::polygamma(5, x0),
+        ],
     })
 }
 
@@ -8342,6 +8388,240 @@ fn box_cox_value_f64(lambda: f64, z: f64) -> f64 {
     z * expm1_over_x
 }
 
+/// `P(a, x)` (`Expression::LgammaP`) and `Q(a, x)` (`Expression::LgammaQ`), computed by
+/// differentiating directly through their own defining series/continued-fraction algorithm rather
+/// than composing a hand-derived closed form: unlike every other special function in this grammar,
+/// `partial P / partial a` has no elementary closed form (DLMF 8.11), so there is nothing for a
+/// `*_outer`-style derivative array to hold. Instead `gamma_series_dual`/`gamma_continued_fraction_dual`
+/// mirror `special_functions::gamma_series`/`gamma_continued_fraction` formula-for-formula, but
+/// written against `DualNumber`'s generic arithmetic (`add`/`subtract`/`multiply`/`divide`/`exp`/
+/// `log`/`lgamma`) so the exact derivative of the converged numerical approximation falls out of
+/// the same multivariate product/chain rule every `+`/`*`/`/` in this crate already carries — the
+/// standard technique for auto-differentiating an iterative special-function kernel (used, for the
+/// same function, by e.g. Stan's autodiff math library). The series/continued-fraction branch is
+/// decided on plain values only (`a.value()`, `x.value()`), the same convention
+/// `Expression::Select` documents: the branch a floating-point `(a, x)` falls into cannot change
+/// under an infinitesimal parameter perturbation, so this is exact, not a subgradient choice.
+///
+/// At `x.value() == 0.0` exactly, `P`/`Q` short-circuit to the exact constant `0`/`1` (true for
+/// every `a > 0`, so the `a`-derivative is correctly zero there) rather than running the series,
+/// which would otherwise hit `x.log()`'s own domain error at `x = 0`. This is a narrow, documented
+/// edge case: the true `x`-derivative diverges at that exact boundary when `a < 1`, which this
+/// returns as `0` instead. `x = 0` as a literal censoring threshold together with a shape
+/// parameter fitted below `1` is a degenerate model choice not expected in practice; the value
+/// itself (what every consumer of a censored likelihood actually reads) is exact either way.
+fn regularized_gamma_p_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    if a.value() <= 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_p/lgamma_q expression received a non-positive shape parameter".into(),
+        ));
+    }
+    if x.value() < 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_p/lgamma_q expression received a negative argument".into(),
+        ));
+    }
+    let dimension = a.dimension();
+    if x.value() == 0.0 {
+        return Ok(T::constant(0.0, dimension));
+    }
+    if x.value() < a.value() + 1.0 {
+        gamma_series_dual(a, x)
+    } else {
+        Ok(T::constant(1.0, dimension).subtract(&gamma_continued_fraction_dual(a, x)?))
+    }
+}
+
+/// See `regularized_gamma_p_dual`; computed directly (not as `1 - P`) so it stays accurate deep in
+/// its own tail, mirroring `special_functions::regularized_gamma_q`.
+fn regularized_gamma_q_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    if a.value() <= 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_p/lgamma_q expression received a non-positive shape parameter".into(),
+        ));
+    }
+    if x.value() < 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_p/lgamma_q expression received a negative argument".into(),
+        ));
+    }
+    let dimension = a.dimension();
+    if x.value() == 0.0 {
+        return Ok(T::constant(1.0, dimension));
+    }
+    if x.value() < a.value() + 1.0 {
+        Ok(T::constant(1.0, dimension).subtract(&gamma_series_dual(a, x)?))
+    } else {
+        gamma_continued_fraction_dual(a, x)
+    }
+}
+
+/// `P(a,x)` by direct series summation; mirrors `special_functions::gamma_series` term-for-term.
+fn gamma_series_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    let dimension = a.dimension();
+    let gln = a.lgamma()?;
+    let one = T::constant(1.0, dimension);
+    let mut ap = a.clone();
+    let mut sum = one.divide(a);
+    let mut del = sum.clone();
+    for _ in 0..special_functions::INCOMPLETE_GAMMA_MAX_ITERATIONS {
+        ap = ap.add(&one);
+        del = del.multiply(x).divide(&ap);
+        sum = sum.add(&del);
+        if del.value().abs() < sum.value().abs() * special_functions::INCOMPLETE_GAMMA_EPSILON {
+            break;
+        }
+    }
+    let log_prefactor = a.multiply(&x.log()?).subtract(x).subtract(&gln);
+    Ok(sum.multiply(&log_prefactor.exp()))
+}
+
+/// `Q(a,x)` by the modified-Lentz continued fraction; mirrors
+/// `special_functions::gamma_continued_fraction` term-for-term. The recurrence coefficient
+/// `an = -i(i-a) = i*a - i^2` is the only place `a` enters; `i` is the plain loop counter.
+fn gamma_continued_fraction_dual<T: DualNumber>(a: &T, x: &T) -> Result<T> {
+    let dimension = a.dimension();
+    let gln = a.lgamma()?;
+    let one = T::constant(1.0, dimension);
+    let two = T::constant(2.0, dimension);
+    let tiny = T::constant(special_functions::INCOMPLETE_GAMMA_TINY, dimension);
+    let mut b = x.add(&one).subtract(a);
+    let mut c = T::constant(1.0 / special_functions::INCOMPLETE_GAMMA_TINY, dimension);
+    let mut d = one.divide(&b);
+    let mut h = d.clone();
+    for i in 1..=special_functions::INCOMPLETE_GAMMA_MAX_ITERATIONS {
+        let i_f = f64::from(i);
+        let an = T::constant(i_f, dimension)
+            .multiply(a)
+            .subtract(&T::constant(i_f * i_f, dimension));
+        b = b.add(&two);
+        d = an.multiply(&d).add(&b);
+        if d.value().abs() < special_functions::INCOMPLETE_GAMMA_TINY {
+            d = tiny.clone();
+        }
+        c = b.add(&an.divide(&c));
+        if c.value().abs() < special_functions::INCOMPLETE_GAMMA_TINY {
+            c = tiny.clone();
+        }
+        d = one.divide(&d);
+        let del = d.multiply(&c);
+        h = h.multiply(&del);
+        if (del.value() - 1.0).abs() < special_functions::INCOMPLETE_GAMMA_EPSILON {
+            break;
+        }
+    }
+    let log_prefactor = a.multiply(&x.log()?).subtract(x).subtract(&gln);
+    Ok(log_prefactor.exp().multiply(&h))
+}
+
+/// `I_x(a, b)` (`Expression::LgammaIx`); same derivative-propagation technique as
+/// `regularized_gamma_p_dual` (differentiates through the defining continued fraction, since
+/// `partial I_x / partial a` and `partial I_x / partial b` have no elementary closed form either).
+/// Mirrors `special_functions::regularized_incomplete_beta` formula-for-formula, including the
+/// complementary-argument symmetry `I_x(a,b) = 1 - I_{1-x}(b,a)` used to keep the continued fraction
+/// in its well-conditioned regime.
+fn incomplete_beta_ix_dual<T: DualNumber>(x: &T, a: &T, b: &T) -> Result<T> {
+    if a.value() <= 0.0 || b.value() <= 0.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_ix expression received a non-positive shape parameter".into(),
+        ));
+    }
+    if x.value() < 0.0 || x.value() > 1.0 {
+        return Err(MantraError::Numerical(
+            "lgamma_ix expression received an argument outside [0, 1]".into(),
+        ));
+    }
+    let dimension = a.dimension();
+    if x.value() <= 0.0 {
+        return Ok(T::constant(0.0, dimension));
+    }
+    if x.value() >= 1.0 {
+        return Ok(T::constant(1.0, dimension));
+    }
+    let one = T::constant(1.0, dimension);
+    let one_minus_x = one.subtract(x);
+    let log_front = a
+        .add(b)
+        .lgamma()?
+        .subtract(&a.lgamma()?)
+        .subtract(&b.lgamma()?)
+        .add(&a.multiply(&x.log()?))
+        .add(&b.multiply(&one_minus_x.log()?));
+    let front = log_front.exp();
+    if x.value() < (a.value() + 1.0) / (a.value() + b.value() + 2.0) {
+        Ok(front
+            .multiply(&incomplete_beta_continued_fraction_dual(a, b, x)?)
+            .divide(a))
+    } else {
+        Ok(one.subtract(
+            &front
+                .multiply(&incomplete_beta_continued_fraction_dual(
+                    b,
+                    a,
+                    &one_minus_x,
+                )?)
+                .divide(b),
+        ))
+    }
+}
+
+/// The continued fraction underlying `incomplete_beta_ix_dual`; mirrors
+/// `special_functions::incomplete_beta_continued_fraction` term-for-term.
+fn incomplete_beta_continued_fraction_dual<T: DualNumber>(a: &T, b: &T, x: &T) -> Result<T> {
+    let dimension = a.dimension();
+    let one = T::constant(1.0, dimension);
+    let tiny = T::constant(special_functions::INCOMPLETE_BETA_TINY, dimension);
+    let qab = a.add(b);
+    let qap = a.add(&one);
+    let qam = a.subtract(&one);
+    let mut c = one.clone();
+    let mut d = one.subtract(&qab.multiply(x).divide(&qap));
+    if d.value().abs() < special_functions::INCOMPLETE_BETA_TINY {
+        d = tiny.clone();
+    }
+    d = one.divide(&d);
+    let mut h = d.clone();
+    for m in 1..=special_functions::INCOMPLETE_BETA_MAX_ITERATIONS {
+        let mf = f64::from(m);
+        let m_const = T::constant(mf, dimension);
+        let m2 = T::constant(2.0 * mf, dimension);
+
+        let numerator_even = m_const.multiply(&b.subtract(&m_const)).multiply(x);
+        let denominator_even = qam.add(&m2).multiply(&a.add(&m2));
+        let aa_even = numerator_even.divide(&denominator_even);
+        d = one.add(&aa_even.multiply(&d));
+        if d.value().abs() < special_functions::INCOMPLETE_BETA_TINY {
+            d = tiny.clone();
+        }
+        c = one.add(&aa_even.divide(&c));
+        if c.value().abs() < special_functions::INCOMPLETE_BETA_TINY {
+            c = tiny.clone();
+        }
+        d = one.divide(&d);
+        h = h.multiply(&d).multiply(&c);
+
+        let numerator_odd = negate(&a.add(&m_const).multiply(&qab.add(&m_const)).multiply(x));
+        let denominator_odd = a.add(&m2).multiply(&qap.add(&m2));
+        let aa_odd = numerator_odd.divide(&denominator_odd);
+        d = one.add(&aa_odd.multiply(&d));
+        if d.value().abs() < special_functions::INCOMPLETE_BETA_TINY {
+            d = tiny.clone();
+        }
+        c = one.add(&aa_odd.divide(&c));
+        if c.value().abs() < special_functions::INCOMPLETE_BETA_TINY {
+            c = tiny.clone();
+        }
+        d = one.divide(&d);
+        let del = d.multiply(&c);
+        h = h.multiply(&del);
+
+        if (del.value() - 1.0).abs() < special_functions::INCOMPLETE_BETA_EPSILON {
+            break;
+        }
+    }
+    Ok(h)
+}
+
 /// Evaluates one declared `RandomEffectTransform`'s forward map at a raw latent value `z`,
 /// looking up shape-parameter values from `fixed` (issue #110). For reporting only — e.g.
 /// `mantra_engine::diagnostics`'s per-subject `transformed_etas` — never consulted by any
@@ -8705,6 +8985,10 @@ fn lower_tape_expression(
             let arg = lower!(arg);
             push!(TapeOp::Digamma(arg))
         }
+        Expression::Trigamma { arg } => {
+            let arg = lower!(arg);
+            push!(TapeOp::Special(arg, SpecialUnary::Trigamma))
+        }
         Expression::Log1p { arg } => {
             let arg = lower!(arg);
             push!(TapeOp::Special(arg, SpecialUnary::Log1p))
@@ -8721,12 +9005,18 @@ fn lower_tape_expression(
             let arg = lower!(arg);
             push!(TapeOp::Special(arg, SpecialUnary::LogNdtr))
         }
-        Expression::Lbeta { .. } | Expression::Logsumexp { .. } | Expression::Select { .. } => {
+        Expression::Lbeta { .. }
+        | Expression::LgammaP { .. }
+        | Expression::LgammaQ { .. }
+        | Expression::LgammaIx { .. }
+        | Expression::Logsumexp { .. }
+        | Expression::Select { .. } => {
             // Defensive only: these operators are likelihood-only, and
             // `validate_ode_component_references` rejects them inside a `generic_ode`
             // component's `derivatives`.
             return Err(MantraError::Validation(
-                "lbeta, logsumexp and select are only valid inside likelihood expressions".into(),
+                "lbeta, lgamma_p, lgamma_q, lgamma_ix, logsumexp and select are only valid inside likelihood expressions"
+                    .into(),
             ));
         }
         Expression::Sqrt { arg } => {
@@ -9140,6 +9430,9 @@ fn evaluate_expression_forward<T: DualNumber>(
         }
         Expression::Lgamma { arg } => evaluate(arg, cache, visiting)?.lgamma_owned()?,
         Expression::Digamma { arg } => evaluate(arg, cache, visiting)?.digamma_owned()?,
+        Expression::Trigamma { arg } => {
+            evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Trigamma)?
+        }
         Expression::Log1p { arg } => {
             evaluate(arg, cache, visiting)?.special_unary_owned(SpecialUnary::Log1p)?
         }
@@ -9164,6 +9457,22 @@ fn evaluate_expression_forward<T: DualNumber>(
             a.lgamma_owned()?
                 .add_owned(&b.lgamma_owned()?)
                 .subtract_owned(&sum.lgamma_owned()?)
+        }
+        Expression::LgammaP { a, x } => {
+            let a = evaluate(a, cache, visiting)?;
+            let x = evaluate(x, cache, visiting)?;
+            regularized_gamma_p_dual(&a, &x)?
+        }
+        Expression::LgammaQ { a, x } => {
+            let a = evaluate(a, cache, visiting)?;
+            let x = evaluate(x, cache, visiting)?;
+            regularized_gamma_q_dual(&a, &x)?
+        }
+        Expression::LgammaIx { x, a, b } => {
+            let x = evaluate(x, cache, visiting)?;
+            let a = evaluate(a, cache, visiting)?;
+            let b = evaluate(b, cache, visiting)?;
+            incomplete_beta_ix_dual(&x, &a, &b)?
         }
         Expression::Logsumexp { args } => {
             if args.is_empty() {
@@ -9461,6 +9770,9 @@ fn evaluate_expression(
             }
             special_functions::polygamma(0, v)
         }
+        Expression::Trigamma { arg } => {
+            special_unary_value(SpecialUnary::Trigamma, eval(arg, cache, visiting)?)?
+        }
         Expression::Log1p { arg } => {
             special_unary_value(SpecialUnary::Log1p, eval(arg, cache, visiting)?)?
         }
@@ -9483,6 +9795,52 @@ fn evaluate_expression(
             }
             special_functions::ln_gamma(a) + special_functions::ln_gamma(b)
                 - special_functions::ln_gamma(a + b)
+        }
+        Expression::LgammaP { a, x } => {
+            let a = eval(a, cache, visiting)?;
+            let x = eval(x, cache, visiting)?;
+            if a <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_p/lgamma_q expression received a non-positive shape parameter".into(),
+                ));
+            }
+            if x < 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_p/lgamma_q expression received a negative argument".into(),
+                ));
+            }
+            special_functions::regularized_gamma_p(a, x)
+        }
+        Expression::LgammaQ { a, x } => {
+            let a = eval(a, cache, visiting)?;
+            let x = eval(x, cache, visiting)?;
+            if a <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_p/lgamma_q expression received a non-positive shape parameter".into(),
+                ));
+            }
+            if x < 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_p/lgamma_q expression received a negative argument".into(),
+                ));
+            }
+            special_functions::regularized_gamma_q(a, x)
+        }
+        Expression::LgammaIx { x, a, b } => {
+            let x = eval(x, cache, visiting)?;
+            let a = eval(a, cache, visiting)?;
+            let b = eval(b, cache, visiting)?;
+            if a <= 0.0 || b <= 0.0 {
+                return Err(MantraError::Numerical(
+                    "lgamma_ix expression received a non-positive shape parameter".into(),
+                ));
+            }
+            if !(0.0..=1.0).contains(&x) {
+                return Err(MantraError::Numerical(
+                    "lgamma_ix expression received an argument outside [0, 1]".into(),
+                ));
+            }
+            special_functions::regularized_incomplete_beta(x, a, b)
         }
         Expression::Logsumexp { args } => {
             if args.is_empty() {
@@ -11414,10 +11772,17 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Min { left, right }
         | Expression::Max { left, right }
         | Expression::Lbeta { left, right }
+        | Expression::LgammaP { a: left, x: right }
+        | Expression::LgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
             arg: right,
         } => contains_transformed_random_effect(left) || contains_transformed_random_effect(right),
+        Expression::LgammaIx { x, a, b } => {
+            contains_transformed_random_effect(x)
+                || contains_transformed_random_effect(a)
+                || contains_transformed_random_effect(b)
+        }
         Expression::Exp { arg }
         | Expression::Log { arg }
         | Expression::Sin { arg }
@@ -11436,6 +11801,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Expit { arg }
         | Expression::Lgamma { arg }
         | Expression::Digamma { arg }
+        | Expression::Trigamma { arg }
         | Expression::Log1p { arg }
         | Expression::Expm1 { arg }
         | Expression::Erf { arg }
@@ -11567,6 +11933,9 @@ fn mask_transformed_random_effects(
         Expression::Digamma { arg } => Expression::Digamma {
             arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
         },
+        Expression::Trigamma { arg } => Expression::Trigamma {
+            arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
+        },
         Expression::Log1p { arg } => Expression::Log1p {
             arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
         },
@@ -11582,6 +11951,19 @@ fn mask_transformed_random_effects(
         Expression::Lbeta { left, right } => Expression::Lbeta {
             left: Box::new(mask_transformed_random_effects(left, masked_effects)),
             right: Box::new(mask_transformed_random_effects(right, masked_effects)),
+        },
+        Expression::LgammaP { a, x } => Expression::LgammaP {
+            a: Box::new(mask_transformed_random_effects(a, masked_effects)),
+            x: Box::new(mask_transformed_random_effects(x, masked_effects)),
+        },
+        Expression::LgammaQ { a, x } => Expression::LgammaQ {
+            a: Box::new(mask_transformed_random_effects(a, masked_effects)),
+            x: Box::new(mask_transformed_random_effects(x, masked_effects)),
+        },
+        Expression::LgammaIx { x, a, b } => Expression::LgammaIx {
+            x: Box::new(mask_transformed_random_effects(x, masked_effects)),
+            a: Box::new(mask_transformed_random_effects(a, masked_effects)),
+            b: Box::new(mask_transformed_random_effects(b, masked_effects)),
         },
         Expression::Logsumexp { args } => Expression::Logsumexp {
             args: args
@@ -11690,12 +12072,19 @@ fn substitute_random_effect_transforms(
         | Expression::Min { left, right }
         | Expression::Max { left, right }
         | Expression::Lbeta { left, right }
+        | Expression::LgammaP { a: left, x: right }
+        | Expression::LgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
             arg: right,
         } => {
             substitute_random_effect_transforms(left, substitutions);
             substitute_random_effect_transforms(right, substitutions);
+        }
+        Expression::LgammaIx { x, a, b } => {
+            substitute_random_effect_transforms(x, substitutions);
+            substitute_random_effect_transforms(a, substitutions);
+            substitute_random_effect_transforms(b, substitutions);
         }
         Expression::Exp { arg }
         | Expression::Log { arg }
@@ -11715,6 +12104,7 @@ fn substitute_random_effect_transforms(
         | Expression::Expit { arg }
         | Expression::Lgamma { arg }
         | Expression::Digamma { arg }
+        | Expression::Trigamma { arg }
         | Expression::Log1p { arg }
         | Expression::Expm1 { arg }
         | Expression::Erf { arg }
@@ -12190,10 +12580,17 @@ fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::Min { left, right }
         | Expression::Max { left, right }
         | Expression::Lbeta { left, right }
+        | Expression::LgammaP { a: left, x: right }
+        | Expression::LgammaQ { a: left, x: right }
         | Expression::BoxCox {
             lambda: left,
             arg: right,
         } => expression_reads_only_data(left) && expression_reads_only_data(right),
+        Expression::LgammaIx { x, a, b } => {
+            expression_reads_only_data(x)
+                && expression_reads_only_data(a)
+                && expression_reads_only_data(b)
+        }
         Expression::TransformedRandomEffect { .. } => false,
         Expression::Exp { arg }
         | Expression::Log { arg }
@@ -12213,6 +12610,7 @@ fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::Expit { arg }
         | Expression::Lgamma { arg }
         | Expression::Digamma { arg }
+        | Expression::Trigamma { arg }
         | Expression::Log1p { arg }
         | Expression::Expm1 { arg }
         | Expression::Erf { arg }
@@ -12355,6 +12753,7 @@ fn visit_expression_references(
         | Expression::Expit { arg }
         | Expression::Lgamma { arg }
         | Expression::Digamma { arg }
+        | Expression::Trigamma { arg }
         | Expression::Log1p { arg }
         | Expression::Expm1 { arg }
         | Expression::Erf { arg }
@@ -12401,6 +12800,59 @@ fn visit_expression_references(
             )?;
             visit_expression_references(
                 right,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
+        Expression::LgammaP { a, x } | Expression::LgammaQ { a, x } => {
+            require_likelihood_only_operator(
+                if matches!(expression, Expression::LgammaP { .. }) {
+                    "lgamma_p"
+                } else {
+                    "lgamma_q"
+                },
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                a,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                x,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
+        Expression::LgammaIx { x, a, b } => {
+            require_likelihood_only_operator("lgamma_ix", allow_likelihood_leaves)?;
+            visit_expression_references(
+                x,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                a,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                b,
                 definitions,
                 fixed,
                 random,
@@ -15838,6 +16290,207 @@ mod tests {
         assert_expression_is_a_domain_error(Expression::Digamma {
             arg: Box::new(const_expr(-1.0)),
         });
+    }
+
+    #[test]
+    fn trigamma_matches_finite_differences_and_respects_the_boundary() {
+        let arg = add_expr(fixed("CL"), scale_expr(0.1, random("ETA_CL")));
+        assert_new_operator_matches_finite_differences(Expression::Trigamma { arg: Box::new(arg) });
+        assert_expression_is_a_domain_error(Expression::Trigamma {
+            arg: Box::new(const_expr(-1.0)),
+        });
+    }
+
+    /// `LgammaP`/`LgammaQ`/`LgammaIx` are likelihood-only (like `Lbeta`), so they cannot compile as
+    /// an `individual_parameters` expression the way `assert_new_operator_matches_finite_differences`
+    /// exercises other new operators; see `select_compiles_only_on_data_and_only_in_likelihoods`
+    /// for that rejection. Their own FD coverage is `regularized_gamma_p_q_match_finite_differences_of_the_plain_f64_kernel_on_both_branches`
+    /// and `incomplete_beta_ix_matches_finite_differences_of_the_plain_f64_kernel_on_both_branches`
+    /// below, which call `regularized_gamma_p_dual`/`regularized_gamma_q_dual`/
+    /// `incomplete_beta_ix_dual` directly against a finite-difference oracle built on the
+    /// already-tested plain-`f64` kernels in `special_functions` — the primitive-level tier of the
+    /// two-tier pattern `docs/model-ir.md` describes, appropriate here since these primitives are
+    /// defined by differentiating through their own numerical algorithm rather than by a
+    /// hand-derived closed form (see `regularized_gamma_p_dual`'s doc comment), so there is no
+    /// separate closed-form derivative to state independently of that algorithm the way `lbeta`'s
+    /// test states its closed form against `lgamma`/`digamma`.
+    #[test]
+    fn lgamma_p_q_ix_are_rejected_outside_likelihood_expressions() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        for expression in [
+            Expression::LgammaP {
+                a: Box::new(fixed("CL")),
+                x: Box::new(fixed("CL")),
+            },
+            Expression::LgammaQ {
+                a: Box::new(fixed("CL")),
+                x: Box::new(fixed("CL")),
+            },
+            Expression::LgammaIx {
+                x: Box::new(fixed("CL")),
+                a: Box::new(fixed("CL")),
+                b: Box::new(fixed("CL")),
+            },
+        ] {
+            let mut package = base.clone();
+            package.scientific_model.individual_parameters[0].expression = expression;
+            assert!(package.compile().is_err());
+        }
+    }
+
+    /// Central finite differences of `f` at `x0` (each dimension independently), for a plain
+    /// scalar function of several `f64` arguments — the primitive-level FD oracle for
+    /// `regularized_gamma_p_dual`/`regularized_gamma_q_dual`/`incomplete_beta_ix_dual`, whose
+    /// derivatives are defined by an iterative algorithm rather than a closed form (see their doc
+    /// comments), so there is no separate formula to check them against.
+    fn fd_gradient_hessian_of<F: Fn(&[f64]) -> f64>(
+        x0: &[f64],
+        h: f64,
+        f: &F,
+    ) -> (Vec<f64>, Vec<Vec<f64>>) {
+        let n = x0.len();
+        let mut gradient = vec![0.0; n];
+        let mut hessian = vec![vec![0.0; n]; n];
+        let f0 = f(x0);
+        for i in 0..n {
+            let mut plus = x0.to_vec();
+            plus[i] += h;
+            let mut minus = x0.to_vec();
+            minus[i] -= h;
+            gradient[i] = (f(&plus) - f(&minus)) / (2.0 * h);
+            hessian[i][i] = (f(&plus) - 2.0 * f0 + f(&minus)) / (h * h);
+            for j in (i + 1)..n {
+                let mut pp = x0.to_vec();
+                pp[i] += h;
+                pp[j] += h;
+                let mut pm = x0.to_vec();
+                pm[i] += h;
+                pm[j] -= h;
+                let mut mp = x0.to_vec();
+                mp[i] -= h;
+                mp[j] += h;
+                let mut mm = x0.to_vec();
+                mm[i] -= h;
+                mm[j] -= h;
+                let value = (f(&pp) - f(&pm) - f(&mp) + f(&mm)) / (4.0 * h * h);
+                hessian[i][j] = value;
+                hessian[j][i] = value;
+            }
+        }
+        (gradient, hessian)
+    }
+
+    /// Seeds a `HigherOrderDual` at `x0` (dimension `n`) with a unit derivative in coordinate
+    /// `index` — one dual number per argument of a multivariate primitive under test.
+    fn dual_arg(x0: f64, n: usize, index: usize) -> HigherOrderDual {
+        let mut dual = HigherOrderDual::constant(x0, n);
+        dual.d1[index] = 1.0;
+        dual
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn regularized_gamma_p_q_match_finite_differences_of_the_plain_f64_kernel_on_both_branches() {
+        // (a, x) on the series branch (x < a+1) and on the continued-fraction branch (x >= a+1),
+        // both away from the switch by a wide margin relative to the FD step.
+        for &(a0, x0) in &[(2.0, 1.5), (2.0, 6.0), (0.4, 0.3), (0.4, 3.0)] {
+            let a = dual_arg(a0, 2, 0);
+            let x = dual_arg(x0, 2, 1);
+            let p = regularized_gamma_p_dual(&a, &x).unwrap();
+            let q = regularized_gamma_q_dual(&a, &x).unwrap();
+            assert!((p.value - special_functions::regularized_gamma_p(a0, x0)).abs() < 1e-13);
+            assert!((q.value - special_functions::regularized_gamma_q(a0, x0)).abs() < 1e-13);
+            // Exact identity at every order: P + Q = 1, so d(P)/d. = -d(Q)/d. throughout.
+            assert!((p.value + q.value - 1.0).abs() < 1e-12);
+            for i in 0..2 {
+                assert!((p.d1[i] + q.d1[i]).abs() < 1e-9);
+            }
+
+            let (fd_gradient, fd_hessian) =
+                fd_gradient_hessian_of(&[a0, x0], 1e-4, &|v: &[f64]| {
+                    special_functions::regularized_gamma_p(v[0], v[1])
+                });
+            for i in 0..2 {
+                assert!(
+                    (p.d1[i] - fd_gradient[i]).abs() < 1e-5 * fd_gradient[i].abs().max(1.0),
+                    "d1[{i}] = {}, fd = {} at (a={a0}, x={x0})",
+                    p.d1[i],
+                    fd_gradient[i]
+                );
+                for j in 0..2 {
+                    assert!(
+                        (p.d2[i][j] - fd_hessian[i][j]).abs()
+                            < 5e-3 * fd_hessian[i][j].abs().max(1.0),
+                        "d2[{i}][{j}] = {}, fd = {} at (a={a0}, x={x0})",
+                        p.d2[i][j],
+                        fd_hessian[i][j]
+                    );
+                }
+            }
+        }
+
+        assert!(regularized_gamma_p_dual(&dual_arg(0.0, 1, 0), &dual_arg(1.0, 1, 0)).is_err());
+        assert!(regularized_gamma_p_dual(&dual_arg(1.0, 1, 0), &dual_arg(-1.0, 1, 0)).is_err());
+        // x = 0 exactly is a defined value (0/1, not a domain error), for every a > 0 — see
+        // `regularized_gamma_p_dual`'s doc comment on this narrow boundary.
+        let at_zero = regularized_gamma_p_dual(&dual_arg(2.0, 1, 0), &dual_arg(0.0, 1, 0)).unwrap();
+        assert_eq!(at_zero.value, 0.0);
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn incomplete_beta_ix_matches_finite_differences_of_the_plain_f64_kernel_on_both_branches() {
+        // (x, a, b) below and above the continued fraction's switch x = (a+1)/(a+b+2).
+        for &(x0, a0, b0) in &[
+            (0.2, 2.0, 5.0),
+            (0.6, 2.0, 5.0),
+            (0.1, 0.5, 0.5),
+            (0.9, 0.5, 0.5),
+        ] {
+            let x = dual_arg(x0, 3, 0);
+            let a = dual_arg(a0, 3, 1);
+            let b = dual_arg(b0, 3, 2);
+            let ix = incomplete_beta_ix_dual(&x, &a, &b).unwrap();
+            assert!(
+                (ix.value - special_functions::regularized_incomplete_beta(x0, a0, b0)).abs()
+                    < 1e-13
+            );
+
+            let (fd_gradient, fd_hessian) =
+                fd_gradient_hessian_of(&[x0, a0, b0], 1e-4, &|v: &[f64]| {
+                    special_functions::regularized_incomplete_beta(v[0], v[1], v[2])
+                });
+            for i in 0..3 {
+                assert!(
+                    (ix.d1[i] - fd_gradient[i]).abs() < 1e-5 * fd_gradient[i].abs().max(1.0),
+                    "d1[{i}] = {}, fd = {} at (x={x0}, a={a0}, b={b0})",
+                    ix.d1[i],
+                    fd_gradient[i]
+                );
+                for j in 0..3 {
+                    assert!(
+                        (ix.d2[i][j] - fd_hessian[i][j]).abs()
+                            < 5e-3 * fd_hessian[i][j].abs().max(1.0),
+                        "d2[{i}][{j}] = {}, fd = {} at (x={x0}, a={a0}, b={b0})",
+                        ix.d2[i][j],
+                        fd_hessian[i][j]
+                    );
+                }
+            }
+        }
+
+        assert!(incomplete_beta_ix_dual(
+            &dual_arg(0.5, 1, 0),
+            &dual_arg(0.0, 1, 0),
+            &dual_arg(1.0, 1, 0)
+        )
+        .is_err());
+        assert!(incomplete_beta_ix_dual(
+            &dual_arg(1.5, 1, 0),
+            &dual_arg(1.0, 1, 0),
+            &dual_arg(1.0, 1, 0)
+        )
+        .is_err());
     }
 
     #[test]
