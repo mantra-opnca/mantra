@@ -380,6 +380,64 @@ change of variables in the density requires.
   for `custom` applies unchanged — no new native `ResidualError` variant, no new derivative code.
 - `transform_both_sides` is not translated by the PharmPy adapter (explicit unsupported error).
 
+## Aggregate likelihoods: scoring what one summary record reports
+
+The `aggregate_likelihood` endpoint kind (issue #206) scores an **aggregate record** — one that
+summarizes an underlying sample rather than being one observation of it, as in meta-analysis of
+summary data. Such a record reports several quantities at once: a mean or median, a reported SD or
+SE, a sample size, a count below a reporting threshold. They must be scored jointly, so the kind is
+a list of **terms**, each an ordinary likelihood scored against one of them, summed.
+
+```json
+{"kind": "aggregate_likelihood", "terms": [
+  {"id": "censored_count",
+   "observation": {"kind": "summary", "statistic": "n_censored"},
+   "likelihood": {"kind": "distribution", "family": "binomial", "parameters": {...}}},
+  {"id": "mean",
+   "observation": {"kind": "value"},
+   "likelihood": {"kind": "custom", "observed_nll": ..., "fisher_weight": ...}},
+  {"id": "dispersion",
+   "observation": {"kind": "summary", "statistic": "sd"},
+   "likelihood": {"kind": "distribution", "family": "gamma", "parameters": {...}}}]}
+```
+
+- **`observation`** is the rebinding, and it is the whole abstraction: a term is any existing
+  likelihood, reading its own `observation` leaf, and this says what that leaf *is* for it.
+  `{"kind": "value"}` is the record's own reported value; `{"kind": "summary", "statistic": "<id>"}`
+  is a declared summary statistic. Every other leaf is untouched, so a term may read the statistics
+  other terms score.
+- **`likelihood`** is any of the five built-in normal-family kinds, a library `distribution`, a
+  `mixed_likelihood`, or a `custom` expression. A `hidden_markov_likelihood` term is a permanent
+  structural exclusion (it is scored at subject level by a forward algorithm over a latent path,
+  not as one record's contribution), and a nested `aggregate_likelihood` is rejected because a term
+  list inside a term list is the outer list with more entries. The convenience count/TTE kinds are
+  not offered as terms; write the density as `custom`.
+- **Summing is not an independence assumption.** Because every term can read every statistic, a
+  term list states a declared chain-rule factorization `P(m | n) * P(mean, sd | m, n)` — exactly the
+  shape of the MBMA truncated-normal/censored likelihood, where the mean term's own moments depend
+  on the truncation the count term scores. **A single `custom` term is therefore the general
+  one-expression form**, and is a supported idiom: it is checked to agree exactly with the
+  multi-term spelling of the same density.
+- **Censoring** is the record's *own* reported value being unobserved, so it changes only the term
+  that scores `value`; a term scoring a statistic contributes its ordinary observed density to every
+  branch. Censoring of the underlying sample (`m` of `n` below a threshold) is a different thing and
+  is reported as declared statistics.
+- **Fisher weight**: the terms' weights sum, since each is with respect to the same prediction, and
+  the kind declares `ClosedForm` only when every term has one. A term that does not read
+  `prediction` contributes exactly zero — a closed form, not a missing one — so a fixed-shape
+  dispersion term does not drag the aggregate off the closed-form path. A term that reads the
+  prediction and declares no weight falls the whole aggregate back to
+  `ExpectedInformationSupport::MonteCarloScore`, never to a silent mix of an information and a unit
+  placeholder, so the default `Rtr` still fits it.
+- **Simulation** draws the record's reported value from the term that scores it, using that term's
+  own family sampler; the declared statistics are design data and are carried over, not redrawn. An
+  aggregate likelihood with no `value` term cannot simulate a value and says so.
+- **Architecture**: compiles by desugaring into an equivalent `custom` likelihood
+  (`desugar_aggregate_likelihoods`, `crates/mantra-model/src/aggregate.rs`) before any other
+  likelihood-kind dispatch runs — the `transform_both_sides`/`sample_size_scaled` precedent — so the
+  derivative contract is the existing `custom` AD tape and no new derivative code exists.
+- `aggregate_likelihood` is not translated by the PharmPy adapter (explicit unsupported error).
+
 ## Sample-size-scaled likelihoods (MBMA)
 
 The `sample_size_scaled` endpoint kind (issue #188) supports meta-analysis-of-summary-data (MBMA) models

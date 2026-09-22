@@ -328,7 +328,7 @@ def test_sample_size_scaled_stops_translation():
     residual = next(p["id"] for p in parameters if p["role"] == "residual")
     package["scientific_model"]["endpoints"][0]["likelihood"] = {
         "kind": "sample_size_scaled",
-        "n": {"kind": "constant", "value": 12.0},
+        "n": {"kind": "event", "statistic": "n"},
         "error": {"kind": "additive_normal", "sigma_add": residual},
     }
     try:
@@ -337,6 +337,33 @@ def test_sample_size_scaled_stops_translation():
         assert "unsupported likelihood kind: sample_size_scaled" in str(error)
     else:
         raise AssertionError("a sample_size_scaled likelihood was silently translated")
+
+
+def test_aggregate_likelihood_stops_translation():
+    """Issue #206: an `aggregate_likelihood` scores several reported quantities of one summary
+    record jointly. PharmPy has no equivalent construct -- and silently translating only the term
+    that scores the record's value would drop the rest of the joint density -- so translation must
+    stop with an explicit unsupported error."""
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    parameters = package["scientific_model"]["parameters"]
+    residual = next(p["id"] for p in parameters if p["role"] == "residual")
+    package["scientific_model"]["endpoints"][0]["likelihood"] = {
+        "kind": "aggregate_likelihood",
+        "terms": [
+            {
+                "id": "mean",
+                "observation": {"kind": "value"},
+                "likelihood": {"kind": "additive_normal", "sigma_add": residual},
+            }
+        ],
+    }
+    try:
+        export_envelope(package)
+    except ValueError as error:
+        assert "unsupported likelihood kind: aggregate_likelihood" in str(error)
+    else:
+        raise AssertionError("an aggregate_likelihood was silently translated")
 
 
 def test_occasion_level_block_stops_export():

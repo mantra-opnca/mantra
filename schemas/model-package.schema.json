@@ -219,6 +219,64 @@
         }
       ]
     },
+    "AggregateObservationSource": {
+      "description": "Which of an aggregate record's reported quantities a term scores. This rebinding is the whole\nabstraction: a term is any existing likelihood, reading its own `observation` leaf, and this\nsays what that leaf *is* for it.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The record's own reported value — its DV, usually the reported mean or median.",
+          "properties": {
+            "kind": {
+              "const": "value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A declared summary statistic the record reports: a reported SD or SE, a censored count, an\nIQR bound. The record must report it as a number; a term scoring a statistic the record\ndeclared missing is an explicit error, not a skipped contribution.",
+          "properties": {
+            "kind": {
+              "const": "summary",
+              "type": "string"
+            },
+            "statistic": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "statistic"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "AggregateTerm": {
+      "additionalProperties": false,
+      "description": "One term of an [`ObservationLikelihood::AggregateLikelihood`]: an ordinary likelihood scored\nagainst one of the record's reported quantities, with its `observation` leaf rebound to that\nquantity. `id` names the term in errors and reports; it is not a parameter.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "likelihood": {
+          "$ref": "#/$defs/ObservationLikelihood"
+        },
+        "observation": {
+          "$ref": "#/$defs/AggregateObservationSource"
+        }
+      },
+      "required": [
+        "id",
+        "observation",
+        "likelihood"
+      ],
+      "type": "object"
+    },
     "CovarianceReplicationGroup": {
       "additionalProperties": false,
       "description": "A \"same\"-style covariance replication (issue #98, landed for #183 in issue #186): declares that\none or more diagonal sub-blocks of the owning `RandomEffectBlock`'s own `covariance` are not\nindependently fit but exactly mirror another sub-block's value, with zero covariance to\neverything else. Restricted to whole diagonal sub-blocks — not a generic per-scalar tie, and\nnot #98's still-open \"factor\"/relational (`lt`/`le`/`gt`/`ge`) forms.",
@@ -2658,6 +2716,27 @@
           "required": [
             "kind",
             "initial"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A likelihood over the several quantities one *aggregate* record reports (issue #206): a\nlist of terms, each an ordinary likelihood scored against one of them, summed.\n\nSumming is not an independence assumption. Every term's expressions can read every\nstatistic the record reports, so a term list states a chain-rule factorization\n`P(m | n) * P(mean, sd | m, n)` — which is exactly the shape of the MBMA\ntruncated-normal/censored likelihood. What a term list buys over one hand-written density\nis that each factor may be any likelihood the library already has; a single `custom` term\nis the general one-expression form, and is a supported idiom.",
+          "properties": {
+            "kind": {
+              "const": "aggregate_likelihood",
+              "type": "string"
+            },
+            "terms": {
+              "items": {
+                "$ref": "#/$defs/AggregateTerm"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "terms"
           ],
           "type": "object"
         },

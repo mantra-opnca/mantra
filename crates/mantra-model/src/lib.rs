@@ -1,5 +1,6 @@
 //! Typed scientific-model grammar, migration, and executable-plan contracts.
 
+pub mod aggregate;
 pub mod distributions;
 mod higher_order_dual;
 mod special_functions;
@@ -1461,6 +1462,18 @@ pub enum ObservationLikelihood {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         otherwise: Option<LagBranch>,
     },
+    /// A likelihood over the several quantities one *aggregate* record reports (issue #206): a
+    /// list of terms, each an ordinary likelihood scored against one of them, summed.
+    ///
+    /// Summing is not an independence assumption. Every term's expressions can read every
+    /// statistic the record reports, so a term list states a chain-rule factorization
+    /// `P(m | n) * P(mean, sd | m, n)` — which is exactly the shape of the MBMA
+    /// truncated-normal/censored likelihood. What a term list buys over one hand-written density
+    /// is that each factor may be any likelihood the library already has; a single `custom` term
+    /// is the general one-expression form, and is a supported idiom.
+    AggregateLikelihood {
+        terms: Vec<AggregateTerm>,
+    },
     /// A latent Markov chain over named states, each emitting a library distribution or a mixed
     /// likelihood (issue #82, stage 7). The subject likelihood is the forward-algorithm marginal
     /// over state paths. See `docs/likelihood-library.md`.
@@ -1479,6 +1492,31 @@ pub enum ObservationLikelihood {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         transition_rates: Vec<HiddenGeneratorRow>,
     },
+}
+
+/// One term of an [`ObservationLikelihood::AggregateLikelihood`]: an ordinary likelihood scored
+/// against one of the record's reported quantities, with its `observation` leaf rebound to that
+/// quantity. `id` names the term in errors and reports; it is not a parameter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AggregateTerm {
+    pub id: SemanticId,
+    pub observation: AggregateObservationSource,
+    pub likelihood: Box<ObservationLikelihood>,
+}
+
+/// Which of an aggregate record's reported quantities a term scores. This rebinding is the whole
+/// abstraction: a term is any existing likelihood, reading its own `observation` leaf, and this
+/// says what that leaf *is* for it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AggregateObservationSource {
+    /// The record's own reported value — its DV, usually the reported mean or median.
+    Value,
+    /// A declared summary statistic the record reports: a reported SD or SE, a censored count, an
+    /// IQR bound. The record must report it as a number; a term scoring a statistic the record
+    /// declared missing is an explicit error, not a skipped contribution.
+    Summary { statistic: SemanticId },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -2000,8 +2038,14 @@ pub struct CompiledAggregate {
     /// The variance of the *reported summary* at a prediction — `V(pred)/n` for
     /// `sample_size_scaled` — as an expression over the prediction and the record's statistics.
     /// Simulation draws the summary from this, instead of the per-observation residual model,
-    /// which would be wrong by a factor of the sample size.
-    pub summary_variance: Expression,
+    /// which would be wrong by a factor of the sample size. `None` for an `aggregate_likelihood`,
+    /// whose reported value is drawn from `value_residual` instead.
+    pub summary_variance: Option<Expression>,
+    /// For an `aggregate_likelihood`: the resolved likelihood of the term that scores the record's
+    /// own reported value, whose own family sampler draws it. `None` when no term scores `value`
+    /// (every term reads a statistic), in which case the record's value cannot be simulated and
+    /// saying so is better than inventing one.
+    pub value_residual: Option<Box<ResidualError>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2463,19 +2507,28 @@ impl ResidualError {
         let Self::Custom(custom) = self else {
             return None;
         };
-        let aggregate = custom.aggregate.as_ref()?;
+        let expression = custom.aggregate.as_ref()?.summary_variance.as_ref()?;
         let mut params = BTreeMap::new();
         for (id, value) in custom.parameter_ids.iter().zip(&custom.parameter_values) {
             params.insert(id.clone(), *value);
         }
         evaluate_likelihood_expression_for_record(
-            &aggregate.summary_variance,
+            expression,
             &BTreeMap::new(),
             &params,
             prediction,
             record,
         )
         .ok()
+    }
+
+    /// For an `aggregate_likelihood`: the resolved likelihood of the term scoring the record's own
+    /// reported value, which simulation draws that value from.
+    pub fn aggregate_value_residual(&self) -> Option<&ResidualError> {
+        match self {
+            Self::Custom(custom) => custom.aggregate.as_ref()?.value_residual.as_deref(),
+            _ => None,
+        }
     }
 
     /// Computes the derivative of the expected observation w.r.t. prediction: d(E[Y])/d(pred).
@@ -11004,7 +11057,10 @@ model-sourced {name} would make event times depend on them (issue #99)"
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
-        let desugared_sss = self.desugar_sample_size_scaled_likelihoods()?;
+        // Aggregate terms may themselves be `sample_size_scaled`, so this runs first and the
+        // sample-size pass below rewrites whatever it produced.
+        let desugared_aggregate = self.desugar_aggregate_likelihoods()?;
+        let desugared_sss = desugared_aggregate.desugar_sample_size_scaled_likelihoods()?;
         let desugared_tbs = desugared_sss.desugar_transform_both_sides_likelihoods()?;
         let desugared = desugared_tbs.desugar_random_effect_transforms()?;
         let mut plan = desugared.compile_desugared()?;
@@ -11045,12 +11101,46 @@ likelihood",
                 statistic_ids: vec![statistic.clone()],
                 // `V_eff(pred) = V(pred) / n`: the variance of the reported *mean*, which is what
                 // simulation must draw from.
-                summary_variance: Expression::Divide {
+                summary_variance: Some(Expression::Divide {
                     numerator: Box::new(tbs_error_variance_expr(error, Expression::Prediction)),
                     denominator: Box::new(Expression::Summary {
                         id: statistic.clone(),
                     }),
-                },
+                }),
+                value_residual: None,
+            });
+        }
+        let parameters: BTreeMap<SemanticId, f64> = self
+            .parameters
+            .iter()
+            .map(|parameter| (parameter.id.clone(), parameter.value))
+            .collect();
+        for (index, endpoint) in self.endpoints.iter().enumerate() {
+            let ObservationLikelihood::AggregateLikelihood { terms } = &endpoint.likelihood else {
+                continue;
+            };
+            // The value term is resolved on its own so simulation can draw the reported value from
+            // its own family sampler — a gamma-distributed reported SD is not drawn as a Gaussian.
+            let value_residual = match aggregate::value_term(terms) {
+                Some(term) => Some(Box::new(resolve_likelihood(&term.likelihood, &parameters)?)),
+                None => None,
+            };
+            let ResidualError::Custom(custom) = &mut plan.endpoints[index].residual else {
+                return Err(MantraError::Validation(format!(
+                    "endpoint {} declares aggregate_likelihood but did not compile to a custom \
+likelihood",
+                    endpoint.id.0
+                )));
+            };
+            // The terms' combined expected-information support, which the desugared `custom`
+            // likelihood cannot recover for itself: a `custom` declares `ClosedForm` whenever it
+            // carries a `fisher_weight` expression, and a sum of terms may carry one and still not
+            // be a closed form for the whole (see `aggregate::combine_expected_information`).
+            custom.expected_information = aggregate::combine(terms)?.expected_information;
+            custom.aggregate = Some(CompiledAggregate {
+                statistic_ids: aggregate::statistic_ids(terms),
+                summary_variance: None,
+                value_residual,
             });
         }
         Ok(())
@@ -12303,6 +12393,47 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
     /// `V' = 0` (i.e. `additive_normal`, where the two formulas agree) and cross-checked
     /// numerically against finite differences of the desugared NLL in this file's
     /// `sample_size_scaled_fisher_weight_matches_finite_difference_hessian` test.
+    /// Desugars every endpoint's `aggregate_likelihood` (issue #206) into an equivalent `Custom`
+    /// likelihood: each term reduced to its expression slots, its `observation` leaf rebound to the
+    /// quantity the term scores, and the slots summed. See [`crate::aggregate`] for why summing is
+    /// a declared chain-rule factorization rather than an independence assumption.
+    ///
+    /// Mirrors `desugar_sample_size_scaled_likelihoods`'s precedent exactly: a no-op clone when
+    /// nothing needs desugaring, and `plan.model` restored to the undesugared input afterward so
+    /// `aggregate_likelihood` is still what reports and round-trips see.
+    fn desugar_aggregate_likelihoods(&self) -> Result<ScientificModel> {
+        if !self.endpoints.iter().any(|endpoint| {
+            matches!(
+                endpoint.likelihood,
+                ObservationLikelihood::AggregateLikelihood { .. }
+            )
+        }) {
+            return Ok(self.clone());
+        }
+        let mut model = self.clone();
+        for endpoint in &mut model.endpoints {
+            let ObservationLikelihood::AggregateLikelihood { terms } = &endpoint.likelihood else {
+                continue;
+            };
+            let parts = aggregate::combine(terms).map_err(|error| match error {
+                MantraError::Unsupported(message) => {
+                    MantraError::Unsupported(format!("endpoint {}: {message}", endpoint.id.0))
+                }
+                other => other,
+            })?;
+            endpoint.likelihood = ObservationLikelihood::Custom {
+                parameters: parts.parameters,
+                observed_nll: parts.observed_nll,
+                censored_nll: parts.censored_nll,
+                right_censored_nll: parts.right_censored_nll.map(Box::new),
+                interval_censored_nll: parts.interval_censored_nll.map(Box::new),
+                fisher_weight: parts.fisher_weight,
+                expected_observation: parts.expected_observation,
+            };
+        }
+        Ok(model)
+    }
+
     fn desugar_sample_size_scaled_likelihoods(&self) -> Result<ScientificModel> {
         if !self.endpoints.iter().any(|endpoint| {
             matches!(
@@ -14679,6 +14810,7 @@ fn likelihood_kind_name(likelihood: &ObservationLikelihood) -> &'static str {
         ObservationLikelihood::MixedLikelihood { .. } => "mixed_likelihood",
         ObservationLikelihood::ObservedLagLikelihood { .. } => "observed_lag_likelihood",
         ObservationLikelihood::HiddenMarkovLikelihood { .. } => "hidden_markov_likelihood",
+        ObservationLikelihood::AggregateLikelihood { .. } => "aggregate_likelihood",
     }
 }
 
@@ -14703,6 +14835,20 @@ pub fn likelihood_residual_parameter_ids(likelihood: &ObservationLikelihood) -> 
             transform_both_sides_parameter_ids(transform, error)
         }
         ObservationLikelihood::SampleSizeScaled { error, .. } => tbs_error_parameter_ids(error),
+        // The union of the terms', in declared term order: the same order `aggregate::combine`
+        // builds the desugared `custom` likelihood's parameter list in, so the joint-derivative
+        // coordinate ordering matches.
+        ObservationLikelihood::AggregateLikelihood { terms } => {
+            let mut ids: Vec<SemanticId> = Vec::new();
+            for term in terms {
+                for id in likelihood_residual_parameter_ids(&term.likelihood) {
+                    if !ids.contains(&id) {
+                        ids.push(id);
+                    }
+                }
+            }
+            ids
+        }
         ObservationLikelihood::LogNormal { sigma_log } => vec![sigma_log.clone()],
         ObservationLikelihood::Custom { parameters, .. } => parameters.clone(),
         ObservationLikelihood::Poisson => vec![],
@@ -15162,6 +15308,11 @@ pub fn resolve_likelihood(
                 hidden_markov: None,
                 aggregate: None,
             }))
+        }
+        // Desugared into a `custom` likelihood by `desugar_aggregate_likelihoods` before any
+        // dispatch runs, exactly like `transform_both_sides`/`sample_size_scaled`.
+        ObservationLikelihood::AggregateLikelihood { .. } => {
+            unreachable!("aggregate_likelihood is desugared before resolve_likelihood")
         }
         ObservationLikelihood::ExponentialTte => {
             ResidualError::Custom(Box::new(CompiledCustomLikelihood {

@@ -168,19 +168,23 @@ pub fn sample_aggregate_summary(
     record: &LikelihoodRecord<'_>,
     rng: &mut KeyedRng,
 ) -> Result<f64> {
-    let variance = residual
-        .summary_variance(prediction, record)
-        .ok_or_else(|| {
-            MantraError::Unsupported(
-                "this likelihood declares no summary variance, so an aggregate record cannot be simulated from it".into(),
-            )
-        })?;
-    if !variance.is_finite() || variance < 0.0 {
-        return Err(MantraError::Numerical(format!(
-            "aggregate summary variance must be finite and non-negative, got {variance}"
-        )));
+    if let Some(variance) = residual.summary_variance(prediction, record) {
+        if !variance.is_finite() || variance < 0.0 {
+            return Err(MantraError::Numerical(format!(
+                "aggregate summary variance must be finite and non-negative, got {variance}"
+            )));
+        }
+        return Ok(prediction + variance.sqrt() * rng.sample_standard_normal());
     }
-    Ok(prediction + variance.sqrt() * rng.sample_standard_normal())
+    // An `aggregate_likelihood` draws its reported value from the term that scores it, using that
+    // term's own family sampler: a gamma-distributed reported summary is not drawn as a Gaussian.
+    let value_residual = residual.aggregate_value_residual().ok_or_else(|| {
+        MantraError::Unsupported(
+            "this aggregate likelihood has no term scoring the record's own reported value, so there is nothing to draw for it"
+                .into(),
+        )
+    })?;
+    sample_observation_noise_with_lag(value_residual, prediction, record.lag, rng)
 }
 
 /// [`sample_observation_noise`] for a record that may carry an observed lag (issue #82, stage 6):
