@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub mod declared_values;
 pub use declared_values::{
     DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations, MissingnessDeclaration,
-    SeriesDeclaration, SeriesValue,
+    SeriesDeclaration, SeriesValue, SummaryStatisticDeclaration, SummaryStatisticValue,
 };
 
 pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha5";
@@ -132,6 +132,29 @@ pub enum EventKind {
         lloq: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         uloq: Option<f64>,
+    },
+    /// An aggregate (summary-statistic) observation (issue #206): the record summarizes an
+    /// underlying sample rather than being one observation of it, as in meta-analysis of summary
+    /// data (MBMA). `value` is the record's own reported summary — the DV, usually a mean or a
+    /// median — and `statistics` are the further declared summary values it reports about that
+    /// sample: its size `n`, a reported SD or SE, a count below a reporting threshold, the
+    /// threshold itself.
+    ///
+    /// This is a distinct record state, not an `Observation` with extra fields: what an aggregate
+    /// record's likelihood scores, what a diagnostic residual means for it, and what simulating it
+    /// requires are all different. Censoring *of the underlying sample* (`m` of `n` below a
+    /// threshold) is carried here as declared statistics, never by also being a
+    /// `CensoredObservation`, which says something else entirely — that this record's own value is
+    /// unobserved.
+    ///
+    /// `value` is absent only for a fully-censored record (`n_censored == n`): no summary of the
+    /// retained observations exists, because none were retained. A record with neither a `value`
+    /// nor any statistic is rejected, never silently skipped.
+    AggregateObservation {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<f64>,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        statistics: BTreeMap<String, SummaryStatisticValue>,
     },
     MissingObservation,
     ExcludedObservation {
@@ -285,6 +308,28 @@ impl EventKind {
                 lloq,
                 uloq,
             } => direction.validate_limits(*lloq, *uloq),
+            Self::AggregateObservation { value, statistics } => {
+                if value.is_some_and(|value| !value.is_finite()) {
+                    return Err(MantraError::Validation(
+                        "aggregate observation value must be finite".into(),
+                    ));
+                }
+                if value.is_none() && statistics.is_empty() {
+                    return Err(MantraError::Validation(
+                        "aggregate observation carries neither a reported value nor any summary \
+statistic, so there is nothing for a likelihood to score"
+                            .into(),
+                    ));
+                }
+                for key in statistics.keys() {
+                    if key.trim().is_empty() {
+                        return Err(MantraError::Validation(
+                            "summary statistic keys cannot be empty".into(),
+                        ));
+                    }
+                }
+                Ok(())
+            }
             Self::ExcludedObservation { value, reason }
                 if value.is_some_and(|value| !value.is_finite()) || reason.trim().is_empty() =>
             {
@@ -297,12 +342,14 @@ impl EventKind {
         }
     }
 
-    /// True for the four observation-class records: observed, censored, missing and excluded.
+    /// True for the five observation-class records: observed, censored, aggregate, missing and
+    /// excluded.
     pub fn is_observation(&self) -> bool {
         matches!(
             self,
             Self::Observation { .. }
                 | Self::CensoredObservation { .. }
+                | Self::AggregateObservation { .. }
                 | Self::MissingObservation
                 | Self::ExcludedObservation { .. }
         )
@@ -320,6 +367,7 @@ impl EventKind {
         match self {
             Self::SeriesEvent { .. } => true,
             Self::Dose { tags, .. } => !tags.is_empty(),
+            Self::AggregateObservation { statistics, .. } => !statistics.is_empty(),
             _ => false,
         }
     }
@@ -396,6 +444,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "infusion_start" | "infusion_stop" => Some("rate"),
             "observation" => Some("value"),
             "censored_observation" => None,
+            "aggregate_observation" => None,
             "missing_observation" => None,
             "excluded_observation" => None,
             "series_event" => None,
@@ -408,7 +457,11 @@ impl<'de> Deserialize<'de> for EventRecord {
         };
         let observation_kind = matches!(
             kind,
-            "observation" | "censored_observation" | "missing_observation" | "excluded_observation"
+            "observation"
+                | "censored_observation"
+                | "aggregate_observation"
+                | "missing_observation"
+                | "excluded_observation"
         );
         for key in object.keys() {
             let permitted = matches!(
@@ -432,7 +485,9 @@ impl<'de> Deserialize<'de> for EventRecord {
                 || (kind == "reset" && key.as_str() == "compartments")
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"))
                 || (kind == "censored_observation"
-                    && matches!(key.as_str(), "direction" | "lloq" | "uloq"));
+                    && matches!(key.as_str(), "direction" | "lloq" | "uloq"))
+                || (kind == "aggregate_observation"
+                    && matches!(key.as_str(), "value" | "statistics"));
             if !permitted {
                 return Err(serde::de::Error::custom(format!(
                     "unknown field {key} in {kind} event record"
@@ -464,6 +519,9 @@ pub struct CanonicalEventDocument {
     /// Declared categorical dose tags (issue #52).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dose_tags: Vec<DoseTagDeclaration>,
+    /// Declared summary statistics reported by aggregate observations (issue #206).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summary_statistics: Vec<SummaryStatisticDeclaration>,
     pub records: Vec<EventRecord>,
 }
 
@@ -518,6 +576,7 @@ impl CanonicalEventDocument {
         EventDeclarations {
             series: self.series.clone(),
             dose_tags: self.dose_tags.clone(),
+            summary_statistics: self.summary_statistics.clone(),
         }
     }
 }
@@ -530,6 +589,9 @@ fn validate_declared_values(declarations: &EventDeclarations, event: &EventKind)
             missing,
         } => declarations.validate_series_record(series, value.as_ref(), missing.as_deref()),
         EventKind::Dose { tags, .. } => declarations.validate_dose_tags(tags),
+        EventKind::AggregateObservation { statistics, .. } => {
+            declarations.validate_summary_statistics(statistics)
+        }
         _ => Ok(()),
     }
 }
@@ -662,6 +724,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 units: None,
                 series: Vec::new(),
                 dose_tags: Vec::new(),
+                summary_statistics: Vec::new(),
                 records: migrate_legacy_dose_events(records)?,
             };
             document.validate_version()?;
@@ -751,7 +814,7 @@ fn reject_declared_values_in_legacy_records(records: &[EventRecord], version: &s
         .find(|record| record.event.has_declared_values())
     {
         return Err(MantraError::Validation(format!(
-            "{version} documents cannot contain series events or dose tags (source row {})",
+            "{version} documents cannot contain series events, dose tags or aggregate observations (source row {})",
             record.source_row
         )));
     }
@@ -931,23 +994,24 @@ impl SegmentedPopulation {
     }
 }
 
-/// Compiles records that carry no declared values. Series events and dose tags are only valid
-/// against their document's declarations; use [`compile_event_document`] for those.
+/// Compiles records that carry no declared values. Series events, dose tags and aggregate
+/// observations are only valid against their document's declarations; use
+/// [`compile_event_document`] for those.
 pub fn compile_events(records: &[EventRecord]) -> Result<SegmentedPopulation> {
     if let Some(record) = records
         .iter()
         .find(|record| record.event.has_declared_values())
     {
         return Err(MantraError::Validation(format!(
-            "series events and dose tags require their document declarations (source row {}); compile the event document instead",
+            "series events, dose tags and aggregate observations require their document declarations (source row {}); compile the event document instead",
             record.source_row
         )));
     }
     compile_records(records, EventDeclarations::default())
 }
 
-/// Validates an event document, including its series and dose-tag declarations, and compiles its
-/// records.
+/// Validates an event document, including its series, dose-tag and summary-statistic
+/// declarations, and compiles its records.
 pub fn compile_event_document(document: &CanonicalEventDocument) -> Result<SegmentedPopulation> {
     document.validate_version()?;
     compile_records(&document.records, document.declarations())
@@ -1269,6 +1333,7 @@ impl EventPriorities {
             EventKind::InfusionStop { .. } => self.infusion_stop,
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => self.observation,
             // Series events lowered from a row take that row's resolved order.
@@ -1576,6 +1641,10 @@ impl DataBindingProfile {
                 .iter()
                 .map(|binding| binding.declaration.clone())
                 .collect(),
+            // CSV binding does not yet produce aggregate observations: a summary-statistic column
+            // binding is its own piece of work (issue #206 ships the canonical-document path
+            // first), so a bound dataset declares none rather than half-declaring them.
+            summary_statistics: Vec::new(),
         }
     }
 
@@ -1995,12 +2064,17 @@ fn event_state(event: &EventKind) -> &'static str {
         EventKind::InfusionStop { .. } => "infusion_stop",
         EventKind::Observation { .. } => "observed",
         EventKind::CensoredObservation { .. } => "censored",
+        EventKind::AggregateObservation { .. } => "aggregate",
         EventKind::MissingObservation => "missing",
         EventKind::ExcludedObservation { .. } => "excluded",
         EventKind::SeriesEvent { .. } => "series_event",
         EventKind::Reset { .. } => "reset",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
     }
+}
+
+fn json_value<T: Serialize>(value: &T) -> Result<serde_json::Value> {
+    serde_json::to_value(value).map_err(|error| MantraError::Serialization(error.to_string()))
 }
 
 fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String> {
@@ -2022,16 +2096,22 @@ fn semantic_fingerprint(document: &CanonicalEventDocument) -> Result<String> {
         let right = serde_json_canonicalizer::to_string(right).unwrap_or_default();
         left.cmp(&right)
     });
-    let semantics = if document.series.is_empty() && document.dose_tags.is_empty() {
-        serde_json::json!({"units": document.units, "records": records})
-    } else {
-        serde_json::json!({
-            "units": document.units,
-            "series": document.series,
-            "dose_tags": document.dose_tags,
-            "records": records,
-        })
-    };
+    // Each declaration group enters the fingerprint only when it is non-empty, so adding a
+    // group leaves every document that does not use it hashing exactly as before.
+    let mut semantics = serde_json::Map::new();
+    semantics.insert("units".into(), json_value(&document.units)?);
+    if !document.series.is_empty() || !document.dose_tags.is_empty() {
+        semantics.insert("series".into(), json_value(&document.series)?);
+        semantics.insert("dose_tags".into(), json_value(&document.dose_tags)?);
+    }
+    if !document.summary_statistics.is_empty() {
+        semantics.insert(
+            "summary_statistics".into(),
+            json_value(&document.summary_statistics)?,
+        );
+    }
+    semantics.insert("records".into(), serde_json::Value::Array(records));
+    let semantics = serde_json::Value::Object(semantics);
     serde_json_canonicalizer::to_vec(&semantics)
         .map(|bytes| sha256(&bytes))
         .map_err(|error| MantraError::Serialization(error.to_string()))
@@ -2617,6 +2697,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         }),
         series: population_declarations.series,
         dose_tags: population_declarations.dose_tags,
+        summary_statistics: population_declarations.summary_statistics,
         records,
     };
     let mut state_counts = BTreeMap::new();
@@ -3016,10 +3097,17 @@ s1,3,1,100,,,,0,0,,0\n";
             "dose_tags":[
                 {{"id":"formulation","levels":["tablet","solution"],"missingness":{{"policy":"explicit_states","states":["unknown"]}}}}
             ],
+            "summary_statistics":[
+                {{"id":"n","value":{{"type":"numeric","unit":"1","lower":1.0}},"missingness":{{"policy":"forbidden"}}}},
+                {{"id":"sd","value":{{"type":"numeric","unit":"mg/L","lower":0.0}},"missingness":{{"policy":"explicit_states","states":["not_reported"]}}}}
+            ],
             "records":[{records}]}}"#
         )
         .into_bytes()
     }
+
+    /// An aggregate record carrying both declared statistics, one of them explicitly missing.
+    const AGGREGATE_RECORD: &str = r#"{"subject":"s1","time":2.0,"order":null,"source_row":6,"kind":"aggregate_observation","value":12.5,"statistics":{"n":24.0,"sd":{"missing":"not_reported"}}}"#;
 
     const TAGGED_DOSE: &str = r#"{"subject":"s1","time":0.0,"order":1,"source_row":1,"kind":"dose","administration":"extravascular","amount":100.0,"tags":{"formulation":"tablet"}}"#;
 
@@ -3142,6 +3230,145 @@ s1,3,1,100,,,,0,0,,0\n";
         }
     }
 
+    /// Issue #206. An aggregate record is a distinct record state carrying declared summary
+    /// statistics, and it survives load, compilation and a serialization round trip unchanged.
+    #[test]
+    fn aggregate_observations_compile_with_their_declared_statistics() {
+        let bytes = declared_document(&format!(
+            r#"{TAGGED_DOSE},
+            {{"subject":"s1","time":1.0,"order":null,"source_row":2,"kind":"observation","value":3.0}},
+            {AGGREGATE_RECORD}"#
+        ));
+        let loaded = load_event_document(&bytes).unwrap();
+        let population = compile_event_document(&loaded.document).unwrap();
+        assert_eq!(population.declarations.summary_statistics.len(), 2);
+        let subject = &population.subjects[0];
+        let aggregate = subject
+            .events
+            .iter()
+            .find(|record| matches!(record.event, EventKind::AggregateObservation { .. }))
+            .expect("the aggregate record survives compilation");
+        let EventKind::AggregateObservation { value, statistics } = &aggregate.event else {
+            unreachable!("matched above")
+        };
+        assert_eq!(*value, Some(12.5));
+        // A declared-missing statistic stays an explicit missing state; it never becomes a number
+        // and never disappears.
+        assert_eq!(statistics["n"].number(), Some(24.0));
+        assert_eq!(statistics["sd"].number(), None);
+        assert!(aggregate.event.is_observation());
+
+        // "aggregate" is its own record state, not folded into "observed" (AGENTS.md: record
+        // states are distinct).
+        assert_eq!(event_state(&aggregate.event), "aggregate");
+
+        let round_trip = serde_json::to_vec(&loaded.document).unwrap();
+        assert_eq!(
+            load_event_document(&round_trip).unwrap().document,
+            loaded.document
+        );
+        // Statistics are meaningless without the declarations that type them.
+        assert!(compile_events(&loaded.document.records)
+            .unwrap_err()
+            .to_string()
+            .contains("require their document declarations"));
+    }
+
+    /// Issue #206. Every failure mode of a summary statistic is an explicit error: nothing is
+    /// inferred from absence, coding or magnitude.
+    #[test]
+    fn aggregate_statistics_reject_undeclared_inferred_or_out_of_bounds_values() {
+        let cases = [
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":1.0,"statistics":{"n":24.0,"sd":1.0,"se":0.2}}"#,
+                "undeclared summary statistic 'se'",
+            ),
+            (
+                // Absence is never read as missing, even where missingness is declarable.
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":1.0,"statistics":{"n":24.0}}"#,
+                "lacks declared summary statistic 'sd'",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":1.0,"statistics":{"n":24.0,"sd":{"missing":"blank"}}}"#,
+                "undeclared missing state 'blank'",
+            ),
+            (
+                // `n` declares `missingness: forbidden`, so no state is admissible for it.
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":1.0,"statistics":{"n":{"missing":"not_reported"},"sd":1.0}}"#,
+                "undeclared missing state 'not_reported'",
+            ),
+            (
+                // Out of the declared domain: a sample of zero observations, never clamped to 1.
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":1.0,"statistics":{"n":0.0,"sd":1.0}}"#,
+                "lies outside its declared bounds",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","statistics":{}}"#,
+                "neither a reported value nor any summary statistic",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":1.0,"statistics":{"n":24.0,"sd":1.0},"lloq":0.5}"#,
+                "unknown field lloq in aggregate_observation event record",
+            ),
+        ];
+        for (record, expected) in cases {
+            let error = load_event_document(&declared_document(record))
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(expected), "{record}: {error}");
+        }
+    }
+
+    /// Issue #206. A summary statistic enters likelihood expressions as a number, so a marker or
+    /// categorical declaration is rejected at declaration time rather than left silently unusable.
+    #[test]
+    fn summary_statistic_declarations_must_be_numeric() {
+        for declaration in [
+            r#"{"id":"n","value":{"type":"marker"},"missingness":{"policy":"forbidden"}}"#,
+            r#"{"id":"n","value":{"type":"categorical","levels":["few","many"]},"missingness":{"policy":"forbidden"}}"#,
+        ] {
+            let bytes = format!(
+                r#"{{"schema_version":"mantra.events/v1alpha5","summary_statistics":[{declaration}],"records":[]}}"#
+            );
+            let error = load_event_document(bytes.as_bytes())
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("must be numeric"), "{declaration}: {error}");
+        }
+    }
+
+    /// Issue #206. The semantic fingerprint covers the declared statistics and their values — two
+    /// documents differing only in a reported `n` are different data — while a document that
+    /// declares none hashes exactly as it did before summary statistics existed.
+    #[test]
+    fn summary_statistics_enter_the_semantic_fingerprint_without_disturbing_other_documents() {
+        let with = |n: &str| {
+            load_event_document(&declared_document(&format!(
+                r#"{{"subject":"s1","time":2.0,"order":null,"source_row":0,"kind":"aggregate_observation","value":12.5,"statistics":{{"n":{n},"sd":1.0}}}}"#
+            )))
+            .unwrap()
+            .document
+        };
+        let base = semantic_fingerprint(&with("24.0")).unwrap();
+        assert_ne!(base, semantic_fingerprint(&with("25.0")).unwrap());
+        assert_eq!(base, semantic_fingerprint(&with("24.0")).unwrap());
+
+        // A document that declares no summary statistics keeps its historical fingerprint: the
+        // group enters the hash only when it is non-empty. Checked against the pre-#206 rule
+        // re-derived here by hand — `{"units": ..., "records": [...]}` and nothing else — so an
+        // empty `summary_statistics` key silently joining the hash would fail this.
+        let plain: CanonicalEventDocument = serde_json::from_slice(
+            br#"{"schema_version":"mantra.events/v1alpha5","records":[{"subject":"s1","time":1.0,"order":null,"source_row":0,"kind":"observation","value":3.0}]}"#,
+        )
+        .unwrap();
+        let expected = serde_json_canonicalizer::to_vec(&serde_json::json!({
+            "units": serde_json::Value::Null,
+            "records": [{"subject":"s1","time":1.0,"order":serde_json::Value::Null,"kind":"observation","value":3.0}],
+        }))
+        .unwrap();
+        assert_eq!(semantic_fingerprint(&plain).unwrap(), sha256(&expected));
+    }
+
     #[test]
     fn invalid_declarations_are_rejected() {
         let cases = [
@@ -3188,7 +3415,18 @@ s1,3,1,100,,,,0,0,,0\n";
         assert!(load_event_document(record)
             .unwrap_err()
             .to_string()
-            .contains("cannot contain series events or dose tags (source row 3)"));
+            .contains(
+                "cannot contain series events, dose tags or aggregate observations (source row 3)"
+            ));
+        // An aggregate observation carrying statistics is a v1alpha5 construct for the same
+        // reason: its values are meaningless without the declarations that type them.
+        let aggregate = br#"{"schema_version":"mantra.events/v1alpha4","records":[{"subject":"s1","time":0.0,"order":null,"source_row":3,"kind":"aggregate_observation","value":1.0,"statistics":{"n":12.0}}]}"#;
+        assert!(load_event_document(aggregate)
+            .unwrap_err()
+            .to_string()
+            .contains(
+                "cannot contain series events, dose tags or aggregate observations (source row 3)"
+            ));
     }
 
     #[test]

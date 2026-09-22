@@ -166,6 +166,7 @@ fn expected_lags(subject: &SubjectEvents) -> Vec<(usize, Option<(f64, f64)>)> {
                 r.event,
                 EventKind::Observation { .. }
                     | EventKind::CensoredObservation { .. }
+                    | EventKind::AggregateObservation { .. }
                     | EventKind::MissingObservation
                     | EventKind::ExcludedObservation { .. }
             )

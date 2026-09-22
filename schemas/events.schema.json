@@ -323,6 +323,32 @@
           "type": "object"
         },
         {
+          "description": "An aggregate (summary-statistic) observation (issue #206): the record summarizes an\nunderlying sample rather than being one observation of it, as in meta-analysis of summary\ndata (MBMA). `value` is the record's own reported summary — the DV, usually a mean or a\nmedian — and `statistics` are the further declared summary values it reports about that\nsample: its size `n`, a reported SD or SE, a count below a reporting threshold, the\nthreshold itself.\n\nThis is a distinct record state, not an `Observation` with extra fields: what an aggregate\nrecord's likelihood scores, what a diagnostic residual means for it, and what simulating it\nrequires are all different. Censoring *of the underlying sample* (`m` of `n` below a\nthreshold) is carried here as declared statistics, never by also being a\n`CensoredObservation`, which says something else entirely — that this record's own value is\nunobserved.\n\n`value` is absent only for a fully-censored record (`n_censored == n`): no summary of the\nretained observations exists, because none were retained. A record with neither a `value`\nnor any statistic is rejected, never silently skipped.",
+          "properties": {
+            "kind": {
+              "const": "aggregate_observation",
+              "type": "string"
+            },
+            "statistics": {
+              "additionalProperties": {
+                "$ref": "#/$defs/SummaryStatisticValue"
+              },
+              "type": "object"
+            },
+            "value": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
           "properties": {
             "kind": {
               "const": "missing_observation",
@@ -465,6 +491,47 @@
         }
       ],
       "description": "A series record's value as written on the wire: a level (string) or a number."
+    },
+    "SummaryStatisticDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared summary statistic reported by aggregate observations (issue #206): the further\nnumbers an MBMA-style record carries about the underlying sample it summarizes — the sample\nsize `n`, a reported SD or SE, a count of underlying observations below a reporting threshold,\nthat threshold, an IQR bound. The model package may only ever *name* one of these; the value\nitself is data and lives here, which is what keeps a dataset-bound quantity out of the model\nartifact.\n\n`value` must be [`DeclaredValueType::Numeric`]: a summary statistic enters likelihood\nexpressions as a number, so a marker or categorical declaration is rejected rather than\nsilently unusable.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
+    "SummaryStatisticValue": {
+      "anyOf": [
+        {
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "properties": {
+            "missing": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "missing"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A summary statistic's value on an aggregate record: a number, or an explicit declared missing\nstate (a study that reports a mean but no SD says so, rather than omitting the key)."
     }
   },
   "$id": "mantra.events/v1alpha5",
@@ -491,6 +558,13 @@
       "description": "Declared event series (issues #52/#60).",
       "items": {
         "$ref": "#/$defs/SeriesDeclaration"
+      },
+      "type": "array"
+    },
+    "summary_statistics": {
+      "description": "Declared summary statistics reported by aggregate observations (issue #206).",
+      "items": {
+        "$ref": "#/$defs/SummaryStatisticDeclaration"
       },
       "type": "array"
     },

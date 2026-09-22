@@ -286,6 +286,7 @@ fn classify_record_state(event: &EventKind) -> (&'static str, bool) {
         EventKind::Dose { .. } => ("dose", false),
         EventKind::Observation { .. } => ("observed", true),
         EventKind::CensoredObservation { .. } => ("censored", true),
+        EventKind::AggregateObservation { .. } => ("aggregate", true),
         EventKind::MissingObservation => ("missing", false),
         EventKind::ExcludedObservation { .. } => ("excluded", false),
         EventKind::BolusDose { .. } => ("bolus_dose", false),
@@ -361,6 +362,9 @@ where
                 let treatment = match &record.event {
                     EventKind::Observation { .. } => labels.included_observed_treatment,
                     EventKind::CensoredObservation { .. } => labels.included_censored_treatment,
+                    EventKind::AggregateObservation { .. } => {
+                        "aggregate (summary-statistic) record; scored by its endpoint's aggregate likelihood over the declared summary statistics"
+                    }
                     EventKind::MissingObservation => labels.missing_treatment,
                     EventKind::ExcludedObservation { .. } => {
                         "excluded by declared source reason; explicit zero direct contribution"

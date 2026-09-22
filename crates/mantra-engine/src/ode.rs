@@ -2653,6 +2653,7 @@ dose it with bolus/infusion instead"
         }
         EventKind::Observation { .. }
         | EventKind::CensoredObservation { .. }
+        | EventKind::AggregateObservation { .. }
         | EventKind::MissingObservation
         | EventKind::ExcludedObservation { .. } => Ok(()),
     }
@@ -2680,6 +2681,9 @@ fn push_forward_value_prediction(
         ),
         EventKind::CensoredObservation { lloq, uloq, .. } => {
             (PredictionRecordState::Censored, None, *lloq, *uloq, None)
+        }
+        EventKind::AggregateObservation { value, .. } => {
+            (PredictionRecordState::Aggregate, *value, None, None, None)
         }
         EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
@@ -2716,6 +2720,7 @@ fn push_forward_value_prediction(
             uloq,
             exclusion_reason,
             lag: None,
+            summary: None,
         },
         dual,
     ));
@@ -3443,6 +3448,9 @@ fn value_only_prediction(
         EventKind::CensoredObservation { lloq, uloq, .. } => {
             (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
+        EventKind::AggregateObservation { value, .. } => {
+            (PredictionRecordState::Aggregate, *value, None, None, None)
+        }
         EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
@@ -3473,6 +3481,7 @@ fn value_only_prediction(
         uloq,
         exclusion_reason,
         lag: None,
+        summary: None,
     })
 }
 
@@ -3867,6 +3876,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             }
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 unreachable!("observation-like records are handled above")
@@ -5796,6 +5806,7 @@ dose it with bolus/infusion instead"
             }
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 unreachable!("observation-like records are consumed by the run loop above")
@@ -6281,6 +6292,7 @@ and dose it with bolus/infusion instead"
             }
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 unreachable!("observation-like records are consumed by the run loop above")
@@ -6380,6 +6392,9 @@ fn push_second_order_prediction(
         EventKind::CensoredObservation { lloq, uloq, .. } => {
             (PredictionRecordState::Censored, None, *lloq, *uloq, None)
         }
+        EventKind::AggregateObservation { value, .. } => {
+            (PredictionRecordState::Aggregate, *value, None, None, None)
+        }
         EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
             PredictionRecordState::Excluded,
@@ -6407,6 +6422,7 @@ fn push_second_order_prediction(
             uloq,
             exclusion_reason,
             lag: None,
+            summary: None,
         },
         dual,
     ));
@@ -7412,6 +7428,7 @@ dose it with bolus/infusion instead"
             }
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 unreachable!("observation-like records are consumed by the run loop above")
@@ -7435,6 +7452,7 @@ fn is_observation_like(event: &EventKind) -> bool {
         event,
         EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. }
     )
@@ -7460,6 +7478,9 @@ fn push_observation_prediction(
         ),
         EventKind::CensoredObservation { lloq, uloq, .. } => {
             (PredictionRecordState::Censored, None, *lloq, *uloq, None)
+        }
+        EventKind::AggregateObservation { value, .. } => {
+            (PredictionRecordState::Aggregate, *value, None, None, None)
         }
         EventKind::MissingObservation => (PredictionRecordState::Missing, None, None, None, None),
         EventKind::ExcludedObservation { value, reason } => (
@@ -7488,6 +7509,7 @@ fn push_observation_prediction(
             uloq,
             exclusion_reason,
             lag: None,
+            summary: None,
         },
         dual.clone(),
     ));

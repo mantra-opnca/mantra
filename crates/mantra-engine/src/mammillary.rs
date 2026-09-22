@@ -1724,6 +1724,7 @@ zero-order-dosed depot"
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -1751,6 +1752,35 @@ zero-order-dosed depot"
                         uloq,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
+                    },
+                    ratio,
+                ));
+            }
+            EventKind::AggregateObservation { value, .. } => {
+                let ratio = concentration_with_absorption(
+                    &state,
+                    absorption,
+                    &dose_histories,
+                    record.time,
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                )?;
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Aggregate,
+                        observation: value,
+                        lloq: None,
+                        uloq: None,
+                        exclusion_reason: None,
+                        lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -1778,6 +1808,7 @@ zero-order-dosed depot"
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -1805,6 +1836,7 @@ zero-order-dosed depot"
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));

@@ -265,6 +265,7 @@ pub fn row(prediction: f64, y: Option<f64>, lag: Option<ObservedLag>) -> Predict
         uloq: None,
         exclusion_reason: None,
         lag,
+        summary: None,
     }
 }
 

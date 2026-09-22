@@ -431,6 +431,7 @@ fn validate_three_compartment() -> FixtureReport {
             EventKind::InfusionStop { rate, .. } => infusion_rate -= rate,
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 oracle_states.push((time, state.clone()));
@@ -724,6 +725,7 @@ fn oracle_depot_state_trajectory(
             }
             EventKind::Observation { .. }
             | EventKind::CensoredObservation { .. }
+            | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
                 results.push((time, state[0] / central_v));

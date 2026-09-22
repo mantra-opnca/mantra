@@ -115,6 +115,15 @@ pub fn construct_replicate_population(
                                 uloq: sim.uloq,
                             };
                         }
+                        // A simulated replicate of an observed/censored template record is never
+                        // an aggregate one: `simulate` only ever reports back the states it was
+                        // given, and an aggregate template does not reach this arm at all.
+                        PredictionRecordState::Aggregate => {
+                            return Err(MantraError::Unsupported(format!(
+                                "monte_carlo_expected_fim cannot rebuild an aggregate (summary-statistic) record (issue #206) for subject {} row {}",
+                                subject.subject.0, event_rec.source_row
+                            )))
+                        }
                         PredictionRecordState::Missing => {
                             new_rec.event = EventKind::MissingObservation;
                         }

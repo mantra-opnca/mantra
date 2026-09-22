@@ -77,17 +77,24 @@ use mantra_model::{
     ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading, GradingPolicy,
     HigherOrderDual, ResidualError, RuntimePolicy, SecondOrderDual, UnidentifiableEtaPolicy,
 };
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
+/// The distinct states a record can be in. `aggregate` (issue #206) is a record that summarizes
+/// an underlying sample rather than being one observation of it; it is its own state, not a
+/// flavour of `observed`, because what scores it, what a residual means for it and what simulating
+/// it requires all differ — every exhaustive match here has to decide, rather than inheriting the
+/// individual-observation answer by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PredictionRecordState {
     Observed,
     Censored,
+    Aggregate,
     Missing,
     Excluded,
 }
@@ -123,6 +130,13 @@ pub struct Prediction {
     /// a lag leaf, so every other report is byte-for-byte what it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lag: Option<mantra_types::ObservedLag>,
+    /// The declared summary statistics an aggregate record reports (issue #206); see
+    /// [`summary_statistics`]. A statistic the record declared missing is absent from the map, so
+    /// a `summary`/`has_summary` leaf pair behaves exactly like `lag`/`has_lag`. Populated only
+    /// for a plan whose likelihood reads a summary leaf, so every other report is byte-for-byte
+    /// what it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<BTreeMap<SemanticId, f64>>,
 }
 
 impl Prediction {
@@ -147,6 +161,36 @@ left, right and interval censoring",
             direction.as_str()
         ))),
     }
+}
+
+/// Rejects an aggregate (summary-statistic) record that `residual` cannot score (issue #206).
+///
+/// An aggregate record's reported value summarizes an underlying sample; scoring it with a
+/// per-observation likelihood would read it as though it were one draw from that sample, which is
+/// wrong by a factor of the sample size and silently so. Every scoring entry point calls this
+/// before dispatching, the same way [`gaussian_censoring_limit`] rejects a censoring direction a
+/// built-in Gaussian family cannot express.
+pub(crate) fn require_scorable_record(
+    prediction: &Prediction,
+    residual: &ResidualError,
+) -> Result<()> {
+    if prediction.record_state != PredictionRecordState::Aggregate
+        || residual.scores_aggregate_records()
+    {
+        return Ok(());
+    }
+    Err(MantraError::Unsupported(format!(
+        "subject {} source row {} is an aggregate (summary-statistic) record, which only an \
+`aggregate_likelihood` endpoint can score; scoring it with a per-observation likelihood would \
+read a summary of {} underlying observations as though it were one of them",
+        prediction.subject.0,
+        prediction.source_row,
+        prediction
+            .summary
+            .as_ref()
+            .and_then(|summary| summary.iter().find(|(id, _)| id.0 == "n"))
+            .map_or_else(|| "its".to_string(), |(_, n)| format!("{n}")),
+    )))
 }
 
 /// A prediction and its exact forward sensitivities in the compiled plan's coordinate orders.
@@ -2394,6 +2438,7 @@ instantaneous extravascular dose"
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -2413,6 +2458,27 @@ instantaneous extravascular dose"
                         uloq,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
+                    },
+                    ratio,
+                ));
+            }
+            EventKind::AggregateObservation { value, .. } => {
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Aggregate,
+                        observation: value,
+                        lloq: None,
+                        uloq: None,
+                        exclusion_reason: None,
+                        lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -2432,6 +2498,7 @@ instantaneous extravascular dose"
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -2451,6 +2518,7 @@ instantaneous extravascular dose"
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -2510,6 +2578,7 @@ pub fn observation_nll(predictions: &[Prediction], residual: &ResidualError) -> 
         {
             continue;
         }
+        require_scorable_record(row, residual)?;
         if let ResidualError::Custom(ref custom) = residual {
             nll += custom_likelihood::evaluate_custom_nll(row, custom)?;
             continue;
@@ -2637,6 +2706,7 @@ fn record_nll_derivatives(
     ) {
         return Ok(None);
     }
+    require_scorable_record(prediction, residual)?;
     if let ResidualError::Custom(ref custom) = residual {
         return Ok(Some(custom_likelihood::evaluate_custom_nll_derivatives(
             prediction, custom,
@@ -2781,6 +2851,7 @@ fn record_nll_joint_derivatives(
     ) {
         return Ok(None);
     }
+    require_scorable_record(prediction, residual)?;
     if let ResidualError::Custom(ref custom) = residual {
         return Ok(Some(
             custom_likelihood::evaluate_custom_nll_joint_derivatives(prediction, custom)?,
@@ -3248,6 +3319,7 @@ fn record_nll_dual(
     ) {
         return Ok(None);
     }
+    require_scorable_record(prediction, residual)?;
     if let ResidualError::Custom(ref custom) = residual {
         return Ok(Some(custom_likelihood::evaluate_custom_nll_dual(
             prediction,
@@ -3670,9 +3742,9 @@ pub fn subject_data_fisher_information(
         ) {
             continue;
         }
-        let weight = model
-            .endpoint_residual(prediction.endpoint)
-            .fisher_weight(prediction.prediction, prediction.lag);
+        let residual = model.endpoint_residual(prediction.endpoint);
+        require_scorable_record(prediction, residual)?;
+        let weight = residual.fisher_weight(prediction.prediction, prediction.lag);
         for (row, left) in information.iter_mut().zip(&sensitivity.eta_derivatives) {
             for (cell, right) in row.iter_mut().zip(&sensitivity.eta_derivatives) {
                 *cell += weight * left * right;
@@ -6594,6 +6666,7 @@ mod tests {
                 uloq: None,
                 exclusion_reason: None,
                 lag: None,
+                summary: None,
             };
             let below_lloq = observation_nll(&[prediction(low_prediction)], &residual).unwrap();
             let above_lloq = observation_nll(&[prediction(high_prediction)], &residual).unwrap();

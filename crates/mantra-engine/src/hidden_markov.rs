@@ -70,6 +70,12 @@ pub(crate) fn scored<'a>(
                     time: prediction.time,
                 }
             }
+            PredictionRecordState::Aggregate => {
+                return Err(MantraError::Unsupported(format!(
+                    "a hidden_markov_likelihood cannot score an aggregate (summary-statistic) record (issue #206): source row {} summarizes an underlying sample, and the forward algorithm's emissions are per-observation",
+                    prediction.source_row
+                )))
+            }
             PredictionRecordState::Observed => Obs {
                 value: Some(prediction.observation.ok_or_else(|| {
                     MantraError::Validation(

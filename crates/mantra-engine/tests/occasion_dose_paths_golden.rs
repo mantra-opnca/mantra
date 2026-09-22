@@ -231,14 +231,17 @@ fn digest(text: &str) -> String {
 
 fn fingerprint<T: std::fmt::Debug, E: std::fmt::Debug>(result: Result<T, E>) -> String {
     match result {
-        // `Prediction.endpoint` (issue #46) is always 0 and `Prediction.uloq` and `Prediction.lag` (issue #82) always
-        // `None` for these cases, and none of them existed when the goldens were recorded; stripping
-        // their Debug text keeps every recorded digest valid, so agreement still proves every
-        // other field is bit-for-bit unchanged.
+        // `Prediction.endpoint` (issue #46) is always 0, and `Prediction.uloq`/`lag` (issue #82)
+        // and `Prediction.summary` (issue #206) always `None`, for these cases; none of them
+        // existed when the goldens were recorded. Stripping their Debug text keeps every recorded
+        // digest valid, so agreement still proves every other field is bit-for-bit unchanged.
+        // `summary` is stripped before `lag` because it is the later field: removing it first
+        // restores the exact suffix the `lag` strip expects.
         Ok(value) => digest(
             &format!("{value:?}")
                 .replace("endpoint: 0, ", "")
                 .replace("uloq: None, ", "")
+                .replace(", summary: None }", " }")
                 .replace(", lag: None }", " }"),
         ),
         Err(error) => format!("error:{}", digest(&format!("{error:?}"))),

@@ -87,6 +87,7 @@ fn document(subject: &str, records: Vec<(f64, Option<i32>, EventKind)>) -> Canon
         units: None,
         series: serde_json::from_value(declarations["series"].clone()).unwrap(),
         dose_tags: serde_json::from_value(declarations["dose_tags"].clone()).unwrap(),
+        summary_statistics: Vec::new(),
         records: records
             .into_iter()
             .enumerate()

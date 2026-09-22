@@ -242,6 +242,7 @@ extravascular dose"
                             uloq: None,
                             exclusion_reason: None,
                             lag: None,
+                            summary: None,
                         });
                     }
                     EventKind::CensoredObservation { lloq, uloq, .. } => {
@@ -257,6 +258,23 @@ extravascular dose"
                             uloq: *uloq,
                             exclusion_reason: None,
                             lag: None,
+                            summary: None,
+                        });
+                    }
+                    EventKind::AggregateObservation { value, .. } => {
+                        predictions.push(Prediction {
+                            subject: subject.subject.clone(),
+                            time: record.time,
+                            source_row: record.source_row,
+                            endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                            prediction: state.central.divide(&v).value(),
+                            record_state: PredictionRecordState::Aggregate,
+                            observation: *value,
+                            lloq: None,
+                            uloq: None,
+                            exclusion_reason: None,
+                            lag: None,
+                            summary: None,
                         });
                     }
                     EventKind::MissingObservation => {
@@ -272,6 +290,7 @@ extravascular dose"
                             uloq: None,
                             exclusion_reason: None,
                             lag: None,
+                            summary: None,
                         });
                     }
                     EventKind::ExcludedObservation { value, reason } => {
@@ -287,6 +306,7 @@ extravascular dose"
                             uloq: None,
                             exclusion_reason: Some(reason.clone()),
                             lag: None,
+                            summary: None,
                         });
                     }
                 }
@@ -614,6 +634,7 @@ derivative scope; truncated passes are latent-only"
                         uloq,
                         exclusion_reason,
                         lag: None,
+                        summary: None,
                     },
                     dual: ratio.clone(),
                     live_groups: live
@@ -756,6 +777,21 @@ extravascular dose"
                             None,
                             *lloq,
                             *uloq,
+                            None,
+                            &ratio,
+                        )?;
+                    }
+                    EventKind::AggregateObservation { value, .. } => {
+                        let ratio = state.central.divide(&v);
+                        push(
+                            &mut sensitivities,
+                            &live,
+                            subject,
+                            record,
+                            PredictionRecordState::Aggregate,
+                            *value,
+                            None,
+                            None,
                             None,
                             &ratio,
                         )?;
@@ -1333,6 +1369,7 @@ extravascular dose"
                                 uloq: None,
                                 exclusion_reason: None,
                                 lag: None,
+                                summary: None,
                             },
                             dual: ratio,
                         });
@@ -1352,6 +1389,27 @@ extravascular dose"
                                 uloq: *uloq,
                                 exclusion_reason: None,
                                 lag: None,
+                                summary: None,
+                            },
+                            dual: ratio,
+                        });
+                    }
+                    EventKind::AggregateObservation { value, .. } => {
+                        let ratio = state.central.divide(&v);
+                        sensitivities.push(PredictionJointHigherOrderSensitivity {
+                            prediction: Prediction {
+                                subject: subject.subject.clone(),
+                                time: record.time,
+                                source_row: record.source_row,
+                                endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                                prediction: ratio.value,
+                                record_state: PredictionRecordState::Aggregate,
+                                observation: *value,
+                                lloq: None,
+                                uloq: None,
+                                exclusion_reason: None,
+                                lag: None,
+                                summary: None,
                             },
                             dual: ratio,
                         });
@@ -1371,6 +1429,7 @@ extravascular dose"
                                 uloq: None,
                                 exclusion_reason: None,
                                 lag: None,
+                                summary: None,
                             },
                             dual: ratio,
                         });
@@ -1390,6 +1449,7 @@ extravascular dose"
                                 uloq: None,
                                 exclusion_reason: Some(reason.clone()),
                                 lag: None,
+                                summary: None,
                             },
                             dual: ratio,
                         });

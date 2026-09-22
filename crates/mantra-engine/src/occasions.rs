@@ -506,10 +506,15 @@ pub fn build_subject_schedule(
     for (occasion, entry) in occasions.iter().enumerate() {
         groups[entry.group].occasions.push(occasion);
     }
+    // The record states that actually contribute a likelihood term, and so make an occasion
+    // directly observed: observed, censored and aggregate (issue #206). Missing and excluded
+    // records are carried but never scored.
     let included = |event: &EventKind| {
         matches!(
             event,
-            EventKind::Observation { .. } | EventKind::CensoredObservation { .. }
+            EventKind::Observation { .. }
+                | EventKind::CensoredObservation { .. }
+                | EventKind::AggregateObservation { .. }
         )
     };
     let last_included = subject

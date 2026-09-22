@@ -1,10 +1,11 @@
-//! Declared, typed per-subject values carried by events (issues #52 and #60).
+//! Declared, typed per-subject values carried by events (issues #52, #60 and #206).
 //!
 //! A value that can change over a subject's record is never an implicit "value of some column at
 //! event time". It is either a declared event series, whose records mark occurrences or value
-//! changes, or a declared dose tag attached to dose records. Value types, admissible levels,
-//! numeric units and bounds, and missingness are all declared once in the event document header;
-//! records are validated against those declarations and nothing is inferred from source coding.
+//! changes, a declared dose tag attached to dose records, or a declared summary statistic attached
+//! to an aggregate observation. Value types, admissible levels, numeric units and bounds, and
+//! missingness are all declared once in the event document header; records are validated against
+//! those declarations and nothing is inferred from source coding.
 
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -80,6 +81,43 @@ pub struct DoseTagDeclaration {
     pub missingness: MissingnessDeclaration,
 }
 
+/// A declared summary statistic reported by aggregate observations (issue #206): the further
+/// numbers an MBMA-style record carries about the underlying sample it summarizes — the sample
+/// size `n`, a reported SD or SE, a count of underlying observations below a reporting threshold,
+/// that threshold, an IQR bound. The model package may only ever *name* one of these; the value
+/// itself is data and lives here, which is what keeps a dataset-bound quantity out of the model
+/// artifact.
+///
+/// `value` must be [`DeclaredValueType::Numeric`]: a summary statistic enters likelihood
+/// expressions as a number, so a marker or categorical declaration is rejected rather than
+/// silently unusable.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SummaryStatisticDeclaration {
+    pub id: String,
+    pub value: DeclaredValueType,
+    pub missingness: MissingnessDeclaration,
+}
+
+/// A summary statistic's value on an aggregate record: a number, or an explicit declared missing
+/// state (a study that reports a mean but no SD says so, rather than omitting the key).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum SummaryStatisticValue {
+    Number(f64),
+    Missing { missing: String },
+}
+
+impl SummaryStatisticValue {
+    /// The number this statistic carries, or `None` when it is an explicit declared missing state.
+    pub fn number(&self) -> Option<f64> {
+        match self {
+            Self::Number(value) => Some(*value),
+            Self::Missing { .. } => None,
+        }
+    }
+}
+
 /// The declarations an event document carries alongside its records.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -88,6 +126,8 @@ pub struct EventDeclarations {
     pub series: Vec<SeriesDeclaration>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dose_tags: Vec<DoseTagDeclaration>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summary_statistics: Vec<SummaryStatisticDeclaration>,
 }
 
 /// A series record's value as written on the wire: a level (string) or a number.
@@ -117,6 +157,36 @@ impl DoseTagValue {
     }
 }
 
+/// The shared checks a [`DeclaredValueType::Numeric`] declaration must pass, wherever it appears:
+/// a nonempty canonical unit and finite, correctly ordered bounds.
+fn validate_numeric_declaration(
+    unit: &str,
+    lower: Option<f64>,
+    upper: Option<f64>,
+    context: &str,
+) -> Result<()> {
+    if unit.trim().is_empty() {
+        return Err(MantraError::Validation(format!(
+            "{context} numeric unit cannot be empty"
+        )));
+    }
+    for bound in [lower, upper].into_iter().flatten() {
+        if !bound.is_finite() {
+            return Err(MantraError::Validation(format!(
+                "{context} numeric bounds must be finite"
+            )));
+        }
+    }
+    if let (Some(lower), Some(upper)) = (lower, upper) {
+        if lower >= upper {
+            return Err(MantraError::Validation(format!(
+                "{context} numeric lower bound must be below its upper bound"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn validate_labels(labels: &[String], context: &str) -> Result<()> {
     if labels.is_empty() {
         return Err(MantraError::Validation(format!(
@@ -141,7 +211,7 @@ fn validate_labels(labels: &[String], context: &str) -> Result<()> {
 
 impl EventDeclarations {
     pub fn is_empty(&self) -> bool {
-        self.series.is_empty() && self.dose_tags.is_empty()
+        self.series.is_empty() && self.dose_tags.is_empty() && self.summary_statistics.is_empty()
     }
 
     pub fn series(&self, id: &str) -> Option<&SeriesDeclaration> {
@@ -150,6 +220,12 @@ impl EventDeclarations {
 
     pub fn dose_tag(&self, id: &str) -> Option<&DoseTagDeclaration> {
         self.dose_tags
+            .iter()
+            .find(|declaration| declaration.id == id)
+    }
+
+    pub fn summary_statistic(&self, id: &str) -> Option<&SummaryStatisticDeclaration> {
+        self.summary_statistics
             .iter()
             .find(|declaration| declaration.id == id)
     }
@@ -176,25 +252,7 @@ impl EventDeclarations {
                     validate_labels(levels, &format!("{context} levels"))?;
                 }
                 DeclaredValueType::Numeric { unit, lower, upper } => {
-                    if unit.trim().is_empty() {
-                        return Err(MantraError::Validation(format!(
-                            "{context} numeric unit cannot be empty"
-                        )));
-                    }
-                    for bound in [lower, upper].into_iter().flatten() {
-                        if !bound.is_finite() {
-                            return Err(MantraError::Validation(format!(
-                                "{context} numeric bounds must be finite"
-                            )));
-                        }
-                    }
-                    if let (Some(lower), Some(upper)) = (lower, upper) {
-                        if lower >= upper {
-                            return Err(MantraError::Validation(format!(
-                                "{context} numeric lower bound must be below its upper bound"
-                            )));
-                        }
-                    }
+                    validate_numeric_declaration(unit, *lower, *upper, &context)?;
                 }
             }
             declaration.missingness.validate(&context)?;
@@ -229,6 +287,81 @@ impl EventDeclarations {
                     return Err(MantraError::Validation(format!(
                         "{context} missing state '{state}' collides with a declared level"
                     )));
+                }
+            }
+        }
+        let mut statistic_ids = BTreeSet::new();
+        for declaration in &self.summary_statistics {
+            if declaration.id.trim().is_empty() || !statistic_ids.insert(declaration.id.as_str()) {
+                return Err(MantraError::Validation(format!(
+                    "summary statistic id '{}' must be nonempty and unique",
+                    declaration.id
+                )));
+            }
+            let context = format!("summary statistic '{}'", declaration.id);
+            match &declaration.value {
+                DeclaredValueType::Numeric { unit, lower, upper } => {
+                    validate_numeric_declaration(unit, *lower, *upper, &context)?;
+                }
+                DeclaredValueType::Marker | DeclaredValueType::Categorical { .. } => {
+                    return Err(MantraError::Validation(format!(
+                        "{context} must be numeric: a summary statistic is read as a number by \
+likelihood expressions, so a marker or categorical declaration has no meaning here"
+                    )))
+                }
+            }
+            declaration.missingness.validate(&context)?;
+        }
+        Ok(())
+    }
+
+    /// Validates an aggregate observation's statistics: exactly the declared ones, each a number
+    /// inside its declared bounds or an explicit declared missing state. Absence is never read as
+    /// missing, matching [`Self::validate_dose_tags`].
+    pub fn validate_summary_statistics(
+        &self,
+        statistics: &std::collections::BTreeMap<String, SummaryStatisticValue>,
+    ) -> Result<()> {
+        for key in statistics.keys() {
+            if self.summary_statistic(key).is_none() {
+                return Err(MantraError::Validation(format!(
+                    "aggregate observation carries undeclared summary statistic '{key}'"
+                )));
+            }
+        }
+        for declaration in &self.summary_statistics {
+            let context = format!("summary statistic '{}'", declaration.id);
+            match statistics.get(&declaration.id) {
+                None => {
+                    return Err(MantraError::Validation(format!(
+                        "aggregate observation lacks declared {context}; absence is never read as \
+missing, so supply a value or an explicit missing state"
+                    )))
+                }
+                Some(SummaryStatisticValue::Missing { missing }) => {
+                    if !declaration.missingness.admits(missing) {
+                        return Err(MantraError::Validation(format!(
+                            "{context} has undeclared missing state '{missing}'"
+                        )));
+                    }
+                }
+                Some(SummaryStatisticValue::Number(value)) => {
+                    let DeclaredValueType::Numeric { lower, upper, .. } = &declaration.value else {
+                        // `validate` rejects a non-numeric summary statistic declaration outright.
+                        return Err(MantraError::Validation(format!("{context} is not numeric")));
+                    };
+                    if !value.is_finite() {
+                        return Err(MantraError::Validation(format!(
+                            "{context} value must be finite"
+                        )));
+                    }
+                    if lower.is_some_and(|lower| *value < lower)
+                        || upper.is_some_and(|upper| *value > upper)
+                    {
+                        return Err(MantraError::Validation(format!(
+                            "{context} value {value} lies outside its declared bounds"
+                        )));
+                    }
                 }
             }
         }

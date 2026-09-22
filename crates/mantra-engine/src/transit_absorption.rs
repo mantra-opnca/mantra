@@ -284,6 +284,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     conc,
                 ));
@@ -314,6 +315,38 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         uloq,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
+                    },
+                    conc,
+                ));
+            }
+            EventKind::AggregateObservation { value, .. } => {
+                let conc = evaluate_concentration_at_time(
+                    record.time,
+                    &historical_doses,
+                    dt_cutoff,
+                    &transit_rate,
+                    &transit_shape,
+                    &f_bio,
+                    &central_volume,
+                    &eigenvalues,
+                    &projectors,
+                    &baseline,
+                )?;
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        prediction: conc.value(),
+                        record_state: PredictionRecordState::Aggregate,
+                        observation: value,
+                        lloq: None,
+                        uloq: None,
+                        exclusion_reason: None,
+                        lag: None,
+                        summary: None,
                     },
                     conc,
                 ));
@@ -344,6 +377,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     conc,
                 ));
@@ -374,6 +408,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
                         lag: None,
+                        summary: None,
                     },
                     conc,
                 ));
@@ -1014,6 +1049,9 @@ compartment names): absorption-stage state is dose history and cannot be partial
             EventKind::CensoredObservation { lloq, uloq, .. } => {
                 (PredictionRecordState::Censored, None, *lloq, *uloq, None)
             }
+            EventKind::AggregateObservation { value, .. } => {
+                (PredictionRecordState::Aggregate, *value, None, None, None)
+            }
             EventKind::MissingObservation => {
                 (PredictionRecordState::Missing, None, None, None, None)
             }
@@ -1052,6 +1090,7 @@ compartment names): absorption-stage state is dose history and cannot be partial
                 uloq,
                 exclusion_reason,
                 lag: None,
+                summary: None,
             },
             conc,
         ));

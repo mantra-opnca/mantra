@@ -652,6 +652,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     pred_dual,
                 ));
@@ -673,6 +674,29 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         uloq: *uloq,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
+                    },
+                    pred_dual,
+                ));
+            }
+            EventKind::AggregateObservation { value, .. } => {
+                let endpoint = model.endpoint_index(record.endpoint.as_ref())?;
+                let pred_dual = amounts[endpoint_compartments[endpoint]].clone();
+                let pred_val = pred_dual.value();
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        endpoint,
+                        prediction: pred_val,
+                        record_state: PredictionRecordState::Aggregate,
+                        observation: *value,
+                        lloq: None,
+                        uloq: None,
+                        exclusion_reason: None,
+                        lag: None,
+                        summary: None,
                     },
                     pred_dual,
                 ));
@@ -694,6 +718,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     pred_dual,
                 ));
@@ -715,6 +740,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
                         lag: None,
+                        summary: None,
                     },
                     pred_dual,
                 ));

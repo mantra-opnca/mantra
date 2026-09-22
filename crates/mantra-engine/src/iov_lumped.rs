@@ -267,6 +267,7 @@ extravascular dose"
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -286,6 +287,27 @@ extravascular dose"
                         uloq: *uloq,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
+                    },
+                    ratio,
+                ));
+            }
+            mantra_data::EventKind::AggregateObservation { value, .. } => {
+                let ratio = state.central.divide(&v);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Aggregate,
+                        observation: *value,
+                        lloq: None,
+                        uloq: None,
+                        exclusion_reason: None,
+                        lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -305,6 +327,7 @@ extravascular dose"
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -324,6 +347,7 @@ extravascular dose"
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));

@@ -182,6 +182,12 @@ observation",
                     subject.subject.0, record.prediction.source_row
                 )))
             }
+            PredictionRecordState::Aggregate => {
+                return Err(MantraError::Unsupported(format!(
+                    "linearized_kappa does not support aggregate (summary-statistic) records (issue #206): subject {} has one at source row {}, whose likelihood scores a summary of an underlying sample rather than being Gaussian in a single observation",
+                    subject.subject.0, record.prediction.source_row
+                )))
+            }
             PredictionRecordState::Observed => {}
         }
         let observation = record

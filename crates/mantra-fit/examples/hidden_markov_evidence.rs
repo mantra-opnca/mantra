@@ -82,6 +82,7 @@ fn row(prediction: f64, y: f64) -> Prediction {
         uloq: None,
         exclusion_reason: None,
         lag: None,
+        summary: None,
     }
 }
 

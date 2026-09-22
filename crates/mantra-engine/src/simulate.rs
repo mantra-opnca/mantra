@@ -379,6 +379,18 @@ fn add_residual_noise(
                     (Some(pred.prediction), pred.record_state)
                 }
             }
+            // An aggregate record's reported value is a summary of an underlying sample, so the
+            // per-observation residual samplers above would draw it on the wrong scale. Simulating
+            // it needs the aggregate likelihood's own value term, which arrives with the
+            // `aggregate_likelihood` kind (issue #206); until then this is an explicit error
+            // rather than a silently mis-scaled draw.
+            PredictionRecordState::Aggregate => {
+                return Err(MantraError::Unsupported(format!(
+                    "simulation does not yet support aggregate (summary-statistic) records \
+(issue #206): subject {} source row {}",
+                    pred.subject.0, pred.source_row
+                )))
+            }
             PredictionRecordState::Missing => (None, PredictionRecordState::Missing),
             PredictionRecordState::Excluded => (None, PredictionRecordState::Excluded),
         };

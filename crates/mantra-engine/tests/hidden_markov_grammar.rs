@@ -382,6 +382,7 @@ fn a_shifted_binding_is_the_link_of_prediction_plus_shift() {
         uloq: None,
         exclusion_reason: None,
         lag: None,
+        summary: None,
     };
     for (prediction, y) in [(0.3, 2.0), (1.1, 0.0), (-0.4, 5.0)] {
         let lambda = (prediction + 0.7_f64).exp();
@@ -421,6 +422,7 @@ fn scoring_one_record_of_a_hidden_chain_independently_is_an_error_not_a_number()
         uloq: None,
         exclusion_reason: None,
         lag: None,
+        summary: None,
     };
     assert!(evaluate_custom_nll(&record, custom).is_err());
 }

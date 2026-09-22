@@ -479,6 +479,7 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
             record.event,
             EventKind::Observation { .. }
                 | EventKind::CensoredObservation { .. }
+                | EventKind::AggregateObservation { .. }
                 | EventKind::MissingObservation
                 | EventKind::ExcludedObservation { .. }
                 | EventKind::Reset { .. }

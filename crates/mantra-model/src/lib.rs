@@ -2405,6 +2405,18 @@ impl ResidualError {
         }
     }
 
+    /// Whether this error model can score an aggregate (summary-statistic) record — one whose
+    /// value summarizes an underlying sample rather than being one observation of it (issue
+    /// #206). Only an `aggregate_likelihood` can; every per-observation family reading such a
+    /// record would be wrong by a factor of the sample size, so the engine rejects the pairing
+    /// explicitly rather than scoring it.
+    pub fn scores_aggregate_records(&self) -> bool {
+        // No likelihood kind scores one yet: the `aggregate_likelihood` kind is the next stage of
+        // issue #206, and this becomes `custom.aggregate.is_some()` when it lands. Until then an
+        // aggregate record has a home in the data layer and is rejected, loudly, at scoring.
+        false
+    }
+
     /// Computes the derivative of the expected observation w.r.t. prediction: d(E[Y])/d(pred).
     pub fn expected_observation_derivative(
         &self,

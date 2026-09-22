@@ -202,6 +202,7 @@ here; use generic_ode instead)"
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -221,6 +222,27 @@ here; use generic_ode instead)"
                         uloq,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
+                    },
+                    ratio,
+                ));
+            }
+            EventKind::AggregateObservation { value, .. } => {
+                let ratio = central.divide(&volume);
+                predictions.push((
+                    Prediction {
+                        subject: subject.subject.clone(),
+                        time: record.time,
+                        source_row: record.source_row,
+                        endpoint: model.endpoint_index(record.endpoint.as_ref())?,
+                        prediction: ratio.value(),
+                        record_state: PredictionRecordState::Aggregate,
+                        observation: value,
+                        lloq: None,
+                        uloq: None,
+                        exclusion_reason: None,
+                        lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -240,6 +262,7 @@ here; use generic_ode instead)"
                         uloq: None,
                         exclusion_reason: None,
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
@@ -259,6 +282,7 @@ here; use generic_ode instead)"
                         uloq: None,
                         exclusion_reason: Some(reason.clone()),
                         lag: None,
+                        summary: None,
                     },
                     ratio,
                 ));
