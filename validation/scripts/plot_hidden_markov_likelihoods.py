@@ -13,8 +13,12 @@ Reads validation/hidden_markov_likelihoods/reports/evidence.json and reports/sei
   assets/hidden-markov-seizures.{png,svg}     four subjects: counts, baseline, true state and posterior probability
   assets/hidden-markov-emissions.{png,svg}    count distributions by true state against the fitted emission mixture
   assets/hidden-markov-cost.{png,svg}         what each path costs against a plain Poisson, and forward-pass scaling
+  assets/hidden-markov-decoding.{png,svg}     forward pseudo-residual QQ plots, matched model vs a wrong one
+  assets/hidden-markov-censoring.{png,svg}    a long censored biomarker run: true state, censoring, posterior
+  assets/hidden-markov-gap.{png,svg}          gap-dependent transition probabilities vs the empirical frequency by dt
+  assets/hidden-markov-generality.{png,svg}   the Monte Carlo metric on a non-HMM family, and a chain fitted with IOV
   README.md between the `evidence:start` / `evidence:end` markers: the accuracy, derivative, sampler,
-  information and recovery tables.
+  information, recovery, decoding, censoring, gap and generality tables.
 
 Fails if the evidence violates a tolerance, so a stale or regressed report cannot render green.
 """
@@ -47,11 +51,17 @@ information = evidence["information"]
 recovery = evidence["recovery"]
 truth = evidence["truth"]
 implementation = evidence["implementation"]
+decoding = evidence["decoding"]
+censoring = evidence["censoring"]
+gap = evidence["gap"]
+generality = evidence["generality"]
 details = states_report["details"]
 
 TOL = {"accuracy": 1e-12, "gradient": 1e-7, "hessian": 1e-5, "third": 1e-5, "fourth": 1e-4, "jet": 1e-10,
        "adjoint": 1e-4, "directional": 1e-6, "cross": 1e-6, "z": 4.5, "mismatched_z": 8.0, "control": 0.05,
-       "recovery": 0.25, "indefinite": 0.5, "information_ratio": 3.0}
+       "recovery": 0.25, "indefinite": 0.5, "information_ratio": 3.0,
+       "decode_agreement": 1e-9, "pseudo_ks_matched": 0.05, "pseudo_ks_wrong": 0.1,
+       "gap_z": 4.5, "beta_recovery": 0.35, "occasion_recovery": 0.35}
 
 for a in accuracy:
     assert a["max_relative_error_vs_scipy"] < TOL["accuracy"], (a["scenario"], "vs scipy")
@@ -85,6 +95,30 @@ for row in information["diagonal"]:
     assert 1 / TOL["information_ratio"] < ratio < TOL["information_ratio"], (row["parameter"], ratio)
 for p in recovery["parameters"]:
     assert p["relative_error"] < TOL["recovery"], (p["parameter"], "median recovery")
+for a in decoding["agreement"]:
+    for k in ("max_error_smoothed", "max_error_filtered", "max_error_predicted", "viterbi_log_probability_error"):
+        assert a[k] < TOL["decode_agreement"], (a["scenario"], k)
+    assert a["viterbi_path_length_matches"], (a["scenario"], "Viterbi path length")
+for c in decoding["pseudo_residuals"]:
+    assert c["matched"]["ks"] < TOL["pseudo_ks_matched"], (c["scenario"], "matched KS")
+    assert c["wrong"]["ks"] > TOL["pseudo_ks_wrong"], (c["scenario"], "the wrong-model control must fail")
+assert censoring["censored"] > 0 and censoring["censored"] < censoring["scored"], "the design must mix censored and observed records"
+assert censoring["viterbi_agreement"] > 0.9, "Viterbi should recover the true state on this well-separated design"
+assert gap["max_abs_z"] < TOL["gap_z"], "gap-dependent transition frequencies vs the declared probabilities"
+beta_estimates = [r["estimate"] for r in generality["beta_default_rtr"]["runs"]]
+beta_estimates.sort()
+beta_median = beta_estimates[len(beta_estimates) // 2]
+assert abs(beta_median - generality["beta_default_rtr"]["truth_kappa"]) / generality["beta_default_rtr"]["truth_kappa"] < TOL["beta_recovery"], "beta_proportion median recovery under the default Rtr"
+occ = generality["occasion_chain"]
+for run in occ["runs"]:
+    assert run["objective_final"] <= run["objective_first"], (run["seed"], "the occasion fit must not increase the objective")
+    assert run["metric_is_monte_carlo"], (run["seed"], "the occasion metric must be confirmed Monte Carlo")
+# Only the fixed effects (CL, V), directly driven by observed concentrations, are asserted to a tight
+# bound; the chain's own logits (PI, T_CB, T_BC) are unstable on this short, thin occasion design (2
+# occasions, ~6 scored records/subject) — an open problem, reported but not asserted tight here.
+for p in occ["parameters"]:
+    if p["parameter"] in ("CL", "V"):
+        assert p["relative_error"] < TOL["occasion_recovery"], (p["parameter"], "occasion-chain fixed-effect recovery")
 
 
 def save(fig, name):
@@ -325,6 +359,107 @@ axes[1].set_title("Forward recursion: linear in T, about K^2 T")
 axes[1].legend(fontsize=7)
 save(fig, "hidden-markov-cost")
 
+# ---- decoding: forward pseudo-residual QQ plots --------------------------------------------------------------
+
+fig, axes = plt.subplots(1, len(decoding["pseudo_residuals"]), figsize=(5.2 * len(decoding["pseudo_residuals"]), 4.4), squeeze=False)
+for ax, c in zip(axes[0], decoding["pseudo_residuals"]):
+    lo = min(min(p["theoretical"] for p in c["matched"]["qq"]), min(p["theoretical"] for p in c["wrong"]["qq"]))
+    hi = max(max(p["theoretical"] for p in c["matched"]["qq"]), max(p["theoretical"] for p in c["wrong"]["qq"]))
+    ax.plot([lo, hi], [lo, hi], color=ds.TEXT_MUTED, linestyle="--", linewidth=1, label="y = x")
+    ax.scatter([p["theoretical"] for p in c["matched"]["qq"]], [p["observed"] for p in c["matched"]["qq"]],
+               color=ds.TEAL, s=18, label=f"matched (KS {c['matched']['ks']:.3f})")
+    ax.scatter([p["theoretical"] for p in c["wrong"]["qq"]], [p["observed"] for p in c["wrong"]["qq"]],
+               color=ds.PINK, s=18, label=f"{c['wrong_parameter']} +{c['wrong_shift']:g} (KS {c['wrong']['ks']:.3f})")
+    ax.set_xlabel("theoretical N(0, 1) quantile")
+    ax.set_ylabel("observed pseudo-residual quantile")
+    ax.set_title(f"{c['scenario']}: forward pseudo-residual calibration")
+    ax.legend(fontsize=7)
+fig.suptitle("Forward pseudo-residuals are N(0, 1) under the sampling model, not under a shifted emission", y=1.02)
+save(fig, "hidden-markov-decoding")
+
+# ---- censoring: a long censored biomarker run ------------------------------------------------------------------
+
+rows = censoring["records"]
+t = np.array([r["time"] for r in rows])
+value = np.array([r["value"] for r in rows])
+is_high = np.array([r["true_state"] == "high" for r in rows])
+is_censored = np.array([r["censored"] for r in rows])
+posterior = np.array([r["posterior_high"] for r in rows])
+fig, ax = plt.subplots(figsize=(11, 4.2))
+for mask, color, marker, label in (
+    (~is_high & ~is_censored, ds.TEAL, "o", "low, observed"),
+    (~is_high & is_censored, ds.TEAL, "v", "low, censored (true simulated value, below LLOQ)"),
+    (is_high & ~is_censored, ds.PINK, "o", "high, observed"),
+    (is_high & is_censored, ds.PINK, "v", "high, censored (true simulated value, below LLOQ)"),
+):
+    if mask.any():
+        ax.scatter(t[mask], value[mask], color=color, marker=marker, s=34, label=label, zorder=3)
+ax.axhline(censoring["lloq"], color=ds.ORANGE, linestyle="--", linewidth=1, label=f"LLOQ = {censoring['lloq']:g}")
+twin = ax.twinx()
+twin.plot(t, posterior, color=ds.PURPLE, linewidth=1.4, alpha=0.8, label="fitted P(high | data)")
+twin.set_ylim(-0.05, 1.05)
+twin.set_ylabel("P(high state)")
+ax.set_xlabel("time")
+ax.set_ylabel("biomarker value")
+ax.set_title(f"A censored biomarker run: {censoring['censored']} of {censoring['scored']} records below the LLOQ, "
+             f"Viterbi state agreement {100 * censoring['viterbi_agreement']:.0f}%")
+lines1, labels1 = ax.get_legend_handles_labels()
+lines2, labels2 = twin.get_legend_handles_labels()
+ax.legend(lines1 + lines2, labels1 + labels2, fontsize=7, loc="upper right")
+save(fig, "hidden-markov-censoring")
+
+# ---- gap-dependent transitions -----------------------------------------------------------------------------
+
+fig, ax = plt.subplots(figsize=(8.5, 4.2))
+dts = [r["dt"] for r in gap["rows"]]
+ax.plot(dts, [r["p_quiet_to_active"] for r in gap["rows"]], color=ds.TEAL, marker="o", label="model P(quiet -> active)")
+ax.scatter(dts, [r["empirical_quiet_to_active"] for r in gap["rows"]], color=ds.TEAL, marker="x", s=60, label="simulated frequency")
+ax.plot(dts, [r["p_active_to_quiet"] for r in gap["rows"]], color=ds.PINK, marker="o", label="model P(active -> quiet)")
+ax.scatter(dts, [r["empirical_active_to_quiet"] for r in gap["rows"]], color=ds.PINK, marker="x", s=60, label="simulated frequency")
+ax.set_xlabel("gap dt since the previous scored record")
+ax.set_ylabel("transition probability")
+ax.set_title(f"Gap-dependent transition logits ({gap['replicates']} simulated subjects, worst |z| {gap['max_abs_z']:.2f})")
+ax.legend(fontsize=7)
+save(fig, "hidden-markov-gap")
+
+# ---- generality: a non-HMM family, and a chain fitted with IOV -------------------------------------------------
+
+fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.4))
+ax = axes[0]
+beta_runs = generality["beta_default_rtr"]["runs"]
+estimates = sorted(r["estimate"] for r in beta_runs)
+median = estimates[len(estimates) // 2]
+ax.axvline(generality["beta_default_rtr"]["truth_kappa"], color=ds.ORANGE, linestyle="--", label="truth")
+ax.scatter(estimates, range(len(estimates)), color=ds.PURPLE, s=40, zorder=3)
+ax.axvline(median, color=ds.TEAL, linestyle=":", label=f"median {median:.1f}")
+ax.set_yticks(range(len(estimates)))
+ax.set_yticklabels([f"seed {r['seed']}" for r in sorted(beta_runs, key=lambda r: r["estimate"])], fontsize=7)
+ax.set_xlabel("KAPPA estimate")
+ax.set_title("beta_proportion (no closed-form Fisher weight)\nfits through the default Rtr via the Monte Carlo metric")
+ax.legend(fontsize=7)
+ax = axes[1]
+occ = generality["occasion_chain"]
+names = [p["parameter"] for p in occ["parameters"]]
+scale = [max(abs(p["truth"]), 0.5) for p in occ["parameters"]]
+start_rel = [(p["start"] - p["truth"]) / s for p, s in zip(occ["parameters"], scale)]
+x = np.arange(len(names))
+ax.axhline(0, color=ds.ORANGE, linestyle="--", linewidth=1, label="truth")
+ax.scatter(x, start_rel, color=ds.TEXT_MUTED, marker="x", s=60, label="perturbed start", zorder=2)
+for i, p in enumerate(occ["parameters"]):
+    rel = [(e - p["truth"]) / scale[i] for e in p["estimates"]]
+    ax.scatter([i] * len(rel), rel, color=ds.PURPLE, s=36, alpha=0.8, zorder=3,
+               label="per-seed fitted" if i == 0 else None)
+    med_rel = (p["fitted"] - p["truth"]) / scale[i]
+    ax.scatter([i], [med_rel], color=ds.TEAL, s=70, marker="_", linewidths=3, zorder=4,
+               label="median fitted" if i == 0 else None)
+ax.set_xticks(x)
+ax.set_xticklabels(names)
+ax.set_ylabel("(estimate - truth) / max(|truth|, 0.5)")
+ax.set_title(f"Chain with occasion-level IOV on CL: {len(occ['seeds'])} datasets\n"
+             f"({occ['subjects']} subjects x {occ['occasions_per_subject']} occasions, Monte Carlo metric)", fontsize=11)
+ax.legend(fontsize=7)
+save(fig, "hidden-markov-generality")
+
 # ---- README tables ------------------------------------------------------------------------------------------
 
 lines = ["### Scenarios", "",
@@ -368,6 +503,79 @@ for s in chain_rows:
 lines += ["", f"Score-mean check (`two_state`): worst |z| `{score['matched_worst_abs_z']:.2f}` when the scorer is the "
           f"sampler's model (limit `{TOL['z']:g}`), `{score['mismatched_worst_abs_z']:.1f}` when `T_QA` is off by 0.8 "
           f"(must exceed `{TOL['mismatched_z']:g}`).", "",
+          "### State decoding and forward pseudo-residuals", "",
+          "`mantra decode` reports, at each subject's conditional mode, the predicted/filtered/smoothed state "
+          "probabilities (forward-backward), the Viterbi most probable path, and forward pseudo-residuals "
+          "(`Phi^-1` of the forward predictive CDF; uniform, hence `N(0, 1)`, when the model is right). All four "
+          "agree with brute-force enumeration of every state path to machine precision, and the pseudo-residuals "
+          "are calibrated under the sampling model but not under a shifted one.", "",
+          "| scenario | scored records | max error: predicted | filtered | smoothed | Viterbi log-prob. error |",
+          "|---|--:|--:|--:|--:|--:|"]
+for a in decoding["agreement"]:
+    lines.append(f"| `{a['scenario']}` | {a['scored_records']} | {a['max_error_predicted']:.1e} | "
+                 f"{a['max_error_filtered']:.1e} | {a['max_error_smoothed']:.1e} | {a['viterbi_log_probability_error']:.1e} |")
+lines += ["", "| scenario | wrong parameter | matched mean, sd, KS | wrong (+shift) mean, sd, KS |", "|---|---|---|---|"]
+for c in decoding["pseudo_residuals"]:
+    m, w = c["matched"], c["wrong"]
+    lines.append(f"| `{c['scenario']}` | `{c['wrong_parameter']}` +{c['wrong_shift']:g} | "
+                 f"{m['mean']:+.3f}, {m['sd']:.3f}, {m['ks']:.3f} | {w['mean']:+.3f}, {w['sd']:.3f}, {w['ks']:.3f} |")
+lines += ["", f"Limits: decoding agreement `{TOL['decode_agreement']:g}`; matched KS `< {TOL['pseudo_ks_matched']:g}`; "
+          f"wrong-model KS `> {TOL['pseudo_ks_wrong']:g}` ({sum(c['matched']['records'] for c in decoding['pseudo_residuals'])} "
+          "records per matched run).", "",
+          "![Decoding](assets/hidden-markov-decoding.png)", "",
+          "### Censored emissions", "",
+          "A state's censored branch (the library family's own CDF) scores a censored record without dropping it "
+          "from the chain: the record still steps the transition, contributing `ln F_k(lloq)` (or the right/interval "
+          "form) instead of the density. Checked against the scipy grid and the Rust oracle above (the `biomarker` "
+          "row) and, here, against a long simulated run with a fixed detection limit.", "",
+          f"On a {censoring['scored']}-record run at `LLOQ = {censoring['lloq']:g}`: {censoring['censored']} records "
+          f"fell below it ({censoring['by_true_state']['low']['censored']} of "
+          f"{censoring['by_true_state']['low']['records']} true-`low` weeks, "
+          f"{censoring['by_true_state']['high']['censored']} of {censoring['by_true_state']['high']['records']} "
+          f"true-`high` weeks), and the Viterbi path recovered the true state in "
+          f"{100 * censoring['viterbi_agreement']:.0f}% of records despite the censoring.", "",
+          "![Censoring](assets/hidden-markov-censoring.png)", "",
+          "### Gap-dependent transitions", "",
+          "A transition target may carry `gap_terms`: `logit + sum coefficient * g(dt)`, `dt` the time since the "
+          "previous *scored* record (a missing record's slot is included in the gap, not stepped separately). "
+          f"Simulated frequencies over {gap['replicates']} subjects agree with the model probabilities at every "
+          f"tested gap (worst |z| `{gap['max_abs_z']:.2f}`, limit `{TOL['gap_z']:g}`); `G_QA = {gap['coefficients']['G_QA']:g}`, "
+          f"`G_AQ = {gap['coefficients']['G_AQ']:g}`.", "",
+          "![Gap-dependent transitions](assets/hidden-markov-gap.png)", "",
+          "### Generality: the Monte Carlo metric is not hidden-Markov-only", "",
+          "The Monte Carlo score-outer-product metric applies to any likelihood with no usable per-record Fisher "
+          "weight, not only a hidden-Markov chain: `beta_proportion` (needs trigamma for a closed form) used to be "
+          "refused by every Fisher-type optimizer and had to run under a gradient-only one (`Lbfgs`); it now fits "
+          "through the **default `Rtr`**.", "",
+          f"| | over {len(generality['beta_default_rtr']['runs'])} seeds |", "|---|---|",
+          f"| truth (`KAPPA`) | {generality['beta_default_rtr']['truth_kappa']:g} |",
+          f"| median estimate | {sorted(r['estimate'] for r in generality['beta_default_rtr']['runs'])[len(generality['beta_default_rtr']['runs']) // 2]:.2f} |",
+          f"| converged (strict `1e-5` certificate) | {sum(1 for r in generality['beta_default_rtr']['runs'] if r['converged'])}/{len(generality['beta_default_rtr']['runs'])} |",
+          "", "A hidden-Markov chain with a **state-independent** occasion-level random effect (IOV on `CL`, "
+          "the chain running unchanged across the occasion switch) fits through the occasion-aware trust-region "
+          "fitter (`fit_trust_region_occasion_experimental`), whose metric is likewise the Monte Carlo score outer "
+          f"product of the occasion-aware closure (fixed, Omega, Pi and residual blocks), over "
+          f"{len(generality['occasion_chain']['seeds'])} independently simulated datasets refit from the same "
+          "perturbed start. `CL` and `V` (fixed effects driven directly by the observed concentrations) recover "
+          "to a tight median; the chain's own logits (`PI`, `T_CB`, `T_BC`) do not, and are reported rather than "
+          "asserted tight (see the note below the table).", "",
+          "| parameter | truth | perturbed start | median fitted | per-seed estimates | median rel. error |",
+          "|---|--:|--:|--:|---|--:|"]
+for p in generality["occasion_chain"]["parameters"]:
+    lines.append(f"| `{p['parameter']}` | {p['truth']:g} | {p['start']:.3g} | {p['fitted']:.3g} | "
+                 f"{', '.join(f'{e:.3g}' for e in p['estimates'])} | {100 * p['relative_error']:.0f}% |")
+occ = generality["occasion_chain"]
+lines += ["", f"None of the {len(occ['seeds'])} runs met the strict `1e-5` gradient certificate within "
+          f"{occ['iterations']} iterations (a short, thin design: 2 occasions and about 6 scored records per "
+          "subject), though every run's trust-region objective did not increase from its start; per-seed "
+          f"objectives and iteration counts are in `reports/evidence.json`. The fit's own metric is confirmed "
+          f"Monte Carlo in every run (`metric_is_monte_carlo: {occ['metric_is_monte_carlo']}`). Parameter "
+          "uncertainty (`estimate_occasion_parameter_uncertainty`, the same Monte Carlo estimate read as a dense "
+          f"covariance) returns status `{occ['uncertainty_status']}` rather than erroring, on the first seed's fit "
+          f"({occ['seconds']:.1f} s). The chain-logit instability on this short, thin per-subject design "
+          "(transition and initial-state parameters estimated from only ~5 transitions per subject) is noted as "
+          "an open problem alongside the Laplace-approximation caveat below.", "",
+          "![Generality](assets/hidden-markov-generality.png)", "",
           "### Expected information: the Monte Carlo score outer product", "",
           f"On the seizure chain at its true parameters ({information['subjects']} subjects, "
           f"{information['samples']} simulated replicates, {information['subject_draws']} subject scores, "
@@ -491,8 +699,12 @@ lines += ["", f"Timings are one call on a {implementation['cost_subject_records'
           "### Figures", "",
           "![Accuracy](assets/hidden-markov-errors.png)", "",
           "![Sampler](assets/hidden-markov-sampler.png)", "",
+          "![Decoding](assets/hidden-markov-decoding.png)", "",
+          "![Censoring](assets/hidden-markov-censoring.png)", "",
+          "![Gap-dependent transitions](assets/hidden-markov-gap.png)", "",
           "![Information](assets/hidden-markov-information.png)", "",
-          "![Recovery](assets/hidden-markov-recovery.png)"]
+          "![Recovery](assets/hidden-markov-recovery.png)", "",
+          "![Generality](assets/hidden-markov-generality.png)"]
 
 readme = DIR / "README.md"
 text = readme.read_text()

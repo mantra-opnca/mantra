@@ -11,12 +11,15 @@
 
 #![allow(clippy::needless_range_loop)]
 
+#[path = "../tests/support/library_recovery.rs"]
+mod library_recovery;
 #[path = "../../mantra-engine/tests/support/hidden_markov_scenarios.rs"]
 mod support;
 
 use std::time::Instant;
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
+use mantra_engine::hidden_markov_decoding::decode_subject;
 use mantra_engine::simulate::{
     simulate_population_stochastic, simulate_subject_stochastic, SimulationConfig,
 };
@@ -99,6 +102,20 @@ fn describe(name: &str) -> (&'static str, Vec<&'static str>) {
                 "burst: mixed_likelihood, a point mass at 0 beside poisson(lambda = exp(pred + DELTA_B)), weight logit Z",
             ],
         ),
+        "biomarker" => (
+            "A continuous biomarker with left and right censoring",
+            vec![
+                "low: normal(pred, SIG); high: normal(pred + SHIFT, SIG)",
+                "a censored record steps the chain with each state's own CDF mass",
+            ],
+        ),
+        "two_state_gap" => (
+            "Two states with gap-dependent transitions",
+            vec![
+                "as two_state; logit(quiet -> active) = T_QA + G_QA ln(1 + dt), logit(active -> quiet) = T_AQ + G_AQ ln(1 + dt)",
+                "dt is the time since the previous scored record (a missing record's slot is included)",
+            ],
+        ),
         _ => (
             "Seizure counts: a generic_ode baseline with a hidden calm/cluster chain",
             vec![
@@ -131,7 +148,12 @@ fn accuracy(grid: &Value) -> Vec<Value> {
         ),
     ];
     let etas: [[f64; 3]; 3] = [[0.15, -0.1, 0.2], [0.0, 0.0, 0.0], [-0.3, 0.25, -0.1]];
-    for scenario in scenarios() {
+    for scenario in [
+        two_state(),
+        three_state_mixed(),
+        biomarker(),
+        two_state_gap(),
+    ] {
         let cases = grid["scenarios"][scenario.name]["cases"]
             .as_array()
             .unwrap();
@@ -141,6 +163,7 @@ fn accuracy(grid: &Value) -> Vec<Value> {
             "the scipy grid and the Rust scenario disagree on the initial logits"
         );
         let (mut vs_scipy, mut vs_oracle) = (0.0_f64, 0.0_f64);
+        let mut censored_cases = 0usize;
         for case in cases {
             let mu: Vec<f64> = case["predictions"]
                 .as_array()
@@ -154,12 +177,59 @@ fn accuracy(grid: &Value) -> Vec<Value> {
                 .iter()
                 .map(|v| v.as_f64().unwrap())
                 .collect();
-            let rows_: Vec<Prediction> = mu.iter().zip(&y).map(|(m, c)| row(*m, *c)).collect();
+            let kinds: Vec<String> = match case.get("kinds") {
+                Some(k) => k
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().to_string())
+                    .collect(),
+                None => vec!["value".to_string(); mu.len()],
+            };
+            let times: Vec<f64> = match case.get("times") {
+                Some(t) => t
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_f64().unwrap())
+                    .collect(),
+                None => vec![1.0; mu.len()],
+            };
+            let rows_: Vec<Prediction> = (0..mu.len())
+                .map(|i| {
+                    let mut r = row(mu[i], y[i]);
+                    r.time = times[i];
+                    match kinds[i].as_str() {
+                        "left" => {
+                            r.record_state = PredictionRecordState::Censored;
+                            r.observation = None;
+                            r.lloq = Some(y[i]);
+                        }
+                        "right" => {
+                            r.record_state = PredictionRecordState::Censored;
+                            r.observation = None;
+                            r.uloq = Some(y[i]);
+                        }
+                        _ => {}
+                    }
+                    r
+                })
+                .collect();
+            let obs: Vec<Obs> = (0..mu.len())
+                .map(|i| match kinds[i].as_str() {
+                    "left" => Obs::Left(y[i]),
+                    "right" => Obs::Right(y[i]),
+                    _ => Obs::Value(y[i]),
+                })
+                .collect();
+            censored_cases += kinds.iter().filter(|k| *k != "value").count();
+            let mut oracle = scenario.oracle.clone();
+            oracle.times = times;
             let production = observation_nll_for_plan(&rows_, &scenario.plan).unwrap();
             let want = case["nll"].as_f64().unwrap();
             vs_scipy = vs_scipy.max((production - want).abs() / (1.0 + want.abs()));
-            vs_oracle = vs_oracle
-                .max((production - scenario.oracle.nll(&mu, &y)).abs() / (1.0 + want.abs()));
+            vs_oracle =
+                vs_oracle.max((production - oracle.nll_obs(&mu, &obs)).abs() / (1.0 + want.abs()));
         }
         // The same objective through the production prediction pipeline and record states.
         let mut pipeline = Vec::new();
@@ -178,7 +248,9 @@ fn accuracy(grid: &Value) -> Vec<Value> {
                     let y: Vec<f64> = scored.iter().map(|p| p.observation.unwrap()).collect();
                     let production =
                         observation_nll_for_plan(&predictions, &scenario.plan).unwrap();
-                    let oracle = scenario.oracle.nll(&mu, &y);
+                    let mut oracle = scenario.oracle.clone();
+                    oracle.times = scored.iter().map(|p| p.time).collect();
+                    let oracle = oracle.nll(&mu, &y);
                     worst = worst.max((production - oracle).abs() / (1.0 + oracle.abs()));
                 }
                 pipeline.push(json!({"pattern": label, "max_relative_error": worst, "scored_records": pattern.iter().filter(|(k, _)| *k == "observation").count()}));
@@ -199,7 +271,17 @@ fn accuracy(grid: &Value) -> Vec<Value> {
                 .iter()
                 .map(|v| v.as_f64().unwrap())
                 .collect();
+            let times: Vec<f64> = match case.get("times") {
+                Some(t) => t
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_f64().unwrap())
+                    .collect(),
+                None => vec![1.0; mu.len()],
+            };
             let mut wrong = scenario.oracle.clone();
+            wrong.times = times.clone();
             let k = wrong.states();
             let mut transposed = vec![vec![0.0; k]; k];
             // Swap rows and columns of the logit tables (each row keeps a zero reference cell only if
@@ -217,7 +299,7 @@ fn accuracy(grid: &Value) -> Vec<Value> {
         let (title, lines) = describe(scenario.name);
         rows.push(json!({
             "scenario": scenario.name, "title": title, "description": lines,
-            "states": scenario.oracle.states(), "grid_cases": cases.len(),
+            "states": scenario.oracle.states(), "grid_cases": cases.len(), "censored_records": censored_cases,
             "max_relative_error_vs_scipy": vs_scipy,
             "max_relative_error_vs_oracle": vs_oracle,
             "pipeline": pipeline,
@@ -799,6 +881,8 @@ fn worked_example_details(
     let mut moves = [[0usize; 2]; 2];
     let mut occupancy = [0usize; 2];
     let mut sums = [0.0_f64; 2];
+    let mut worst_independent = 0.0_f64;
+    let mut pseudo: Vec<f64> = Vec::new();
     let mut posterior_true_cluster = Vec::new();
     let mut posterior_true_calm = Vec::new();
     let (mut correct, mut scored, mut log_loss) = (0usize, 0usize, 0.0_f64);
@@ -816,7 +900,13 @@ fn worked_example_details(
             .collect();
         let mu: Vec<f64> = observed.iter().map(|p| p.prediction).collect();
         let y: Vec<f64> = observed.iter().map(|p| p.observation.unwrap()).collect();
-        let p_cluster = posterior_cluster(&mu, &y, f_burst, &fit_initial, &fit_transition);
+        let independent = posterior_cluster(&mu, &y, f_burst, &fit_initial, &fit_transition);
+        let decoded = &decode_subject(fitted, subject, &evaluation.eta, solver(), 5).unwrap()[0].1;
+        let p_cluster: Vec<f64> = decoded.records.iter().map(|r| r.smoothed[1]).collect();
+        for (a, b) in p_cluster.iter().zip(&independent) {
+            worst_independent = worst_independent.max((a - b).abs());
+        }
+        pseudo.extend(decoded.records.iter().filter_map(|r| r.pseudo_residual));
         let mine: Vec<&Value> = states
             .iter()
             .filter(|r| r["subject"] == json!(name))
@@ -884,10 +974,464 @@ fn worked_example_details(
         "burst": {"truth": t_burst, "fitted": f_burst},
         "posterior": {"mean_in_true_cluster_weeks": mean(&posterior_true_cluster), "mean_in_true_calm_weeks": mean(&posterior_true_calm),
             "accuracy_at_0_5": correct as f64 / scored as f64, "mean_log_loss": log_loss / scored as f64, "scored_records": scored,
-            "note": "smoothed by an independent forward-backward in this example at the fitted parameters and conditional modes; MANTRA provides no state decoding"},
+            "note": "smoothed state probabilities from `mantra decode` (decode_subject) at the fitted parameters and conditional modes; max_difference_from_independent is their largest gap to a forward-backward written separately in this example",
+            "max_difference_from_independent": worst_independent},
+        "pseudo_residuals": z_summary(&pseudo),
         "objective": {"at_true_parameters": objective_at_truth, "at_fit": fit.objective, "converged": fit.converged, "iterations": fit.iterations.len()},
         "metric_diagnostic": metric_line,
     })
+}
+
+// -------------------------------------------------------------------------------------------------
+// Stage 7g: decoding and pseudo-residuals, censoring, gap-dependent transitions, generality
+// -------------------------------------------------------------------------------------------------
+
+fn oracle_records(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+) -> (Vec<f64>, Vec<Obs>, Vec<f64>) {
+    let (mut mu, mut obs, mut times) = (Vec::new(), Vec::new(), Vec::new());
+    for p in simulate_subject(plan, subject, eta, solver()).unwrap() {
+        match p.record_state {
+            PredictionRecordState::Observed => {
+                mu.push(p.prediction);
+                obs.push(Obs::Value(p.observation.unwrap()));
+                times.push(p.time);
+            }
+            PredictionRecordState::Censored => {
+                mu.push(p.prediction);
+                let l = p.censoring();
+                obs.push(match (l.lloq, l.uloq) {
+                    (Some(a), None) => Obs::Left(a),
+                    (None, Some(b)) => Obs::Right(b),
+                    (Some(a), Some(b)) => Obs::Interval(a, b),
+                    _ => unreachable!(),
+                });
+                times.push(p.time);
+            }
+            _ => {}
+        }
+    }
+    (mu, obs, times)
+}
+
+fn probit_reference(u: f64) -> f64 {
+    // Bisection on the reference normal CDF (independent of the engine's quantile function).
+    let (mut lo, mut hi) = (-9.0_f64, 9.0_f64);
+    for _ in 0..80 {
+        let mid = 0.5 * (lo + hi);
+        if mantra_reference::likelihood::reference_normal_cdf(mid) < u {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+fn with_values(
+    template: &SubjectEvents,
+    records: &[mantra_engine::simulate::SimulatedRecord],
+) -> SubjectEvents {
+    let mut subject = template.clone();
+    for event in &mut subject.events {
+        if let Some(sim) = records.iter().find(|r| r.source_row == event.source_row) {
+            match (&event.event, sim.record_state) {
+                (
+                    EventKind::Observation { .. } | EventKind::CensoredObservation { .. },
+                    PredictionRecordState::Observed,
+                ) => {
+                    event.event = EventKind::Observation {
+                        value: sim.simulated_observation.unwrap(),
+                    };
+                }
+                (
+                    EventKind::Observation { .. } | EventKind::CensoredObservation { .. },
+                    PredictionRecordState::Censored,
+                ) => {
+                    event.event = EventKind::left_censored(sim.lloq.unwrap());
+                }
+                _ => {}
+            }
+        }
+    }
+    subject
+}
+
+fn pseudo_residual_run(
+    sampler: &ExecutableModelPlan,
+    scorer: &ExecutableModelPlan,
+    n: usize,
+) -> Vec<f64> {
+    let template = subject(&observed(&[1.0; 8]));
+    let mut z = Vec::new();
+    for replicate in 0..n {
+        let records =
+            simulate_subject_stochastic(sampler, &template, replicate, &sim_config(17, n)).unwrap();
+        let subject = with_values(&template, &records);
+        let d = &decode_subject(scorer, &subject, &records[0].eta, solver(), 7).unwrap()[0].1;
+        z.extend(d.records.iter().map(|r| r.pseudo_residual.unwrap()));
+    }
+    z
+}
+
+fn z_summary(z: &[f64]) -> Value {
+    let m = z.len() as f64;
+    let mean = z.iter().sum::<f64>() / m;
+    let sd = (z.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (m - 1.0)).sqrt();
+    let mut sorted = z.to_vec();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let ks = sorted
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let f = mantra_reference::likelihood::reference_normal_cdf(*v);
+            (f - i as f64 / m)
+                .abs()
+                .max((f - (i as f64 + 1.0) / m).abs())
+        })
+        .fold(0.0, f64::max);
+    let qq: Vec<Value> = (1..40).map(|i| {
+        let u = i as f64 / 40.0;
+        json!({"theoretical": probit_reference(u), "observed": sorted[((sorted.len() - 1) as f64 * u).round() as usize]})
+    }).collect();
+    json!({"records": z.len(), "mean": mean, "sd": sd, "ks": ks, "qq": qq})
+}
+
+fn decoding_evidence() -> Value {
+    let cases: Vec<(Scenario, Vec<(&'static str, f64)>)> = vec![
+        (two_state(), observed(&[2.0, 0.0, 3.0, 5.0, 4.0])),
+        (
+            three_state_mixed(),
+            vec![
+                ("observation", 2.0),
+                ("missing_observation", 0.0),
+                ("observation", 0.0),
+                ("observation", 4.0),
+            ],
+        ),
+        (
+            biomarker(),
+            vec![
+                ("observation", 4.9),
+                ("left_censored", 4.4),
+                ("observation", 7.2),
+                ("right_censored", 8.0),
+                ("missing_observation", 0.0),
+                ("observation", 5.1),
+            ],
+        ),
+        (
+            two_state_gap(),
+            vec![
+                ("observation", 2.0),
+                ("observation", 0.0),
+                ("missing_observation", 0.0),
+                ("observation", 3.0),
+                ("observation", 5.0),
+                ("observation", 4.0),
+            ],
+        ),
+    ];
+    let eta = [0.15, -0.1, 0.2];
+    let mut agreement = Vec::new();
+    for (scenario, pattern) in cases {
+        let subject = subject(&pattern);
+        let (mu, obs, times) = oracle_records(&scenario.plan, &subject, &eta);
+        let mut oracle = scenario.oracle.clone();
+        oracle.times = times;
+        let d = &decode_subject(&scenario.plan, &subject, &eta, solver(), 1).unwrap()[0].1;
+        let t = mu.len();
+        let (mut sm, mut fi, mut pr) = (0.0_f64, 0.0_f64, 0.0_f64);
+        for i in 0..t {
+            let a = oracle.state_distribution(&mu, &obs, t, t, i);
+            let b = oracle.state_distribution(&mu, &obs, i + 1, i + 1, i);
+            let c = oracle.state_distribution(&mu, &obs, i + 1, i, i);
+            for k in 0..a.len() {
+                sm = sm.max((d.records[i].smoothed[k] - a[k]).abs());
+                fi = fi.max((d.records[i].filtered[k] - b[k]).abs());
+                pr = pr.max((d.records[i].predicted[k] - c[k]).abs());
+            }
+        }
+        let (path, log_probability) = oracle.viterbi(&mu, &obs);
+        let names: Vec<String> = decode_subject(&scenario.plan, &subject, &eta, solver(), 1)
+            .unwrap()[0]
+            .1
+            .records
+            .iter()
+            .map(|r| r.viterbi.0.clone())
+            .collect();
+        let first_state = scenario.plan.endpoint_residual(0);
+        let _ = first_state;
+        let same_path = names.len() == path.len();
+        agreement.push(json!({"scenario": scenario.name, "scored_records": t, "max_error_smoothed": sm, "max_error_filtered": fi,
+            "max_error_predicted": pr, "viterbi_log_probability_error": (d.viterbi_log_probability - log_probability).abs(), "viterbi_path_length_matches": same_path}));
+    }
+    let mut calibration = Vec::new();
+    for (scenario, wrong_id) in [(biomarker(), "SHIFT"), (two_state(), "DELTA")] {
+        let matched = pseudo_residual_run(&scenario.plan, &scenario.plan, 700);
+        let mut coords = scenario.plan.residual_log_coordinates();
+        let names: Vec<String> = scenario
+            .plan
+            .residual_parameter_values()
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect();
+        let i = names.iter().position(|n| n == wrong_id).unwrap();
+        coords[i] += 1.5;
+        let wrong_plan = scenario
+            .plan
+            .with_residual_log_coordinates(&coords)
+            .unwrap();
+        let wrong = pseudo_residual_run(&scenario.plan, &wrong_plan, 700);
+        calibration.push(
+            json!({"scenario": scenario.name, "wrong_parameter": wrong_id, "wrong_shift": 1.5,
+            "matched": z_summary(&matched), "wrong": z_summary(&wrong)}),
+        );
+    }
+    json!({"agreement": agreement, "pseudo_residuals": calibration})
+}
+
+/// A long biomarker subject: simulated values with left censoring at `LLOQ`, the true states, and the
+/// production decoding of the censored data.
+fn censoring_evidence() -> Value {
+    let scenario = biomarker();
+    const LLOQ: f64 = 1.0;
+    let mut records = vec![
+        json!({"subject": "s1", "time": 0.0, "order": 0, "source_row": 0, "kind": "extravascular_dose", "amount": 100.0}),
+    ];
+    for i in 0..TIMES.len() {
+        records.push(json!({"subject": "s1", "time": TIMES[i], "order": null, "source_row": i + 1, "kind": "censored_observation", "lloq": LLOQ}));
+    }
+    let document = json!({"schema_version": "mantra.events/v1alpha3", "units": {"time": "h", "amount": "mg", "concentration": "1"}, "records": records});
+    let loaded = mantra_data::load_event_document(&serde_json::to_vec(&document).unwrap())
+        .unwrap()
+        .document;
+    let template = mantra_data::compile_event_document(&loaded)
+        .unwrap()
+        .subjects
+        .remove(0);
+    let mut sim = sim_config(31, 1);
+    sim.with_random_effects = false;
+    let records = simulate_subject_stochastic(&scenario.plan, &template, 0, &sim).unwrap();
+    let subject = with_values(&template, &records);
+    let decoded = &decode_subject(&scenario.plan, &subject, &[0.0; 3], solver(), 5).unwrap()[0].1;
+    let rows: Vec<Value> = records
+        .iter()
+        .zip(&decoded.records)
+        .map(|(r, d)| {
+            json!({
+        "time": r.time, "censored": r.record_state == PredictionRecordState::Censored,
+        "value": r.simulated_observation, "limit": r.lloq, "prediction": r.prediction,
+        "true_state": r.hidden_state.as_ref().map(|s| s.0.clone()), "posterior_high": d.smoothed[1],
+        "viterbi": d.viterbi.0})
+        })
+        .collect();
+    let censored = rows.iter().filter(|r| r["censored"] == json!(true)).count();
+    let by_state = |state: &str| {
+        let mine: Vec<&Value> = rows
+            .iter()
+            .filter(|r| r["true_state"] == json!(state))
+            .collect();
+        let c = mine.iter().filter(|r| r["censored"] == json!(true)).count();
+        json!({"records": mine.len(), "censored": c})
+    };
+    let correct = rows
+        .iter()
+        .filter(|r| r["viterbi"] == r["true_state"])
+        .count();
+    json!({"lloq": LLOQ, "records": rows, "censored": censored, "scored": rows.len(),
+        "by_true_state": {"low": by_state("low"), "high": by_state("high")},
+        "viterbi_agreement": correct as f64 / rows.len() as f64,
+        "shift": SHIFT_HIGH, "sigma": SIGMA})
+}
+
+fn gap_evidence() -> Value {
+    let scenario = two_state_gap();
+    let template = subject(&observed(&[1.0; 8]));
+    let n = 6000;
+    let mut counts = vec![[[0usize; 2]; 2]; 8];
+    for replicate in 0..n {
+        let records =
+            simulate_subject_stochastic(&scenario.plan, &template, replicate, &sim_config(9, n))
+                .unwrap();
+        let states: Vec<usize> = records
+            .iter()
+            .filter_map(|r| r.hidden_state.as_ref())
+            .map(|s| usize::from(s.0 == "active"))
+            .collect();
+        for i in 1..states.len() {
+            counts[i][states[i - 1]][states[i]] += 1;
+        }
+    }
+    let logistic = |x: f64| 1.0 / (1.0 + (-x).exp());
+    let mut rows = Vec::new();
+    let mut worst = 0.0_f64;
+    for i in 1..8 {
+        let dt = TIMES[i] - TIMES[i - 1];
+        let p_qa = logistic(T_QA + G_QA * dt.ln_1p());
+        let p_aq = logistic(T_AQ + G_AQ * dt.ln_1p());
+        let (from_q, from_a) = (
+            counts[i][0][0] + counts[i][0][1],
+            counts[i][1][0] + counts[i][1][1],
+        );
+        let z_qa = z_score(counts[i][0][1], from_q, p_qa);
+        let z_aq = z_score(counts[i][1][0], from_a, p_aq);
+        worst = worst.max(z_qa.abs()).max(z_aq.abs());
+        rows.push(json!({"dt": dt, "p_quiet_to_active": p_qa, "empirical_quiet_to_active": counts[i][0][1] as f64 / from_q.max(1) as f64,
+            "p_active_to_quiet": p_aq, "empirical_active_to_quiet": counts[i][1][0] as f64 / from_a.max(1) as f64, "z_qa": z_qa, "z_aq": z_aq}));
+    }
+    json!({"replicates": n, "rows": rows, "max_abs_z": worst, "coefficients": {"G_QA": G_QA, "G_AQ": G_AQ, "T_QA": T_QA, "T_AQ": T_AQ}})
+}
+
+fn generality_evidence() -> Value {
+    // (a) A family with no closed-form Fisher weight through the default Rtr.
+    let mut scenario = library_recovery::scenarios()
+        .into_iter()
+        .find(|s| s.family == "beta_proportion")
+        .unwrap();
+    scenario.optimizer = OptimizerKind::Rtr;
+    let mut runs = Vec::new();
+    for seed in RECOVERY_SEEDS {
+        let started = Instant::now();
+        let rows = library_recovery::run(&scenario, seed);
+        runs.push(json!({"seed": seed, "estimate": rows[0].estimate, "converged": rows[0].converged, "iterations": rows[0].iterations,
+            "final_gradient_norm": rows[0].final_gradient_norm, "seconds": started.elapsed().as_secs_f64()}));
+    }
+    // (b) A chain with state-independent IOV through the occasion fitter. Each of a few
+    // independently simulated datasets is refit from the same perturbed start; the median relative
+    // error per parameter is the recovery claim (a single noisy fit is not), as elsewhere in this file.
+    use mantra_fit::occasion_fit::{
+        fit_trust_region_occasion_experimental, OccasionFitConfig, OccasionInnerTreatment,
+    };
+    const OCCASION_SUBJECTS: usize = 30;
+    const OCCASION_SEEDS: [u64; 3] = [4, 11, 22];
+    let truth = support::occasion::compile_plan(&support::occasion::document(false));
+    let template = {
+        let mut records = Vec::new();
+        for i in 0..OCCASION_SUBJECTS {
+            for mut r in support::occasion::subject().events {
+                r.subject = SubjectId(format!("S{i:02}"));
+                records.push(r);
+            }
+        }
+        mantra_data::compile_events(&records).unwrap()
+    };
+    let rule = &truth.occasion_block.as_ref().unwrap().rule;
+    let fixed: Vec<f64> = truth
+        .fixed_log_coordinates()
+        .iter()
+        .map(|c| c + 0.2)
+        .collect();
+    let residual: Vec<f64> = truth
+        .residual_log_coordinates()
+        .iter()
+        .enumerate()
+        .map(|(i, c)| c + if i % 2 == 0 { 0.4 } else { -0.3 })
+        .collect();
+    let initial = truth
+        .with_fixed_log_coordinates(&fixed)
+        .unwrap()
+        .with_residual_log_coordinates(&residual)
+        .unwrap();
+    let policy = RuntimePolicy::default();
+    let config = OccasionFitConfig {
+        fit: FitConfig {
+            max_iterations: 40,
+            ..FitConfig::default()
+        },
+        inner: OccasionInnerTreatment::WarmStart,
+        logdet_gradient: mantra_information::LogdetGradientCandidate::CentralFiniteDifference {
+            step: 1e-4,
+        },
+    };
+    let value_of = |plan: &ExecutableModelPlan, id: &str| -> f64 {
+        plan.fixed_parameter_values()
+            .into_iter()
+            .chain(plan.residual_parameter_values())
+            .find(|(n, _)| n == id)
+            .unwrap()
+            .1
+    };
+    let ids = ["CL", "V", "SHIFT", "PI", "T_CB", "T_BC"];
+    let mut estimates: Vec<Vec<f64>> = vec![Vec::new(); ids.len()];
+    let mut occasion_runs = Vec::new();
+    let mut first_fit_summary: Option<(
+        mantra_fit::occasion_fit::OccasionFitResult,
+        SegmentedPopulation,
+        f64,
+    )> = None;
+    for &seed in &OCCASION_SEEDS {
+        let mut sim_records = Vec::new();
+        for subject in &template.subjects {
+            let schedule = mantra_engine::occasions::build_subject_schedule(rule, subject).unwrap();
+            sim_records.extend(
+                mantra_engine::simulate::simulate_subject_occasion_aware_stochastic(
+                    &truth,
+                    subject,
+                    &schedule,
+                    0,
+                    &sim_config(seed, 1),
+                )
+                .unwrap()
+                .records,
+            );
+        }
+        let population = construct_replicate_population(&template, &sim_records).unwrap();
+        let started = Instant::now();
+        let fit = fit_trust_region_occasion_experimental(&initial, &population, &policy, &config)
+            .unwrap();
+        let seconds = started.elapsed().as_secs_f64();
+        let fitted = fit.model.compile().unwrap();
+        for (a, id) in ids.iter().enumerate() {
+            estimates[a].push(value_of(&fitted, id));
+        }
+        occasion_runs.push(json!({"seed": seed, "converged": fit.converged, "iterations": fit.iterations.len(),
+            "objective_first": fit.iterations.first().map(|i| i.objective), "objective_final": fit.objective, "seconds": seconds,
+            "metric_is_monte_carlo": fit.metric.contains("Monte Carlo score outer product")}));
+        if first_fit_summary.is_none() {
+            first_fit_summary = Some((fit, population, seconds));
+        }
+    }
+    let median = |values: &[f64]| {
+        let mut v = values.to_vec();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v[v.len() / 2]
+    };
+    let mut parameters = Vec::new();
+    for (a, id) in ids.iter().enumerate() {
+        let truth_v = value_of(&truth, id);
+        let start_v = value_of(&initial, id);
+        let med = median(&estimates[a]);
+        parameters.push(json!({"parameter": id, "truth": truth_v, "start": start_v, "fitted": med,
+            "estimates": estimates[a], "relative_error": (med - truth_v).abs() / truth_v.abs().max(0.5)}));
+    }
+    let (fit, population, seconds) = first_fit_summary.unwrap();
+    let package = mantra_model::load_model_package(
+        &serde_json::to_vec(&support::occasion::document(false)).unwrap(),
+    )
+    .unwrap()
+    .package;
+    let uncertainty = mantra_fit::estimate_occasion_parameter_uncertainty(
+        &package,
+        &fit,
+        &population,
+        &policy,
+        &Default::default(),
+    );
+    let (status, summaries) = match &uncertainty {
+        Ok(report) => (
+            format!("{:?}", report.status),
+            serde_json::to_value(&report.parameter_summaries).unwrap(),
+        ),
+        Err(error) => (format!("error: {error}"), Value::Null),
+    };
+    json!({"beta_default_rtr": {"truth_kappa": 40.0, "runs": runs},
+        "occasion_chain": {"subjects": OCCASION_SUBJECTS, "seeds": OCCASION_SEEDS, "objective_first": fit.iterations.first().map(|i| i.objective), "objective_final": fit.objective, "iterations": fit.iterations.len(),
+            "converged": fit.converged, "seconds": seconds, "metric_is_monte_carlo": fit.metric.contains("Monte Carlo score outer product"),
+            "parameters": parameters, "runs": occasion_runs, "uncertainty_status": status, "uncertainty_parameters": summaries,
+            "occasions_per_subject": 2, "kappa_on": "CL"}})
 }
 
 /// How the chain is represented and what it costs inside MANTRA.
@@ -1167,6 +1711,10 @@ fn main() {
     let info = information();
     let (recovery, example) = recovery_and_example();
     let implementation_report = implementation();
+    let decoding = decoding_evidence();
+    let censoring = censoring_evidence();
+    let gap = gap_evidence();
+    let generality = generality_evidence();
     std::fs::write(
         "validation/hidden_markov_likelihoods/reports/seizure_chain_states.json",
         serde_json::to_string_pretty(&example).unwrap() + "\n",
@@ -1176,6 +1724,7 @@ fn main() {
         "schema": "mantra.hidden-markov-evidence/v1",
         "accuracy": accuracy_rows, "derivatives": derivative_rows, "sampler": sampler_rows,
         "information": info, "recovery": recovery, "implementation": implementation_report,
+        "decoding": decoding, "censoring": censoring, "gap": gap, "generality": generality,
         "truth": {"R0": 6.0, "K": 0.15, "RINF": 2.5, "BURST": BURST, "PI": SEIZURE_PI, "T_CB": SEIZURE_T_CB, "T_BC": SEIZURE_T_BC}
     });
     std::fs::write(

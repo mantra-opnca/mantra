@@ -507,7 +507,11 @@ pub fn scenarios() -> Vec<Scenario> {
 /// `missing`, `censored` and `excluded` kinds beyond being carried.
 pub type Pattern = [(&'static str, f64)];
 
-pub const TIMES: [f64; 8] = [0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0, 36.0];
+pub const TIMES: [f64; 40] = [
+    0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0, 36.0, 40.0, 44.0, 48.0, 52.0, 56.0, 60.0, 64.0, 68.0,
+    72.0, 76.0, 80.0, 84.0, 88.0, 92.0, 96.0, 100.0, 104.0, 108.0, 112.0, 116.0, 120.0, 124.0,
+    128.0, 132.0, 136.0, 140.0, 144.0, 148.0, 152.0, 156.0, 160.0, 164.0,
+];
 
 /// One dose and one record per entry of `pattern` (kinds `observation`, `missing_observation`,
 /// `excluded_observation`, `censored_observation`).

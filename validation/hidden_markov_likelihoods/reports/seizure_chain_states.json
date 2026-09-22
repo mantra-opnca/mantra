@@ -32,7 +32,7 @@
       "calm": 3.1867469879518073,
       "cluster": 9.285714285714286
     },
-    "metric_diagnostic": "the metric came from the Monte Carlo score outer product in 9 assemblies (16 simulated population replicates each, seed 20260921): the likelihood is not a sum of independent records, so it has no per-record Fisher weight; the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information",
+    "metric_diagnostic": "the metric came from the Monte Carlo score outer product in 9 assemblies (16 simulated population replicates each, seed 20260921): the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form); the fixed, Omega and residual blocks are the diagonal blocks of that estimate (cross-block information dropped), a noisy preconditioner, not an exact expected information",
     "objective": {
       "at_fit": 1243.8225269560912,
       "at_true_parameters": 1246.4880900825383,
@@ -45,17 +45,182 @@
     },
     "posterior": {
       "accuracy_at_0_5": 0.924,
-      "mean_in_true_calm_weeks": 0.0718900055621007,
-      "mean_in_true_cluster_weeks": 0.8219266772412656,
-      "mean_log_loss": 0.22973439158341877,
-      "note": "smoothed by an independent forward-backward in this example at the fitted parameters and conditional modes; MANTRA provides no state decoding",
+      "max_difference_from_independent": 6.948042863275106e-8,
+      "mean_in_true_calm_weeks": 0.07189000079794539,
+      "mean_in_true_cluster_weeks": 0.8219266691201907,
+      "mean_log_loss": 0.22973439220219974,
+      "note": "smoothed state probabilities from `mantra decode` (decode_subject) at the fitted parameters and conditional modes; max_difference_from_independent is their largest gap to a forward-backward written separately in this example",
       "scored_records": 500
+    },
+    "pseudo_residuals": {
+      "ks": 0.023142028673642373,
+      "mean": 0.01380706382945197,
+      "qq": [
+        {
+          "observed": -1.9570368744571638,
+          "theoretical": -1.9599639845400523
+        },
+        {
+          "observed": -1.598170063192577,
+          "theoretical": -1.6448536269514724
+        },
+        {
+          "observed": -1.3378823638205277,
+          "theoretical": -1.4395314709384537
+        },
+        {
+          "observed": -1.1787877398225155,
+          "theoretical": -1.2815515655445995
+        },
+        {
+          "observed": -1.1129171301416716,
+          "theoretical": -1.1503493803760079
+        },
+        {
+          "observed": -0.9832262780573451,
+          "theoretical": -1.0364333894937894
+        },
+        {
+          "observed": -0.8936284694230929,
+          "theoretical": -0.9345892910734801
+        },
+        {
+          "observed": -0.8095919266025268,
+          "theoretical": -0.8416212335729141
+        },
+        {
+          "observed": -0.7174651398673642,
+          "theoretical": -0.7554150263604691
+        },
+        {
+          "observed": -0.6182065520274793,
+          "theoretical": -0.6744897501960818
+        },
+        {
+          "observed": -0.5679352181633135,
+          "theoretical": -0.5977601260424785
+        },
+        {
+          "observed": -0.5047455347035599,
+          "theoretical": -0.5244005127080409
+        },
+        {
+          "observed": -0.4702673458497101,
+          "theoretical": -0.4537621901698794
+        },
+        {
+          "observed": -0.3993611765590181,
+          "theoretical": -0.3853204664075678
+        },
+        {
+          "observed": -0.31282524039596565,
+          "theoretical": -0.3186393639643752
+        },
+        {
+          "observed": -0.2614414351378495,
+          "theoretical": -0.2533471031357999
+        },
+        {
+          "observed": -0.1932908036301287,
+          "theoretical": -0.18911842627279257
+        },
+        {
+          "observed": -0.12475249555502407,
+          "theoretical": -0.12566134685507407
+        },
+        {
+          "observed": -0.06449284541530055,
+          "theoretical": -0.06270677794321391
+        },
+        {
+          "observed": -0.015808781708804853,
+          "theoretical": -6.957290648884591e-17
+        },
+        {
+          "observed": 0.0536884807195434,
+          "theoretical": 0.06270677794321372
+        },
+        {
+          "observed": 0.14327107827032168,
+          "theoretical": 0.12566134685507402
+        },
+        {
+          "observed": 0.19628478888120382,
+          "theoretical": 0.18911842627279218
+        },
+        {
+          "observed": 0.2481312293089953,
+          "theoretical": 0.25334710313579967
+        },
+        {
+          "observed": 0.31014951179468114,
+          "theoretical": 0.318639363964375
+        },
+        {
+          "observed": 0.3562447698670699,
+          "theoretical": 0.38532046640756756
+        },
+        {
+          "observed": 0.4411420385886932,
+          "theoretical": 0.4537621901698793
+        },
+        {
+          "observed": 0.5288419779291144,
+          "theoretical": 0.5244005127080404
+        },
+        {
+          "observed": 0.614191829091728,
+          "theoretical": 0.5977601260424783
+        },
+        {
+          "observed": 0.6792148208905443,
+          "theoretical": 0.6744897501960814
+        },
+        {
+          "observed": 0.7487821375740488,
+          "theoretical": 0.7554150263604691
+        },
+        {
+          "observed": 0.8400355161702531,
+          "theoretical": 0.8416212335729139
+        },
+        {
+          "observed": 0.9355192335922817,
+          "theoretical": 0.9345892910734797
+        },
+        {
+          "observed": 1.0131218433247497,
+          "theoretical": 1.036433389493789
+        },
+        {
+          "observed": 1.154789628426729,
+          "theoretical": 1.1503493803760074
+        },
+        {
+          "observed": 1.2916164901778542,
+          "theoretical": 1.2815515655445995
+        },
+        {
+          "observed": 1.4076402125858511,
+          "theoretical": 1.4395314709384532
+        },
+        {
+          "observed": 1.5917525754476356,
+          "theoretical": 1.644853626951471
+        },
+        {
+          "observed": 1.9516938616441168,
+          "theoretical": 1.9599639845400514
+        }
+      ],
+      "records": 500,
+      "sd": 0.9576000369433844
     },
     "records": [
       {
         "count": 7.0,
         "fitted_baseline": 5.538765615954359,
-        "posterior_cluster": 0.08679769810005707,
+        "posterior_cluster": 0.0867976980985906,
         "subject": "P00",
         "true_baseline": 4.196730039077229,
         "true_state": "calm",
@@ -64,7 +229,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 5.0421558621038365,
-        "posterior_cluster": 0.011044508407034614,
+        "posterior_cluster": 0.011044508416977577,
         "subject": "P00",
         "true_baseline": 3.9603890792554357,
         "true_state": "calm",
@@ -73,7 +238,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.626371608599457,
-        "posterior_cluster": 0.090905085603302,
+        "posterior_cluster": 0.09090508606979433,
         "subject": "P00",
         "true_baseline": 3.756968537109443,
         "true_state": "calm",
@@ -82,7 +247,7 @@
       {
         "count": 15.0,
         "fitted_baseline": 4.278258149980099,
-        "posterior_cluster": 0.9952522926021955,
+        "posterior_cluster": 0.9952522924519528,
         "subject": "P00",
         "true_baseline": 3.581882859247503,
         "true_state": "cluster",
@@ -91,7 +256,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 3.9868017159651954,
-        "posterior_cluster": 0.1369741354131858,
+        "posterior_cluster": 0.13697413155196508,
         "subject": "P00",
         "true_baseline": 3.431185257081541,
         "true_state": "calm",
@@ -100,7 +265,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.742781126052959,
-        "posterior_cluster": 0.018695756151200543,
+        "posterior_cluster": 0.018695755218215572,
         "subject": "P00",
         "true_baseline": 3.3014786248876713,
         "true_state": "calm",
@@ -109,7 +274,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.2242085898486588,
-        "posterior_cluster": 0.01125986071367305,
+        "posterior_cluster": 0.011259860173207598,
         "subject": "P00",
         "true_baseline": 3.0110454206038892,
         "true_state": "cluster",
@@ -118,7 +283,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 3.104303455297868,
-        "posterior_cluster": 0.9059254545676022,
+        "posterior_cluster": 0.9059254408116849,
         "subject": "P00",
         "true_baseline": 2.9398608948961336,
         "true_state": "cluster",
@@ -127,7 +292,7 @@
       {
         "count": 16.0,
         "fitted_baseline": 3.0039134196929043,
-        "posterior_cluster": 0.9999851269509972,
+        "posterior_cluster": 0.9999851269445107,
         "subject": "P00",
         "true_baseline": 2.8785918072464556,
         "true_state": "cluster",
@@ -136,7 +301,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.9198623128728984,
-        "posterior_cluster": 0.001294871643664469,
+        "posterior_cluster": 0.0012948716423708798,
         "subject": "P00",
         "true_baseline": 2.825857025200397,
         "true_state": "calm",
@@ -145,7 +310,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.849490900923603,
-        "posterior_cluster": 0.00254550470959289,
+        "posterior_cluster": 0.0025455045217904447,
         "subject": "P00",
         "true_baseline": 2.7804677695228817,
         "true_state": "calm",
@@ -154,7 +319,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.7905727521488184,
-        "posterior_cluster": 0.0403526168365867,
+        "posterior_cluster": 0.04035261244644051,
         "subject": "P00",
         "true_baseline": 2.7414008711496263,
         "true_state": "cluster",
@@ -163,7 +328,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.7412437965800045,
-        "posterior_cluster": 0.9113237988316824,
+        "posterior_cluster": 0.9113237746178792,
         "subject": "P00",
         "true_baseline": 2.707775676878614,
         "true_state": "cluster",
@@ -172,7 +337,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.6999433499904644,
-        "posterior_cluster": 0.01458426908382759,
+        "posterior_cluster": 0.014584267078517872,
         "subject": "P00",
         "true_baseline": 2.678834205292582,
         "true_state": "calm",
@@ -181,7 +346,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.665364736508031,
-        "posterior_cluster": 0.5105452417616745,
+        "posterior_cluster": 0.5105451834217992,
         "subject": "P00",
         "true_baseline": 2.6539240549072236,
         "true_state": "cluster",
@@ -190,7 +355,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.6364139476197757,
-        "posterior_cluster": 0.002560800161634856,
+        "posterior_cluster": 0.0025607998607580424,
         "subject": "P00",
         "true_baseline": 2.6324836841205594,
         "true_state": "calm",
@@ -199,7 +364,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.612175029673195,
-        "posterior_cluster": 0.0006972485421133481,
+        "posterior_cluster": 0.0006972485156972581,
         "subject": "P00",
         "true_baseline": 2.6140297815606637,
         "true_state": "calm",
@@ -208,7 +373,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.591881104468854,
-        "posterior_cluster": 0.0007131661802872462,
+        "posterior_cluster": 0.0007131661506362582,
         "subject": "P00",
         "true_baseline": 2.598146363529052,
         "true_state": "calm",
@@ -217,7 +382,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5748901066558703,
-        "posterior_cluster": 0.0058145449595218696,
+        "posterior_cluster": 0.005814543977573921,
         "subject": "P00",
         "true_baseline": 2.584475382997179,
         "true_state": "calm",
@@ -226,7 +391,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.5606644699934473,
-        "posterior_cluster": 0.26606346522816116,
+        "posterior_cluster": 0.2660634208744107,
         "subject": "P00",
         "true_baseline": 2.572708656976647,
         "true_state": "calm",
@@ -235,7 +400,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5487541195517633,
-        "posterior_cluster": 0.0018350811744346968,
+        "posterior_cluster": 0.0018350809124812433,
         "subject": "P00",
         "true_baseline": 2.5625809387741865,
         "true_state": "calm",
@@ -244,7 +409,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5387822321111773,
-        "posterior_cluster": 0.015399747029524563,
+        "posterior_cluster": 0.015399745791312106,
         "subject": "P00",
         "true_baseline": 2.5538639277415363,
         "true_state": "calm",
@@ -253,7 +418,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.530433314119471,
-        "posterior_cluster": 0.9844378411604829,
+        "posterior_cluster": 0.9844378352467402,
         "subject": "P00",
         "true_baseline": 2.546361134182472,
         "true_state": "cluster",
@@ -262,7 +427,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.523443219893074,
-        "posterior_cluster": 0.09998638834047346,
+        "posterior_cluster": 0.09998637925100128,
         "subject": "P00",
         "true_baseline": 2.539903369025076,
         "true_state": "calm",
@@ -271,7 +436,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 5.863487236370428,
-        "posterior_cluster": 0.011660526980766263,
+        "posterior_cluster": 0.011660526992491928,
         "subject": "P01",
         "true_baseline": 4.15187066151063,
         "true_state": "cluster",
@@ -280,7 +445,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 5.3140275732914715,
-        "posterior_cluster": 0.37674663240046974,
+        "posterior_cluster": 0.37674663298232675,
         "subject": "P01",
         "true_baseline": 3.9217782551265716,
         "true_state": "cluster",
@@ -289,7 +454,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 4.853994974353236,
-        "posterior_cluster": 0.4392858951649401,
+        "posterior_cluster": 0.4392858974376427,
         "subject": "P01",
         "true_baseline": 3.7237358928025497,
         "true_state": "cluster",
@@ -298,7 +463,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 4.468834791088756,
-        "posterior_cluster": 0.012271321368019329,
+        "posterior_cluster": 0.012271321246334252,
         "subject": "P01",
         "true_baseline": 3.5532792564811566,
         "true_state": "calm",
@@ -307,7 +472,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 4.146361152909146,
-        "posterior_cluster": 0.05945153270155645,
+        "posterior_cluster": 0.0594515304105292,
         "subject": "P01",
         "true_baseline": 3.4065659065880434,
         "true_state": "calm",
@@ -316,7 +481,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 3.8763715480888585,
-        "posterior_cluster": 0.03290394868966444,
+        "posterior_cluster": 0.03290394693161694,
         "subject": "P01",
         "true_baseline": 3.2802885536258124,
         "true_state": "cluster",
@@ -325,7 +490,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.6503239635505533,
-        "posterior_cluster": 0.007467838513741332,
+        "posterior_cluster": 0.007467837973624529,
         "subject": "P01",
         "true_baseline": 3.171600619981747,
         "true_state": "calm",
@@ -334,7 +499,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 3.4610666381352404,
-        "posterior_cluster": 0.10596870215325134,
+        "posterior_cluster": 0.10596869327123588,
         "subject": "P01",
         "true_baseline": 3.0780520453549696,
         "true_state": "calm",
@@ -343,7 +508,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.3026117922788254,
-        "posterior_cluster": 0.030599204298732537,
+        "posterior_cluster": 0.03059920088814,
         "subject": "P01",
         "true_baseline": 2.997534034522783,
         "true_state": "calm",
@@ -352,7 +517,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.1699461841851253,
-        "posterior_cluster": 0.08586389217311187,
+        "posterior_cluster": 0.08586388328231684,
         "subject": "P01",
         "true_baseline": 2.9282315369076755,
         "true_state": "calm",
@@ -361,7 +526,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 3.058872499793452,
-        "posterior_cluster": 0.7849786697113788,
+        "posterior_cluster": 0.7849786415413617,
         "subject": "P01",
         "true_baseline": 2.8685823335749983,
         "true_state": "cluster",
@@ -370,7 +535,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.965876555954213,
-        "posterior_cluster": 0.9972314855262305,
+        "posterior_cluster": 0.997231484372299,
         "subject": "P01",
         "true_baseline": 2.817241788007781,
         "true_state": "cluster",
@@ -379,7 +544,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.888016119346681,
-        "posterior_cluster": 0.6054416331198015,
+        "posterior_cluster": 0.6054415915566916,
         "subject": "P01",
         "true_baseline": 2.773052563418679,
         "true_state": "cluster",
@@ -388,7 +553,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.8228278182874056,
-        "posterior_cluster": 0.08530634745489868,
+        "posterior_cluster": 0.08530633449415079,
         "subject": "P01",
         "true_baseline": 2.7350185428664346,
         "true_state": "calm",
@@ -397,7 +562,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.768249205863383,
-        "posterior_cluster": 0.0031958209493764982,
+        "posterior_cluster": 0.0031958205880352145,
         "subject": "P01",
         "true_baseline": 2.7022823543833776,
         "true_state": "calm",
@@ -406,7 +571,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.722553507639486,
-        "posterior_cluster": 0.002743333727505024,
+        "posterior_cluster": 0.0027433334380791963,
         "subject": "P01",
         "true_baseline": 2.6741060573497704,
         "true_state": "calm",
@@ -415,7 +580,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.6842949894604353,
-        "posterior_cluster": 0.04076408840664996,
+        "posterior_cluster": 0.040764080016789,
         "subject": "P01",
         "true_baseline": 2.649854502326155,
         "true_state": "calm",
@@ -424,7 +589,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.6522632168889353,
-        "posterior_cluster": 0.13106573670849625,
+        "posterior_cluster": 0.13106570916395202,
         "subject": "P01",
         "true_baseline": 2.628980987354532,
         "true_state": "calm",
@@ -433,7 +598,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.625444759122848,
-        "posterior_cluster": 0.12481072486742696,
+        "posterior_cluster": 0.12481069840932524,
         "subject": "P01",
         "true_baseline": 2.6110149825667834,
         "true_state": "calm",
@@ -442,7 +607,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6029911258714833,
-        "posterior_cluster": 0.003953181104285365,
+        "posterior_cluster": 0.003953180474240017,
         "subject": "P01",
         "true_baseline": 2.595551499400188,
         "true_state": "calm",
@@ -451,7 +616,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.584191922207097,
-        "posterior_cluster": 0.0011409825019448633,
+        "posterior_cluster": 0.0011409823742338102,
         "subject": "P01",
         "true_baseline": 2.5822419578993787,
         "true_state": "calm",
@@ -460,7 +625,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.568452373305547,
-        "posterior_cluster": 0.11487978833342558,
+        "posterior_cluster": 0.11487976671403673,
         "subject": "P01",
         "true_baseline": 2.5707863334630305,
         "true_state": "cluster",
@@ -469,7 +634,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5552745066336855,
-        "posterior_cluster": 0.07494704640089142,
+        "posterior_cluster": 0.0749470342616014,
         "subject": "P01",
         "true_baseline": 2.560926380778042,
         "true_state": "cluster",
@@ -478,7 +643,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.5442413969174216,
-        "posterior_cluster": 0.9953679853465258,
+        "posterior_cluster": 0.9953679833385747,
         "subject": "P01",
         "true_baseline": 2.5524398378850686,
         "true_state": "cluster",
@@ -487,7 +652,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.535003975338703,
-        "posterior_cluster": 0.053451623459151415,
+        "posterior_cluster": 0.05345161746173343,
         "subject": "P01",
         "true_baseline": 2.545135405939649,
         "true_state": "calm",
@@ -496,7 +661,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.527269985364883,
-        "posterior_cluster": 0.006352987544509707,
+        "posterior_cluster": 0.006352986932334667,
         "subject": "P01",
         "true_baseline": 2.5388483979235437,
         "true_state": "calm",
@@ -505,7 +670,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 5.835837346115609,
-        "posterior_cluster": 0.27054243291340824,
+        "posterior_cluster": 0.27054243287959073,
         "subject": "P02",
         "true_baseline": 6.992912888414,
         "true_state": "cluster",
@@ -514,7 +679,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 5.290877827462423,
-        "posterior_cluster": 0.05397423597339814,
+        "posterior_cluster": 0.05397423592417789,
         "subject": "P02",
         "true_baseline": 6.367085963159226,
         "true_state": "calm",
@@ -523,7 +688,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.83461295391869,
-        "posterior_cluster": 0.017248298099216273,
+        "posterior_cluster": 0.017248298168350003,
         "subject": "P02",
         "true_baseline": 5.828431741888091,
         "true_state": "cluster",
@@ -532,7 +697,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 4.452607281492607,
-        "posterior_cluster": 0.007759945930191644,
+        "posterior_cluster": 0.007759945644220635,
         "subject": "P02",
         "true_baseline": 5.364807817252373,
         "true_state": "calm",
@@ -541,7 +706,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 4.132774743373325,
-        "posterior_cluster": 0.2828958652497539,
+        "posterior_cluster": 0.28289584993563793,
         "subject": "P02",
         "true_baseline": 4.965763032793785,
         "true_state": "calm",
@@ -550,7 +715,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 3.864996387719212,
-        "posterior_cluster": 0.46497649536963653,
+        "posterior_cluster": 0.4649764718598341,
         "subject": "P02",
         "true_baseline": 4.622301981050648,
         "true_state": "cluster",
@@ -559,7 +724,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.295935797193438,
-        "posterior_cluster": 0.05880721237225963,
+        "posterior_cluster": 0.05880720612577333,
         "subject": "P02",
         "true_baseline": 3.8532396333942907,
         "true_state": "calm",
@@ -568,7 +733,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 3.164356737305843,
-        "posterior_cluster": 0.05848287612586024,
+        "posterior_cluster": 0.0584828699698088,
         "subject": "P02",
         "true_baseline": 3.6647441850057234,
         "true_state": "calm",
@@ -577,7 +742,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.054192760483729,
-        "posterior_cluster": 0.0008356338411355538,
+        "posterior_cluster": 0.0008356337992736013,
         "subject": "P02",
         "true_baseline": 3.5025046464913694,
         "true_state": "calm",
@@ -586,7 +751,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.961958465226184,
-        "posterior_cluster": 0.006230323674468947,
+        "posterior_cluster": 0.006230323203681141,
         "subject": "P02",
         "true_baseline": 3.36286377675895,
         "true_state": "calm",
@@ -595,7 +760,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.884735715476165,
-        "posterior_cluster": 0.0006852154274503646,
+        "posterior_cluster": 0.0006852154053374047,
         "subject": "P02",
         "true_baseline": 3.2426737751704273,
         "true_state": "calm",
@@ -604,7 +769,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.8200813148764716,
-        "posterior_cluster": 0.006884175402979125,
+        "posterior_cluster": 0.006884174820246635,
         "subject": "P02",
         "true_baseline": 3.1392252838241634,
         "true_state": "calm",
@@ -613,7 +778,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.765949708215741,
-        "posterior_cluster": 0.0006907429389970701,
+        "posterior_cluster": 0.0006907429141139417,
         "subject": "P02",
         "true_baseline": 3.0501863335178987,
         "true_state": "calm",
@@ -622,7 +787,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.720628263560415,
-        "posterior_cluster": 0.0022299759405521426,
+        "posterior_cluster": 0.002229975790522199,
         "subject": "P02",
         "true_baseline": 2.9735497958225467,
         "true_state": "calm",
@@ -631,7 +796,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.6826830875013075,
-        "posterior_cluster": 0.00029921995858788543,
+        "posterior_cluster": 0.0002992199426683512,
         "subject": "P02",
         "true_baseline": 2.9075881115842073,
         "true_state": "calm",
@@ -640,7 +805,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.650913659212731,
-        "posterior_cluster": 0.08911204995841034,
+        "posterior_cluster": 0.08911203558300784,
         "subject": "P02",
         "true_baseline": 2.8508143720809245,
         "true_state": "calm",
@@ -649,7 +814,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.624314848019425,
-        "posterior_cluster": 0.021251354887523284,
+        "posterior_cluster": 0.02125135234132221,
         "subject": "P02",
         "true_baseline": 2.8019487620448587,
         "true_state": "calm",
@@ -658,7 +823,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 2.6020451128791557,
-        "posterior_cluster": 0.9999197704786682,
+        "posterior_cluster": 0.9999197704395401,
         "subject": "P02",
         "true_baseline": 2.7598897339862445,
         "true_state": "cluster",
@@ -667,7 +832,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 2.58339987707536,
-        "posterior_cluster": 0.9999874785134908,
+        "posterior_cluster": 0.9999874785072723,
         "subject": "P02",
         "true_baseline": 2.7236891905499125,
         "true_state": "cluster",
@@ -676,7 +841,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.56778923707458,
-        "posterior_cluster": 0.9909552427043106,
+        "posterior_cluster": 0.9909552392100878,
         "subject": "P02",
         "true_baseline": 2.6925310908510074,
         "true_state": "cluster",
@@ -685,7 +850,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.554719298801589,
-        "posterior_cluster": 0.8871185515505318,
+        "posterior_cluster": 0.8871185235149275,
         "subject": "P02",
         "true_baseline": 2.6657130676360596,
         "true_state": "cluster",
@@ -694,7 +859,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.5437765516529725,
-        "posterior_cluster": 0.007326212974996621,
+        "posterior_cluster": 0.0073262127715681595,
         "subject": "P02",
         "true_baseline": 2.6426305874743523,
         "true_state": "calm",
@@ -703,7 +868,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.5346147857284453,
-        "posterior_cluster": 0.9954284162982784,
+        "posterior_cluster": 0.9954284143423924,
         "subject": "P02",
         "true_baseline": 2.6227633060478817,
         "true_state": "cluster",
@@ -712,7 +877,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5269441381220084,
-        "posterior_cluster": 0.10063998184524706,
+        "posterior_cluster": 0.10063997163710318,
         "subject": "P02",
         "true_baseline": 2.6056633269840095,
         "true_state": "calm",
@@ -721,7 +886,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 5.6826856843767635,
-        "posterior_cluster": 0.019801127400439857,
+        "posterior_cluster": 0.019801127400848422,
         "subject": "P03",
         "true_baseline": 5.69781886931772,
         "true_state": "calm",
@@ -730,7 +895,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 5.162652289860645,
-        "posterior_cluster": 0.01885345027749909,
+        "posterior_cluster": 0.01885345029060852,
         "subject": "P03",
         "true_baseline": 5.252388210070547,
         "true_state": "calm",
@@ -739,7 +904,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 4.727256700057665,
-        "posterior_cluster": 0.11419482520200079,
+        "posterior_cluster": 0.11419482571635352,
         "subject": "P03",
         "true_baseline": 4.869002494164809,
         "true_state": "calm",
@@ -748,7 +913,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.3627237399040695,
-        "posterior_cluster": 0.13929774061833022,
+        "posterior_cluster": 0.13929773976977794,
         "subject": "P03",
         "true_baseline": 4.539019386354495,
         "true_state": "calm",
@@ -757,7 +922,7 @@
       {
         "count": 15.0,
         "fitted_baseline": 4.057520151820527,
-        "posterior_cluster": 0.9987384230063969,
+        "posterior_cluster": 0.9987384228536706,
         "subject": "P03",
         "true_baseline": 4.255000322712487,
         "true_state": "cluster",
@@ -766,7 +931,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 3.801989818894808,
-        "posterior_cluster": 0.7155110635135219,
+        "posterior_cluster": 0.7155110491177482,
         "subject": "P03",
         "true_baseline": 4.01054283528205,
         "true_state": "cluster",
@@ -775,7 +940,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 3.5880481948083727,
-        "posterior_cluster": 0.9235389062422182,
+        "posterior_cluster": 0.923538897549987,
         "subject": "P03",
         "true_baseline": 3.800136322649572,
         "true_state": "cluster",
@@ -784,7 +949,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 3.4089265304346563,
-        "posterior_cluster": 0.9994294454730605,
+        "posterior_cluster": 0.9994294453554489,
         "subject": "P03",
         "true_baseline": 3.6190377486276093,
         "true_state": "cluster",
@@ -793,7 +958,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.2589577212635787,
-        "posterior_cluster": 0.9975450284068738,
+        "posterior_cluster": 0.9975450280271904,
         "subject": "P03",
         "true_baseline": 3.463164754336467,
         "true_state": "cluster",
@@ -802,7 +967,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 3.1333970094229784,
-        "posterior_cluster": 0.9987557404662287,
+        "posterior_cluster": 0.9987557401831467,
         "subject": "P03",
         "true_baseline": 3.3290036193596904,
         "true_state": "cluster",
@@ -811,7 +976,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.0282718672868962,
-        "posterior_cluster": 0.07287495741687937,
+        "posterior_cluster": 0.07287495427559855,
         "subject": "P03",
         "true_baseline": 3.213530058852607,
         "true_state": "calm",
@@ -820,7 +985,7 @@
       {
         "count": 14.0,
         "fitted_baseline": 2.940256313765909,
-        "posterior_cluster": 0.9995320605687458,
+        "posterior_cluster": 0.9995320604017992,
         "subject": "P03",
         "true_baseline": 3.1141410549050224,
         "true_state": "cluster",
@@ -829,7 +994,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.866565686605173,
-        "posterior_cluster": 0.004251826190728207,
+        "posterior_cluster": 0.004251826061927707,
         "subject": "P03",
         "true_baseline": 3.028596142088089,
         "true_state": "calm",
@@ -838,7 +1003,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.8048685397913635,
-        "posterior_cluster": 0.007147290891603884,
+        "posterior_cluster": 0.0071472902742333545,
         "subject": "P03",
         "true_baseline": 2.9549669470409623,
         "true_state": "calm",
@@ -847,7 +1012,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.7532128805886567,
-        "posterior_cluster": 0.0022736107398327703,
+        "posterior_cluster": 0.00227361058685978,
         "subject": "P03",
         "true_baseline": 2.891593708342761,
         "true_state": "calm",
@@ -856,7 +1021,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.7099644118271713,
-        "posterior_cluster": 0.0007254695999957281,
+        "posterior_cluster": 0.0007254695675517607,
         "subject": "P03",
         "true_baseline": 2.8370478532145156,
         "true_state": "calm",
@@ -865,7 +1030,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.673754825527763,
-        "posterior_cluster": 0.013654495370484944,
+        "posterior_cluster": 0.013654493293944244,
         "subject": "P03",
         "true_baseline": 2.790099808038678,
         "true_state": "calm",
@@ -874,7 +1039,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.643438511972138,
-        "posterior_cluster": 0.15172050309845736,
+        "posterior_cluster": 0.15172048493269027,
         "subject": "P03",
         "true_baseline": 2.7496912487018883,
         "true_state": "calm",
@@ -883,7 +1048,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 2.6180563145909863,
-        "posterior_cluster": 0.9986079242132229,
+        "posterior_cluster": 0.9986079235472876,
         "subject": "P03",
         "true_baseline": 2.7149112745730815,
         "true_state": "cluster",
@@ -892,7 +1057,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.5968051838717896,
-        "posterior_cluster": 0.18688595753412465,
+        "posterior_cluster": 0.18688593143173693,
         "subject": "P03",
         "true_baseline": 2.6849758702461903,
         "true_state": "cluster",
@@ -901,7 +1066,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5790127700333962,
-        "posterior_cluster": 0.08842232416753913,
+        "posterior_cluster": 0.08842231063686143,
         "subject": "P03",
         "true_baseline": 2.659210226460533,
         "true_state": "calm",
@@ -910,7 +1075,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.5641161513982857,
-        "posterior_cluster": 0.9972274004136997,
+        "posterior_cluster": 0.9972273993642575,
         "subject": "P03",
         "true_baseline": 2.63703353700299,
         "true_state": "cluster",
@@ -919,7 +1084,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 2.551644024310393,
-        "posterior_cluster": 0.9999891969458183,
+        "posterior_cluster": 0.999989196940316,
         "subject": "P03",
         "true_baseline": 2.6179458858891103,
         "true_state": "cluster",
@@ -928,7 +1093,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 2.541201791893859,
-        "posterior_cluster": 0.9999605645442519,
+        "posterior_cluster": 0.9999605645251449,
         "subject": "P03",
         "true_baseline": 2.601516983551752,
         "true_state": "cluster",
@@ -937,7 +1102,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.5324590796822504,
-        "posterior_cluster": 0.9816355132114848,
+        "posterior_cluster": 0.9816355084582494,
         "subject": "P03",
         "true_baseline": 2.587376495876173,
         "true_state": "cluster",
@@ -946,7 +1111,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.5251392829695556,
-        "posterior_cluster": 0.9985381067445308,
+        "posterior_cluster": 0.9985381064871082,
         "subject": "P03",
         "true_baseline": 2.5752056533069867,
         "true_state": "cluster",
@@ -955,7 +1120,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 4.9983739368995215,
-        "posterior_cluster": 0.011808374586030053,
+        "posterior_cluster": 0.011808374585463462,
         "subject": "P04",
         "true_baseline": 5.526702574830874,
         "true_state": "calm",
@@ -964,7 +1129,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 4.589715367707147,
-        "posterior_cluster": 0.007098156046300431,
+        "posterior_cluster": 0.00709815604275754,
         "subject": "P04",
         "true_baseline": 5.105107050359131,
         "true_state": "calm",
@@ -973,7 +1138,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 4.247567842295012,
-        "posterior_cluster": 0.008040053969161663,
+        "posterior_cluster": 0.008040053993997966,
         "subject": "P04",
         "true_baseline": 4.742236425179216,
         "true_state": "calm",
@@ -982,7 +1147,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.961106397132596,
-        "posterior_cluster": 0.0014302825795516833,
+        "posterior_cluster": 0.0014302825748483863,
         "subject": "P04",
         "true_baseline": 4.4299108165298255,
         "true_state": "calm",
@@ -991,7 +1156,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.721267835093346,
-        "posterior_cluster": 0.0024926697697752937,
+        "posterior_cluster": 0.0024926696585992883,
         "subject": "P04",
         "true_baseline": 4.161089706144816,
         "true_state": "calm",
@@ -1000,7 +1165,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 3.520464076694721,
-        "posterior_cluster": 0.12909760264012696,
+        "posterior_cluster": 0.1290975926399669,
         "subject": "P04",
         "true_baseline": 3.929713214125603,
         "true_state": "calm",
@@ -1009,7 +1174,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.093732404957975,
-        "posterior_cluster": 0.13360194937208902,
+        "posterior_cluster": 0.13360193787826272,
         "subject": "P04",
         "true_baseline": 3.4116255103605337,
         "true_state": "calm",
@@ -1018,7 +1183,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.9950628554530003,
-        "posterior_cluster": 0.9292138351610587,
+        "posterior_cluster": 0.9292138228100477,
         "subject": "P04",
         "true_baseline": 3.284643379422843,
         "true_state": "cluster",
@@ -1027,7 +1192,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 2.9124522178491934,
-        "posterior_cluster": 0.9997223961641905,
+        "posterior_cluster": 0.9997223960410208,
         "subject": "P04",
         "true_baseline": 3.175348848773367,
         "true_state": "cluster",
@@ -1036,7 +1201,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.8432868322413003,
-        "posterior_cluster": 0.8555431166040903,
+        "posterior_cluster": 0.8555430857498136,
         "subject": "P04",
         "true_baseline": 3.0812781839299315,
         "true_state": "cluster",
@@ -1045,7 +1210,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.785378423579464,
-        "posterior_cluster": 0.843612808617088,
+        "posterior_cluster": 0.8436127673422682,
         "subject": "P04",
         "true_baseline": 3.0003108038127366,
         "true_state": "calm",
@@ -1054,7 +1219,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.7368948683701526,
-        "posterior_cluster": 0.3752510063599041,
+        "posterior_cluster": 0.3752509483961628,
         "subject": "P04",
         "true_baseline": 2.9306215297076745,
         "true_state": "cluster",
@@ -1063,7 +1228,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.696302229423694,
-        "posterior_cluster": 0.1832478609065764,
+        "posterior_cluster": 0.1832478225221608,
         "subject": "P04",
         "true_baseline": 2.870639411857837,
         "true_state": "cluster",
@@ -1072,7 +1237,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6623162247040857,
-        "posterior_cluster": 0.004536051425794123,
+        "posterior_cluster": 0.004536050647981487,
         "subject": "P04",
         "true_baseline": 2.8190123241617164,
         "true_state": "calm",
@@ -1081,7 +1246,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.6338615948351998,
-        "posterior_cluster": 0.0007066748814574384,
+        "posterior_cluster": 0.0007066748539130091,
         "subject": "P04",
         "true_baseline": 2.774576486503001,
         "true_state": "calm",
@@ -1090,7 +1255,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.610038083806588,
-        "posterior_cluster": 0.0023701137853115407,
+        "posterior_cluster": 0.002370113622894852,
         "subject": "P04",
         "true_baseline": 2.7363301984510247,
         "true_state": "calm",
@@ -1099,7 +1264,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.590091956159946,
-        "posterior_cluster": 0.0007732311211621849,
+        "posterior_cluster": 0.0007732310768571895,
         "subject": "P04",
         "true_baseline": 2.7034113092441285,
         "true_state": "calm",
@@ -1108,7 +1273,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.573392150285601,
-        "posterior_cluster": 0.02000537086420226,
+        "posterior_cluster": 0.020005366796948285,
         "subject": "P04",
         "true_baseline": 2.6750777559643977,
         "true_state": "calm",
@@ -1117,7 +1282,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.5594103127632124,
-        "posterior_cluster": 0.2743709759785874,
+        "posterior_cluster": 0.2743709307068137,
         "subject": "P04",
         "true_baseline": 2.6506908414829815,
         "true_state": "calm",
@@ -1126,7 +1291,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.547704082054726,
-        "posterior_cluster": 0.005996898152560551,
+        "posterior_cluster": 0.005996897106111206,
         "subject": "P04",
         "true_baseline": 2.629700839202069,
         "true_state": "calm",
@@ -1135,7 +1300,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.5379030929426656,
-        "posterior_cluster": 0.0002846980289535909,
+        "posterior_cluster": 0.0002846980087241302,
         "subject": "P04",
         "true_baseline": 2.6116345688244125,
         "true_state": "calm",
@@ -1144,7 +1309,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.5296972588078694,
-        "posterior_cluster": 0.07066016395220129,
+        "posterior_cluster": 0.07066014716985336,
         "subject": "P04",
         "true_baseline": 2.5960847825345748,
         "true_state": "calm",
@@ -1153,7 +1318,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.522826961018413,
-        "posterior_cluster": 0.3074662694291824,
+        "posterior_cluster": 0.307466215439339,
         "subject": "P04",
         "true_baseline": 2.582700959428768,
         "true_state": "calm",
@@ -1162,7 +1327,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.517074835027507,
-        "posterior_cluster": 0.003761333554760724,
+        "posterior_cluster": 0.00376133305738334,
         "subject": "P04",
         "true_baseline": 2.5711813976746627,
         "true_state": "calm",
@@ -1171,7 +1336,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 4.6792715331951555,
-        "posterior_cluster": 0.0010612652906192906,
+        "posterior_cluster": 0.0010612652905844808,
         "subject": "P05",
         "true_baseline": 2.636136359638151,
         "true_state": "calm",
@@ -1180,7 +1345,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 4.3225483203580986,
-        "posterior_cluster": 0.007565600181508648,
+        "posterior_cluster": 0.007565600176563663,
         "subject": "P05",
         "true_baseline": 2.6171736507032315,
         "true_state": "calm",
@@ -1189,7 +1354,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 4.023883435151287,
-        "posterior_cluster": 0.003607274430182854,
+        "posterior_cluster": 0.0036072744338789056,
         "subject": "P05",
         "true_baseline": 2.6008522964716683,
         "true_state": "calm",
@@ -1198,7 +1363,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.7738276313455827,
-        "posterior_cluster": 0.0028361527749589904,
+        "posterior_cluster": 0.002836152727509386,
         "subject": "P05",
         "true_baseline": 2.586804379011238,
         "true_state": "cluster",
@@ -1207,7 +1372,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 3.5644695294062028,
-        "posterior_cluster": 0.17484315861232244,
+        "posterior_cluster": 0.17484315307559606,
         "subject": "P05",
         "true_baseline": 2.574713223822903,
         "true_state": "cluster",
@@ -1216,7 +1381,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.389185399336473,
-        "posterior_cluster": 0.9831005697426624,
+        "posterior_cluster": 0.9831005678477518,
         "subject": "P05",
         "true_baseline": 2.5643062806604444,
         "true_state": "cluster",
@@ -1225,7 +1390,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 3.2424295482099184,
-        "posterior_cluster": 0.9998280605478864,
+        "posterior_cluster": 0.9998280605074824,
         "subject": "P05",
         "true_baseline": 2.5553489545918278,
         "true_state": "cluster",
@@ -1234,7 +1399,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 3.1195588706379995,
-        "posterior_cluster": 0.8638749156606378,
+        "posterior_cluster": 0.8638749036693466,
         "subject": "P05",
         "true_baseline": 2.54763930685223,
         "true_state": "cluster",
@@ -1243,7 +1408,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.0166859479903723,
-        "posterior_cluster": 0.9952861410145044,
+        "posterior_cluster": 0.9952861396476151,
         "subject": "P05",
         "true_baseline": 2.5410035486404103,
         "true_state": "cluster",
@@ -1252,7 +1417,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.9305560551790824,
-        "posterior_cluster": 0.8339215457568537,
+        "posterior_cluster": 0.8339215180451698,
         "subject": "P05",
         "true_baseline": 2.5352920956875047,
         "true_state": "cluster",
@@ -1261,7 +1426,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.8584441888940617,
-        "posterior_cluster": 0.8262023847675647,
+        "posterior_cluster": 0.8262023498858961,
         "subject": "P05",
         "true_baseline": 2.5303762034982427,
         "true_state": "cluster",
@@ -1270,7 +1435,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.7980688524682744,
-        "posterior_cluster": 0.9293327670364852,
+        "posterior_cluster": 0.9293327449505001,
         "subject": "P05",
         "true_baseline": 2.5261450592120074,
         "true_state": "cluster",
@@ -1279,7 +1444,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.747519873037417,
-        "posterior_cluster": 0.32222658258060205,
+        "posterior_cluster": 0.32222654587659166,
         "subject": "P05",
         "true_baseline": 2.522503278345393,
         "true_state": "cluster",
@@ -1288,7 +1453,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.7051979669188753,
-        "posterior_cluster": 0.006114992138085676,
+        "posterior_cluster": 0.006114991332844022,
         "subject": "P05",
         "true_baseline": 2.519368765368241,
         "true_state": "calm",
@@ -1297,7 +1462,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.669764141013036,
-        "posterior_cluster": 0.001234912812278002,
+        "posterior_cluster": 0.0012349126987032141,
         "subject": "P05",
         "true_baseline": 2.516670863288421,
         "true_state": "calm",
@@ -1306,7 +1471,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.640097329350168,
-        "posterior_cluster": 0.1434704295723635,
+        "posterior_cluster": 0.14347041160469945,
         "subject": "P05",
         "true_baseline": 2.51434875908044,
         "true_state": "cluster",
@@ -1315,7 +1480,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.6152589245041304,
-        "posterior_cluster": 0.9654851683265064,
+        "posterior_cluster": 0.965485158575318,
         "subject": "P05",
         "true_baseline": 2.512350109008613,
         "true_state": "cluster",
@@ -1324,7 +1489,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.594463081637845,
-        "posterior_cluster": 0.9992826793103097,
+        "posterior_cluster": 0.999282679006095,
         "subject": "P05",
         "true_baseline": 2.5106298541658125,
         "true_state": "cluster",
@@ -1333,7 +1498,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.5770518554957413,
-        "posterior_cluster": 0.9653420153873081,
+        "posterior_cluster": 0.9653420057898816,
         "subject": "P05",
         "true_baseline": 2.5091492130203523,
         "true_state": "cluster",
@@ -1342,7 +1507,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5624743845388145,
-        "posterior_cluster": 0.050844665270196786,
+        "posterior_cluster": 0.050844659485112645,
         "subject": "P05",
         "true_baseline": 2.507874812319976,
         "true_state": "calm",
@@ -1351,7 +1516,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.550269462405642,
-        "posterior_cluster": 0.005629853914955166,
+        "posterior_cluster": 0.005629853575402989,
         "subject": "P05",
         "true_baseline": 2.506777924008104,
         "true_state": "calm",
@@ -1360,7 +1525,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 2.5400509461336203,
-        "posterior_cluster": 0.9985482527137277,
+        "posterior_cluster": 0.9985482520698988,
         "subject": "P05",
         "true_baseline": 2.5058338241212397,
         "true_state": "cluster",
@@ -1369,7 +1534,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5314955392564515,
-        "posterior_cluster": 0.004714279544766565,
+        "posterior_cluster": 0.00471427932162444,
         "subject": "P05",
         "true_baseline": 2.5050212316998097,
         "true_state": "calm",
@@ -1378,7 +1543,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5243325632564506,
-        "posterior_cluster": 0.010578729827947978,
+        "posterior_cluster": 0.010578728147236639,
         "subject": "P05",
         "true_baseline": 2.5043218268459784,
         "true_state": "calm",
@@ -1387,7 +1552,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.518335393758309,
-        "posterior_cluster": 0.5994596906478439,
+        "posterior_cluster": 0.5994596260968119,
         "subject": "P05",
         "true_baseline": 2.5037198413000383,
         "true_state": "cluster",
@@ -1396,7 +1561,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5133142891128215,
-        "posterior_cluster": 0.06817877159587535,
+        "posterior_cluster": 0.06817876176475138,
         "subject": "P05",
         "true_baseline": 2.5032016983471905,
         "true_state": "calm",
@@ -1405,7 +1570,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 5.7115594286927855,
-        "posterior_cluster": 0.1629003513083128,
+        "posterior_cluster": 0.1629003512814268,
         "subject": "P06",
         "true_baseline": 7.047353496983695,
         "true_state": "calm",
@@ -1414,7 +1579,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 5.186826701979129,
-        "posterior_cluster": 0.04257721455760007,
+        "posterior_cluster": 0.0425772145075761,
         "subject": "P06",
         "true_baseline": 6.41394342924046,
         "true_state": "calm",
@@ -1423,7 +1588,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 4.7474966177283715,
-        "posterior_cluster": 0.004805178243908162,
+        "posterior_cluster": 0.004805178238829524,
         "subject": "P06",
         "true_baseline": 5.868762336665548,
         "true_state": "calm",
@@ -1432,7 +1597,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 4.379669520110756,
-        "posterior_cluster": 0.10168501117848326,
+        "posterior_cluster": 0.10168500993585718,
         "subject": "P06",
         "true_baseline": 5.399520683206474,
         "true_state": "calm",
@@ -1441,7 +1606,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 4.0717079301999135,
-        "posterior_cluster": 0.013263345651710915,
+        "posterior_cluster": 0.013263345277564285,
         "subject": "P06",
         "true_baseline": 4.99564067391948,
         "true_state": "calm",
@@ -1450,7 +1615,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.813868472628752,
-        "posterior_cluster": 0.004722320201275861,
+        "posterior_cluster": 0.004722320031334925,
         "subject": "P06",
         "true_baseline": 4.648017905323031,
         "true_state": "calm",
@@ -1459,7 +1624,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.2659292127753727,
-        "posterior_cluster": 0.03223035488773375,
+        "posterior_cluster": 0.03223035341073737,
         "subject": "P06",
         "true_baseline": 3.869636831871975,
         "true_state": "calm",
@@ -1468,7 +1633,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 3.13923385936103,
-        "posterior_cluster": 0.9952030921027957,
+        "posterior_cluster": 0.9952030909818033,
         "subject": "P06",
         "true_baseline": 3.678857384602054,
         "true_state": "cluster",
@@ -1477,7 +1642,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 3.033158743696763,
-        "posterior_cluster": 0.9563088044556576,
+        "posterior_cluster": 0.956308797567708,
         "subject": "P06",
         "true_baseline": 3.51465199056622,
         "true_state": "calm",
@@ -1486,7 +1651,7 @@
       {
         "count": 16.0,
         "fitted_baseline": 2.9443478291009386,
-        "posterior_cluster": 0.9999980617108211,
+        "posterior_cluster": 0.999998061709884,
         "subject": "P06",
         "true_baseline": 3.373319092882317,
         "true_state": "cluster",
@@ -1495,7 +1660,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.8699912894491404,
-        "posterior_cluster": 0.950788551868547,
+        "posterior_cluster": 0.9507885404403096,
         "subject": "P06",
         "true_baseline": 3.251672749621269,
         "true_state": "cluster",
@@ -1504,7 +1669,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.8077366103907937,
-        "posterior_cluster": 0.8912552410373542,
+        "posterior_cluster": 0.89125522100474,
         "subject": "P06",
         "true_baseline": 3.1469707729285368,
         "true_state": "cluster",
@@ -1513,7 +1678,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.7556141598189603,
-        "posterior_cluster": 0.9925080931707501,
+        "posterior_cluster": 0.992508090272046,
         "subject": "P06",
         "true_baseline": 3.056852937831238,
         "true_state": "cluster",
@@ -1522,7 +1687,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.7119748720792765,
-        "posterior_cluster": 0.047159500932878455,
+        "posterior_cluster": 0.04715949611570631,
         "subject": "P06",
         "true_baseline": 2.979287795359984,
         "true_state": "calm",
@@ -1531,7 +1696,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.6754380743451103,
-        "posterior_cluster": 0.009489927944342032,
+        "posterior_cluster": 0.009489926799667163,
         "subject": "P06",
         "true_baseline": 2.91252685354187,
         "true_state": "calm",
@@ -1540,7 +1705,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.6448478044850274,
-        "posterior_cluster": 0.00021407054032633734,
+        "posterior_cluster": 0.0002140705384692902,
         "subject": "P06",
         "true_baseline": 2.8550651872413972,
         "true_state": "calm",
@@ -1549,7 +1714,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.619236238409386,
-        "posterior_cluster": 0.0037308692709059365,
+        "posterior_cluster": 0.0037308687426430075,
         "subject": "P06",
         "true_baseline": 2.8056074727047626,
         "true_state": "calm",
@@ -1558,7 +1723,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.597793069793531,
-        "posterior_cluster": 0.11127138778310884,
+        "posterior_cluster": 0.11127136704577155,
         "subject": "P06",
         "true_baseline": 2.763038815509959,
         "true_state": "calm",
@@ -1567,7 +1732,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.579839873087172,
-        "posterior_cluster": 0.07283393459933293,
+        "posterior_cluster": 0.07283392327413862,
         "subject": "P06",
         "true_baseline": 2.726399630252859,
         "true_state": "cluster",
@@ -1576,7 +1741,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.5648086397169814,
-        "posterior_cluster": 0.9942895247435231,
+        "posterior_cluster": 0.9942895221376081,
         "subject": "P06",
         "true_baseline": 2.694863987879193,
         "true_state": "cluster",
@@ -1585,7 +1750,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.5522238070460834,
-        "posterior_cluster": 0.806548092088609,
+        "posterior_cluster": 0.8065480607447985,
         "subject": "P06",
         "true_baseline": 2.667721010366372,
         "true_state": "cluster",
@@ -1594,7 +1759,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.541687212385948,
-        "posterior_cluster": 0.9984921510524211,
+        "posterior_cluster": 0.9984921502755554,
         "subject": "P06",
         "true_baseline": 2.6443588405826643,
         "true_state": "cluster",
@@ -1603,7 +1768,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.532865495809428,
-        "posterior_cluster": 0.09792929610558829,
+        "posterior_cluster": 0.09792928406200603,
         "subject": "P06",
         "true_baseline": 2.6242508272212923,
         "true_state": "calm",
@@ -1612,7 +1777,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.5254795530373038,
-        "posterior_cluster": 0.21802179753547152,
+        "posterior_cluster": 0.2180217838965633,
         "subject": "P06",
         "true_baseline": 2.6069436380861783,
         "true_state": "calm",
@@ -1621,7 +1786,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 5.039256828147557,
-        "posterior_cluster": 0.013943610777776397,
+        "posterior_cluster": 0.01394361077759298,
         "subject": "P07",
         "true_baseline": 4.325673764984494,
         "true_state": "calm",
@@ -1630,7 +1795,7 @@
       {
         "count": 15.0,
         "fitted_baseline": 4.623944383893539,
-        "posterior_cluster": 0.9965132647113423,
+        "posterior_cluster": 0.9965132647140442,
         "subject": "P07",
         "true_baseline": 4.071371972748545,
         "true_state": "cluster",
@@ -1639,7 +1804,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 4.276225931940465,
-        "posterior_cluster": 0.8221181676634755,
+        "posterior_cluster": 0.8221181687602669,
         "subject": "P07",
         "true_baseline": 3.8524923986288964,
         "true_state": "cluster",
@@ -1648,7 +1813,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.985100254042426,
-        "posterior_cluster": 0.0029996538562776084,
+        "posterior_cluster": 0.002999653848944973,
         "subject": "P07",
         "true_baseline": 3.6641010107788836,
         "true_state": "calm",
@@ -1657,7 +1822,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.7413565840461573,
-        "posterior_cluster": 0.012547235384030091,
+        "posterior_cluster": 0.012547234972590708,
         "subject": "P07",
         "true_baseline": 3.5019510789387063,
         "true_state": "calm",
@@ -1666,7 +1831,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 3.537283291547834,
-        "posterior_cluster": 0.03528456890293667,
+        "posterior_cluster": 0.03528456702229927,
         "subject": "P07",
         "true_baseline": 3.3623873317566395,
         "true_state": "calm",
@@ -1675,7 +1840,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.366423843460761,
-        "posterior_cluster": 0.002453117489163348,
+        "posterior_cluster": 0.0024531173675056213,
         "subject": "P07",
         "true_baseline": 3.2422636938208824,
         "true_state": "calm",
@@ -1684,7 +1849,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 3.2233725375380065,
-        "posterior_cluster": 0.04517206496644873,
+        "posterior_cluster": 0.045172061533890785,
         "subject": "P07",
         "true_baseline": 3.138872318303676,
         "true_state": "calm",
@@ -1693,7 +1858,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.1036034741818366,
-        "posterior_cluster": 0.0023785832361904492,
+        "posterior_cluster": 0.0023785831145176437,
         "subject": "P07",
         "true_baseline": 3.049882530310904,
         "true_state": "calm",
@@ -1702,7 +1867,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.003327363855012,
-        "posterior_cluster": 0.006499564973329341,
+        "posterior_cluster": 0.006499564519213955,
         "subject": "P07",
         "true_baseline": 2.9732883064953883,
         "true_state": "calm",
@@ -1711,7 +1876,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.9193716404092642,
-        "posterior_cluster": 0.013128760114996448,
+        "posterior_cluster": 0.013128759428012485,
         "subject": "P07",
         "true_baseline": 2.907363049968864,
         "true_state": "calm",
@@ -1720,7 +1885,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 2.8490800877149645,
-        "posterior_cluster": 0.9966140336975647,
+        "posterior_cluster": 0.9966140325559156,
         "subject": "P07",
         "true_baseline": 2.8506206617642547,
         "true_state": "cluster",
@@ -1729,7 +1894,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.7902288007137326,
-        "posterior_cluster": 0.1302948488573636,
+        "posterior_cluster": 0.13029483578811682,
         "subject": "P07",
         "true_baseline": 2.8017820280087182,
         "true_state": "calm",
@@ -1738,7 +1903,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.7409558248467762,
-        "posterior_cluster": 0.005282374486311533,
+        "posterior_cluster": 0.005282373703321808,
         "subject": "P07",
         "true_baseline": 2.7597462245129574,
         "true_state": "calm",
@@ -1747,7 +1912,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.699702246998472,
-        "posterior_cluster": 0.07999190954803544,
+        "posterior_cluster": 0.07999189700413128,
         "subject": "P07",
         "true_baseline": 2.723565669595575,
         "true_state": "calm",
@@ -1756,7 +1921,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.665162874150675,
-        "posterior_cluster": 0.0011260274265335346,
+        "posterior_cluster": 0.0011260273107969597,
         "subject": "P07",
         "true_baseline": 2.692424781935594,
         "true_state": "calm",
@@ -1765,7 +1930,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.636244939301136,
-        "posterior_cluster": 0.030785740355963858,
+        "posterior_cluster": 0.030785735641636433,
         "subject": "P07",
         "true_baseline": 2.665621570793748,
         "true_state": "calm",
@@ -1774,7 +1939,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.612033528247673,
-        "posterior_cluster": 0.035386553738651724,
+        "posterior_cluster": 0.035386547841832164,
         "subject": "P07",
         "true_baseline": 2.6425518277280076,
         "true_state": "calm",
@@ -1783,7 +1948,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.591762633063053,
-        "posterior_cluster": 0.03343859355643177,
+        "posterior_cluster": 0.033438587988481074,
         "subject": "P07",
         "true_baseline": 2.622695515437526,
         "true_state": "calm",
@@ -1792,7 +1957,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.574790917023713,
-        "posterior_cluster": 0.009724420953131094,
+        "posterior_cluster": 0.009724419654588952,
         "subject": "P07",
         "true_baseline": 2.6056050266198714,
         "true_state": "calm",
@@ -1801,7 +1966,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.560581423935289,
-        "posterior_cluster": 0.0007647927604269027,
+        "posterior_cluster": 0.0007647927230878918,
         "subject": "P07",
         "true_baseline": 2.590895112036733,
         "true_state": "calm",
@@ -1810,7 +1975,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.548684589625554,
-        "posterior_cluster": 0.00851531949286981,
+        "posterior_cluster": 0.008515318501954784,
         "subject": "P07",
         "true_baseline": 2.578234171753001,
         "true_state": "calm",
@@ -1819,7 +1984,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5387240185037374,
-        "posterior_cluster": 0.0007721399050895911,
+        "posterior_cluster": 0.0007721398649678894,
         "subject": "P07",
         "true_baseline": 2.5673367922267736,
         "true_state": "calm",
@@ -1828,7 +1993,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5303845750475897,
-        "posterior_cluster": 0.010400138373524633,
+        "posterior_cluster": 0.010400136884335522,
         "subject": "P07",
         "true_baseline": 2.557957333892869,
         "true_state": "calm",
@@ -1837,7 +2002,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.5234024134536606,
-        "posterior_cluster": 0.04052412649296442,
+        "posterior_cluster": 0.04052411961635224,
         "subject": "P07",
         "true_baseline": 2.5498843632222337,
         "true_state": "calm",
@@ -1846,7 +2011,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.5175566299890852,
-        "posterior_cluster": 0.06786517323265208,
+        "posterior_cluster": 0.06786516757490024,
         "subject": "P07",
         "true_baseline": 2.5429358842214906,
         "true_state": "calm",
@@ -1855,7 +2020,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 5.658401909760498,
-        "posterior_cluster": 0.04524428025318671,
+        "posterior_cluster": 0.045244280254122575,
         "subject": "P08",
         "true_baseline": 5.439193375112223,
         "true_state": "calm",
@@ -1864,7 +2029,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 5.142320809158235,
-        "posterior_cluster": 0.042917310460009066,
+        "posterior_cluster": 0.04291731047755039,
         "subject": "P08",
         "true_baseline": 5.029787184065879,
         "true_state": "calm",
@@ -1873,7 +2038,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 4.710234259407345,
-        "posterior_cluster": 0.10307251232261963,
+        "posterior_cluster": 0.10307251280403423,
         "subject": "P08",
         "true_baseline": 4.677408015463553,
         "true_state": "calm",
@@ -1882,7 +2047,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 4.348471777888115,
-        "posterior_cluster": 0.06744439687962589,
+        "posterior_cluster": 0.06744439613087412,
         "subject": "P08",
         "true_baseline": 4.374112485368281,
         "true_state": "calm",
@@ -1891,7 +2056,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.04558776062394,
-        "posterior_cluster": 0.02904043830893815,
+        "posterior_cluster": 0.029040437404246423,
         "subject": "P08",
         "true_baseline": 4.11306363714809,
         "true_state": "calm",
@@ -1900,7 +2065,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.7919994779509714,
-        "posterior_cluster": 0.0006240322097608265,
+        "posterior_cluster": 0.0006240322011010211,
         "subject": "P08",
         "true_baseline": 3.888376791557974,
         "true_state": "calm",
@@ -1909,7 +2074,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.253094466162878,
-        "posterior_cluster": 0.0019042197177925526,
+        "posterior_cluster": 0.001904219647561826,
         "subject": "P08",
         "true_baseline": 3.3852682422195293,
         "true_state": "calm",
@@ -1918,7 +2083,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.128488025438897,
-        "posterior_cluster": 0.017008990920319957,
+        "posterior_cluster": 0.017008989654951057,
         "subject": "P08",
         "true_baseline": 3.2619574687776107,
         "true_state": "calm",
@@ -1927,7 +2092,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.0241618424819436,
-        "posterior_cluster": 0.003133836255035066,
+        "posterior_cluster": 0.0031338360004953317,
         "subject": "P08",
         "true_baseline": 3.1558229027814284,
         "true_state": "calm",
@@ -1936,7 +2101,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.9368152139494907,
-        "posterior_cluster": 0.6766190713798279,
+        "posterior_cluster": 0.6766190264213855,
         "subject": "P08",
         "true_baseline": 3.064472046027547,
         "true_state": "calm",
@@ -1945,7 +2110,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.8636846412338857,
-        "posterior_cluster": 0.031009573819416037,
+        "posterior_cluster": 0.03100956968496104,
         "subject": "P08",
         "true_baseline": 2.9858456263187936,
         "true_state": "calm",
@@ -1954,7 +2119,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.802456397490736,
-        "posterior_cluster": 0.008624422181589616,
+        "posterior_cluster": 0.008624421253787958,
         "subject": "P08",
         "true_baseline": 2.918171236101937,
         "true_state": "calm",
@@ -1963,7 +2128,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.751193325279157,
-        "posterior_cluster": 0.01432654773851517,
+        "posterior_cluster": 0.014326546738635705,
         "subject": "P08",
         "true_baseline": 2.859923344360591,
         "true_state": "calm",
@@ -1972,7 +2137,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.7082735482135196,
-        "posterior_cluster": 0.9923010387649662,
+        "posterior_cluster": 0.9923010359048954,
         "subject": "P08",
         "true_baseline": 2.80978892083727,
         "true_state": "cluster",
@@ -1981,7 +2146,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.672339157560663,
-        "posterior_cluster": 0.08500940855392636,
+        "posterior_cluster": 0.0850094030456908,
         "subject": "P08",
         "true_baseline": 2.7666378297434453,
         "true_state": "calm",
@@ -1990,7 +2155,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 2.6422532503243916,
-        "posterior_cluster": 0.9999071888836,
+        "posterior_cluster": 0.9999071888402621,
         "subject": "P08",
         "true_baseline": 2.729497333473881,
         "true_state": "cluster",
@@ -1999,7 +2164,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.6170639596065635,
-        "posterior_cluster": 0.988366995095408,
+        "posterior_cluster": 0.9883669913379183,
         "subject": "P08",
         "true_baseline": 2.697530208008092,
         "true_state": "cluster",
@@ -2008,7 +2173,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5959743391145693,
-        "posterior_cluster": 0.014899109784568576,
+        "posterior_cluster": 0.014899108645148186,
         "subject": "P08",
         "true_baseline": 2.670015845796588,
         "true_state": "calm",
@@ -2017,7 +2182,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5783171489897496,
-        "posterior_cluster": 0.0007812280088339524,
+        "posterior_cluster": 0.0007812279721061691,
         "subject": "P08",
         "true_baseline": 2.646334016628177,
         "true_state": "calm",
@@ -2026,7 +2191,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.563533745802328,
-        "posterior_cluster": 0.008526649601415876,
+        "posterior_cluster": 0.008526648656980957,
         "subject": "P08",
         "true_baseline": 2.6259508826219933,
         "true_state": "calm",
@@ -2035,7 +2200,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.551156407840074,
-        "posterior_cluster": 0.003446366871585482,
+        "posterior_cluster": 0.0034463665176646566,
         "subject": "P08",
         "true_baseline": 2.608406951639685,
         "true_state": "calm",
@@ -2044,7 +2209,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.5407935371936063,
-        "posterior_cluster": 0.6935395553759374,
+        "posterior_cluster": 0.6935395031270958,
         "subject": "P08",
         "true_baseline": 2.5933067481423095,
         "true_state": "cluster",
@@ -2053,7 +2218,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.5321172702677655,
-        "posterior_cluster": 0.9775419719872572,
+        "posterior_cluster": 0.9775419623083371,
         "subject": "P08",
         "true_baseline": 2.5803098846657946,
         "true_state": "cluster",
@@ -2062,7 +2227,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5248531045800893,
-        "posterior_cluster": 0.09929995715995377,
+        "posterior_cluster": 0.09929995142367815,
         "subject": "P08",
         "true_baseline": 2.5691233401784337,
         "true_state": "calm",
@@ -2071,7 +2236,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 4.8184466368290435,
-        "posterior_cluster": 0.0011501915911449,
+        "posterior_cluster": 0.0011501915911537354,
         "subject": "P09",
         "true_baseline": 6.309083825676079,
         "true_state": "calm",
@@ -2080,7 +2245,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.439072047761148,
-        "posterior_cluster": 0.027345639567918665,
+        "posterior_cluster": 0.027345639571169516,
         "subject": "P09",
         "true_baseline": 5.778508834052914,
         "true_state": "calm",
@@ -2089,7 +2254,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.121442401124193,
-        "posterior_cluster": 0.12880139687709632,
+        "posterior_cluster": 0.12880139718967523,
         "subject": "P09",
         "true_baseline": 5.321838712066168,
         "true_state": "calm",
@@ -2098,7 +2263,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 3.855508437680152,
-        "posterior_cluster": 0.9968775343558786,
+        "posterior_cluster": 0.9968775342596147,
         "subject": "P09",
         "true_baseline": 4.928779139054174,
         "true_state": "cluster",
@@ -2107,7 +2272,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 3.6328564177277913,
-        "posterior_cluster": 0.9210023482300734,
+        "posterior_cluster": 0.9210023435258695,
         "subject": "P09",
         "true_baseline": 4.590469664103499,
         "true_state": "cluster",
@@ -2116,7 +2281,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.446442014506964,
-        "posterior_cluster": 0.02694794433682144,
+        "posterior_cluster": 0.026947943366281812,
         "subject": "P09",
         "true_baseline": 4.299283980056964,
         "true_state": "calm",
@@ -2125,7 +2290,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.2903673921658787,
-        "posterior_cluster": 0.0019672075818012126,
+        "posterior_cluster": 0.0019672075179198796,
         "subject": "P09",
         "true_baseline": 4.048658132927945,
         "true_state": "calm",
@@ -2134,7 +2299,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.159694615227716,
-        "posterior_cluster": 0.0006203003699450351,
+        "posterior_cluster": 0.0006203003594783202,
         "subject": "P09",
         "true_baseline": 3.8329424546786464,
         "true_state": "calm",
@@ -2143,7 +2308,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.0502894198435153,
-        "posterior_cluster": 0.003941527209627081,
+        "posterior_cluster": 0.003941527141760073,
         "subject": "P09",
         "true_baseline": 3.647274247374758,
         "true_state": "calm",
@@ -2152,7 +2317,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 2.9586904111584,
-        "posterior_cluster": 0.9997006467984032,
+        "posterior_cluster": 0.9997006467019289,
         "subject": "P09",
         "true_baseline": 3.487468133622024,
         "true_state": "cluster",
@@ -2161,7 +2326,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.881999552140784,
-        "posterior_cluster": 0.9722011905174004,
+        "posterior_cluster": 0.9722011823416085,
         "subject": "P09",
         "true_baseline": 3.349921730581845,
         "true_state": "cluster",
@@ -2170,7 +2335,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.8177904745944264,
-        "posterior_cluster": 0.6897919268972014,
+        "posterior_cluster": 0.6897918766413061,
         "subject": "P09",
         "true_baseline": 3.231534454379292,
         "true_state": "cluster",
@@ -2179,7 +2344,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.7640317126151603,
-        "posterior_cluster": 0.318967752684024,
+        "posterior_cluster": 0.31896770052806295,
         "subject": "P09",
         "true_baseline": 3.129637581314059,
         "true_state": "calm",
@@ -2188,7 +2353,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.7190224304652837,
-        "posterior_cluster": 0.16769559858167116,
+        "posterior_cluster": 0.16769556485898224,
         "subject": "P09",
         "true_baseline": 3.0419341210378406,
         "true_state": "calm",
@@ -2197,7 +2362,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.681338611041383,
-        "posterior_cluster": 0.014737028400206197,
+        "posterior_cluster": 0.014737025522453049,
         "subject": "P09",
         "true_baseline": 2.9664470513793417,
         "true_state": "calm",
@@ -2206,7 +2371,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.6497880024073677,
-        "posterior_cluster": 0.008478363264411376,
+        "posterior_cluster": 0.008478362273789708,
         "subject": "P09",
         "true_baseline": 2.9014747230992683,
         "true_state": "calm",
@@ -2215,7 +2380,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.623372396975976,
-        "posterior_cluster": 0.0024715786492112025,
+        "posterior_cluster": 0.002471578464454682,
         "subject": "P09",
         "true_baseline": 2.8455525235331853,
         "true_state": "calm",
@@ -2224,7 +2389,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.60125605003771,
-        "posterior_cluster": 0.0024247342000930706,
+        "posterior_cluster": 0.0024247340300641573,
         "subject": "P09",
         "true_baseline": 2.7974198495920515,
         "true_state": "calm",
@@ -2233,7 +2398,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.582739237800462,
-        "posterior_cluster": 0.002420371737656056,
+        "posterior_cluster": 0.0024203715613028837,
         "subject": "P09",
         "true_baseline": 2.7559916646172984,
         "true_state": "calm",
@@ -2242,7 +2407,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.5672361198434577,
-        "posterior_cluster": 0.00021142612590331443,
+        "posterior_cluster": 0.00021142612472192326,
         "subject": "P09",
         "true_baseline": 2.7203340913895775,
         "true_state": "calm",
@@ -2251,7 +2416,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.554256203911964,
-        "posterior_cluster": 0.008427809614298313,
+        "posterior_cluster": 0.008427808714312254,
         "subject": "P09",
         "true_baseline": 2.6896433306253678,
         "true_state": "calm",
@@ -2260,7 +2425,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.5433888275599115,
-        "posterior_cluster": 0.000211604908345695,
+        "posterior_cluster": 0.00021160490711563887,
         "subject": "P09",
         "true_baseline": 2.663227548939286,
         "true_state": "calm",
@@ -2269,7 +2434,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5342901654930006,
-        "posterior_cluster": 0.0025790406336503127,
+        "posterior_cluster": 0.0025790404148429346,
         "subject": "P09",
         "true_baseline": 2.640491283536007,
         "true_state": "calm",
@@ -2278,7 +2443,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.526672351524109,
-        "posterior_cluster": 0.009511092300934384,
+        "posterior_cluster": 0.009511091062097644,
         "subject": "P09",
         "true_baseline": 2.6209219907646935,
         "true_state": "calm",
@@ -2287,7 +2452,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.520294370978605,
-        "posterior_cluster": 0.01774791533637378,
+        "posterior_cluster": 0.017747911910642972,
         "subject": "P09",
         "true_baseline": 2.6040785402202116,
         "true_state": "calm",
@@ -2296,7 +2461,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.5149544337190353,
-        "posterior_cluster": 0.1879011912955134,
+        "posterior_cluster": 0.18790116173838847,
         "subject": "P09",
         "true_baseline": 2.589581217742152,
         "true_state": "calm",
@@ -2305,7 +2470,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 4.99539295202905,
-        "posterior_cluster": 0.1230847768761463,
+        "posterior_cluster": 0.1230847768680976,
         "subject": "P10",
         "true_baseline": 3.8774801118838425,
         "true_state": "calm",
@@ -2314,7 +2479,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 4.587219551577967,
-        "posterior_cluster": 0.010711541218938685,
+        "posterior_cluster": 0.010711541212493939,
         "subject": "P10",
         "true_baseline": 3.6856081201306186,
         "true_state": "calm",
@@ -2323,7 +2488,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 4.2454782314811945,
-        "posterior_cluster": 0.003301450019798416,
+        "posterior_cluster": 0.0033014500273707333,
         "subject": "P10",
         "true_baseline": 3.5204623733031033,
         "true_state": "calm",
@@ -2332,7 +2497,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.9593568798589214,
-        "posterior_cluster": 0.001411543765338786,
+        "posterior_cluster": 0.0014115437606200694,
         "subject": "P10",
         "true_baseline": 3.3783201130567035,
         "true_state": "calm",
@@ -2341,7 +2506,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.719803059612173,
-        "posterior_cluster": 0.00456796214626898,
+        "posterior_cluster": 0.004567962038191685,
         "subject": "P10",
         "true_baseline": 3.255977164560302,
         "true_state": "calm",
@@ -2350,7 +2515,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.5192377000005868,
-        "posterior_cluster": 0.027815984402159565,
+        "posterior_cluster": 0.027815983474539265,
         "subject": "P10",
         "true_baseline": 3.1506756221759145,
         "true_state": "calm",
@@ -2359,7 +2524,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.0930126538072535,
-        "posterior_cluster": 0.9889670624661256,
+        "posterior_cluster": 0.9889670604944203,
         "subject": "P10",
         "true_baseline": 2.91488917596902,
         "true_state": "cluster",
@@ -2368,7 +2533,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.9944602470326176,
-        "posterior_cluster": 0.9927737909905567,
+        "posterior_cluster": 0.9927737891084443,
         "subject": "P10",
         "true_baseline": 2.857098447535142,
         "true_state": "cluster",
@@ -2377,7 +2542,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.9119476866543454,
-        "posterior_cluster": 0.8875761411408081,
+        "posterior_cluster": 0.8875761244550453,
         "subject": "P10",
         "true_baseline": 2.8073575140861378,
         "true_state": "cluster",
@@ -2386,7 +2551,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.842864415763505,
-        "posterior_cluster": 0.9842152949967105,
+        "posterior_cluster": 0.9842152908237338,
         "subject": "P10",
         "true_baseline": 2.7645450969441296,
         "true_state": "cluster",
@@ -2395,7 +2560,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.7850247572800275,
-        "posterior_cluster": 0.999720499604014,
+        "posterior_cluster": 0.999720499510841,
         "subject": "P10",
         "true_baseline": 2.727696100164374,
         "true_state": "cluster",
@@ -2404,7 +2569,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.7365987628489683,
-        "posterior_cluster": 0.9985698060736744,
+        "posterior_cluster": 0.9985698055846463,
         "subject": "P10",
         "true_baseline": 2.695979872125049,
         "true_state": "cluster",
@@ -2413,7 +2578,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.6960543164057063,
-        "posterior_cluster": 0.0012820738271520293,
+        "posterior_cluster": 0.0012820738260923448,
         "subject": "P10",
         "true_baseline": 2.668681457893543,
         "true_state": "calm",
@@ -2422,7 +2587,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.6621086606430335,
-        "posterior_cluster": 0.0009010440167973101,
+        "posterior_cluster": 0.0009010439393283682,
         "subject": "P10",
         "true_baseline": 2.6451854965446464,
         "true_state": "calm",
@@ -2431,7 +2596,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.6336878127571723,
-        "posterior_cluster": 0.060135870326414216,
+        "posterior_cluster": 0.06013585759740115,
         "subject": "P10",
         "true_baseline": 2.6249623439710703,
         "true_state": "calm",
@@ -2440,7 +2605,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.6098925855428616,
-        "posterior_cluster": 0.2756502328863884,
+        "posterior_cluster": 0.27565018843538985,
         "subject": "P10",
         "true_baseline": 2.60755610694379,
         "true_state": "calm",
@@ -2449,7 +2614,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5899701383916147,
-        "posterior_cluster": 0.0059068332946791,
+        "posterior_cluster": 0.005906832299173189,
         "subject": "P10",
         "true_baseline": 2.5925744169635845,
         "true_state": "calm",
@@ -2458,7 +2623,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.5732901589058614,
-        "posterior_cluster": 0.001306509546966195,
+        "posterior_cluster": 0.0013065095364328853,
         "subject": "P10",
         "true_baseline": 2.5796795586788006,
         "true_state": "calm",
@@ -2467,7 +2632,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.5593249209383906,
-        "posterior_cluster": 0.9897415866603427,
+        "posterior_cluster": 0.9897415832671485,
         "subject": "P10",
         "true_baseline": 2.568580853216755,
         "true_state": "cluster",
@@ -2476,7 +2641,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.547632588132782,
-        "posterior_cluster": 0.9991458884256794,
+        "posterior_cluster": 0.9991458880472379,
         "subject": "P10",
         "true_baseline": 2.559028110485437,
         "true_state": "cluster",
@@ -2485,7 +2650,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.537843234977535,
-        "posterior_cluster": 0.01566660640727962,
+        "posterior_cluster": 0.015666605169155554,
         "subject": "P10",
         "true_baseline": 2.5508059818638946,
         "true_state": "calm",
@@ -2494,7 +2659,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.529647142995351,
-        "posterior_cluster": 0.002699791611490114,
+        "posterior_cluster": 0.0026997913843051042,
         "subject": "P10",
         "true_baseline": 2.543729130854373,
         "true_state": "calm",
@@ -2503,7 +2668,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.522785001779431,
-        "posterior_cluster": 0.002570828815210156,
+        "posterior_cluster": 0.002570828610257104,
         "subject": "P10",
         "true_baseline": 2.5376380337116866,
         "true_state": "calm",
@@ -2512,7 +2677,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.51703970484349,
-        "posterior_cluster": 0.0050591200844534445,
+        "posterior_cluster": 0.00505911984218658,
         "subject": "P10",
         "true_baseline": 2.5323953745267995,
         "true_state": "calm",
@@ -2521,7 +2686,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 5.663521718971143,
-        "posterior_cluster": 0.9128501041322133,
+        "posterior_cluster": 0.9128501041191542,
         "subject": "P11",
         "true_baseline": 6.300501766677919,
         "true_state": "calm",
@@ -2530,7 +2695,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 5.146607346313713,
-        "posterior_cluster": 0.9884404519412638,
+        "posterior_cluster": 0.9884404519189353,
         "subject": "P11",
         "true_baseline": 5.77112218741647,
         "true_state": "cluster",
@@ -2539,7 +2704,7 @@
       {
         "count": 14.0,
         "fitted_baseline": 4.71382314333537,
-        "posterior_cluster": 0.9948147602358306,
+        "posterior_cluster": 0.9948147603165393,
         "subject": "P11",
         "true_baseline": 5.315480966382684,
         "true_state": "cluster",
@@ -2548,7 +2713,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 4.351476554845357,
-        "posterior_cluster": 0.026702750919921414,
+        "posterior_cluster": 0.0267027503974464,
         "subject": "P11",
         "true_baseline": 4.923306976427297,
         "true_state": "calm",
@@ -2557,7 +2722,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.048103496637862,
-        "posterior_cluster": 0.08992326544827971,
+        "posterior_cluster": 0.08992326116482655,
         "subject": "P11",
         "true_baseline": 4.585759729978198,
         "true_state": "calm",
@@ -2566,7 +2731,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 3.7941057666310725,
-        "posterior_cluster": 0.5858933919641978,
+        "posterior_cluster": 0.5858933752246471,
         "subject": "P11",
         "true_baseline": 4.295230102102313,
         "true_state": "cluster",
@@ -2575,7 +2740,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 3.581447307455128,
-        "posterior_cluster": 0.9980176529560183,
+        "posterior_cluster": 0.9980176525951796,
         "subject": "P11",
         "true_baseline": 4.045168927812372,
         "true_state": "cluster",
@@ -2584,7 +2749,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 3.4033999671422874,
-        "posterior_cluster": 0.9905800020656551,
+        "posterior_cluster": 0.9905800008308371,
         "subject": "P11",
         "true_baseline": 3.8299392678880237,
         "true_state": "calm",
@@ -2593,7 +2758,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.2543306309661495,
-        "posterior_cluster": 0.9974620552825162,
+        "posterior_cluster": 0.9974620548769416,
         "subject": "P11",
         "true_baseline": 3.644689380484228,
         "true_state": "cluster",
@@ -2602,7 +2767,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 3.1295229988652666,
-        "posterior_cluster": 0.9993763918352471,
+        "posterior_cluster": 0.9993763917061816,
         "subject": "P11",
         "true_baseline": 3.4852433180345357,
         "true_state": "cluster",
@@ -2611,7 +2776,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 3.0250283693373254,
-        "posterior_cluster": 0.999489742124479,
+        "posterior_cluster": 0.9994897419880215,
         "subject": "P11",
         "true_baseline": 3.3480068140610064,
         "true_state": "cluster",
@@ -2620,7 +2785,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.937540709668977,
-        "posterior_cluster": 0.9877463460250937,
+        "posterior_cluster": 0.9877463435072737,
         "subject": "P11",
         "true_baseline": 3.229886270420085,
         "true_state": "cluster",
@@ -2629,7 +2794,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.864292059267662,
-        "posterior_cluster": 0.9961911478305899,
+        "posterior_cluster": 0.9961911467722502,
         "subject": "P11",
         "true_baseline": 3.12821897592992,
         "true_state": "cluster",
@@ -2638,7 +2803,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.8029649555120875,
-        "posterior_cluster": 0.9823070820325186,
+        "posterior_cluster": 0.9823070774106707,
         "subject": "P11",
         "true_baseline": 3.0407131161621828,
         "true_state": "cluster",
@@ -2647,7 +2812,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.751619113198859,
-        "posterior_cluster": 0.044205743015492675,
+        "posterior_cluster": 0.044205738748837445,
         "subject": "P11",
         "true_baseline": 2.965396122522899,
         "true_state": "calm",
@@ -2656,7 +2821,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.7086300372372034,
-        "posterior_cluster": 0.0027933095418058397,
+        "posterior_cluster": 0.0027933093014131487,
         "subject": "P11",
         "true_baseline": 2.9005701805470756,
         "true_state": "calm",
@@ -2665,7 +2830,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6726376263948013,
-        "posterior_cluster": 0.0024209604883075352,
+        "posterior_cluster": 0.002420960303114368,
         "subject": "P11",
         "true_baseline": 2.8447739842457676,
         "true_state": "calm",
@@ -2674,7 +2839,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.642503142015367,
-        "posterior_cluster": 0.009178124603282703,
+        "posterior_cluster": 0.009178123175201206,
         "subject": "P11",
         "true_baseline": 2.7967497513156165,
         "true_state": "cluster",
@@ -2683,7 +2848,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.6172731803010856,
-        "posterior_cluster": 0.5487542922414527,
+        "posterior_cluster": 0.5487542277933993,
         "subject": "P11",
         "true_baseline": 2.755414903638744,
         "true_state": "cluster",
@@ -2692,7 +2857,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5961495082021173,
-        "posterior_cluster": 0.053938806523772406,
+        "posterior_cluster": 0.05393879776008139,
         "subject": "P11",
         "true_baseline": 2.7198376678961287,
         "true_state": "cluster",
@@ -2701,7 +2866,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.578463808522032,
-        "posterior_cluster": 0.9654388231636973,
+        "posterior_cluster": 0.9654388131581763,
         "subject": "P11",
         "true_baseline": 2.6892160547232513,
         "true_state": "calm",
@@ -2710,7 +2875,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 2.563656535837334,
-        "posterior_cluster": 0.9999868084740307,
+        "posterior_cluster": 0.9999868084671486,
         "subject": "P11",
         "true_baseline": 2.66285979403948,
         "true_state": "cluster",
@@ -2719,7 +2884,7 @@
       {
         "count": 18.0,
         "fitted_baseline": 2.5512592132455767,
-        "posterior_cluster": 0.9999998696451682,
+        "posterior_cluster": 0.9999998696450781,
         "subject": "P11",
         "true_baseline": 2.6401747523534373,
         "true_state": "cluster",
@@ -2728,7 +2893,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.540879610557742,
-        "posterior_cluster": 0.006780571626319697,
+        "posterior_cluster": 0.006780570976360846,
         "subject": "P11",
         "true_baseline": 2.6206495475021954,
         "true_state": "calm",
@@ -2737,7 +2902,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.532189334805368,
-        "posterior_cluster": 0.099018925614776,
+        "posterior_cluster": 0.09901890883948687,
         "subject": "P11",
         "true_baseline": 2.6038440457965315,
         "true_state": "calm",
@@ -2746,7 +2911,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.52491344028894,
-        "posterior_cluster": 0.002169765617895244,
+        "posterior_cluster": 0.0021697654521093943,
         "subject": "P11",
         "true_baseline": 2.589379395150199,
         "true_state": "calm",
@@ -2755,7 +2920,7 @@
       {
         "count": 17.0,
         "fitted_baseline": 5.383646663366132,
-        "posterior_cluster": 0.999097540182537,
+        "posterior_cluster": 0.9990975401826458,
         "subject": "P12",
         "true_baseline": 4.384303070534138,
         "true_state": "cluster",
@@ -2764,7 +2929,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 4.9122832191348085,
-        "posterior_cluster": 0.9199456156470633,
+        "posterior_cluster": 0.9199456157140119,
         "subject": "P12",
         "true_baseline": 4.121834683717993,
         "true_state": "cluster",
@@ -2773,7 +2938,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 4.517636323169991,
-        "posterior_cluster": 0.9380934356148073,
+        "posterior_cluster": 0.9380934363274807,
         "subject": "P12",
         "true_baseline": 3.8959260563169313,
         "true_state": "cluster",
@@ -2782,7 +2947,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 4.187220020388341,
-        "posterior_cluster": 0.019115178451270993,
+        "posterior_cluster": 0.019115178423199757,
         "subject": "P12",
         "true_baseline": 3.7014847071629347,
         "true_state": "calm",
@@ -2791,7 +2956,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 3.9105804507846433,
-        "posterior_cluster": 0.9968008950048264,
+        "posterior_cluster": 0.996800894704343,
         "subject": "P12",
         "true_baseline": 3.5341275253592523,
         "true_state": "cluster",
@@ -2800,7 +2965,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.6789652140654536,
-        "posterior_cluster": 0.9667501709775199,
+        "posterior_cluster": 0.966750167721607,
         "subject": "P12",
         "true_baseline": 3.3900818556271894,
         "true_state": "cluster",
@@ -2809,7 +2974,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.1867555165566186,
-        "posterior_cluster": 0.011142797443440667,
+        "posterior_cluster": 0.011142797047845874,
         "subject": "P12",
         "true_baseline": 3.0675413408204055,
         "true_state": "calm",
@@ -2818,7 +2983,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.0729460379654374,
-        "posterior_cluster": 0.002092985397885979,
+        "posterior_cluster": 0.0020929852986188717,
         "subject": "P12",
         "true_baseline": 2.9884873858885137,
         "true_state": "calm",
@@ -2827,7 +2992,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.977659562791965,
-        "posterior_cluster": 0.009828133630775325,
+        "posterior_cluster": 0.009828132513545787,
         "subject": "P12",
         "true_baseline": 2.9204450203001344,
         "true_state": "calm",
@@ -2836,7 +3001,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.8978813890476323,
-        "posterior_cluster": 0.11350492751517716,
+        "posterior_cluster": 0.11350491464751483,
         "subject": "P12",
         "true_baseline": 2.861880418125924,
         "true_state": "calm",
@@ -2845,7 +3010,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.8310874711423732,
-        "posterior_cluster": 0.9256796221855795,
+        "posterior_cluster": 0.9256796016516267,
         "subject": "P12",
         "true_baseline": 2.811473390047352,
         "true_state": "cluster",
@@ -2854,7 +3019,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.775164563199729,
-        "posterior_cluster": 0.31954249423205183,
+        "posterior_cluster": 0.3195424561400786,
         "subject": "P12",
         "true_baseline": 2.7680876564125563,
         "true_state": "calm",
@@ -2863,7 +3028,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.728343359572444,
-        "posterior_cluster": 0.019466010501873958,
+        "posterior_cluster": 0.019466007179643637,
         "subject": "P12",
         "true_baseline": 2.7307452059926907,
         "true_state": "calm",
@@ -2872,7 +3037,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.689142517037464,
-        "posterior_cluster": 0.0007508140059753753,
+        "posterior_cluster": 0.000750813967530362,
         "subject": "P12",
         "true_baseline": 2.698604268270063,
         "true_state": "calm",
@@ -2881,7 +3046,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6563217876225327,
-        "posterior_cluster": 0.002312455625826714,
+        "posterior_cluster": 0.0023124554663893054,
         "subject": "P12",
         "true_baseline": 2.670940304286683,
         "true_state": "calm",
@@ -2890,7 +3055,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.6288427792762272,
-        "posterior_cluster": 0.0007613315467406861,
+        "posterior_cluster": 0.0007613315054889649,
         "subject": "P12",
         "true_baseline": 2.6471297036965935,
         "true_state": "calm",
@@ -2899,7 +3064,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.6058361030123627,
-        "posterior_cluster": 0.01904323045225398,
+        "posterior_cluster": 0.019043226579230216,
         "subject": "P12",
         "true_baseline": 2.626635729104349,
         "true_state": "calm",
@@ -2908,7 +3073,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.5865738665716402,
-        "posterior_cluster": 0.2634564891612406,
+        "posterior_cluster": 0.26345644488102465,
         "subject": "P12",
         "true_baseline": 2.608996401662732,
         "true_state": "calm",
@@ -2917,7 +3082,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5704466455497323,
-        "posterior_cluster": 0.0016979153440502077,
+        "posterior_cluster": 0.0016979151119261482,
         "subject": "P12",
         "true_baseline": 2.593814095066024,
         "true_state": "calm",
@@ -2926,7 +3091,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5569442021310436,
-        "posterior_cluster": 0.0024755514371328138,
+        "posterior_cluster": 0.002475551238478529,
         "subject": "P12",
         "true_baseline": 2.580746564428473,
         "true_state": "calm",
@@ -2935,7 +3100,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.545639341987776,
-        "posterior_cluster": 0.0025031351219048,
+        "posterior_cluster": 0.002503134918380236,
         "subject": "P12",
         "true_baseline": 2.569499228927737,
         "true_state": "calm",
@@ -2944,7 +3109,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5361743985821175,
-        "posterior_cluster": 0.0026329709666163847,
+        "posterior_cluster": 0.0026329707388090457,
         "subject": "P12",
         "true_baseline": 2.559818560559308,
         "true_state": "calm",
@@ -2953,7 +3118,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5282499172080524,
-        "posterior_cluster": 0.01142814764587903,
+        "posterior_cluster": 0.011428146139031183,
         "subject": "P12",
         "true_baseline": 2.5514863343555376,
         "true_state": "calm",
@@ -2962,7 +3127,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.5216151806740563,
-        "posterior_cluster": 0.06100674110103225,
+        "posterior_cluster": 0.06100673737746976,
         "subject": "P12",
         "true_baseline": 2.5443146987797025,
         "true_state": "calm",
@@ -2971,7 +3136,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 5.36513035298164,
-        "posterior_cluster": 0.5247535948275188,
+        "posterior_cluster": 0.5247535948101459,
         "subject": "P13",
         "true_baseline": 7.225714174676542,
         "true_state": "cluster",
@@ -2980,7 +3145,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 4.896780521833358,
-        "posterior_cluster": 0.019632240208181023,
+        "posterior_cluster": 0.019632240214447108,
         "subject": "P13",
         "true_baseline": 6.567459887353623,
         "true_state": "calm",
@@ -2989,7 +3154,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 4.5046567596727005,
-        "posterior_cluster": 0.7434632481779442,
+        "posterior_cluster": 0.74346324880399,
         "subject": "P13",
         "true_baseline": 6.0008951771131045,
         "true_state": "calm",
@@ -2998,7 +3163,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 4.176352939117609,
-        "posterior_cluster": 0.9071211566958494,
+        "posterior_cluster": 0.9071211538799768,
         "subject": "P13",
         "true_baseline": 5.51324847680609,
         "true_state": "calm",
@@ -3007,7 +3172,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 3.901482035790753,
-        "posterior_cluster": 0.4102308319197283,
+        "posterior_cluster": 0.410230817621398,
         "subject": "P13",
         "true_baseline": 5.09352709461658,
         "true_state": "calm",
@@ -3016,7 +3181,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 3.671347606969526,
-        "posterior_cluster": 0.3199293902031406,
+        "posterior_cluster": 0.31992937505073504,
         "subject": "P13",
         "true_baseline": 4.732269528991995,
         "true_state": "calm",
@@ -3025,7 +3190,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.478668589536175,
-        "posterior_cluster": 0.9821565418198577,
+        "posterior_cluster": 0.9821565391538528,
         "subject": "P13",
         "true_baseline": 4.421332256613168,
         "true_state": "cluster",
@@ -3034,7 +3199,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 3.3173489471302138,
-        "posterior_cluster": 0.9907386932237965,
+        "posterior_cluster": 0.9907386918025683,
         "subject": "P13",
         "true_baseline": 4.153706056563194,
         "true_state": "cluster",
@@ -3043,7 +3208,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.182284800899293,
-        "posterior_cluster": 0.9862854391999509,
+        "posterior_cluster": 0.9862854369030077,
         "subject": "P13",
         "true_baseline": 3.9233580429072377,
         "true_state": "cluster",
@@ -3052,7 +3217,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.0692029513674064,
-        "posterior_cluster": 0.004264932508610785,
+        "posterior_cluster": 0.004264932377851373,
         "subject": "P13",
         "true_baseline": 3.725095661011935,
         "true_state": "calm",
@@ -3061,7 +3226,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.9745256803402373,
-        "posterior_cluster": 0.019448314859977615,
+        "posterior_cluster": 0.019448313000109015,
         "subject": "P13",
         "true_baseline": 3.554449644879728,
         "true_state": "calm",
@@ -3070,7 +3235,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.8952575600343486,
-        "posterior_cluster": 0.0008618970957675288,
+        "posterior_cluster": 0.0008618970521013153,
         "subject": "P13",
         "true_baseline": 3.4075732518983184,
         "true_state": "calm",
@@ -3079,7 +3244,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.828890682081677,
-        "posterior_cluster": 0.04153806742245353,
+        "posterior_cluster": 0.0415380639802063,
         "subject": "P13",
         "true_baseline": 3.281155578805907,
         "true_state": "calm",
@@ -3088,7 +3253,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.7733253114227066,
-        "posterior_cluster": 0.9834611562136479,
+        "posterior_cluster": 0.983461151701137,
         "subject": "P13",
         "true_baseline": 3.172346879139954,
         "true_state": "calm",
@@ -3097,7 +3262,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.7268034542812316,
-        "posterior_cluster": 0.9971363697128456,
+        "posterior_cluster": 0.9971363685533461,
         "subject": "P13",
         "true_baseline": 3.0786943549363306,
         "true_state": "cluster",
@@ -3106,7 +3271,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.687853238247576,
-        "posterior_cluster": 0.5099134118304904,
+        "posterior_cluster": 0.5099133766809413,
         "subject": "P13",
         "true_baseline": 2.9980868772230744,
         "true_state": "calm",
@@ -3115,7 +3280,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.6552423447455644,
-        "posterior_cluster": 0.995946447595169,
+        "posterior_cluster": 0.9959464458558472,
         "subject": "P13",
         "true_baseline": 2.9287073732083164,
         "true_state": "cluster",
@@ -3124,7 +3289,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6279390205751034,
-        "posterior_cluster": 0.016924730264805267,
+        "posterior_cluster": 0.016924728756848598,
         "subject": "P13",
         "true_baseline": 2.8689918782398296,
         "true_state": "calm",
@@ -3133,7 +3298,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.6050794351019295,
-        "posterior_cluster": 0.03091383381417688,
+        "posterior_cluster": 0.030913829031670406,
         "subject": "P13",
         "true_baseline": 2.8175942858754714,
         "true_state": "calm",
@@ -3142,7 +3307,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5859403497596944,
-        "posterior_cluster": 0.012049717664820953,
+        "posterior_cluster": 0.012049715820222623,
         "subject": "P13",
         "true_baseline": 2.773355968125178,
         "true_state": "calm",
@@ -3151,7 +3316,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.569916236442738,
-        "posterior_cluster": 0.05324131921650876,
+        "posterior_cluster": 0.05324131322763452,
         "subject": "P13",
         "true_baseline": 2.735279687092297,
         "true_state": "calm",
@@ -3160,7 +3325,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.5565001194874952,
-        "posterior_cluster": 0.9971917919010603,
+        "posterior_cluster": 0.9971917907926321,
         "subject": "P13",
         "true_baseline": 2.7025071263571414,
         "true_state": "cluster",
@@ -3169,7 +3334,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.5452675357883945,
-        "posterior_cluster": 0.9995476941176829,
+        "posterior_cluster": 0.9995476939347602,
         "subject": "P13",
         "true_baseline": 2.6742995186417353,
         "true_state": "cluster",
@@ -3178,7 +3343,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.5358631055112304,
-        "posterior_cluster": 0.9996802869641488,
+        "posterior_cluster": 0.999680286793569,
         "subject": "P13",
         "true_baseline": 2.650021012242322,
         "true_state": "cluster",
@@ -3187,7 +3352,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.5279892884823547,
-        "posterior_cluster": 0.707270900029047,
+        "posterior_cluster": 0.7072708509269835,
         "subject": "P13",
         "true_baseline": 2.6291243072455224,
         "true_state": "cluster",
@@ -3196,7 +3361,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.521396970448195,
-        "posterior_cluster": 0.0019418410506783154,
+        "posterior_cluster": 0.0019418409438708075,
         "subject": "P13",
         "true_baseline": 2.611138334857871,
         "true_state": "calm",
@@ -3205,7 +3370,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 5.879232220678925,
-        "posterior_cluster": 0.9456637672590488,
+        "posterior_cluster": 0.9456637672486385,
         "subject": "P14",
         "true_baseline": 6.880495529095164,
         "true_state": "cluster",
@@ -3214,7 +3379,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 5.327209990344973,
-        "posterior_cluster": 0.9874013748186604,
+        "posterior_cluster": 0.9874013747901864,
         "subject": "P14",
         "true_baseline": 6.270327445214065,
         "true_state": "cluster",
@@ -3223,7 +3388,7 @@
       {
         "count": 15.0,
         "fitted_baseline": 4.865031893660794,
-        "posterior_cluster": 0.9973148511327797,
+        "posterior_cluster": 0.9973148511741667,
         "subject": "P14",
         "true_baseline": 5.745150913764913,
         "true_state": "cluster",
@@ -3232,7 +3397,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.478075402230286,
-        "posterior_cluster": 0.11854119483187005,
+        "posterior_cluster": 0.11854119327813621,
         "subject": "P14",
         "true_baseline": 5.29312734144738,
         "true_state": "calm",
@@ -3241,7 +3406,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 4.154097813090112,
-        "posterior_cluster": 0.07400645716401118,
+        "posterior_cluster": 0.07400645458000606,
         "subject": "P14",
         "true_baseline": 4.9040670744163535,
         "true_state": "calm",
@@ -3250,7 +3415,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.882849032081282,
-        "posterior_cluster": 0.0011882266599676809,
+        "posterior_cluster": 0.0011882266004782562,
         "subject": "P14",
         "true_baseline": 4.569199776985991,
         "true_state": "calm",
@@ -3259,7 +3424,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 3.306413378356916,
-        "posterior_cluster": 0.11425204349280316,
+        "posterior_cluster": 0.11425203416468498,
         "subject": "P14",
         "true_baseline": 3.81938017065382,
         "true_state": "calm",
@@ -3268,7 +3433,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.1731290450420233,
-        "posterior_cluster": 0.009424000258701073,
+        "posterior_cluster": 0.00942399937901823,
         "subject": "P14",
         "true_baseline": 3.635601075560924,
         "true_state": "calm",
@@ -3277,7 +3442,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.0615373357586475,
-        "posterior_cluster": 0.019045912854559793,
+        "posterior_cluster": 0.01904591104795746,
         "subject": "P14",
         "true_baseline": 3.4774209382172416,
         "true_state": "calm",
@@ -3286,7 +3451,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.968107677902671,
-        "posterior_cluster": 0.007537236123344368,
+        "posterior_cluster": 0.007537235411401813,
         "subject": "P14",
         "true_baseline": 3.341274037568889,
         "true_state": "calm",
@@ -3295,7 +3460,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.889884116180689,
-        "posterior_cluster": 0.022105469997915406,
+        "posterior_cluster": 0.02210546754140996,
         "subject": "P14",
         "true_baseline": 3.224091320725016,
         "true_state": "cluster",
@@ -3304,7 +3469,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.8243917902490074,
-        "posterior_cluster": 0.008567925703613687,
+        "posterior_cluster": 0.008567924757862356,
         "subject": "P14",
         "true_baseline": 3.1232312116577234,
         "true_state": "calm",
@@ -3313,7 +3478,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.7695586343652203,
-        "posterior_cluster": 0.024985709985299746,
+        "posterior_cluster": 0.02498570662673859,
         "subject": "P14",
         "true_baseline": 3.0364201082598052,
         "true_state": "calm",
@@ -3322,7 +3487,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.723649820772357,
-        "posterior_cluster": 0.009416892927488043,
+        "posterior_cluster": 0.009416891697038337,
         "subject": "P14",
         "true_baseline": 2.961701093428309,
         "true_state": "calm",
@@ -3331,7 +3496,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.6852128727074946,
-        "posterior_cluster": 0.026496131230336097,
+        "posterior_cluster": 0.02649612755261691,
         "subject": "P14",
         "true_baseline": 2.897389847658718,
         "true_state": "calm",
@@ -3340,7 +3505,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6530317105153003,
-        "posterior_cluster": 0.003014122704669269,
+        "posterior_cluster": 0.0030141223889514207,
         "subject": "P14",
         "true_baseline": 2.842036645707106,
         "true_state": "calm",
@@ -3349,7 +3514,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.626088176960143,
-        "posterior_cluster": 0.028147157215583862,
+        "posterior_cluster": 0.02814715302013787,
         "subject": "P14",
         "true_baseline": 2.794393695959164,
         "true_state": "calm",
@@ -3358,7 +3523,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.6035298245634486,
-        "posterior_cluster": 0.009362407919299721,
+        "posterior_cluster": 0.009362406700274321,
         "subject": "P14",
         "true_baseline": 2.7533870265579536,
         "true_state": "calm",
@@ -3367,7 +3532,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5846429452690622,
-        "posterior_cluster": 0.0025172996864043827,
+        "posterior_cluster": 0.0025172994846169145,
         "subject": "P14",
         "true_baseline": 2.718092255819023,
         "true_state": "calm",
@@ -3376,7 +3541,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5688299903394936,
-        "posterior_cluster": 0.0010585162735169409,
+        "posterior_cluster": 0.001058516169827886,
         "subject": "P14",
         "true_baseline": 2.687713773539746,
         "true_state": "calm",
@@ -3385,7 +3550,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.5555906647999787,
-        "posterior_cluster": 0.09407800794925396,
+        "posterior_cluster": 0.09407799135777012,
         "subject": "P14",
         "true_baseline": 2.6615667701301637,
         "true_state": "calm",
@@ -3394,7 +3559,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5445060989225494,
-        "posterior_cluster": 0.0010787300179778932,
+        "posterior_cluster": 0.001078729909030107,
         "subject": "P14",
         "true_baseline": 2.639061828830441,
         "true_state": "calm",
@@ -3403,7 +3568,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5352255959038446,
-        "posterior_cluster": 0.004826353671416014,
+        "posterior_cluster": 0.004826352953046526,
         "subject": "P14",
         "true_baseline": 2.6196916452450254,
         "true_state": "calm",
@@ -3412,7 +3577,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 2.5274555361816606,
-        "posterior_cluster": 0.18004776735013012,
+        "posterior_cluster": 0.1800477407092114,
         "subject": "P14",
         "true_baseline": 2.603019550869276,
         "true_state": "calm",
@@ -3421,7 +3586,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 4.860525390536263,
-        "posterior_cluster": 0.8243841411818896,
+        "posterior_cluster": 0.8243841411472596,
         "subject": "P15",
         "true_baseline": 4.430816876138063,
         "true_state": "cluster",
@@ -3430,7 +3595,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 4.474302294395423,
-        "posterior_cluster": 0.9664924843569161,
+        "posterior_cluster": 0.9664924842929769,
         "subject": "P15",
         "true_baseline": 4.161869487233687,
         "true_state": "cluster",
@@ -3439,7 +3604,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 4.150938766451217,
-        "posterior_cluster": 0.04943881920560536,
+        "posterior_cluster": 0.049438819319242405,
         "subject": "P15",
         "true_baseline": 3.9303843310895417,
         "true_state": "calm",
@@ -3448,7 +3613,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.880204137144354,
-        "posterior_cluster": 0.004639819697225771,
+        "posterior_cluster": 0.004639819683718226,
         "subject": "P15",
         "true_baseline": 3.7311432194477874,
         "true_state": "calm",
@@ -3457,7 +3622,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 3.6535327812091327,
-        "posterior_cluster": 0.0012999770367959713,
+        "posterior_cluster": 0.0012999770355709309,
         "subject": "P15",
         "true_baseline": 3.5596548437414297,
         "true_state": "calm",
@@ -3466,7 +3631,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 3.463753206987725,
-        "posterior_cluster": 0.9916179588450343,
+        "posterior_cluster": 0.9916179578190694,
         "subject": "P15",
         "true_baseline": 3.412053423680691,
         "true_state": "cluster",
@@ -3475,7 +3640,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 3.30486111033824,
-        "posterior_cluster": 0.993942764576768,
+        "posterior_cluster": 0.9939427636345797,
         "subject": "P15",
         "true_baseline": 3.2850116981795945,
         "true_state": "cluster",
@@ -3484,7 +3649,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 3.1718294156833866,
-        "posterior_cluster": 0.0038481276437353565,
+        "posterior_cluster": 0.00384812757744511,
         "subject": "P15",
         "true_baseline": 3.175665867326844,
         "true_state": "calm",
@@ -3493,7 +3658,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.060449227006189,
-        "posterior_cluster": 0.0019595889457075053,
+        "posterior_cluster": 0.001959588875524467,
         "subject": "P15",
         "true_baseline": 3.081551032229214,
         "true_state": "calm",
@@ -3502,7 +3667,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.967196664103167,
-        "posterior_cluster": 0.0032561648719688805,
+        "posterior_cluster": 0.003256164613940566,
         "subject": "P15",
         "true_baseline": 3.000545639257103,
         "true_state": "calm",
@@ -3511,7 +3676,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.889121374233804,
-        "posterior_cluster": 0.1194141849429912,
+        "posterior_cluster": 0.11941417410849502,
         "subject": "P15",
         "true_baseline": 2.930823656292074,
         "true_state": "calm",
@@ -3520,7 +3685,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 2.823753188168307,
-        "posterior_cluster": 0.999483325336476,
+        "posterior_cluster": 0.9994833251585845,
         "subject": "P15",
         "true_baseline": 2.8708133930720225,
         "true_state": "cluster",
@@ -3529,7 +3694,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.769023967783072,
-        "posterior_cluster": 0.9949598822856558,
+        "posterior_cluster": 0.9949598808570779,
         "subject": "P15",
         "true_baseline": 2.8191620731695455,
         "true_state": "cluster",
@@ -3538,7 +3703,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.7232021736887093,
-        "posterior_cluster": 0.025928132990933692,
+        "posterior_cluster": 0.025928131999782607,
         "subject": "P15",
         "true_baseline": 2.7747053671367734,
         "true_state": "calm",
@@ -3547,7 +3712,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.6848380822867814,
-        "posterior_cluster": 0.9749046092938556,
+        "posterior_cluster": 0.9749046009892168,
         "subject": "P15",
         "true_baseline": 2.7364411224473324,
         "true_state": "cluster",
@@ -3556,7 +3721,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6527179189933823,
-        "posterior_cluster": 0.014420790556729861,
+        "posterior_cluster": 0.014420789460058096,
         "subject": "P15",
         "true_baseline": 2.703506783136304,
         "true_state": "calm",
@@ -3565,7 +3730,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6258254564807806,
-        "posterior_cluster": 0.002621573996265621,
+        "posterior_cluster": 0.0026215737902137246,
         "subject": "P15",
         "true_baseline": 2.6751599416912644,
         "true_state": "calm",
@@ -3574,7 +3739,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.6033098630853626,
-        "posterior_cluster": 0.008308355194128977,
+        "posterior_cluster": 0.008308354322651316,
         "subject": "P15",
         "true_baseline": 2.650761581836778,
         "true_state": "calm",
@@ -3583,7 +3748,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5844587835569652,
-        "posterior_cluster": 0.0029009371831308574,
+        "posterior_cluster": 0.002900936814937642,
         "subject": "P15",
         "true_baseline": 2.6297617149578127,
         "true_state": "calm",
@@ -3592,7 +3757,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.5686758018093996,
-        "posterior_cluster": 0.5619499157187583,
+        "posterior_cluster": 0.5619498511204931,
         "subject": "P15",
         "true_baseline": 2.611686962563269,
         "true_state": "calm",
@@ -3601,7 +3766,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5554615711746766,
-        "posterior_cluster": 0.032728934617534414,
+        "posterior_cluster": 0.032728928438843195,
         "subject": "P15",
         "true_baseline": 2.5961298804540833,
         "true_state": "calm",
@@ -3610,7 +3775,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.544398015888734,
-        "posterior_cluster": 0.0008242832041643597,
+        "posterior_cluster": 0.0008242831493035902,
         "subject": "P15",
         "true_baseline": 2.582739779685641,
         "true_state": "calm",
@@ -3619,7 +3784,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5351351038898993,
-        "posterior_cluster": 0.0007357892822942418,
+        "posterior_cluster": 0.0007357892492226739,
         "subject": "P15",
         "true_baseline": 2.5712148082289974,
         "true_state": "calm",
@@ -3628,7 +3793,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.527379772402814,
-        "posterior_cluster": 0.00866872739118749,
+        "posterior_cluster": 0.008668726399838003,
         "subject": "P15",
         "true_baseline": 2.5612951692050188,
         "true_state": "calm",
@@ -3637,7 +3802,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5208866559326046,
-        "posterior_cluster": 0.0008046407725664355,
+        "posterior_cluster": 0.0008046407302096251,
         "subject": "P15",
         "true_baseline": 2.5527572628072925,
         "true_state": "calm",
@@ -3646,7 +3811,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.515450321547611,
-        "posterior_cluster": 0.017473254250483516,
+        "posterior_cluster": 0.01747325239421364,
         "subject": "P15",
         "true_baseline": 2.5454085692843873,
         "true_state": "calm",
@@ -3655,7 +3820,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 5.9759229864226855,
-        "posterior_cluster": 0.09217184029192575,
+        "posterior_cluster": 0.09217184033827959,
         "subject": "P16",
         "true_baseline": 4.821605486968277,
         "true_state": "calm",
@@ -3664,7 +3829,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 5.4081638975882695,
-        "posterior_cluster": 0.11393854813181663,
+        "posterior_cluster": 0.1139385483394867,
         "subject": "P16",
         "true_baseline": 4.498224361889289,
         "true_state": "calm",
@@ -3673,7 +3838,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 4.932810187902736,
-        "posterior_cluster": 0.6788765116708088,
+        "posterior_cluster": 0.6788765142852368,
         "subject": "P16",
         "true_baseline": 4.219887654922899,
         "true_state": "cluster",
@@ -3682,7 +3847,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 4.53482247480171,
-        "posterior_cluster": 0.016122467703731592,
+        "posterior_cluster": 0.016122467567282976,
         "subject": "P16",
         "true_baseline": 3.9803210457654195,
         "true_state": "calm",
@@ -3691,7 +3856,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 4.201609044762913,
-        "posterior_cluster": 0.05399134539401167,
+        "posterior_cluster": 0.053991343477526405,
         "subject": "P16",
         "true_baseline": 3.774124196631863,
         "true_state": "calm",
@@ -3700,7 +3865,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.9226275974331593,
-        "posterior_cluster": 0.01447605430954538,
+        "posterior_cluster": 0.01447605350188931,
         "subject": "P16",
         "true_baseline": 3.5966489098059777,
         "true_state": "calm",
@@ -3709,7 +3874,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 3.3297591157473474,
-        "posterior_cluster": 0.043624071767067715,
+        "posterior_cluster": 0.0436240684810856,
         "subject": "P16",
         "true_baseline": 3.1992543159045064,
         "true_state": "calm",
@@ -3718,7 +3883,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.192675158735109,
-        "posterior_cluster": 0.006767688445406109,
+        "posterior_cluster": 0.006767687958472889,
         "subject": "P16",
         "true_baseline": 3.101853796384945,
         "true_state": "calm",
@@ -3727,7 +3892,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.0779022317097824,
-        "posterior_cluster": 0.007100451124342293,
+        "posterior_cluster": 0.0071004505411969305,
         "subject": "P16",
         "true_baseline": 3.0180203944569954,
         "true_state": "calm",
@@ -3736,7 +3901,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.9818091135700904,
-        "posterior_cluster": 0.03827901817003876,
+        "posterior_cluster": 0.03827901514875122,
         "subject": "P16",
         "true_baseline": 2.945864324356814,
         "true_state": "calm",
@@ -3745,7 +3910,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.9013555816763668,
-        "posterior_cluster": 0.9784556886857317,
+        "posterior_cluster": 0.9784556836286272,
         "subject": "P16",
         "true_baseline": 2.8837590109176854,
         "true_state": "cluster",
@@ -3754,7 +3919,7 @@
       {
         "count": 16.0,
         "fitted_baseline": 2.8339962232261886,
-        "posterior_cluster": 0.9999948454312932,
+        "posterior_cluster": 0.9999948454288278,
         "subject": "P16",
         "true_baseline": 2.830304469215994,
         "true_state": "cluster",
@@ -3763,7 +3928,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.7775999027466716,
-        "posterior_cluster": 0.13524613630794124,
+        "posterior_cluster": 0.13524612102844752,
         "subject": "P16",
         "true_baseline": 2.784295715431905,
         "true_state": "calm",
@@ -3772,7 +3937,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.7303823366135056,
-        "posterior_cluster": 0.014070226699872065,
+        "posterior_cluster": 0.014070224458247994,
         "subject": "P16",
         "true_baseline": 2.7446956153216844,
         "true_state": "calm",
@@ -3781,7 +3946,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.6908496413603444,
-        "posterior_cluster": 0.02709320684903982,
+        "posterior_cluster": 0.027093202962104587,
         "subject": "P16",
         "true_baseline": 2.7106114997322903,
         "true_state": "calm",
@@ -3790,7 +3955,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6577510697549562,
-        "posterior_cluster": 0.004696933743186218,
+        "posterior_cluster": 0.004696933091724908,
         "subject": "P16",
         "true_baseline": 2.6812750226556927,
         "true_state": "calm",
@@ -3799,7 +3964,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.6300394392883644,
-        "posterior_cluster": 0.14909311034003833,
+        "posterior_cluster": 0.1490930917873905,
         "subject": "P16",
         "true_baseline": 2.656024878702188,
         "true_state": "cluster",
@@ -3808,7 +3973,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.606838001184308,
-        "posterior_cluster": 0.9899542521229693,
+        "posterior_cluster": 0.9899542486156295,
         "subject": "P16",
         "true_baseline": 2.6342918786666676,
         "true_state": "cluster",
@@ -3817,7 +3982,7 @@
       {
         "count": 15.0,
         "fitted_baseline": 2.587412701296751,
-        "posterior_cluster": 0.9999932475034157,
+        "posterior_cluster": 0.9999932474995537,
         "subject": "P16",
         "true_baseline": 2.6155861095559065,
         "true_state": "cluster",
@@ -3826,7 +3991,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.571148956140138,
-        "posterior_cluster": 0.015252525679197205,
+        "posterior_cluster": 0.015252524562212873,
         "subject": "P16",
         "true_baseline": 2.5994859096137426,
         "true_state": "calm",
@@ -3835,7 +4000,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5575322085052505,
-        "posterior_cluster": 0.0008129912841420169,
+        "posterior_cluster": 0.0008129912434482234,
         "subject": "P16",
         "true_baseline": 2.5856283417937855,
         "true_state": "calm",
@@ -3844,7 +4009,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.546131647672016,
-        "posterior_cluster": 0.014916903160005475,
+        "posterior_cluster": 0.014916901880172778,
         "subject": "P16",
         "true_baseline": 2.57370101385085,
         "true_state": "calm",
@@ -3853,7 +4018,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.536586579294795,
-        "posterior_cluster": 0.9580062614726852,
+        "posterior_cluster": 0.9580062481519142,
         "subject": "P16",
         "true_baseline": 2.563435071539225,
         "true_state": "cluster",
@@ -3862,7 +4027,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.5285950133743023,
-        "posterior_cluster": 0.935690808183072,
+        "posterior_cluster": 0.9356907942714083,
         "subject": "P16",
         "true_baseline": 2.5545990939700065,
         "true_state": "cluster",
@@ -3871,7 +4036,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 5.299931443402402,
-        "posterior_cluster": 0.388194420524435,
+        "posterior_cluster": 0.38819442040400587,
         "subject": "P17",
         "true_baseline": 6.287509552117806,
         "true_state": "cluster",
@@ -3880,7 +4045,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 4.842193029043988,
-        "posterior_cluster": 0.47761779238002033,
+        "posterior_cluster": 0.4776177921174746,
         "subject": "P17",
         "true_baseline": 5.7599396847094,
         "true_state": "calm",
@@ -3889,7 +4054,7 @@
       {
         "count": 13.0,
         "fitted_baseline": 4.458953627176578,
-        "posterior_cluster": 0.9935825955176396,
+        "posterior_cluster": 0.9935825955726062,
         "subject": "P17",
         "true_baseline": 5.305856097099558,
         "true_state": "cluster",
@@ -3898,7 +4063,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 4.138088196602972,
-        "posterior_cluster": 0.924497514334046,
+        "posterior_cluster": 0.924497512832403,
         "subject": "P17",
         "true_baseline": 4.915022774353473,
         "true_state": "cluster",
@@ -3907,7 +4072,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 3.869445051952531,
-        "posterior_cluster": 0.9702074513633904,
+        "posterior_cluster": 0.9702074492530285,
         "subject": "P17",
         "true_baseline": 4.578629451017035,
         "true_state": "cluster",
@@ -3916,7 +4081,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.6445247861167798,
-        "posterior_cluster": 0.9667955616916258,
+        "posterior_cluster": 0.9667955580735629,
         "subject": "P17",
         "true_baseline": 4.289093013997608,
         "true_state": "cluster",
@@ -3925,7 +4090,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.456211303225783,
-        "posterior_cluster": 0.0752876547431945,
+        "posterior_cluster": 0.07528765088501746,
         "subject": "P17",
         "true_baseline": 4.03988668708982,
         "true_state": "calm",
@@ -3934,7 +4099,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 3.298546685017669,
-        "posterior_cluster": 0.0023985815993545004,
+        "posterior_cluster": 0.002398581493539977,
         "subject": "P17",
         "true_baseline": 3.825392800991368,
         "true_state": "calm",
@@ -3943,7 +4108,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 3.166542691381127,
-        "posterior_cluster": 0.0002089280401726114,
+        "posterior_cluster": 0.0002089280396291881,
         "subject": "P17",
         "true_baseline": 3.640776200062719,
         "true_state": "calm",
@@ -3952,7 +4117,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 3.05602294089695,
-        "posterior_cluster": 0.0061621716604854234,
+        "posterior_cluster": 0.006162171270667789,
         "subject": "P17",
         "true_baseline": 3.4818752123758974,
         "true_state": "calm",
@@ -3961,7 +4126,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.9634907757381628,
-        "posterior_cluster": 0.011679899469520454,
+        "posterior_cluster": 0.011679898619540878,
         "subject": "P17",
         "true_baseline": 3.3451078586554828,
         "true_state": "calm",
@@ -3970,7 +4135,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.8860186356970163,
-        "posterior_cluster": 0.8890230151612952,
+        "posterior_cluster": 0.8890229902942853,
         "subject": "P17",
         "true_baseline": 3.2273911163218396,
         "true_state": "cluster",
@@ -3979,7 +4144,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.821155434161897,
-        "posterior_cluster": 0.11401224389288626,
+        "posterior_cluster": 0.11401223031342761,
         "subject": "P17",
         "true_baseline": 3.1260713769220954,
         "true_state": "calm",
@@ -3988,7 +4153,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.7668490098347243,
-        "posterior_cluster": 0.00036472827479019736,
+        "posterior_cluster": 0.000364728252758635,
         "subject": "P17",
         "true_baseline": 3.0388646605768743,
         "true_state": "calm",
@@ -3997,7 +4162,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.7213811998582433,
-        "posterior_cluster": 0.02427823316767203,
+        "posterior_cluster": 0.02427823001467462,
         "subject": "P17",
         "true_baseline": 2.963805141850832,
         "true_state": "calm",
@@ -4006,7 +4171,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.683313480081308,
-        "posterior_cluster": 0.0008678616280470606,
+        "posterior_cluster": 0.000867861570823364,
         "subject": "P17",
         "true_baseline": 2.8992008107162315,
         "true_state": "calm",
@@ -4015,7 +4180,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.651441452607812,
-        "posterior_cluster": 0.02635285605927799,
+        "posterior_cluster": 0.02635285249494901,
         "subject": "P17",
         "true_baseline": 2.8435953568446513,
         "true_state": "calm",
@@ -4024,7 +4189,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6247567407019226,
-        "posterior_cluster": 0.002694732406213665,
+        "posterior_cluster": 0.0026947321737994514,
         "subject": "P17",
         "true_baseline": 2.795735297220297,
         "true_state": "calm",
@@ -4033,7 +4198,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.602415085580284,
-        "posterior_cluster": 0.00243094089056349,
+        "posterior_cluster": 0.0024309407063572677,
         "subject": "P17",
         "true_baseline": 2.7545417548388285,
         "true_state": "calm",
@@ -4042,7 +4207,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5837096350809294,
-        "posterior_cluster": 0.0028041453389678083,
+        "posterior_cluster": 0.002804145069880734,
         "subject": "P17",
         "true_baseline": 2.7190861417178085,
         "true_state": "calm",
@@ -4051,7 +4216,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.5680485805915407,
-        "posterior_cluster": 0.030142462250512793,
+        "posterior_cluster": 0.030142457668752447,
         "subject": "P17",
         "true_baseline": 2.688569210060439,
         "true_state": "calm",
@@ -4060,7 +4225,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.554936433011017,
-        "posterior_cluster": 0.011260793516969455,
+        "posterior_cluster": 0.011260791416486832,
         "subject": "P17",
         "true_baseline": 2.662303049923926,
         "true_state": "calm",
@@ -4069,7 +4234,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 2.543958346306939,
-        "posterior_cluster": 0.5693513562167263,
+        "posterior_cluster": 0.5693512867362976,
         "subject": "P17",
         "true_baseline": 2.6396955580402937,
         "true_state": "calm",
@@ -4078,7 +4243,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.534766992496625,
-        "posterior_cluster": 0.011476322591513053,
+        "posterior_cluster": 0.011476320414841064,
         "subject": "P17",
         "true_baseline": 2.6202371011010483,
         "true_state": "calm",
@@ -4087,7 +4252,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.5270715727831123,
-        "posterior_cluster": 0.03194971705166732,
+        "posterior_cluster": 0.03194971192137165,
         "subject": "P17",
         "true_baseline": 2.603489049913341,
         "true_state": "calm",
@@ -4096,7 +4261,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5206286171145824,
-        "posterior_cluster": 0.00581555351072594,
+        "posterior_cluster": 0.005815553076221701,
         "subject": "P17",
         "true_baseline": 2.589073849204995,
         "true_state": "calm",
@@ -4105,7 +4270,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 5.6842198375712245,
-        "posterior_cluster": 0.9574963715164739,
+        "posterior_cluster": 0.9574963715123657,
         "subject": "P18",
         "true_baseline": 5.21546830117095,
         "true_state": "cluster",
@@ -4114,7 +4279,7 @@
       {
         "count": 15.0,
         "fitted_baseline": 5.163936752698894,
-        "posterior_cluster": 0.998637986826192,
+        "posterior_cluster": 0.9986379868241971,
         "subject": "P18",
         "true_baseline": 4.837225228160249,
         "true_state": "cluster",
@@ -4123,7 +4288,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 4.728332110784072,
-        "posterior_cluster": 0.899995099979103,
+        "posterior_cluster": 0.8999951004039829,
         "subject": "P18",
         "true_baseline": 4.51166840424331,
         "true_state": "cluster",
@@ -4132,7 +4297,7 @@
       {
         "count": 5.0,
         "fitted_baseline": 4.363624122706927,
-        "posterior_cluster": 0.316608663959365,
+        "posterior_cluster": 0.3166086587084686,
         "subject": "P18",
         "true_baseline": 4.231459074583617,
         "true_state": "cluster",
@@ -4141,7 +4306,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 4.058273993278866,
-        "posterior_cluster": 0.7437789030242449,
+        "posterior_cluster": 0.7437788907778439,
         "subject": "P18",
         "true_baseline": 3.990280706986381,
         "true_state": "cluster",
@@ -4150,7 +4315,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 3.8026209692704773,
-        "posterior_cluster": 0.9071538742698952,
+        "posterior_cluster": 0.9071538661740334,
         "subject": "P18",
         "true_baseline": 3.7826965432913684,
         "true_state": "cluster",
@@ -4159,7 +4324,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 3.2593281386177173,
-        "posterior_cluster": 0.9992299706362776,
+        "posterior_cluster": 0.9992299704318958,
         "subject": "P18",
         "true_baseline": 3.3178835346491904,
         "true_state": "cluster",
@@ -4168,7 +4333,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 3.1337071396880836,
-        "posterior_cluster": 0.845642067914546,
+        "posterior_cluster": 0.8456420497773185,
         "subject": "P18",
         "true_baseline": 3.2039589133813804,
         "true_state": "cluster",
@@ -4177,7 +4342,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 3.0285315224592284,
-        "posterior_cluster": 0.9519969887071099,
+        "posterior_cluster": 0.9519969772363798,
         "subject": "P18",
         "true_baseline": 3.1059030827806344,
         "true_state": "cluster",
@@ -4186,7 +4351,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.940473708893246,
-        "posterior_cluster": 0.024377373095714975,
+        "posterior_cluster": 0.024377370016540906,
         "subject": "P18",
         "true_baseline": 3.0215056576609305,
         "true_state": "calm",
@@ -4195,7 +4360,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.866747699699466,
-        "posterior_cluster": 0.20198954045600165,
+        "posterior_cluster": 0.20198951295021914,
         "subject": "P18",
         "true_baseline": 2.948864113008025,
         "true_state": "calm",
@@ -4204,7 +4369,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.8050209294372843,
-        "posterior_cluster": 0.026636333291470114,
+        "posterior_cluster": 0.026636329932347467,
         "subject": "P18",
         "true_baseline": 2.886340951950541,
         "true_state": "calm",
@@ -4213,7 +4378,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.7533404681354003,
-        "posterior_cluster": 0.9840883065112951,
+        "posterior_cluster": 0.9840883019080034,
         "subject": "P18",
         "true_baseline": 2.832526764699828,
         "true_state": "cluster",
@@ -4222,7 +4387,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 2.710071233927725,
-        "posterior_cluster": 0.9985780346425086,
+        "posterior_cluster": 0.9985780340855254,
         "subject": "P18",
         "true_baseline": 2.7862084635827586,
         "true_state": "cluster",
@@ -4231,7 +4396,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6738442618517273,
-        "posterior_cluster": 0.01449533113967041,
+        "posterior_cluster": 0.014495330140727881,
         "subject": "P18",
         "true_baseline": 2.7463419392421047,
         "true_state": "calm",
@@ -4240,7 +4405,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.6435133921327227,
-        "posterior_cluster": 0.0018086985328421713,
+        "posterior_cluster": 0.001808698276367143,
         "subject": "P18",
         "true_baseline": 2.712028498878069,
         "true_state": "calm",
@@ -4249,7 +4414,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.6181190076686875,
-        "posterior_cluster": 0.273266272507325,
+        "posterior_cluster": 0.2732662252503024,
         "subject": "P18",
         "true_baseline": 2.682494643626358,
         "true_state": "calm",
@@ -4258,7 +4423,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.596857673369742,
-        "posterior_cluster": 0.06434564068112833,
+        "posterior_cluster": 0.06434562578202131,
         "subject": "P18",
         "true_baseline": 2.657074616865168,
         "true_state": "calm",
@@ -4267,7 +4432,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.579056716629953,
-        "posterior_cluster": 0.011450399352020349,
+        "posterior_cluster": 0.01145039741188084,
         "subject": "P18",
         "true_baseline": 2.63519539442688,
         "true_state": "calm",
@@ -4276,7 +4441,7 @@
       {
         "count": 3.0,
         "fitted_baseline": 2.5641529454889644,
-        "posterior_cluster": 0.008946943427972885,
+        "posterior_cluster": 0.008946942360121814,
         "subject": "P18",
         "true_baseline": 2.6163637783347418,
         "true_state": "calm",
@@ -4285,7 +4450,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5516748299976166,
-        "posterior_cluster": 0.0025774261903793888,
+        "posterior_cluster": 0.0025774259747587355,
         "subject": "P18",
         "true_baseline": 2.6001552589546018,
         "true_state": "calm",
@@ -4294,7 +4459,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5412275838171614,
-        "posterior_cluster": 0.0024794855138757592,
+        "posterior_cluster": 0.002479485320960405,
         "subject": "P18",
         "true_baseline": 2.5862044481295126,
         "true_state": "calm",
@@ -4303,7 +4468,7 @@
       {
         "count": 0.0,
         "fitted_baseline": 2.5324806738542147,
-        "posterior_cluster": 0.0002659239641338654,
+        "posterior_cluster": 0.0002659239602369259,
         "subject": "P18",
         "true_baseline": 2.5741968780213003,
         "true_state": "calm",
@@ -4312,7 +4477,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.525157362592558,
-        "posterior_cluster": 0.05826296595591359,
+        "posterior_cluster": 0.05826296263811268,
         "subject": "P18",
         "true_baseline": 2.5638618643083873,
         "true_state": "calm",
@@ -4321,7 +4486,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 5.876222574172269,
-        "posterior_cluster": 0.1743477522883086,
+        "posterior_cluster": 0.17434775216211795,
         "subject": "P19",
         "true_baseline": 7.904168131179384,
         "true_state": "calm",
@@ -4330,7 +4495,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 5.324690177390085,
-        "posterior_cluster": 0.42150512717826083,
+        "posterior_cluster": 0.42150512670283613,
         "subject": "P19",
         "true_baseline": 7.1514106198747145,
         "true_state": "calm",
@@ -4339,7 +4504,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 4.8629221916129115,
-        "posterior_cluster": 0.01819316545627526,
+        "posterior_cluster": 0.018193165518582834,
         "subject": "P19",
         "true_baseline": 6.503506232437485,
         "true_state": "calm",
@@ -4348,7 +4513,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 4.476309063661888,
-        "posterior_cluster": 0.0021951886321974865,
+        "posterior_cluster": 0.0021951885868510875,
         "subject": "P19",
         "true_baseline": 5.945849835124253,
         "true_state": "calm",
@@ -4357,7 +4522,7 @@
       {
         "count": 7.0,
         "fitted_baseline": 4.152618954055886,
-        "posterior_cluster": 0.13288815260890444,
+        "posterior_cluster": 0.1328881468999765,
         "subject": "P19",
         "true_baseline": 5.465870539298939,
         "true_state": "calm",
@@ -4366,7 +4531,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.8816108639961784,
-        "posterior_cluster": 0.04334524342076971,
+        "posterior_cluster": 0.043345239981457,
         "subject": "P19",
         "true_baseline": 5.052748508280568,
         "true_state": "calm",
@@ -4375,7 +4540,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 3.654710557265609,
-        "posterior_cluster": 0.36272037481320735,
+        "posterior_cluster": 0.36272035639797473,
         "subject": "P19",
         "true_baseline": 4.69717107918422,
         "true_state": "calm",
@@ -4384,7 +4549,7 @@
       {
         "count": 11.0,
         "fitted_baseline": 3.4647392940229245,
-        "posterior_cluster": 0.975735232189209,
+        "posterior_cluster": 0.975735227617024,
         "subject": "P19",
         "true_baseline": 4.391122735553061,
         "true_state": "cluster",
@@ -4393,7 +4558,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 3.3056867069270264,
-        "posterior_cluster": 0.3648538006270261,
+        "posterior_cluster": 0.36485378503207444,
         "subject": "P19",
         "true_baseline": 4.127704474021515,
         "true_state": "cluster",
@@ -4402,7 +4567,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 3.172520642653508,
-        "posterior_cluster": 0.9910222594482798,
+        "posterior_cluster": 0.9910222576103948,
         "subject": "P19",
         "true_baseline": 3.900978271492042,
         "true_state": "cluster",
@@ -4411,7 +4576,7 @@
       {
         "count": 12.0,
         "fitted_baseline": 3.0610279535898557,
-        "posterior_cluster": 0.9989869631783556,
+        "posterior_cluster": 0.9989869628829455,
         "subject": "P19",
         "true_baseline": 3.7058332135597833,
         "true_state": "cluster",
@@ -4420,7 +4585,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.967681199968645,
-        "posterior_cluster": 0.12847513999940452,
+        "posterior_cluster": 0.12847512620693524,
         "subject": "P19",
         "true_baseline": 3.5378702972622045,
         "true_state": "calm",
@@ -4429,7 +4594,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.8895270494452308,
-        "posterior_cluster": 0.05307182976910487,
+        "posterior_cluster": 0.05307182067260459,
         "subject": "P19",
         "true_baseline": 3.3933032896658886,
         "true_state": "calm",
@@ -4438,7 +4603,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.8240928377280423,
-        "posterior_cluster": 0.14327399204714295,
+        "posterior_cluster": 0.14327397543460882,
         "subject": "P19",
         "true_baseline": 3.268873310239053,
         "true_state": "calm",
@@ -4447,7 +4612,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.769308337709485,
-        "posterior_cluster": 0.9953962652448958,
+        "posterior_cluster": 0.9953962636640536,
         "subject": "P19",
         "true_baseline": 3.161775426819926,
         "true_state": "cluster",
@@ -4456,7 +4621,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.7234402610213535,
-        "posterior_cluster": 0.9965254493211584,
+        "posterior_cluster": 0.9965254480486654,
         "subject": "P19",
         "true_baseline": 3.069595420561717,
         "true_state": "cluster",
@@ -4465,7 +4630,7 @@
       {
         "count": 6.0,
         "fitted_baseline": 2.685037419747076,
-        "posterior_cluster": 0.9210886267253139,
+        "posterior_cluster": 0.9210886113038738,
         "subject": "P19",
         "true_baseline": 2.9902553486834065,
         "true_state": "cluster",
@@ -4474,7 +4639,7 @@
       {
         "count": 9.0,
         "fitted_baseline": 2.65288481331215,
-        "posterior_cluster": 0.9970696006685474,
+        "posterior_cluster": 0.9970695995781998,
         "subject": "P19",
         "true_baseline": 2.9219667153696927,
         "true_state": "cluster",
@@ -4483,7 +4648,7 @@
       {
         "count": 10.0,
         "fitted_baseline": 2.625965187936534,
-        "posterior_cluster": 0.9964443738717481,
+        "posterior_cluster": 0.996444372542802,
         "subject": "P19",
         "true_baseline": 2.863190152977905,
         "true_state": "cluster",
@@ -4492,7 +4657,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.6034268525562925,
-        "posterior_cluster": 0.015075906731674252,
+        "posterior_cluster": 0.01507590559099625,
         "subject": "P19",
         "true_baseline": 2.812600692261741,
         "true_state": "calm",
@@ -4501,7 +4666,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5845567324182492,
-        "posterior_cluster": 0.0026144827739467682,
+        "posterior_cluster": 0.0026144825636489426,
         "subject": "P19",
         "true_baseline": 2.7690579346086084,
         "true_state": "calm",
@@ -4510,7 +4675,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5687578090171663,
-        "posterior_cluster": 0.002821003084037469,
+        "posterior_cluster": 0.002821002810915114,
         "subject": "P19",
         "true_baseline": 2.7315803336147364,
         "true_state": "calm",
@@ -4519,7 +4684,7 @@
       {
         "count": 4.0,
         "fitted_baseline": 2.555530231311932,
-        "posterior_cluster": 0.029448466552669382,
+        "posterior_cluster": 0.029448462051970558,
         "subject": "P19",
         "true_baseline": 2.6993230642032615,
         "true_state": "calm",
@@ -4528,7 +4693,7 @@
       {
         "count": 2.0,
         "fitted_baseline": 2.5444555012560386,
-        "posterior_cluster": 0.0028825656282721775,
+        "posterior_cluster": 0.0028825653463953288,
         "subject": "P19",
         "true_baseline": 2.6715589799893613,
         "true_state": "calm",
@@ -4537,7 +4702,7 @@
       {
         "count": 1.0,
         "fitted_baseline": 2.5351832332347675,
-        "posterior_cluster": 0.004168763575114882,
+        "posterior_cluster": 0.0041687633147616775,
         "subject": "P19",
         "true_baseline": 2.647662204936459,
         "true_state": "calm",
@@ -4546,7 +4711,7 @@
       {
         "count": 8.0,
         "fitted_baseline": 2.527420068228387,
-        "posterior_cluster": 0.9043257937951248,
+        "posterior_cluster": 0.9043257688796653,
         "subject": "P19",
         "true_baseline": 2.6270939863291094,
         "true_state": "cluster",

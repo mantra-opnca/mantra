@@ -34,8 +34,9 @@ from a spike whose findings are in [`../hidden_markov_spike/README.md`](../hidde
   and no sum-to-one constraint is needed. A logit is a `real` residual parameter or a constant, never a function
   of the prediction, and each logit is its own coordinate.
 - **The chain steps once per scored record.** A missing or excluded record contributes neither an emission nor a
-  transition (the chain continues across the gap); a censored record is an explicit error. Records are scored in
-  execution order, per subject and endpoint.
+  transition (the chain continues across the gap); a censored record still steps the chain, scored by the state's
+  own censored branch (a continuous library family's CDF) where one exists, else an explicit error. Records are
+  scored in execution order, per subject and endpoint.
 - The likelihood is `-ln p(y_1..y_T)` from the forward recursion in log space, generic over the dual-number
   types, so the value, eta gradient and Hessian, the joint `[fixed; residual; eta]` derivatives through order 4,
   the Hessian-vector jet and the forward directional derivative all come from one function
@@ -53,8 +54,10 @@ from a spike whose findings are in [`../hidden_markov_spike/README.md`](../hidde
 | information kind `monte_carlo_expected_fim`, geometry with that kind, `uncertainty` | run |
 | weighted-Jacobian expected information, `individual_expected_fim_at_eta_zero`, the eta identifiability screen (`unidentifiable_eta_policy != ignore`), `FisherScoring` eta optimizer | explicit error: they need a per-record Fisher weight, which a chain does not have |
 | block-eliminated (arrow-structured) occasion carrier | explicit error: it assumes occasion blocks couple only through eta, and a chain couples every pair of records |
-| diagnostics (IWRES, CWRES, NPDE, epsilon shrinkage) | explicit error: a record's residual under a chain depends on the smoothed state posterior, which is not provided |
-| censored records | explicit error (as for every kind without a censored branch) |
+| diagnostics (IWRES, CWRES, NPDE, epsilon shrinkage) | explicit error: use `mantra decode` instead (state probabilities, Viterbi path, forward pseudo-residuals) |
+| `mantra decode`: predicted/filtered/smoothed state probabilities, Viterbi path, forward pseudo-residuals | run, at each subject's conditional mode |
+| censored records on a continuous library emission (normal, lognormal, Weibull, ...) | scored by that state's own CDF; steps the chain like any other record |
+| censored records on a discrete or `mixed_likelihood` emission | explicit error (no closed-form CDF branch) |
 | PharmPy translation | explicit unsupported error |
 
 ## A worked example with no PK in it: weekly seizure counts
@@ -107,11 +110,25 @@ vanish there), not a value check.
    below zero is a record error, and it aborts that fit; a log-link baseline avoids it.
 3. **The fitter's metric is a Monte Carlo estimate** (16 simulated population replicates per assembly, a fixed
    seed): a noisy preconditioner, not an exact expected information, with cross-block information dropped. It costs
-   about 16 extra gradient evaluations per outer iteration.
-4. **No diagnostics.** IWRES/CWRES/NPDE need the smoothed state posterior; decoding (per-record state
-   probabilities, the Viterbi path) is not provided either.
-5. **No censoring**, **no time-dependent transitions** (one step per scored record, whatever the gap) and **no
-   IOV block elimination**.
+   about 16 extra gradient evaluations per outer iteration. This is not specific to hidden-Markov chains: it is now
+   the metric for *any* likelihood whose closed-form Fisher weight is `Unsupported` (e.g. `beta_proportion`), and
+   it extends to the occasion-aware fitter (fixed, Omega, Pi and residual blocks) for a chain with IOV.
+4. **A chain's transition and initial-state logits recover poorly on a short, thin per-subject occasion design.**
+   With state-independent IOV (see "Generality" below), the fixed effects (`CL`, `V`) recover tightly across
+   independently simulated datasets, but the chain's own logits do not — one seed's estimate can be far from the
+   truth, and none of the runs meets the strict gradient certificate. The design here gives each subject only 2
+   occasions and about 5 transitions total, which is thin for 3 logit parameters; whether this is fixable with more
+   data, more iterations, or needs the log-determinant fix in (1) is not established.
+5. **No IOV block elimination.** A chain couples every pair of occasion blocks, so the arrow-structured
+   block-eliminated carrier is rejected outright; the dense occasion-aware carrier is the only path, and its cost
+   scales accordingly with the occasion count.
+6. **A discrete emission (Poisson, a mixture, a category) has no censored branch and no closed-form CDF for
+   decoding's pseudo-residuals**: the CDF is summed from the mass function over integer support from 0, which is
+   an explicit error outside that support. Continuous library families with a left/right/interval censored branch
+   (normal, lognormal, Weibull, ...) are censorable; a `mixed_likelihood` emission is not.
+7. **No continuous-time (generator-matrix) transitions.** Gap-dependent transition logits
+   (`coefficient * ln(1 + dt)` or `dt` directly) let a chain react to uneven spacing, but this is not the same as
+   a continuous-time Markov chain generator (`exp(Q dt)`); that is a larger, separate piece of work.
 
 <!-- evidence:start -->
 ### Scenarios
@@ -120,6 +137,8 @@ vanish there), not a value check.
 |---|--:|---|
 | `two_state` | 2 | Two states on a one-compartment prediction: quiet: poisson(lambda = exp(pred)); active: poisson(lambda = exp(pred + DELTA)); initial and transition probabilities are relative logits (PI_ACTIVE, T_QA, T_AQ) |
 | `three_state_mixed` | 3 | Three states, the third a zero-inflated Poisson: quiet and active as above; burst: mixed_likelihood, a point mass at 0 beside poisson(lambda = exp(pred + DELTA_B)), weight logit Z |
+| `biomarker` | 2 | A continuous biomarker with left and right censoring: low: normal(pred, SIG); high: normal(pred + SHIFT, SIG); a censored record steps the chain with each state's own CDF mass |
+| `two_state_gap` | 2 | Two states with gap-dependent transitions: as two_state; logit(quiet -> active) = T_QA + G_QA ln(1 + dt), logit(active -> quiet) = T_AQ + G_AQ ln(1 + dt); dt is the time since the previous scored record (a missing record's slot is included) |
 
 ### Accuracy against scipy and the independent oracle
 
@@ -129,6 +148,8 @@ The production subject-level forward algorithm scores every case of a committed 
 |---|--:|--:|--:|---|--:|
 | `two_state` | 24 | 5.7e-16 | 3.8e-16 | 3.7e-16 / 2.0e-16 | 0.82 |
 | `three_state_mixed` | 24 | 1.0e-15 | 3.4e-16 | 3.2e-16 / 2.0e-16 | 1.03 |
+| `biomarker` | 24 | 2.3e-16 | 7.8e-16 | 1.7e-16 / 1.1e-16 | 0.14 |
+| `two_state_gap` | 24 | 9.9e-16 | 2.0e-16 | 0.0e+00 / 0.0e+00 | 1.79 |
 
 ### Derivatives
 
@@ -157,6 +178,65 @@ Simulation draws the latent path (one step per scored record) and then each reco
 
 Score-mean check (`two_state`): worst |z| `1.24` when the scorer is the sampler's model (limit `4.5`), `27.8` when `T_QA` is off by 0.8 (must exceed `8`).
 
+### State decoding and forward pseudo-residuals
+
+`mantra decode` reports, at each subject's conditional mode, the predicted/filtered/smoothed state probabilities (forward-backward), the Viterbi most probable path, and forward pseudo-residuals (`Phi^-1` of the forward predictive CDF; uniform, hence `N(0, 1)`, when the model is right). All four agree with brute-force enumeration of every state path to machine precision, and the pseudo-residuals are calibrated under the sampling model but not under a shifted one.
+
+| scenario | scored records | max error: predicted | filtered | smoothed | Viterbi log-prob. error |
+|---|--:|--:|--:|--:|--:|
+| `two_state` | 5 | 1.1e-16 | 1.1e-16 | 3.2e-15 | 1.4e-14 |
+| `three_state_mixed` | 3 | 1.1e-16 | 2.2e-16 | 8.9e-16 | 3.6e-15 |
+| `biomarker` | 5 | 6.7e-15 | 1.3e-14 | 3.4e-15 | 1.4e-12 |
+| `two_state_gap` | 5 | 1.1e-16 | 3.3e-16 | 5.6e-16 | 7.1e-15 |
+
+| scenario | wrong parameter | matched mean, sd, KS | wrong (+shift) mean, sd, KS |
+|---|---|---|---|
+| `biomarker` | `SHIFT` +1.5 | -0.009, 0.990, 0.008 | -0.197, 0.797, 0.134 |
+| `two_state` | `DELTA` +1.5 | +0.005, 0.968, 0.022 | +0.017, 0.792, 0.176 |
+
+Limits: decoding agreement `1e-09`; matched KS `< 0.05`; wrong-model KS `> 0.1` (11200 records per matched run).
+
+![Decoding](assets/hidden-markov-decoding.png)
+
+### Censored emissions
+
+A state's censored branch (the library family's own CDF) scores a censored record without dropping it from the chain: the record still steps the transition, contributing `ln F_k(lloq)` (or the right/interval form) instead of the density. Checked against the scipy grid and the Rust oracle above (the `biomarker` row) and, here, against a long simulated run with a fixed detection limit.
+
+On a 40-record run at `LLOQ = 1`: 23 records fell below it (23 of 27 true-`low` weeks, 0 of 13 true-`high` weeks), and the Viterbi path recovered the true state in 100% of records despite the censoring.
+
+![Censoring](assets/hidden-markov-censoring.png)
+
+### Gap-dependent transitions
+
+A transition target may carry `gap_terms`: `logit + sum coefficient * g(dt)`, `dt` the time since the previous *scored* record (a missing record's slot is included in the gap, not stepped separately). Simulated frequencies over 6000 subjects agree with the model probabilities at every tested gap (worst |z| `2.01`, limit `4.5`); `G_QA = 0.6`, `G_AQ = -0.5`.
+
+![Gap-dependent transitions](assets/hidden-markov-gap.png)
+
+### Generality: the Monte Carlo metric is not hidden-Markov-only
+
+The Monte Carlo score-outer-product metric applies to any likelihood with no usable per-record Fisher weight, not only a hidden-Markov chain: `beta_proportion` (needs trigamma for a closed form) used to be refused by every Fisher-type optimizer and had to run under a gradient-only one (`Lbfgs`); it now fits through the **default `Rtr`**.
+
+| | over 9 seeds |
+|---|---|
+| truth (`KAPPA`) | 40 |
+| median estimate | 39.44 |
+| converged (strict `1e-5` certificate) | 9/9 |
+
+A hidden-Markov chain with a **state-independent** occasion-level random effect (IOV on `CL`, the chain running unchanged across the occasion switch) fits through the occasion-aware trust-region fitter (`fit_trust_region_occasion_experimental`), whose metric is likewise the Monte Carlo score outer product of the occasion-aware closure (fixed, Omega, Pi and residual blocks), over 3 independently simulated datasets refit from the same perturbed start. `CL` and `V` (fixed effects driven directly by the observed concentrations) recover to a tight median; the chain's own logits (`PI`, `T_CB`, `T_BC`) do not, and are reported rather than asserted tight (see the note below the table).
+
+| parameter | truth | perturbed start | median fitted | per-seed estimates | median rel. error |
+|---|--:|--:|--:|---|--:|
+| `CL` | 4 | 4.89 | 4.89 | 4.89, 7.28, 3.64 | 22% |
+| `V` | 20 | 24.4 | 21.3 | 21.3, 17.2, 27.1 | 6% |
+| `SHIFT` | 2 | 2.4 | 2.1 | 1.51, 2.38, 2.1 | 5% |
+| `PI` | -0.4 | -0.7 | 0.832 | 0.832, -1.41, 0.869 | 246% |
+| `T_CB` | -1.1 | -0.7 | -0.655 | -0.655, 2.95, -1.02 | 40% |
+| `T_BC` | -0.7 | -1 | -2.49 | -2.49, -15.2, -0.693 | 255% |
+
+None of the 3 runs met the strict `1e-5` gradient certificate within 40 iterations (a short, thin design: 2 occasions and about 6 scored records per subject), though every run's trust-region objective did not increase from its start; per-seed objectives and iteration counts are in `reports/evidence.json`. The fit's own metric is confirmed Monte Carlo in every run (`metric_is_monte_carlo: True`). Parameter uncertainty (`estimate_occasion_parameter_uncertainty`, the same Monte Carlo estimate read as a dense covariance) returns status `Warning` rather than erroring, on the first seed's fit (8.2 s). The chain-logit instability on this short, thin per-subject design (transition and initial-state parameters estimated from only ~5 transitions per subject) is noted as an open problem alongside the Laplace-approximation caveat below.
+
+![Generality](assets/hidden-markov-generality.png)
+
 ### Expected information: the Monte Carlo score outer product
 
 On the seizure chain at its true parameters (8 subjects, 60 simulated replicates, 480 subject scores, 0.8 s) the per-subject score outer product `(1/S) sum s s^T` is positive semi-definite and has the same diagonal scale as the mean observed Laplace Hessian of the same replicates (ratio within `3`x; they differ because the Laplace approximation is not exact). The observed curvature is not a usable metric on its own: **95%** of the subject Hessians are not positive definite.
@@ -178,16 +258,16 @@ Each of 9 datasets simulates 20 subjects for 26 weeks from the true chain (rando
 
 | parameter | truth | median | IQR | relative error |
 |---|--:|--:|---|--:|
-| `R0` | 6 | 6.25 | 5.95 to 6.34 | 4.2% |
-| `K` | 0.15 | 0.165 | 0.137 to 0.177 | 10.2% |
-| `RINF` | 2.5 | 2.45 | 2.44 to 2.49 | 1.9% |
-| `BURST` | 6 | 6.32 | 5.89 to 6.36 | 5.3% |
+| `R0` | 6 | 6.07 | 5.95 to 6.34 | 1.1% |
+| `K` | 0.15 | 0.152 | 0.132 to 0.177 | 1.5% |
+| `RINF` | 2.5 | 2.45 | 2.41 to 2.49 | 2.0% |
+| `BURST` | 6 | 5.9 | 5.71 to 6.36 | 1.7% |
 | `PI` | -0.7 | -0.684 | -1.05 to -0.084 | 2.3% |
 | `T_CB` | -1.4 | -1.45 | -1.46 to -1.4 | 3.5% |
 | `T_BC` | -0.6 | -0.599 | -0.711 to -0.518 | 0.2% |
-| `omega R0` (variance) | 0.09 | 0.07 | | 22% |
+| `omega R0` (variance) | 0.09 | 0.0496 | | 45% |
 
-Of 9 fits, 6 met the strict `1e-5` gradient certificate, 2 returned without it (all below a final gradient norm of `8e-04`) and 1 raised an error (seed(s) 8: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `6.3` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
+Of 9 fits, 7 met the strict `1e-5` gradient certificate, 2 returned without it (all below a final gradient norm of `8e-04`) and 0 raised an error (seed(s) none: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `6.1` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
 
 
 ### The worked example: simulated data and latent states
@@ -286,17 +366,17 @@ Residual coordinate layout (the chain's `parameter_ids`, emission parameters fir
 
 #### Coordinates and the fitters' metric
 
-The Laplace closure's `theta` is `[fixed_log; residual; omega_log_cholesky; pi]`: 3 fixed, 4 residual and 1 Omega coordinate(s) here (`log_R0`, `log_K`, `log_RINF`, `log_BURST`, `PI`, `T_CB`, `T_BC`, `omega_log_cholesky_0_0`). The fitters' Fisher-type metric is block-diagonal `[fixed | omega | residual]`. With no per-record Fisher weight it is the diagonal blocks of a Monte Carlo score outer product: 16 simulated population replicates of 20 subjects give 320 subject scores and cost `0.43` s per assembly (once per accepted iterate, shared by the three blocks).
+The Laplace closure's `theta` is `[fixed_log; residual; omega_log_cholesky; pi]`: 3 fixed, 4 residual and 1 Omega coordinate(s) here (`log_R0`, `log_K`, `log_RINF`, `log_BURST`, `PI`, `T_CB`, `T_BC`, `omega_log_cholesky_0_0`). The fitters' Fisher-type metric is block-diagonal `[fixed | omega | residual]`. With no per-record Fisher weight it is the diagonal blocks of a Monte Carlo score outer product: 16 simulated population replicates of 20 subjects give 320 subject scores and cost `0.48` s per assembly (once per accepted iterate, shared by the three blocks).
 
 #### Which paths run the chain, and their cost
 
 | path | `hidden_markov_likelihood` (ms) | plain Poisson (ms) | ratio |
 |---|--:|--:|--:|
-| objective value | 0.0743 | 0.0352 | 2.1x |
-| eta gradient + Hessian | 0.228 | 0.157 | 1.4x |
-| joint gradient + Hessian | 1.07 | 0.691 | 1.5x |
-| joint orders 3+4 (dense) | 46.5 | 4.86 | 9.6x |
-| two-phase adjoint gradient | 4.79 | 2.45 | 2.0x |
+| objective value | 0.0793 | 0.0363 | 2.2x |
+| eta gradient + Hessian | 0.232 | 0.158 | 1.5x |
+| joint gradient + Hessian | 1.07 | 0.701 | 1.5x |
+| joint orders 3+4 (dense) | 47.9 | 5.1 | 9.4x |
+| two-phase adjoint gradient | 4.93 | 2.52 | 2.0x |
 
 Timings are one call on a 26-record `generic_ode` subject on the same baseline (the chain against a plain per-record Poisson); the dense third/fourth-order tensors dominate. The forward recursion itself is linear in the record count and about `K^2` in the state count.
 
@@ -308,7 +388,15 @@ Timings are one call on a 26-record `generic_ode` subject on the same baseline (
 
 ![Sampler](assets/hidden-markov-sampler.png)
 
+![Decoding](assets/hidden-markov-decoding.png)
+
+![Censoring](assets/hidden-markov-censoring.png)
+
+![Gap-dependent transitions](assets/hidden-markov-gap.png)
+
 ![Information](assets/hidden-markov-information.png)
 
 ![Recovery](assets/hidden-markov-recovery.png)
+
+![Generality](assets/hidden-markov-generality.png)
 <!-- evidence:end -->
