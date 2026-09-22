@@ -577,7 +577,8 @@ pub fn compute_population_diagnostics(
         return Err(MantraError::Unsupported(
             "compute_population_diagnostics does not support a hidden_markov_likelihood: IWRES, \
              CWRES, NPDE and epsilon shrinkage are defined per record, and a record's residual \
-             under a latent chain depends on the smoothed state posterior, which is not provided"
+             under a latent chain depends on the smoothed state posterior, which `mantra decode` reports (state probabilities, the Viterbi path and forward \
+             pseudo-residuals)"
                 .into(),
         ));
     }
@@ -1130,6 +1131,18 @@ pub fn compute_population_diagnostics_for_occasion_block(
     request: &crate::occasion_diagnostics::OccasionDiagnosticsRequest,
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<PopulationDiagnostics> {
+    if model
+        .endpoints
+        .iter()
+        .any(|endpoint| crate::hidden_markov::is_hidden_markov(&endpoint.residual))
+    {
+        return Err(MantraError::Unsupported(
+            "compute_population_diagnostics_for_occasion_block does not support a \
+             hidden_markov_likelihood: its per-record residuals depend on the smoothed state \
+             posterior (see `mantra decode`)"
+                .into(),
+        ));
+    }
     if model.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "compute_population_diagnostics_for_occasion_block needs an occasion-level block \

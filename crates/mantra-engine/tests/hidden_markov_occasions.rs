@@ -46,6 +46,8 @@ const T_BC: f64 = -0.7;
 
 fn oracle() -> Oracle {
     Oracle {
+        gap_log1p: vec![],
+        times: vec![],
         initial_logits: vec![0.0, PI],
         transition_logits: vec![vec![0.0, T_CB], vec![T_BC, 0.0]],
         emissions: vec![

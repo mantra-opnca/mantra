@@ -66,6 +66,7 @@ pub use variability::{
 
 pub mod custom_likelihood;
 mod hidden_markov;
+pub mod hidden_markov_decoding;
 mod higher_order_likelihood;
 mod likelihood_derivatives;
 
@@ -3556,7 +3557,7 @@ pub(crate) fn add_hidden_markov_dual(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(f64, HigherOrderDual)> =
+        let records: Vec<(hidden_markov::Obs, HigherOrderDual)> =
             hidden_markov::scored(members.iter().map(|s| &s.prediction))?
                 .into_iter()
                 .map(|(i, y)| (y, widen_structural(&members[i].dual, p, r, eta_width)))

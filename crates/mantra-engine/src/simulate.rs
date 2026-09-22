@@ -268,6 +268,18 @@ pub fn simulate_subject_stochastic(
     add_residual_noise(model, subject, replicate, config, predictions, &eta)
 }
 
+/// Whether a simulated value falls in the censoring region of a template record's limits.
+fn is_censored(limits: mantra_types::CensoringLimits, value: f64) -> bool {
+    match (limits.direction(), limits.lloq, limits.uloq) {
+        (Some(CensoringDirection::Left), Some(lloq), _) => value < lloq,
+        (Some(CensoringDirection::Right), _, Some(uloq)) => value > uloq,
+        (Some(CensoringDirection::Interval), Some(lloq), Some(uloq)) => {
+            lloq < value && value < uloq
+        }
+        _ => false,
+    }
+}
+
 /// Turns one subject's noise-free predictions into simulated records: draws residual noise on the
 /// subject's `"residual_error"` stream (when enabled) and re-derives censoring against each
 /// record's LLOQ. Shared by the eta-only and occasion-aware stochastic simulators so both apply
@@ -322,15 +334,19 @@ fn add_residual_noise(
                     (residual_rng.as_mut(), chains[pred.endpoint].as_mut())
                 {
                     if pred.record_state == PredictionRecordState::Censored {
-                        return Err(MantraError::Unsupported(
-                            "a hidden_markov_likelihood does not define a censored branch, so a \
-censored template record cannot be simulated"
-                                .into(),
-                        ));
+                        if let Some(direction) = pred.censoring().direction() {
+                            sampler.require_censoring(direction)?;
+                        }
                     }
-                    let (value, state) = sampler.draw(pred.prediction, rng)?;
+                    let (value, state) = sampler.draw(pred.prediction, pred.time, rng)?;
                     hidden_state = Some(state);
-                    (Some(value), PredictionRecordState::Observed)
+                    // A censored template record steps the chain and is re-derived against its limits
+                    // like any other record: the emission was drawn from the state reached.
+                    if is_censored(pred.censoring(), value) {
+                        (Some(value), PredictionRecordState::Censored)
+                    } else {
+                        (Some(value), PredictionRecordState::Observed)
+                    }
                 } else if let Some(rng) = residual_rng.as_mut() {
                     let noisy = sample_observation_noise_with_lag(
                         model.endpoint_residual(pred.endpoint),
@@ -338,16 +354,7 @@ censored template record cannot be simulated"
                         pred.lag,
                         rng,
                     )?;
-                    let limits = pred.censoring();
-                    let censored = match (limits.direction(), limits.lloq, limits.uloq) {
-                        (Some(CensoringDirection::Left), Some(lloq), _) => noisy < lloq,
-                        (Some(CensoringDirection::Right), _, Some(uloq)) => noisy > uloq,
-                        (Some(CensoringDirection::Interval), Some(lloq), Some(uloq)) => {
-                            lloq < noisy && noisy < uloq
-                        }
-                        _ => false,
-                    };
-                    if censored {
+                    if is_censored(pred.censoring(), noisy) {
                         (Some(noisy), PredictionRecordState::Censored)
                     } else {
                         (Some(noisy), PredictionRecordState::Observed)

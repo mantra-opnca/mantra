@@ -37,6 +37,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
 
+/// Simulated population replicates behind a Monte Carlo uncertainty metric (larger than the fit's own
+/// preconditioner, since a covariance is read off it).
+pub const MONTE_CARLO_UNCERTAINTY_SAMPLES: usize = 100;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum OccasionExperimentalMetricKind {
@@ -168,6 +172,10 @@ impl<'a> OccasionMetricField<'a> {
         if let Some(resolved) = self.conditional_fixed_block.get() {
             return Ok(*resolved);
         }
+        if self.model.uses_monte_carlo_information() {
+            // The Monte Carlo metric is one dense estimate with no separate fixed block to switch.
+            return Ok(false);
+        }
         let at_zero = occasion_expected_information_blocks_cached(
             self.model,
             self.population,
@@ -233,6 +241,17 @@ impl<'a> OccasionMetricField<'a> {
     }
 
     pub fn provenance(&self) -> Result<OccasionMetricProvenance> {
+        if self.model.uses_monte_carlo_information() {
+            return Ok(OccasionMetricProvenance {
+                kind: self.kind,
+                objective: "none: optimization-style metric evaluated around a LaplaceContinuous joint_laplace fit".into(),
+                expectation: format!("Monte Carlo score outer product of the occasion-aware closure over {} simulated population replicates (fixed keyed seed): E[score score^T] estimated subject by subject; the likelihood has no usable per-record Fisher weight (a latent chain, or a family with no closed form)", MONTE_CARLO_UNCERTAINTY_SAMPLES),
+                chart: "declared fixed-effect domain charts; residual on its declared chart; Omega log-Cholesky; Pi log-Cholesky".into(),
+                random_effect_treatment: "marginalized by the joint_laplace closure at each simulated subject's own conditional mode".into(),
+                block_treatment: "dense over every coordinate (cross-information included); a noisy estimate, not an exact information".into(),
+                ridge: self.ridge,
+            });
+        }
         Ok(OccasionMetricProvenance {
             kind: self.kind,
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous joint_laplace fit".into(),
@@ -262,6 +281,9 @@ impl<'a> OccasionMetricField<'a> {
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
         let candidate = self.apply_coordinates(coordinates)?;
+        if candidate.uses_monte_carlo_information() {
+            return self.monte_carlo_metric_at(&candidate);
+        }
         let mut blocks = occasion_expected_information_blocks_cached(
             &candidate,
             self.population,
@@ -278,6 +300,32 @@ impl<'a> OccasionMetricField<'a> {
             )?;
         }
         let mut values = assemble_occasion_metric_dense(&blocks);
+        apply_relative_ridge(&mut values, self.ridge);
+        MetricTensor::new(values)
+    }
+
+    /// The dense Monte Carlo score information in `[fixed; omega; pi; residual]` order (the closure's
+    /// own layout is `[fixed; residual; omega; pi]`).
+    fn monte_carlo_metric_at(&self, candidate: &ExecutableModelPlan) -> Result<MetricTensor> {
+        let information = mantra_information::monte_carlo_occasion_score_information(
+            candidate,
+            self.population,
+            self.policy,
+            MONTE_CARLO_UNCERTAINTY_SAMPLES,
+            crate::MONTE_CARLO_METRIC_SEED,
+        )?;
+        let p = candidate.fixed_parameter_ids.len();
+        let r = candidate.residual_parameter_ids().len();
+        let dimension = information.values.len();
+        // theta index of each output coordinate: fixed, then omega and pi (theta order after the
+        // residual block), then residual.
+        let mut order: Vec<usize> = (0..p).collect();
+        order.extend(p + r..dimension);
+        order.extend(p..p + r);
+        let mut values: Vec<Vec<f64>> = order
+            .iter()
+            .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
+            .collect();
         apply_relative_ridge(&mut values, self.ridge);
         MetricTensor::new(values)
     }

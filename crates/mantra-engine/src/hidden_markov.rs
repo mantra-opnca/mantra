@@ -37,29 +37,50 @@ pub(crate) fn is_hidden_markov(residual: &ResidualError) -> bool {
     chain(residual).is_some()
 }
 
-/// The records a chain scores, in the order given: `(position in the input, observation)` for
-/// observed records only. Missing and excluded records are skipped (no step); a censored record is
-/// an error.
+/// What a scored record tells the chain: an observed value, or a censoring limit (a value known only
+/// to lie beyond it). A censored record still steps the chain; its emission is the state's own
+/// censored-branch mass.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Obs {
+    pub value: Option<f64>,
+    pub limits: CensoringLimits,
+    /// The record's time, from which the gap since the previous scored record is read.
+    pub time: f64,
+}
+
+/// The records a chain scores, in the order given: `(position in the input, observation)` for observed
+/// and censored records. Missing and excluded records are skipped (no step).
 pub(crate) fn scored<'a>(
     predictions: impl IntoIterator<Item = &'a Prediction>,
-) -> Result<Vec<(usize, f64)>> {
+) -> Result<Vec<(usize, Obs)>> {
     let mut rows = Vec::new();
     for (position, prediction) in predictions.into_iter().enumerate() {
-        match prediction.record_state {
+        let obs = match prediction.record_state {
             PredictionRecordState::Excluded | PredictionRecordState::Missing => continue,
             PredictionRecordState::Censored => {
-                return Err(MantraError::Unsupported(
-                    "a hidden_markov_likelihood does not define a censored branch; a censored record \
-would need each state's CDF mass, so it is rejected rather than dropped or treated as observed"
-                        .into(),
-                ));
+                let limits = prediction.censoring();
+                if limits.direction().is_none() {
+                    return Err(MantraError::Validation(
+                        "a censored record carries no censoring limit".into(),
+                    ));
+                }
+                Obs {
+                    value: None,
+                    limits,
+                    time: prediction.time,
+                }
             }
-            PredictionRecordState::Observed => {}
-        }
-        let observation = prediction.observation.ok_or_else(|| {
-            MantraError::Validation("an observed record carries no observation value".into())
-        })?;
-        rows.push((position, observation));
+            PredictionRecordState::Observed => Obs {
+                value: Some(prediction.observation.ok_or_else(|| {
+                    MantraError::Validation(
+                        "an observed record carries no observation value".into(),
+                    )
+                })?),
+                limits: CensoringLimits::NONE,
+                time: prediction.time,
+            },
+        };
+        rows.push((position, obs));
     }
     Ok(rows)
 }
@@ -76,6 +97,64 @@ fn logsumexp<D: DualNumber>(terms: &[D], dimension: usize) -> Result<D> {
         sum = sum.add_owned(&term.subtract(&shift).exp());
     }
     Ok(sum.log()?.add(&shift))
+}
+
+/// `g(dt)` of a gap term. A non-positive gap under `log` (two records at one time) is an explicit
+/// error, never a silent zero.
+pub(crate) fn gap_value(transform: mantra_model::LagTransform, dt: f64) -> Result<f64> {
+    use mantra_model::LagTransform;
+    match transform {
+        LagTransform::Identity => Ok(dt),
+        LagTransform::Log if dt > 0.0 => Ok(dt.ln()),
+        LagTransform::Log1p if dt > -1.0 => Ok(dt.ln_1p()),
+        _ => Err(MantraError::Numerical(format!(
+            "a hidden-Markov gap term received the gap {dt}, outside the domain of its transform"
+        ))),
+    }
+}
+
+/// The transition rows' relative logits at gap `dt`: each base logit plus its gap terms.
+fn gap_logit_rows<D: DualNumber>(
+    chain: &CompiledCustomLikelihood,
+    parameters: &BTreeMap<SemanticId, D>,
+    dt: f64,
+    dimension: usize,
+) -> Result<Vec<Vec<D>>> {
+    let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
+    let lookup = |logit: &CompiledHmmLogit| -> Result<D> {
+        match logit {
+            CompiledHmmLogit::Constant(v) => Ok(D::constant(*v, dimension)),
+            CompiledHmmLogit::Residual(i) => parameters
+                .get(&chain.parameter_ids[*i])
+                .cloned()
+                .ok_or_else(|| MantraError::Validation("hidden-Markov logit has no value".into())),
+        }
+    };
+    let mut rows = Vec::with_capacity(hmm.transition.len());
+    for (j, row) in hmm.transition.iter().enumerate() {
+        let mut values = Vec::with_capacity(row.len());
+        for (k, logit) in row.iter().enumerate() {
+            let mut value = lookup(logit)?;
+            for term in &hmm.transition_gap[j][k] {
+                let g = D::constant(gap_value(term.transform, dt)?, dimension);
+                let coefficient = match term.coefficient {
+                    mantra_model::CompiledLagCoefficient::Constant(v) => D::constant(v, dimension),
+                    mantra_model::CompiledLagCoefficient::Residual(i) => parameters
+                        .get(&chain.parameter_ids[i])
+                        .cloned()
+                        .ok_or_else(|| {
+                            MantraError::Validation(
+                                "hidden-Markov gap coefficient has no value".into(),
+                            )
+                        })?,
+                };
+                value = value.add(&coefficient.multiply(&g));
+            }
+            values.push(value);
+        }
+        rows.push(values);
+    }
+    Ok(rows)
 }
 
 /// `ln softmax` of a row of relative logits: `logit_k - logsumexp_j logit_j`.
@@ -100,7 +179,11 @@ fn log_softmax<D: DualNumber>(
             }
         })
         .collect::<Result<_>>()?;
-    let norm = logsumexp(&values, dimension)?;
+    log_softmax_values(&values, dimension)
+}
+
+fn log_softmax_values<D: DualNumber>(values: &[D], dimension: usize) -> Result<Vec<D>> {
+    let norm = logsumexp(values, dimension)?;
     Ok(values.iter().map(|v| v.subtract(&norm)).collect())
 }
 
@@ -110,7 +193,7 @@ fn log_softmax<D: DualNumber>(
 #[allow(clippy::needless_range_loop)]
 pub(crate) fn forward_nll<D: DualNumber>(
     chain: &CompiledCustomLikelihood,
-    records: &[(f64, D)],
+    records: &[(Obs, D)],
     parameters: &BTreeMap<SemanticId, D>,
     dimension: usize,
 ) -> Result<D> {
@@ -128,14 +211,24 @@ pub(crate) fn forward_nll<D: DualNumber>(
         .map(|row| log_softmax(row, chain, parameters, dimension))
         .collect::<Result<_>>()?;
     let definitions = BTreeMap::new();
-    let emission_nll = |record: &(f64, D), state: usize| -> Result<D> {
+    let emission_nll = |record: &(Obs, D), state: usize| -> Result<D> {
+        let emission = &hmm.states[state].emission;
+        let (expression, observation) = match record.0.value {
+            Some(y) => (&emission.observed_nll, Some(y)),
+            None => {
+                let direction = record.0.limits.direction().ok_or_else(|| {
+                    MantraError::Validation("a censored record carries no censoring limit".into())
+                })?;
+                (emission.censored_slot(direction)?, None)
+            }
+        };
         evaluate_likelihood_expression_forward_with_lag(
-            &hmm.states[state].emission.observed_nll,
+            expression,
             &definitions,
             parameters,
             &record.1,
-            Some(record.0),
-            CensoringLimits::NONE,
+            observation,
+            record.0.limits,
             None,
         )
     };
@@ -143,7 +236,19 @@ pub(crate) fn forward_nll<D: DualNumber>(
     for (k, initial) in log_initial.iter().enumerate() {
         alpha.push(initial.subtract(&emission_nll(&records[0], k)?));
     }
-    for record in &records[1..] {
+    for (step, record) in records[1..].iter().enumerate() {
+        let gap_rows: Option<Vec<Vec<D>>> = if hmm.has_gap_terms() {
+            let dt = record.0.time - records[step].0.time;
+            let rows = gap_logit_rows(chain, parameters, dt, dimension)?;
+            Some(
+                rows.iter()
+                    .map(|row| log_softmax_values(row, dimension))
+                    .collect::<Result<_>>()?,
+            )
+        } else {
+            None
+        };
+        let log_transition = gap_rows.as_ref().unwrap_or(&log_transition);
         let mut next = Vec::with_capacity(states);
         for k in 0..states {
             let arrivals: Vec<D> = (0..states)
@@ -182,7 +287,7 @@ pub(crate) fn value_for_plan(
         };
         let members: Vec<&Prediction> =
             predictions.iter().filter(|p| p.endpoint == index).collect();
-        let records: Vec<(f64, SecondOrderDual)> = scored(members.iter().copied())?
+        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().copied())?
             .into_iter()
             .map(|(i, y)| (y, SecondOrderDual::constant(members[i].prediction, 0)))
             .collect();
@@ -210,7 +315,7 @@ pub(crate) fn eta_second_order(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(f64, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
+        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
             .into_iter()
             .map(|(i, y)| {
                 let s = members[i];
@@ -253,7 +358,7 @@ pub(crate) fn eta_first_order(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(f64, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
+        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
             .into_iter()
             .map(|(i, y)| {
                 let s = members[i];
@@ -318,7 +423,7 @@ pub(crate) fn joint_second_order(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(f64, SecondOrderDual)> = scored(members.iter().map(|s| s.prediction))?
+        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| s.prediction))?
             .into_iter()
             .map(|(i, y)| {
                 let s = members[i];
@@ -379,7 +484,7 @@ pub(crate) fn directional(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(f64, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
+        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
             .into_iter()
             .map(|(i, y)| {
                 let mut dual = SecondOrderDual::constant(members[i].prediction.prediction, m);
@@ -413,7 +518,7 @@ pub(crate) fn eta_theta_cross(
             .iter()
             .filter(|s| s.prediction.endpoint == index)
             .collect();
-        let records: Vec<(f64, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
+        let records: Vec<(Obs, SecondOrderDual)> = scored(members.iter().map(|s| &s.prediction))?
             .into_iter()
             .map(|(i, y)| {
                 let s = members[i];
@@ -476,7 +581,7 @@ pub(crate) fn adjoint_seed(
             dual.gradient[rows.len() + local] = chart[a].0;
             parameters.insert(id.clone(), dual);
         }
-        let records: Vec<(f64, SecondOrderDual)> = rows
+        let records: Vec<(Obs, SecondOrderDual)> = rows
             .iter()
             .enumerate()
             .map(|(t, (i, y))| {
@@ -539,6 +644,41 @@ pub(crate) fn probabilities(
     values.iter().map(|v| (v - max).exp() / total).collect()
 }
 
+/// The natural-scale transition probabilities at gap `dt` (rows sum to one): each base logit plus its
+/// gap terms, then softmax.
+pub(crate) fn transition_probabilities_at(
+    chain: &CompiledCustomLikelihood,
+    dt: Option<f64>,
+) -> Result<Vec<Vec<f64>>> {
+    let hmm = chain.hidden_markov.as_ref().expect("a hidden-Markov chain");
+    let mut rows = Vec::with_capacity(hmm.transition.len());
+    for (j, row) in hmm.transition.iter().enumerate() {
+        let mut values = Vec::with_capacity(row.len());
+        for (k, logit) in row.iter().enumerate() {
+            let mut value = match logit {
+                CompiledHmmLogit::Constant(v) => *v,
+                CompiledHmmLogit::Residual(i) => chain.parameter_values[*i],
+            };
+            if let Some(dt) = dt {
+                for term in &hmm.transition_gap[j][k] {
+                    let coefficient = match term.coefficient {
+                        mantra_model::CompiledLagCoefficient::Constant(v) => v,
+                        mantra_model::CompiledLagCoefficient::Residual(i) => {
+                            chain.parameter_values[i]
+                        }
+                    };
+                    value += coefficient * gap_value(term.transform, dt)?;
+                }
+            }
+            values.push(value);
+        }
+        let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let total: f64 = values.iter().map(|v| (v - max).exp()).sum();
+        rows.push(values.iter().map(|v| (v - max).exp() / total).collect());
+    }
+    Ok(rows)
+}
+
 /// A sampler for one chain: draws the latent path record by record and each record's emission from
 /// the current state's own stand-alone likelihood. One step per scored record, mirroring the
 /// likelihood's skip rule exactly.
@@ -548,6 +688,7 @@ pub(crate) struct ChainSampler {
     initial: Vec<f64>,
     transition: Vec<Vec<f64>>,
     state: Option<usize>,
+    previous_time: Option<f64>,
 }
 
 impl ChainSampler {
@@ -562,14 +703,24 @@ impl ChainSampler {
                 .map(|state| ResidualError::Custom(state.emission.clone()))
                 .collect(),
             initial: probabilities(chain, &hmm.initial),
-            transition: hmm
-                .transition
-                .iter()
-                .map(|row| probabilities(chain, row))
-                .collect(),
+            transition: transition_probabilities_at(chain, None)?,
             chain: chain.clone(),
             state: None,
+            previous_time: None,
         })
+    }
+
+    /// Errors unless every state can score a record censored in `direction`: a template censored
+    /// record must be simulable *and* scorable, so a discrete emission (no CDF branch) rejects it.
+    pub(crate) fn require_censoring(
+        &self,
+        direction: mantra_types::CensoringDirection,
+    ) -> Result<()> {
+        let hmm = self.chain.hidden_markov.as_ref().expect("checked");
+        for state in &hmm.states {
+            state.emission.censored_slot(direction)?;
+        }
+        Ok(())
     }
 
     fn pick(probabilities: &[f64], u: f64) -> usize {
@@ -588,13 +739,29 @@ impl ChainSampler {
     pub(crate) fn draw(
         &mut self,
         prediction: f64,
+        time: f64,
         rng: &mut crate::rng::KeyedRng,
     ) -> Result<(f64, SemanticId)> {
         let next = match self.state {
             None => Self::pick(&self.initial, rng.sample_uniform()),
-            Some(current) => Self::pick(&self.transition[current], rng.sample_uniform()),
+            Some(current) => {
+                let has_gap = self
+                    .chain
+                    .hidden_markov
+                    .as_ref()
+                    .is_some_and(|hmm| hmm.has_gap_terms());
+                let u = rng.sample_uniform();
+                if has_gap {
+                    let dt = time - self.previous_time.expect("a previous scored record");
+                    let rows = transition_probabilities_at(&self.chain, Some(dt))?;
+                    Self::pick(&rows[current], u)
+                } else {
+                    Self::pick(&self.transition[current], u)
+                }
+            }
         };
         self.state = Some(next);
+        self.previous_time = Some(time);
         let value =
             crate::simulate::sample_observation_noise(&self.emissions[next], prediction, rng)?;
         let id = self.chain.hidden_markov.as_ref().expect("checked").states[next]

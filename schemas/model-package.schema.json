@@ -1435,6 +1435,23 @@
         }
       ]
     },
+    "GapTerm": {
+      "additionalProperties": false,
+      "description": "A term `coefficient * g(dt)` added to a transition logit, where `dt` is the time from the previous\nscored record of the chain to this one and `g` is `identity`, `log` or `log1p`.",
+      "properties": {
+        "coefficient": {
+          "$ref": "#/$defs/TermCoefficient"
+        },
+        "transform": {
+          "$ref": "#/$defs/LagTransform",
+          "default": "identity"
+        }
+      },
+      "required": [
+        "coefficient"
+      ],
+      "type": "object"
+    },
     "HiddenEmission": {
       "description": "What a hidden state emits.",
       "oneOf": [
@@ -1507,6 +1524,13 @@
       "additionalProperties": false,
       "description": "The relative logit of moving to (or starting in) `state`; the reference target omits it.",
       "properties": {
+        "gap_terms": {
+          "description": "Gap-dependent terms of a *transition* logit: `logit + sum coefficient * g(dt)`. Legal only on a\ntransition target that carries a `logit` (never the reference, whose logit is the fixed zero the\nothers are relative to, and never the initial distribution, which has no gap).",
+          "items": {
+            "$ref": "#/$defs/GapTerm"
+          },
+          "type": "array"
+        },
         "logit": {
           "anyOf": [
             {

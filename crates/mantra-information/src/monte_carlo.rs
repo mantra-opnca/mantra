@@ -268,8 +268,12 @@ pub struct MonteCarloScoreInformation {
     /// Population replicates simulated.
     pub samples: usize,
     pub seed: u64,
-    /// Subject scores averaged: `samples * subjects`.
+    /// Subject scores averaged (each successful subject evaluation of each replicate).
     pub subject_draws: usize,
+    /// Subject evaluations that failed on simulated data (a conditional-mode search that diverged, a
+    /// record outside its support) and so are not in the average: failures stay in the report, never
+    /// silently dropped.
+    pub failed_subject_draws: usize,
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -305,6 +309,13 @@ pub fn monte_carlo_score_information(
     let dimension = parameters.len();
     let mut values = zero_matrix(dimension);
     let mut subject_draws = 0usize;
+    let mut failed_subject_draws = 0usize;
+    // A subject whose simulated data break its own conditional-mode search must not abort the
+    // estimate: it is counted and left out, as a fit's own failure accounting does.
+    let capturing = RuntimePolicy {
+        capture_subject_failures: true,
+        ..policy.clone()
+    };
     for replicate in 0..samples {
         let records: Vec<SimulatedRecord> = report
             .records
@@ -318,9 +329,10 @@ pub fn monte_carlo_score_information(
         let scores = population_laplace_nll_implicit_adjoint_gradient_cached(
             model,
             &replicate_population,
-            policy,
+            &capturing,
             None,
         )?;
+        failed_subject_draws += scores.failed_subjects.len();
         for subject in &scores.gradient.subjects {
             if subject.values.len() != dimension {
                 return Err(MantraError::Numerical(format!(
@@ -337,10 +349,17 @@ pub fn monte_carlo_score_information(
             subject_draws += 1;
         }
     }
-    let s = samples as f64;
+    if subject_draws == 0 {
+        return Err(MantraError::Numerical(format!(
+            "every simulated subject evaluation failed ({failed_subject_draws}); no score to average"
+        )));
+    }
+    // The population information is the per-subject mean outer product times the subject count, so a
+    // failed draw shrinks the denominator instead of a subject's contribution.
+    let scale = population.subjects.len() as f64 / subject_draws as f64;
     for row in &mut values {
         for cell in row {
-            *cell /= s;
+            *cell *= scale;
         }
     }
     Ok(MonteCarloScoreInformation {
@@ -349,6 +368,109 @@ pub fn monte_carlo_score_information(
         samples,
         seed,
         subject_draws,
+        failed_subject_draws,
+    })
+}
+
+/// [`monte_carlo_score_information`] for a model with an occasion-level block (IOV): each subject is
+/// simulated with its eta and one kappa per occasion group (`simulate_subject_occasion_aware_stochastic`)
+/// and scored by the occasion-aware Laplace closure at its joint conditional mode. `theta` then also
+/// carries the Pi coordinates.
+#[allow(clippy::needless_range_loop)]
+pub fn monte_carlo_occasion_score_information(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    samples: usize,
+    seed: u64,
+) -> Result<MonteCarloScoreInformation> {
+    let block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "monte_carlo_occasion_score_information needs an occasion-level block".into(),
+        )
+    })?;
+    if samples == 0 {
+        return Err(MantraError::Validation(
+            "Monte Carlo score information requires at least 1 sample".into(),
+        ));
+    }
+    let config = SimulationConfig {
+        seed,
+        replicates: samples,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: None,
+        capture_failures: false,
+        generic_ode_solver: policy.generic_ode_solver,
+    };
+    let capturing = RuntimePolicy {
+        capture_subject_failures: true,
+        ..policy.clone()
+    };
+    let parameters = crate::population_conditional_nll_closure::theta_parameter_names(model);
+    let dimension = parameters.len();
+    let mut values = zero_matrix(dimension);
+    let (mut subject_draws, mut failed_subject_draws) = (0usize, 0usize);
+    let mut schedules = Vec::with_capacity(population.subjects.len());
+    for subject in &population.subjects {
+        schedules.push(mantra_engine::occasions::build_subject_schedule(
+            &block.rule,
+            subject,
+        )?);
+    }
+    for replicate in 0..samples {
+        let mut records: Vec<SimulatedRecord> = Vec::new();
+        for (subject, schedule) in population.subjects.iter().zip(&schedules) {
+            records.extend(
+                mantra_engine::simulate::simulate_subject_occasion_aware_stochastic(
+                    model, subject, schedule, replicate, &config,
+                )?
+                .records,
+            );
+        }
+        let replicate_population = construct_replicate_population(population, &records)?;
+        let closure = crate::occasion_population_closure::population_occasion_laplace_nll_closure(
+            model,
+            &replicate_population,
+            &capturing,
+            &crate::occasion_population_closure::OccasionClosureSettings::default(),
+            None,
+        )?;
+        failed_subject_draws += closure.conditional_hessian.failed_subjects.len();
+        for subject in &closure.gradient.subjects {
+            if subject.values.len() != dimension {
+                return Err(MantraError::Numerical(format!(
+                    "subject {} score has {} coordinates, expected {dimension}",
+                    subject.subject.0,
+                    subject.values.len()
+                )));
+            }
+            for i in 0..dimension {
+                for j in 0..dimension {
+                    values[i][j] += subject.values[i] * subject.values[j];
+                }
+            }
+            subject_draws += 1;
+        }
+    }
+    if subject_draws == 0 {
+        return Err(MantraError::Numerical(format!(
+            "every simulated subject evaluation failed ({failed_subject_draws}); no score to average"
+        )));
+    }
+    let scale = population.subjects.len() as f64 / subject_draws as f64;
+    for row in &mut values {
+        for cell in row {
+            *cell *= scale;
+        }
+    }
+    Ok(MonteCarloScoreInformation {
+        parameters,
+        values,
+        samples,
+        seed,
+        subject_draws,
+        failed_subject_draws,
     })
 }
 
@@ -359,6 +481,8 @@ pub fn monte_carlo_score_information(
 pub struct MonteCarloMetricBlocks {
     pub fixed: Vec<Vec<f64>>,
     pub omega: Vec<Vec<f64>>,
+    /// The occasion-level covariance block; empty for a model without an occasion block.
+    pub pi: Vec<Vec<f64>>,
     pub residual: Vec<Vec<f64>>,
 }
 
@@ -369,6 +493,8 @@ pub fn monte_carlo_metric_blocks(
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let o = model.omega_coordinate_dimension();
+    let k = model.kappa_dimension();
+    let pi_dim = k * (k + 1) / 2;
     let block = |start: usize, len: usize| -> Vec<Vec<f64>> {
         (0..len)
             .map(|i| {
@@ -382,6 +508,7 @@ pub fn monte_carlo_metric_blocks(
         fixed: block(0, p),
         residual: block(p, r),
         omega: block(p + r, o),
+        pi: block(p + r + o, pi_dim),
     }
 }
 

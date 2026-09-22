@@ -186,6 +186,20 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// State decoding of a `hidden_markov_likelihood` model (issue #82, stage 7g): predicted, filtered and
+    /// smoothed state probabilities, the Viterbi path and forward pseudo-residuals of every scored record,
+    /// at each subject's conditional mode. With `--fit-result` the fitted parameters are used.
+    Decode {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        fit_result: Option<PathBuf>,
+        /// Seed of the deterministic draw that randomises pseudo-residuals within a discrete jump.
+        #[arg(long, default_value_t = 20260921)]
+        seed: u64,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     Geometry {
         model: PathBuf,
         events: PathBuf,
@@ -555,6 +569,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<engine::PopulationDiagnostics>(
                 engine::DIAGNOSTICS_REPORT_SCHEMA,
                 "MANTRA empirical Bayes estimates, shrinkage, and residual diagnostics report",
+            )?,
+        ),
+        (
+            "state-decoding-report.schema.json",
+            contract_schema::<engine::hidden_markov_decoding::StateDecodingReport>(
+                engine::hidden_markov_decoding::STATE_DECODING_SCHEMA,
+                "MANTRA hidden-Markov state decoding and forward pseudo-residual report",
             )?,
         ),
         (
@@ -1135,6 +1156,34 @@ fn run(cli: Cli) -> Result<()> {
             if output.is_some() || bundle.is_none() {
                 write_json(&result, output.as_deref())?;
             }
+        }
+        Command::Decode {
+            model: source,
+            events,
+            fit_result,
+            seed,
+            output,
+        } => {
+            let (mut package, population) = load(&source, &events)?;
+            if let Some(path) = fit_result {
+                let fitted: fit::FitResult = read_json(&path)?;
+                package.scientific_model = fitted.model;
+            }
+            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let policy = model::RuntimePolicy {
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let report = engine::hidden_markov_decoding::decode_population(
+                &plan,
+                &population,
+                &policy,
+                &model_hash,
+                seed,
+            )
+            .map_err(anyhow::Error::msg)?;
+            write_json(&report, output.as_deref())?;
         }
         Command::Information {
             model: source,

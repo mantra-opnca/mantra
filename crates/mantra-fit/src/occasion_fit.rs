@@ -83,54 +83,74 @@ fn assemble_occasion_metric(
     config: &FitConfig,
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
-    let mut blocks = occasion_expected_information_blocks_cached(
-        model,
-        population,
-        policy,
-        config.finite_difference_step,
-        cache,
-    )?;
-    // Issue #191: the same fixed-effect metric selector `mantra_fit::fixed_effect_metric` gives
-    // the eta-only Fisher-type optimizers (issue #190). `blocks.fixed` is the `latent = 0`
-    // expected block, which is blind to a fixed parameter that acts only through a random-effect
-    // distribution — a `random_effect_transforms` shape parameter on an eta *or a kappa*.
-    let use_conditional = match config.fixed_effect_metric {
-        FixedEffectMetric::EtaZeroExpected => false,
-        FixedEffectMetric::ConditionalGaussNewton => true,
-        FixedEffectMetric::Auto => {
-            let switched = fixed_effect_metric_is_degenerate(&blocks.fixed);
-            crate::record_auto_fixed_metric_assembly(switched);
-            switched
+    let (fixed_block, omega_block, pi_block, residual_block) = if model
+        .uses_monte_carlo_information()
+    {
+        // No usable per-record Fisher weight (a hidden-Markov chain, or a family with no closed
+        // form): the block-diagonal metric is the diagonal blocks of the Monte Carlo score outer
+        // product of the occasion-aware closure (issue #82, stage 7g).
+        if !config.fixed_effect_metric.is_default() {
+            return Err(MantraError::Validation(format!(
+                "fixed_effect_metric = {:?} does not apply to a plan whose likelihood has no usable \
+                 per-record Fisher weight: its metric is the Monte Carlo score outer product",
+                config.fixed_effect_metric
+            )));
         }
+        let mc = crate::monte_carlo_metric(model, population, policy)?;
+        (mc.fixed, mc.omega, mc.pi, mc.residual)
+    } else {
+        let mut blocks = occasion_expected_information_blocks_cached(
+            model,
+            population,
+            policy,
+            config.finite_difference_step,
+            cache,
+        )?;
+        // Issue #191: the same fixed-effect metric selector `mantra_fit::fixed_effect_metric` gives
+        // the eta-only Fisher-type optimizers (issue #190). `blocks.fixed` is the `latent = 0`
+        // expected block, which is blind to a fixed parameter that acts only through a random-effect
+        // distribution — a `random_effect_transforms` shape parameter on an eta *or a kappa*.
+        let use_conditional = match config.fixed_effect_metric {
+            FixedEffectMetric::EtaZeroExpected => false,
+            FixedEffectMetric::ConditionalGaussNewton => true,
+            FixedEffectMetric::Auto => {
+                let switched = fixed_effect_metric_is_degenerate(&blocks.fixed);
+                crate::record_auto_fixed_metric_assembly(switched);
+                switched
+            }
+        };
+        if use_conditional {
+            blocks.fixed =
+                occasion_fixed_information_at_conditional_modes(model, population, policy, cache)?;
+        }
+        (blocks.fixed, blocks.omega, blocks.pi, blocks.residual)
     };
-    if use_conditional {
-        blocks.fixed =
-            occasion_fixed_information_at_conditional_modes(model, population, policy, cache)?;
-    }
-    let p = blocks.fixed.len();
-    let o = blocks.omega.len();
-    let k = blocks.pi.len();
-    let r = blocks.residual.len();
+    let (p, o, k, r) = (
+        fixed_block.len(),
+        omega_block.len(),
+        pi_block.len(),
+        residual_block.len(),
+    );
     let d = p + o + k + r;
     let mut g = vec![vec![0.0; d]; d];
     for i in 0..p {
         for j in 0..p {
-            g[i][j] = blocks.fixed[i][j];
+            g[i][j] = fixed_block[i][j];
         }
     }
     for i in 0..o {
         for j in 0..o {
-            g[p + i][p + j] = blocks.omega[i][j];
+            g[p + i][p + j] = omega_block[i][j];
         }
     }
     for i in 0..k {
         for j in 0..k {
-            g[p + o + i][p + o + j] = blocks.pi[i][j];
+            g[p + o + i][p + o + j] = pi_block[i][j];
         }
     }
     for i in 0..r {
         for j in 0..r {
-            g[p + o + k + i][p + o + k + j] = blocks.residual[i][j];
+            g[p + o + k + i][p + o + k + j] = residual_block[i][j];
         }
     }
 
@@ -677,6 +697,24 @@ pub fn fit_trust_region_occasion_experimental(
             eta_zero_assemblies + conditional_assemblies
         ));
     }
+    let (monte_carlo_assemblies, monte_carlo_failed) = crate::monte_carlo_metric_counts();
+    if monte_carlo_assemblies > 0 {
+        boundary_diagnostics.push(format!(
+            "the metric came from the Monte Carlo score outer product of the occasion-aware closure in \
+             {monte_carlo_assemblies} assemblies ({} simulated population replicates each, seed {}): \
+             the likelihood has no usable per-record Fisher weight (a latent chain, or a family with \
+             no closed form); the fixed, Omega, Pi and residual blocks are the diagonal blocks of that \
+             estimate, a noisy preconditioner, not an exact expected information",
+            crate::MONTE_CARLO_METRIC_SAMPLES,
+            crate::MONTE_CARLO_METRIC_SEED
+        ));
+    }
+    if monte_carlo_failed > 0 {
+        boundary_diagnostics.push(format!(
+            "{monte_carlo_failed} simulated subject evaluation(s) failed while assembling the Monte \
+             Carlo metric and were left out of its averages"
+        ));
+    }
     let fixed_metric_note = match fit.fixed_effect_metric {
         FixedEffectMetric::EtaZeroExpected => String::new(),
         FixedEffectMetric::ConditionalGaussNewton => {
@@ -719,12 +757,17 @@ default; omega/pi fallback step {fallback_step:e})"
             config.inner.label()
         ),
         metric: format!(
-            "riemannian trust region (block-diagonal [fixed; omega; pi; residual] \
-             expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega \
+            "riemannian trust region (block-diagonal [fixed; omega; pi; residual] {} \
+             metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega \
              x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact \
              joint_laplace over [eta; kappa]; model Hessian: exact conditional-term \
              implicit-function-theorem curvature (Laplace log-determinant curvature excluded); \
              log-determinant gradient: {logdet}; inner treatment: {}{fixed_metric_note}",
+            if monte_carlo_assemblies > 0 {
+                "Monte Carlo score outer product"
+            } else {
+                "expected-information"
+            },
             config.inner.label()
         ),
         model: model.model.clone(),

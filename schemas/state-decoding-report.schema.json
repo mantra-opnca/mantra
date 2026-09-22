@@ -1,0 +1,247 @@
+{
+  "$defs": {
+    "DecodingSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_occupancy": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "ks_statistic": {
+          "description": "Kolmogorov-Smirnov distance of the pseudo-residual uniforms from `U(0, 1)`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean_decoding_certainty": {
+          "description": "The mean over records of the largest smoothed state probability: 1 is a certain decoding.",
+          "format": "double",
+          "type": "number"
+        },
+        "pseudo_residual_mean": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pseudo_residual_sd": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pseudo_residuals": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scored_records": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scored_records",
+        "pseudo_residuals",
+        "mean_decoding_certainty",
+        "expected_occupancy"
+      ],
+      "type": "object"
+    },
+    "EndpointDecoding": {
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "states": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "items": {
+            "$ref": "#/$defs/SubjectDecoding"
+          },
+          "type": "array"
+        },
+        "summary": {
+          "$ref": "#/$defs/DecodingSummary"
+        }
+      },
+      "required": [
+        "endpoint",
+        "states",
+        "summary",
+        "subjects"
+      ],
+      "type": "object"
+    },
+    "RecordDecoding": {
+      "additionalProperties": false,
+      "properties": {
+        "filtered": {
+          "description": "`P(s_t | y_1..y_t)`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "observation": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "predicted": {
+          "description": "`P(s_t | y_1..y_(t-1))`, in declared state order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "prediction": {
+          "description": "The structural prediction at the subject's conditional mode.",
+          "format": "double",
+          "type": "number"
+        },
+        "pseudo_residual": {
+          "description": "`Phi^-1` of the forward predictive CDF; `None` for a censored record.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "record_state": {
+          "description": "`observed` or `censored`.",
+          "type": "string"
+        },
+        "smoothed": {
+          "description": "`P(s_t | y_1..y_T)`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "viterbi": {
+          "description": "The state on the most probable whole path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_row",
+        "time",
+        "record_state",
+        "prediction",
+        "predicted",
+        "filtered",
+        "smoothed",
+        "viterbi"
+      ],
+      "type": "object"
+    },
+    "SubjectDecoding": {
+      "additionalProperties": false,
+      "properties": {
+        "eta": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "expected_occupancy": {
+          "description": "The expected number of scored records in each state, `sum_t smoothed_t`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "negative_log_likelihood": {
+          "description": "`-ln p(y_1..y_T)` of the chain at this eta (the data term).",
+          "format": "double",
+          "type": "number"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/RecordDecoding"
+          },
+          "type": "array"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "viterbi_log_probability": {
+          "description": "`ln` of the probability of the Viterbi path together with the data.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "eta",
+        "negative_log_likelihood",
+        "viterbi_log_probability",
+        "expected_occupancy",
+        "records"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.state-decoding-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "endpoints": {
+      "items": {
+        "$ref": "#/$defs/EndpointDecoding"
+      },
+      "type": "array"
+    },
+    "model_hash": {
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.state-decoding-report/v1alpha1"
+    },
+    "treatment": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "model_hash",
+    "treatment",
+    "endpoints"
+  ],
+  "title": "MANTRA hidden-Markov state decoding and forward pseudo-residual report",
+  "type": "object"
+}

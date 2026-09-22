@@ -61,8 +61,9 @@ pub use laplace_hessian_vector::{
 pub mod monte_carlo;
 pub use monte_carlo::{
     construct_replicate_population, monte_carlo_expected_fim, monte_carlo_metric_blocks,
-    monte_carlo_score_information, MonteCarloInformationConfig, MonteCarloInformationResult,
-    MonteCarloMetricBlocks, MonteCarloScoreInformation,
+    monte_carlo_occasion_score_information, monte_carlo_score_information,
+    MonteCarloInformationConfig, MonteCarloInformationResult, MonteCarloMetricBlocks,
+    MonteCarloScoreInformation,
 };
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};

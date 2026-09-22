@@ -1756,6 +1756,25 @@ pub struct CompiledHiddenMarkov {
     pub initial: Vec<CompiledHmmLogit>,
     /// `transition[from][to]` is the relative logit of moving `from` -> `to`.
     pub transition: Vec<Vec<CompiledHmmLogit>>,
+    /// `transition_gap[from][to]`: the gap-dependent terms added to that logit (empty for most).
+    pub transition_gap: Vec<Vec<Vec<CompiledHmmGapTerm>>>,
+}
+
+impl CompiledHiddenMarkov {
+    /// Whether any transition depends on the time gap between scored records.
+    pub fn has_gap_terms(&self) -> bool {
+        self.transition_gap
+            .iter()
+            .flatten()
+            .any(|terms| !terms.is_empty())
+    }
+}
+
+/// A resolved gap term: `coefficient * transform(dt)`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CompiledHmmGapTerm {
+    pub transform: LagTransform,
+    pub coefficient: CompiledLagCoefficient,
 }
 
 /// One compiled state: its id and the stand-alone likelihood it emits (with that likelihood's own
@@ -3117,13 +3136,18 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .unwrap_or("likelihood")
     }
 
-    /// True when some endpoint's expected information exists only as a Monte Carlo score outer
-    /// product (a `hidden_markov_likelihood`), so a fitter's Fisher-type metric must take that
-    /// route instead of per-record weights.
+    /// True when some endpoint has no usable per-record Fisher weight, so a fitter's Fisher-type
+    /// metric must come from the Monte Carlo score outer product instead: a `hidden_markov_likelihood`
+    /// (`MonteCarloScore`, no per-record weight exists) or a likelihood whose closed-form weight is
+    /// `Unsupported` (beta, Student-t shapes, ...). The estimator only needs simulation and the Laplace
+    /// gradient, so it applies to any such model.
     pub fn uses_monte_carlo_information(&self) -> bool {
         self.endpoints.iter().any(|endpoint| {
-            endpoint.residual.expected_information_support()
-                == ExpectedInformationSupport::MonteCarloScore
+            matches!(
+                endpoint.residual.expected_information_support(),
+                ExpectedInformationSupport::MonteCarloScore
+                    | ExpectedInformationSupport::Unsupported(_)
+            )
         })
     }
 

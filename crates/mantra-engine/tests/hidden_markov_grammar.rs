@@ -424,3 +424,47 @@ fn scoring_one_record_of_a_hidden_chain_independently_is_an_error_not_a_number()
     };
     assert!(evaluate_custom_nll(&record, custom).is_err());
 }
+
+#[test]
+fn gap_terms_compile_to_a_table_and_are_rejected_where_they_make_no_sense() {
+    let term = |id: &str| json!([{"transform": "log1p", "coefficient": {"residual": {"id": id}}}]);
+    let mut residuals = residuals();
+    residuals.push(real("G_QA", 0.5));
+    // Legal on a non-reference transition target: the coefficient lands right after that logit.
+    let mut likelihood = two_state();
+    likelihood["transitions"][0]["to"][1]["gap_terms"] = term("G_QA");
+    let plan = compile(&base(residuals.clone(), likelihood.clone())).unwrap();
+    let ResidualError::Custom(custom) = plan.endpoint_residual(0) else {
+        unreachable!()
+    };
+    let ids: Vec<&str> = custom
+        .parameter_ids
+        .iter()
+        .map(|id| id.0.as_str())
+        .collect();
+    assert_eq!(ids, ["DELTA", "PI_ACTIVE", "T_QA", "G_QA", "T_AQ"]);
+    let hmm = custom.hidden_markov.as_ref().unwrap();
+    assert!(hmm.has_gap_terms());
+    assert_eq!(hmm.transition_gap[0][1].len(), 1);
+    assert!(hmm.transition_gap[0][0].is_empty() && hmm.transition_gap[1][0].is_empty());
+
+    // Not on the reference target (its logit is the fixed zero the others are relative to).
+    let mut reference = two_state();
+    reference["transitions"][0]["to"][0]["gap_terms"] = term("G_QA");
+    rejects(&base(residuals.clone(), reference), "reference");
+    // Not on the initial distribution (there is no gap before the first record).
+    let mut initial = two_state();
+    initial["initial"][1]["gap_terms"] = term("G_QA");
+    rejects(&base(residuals.clone(), initial), "no gap to depend on");
+    // A coefficient is its own coordinate, and a real residual.
+    let mut shared = likelihood.clone();
+    shared["transitions"][1]["to"][0]["gap_terms"] = term("G_QA");
+    rejects(
+        &base(residuals.clone(), shared),
+        "more than one initial or transition target",
+    );
+    let mut positive = residuals.clone();
+    *positive.last_mut().unwrap() = json!({"id": "G_QA", "value": 0.5, "unit": {"symbol": "1"},
+        "domain": "positive", "role": "residual"});
+    rejects(&base(positive, likelihood), "must declare domain 'real'");
+}

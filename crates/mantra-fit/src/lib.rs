@@ -802,6 +802,18 @@ thread_local! {
     /// Metric assemblies that came from the Monte Carlo score outer product (a likelihood with no
     /// per-record Fisher weight), so `finalize_result` reports the metric's source.
     static MONTE_CARLO_METRIC_ASSEMBLIES: RefCell<usize> = const { RefCell::new(0) };
+
+    /// Subject evaluations that failed on simulated data across the Monte Carlo metric assemblies of
+    /// the current fit (counted, left out of the averages, and reported).
+    static MONTE_CARLO_METRIC_FAILED_DRAWS: RefCell<usize> = const { RefCell::new(0) };
+}
+
+/// `(assemblies, failed subject draws)` of the Monte Carlo metric during the current fit.
+pub(crate) fn monte_carlo_metric_counts() -> (usize, usize) {
+    (
+        MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow()),
+        MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow()),
+    )
 }
 
 /// Population replicates simulated per Monte Carlo metric assembly. Each replicate gives one
@@ -822,6 +834,12 @@ pub(crate) fn monte_carlo_metric(
         .into_iter()
         .chain(model.residual_log_coordinates())
         .chain(model.omega.iter().flatten().copied())
+        .chain(
+            model
+                .occasion_block
+                .iter()
+                .flat_map(|block| block.pi.iter().flatten().copied()),
+        )
         .map(f64::to_bits)
         .collect();
     key.push(population.subjects.len() as u64);
@@ -834,7 +852,12 @@ pub(crate) fn monte_carlo_metric(
     }) {
         return Ok(blocks);
     }
-    let information = monte_carlo_score_information(
+    let estimate = if model.occasion_block.is_some() {
+        mantra_information::monte_carlo_occasion_score_information
+    } else {
+        monte_carlo_score_information
+    };
+    let information = estimate(
         model,
         population,
         policy,
@@ -843,6 +866,7 @@ pub(crate) fn monte_carlo_metric(
     )?;
     let blocks = mantra_information::monte_carlo_metric_blocks(model, &information);
     MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() += 1);
+    MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() += information.failed_subject_draws);
     MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = Some((key, blocks.clone())));
     Ok(blocks)
 }
@@ -857,6 +881,7 @@ pub(crate) fn clear_closure_cache() {
     RESIDUAL_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = (0, 0));
     MONTE_CARLO_METRIC.with(|c| *c.borrow_mut() = None);
     MONTE_CARLO_METRIC_ASSEMBLIES.with(|c| *c.borrow_mut() = 0);
+    MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow_mut() = 0);
 }
 
 fn record_auto_fixed_metric_assembly(switched: bool) {
@@ -890,7 +915,7 @@ pub(crate) fn fixed_effect_metric(
         if !config.fixed_effect_metric.is_default() {
             return Err(MantraError::Validation(format!(
                 "fixed_effect_metric = {:?} does not apply to a plan whose likelihood has no \
-                 per-record Fisher weight: its metric is the Monte Carlo score outer product",
+                 usable per-record Fisher weight: its metric is the Monte Carlo score outer product",
                 config.fixed_effect_metric
             )));
         }
@@ -1872,10 +1897,18 @@ pub(crate) fn finalize_result(
         boundary_diagnostics.push(format!(
             "the metric came from the Monte Carlo score outer product in {monte_carlo_assemblies} \
              assemblies ({MONTE_CARLO_METRIC_SAMPLES} simulated population replicates each, seed \
-             {MONTE_CARLO_METRIC_SEED}): the likelihood is not a sum of independent records, so it \
-             has no per-record Fisher weight; the fixed, Omega and residual blocks are the diagonal \
-             blocks of that estimate (cross-block information dropped), a noisy preconditioner, \
-             not an exact expected information"
+             {MONTE_CARLO_METRIC_SEED}): the likelihood has no usable per-record Fisher weight (a \
+             latent chain, or a family with no closed form); the fixed, Omega and residual blocks \
+             are the diagonal blocks of that estimate (cross-block information dropped), a noisy \
+             preconditioner, not an exact expected information"
+        ));
+    }
+    let failed_draws = MONTE_CARLO_METRIC_FAILED_DRAWS.with(|c| *c.borrow());
+    if failed_draws > 0 {
+        boundary_diagnostics.push(format!(
+            "{failed_draws} simulated subject evaluation(s) failed while assembling the Monte Carlo \
+             metric and were left out of its averages (a conditional-mode search that diverged on \
+             simulated data); the metric is a preconditioner, so the fit itself is unaffected"
         ));
     }
     let metric = if monte_carlo_assemblies > 0 {

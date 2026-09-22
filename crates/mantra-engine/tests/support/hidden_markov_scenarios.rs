@@ -6,7 +6,7 @@
 
 use mantra_data::{compile_event_document, load_event_document, SubjectEvents};
 use mantra_model::{load_model_package, DistributionFamily as F, ExecutableModelPlan};
-use mantra_reference::distributions::reference_log_density;
+use mantra_reference::distributions::{reference_log_cdf, reference_log_density};
 use serde_json::{json, Value};
 
 /// What a state emits in the oracle.
@@ -14,11 +14,25 @@ use serde_json::{json, Value};
 pub enum Emission {
     /// `Poisson(exp(prediction + shift))`.
     Poisson { shift: f64 },
+    /// `Normal(prediction + shift, sigma)`: a continuous biomarker, which can be censored.
+    Normal { shift: f64, sigma: f64 },
     /// `Poisson(prediction + shift)` (identity link).
     PoissonIdentity { shift: f64 },
     /// Zero-inflated: a point mass at 0 beside `Poisson(exp(prediction + shift))` with relative
     /// logit `weight_logit` for the Poisson component.
     ZeroInflated { shift: f64, weight_logit: f64 },
+}
+
+/// One record as the oracle sees it: an observed value, or a censoring region.
+#[derive(Clone, Copy, Debug)]
+pub enum Obs {
+    Value(f64),
+    /// `y < lloq`.
+    Left(f64),
+    /// `y > uloq`.
+    Right(f64),
+    /// `lloq < y < uloq`.
+    Interval(f64, f64),
 }
 
 /// The oracle's view of a chain: relative logits (reference target = 0) and emissions.
@@ -27,6 +41,11 @@ pub struct Oracle {
     pub initial_logits: Vec<f64>,
     pub transition_logits: Vec<Vec<f64>>,
     pub emissions: Vec<Emission>,
+    /// `gap_log1p[j][k]`: coefficient of `ln(1 + dt)` added to the `j -> k` transition logit, `dt` the
+    /// time between consecutive scored records. Empty means no gap dependence.
+    pub gap_log1p: Vec<Vec<f64>>,
+    /// The scored records' times, needed only when `gap_log1p` is non-empty.
+    pub times: Vec<f64>,
 }
 
 fn softmax(logits: &[f64]) -> Vec<f64> {
@@ -45,7 +64,55 @@ impl Oracle {
         self.initial_logits.len()
     }
 
-    fn emission_pmf(&self, state: usize, prediction: f64, y: f64) -> f64 {
+    /// The transition probabilities into record `i` (`i >= 1`): the base logits plus, when the chain has
+    /// gap terms, `coefficient * ln(1 + dt)` with `dt` the time since record `i - 1`.
+    fn rows_at(&self, i: usize) -> Vec<Vec<f64>> {
+        self.transition_logits
+            .iter()
+            .enumerate()
+            .map(|(j, row)| {
+                let logits: Vec<f64> = row
+                    .iter()
+                    .enumerate()
+                    .map(|(k, l)| {
+                        let coefficient = self
+                            .gap_log1p
+                            .get(j)
+                            .and_then(|r| r.get(k))
+                            .copied()
+                            .unwrap_or(0.0);
+                        if coefficient != 0.0 && i >= 1 {
+                            l + coefficient * (self.times[i] - self.times[i - 1]).ln_1p()
+                        } else {
+                            *l
+                        }
+                    })
+                    .collect();
+                softmax(&logits)
+            })
+            .collect()
+    }
+
+    /// The probability (or density) of `obs` in `state` at `prediction`.
+    fn emission_mass(&self, state: usize, prediction: f64, obs: Obs) -> f64 {
+        if let Emission::Normal { shift, sigma } = self.emissions[state] {
+            let params = [prediction + shift, sigma];
+            let cdf = |y: f64| {
+                reference_log_cdf(F::Normal, y, &params)
+                    .expect("the normal has a CDF")
+                    .unwrap()
+                    .exp()
+            };
+            return match obs {
+                Obs::Value(y) => reference_log_density(F::Normal, y, &params).unwrap().exp(),
+                Obs::Left(l) => cdf(l),
+                Obs::Right(u) => 1.0 - cdf(u),
+                Obs::Interval(l, u) => cdf(u) - cdf(l),
+            };
+        }
+        let Obs::Value(y) = obs else {
+            panic!("a discrete oracle emission has no censored branch")
+        };
         match self.emissions[state] {
             Emission::Poisson { shift } => poisson_pmf(y, (prediction + shift).exp()),
             Emission::PoissonIdentity { shift } => poisson_pmf(y, prediction + shift),
@@ -61,11 +128,92 @@ impl Oracle {
                     w * pois
                 }
             }
+            Emission::Normal { .. } => unreachable!(),
         }
     }
 
-    /// `-ln sum over all state paths` of the joint probability of `counts` at `predictions`.
+    /// Brute-force posterior of the state at index `at`, over paths of `paths` states in which only the
+    /// first `observed` records emit: predicted (`paths = t + 1, observed = t`), filtered
+    /// (`observed = t + 1`) and smoothed (`paths = observed = T`) probabilities.
+    pub fn state_distribution(
+        &self,
+        predictions: &[f64],
+        obs: &[Obs],
+        paths: usize,
+        observed: usize,
+        at: usize,
+    ) -> Vec<f64> {
+        let k = self.states();
+        let initial = softmax(&self.initial_logits);
+        let by_step: Vec<Vec<Vec<f64>>> = (0..paths).map(|i| self.rows_at(i)).collect();
+        let mut weights = vec![0.0; k];
+        let mut path = vec![0usize; paths];
+        loop {
+            let mut p = initial[path[0]];
+            for i in 1..paths {
+                p *= by_step[i][path[i - 1]][path[i]];
+            }
+            for i in 0..observed {
+                p *= self.emission_mass(path[i], predictions[i], obs[i]);
+            }
+            weights[path[at]] += p;
+            let mut digit = paths;
+            loop {
+                if digit == 0 {
+                    let z: f64 = weights.iter().sum();
+                    return weights.iter().map(|w| w / z).collect();
+                }
+                digit -= 1;
+                path[digit] += 1;
+                if path[digit] < k {
+                    break;
+                }
+                path[digit] = 0;
+            }
+        }
+    }
+
+    /// The most probable whole path and its joint probability with the data, by enumeration.
+    pub fn viterbi(&self, predictions: &[f64], obs: &[Obs]) -> (Vec<usize>, f64) {
+        let k = self.states();
+        let t = predictions.len();
+        let initial = softmax(&self.initial_logits);
+        let by_step: Vec<Vec<Vec<f64>>> = (0..t).map(|i| self.rows_at(i)).collect();
+        let mut best = (vec![0usize; t], f64::NEG_INFINITY);
+        let mut path = vec![0usize; t];
+        loop {
+            let mut p = initial[path[0]];
+            for i in 1..t {
+                p *= by_step[i][path[i - 1]][path[i]];
+            }
+            for i in 0..t {
+                p *= self.emission_mass(path[i], predictions[i], obs[i]);
+            }
+            if p.ln() > best.1 {
+                best = (path.clone(), p.ln());
+            }
+            let mut digit = t;
+            loop {
+                if digit == 0 {
+                    return best;
+                }
+                digit -= 1;
+                path[digit] += 1;
+                if path[digit] < k {
+                    break;
+                }
+                path[digit] = 0;
+            }
+        }
+    }
+
     pub fn nll(&self, predictions: &[f64], counts: &[f64]) -> f64 {
+        let obs: Vec<Obs> = counts.iter().map(|c| Obs::Value(*c)).collect();
+        self.nll_obs(predictions, &obs)
+    }
+
+    /// `-ln sum over all state paths` of the joint probability of `counts` at `predictions`.
+    pub fn nll_obs(&self, predictions: &[f64], counts: &[Obs]) -> f64 {
         let k = self.states();
         let t = predictions.len();
         assert_eq!(t, counts.len());
@@ -73,16 +221,16 @@ impl Oracle {
             return 0.0;
         }
         let initial = softmax(&self.initial_logits);
-        let rows: Vec<Vec<f64>> = self.transition_logits.iter().map(|r| softmax(r)).collect();
+        let by_step: Vec<Vec<Vec<f64>>> = (0..t).map(|i| self.rows_at(i)).collect();
         let mut total = 0.0;
         let mut path = vec![0usize; t];
         loop {
             let mut p = initial[path[0]];
             for i in 1..t {
-                p *= rows[path[i - 1]][path[i]];
+                p *= by_step[i][path[i - 1]][path[i]];
             }
             for i in 0..t {
-                p *= self.emission_pmf(path[i], predictions[i], counts[i]);
+                p *= self.emission_mass(path[i], predictions[i], counts[i]);
             }
             total += p;
             let mut digit = t;
@@ -170,12 +318,59 @@ pub fn two_state() -> Scenario {
             likelihood,
         ),
         oracle: Oracle {
+            gap_log1p: vec![],
+            times: vec![],
             initial_logits: vec![0.0, PI_ACTIVE],
             transition_logits: vec![vec![0.0, T_QA], vec![T_AQ, 0.0]],
             emissions: vec![
                 Emission::Poisson { shift: 0.0 },
                 Emission::Poisson { shift: DELTA },
             ],
+        },
+    }
+}
+
+pub const G_QA: f64 = 0.6;
+pub const G_AQ: f64 = -0.5;
+
+/// `two_state` whose transitions also depend on the gap `dt` since the previous scored record:
+/// `logit(quiet -> active) = T_QA + G_QA ln(1 + dt)`, `logit(active -> quiet) = T_AQ + G_AQ ln(1 + dt)`.
+pub fn two_state_gap() -> Scenario {
+    let gap = |id: &str| json!([{"transform": "log1p", "coefficient": {"residual": {"id": id}}}]);
+    let likelihood = json!({
+        "kind": "hidden_markov_likelihood",
+        "states": [
+            {"id": "quiet", "emission": poisson_emission(constant(0.0))},
+            {"id": "active", "emission": poisson_emission(residual("DELTA"))}],
+        "initial": [{"state": "quiet"}, {"state": "active", "logit": residual("PI_ACTIVE")}],
+        "transitions": [
+            {"from": "quiet", "to": [{"state": "quiet"},
+                {"state": "active", "logit": residual("T_QA"), "gap_terms": gap("G_QA")}]},
+            {"from": "active", "to": [
+                {"state": "quiet", "logit": residual("T_AQ"), "gap_terms": gap("G_AQ")},
+                {"state": "active"}]}]});
+    Scenario {
+        name: "two_state_gap",
+        plan: plan_from(
+            vec![
+                real("DELTA", DELTA),
+                real("PI_ACTIVE", PI_ACTIVE),
+                real("T_QA", T_QA),
+                real("G_QA", G_QA),
+                real("T_AQ", T_AQ),
+                real("G_AQ", G_AQ),
+            ],
+            likelihood,
+        ),
+        oracle: Oracle {
+            initial_logits: vec![0.0, PI_ACTIVE],
+            transition_logits: vec![vec![0.0, T_QA], vec![T_AQ, 0.0]],
+            emissions: vec![
+                Emission::Poisson { shift: 0.0 },
+                Emission::Poisson { shift: DELTA },
+            ],
+            gap_log1p: vec![vec![0.0, G_QA], vec![G_AQ, 0.0]],
+            times: vec![],
         },
     }
 }
@@ -233,6 +428,8 @@ pub fn three_state_mixed() -> Scenario {
             likelihood,
         ),
         oracle: Oracle {
+            gap_log1p: vec![],
+            times: vec![],
             initial_logits: vec![0.0, PI_ACTIVE, PI_B],
             transition_logits: vec![
                 vec![0.0, T_QA, T_QB],
@@ -245,6 +442,57 @@ pub fn three_state_mixed() -> Scenario {
                 Emission::ZeroInflated {
                     shift: DELTA_B,
                     weight_logit: Z,
+                },
+            ],
+        },
+    }
+}
+
+pub const SIGMA: f64 = 0.8;
+pub const SHIFT_HIGH: f64 = 3.0;
+
+/// A continuous biomarker: `low` and `high` states, normal emissions at `pred` and `pred + SHIFT_HIGH`
+/// with a common `SIG`. A record can be left- or right-censored.
+pub fn biomarker() -> Scenario {
+    let normal = |shift: Value| {
+        json!({"kind": "distribution", "family": "normal",
+            "parameters": {"mu": {"shifted": {"link": "identity", "shift": shift}},
+                           "sigma": {"residual": {"id": "SIG"}}}})
+    };
+    let likelihood = json!({
+        "kind": "hidden_markov_likelihood",
+        "states": [
+            {"id": "low", "emission": normal(constant(0.0))},
+            {"id": "high", "emission": normal(residual("SHIFT"))}],
+        "initial": [{"state": "low"}, {"state": "high", "logit": residual("PI_ACTIVE")}],
+        "transitions": [
+            {"from": "low", "to": [{"state": "low"}, {"state": "high", "logit": residual("T_QA")}]},
+            {"from": "high", "to": [{"state": "low", "logit": residual("T_AQ")}, {"state": "high"}]}]});
+    Scenario {
+        name: "biomarker",
+        plan: plan_from(
+            vec![
+                real("SHIFT", SHIFT_HIGH),
+                json!({"id": "SIG", "value": SIGMA, "unit": {"symbol": "1"}, "domain": "positive", "role": "residual"}),
+                real("PI_ACTIVE", PI_ACTIVE),
+                real("T_QA", T_QA),
+                real("T_AQ", T_AQ),
+            ],
+            likelihood,
+        ),
+        oracle: Oracle {
+            gap_log1p: vec![],
+            times: vec![],
+            initial_logits: vec![0.0, PI_ACTIVE],
+            transition_logits: vec![vec![0.0, T_QA], vec![T_AQ, 0.0]],
+            emissions: vec![
+                Emission::Normal {
+                    shift: 0.0,
+                    sigma: SIGMA,
+                },
+                Emission::Normal {
+                    shift: SHIFT_HIGH,
+                    sigma: SIGMA,
                 },
             ],
         },
@@ -278,6 +526,15 @@ pub fn subject(pattern: &Pattern) -> SubjectEvents {
                 record["reason"] = json!("outlier");
             }
             "censored_observation" => record["lloq"] = json!(0.5),
+            "left_censored" => {
+                record["kind"] = json!("censored_observation");
+                record["lloq"] = json!(count);
+            }
+            "right_censored" => {
+                record["kind"] = json!("censored_observation");
+                record["direction"] = json!("right");
+                record["uloq"] = json!(count);
+            }
             _ => {}
         }
         records.push(record);
@@ -339,6 +596,8 @@ pub fn seizure_chain() -> Scenario {
         name: "seizure_chain",
         plan,
         oracle: Oracle {
+            gap_log1p: vec![],
+            times: vec![],
             initial_logits: vec![0.0, SEIZURE_PI],
             transition_logits: vec![vec![0.0, SEIZURE_T_CB], vec![SEIZURE_T_BC, 0.0]],
             emissions: vec![
@@ -368,4 +627,165 @@ pub fn seizure_subject(count: usize) -> SubjectEvents {
         .unwrap()
         .document;
     compile_event_document(&loaded).unwrap().subjects.remove(0)
+}
+
+// ---------------------------------------------------------------------------------------------
+// An occasion-level (IOV) chain: a kappa on clearance per dosing occasion, a two-state Poisson chain
+// running across the occasion switch.
+// ---------------------------------------------------------------------------------------------
+
+pub mod occasion {
+    use super::*;
+    use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord};
+    use mantra_types::SubjectId;
+
+    pub const SHIFT: f64 = 2.0;
+    pub const PI: f64 = -0.4;
+    pub const T_CB: f64 = -1.1;
+    pub const T_BC: f64 = -0.7;
+
+    pub fn oracle() -> Oracle {
+        Oracle {
+            gap_log1p: vec![],
+            times: vec![],
+            initial_logits: vec![0.0, PI],
+            transition_logits: vec![vec![0.0, T_CB], vec![T_BC, 0.0]],
+            emissions: vec![
+                Emission::PoissonIdentity { shift: 0.0 },
+                Emission::PoissonIdentity { shift: SHIFT },
+            ],
+        }
+    }
+
+    pub fn param(id: &str, value: f64, role: &str, domain: &str) -> Value {
+        json!({"id": id, "value": value, "unit": {"symbol": "1"}, "domain": domain, "role": role})
+    }
+
+    pub fn residual(id: &str) -> Value {
+        json!({"residual": {"id": id}})
+    }
+
+    pub fn constant(value: f64) -> Value {
+        json!({"constant": {"value": value}})
+    }
+
+    pub fn hidden_likelihood() -> Value {
+        let emission = |shift: Value| {
+            json!({"kind": "distribution", "family": "poisson",
+            "parameters": {"lambda": {"shifted": {"link": "identity", "shift": shift}}}})
+        };
+        json!({"kind": "hidden_markov_likelihood",
+        "states": [{"id": "calm", "emission": emission(constant(0.0))},
+                   {"id": "burst", "emission": emission(residual("SHIFT"))}],
+        "initial": [{"state": "calm"}, {"state": "burst", "logit": residual("PI")}],
+        "transitions": [
+            {"from": "calm", "to": [{"state": "calm"}, {"state": "burst", "logit": residual("T_CB")}]},
+            {"from": "burst", "to": [{"state": "calm", "logit": residual("T_BC")}, {"state": "burst"}]}]})
+    }
+
+    pub fn document(generic_ode: bool) -> Value {
+        let clearance = json!({"op": "multiply", "args": [
+        {"op": "fixed", "id": "CL"},
+        {"op": "exp", "arg": {"op": "add", "args": [
+            {"op": "random_effect", "id": "ETA_CL"},
+            {"op": "random_effect", "id": "KAPPA_CL"}]}}]});
+        let (component, prediction) = if generic_ode {
+            (
+                json!({"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                    {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
+                     "denominator": {"op": "individual", "id": "V_i"}},
+                    {"op": "state", "id": "Central"}]}}],
+                "dose_compartment": "Central"}),
+                json!({"compartment": {"id": "Central"}}),
+            )
+        } else {
+            (
+                json!({"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                   "clearance": "CL_i", "volume": "V_i"}),
+                json!("central_concentration"),
+            )
+        };
+        json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "hmm-occasion",
+                "parameters": [
+                    param("CL", 4.0, "structural", "positive"),
+                    param("V", 20.0, "structural", "positive"),
+                    param("SHIFT", SHIFT, "residual", "real"),
+                    param("PI", PI, "residual", "real"),
+                    param("T_CB", T_CB, "residual", "real"),
+                    param("T_BC", T_BC, "residual", "real")],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.04]],
+                     "level": {"occasion": {
+                         "trigger": {"kind": "dose"},
+                         "sharing": {"mode": "independent"},
+                         "before_first_boundary": "own_occasion"}}}],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": clearance},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}],
+                "components": [component],
+                "endpoints": [{"id": "DV", "component": "PK", "prediction": prediction,
+                               "likelihood": hidden_likelihood()}]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        })
+    }
+
+    pub fn record(row: usize, time: f64, event: EventKind) -> EventRecord {
+        EventRecord {
+            endpoint: None,
+            subject: SubjectId("s1".into()),
+            time,
+            order: None,
+            source_row: row,
+            event,
+        }
+    }
+
+    pub fn dose(row: usize, time: f64) -> EventRecord {
+        record(
+            row,
+            time,
+            EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        )
+    }
+
+    /// Two dosing occasions; the chain runs across the switch, with a missing record inside.
+    pub fn subject() -> SubjectEvents {
+        let observed = |row, time, value: f64| record(row, time, EventKind::Observation { value });
+        compile_events(&[
+            dose(0, 0.0),
+            observed(1, 1.0, 4.0),
+            observed(2, 2.0, 3.0),
+            record(3, 3.0, EventKind::MissingObservation),
+            observed(4, 4.0, 2.0),
+            dose(5, 6.0),
+            observed(6, 7.0, 6.0),
+            observed(7, 8.0, 5.0),
+            observed(8, 10.0, 3.0),
+        ])
+        .unwrap()
+        .subjects
+        .remove(0)
+    }
+
+    pub fn compile_plan(document: &Value) -> ExecutableModelPlan {
+        load_model_package(&serde_json::to_vec(document).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
 }
