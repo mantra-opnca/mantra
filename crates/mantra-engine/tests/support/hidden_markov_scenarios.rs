@@ -785,6 +785,27 @@ pub mod occasion {
         .remove(0)
     }
 
+    /// `occasions` dosing occasions, each followed by `records_per_occasion` scored observations
+    /// (placeholder values, meant to be overwritten by a simulated draw), for issue #203's
+    /// chain-logit data-scaling study. Additive: does not touch the fixed two-occasion `subject()`
+    /// other evidence (`hidden_markov_evidence.rs`) depends on.
+    pub fn subject_with_occasions(occasions: usize, records_per_occasion: usize) -> SubjectEvents {
+        let mut records = Vec::new();
+        let mut row = 0usize;
+        let mut t = 0.0;
+        for _ in 0..occasions {
+            records.push(dose(row, t));
+            row += 1;
+            for _ in 0..records_per_occasion {
+                t += 1.0;
+                records.push(record(row, t, EventKind::Observation { value: 1.0 }));
+                row += 1;
+            }
+            t += 2.0;
+        }
+        compile_events(&records).unwrap().subjects.remove(0)
+    }
+
     pub fn compile_plan(document: &Value) -> ExecutableModelPlan {
         load_model_package(&serde_json::to_vec(document).unwrap())
             .unwrap()
