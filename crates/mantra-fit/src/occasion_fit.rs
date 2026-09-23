@@ -425,6 +425,7 @@ pub fn fit_trust_region_occasion_experimental(
                 .into(),
         ));
     }
+    initial.reject_any_held("fit_trust_region_occasion_experimental")?;
     let fit = &config.fit;
     crate::clear_closure_cache();
     let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);

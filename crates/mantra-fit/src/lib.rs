@@ -322,6 +322,7 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
+    initial.reject_any_held("fit_with_optimizer")?;
     validate_eta_predictor_policy(optimizer, policy)?;
     let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
@@ -600,16 +601,41 @@ pub(crate) fn omega_from_free_coordinates(
     Ok(model.expand_omega_like(&free.matrix))
 }
 
+/// The occasion-level (Pi) analogue of [`omega_chart_point`] (issue #199): the log-Cholesky chart
+/// built on `pi_free_dimension()` rather than the full `kappa_dimension()`, so a held Pi group is
+/// excluded from the fitting chart exactly like a held Omega group. A no-op on every model without
+/// a held Pi group: `model.free_pi_matrix()` equals the occasion block's `pi` exactly when
+/// `pi_held` is empty. Returns `None` for a model with no occasion block, matching
+/// `read_coordinates`'s existing `coordinates.pi.is_empty()` convention.
+pub(crate) fn pi_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPoint>> {
+    if model.occasion_block.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(SpdPoint::new(model.free_pi_matrix())?))
+}
+
+/// Inverse of [`pi_chart_point`]'s coordinates: retracts `coordinates` (length
+/// `model.pi_coordinate_dimension()`) back to the full `kappa_dimension()`-square natural Pi
+/// matrix, expanding a held Pi group's cell verbatim from the model's own declared value via
+/// `expand_pi_like` (issue #199) — the occasion-level analogue of `omega_from_free_coordinates`.
+pub(crate) fn pi_from_free_coordinates(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<Vec<Vec<f64>>> {
+    let free = SpdPoint::from_coordinates(model.pi_free_dimension(), coordinates)?;
+    Ok(model.expand_pi_like(&free.matrix))
+}
+
 pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoordinates> {
-    let pi = match model.occasion_block.as_ref() {
-        Some(block) => SpdPoint::new(block.pi.clone())?.coordinates()?,
+    let pi = match pi_chart_point(model)? {
+        Some(point) => point.coordinates()?,
         None => Vec::new(),
     };
     Ok(JointCoordinates {
-        fixed: fixed_log_coordinates(model),
+        fixed: model.free_fixed_coordinates(),
         omega: omega_chart_point(model)?.coordinates()?,
         pi,
-        residual: model.residual_log_coordinates(),
+        residual: model.free_residual_log_coordinates(),
     })
 }
 
@@ -622,7 +648,7 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
 /// is given consistent; the reflected point is the same natural point, so its objective is
 /// unchanged (issue #190).
 pub(crate) fn canonicalize_fixed_coordinates(model: &ExecutableModelPlan, fixed: &mut [f64]) {
-    for (coordinate, id) in fixed.iter_mut().zip(&model.fixed_parameter_ids) {
+    for (coordinate, id) in fixed.iter_mut().zip(&model.free_fixed_parameter_ids()) {
         if let Some(parameter) = model.model.parameters.iter().find(|p| p.id == *id) {
             *coordinate = parameter.domain.canonical_fixed_coordinate(*coordinate);
         }
@@ -633,7 +659,7 @@ pub(crate) fn apply_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &JointCoordinates,
 ) -> Result<ExecutableModelPlan> {
-    let with_fixed = model.with_fixed_log_coordinates(&coordinates.fixed)?;
+    let with_fixed = model.with_free_fixed_coordinates(&coordinates.fixed)?;
     let omega_matrix = omega_from_free_coordinates(model, &coordinates.omega).map_err(|error| {
         MantraError::Numerical(format!(
             "Omega log-Cholesky retraction failed at coordinates {:?}: {error}",
@@ -644,16 +670,15 @@ pub(crate) fn apply_coordinates(
     let with_pi = if coordinates.pi.is_empty() {
         with_omega
     } else {
-        let pi_point = SpdPoint::from_coordinates(model.kappa_dimension(), &coordinates.pi)
-            .map_err(|error| {
-                MantraError::Numerical(format!(
-                    "Pi log-Cholesky retraction failed at coordinates {:?}: {error}",
-                    coordinates.pi
-                ))
-            })?;
-        with_omega.with_pi(&pi_point.matrix)?
+        let pi_matrix = pi_from_free_coordinates(model, &coordinates.pi).map_err(|error| {
+            MantraError::Numerical(format!(
+                "Pi log-Cholesky retraction failed at coordinates {:?}: {error}",
+                coordinates.pi
+            ))
+        })?;
+        with_omega.with_pi(&pi_matrix)?
     };
-    with_pi.with_residual_log_coordinates(&coordinates.residual)
+    with_pi.with_free_residual_log_coordinates(&coordinates.residual)
 }
 
 fn axpy(base: &[f64], direction: &[f64], alpha: f64) -> Vec<f64> {
@@ -2461,6 +2486,59 @@ mod tests {
         assert!(is_rejection(
             fit_euclidean(&initial, &population, &policy, &config).unwrap_err()
         ));
+    }
+
+    /// Issue #199: a model with any held parameter is rejected clearly by `fit_with_optimizer`,
+    /// not silently misfitted. The population-level exact Laplace closure has not yet been
+    /// restricted to the free coordinate space (`ExecutableModelPlan::reject_any_held`'s own doc
+    /// comment explains why that gap is explicit scope, not a missing check) — this is the
+    /// regression test proving the rejection actually fires rather than the closure silently
+    /// differentiating over the wrong-length coordinate vector.
+    #[test]
+    fn fitting_rejects_any_held_parameter() {
+        let initial = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, 0.5);
+        let block_id = initial.model.random_effects[0].id.clone();
+        let eta_cl_id = initial.model.random_effects[0].effects[0].clone();
+        let request = mantra_model::held::HeldParameterRequest::new(vec![
+            mantra_model::held::HeldTarget::RandomEffectGroup {
+                block: block_id,
+                effects: vec![eta_cl_id],
+            },
+        ]);
+        // TRUTH_OMEGA has a nonzero CL/V cross-covariance, so resolving this request directly
+        // would fail the cross-covariance-zero check rather than exercising the rejection under
+        // test; zero it out first (a genuine, valid held declaration).
+        let mut held_model = initial.model.clone();
+        held_model.random_effects[0].covariance[0][1] = 0.0;
+        held_model.random_effects[0].covariance[1][0] = 0.0;
+        let held = mantra_model::held::resolve_held_parameters(&held_model, &request).unwrap();
+        let initial = held_model
+            .compile()
+            .unwrap()
+            .with_held_parameters(&held)
+            .unwrap();
+
+        let population = synthetic_population(TRUTH_CL, TRUTH_V, &ETAS, 0.5, &NOISE_UNITS);
+        let policy = RuntimePolicy::default();
+        let config = FitConfig::default();
+        let is_rejection = |error: MantraError| matches!(&error, MantraError::Unsupported(message) if message.contains("issue #199"));
+        for optimizer in [
+            OptimizerKind::NaturalGradient,
+            OptimizerKind::Fisher,
+            OptimizerKind::Euclidean,
+            OptimizerKind::Bfgs,
+            OptimizerKind::Lbfgs,
+            OptimizerKind::Rbfgs,
+            OptimizerKind::Rtr,
+            OptimizerKind::JointSimultaneous,
+        ] {
+            let error =
+                fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
+            assert!(
+                is_rejection(error),
+                "optimizer {optimizer:?} did not reject cleanly"
+            );
+        }
     }
 
     /// A two-eta (ETA_CL, ETA_V) IV-bolus one-compartment model, built the same way

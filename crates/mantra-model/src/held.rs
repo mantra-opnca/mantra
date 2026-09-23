@@ -358,6 +358,105 @@ impl ExecutableModelPlan {
             .collect()
     }
 
+    /// `fixed_coordinates()`, restricted to `free_fixed_parameter_ids()` — the structural block
+    /// the *fitting* coordinate vector must be built from once any parameter is held (issue #199).
+    /// Held parameters have no coordinate here at all, not merely a zeroed one: excluding a held
+    /// id from the vector entirely, rather than including it and never stepping it, is what
+    /// guarantees exact preservation through `ParameterDomain::to_coordinate`/`from_coordinate`'s
+    /// round trip not being bit-exact in general.
+    pub fn free_fixed_coordinates(&self) -> Vec<f64> {
+        let full = self.fixed_coordinates();
+        self.fixed_parameter_ids
+            .iter()
+            .zip(full)
+            .filter(|(id, _)| !self.held_fixed_parameter_ids.contains(id))
+            .map(|(_, coordinate)| coordinate)
+            .collect()
+    }
+
+    /// `fixed_coordinate_labels()`, restricted to `free_fixed_parameter_ids()` (issue #199).
+    pub fn free_fixed_coordinate_labels(&self) -> Vec<String> {
+        self.free_fixed_parameter_ids()
+            .iter()
+            .map(|id| self.compiled_parameter_domain(id).coordinate_label(&id.0))
+            .collect()
+    }
+
+    /// `with_fixed_coordinates`, restricted to `free_fixed_parameter_ids()` (issue #199):
+    /// `coordinates` must have exactly `free_fixed_parameter_ids().len()` entries, one per free
+    /// structural parameter in that order; every held parameter's declared value is left
+    /// completely untouched. Carries held annotations forward across the recompile
+    /// (`carry_held_into`) — see that method's doc comment for why this is required, not optional.
+    pub fn with_free_fixed_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
+        let free_ids = self.free_fixed_parameter_ids();
+        if coordinates.len() != free_ids.len() {
+            return Err(MantraError::Validation(
+                "free fixed-effect coordinate dimension mismatch".into(),
+            ));
+        }
+        let mut model = self.model.clone();
+        for (id, &coordinate) in free_ids.iter().zip(coordinates) {
+            let parameter = model
+                .parameters
+                .iter_mut()
+                .find(|parameter| parameter.id == *id)
+                .ok_or_else(|| MantraError::Numerical("compiled parameter disappeared".into()))?;
+            parameter.value = parameter.domain.from_coordinate(coordinate)?;
+        }
+        Ok(self.carry_held_into(model.compile()?))
+    }
+
+    /// `residual_log_coordinates()`, restricted to `free_residual_parameter_ids()` (issue #199).
+    /// Same "no coordinate at all for a held id" discipline as `free_fixed_coordinates`.
+    pub fn free_residual_log_coordinates(&self) -> Vec<f64> {
+        let full = self.residual_log_coordinates();
+        self.residual_parameter_ids()
+            .into_iter()
+            .zip(full)
+            .filter(|(id, _)| !self.held_residual_parameter_ids.contains(id))
+            .map(|(_, coordinate)| coordinate)
+            .collect()
+    }
+
+    /// `residual_coordinate_labels()`, restricted to `free_residual_parameter_ids()` (issue #199).
+    pub fn free_residual_coordinate_labels(&self) -> Vec<String> {
+        self.free_residual_parameter_ids()
+            .iter()
+            .map(|id| {
+                crate::residual_chart_domain(self.compiled_parameter_domain(id))
+                    .coordinate_label(&id.0)
+            })
+            .collect()
+    }
+
+    /// `with_residual_log_coordinates`, restricted to `free_residual_parameter_ids()` (issue
+    /// #199); see `with_free_fixed_coordinates`'s doc comment for the same discipline.
+    pub fn with_free_residual_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
+        let free_ids = self.free_residual_parameter_ids();
+        if coordinates.len() != free_ids.len() {
+            return Err(MantraError::Validation(
+                "free residual-error coordinate dimension mismatch".into(),
+            ));
+        }
+        let mut model = self.model.clone();
+        for (id, coordinate) in free_ids.iter().zip(coordinates) {
+            let parameter = model
+                .parameters
+                .iter_mut()
+                .find(|parameter| parameter.id == *id)
+                .ok_or_else(|| {
+                    MantraError::Numerical("compiled residual parameter disappeared".into())
+                })?;
+            parameter.value = match parameter.domain {
+                crate::ParameterDomain::Positive | crate::ParameterDomain::Nonnegative => {
+                    coordinate.exp()
+                }
+                _ => parameter.domain.from_coordinate(*coordinate)?,
+            };
+        }
+        Ok(self.carry_held_into(model.compile()?))
+    }
+
     /// Eta indices whose held population variance is exactly zero (issue #199) — the
     /// deterministic boundary case, tagged once by `resolve_held_parameters` reading the
     /// *original*, user-authored covariance and carried by `with_held_parameters`.
@@ -400,6 +499,42 @@ impl ExecutableModelPlan {
         Err(MantraError::Unsupported(format!(
             "{context} does not yet support a held-zero (deterministic) Omega group; only the \
              per-subject conditional-mode search does (issue #199)"
+        )))
+    }
+
+    /// `true` if `with_held_parameters` has marked anything on this plan held — structural,
+    /// residual, or any Omega/Pi group, zero or nonzero.
+    pub fn has_any_held_parameters(&self) -> bool {
+        !self.held_fixed_parameter_ids.is_empty()
+            || !self.held_residual_parameter_ids.is_empty()
+            || !self.omega_held.is_empty()
+            || !self.pi_held.is_empty()
+    }
+
+    /// Rejects a plan with *any* held parameter — structural, residual, or Omega/Pi, zero or
+    /// nonzero — for a consumer that does not yet restrict its own computation to the free
+    /// coordinate space (issue #199). This is broader than [`Self::reject_held_zero_omega`]:
+    /// while the grammar/compile layer (`resolve_held_parameters`, `omega_free_indices`,
+    /// `expand_omega_like`/`expand_pi_like`) and the per-subject conditional-mode search
+    /// (`mantra_engine::conditional_nll_gradient_hessian`/`conditional_nll_gradient`/
+    /// `subject_data_fisher_information`, including the held-zero case) correctly support
+    /// holding end to end, **the population-level exact Laplace closure's gradient/Hessian
+    /// (`mantra-information`) has not yet been restricted to the free coordinate space** — it
+    /// still differentiates every structural/residual/Omega coordinate, held or not. Applying a
+    /// held declaration through it today would silently misalign
+    /// `mantra_fit::block_offsets`'s slicing (a length that no longer matches the closure's own
+    /// output) rather than erroring, which is exactly the silent-wrong-result class of bug this
+    /// codebase's invariants forbid — so every population-level exact-closure entry point rejects
+    /// explicitly here until that extension lands, rather than exposing it.
+    pub fn reject_any_held(&self, context: &str) -> Result<()> {
+        if !self.has_any_held_parameters() {
+            return Ok(());
+        }
+        Err(MantraError::Unsupported(format!(
+            "{context}: the population-level exact Laplace closure does not yet restrict its \
+             gradient/Hessian to the free coordinate space, so a held-parameter declaration \
+             cannot reach it yet (issue #199) — this is explicit scope, not a missing feature \
+             check: extending the closure is tracked follow-up work"
         )))
     }
 }
@@ -612,6 +747,69 @@ mod tests {
         }]);
         let err = resolve_held_parameters(&model, &request).unwrap_err();
         assert!(err.to_string().contains("same"));
+    }
+
+    #[test]
+    fn free_fixed_coordinates_excludes_held_and_with_free_fixed_coordinates_never_touches_it() {
+        let model = base_model();
+        let plan = model.compile().unwrap();
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("CL".into()),
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+
+        assert_eq!(
+            held_plan.free_fixed_parameter_ids(),
+            vec![SemanticId("V".into())]
+        );
+        let free = held_plan.free_fixed_coordinates();
+        assert_eq!(free.len(), 1);
+
+        // Move V's coordinate; CL must stay exactly 4.0 (its declared value) throughout, and the
+        // held annotation itself must survive the recompile.
+        let moved = held_plan
+            .with_free_fixed_coordinates(&[free[0] + 0.5])
+            .unwrap();
+        assert_eq!(moved.held_fixed_parameter_ids.len(), 1);
+        let cl_value = moved
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id == SemanticId("CL".into()))
+            .unwrap()
+            .value;
+        assert_eq!(cl_value, 4.0, "held CL must be exactly unchanged");
+        let v_value = moved
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id == SemanticId("V".into()))
+            .unwrap()
+            .value;
+        assert!((v_value - 20.0).abs() > 1e-6, "free V must have moved");
+    }
+
+    #[test]
+    fn free_residual_log_coordinates_excludes_held() {
+        let model = base_model();
+        let plan = model.compile().unwrap();
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("SIGMA_PROP".into()),
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+        assert!(held_plan.free_residual_parameter_ids().is_empty());
+        assert!(held_plan.free_residual_log_coordinates().is_empty());
+        let moved = held_plan.with_free_residual_log_coordinates(&[]).unwrap();
+        let sigma = moved
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id == SemanticId("SIGMA_PROP".into()))
+            .unwrap()
+            .value;
+        assert_eq!(sigma, 0.1, "held SIGMA_PROP must be exactly unchanged");
     }
 
     #[test]
