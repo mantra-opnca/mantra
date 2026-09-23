@@ -7,8 +7,10 @@ from future wire schema migrations.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
+
+HELD_PARAMETER_REQUEST_SCHEMA = "mantra.held-parameter-request/v1alpha1"
 
 
 @dataclass
@@ -87,8 +89,18 @@ class MantraModelIR:
     extensions: dict[str, Any] = field(default_factory=dict)
 
 
-def load_mantra_ir(package: dict[str, Any]) -> MantraModelIR:
-    """Normalize a MANTRA package dictionary into a decoupled MantraModelIR."""
+def load_mantra_ir(
+    package: dict[str, Any], held_request: dict[str, Any] | None = None
+) -> MantraModelIR:
+    """Normalize a MANTRA package dictionary into a decoupled MantraModelIR.
+
+    `held_request` is an optional companion `mantra.held-parameter-request/v1alpha1` document
+    (issue #199): MANTRA's own `PopulationParameter` never carries a `fix` field (holding is a
+    sidecar analysis-request artifact, never part of the model package itself), so this is how a
+    scalar-parameter hold reaches `ParameterIR.fix` — and, downstream, `to_pharmpy`'s PharmPy
+    `Parameter(fix=...)` — without inventing an unrepresentable wire-format field. A
+    `random_effect_group` target has no scalar-parameter analogue and is not applied here.
+    """
     schema_version = package.get("schema_version", "")
     if not (schema_version.startswith("mantra.model-package/") or schema_version == ""):
         raise ValueError(f"unsupported model package schema: {schema_version}")
@@ -129,6 +141,7 @@ def load_mantra_ir(package: dict[str, Any]) -> MantraModelIR:
                 fix=bool(p.get("fix", False)),
             )
         )
+    parameters = apply_held_parameter_request(parameters, held_request)
 
     # Random effects
     random_effects: list[RandomEffectBlockIR] = []
@@ -197,6 +210,40 @@ def load_mantra_ir(package: dict[str, Any]) -> MantraModelIR:
         data_bindings=list(package.get("data_bindings", [])),
         extensions=dict(package.get("extensions", {})),
     )
+
+
+def apply_held_parameter_request(
+    parameters: list[ParameterIR], held_request: dict[str, Any] | None
+) -> list[ParameterIR]:
+    """Marks each `ParameterIR` named by a held-parameter-request's scalar `parameter` targets as
+    `fix=True` (issue #199) — the inverse of `held_parameter_request_from_ir`, used by
+    `load_mantra_ir` so a MANTRA model package plus its companion held-request document round-trips
+    a PharmPy `FIX` flag through `to_pharmpy` correctly. A `random_effect_group` target has no
+    scalar-parameter analogue and is left unapplied here, not silently misapplied to a parameter it
+    does not name.
+    """
+    if not held_request:
+        return parameters
+    held_ids = {
+        target["id"] for target in held_request.get("held", []) if target.get("kind") == "parameter"
+    }
+    if not held_ids:
+        return parameters
+    return [replace(p, fix=p.fix or p.id in held_ids) for p in parameters]
+
+
+def held_parameter_request_from_ir(ir: MantraModelIR) -> dict[str, Any] | None:
+    """Builds a `mantra.held-parameter-request/v1alpha1` document from `ir.parameters[].fix`
+    (issue #199) — MANTRA's own `PopulationParameter` has no `fix` field (holding lives outside
+    `ScientificModel` entirely, as a sidecar analysis-request artifact), so this is the companion
+    document `dump_mantra_ir`'s own output needs alongside it to avoid silently dropping a PharmPy
+    `FIX` flag when translating into MANTRA (`from_pharmpy`). Returns `None` when nothing is fixed
+    (no companion document needed) — the inverse of `apply_held_parameter_request`.
+    """
+    held = [{"kind": "parameter", "id": p.id} for p in ir.parameters if p.fix]
+    if not held:
+        return None
+    return {"schema_version": HELD_PARAMETER_REQUEST_SCHEMA, "held": held}
 
 
 def dump_mantra_ir(

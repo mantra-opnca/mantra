@@ -50,8 +50,14 @@ def _is_log_normal_expr(expr_node: dict[str, Any]) -> bool:
 
 def to_pharmpy(
     model_or_package: dict[str, Any] | MantraModelIR,
+    held_request: dict[str, Any] | None = None,
 ) -> tuple[Model, dict[str, Any]]:
     """Convert a MANTRA model package or MantraModelIR into a PharmPy Model object.
+
+    `held_request` is an optional companion `mantra.held-parameter-request/v1alpha1` document
+    (issue #199), applied only when `model_or_package` is a raw package (a caller supplying an
+    already-built `MantraModelIR` is responsible for its own `ParameterIR.fix` values) — see
+    `load_mantra_ir`'s own doc comment for why this can't instead be a field on the package itself.
 
     Returns:
         (pharmpy_model, translation_certificate)
@@ -59,7 +65,7 @@ def to_pharmpy(
     if isinstance(model_or_package, MantraModelIR):
         ir = model_or_package
     else:
-        ir = load_mantra_ir(model_or_package)
+        ir = load_mantra_ir(model_or_package, held_request=held_request)
 
     source_map: dict[str, Any] = {
         "parameters": {},
@@ -93,6 +99,17 @@ def to_pharmpy(
                 fix=p.fix,
             )
         )
+        if p.fix:
+            # Issue #199: an honest certificate entry, replacing the previous silent omission —
+            # `p.fix` reaching here (from the package's companion held-request document, applied
+            # by `load_mantra_ir`) is exactly representable as PharmPy's own `Parameter(fix=True)`.
+            certificate_entries.append(
+                {
+                    "construct": f"parameters.{p.id}.fix",
+                    "class": "exact",
+                    "explanation": "held parameter (issue #199) mapped to PharmPy Parameter(fix=True)",
+                }
+            )
 
     # 2. Random Effects (IIV)
     rv_distributions = []

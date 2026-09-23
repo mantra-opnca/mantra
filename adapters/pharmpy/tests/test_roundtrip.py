@@ -39,6 +39,55 @@ def test_object_valued_domains_round_trip_through_the_ir():
     assert rebuilt["scientific_model"]["parameters"] == parameters
 
 
+def test_pharmpy_fix_round_trips_as_a_companion_held_parameter_request():
+    """Issue #199: a PharmPy `Parameter(fix=True)` has no MANTRA `PopulationParameter` field to
+    carry it (holding is a sidecar analysis-request artifact, never part of the model package) --
+    it must round-trip as a companion `mantra.held-parameter-request/v1alpha1` document instead of
+    being silently dropped."""
+    import pharmpy.modeling as pm
+
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    model, _ = to_pharmpy(package)
+    fixed_model = pm.fix_parameters(model, ["V"])
+    assert [p.fix for p in fixed_model.parameters if p.name == "V"] == [True]
+
+    reconstructed, cert = from_pharmpy(fixed_model)
+    held_request = cert["held_parameter_request"]
+    assert held_request == {
+        "schema_version": "mantra.held-parameter-request/v1alpha1",
+        "held": [{"kind": "parameter", "id": "V"}],
+    }
+    # The MANTRA package itself stays completely clean -- no `fix` field anywhere.
+    for parameter in reconstructed["scientific_model"]["parameters"]:
+        assert "fix" not in parameter
+
+    # Round trip back through to_pharmpy with the companion document re-applies the FIX flag --
+    # to exactly V, not to any other structural/residual parameter (SIGMA_*_VAR nuisance scale
+    # parameters are separately, always fix=True for their own reason, unrelated to this feature).
+    rebuilt_model, _ = to_pharmpy(reconstructed, held_request=held_request)
+    assert [p.fix for p in rebuilt_model.parameters if p.name == "V"] == [True]
+    assert [
+        p.fix for p in rebuilt_model.parameters if p.name in ("CL", "Ka", "SIGMA_ADD", "SIGMA_PROP")
+    ] == [False, False, False, False]
+
+    # export_envelope/import_envelope carry the companion document too.
+    envelope = export_envelope(reconstructed, held_request=held_request)
+    assert envelope["held_parameter_request"] == held_request
+    _, imported_cert = import_envelope(envelope)
+    assert imported_cert["held_parameter_request"] == held_request
+
+
+def test_no_fixed_parameters_means_no_companion_held_request():
+    root = Path(__file__).parents[3]
+    package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())
+    model, _ = to_pharmpy(package)
+    reconstructed, cert = from_pharmpy(model)
+    assert cert["held_parameter_request"] is None
+    envelope = export_envelope(reconstructed)
+    assert envelope["held_parameter_request"] is None
+
+
 def test_to_pharmpy_builds_real_model_object():
     root = Path(__file__).parents[3]
     package = json.loads((root / "fixtures" / "one_compartment_oral.model.json").read_text())

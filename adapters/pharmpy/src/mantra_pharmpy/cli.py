@@ -33,12 +33,27 @@ def main() -> None:
     export_mod.add_argument("model", type=Path, help="MANTRA model JSON file")
     export_mod.add_argument("output", type=Path, help="Target PharmPy model output file (e.g. .mod)")
     export_mod.add_argument("--certificate", type=Path, default=None, help="Optional certificate output JSON")
+    export_mod.add_argument(
+        "--held-request",
+        type=Path,
+        default=None,
+        help="Optional companion mantra.held-parameter-request/v1alpha1 document (issue #199): "
+        "held scalar parameters are mapped to PharmPy Parameter(fix=True)",
+    )
 
     # import-model
     import_mod = subparsers.add_parser("import-model")
     import_mod.add_argument("model", type=Path, help="PharmPy model file (e.g. .mod)")
     import_mod.add_argument("output", type=Path, help="Target MANTRA model JSON file")
     import_mod.add_argument("--certificate", type=Path, default=None, help="Optional certificate output JSON")
+    import_mod.add_argument(
+        "--held-request-output",
+        type=Path,
+        default=None,
+        help="Optional output path for a companion mantra.held-parameter-request/v1alpha1 "
+        "document (issue #199), written only when the source PharmPy model has a fixed "
+        "parameter; defaults to <output> with a .held-request.json suffix",
+    )
 
     # fingerprint
     fp_parser = subparsers.add_parser("fingerprint")
@@ -68,7 +83,10 @@ def main() -> None:
         import pharmpy.modeling as pm
 
         package = json.loads(args.model.read_text())
-        model, cert = to_pharmpy(package)
+        held_request = (
+            json.loads(args.held_request.read_text()) if args.held_request else None
+        )
+        model, cert = to_pharmpy(package, held_request=held_request)
         pm.write_model(model, args.output)
         if args.certificate:
             args.certificate.write_text(json.dumps(cert, indent=2) + "\n")
@@ -81,6 +99,15 @@ def main() -> None:
         args.output.write_text(json.dumps(package, indent=2) + "\n")
         if args.certificate:
             args.certificate.write_text(json.dumps(cert, indent=2) + "\n")
+        # Issue #199: a fixed PharmPy parameter has no representation in the MANTRA package
+        # itself (holding is a sidecar analysis-request artifact) — write the companion document
+        # `from_pharmpy` derived, so the hold isn't silently dropped on import.
+        held_request = cert.get("held_parameter_request")
+        if held_request is not None:
+            held_output = args.held_request_output or args.output.with_suffix(
+                ".held-request.json"
+            )
+            held_output.write_text(json.dumps(held_request, indent=2) + "\n")
 
     elif args.command == "fingerprint":
         package = json.loads(args.model.read_text())

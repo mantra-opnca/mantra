@@ -19,6 +19,7 @@ from .ir import (
     ParameterIR,
     RandomEffectBlockIR,
     dump_mantra_ir,
+    held_parameter_request_from_ir,
 )
 
 
@@ -194,6 +195,18 @@ def from_pharmpy(
                 role=role,
             )
         )
+        if p.fix:
+            # Issue #199: an honest certificate entry, replacing the previous silent omission —
+            # a fixed PharmPy parameter is carried forward exactly, as a companion
+            # `HeldParameterRequest` document (`held_parameter_request_from_ir`, below), not
+            # dropped.
+            certificate_entries.append(
+                {
+                    "construct": f"parameters.{p.name}.fix",
+                    "class": "exact",
+                    "explanation": "PharmPy Parameter(fix=True) carried forward as a companion held-parameter request (issue #199)",
+                }
+            )
 
     # Now convert individual parameter assignments. Output symbols (`Y`/`IPRED`, and every further
     # dependent variable's `Y_k`/`IPRED_k`, issue #46) are endpoints, not individual parameters.
@@ -412,6 +425,12 @@ def from_pharmpy(
     )
 
     package = dump_mantra_ir(mantra_ir, target_schema=target_schema)
+    # Issue #199: `dump_mantra_ir` never writes `fix` into the package itself (MANTRA's
+    # `PopulationParameter` has no such field — holding lives outside `ScientificModel` entirely,
+    # as a sidecar analysis-request artifact). A fixed PharmPy parameter's status is carried here
+    # instead, as a companion `HeldParameterRequest`-shaped document — `None` when nothing is
+    # fixed, so a model with no held parameters round-trips with no companion document at all.
+    held_request = held_parameter_request_from_ir(mantra_ir)
 
     certificate = {
         "adapter": "mantra-pharmpy",
@@ -419,6 +438,7 @@ def from_pharmpy(
         "accepted": True,
         "entries": certificate_entries,
         "source_map": source_map,
+        "held_parameter_request": held_request,
     }
 
     return package, certificate

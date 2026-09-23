@@ -19,7 +19,13 @@ from .fingerprint import (
     evaluate_pharmpy_predictions,
 )
 from .from_pharmpy import from_pharmpy
-from .ir import MantraModelIR, dump_mantra_ir, load_mantra_ir
+from .ir import (
+    MantraModelIR,
+    apply_held_parameter_request,
+    dump_mantra_ir,
+    held_parameter_request_from_ir,
+    load_mantra_ir,
+)
 from .to_pharmpy import to_pharmpy
 
 SCHEMA = "mantra.pharmpy-envelope/v1alpha1"
@@ -35,12 +41,19 @@ def canonical_bytes(value: dict[str, Any]) -> bytes:
     return rfc8785.dumps(value)
 
 
-def export_envelope(package: dict[str, Any]) -> dict[str, Any]:
+def export_envelope(
+    package: dict[str, Any], held_request: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """Export a MANTRA model package into a PharmPy transport envelope.
 
     Constructs a real pharmpy.model.Model object in the background, validates
     capability requirements, performs round-trip verification, and records
     execution evidence.
+
+    `held_request` is an optional companion `mantra.held-parameter-request/v1alpha1` document
+    (issue #199): a held scalar parameter is mapped to PharmPy `Parameter(fix=True)`, and the
+    round trip back through `from_pharmpy` is expected to re-derive the identical held-parameter
+    request, carried in the returned envelope's own `held_parameter_request` key.
     """
     try:
         import pharmpy  # type: ignore
@@ -50,12 +63,12 @@ def export_envelope(package: dict[str, Any]) -> dict[str, Any]:
         raise RuntimeError("PharmPy Core 2.2.0 is required for adapter execution") from error
 
     # Construct real PharmPy Model object
-    model, cert = to_pharmpy(package)
+    model, cert = to_pharmpy(package, held_request=held_request)
     if not cert["accepted"]:
         raise ValueError("model contains unsupported PharmPy adapter constructs")
 
     # Round-trip back to MANTRA to verify fixed-point stability
-    reconstructed_pkg, _ = from_pharmpy(model)
+    reconstructed_pkg, reconstructed_cert = from_pharmpy(model)
 
     source_hash = canonical_hash(package)
     dest_hash = canonical_hash(reconstructed_pkg)
@@ -72,6 +85,7 @@ def export_envelope(package: dict[str, Any]) -> dict[str, Any]:
         "translation": cert["entries"],
         "source_map": cert.get("source_map", {}),
         "scientific_model": reconstructed_pkg,
+        "held_parameter_request": reconstructed_cert.get("held_parameter_request"),
         "execution_evidence": "real_model_object_constructed",
     }
 
@@ -80,7 +94,9 @@ def import_envelope(envelope: dict[str, Any]) -> tuple[dict[str, Any], dict[str,
     """Import a MANTRA model package from a PharmPy transport envelope.
 
     Validates schema version, extracts the scientific model package, and produces
-    an audit certificate verifying fixed-point stability.
+    an audit certificate verifying fixed-point stability. Also returns (via the certificate's
+    `held_parameter_request` key) the companion held-parameter-request document the envelope
+    carries, if any (issue #199) — `None` when the source model held nothing.
     """
     if envelope.get("schema_version") != SCHEMA:
         raise ValueError("unsupported PharmPy envelope schema")
@@ -94,6 +110,7 @@ def import_envelope(envelope: dict[str, Any]) -> tuple[dict[str, Any], dict[str,
         "destination_hash": destination_hash,
         "entries": envelope["translation"],
         "source_map": envelope.get("source_map", {}),
+        "held_parameter_request": envelope.get("held_parameter_request"),
         "lossy_approved": False,
         "accepted": envelope["source_hash"] == destination_hash
         and all(
@@ -105,6 +122,7 @@ def import_envelope(envelope: dict[str, Any]) -> tuple[dict[str, Any], dict[str,
 
 __all__ = [
     "SCHEMA",
+    "apply_held_parameter_request",
     "canonical_bytes",
     "canonical_hash",
     "compare_predictions",
@@ -113,6 +131,7 @@ __all__ = [
     "evaluate_pharmpy_predictions",
     "export_envelope",
     "from_pharmpy",
+    "held_parameter_request_from_ir",
     "import_envelope",
     "load_mantra_ir",
     "MantraModelIR",
