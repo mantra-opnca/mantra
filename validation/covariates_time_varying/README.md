@@ -205,9 +205,20 @@ convergence tolerance outright and the remaining 6 plateau at a gradient norm of
 (iterations 24–37, well under the 200-iteration budget) — the same "eta/objective have already
 stopped moving at floating-point precision but the formal tolerance takes longer to clear" creep
 `RuntimePolicy::default()`'s own doc comment already documents as a known, benign optimizer
-characteristic, not a new defect. This is deliberately an `evaluate-population` *oracle* check, not
-a `mantra fit` *recovery* one — see "What this does and does not cover" below for the distinct,
-separately-filed issue (#217) blocking a full population-level fit demonstration.
+characteristic, not a new defect. A perturbed-start `mantra fit` *recovery* check — the gap issue
+#217 closed — follows it; see "What this does and does not cover" below.
+
+**Stage 4 recovery (issue #217).** From a perturbed `INITIAL`/`OMEGA_INITIAL` start (never the
+truth values), `mantra fit` against the identical simulated observations converges under both
+`--eta-optimizer damped-newton` (`mantra fit`'s default) and `--eta-optimizer fisher-scoring`,
+landing on the same objective (`1320.83`) from both, and recovers `THETA_ALLO` to within `0.4%` of
+its truth value (`0.7470` vs. `0.75`). `CL`/`V` individually land off their truth values (`3.37`
+vs. `4.0`, `17.64` vs. `20.0`): `generic_ode_package` predicts a raw compartment *amount*, not a
+concentration, so `CL` and `V` enter only through the ratio `CL_i/V_i` and are not separately
+identifiable from this single-compartment IV-bolus oracle model — a property of the cross-kernel
+oracle construction, not a `mantra fit` defect (the `one_compartment_linear` recoveries above,
+built for concentration-scale recovery specifically, do recover `CL`/`V` individually; see their
+own numbers earlier in this section).
 
 ## What this does and does not cover
 
@@ -227,21 +238,47 @@ higher-order sibling, `crates/mantra-engine/src/ode.rs`). Remaining, explicitly 
 `generic_ode`'s occasion-aware/directional/adjoint drivers never support a series-backed covariate
 at all (Stage 2's own boundary). Categorical covariates (needs #187) remain out of scope throughout.
 
-**A distinct, pre-existing gap issue #215 surfaced but does not fix.** A full population-level
+**Issue #217 (closed): a full population-level `mantra fit` now works.** A full population-level
 `mantra fit` (optimizing fixed effects, not just evaluating each subject's own conditional mode at
-fixed, declared parameter values) on a `generic_ode` `smooth` model can hit a
-`ConditionalModeSearch` divergence (`ode solver failure (MinimumStepSizeReached)`) that also
-reproduces under `--eta-optimizer fisher-scoring` and under `mantra diagnostics` — i.e. it is not
-specific to the second-order/higher-order drivers this issue fixes, and does not reproduce through
-a direct, fixed-eta call into those drivers (the RK4-oracle tests above pass at every eta tried,
-including the exact value `mantra evaluate-population` itself converges to for the same data, in
-the "C. Oracle check" below). It shares its exact failure signature with issue #150
-(`damped_newton_eta_search`'s divergent-step fix, `d121881`) but reproduces even through that fix's
-own code path, so either the fix doesn't fully generalize to a continuously time-varying
-covariate's timescale separation, or `mantra fit`'s specific call path diverges from
-`evaluate-population`'s in a way not yet isolated. Filed separately as issue #217 rather than
-folded into #215, since it is a `ConditionalModeSearch`/optimizer-robustness question in the spirit
-of #150, not a defect in the driver work #215 delivers.
+fixed, declared parameter values) on a `generic_ode` `smooth` model used to hit a
+`ConditionalModeSearch` divergence (`ode solver failure (MinimumStepSizeReached)`) under both
+`--eta-optimizer damped-newton` (`mantra fit`'s default) and `--eta-optimizer fisher-scoring`, even
+at the exact `eta` a direct, fixed-eta call into the same second-order/higher-order drivers
+evaluated correctly — so it was never a stiffness/robustness edge case in the spirit of issue #150,
+despite sharing that issue's exact failure signature. The real cause was two bugs in the
+first-order-only `simulate_subject_with_sensitivities` driver (`solve_ode_segment`'s diffsol-native
+`rhs_sens_implicit` sensitivity closures) that issue #215's `SecondOrderDual`/`HigherOrderDual` fix
+never touched, since it targeted a structurally different pair of drivers (those rebuild their
+whole parameter map fresh on every RHS/Jacobian call; this one mutates a cached template in place):
+1. The `sens` closure's cached parameter-value template never gained a `Smooth`-imputed covariate
+   id as a key at all — a covariate is never a declared model parameter, so it starts absent from
+   the template, and the closure's per-call update loop only ever *mutated existing* keys. Every
+   sensitivity evaluation therefore failed to resolve `Fixed{WT}`, on every call, regardless of
+   `eta` — exactly why every subject failed identically rather than only ones near some genuine
+   instability.
+2. Once that was fixed, the ODE solve itself succeeded but returned *zero* predictions: a
+   `Smooth`-imputed covariate disables this driver's run-batching optimization entirely
+   (`smooth.is_empty()` gates the batching loop), routing every record — including every
+   observation — through a single-record fallback branch that never called
+   `push_forward_value_prediction` at all. This was invisible for a `step`/`step_backward`
+   covariate, which still batches observation runs normally and only routes non-observation
+   records (which need no prediction) through that branch.
+
+Both are exercised end to end by `mantra fit`'s own default Rtr optimizer (via
+`mantra-information`'s expected-information closures, which call the same driver) and by
+`--eta-optimizer fisher-scoring` directly, and covered by a dedicated regression test,
+`generic_ode_first_order_smooth_series_covariate_matches_independent_rk4_reference`
+(`crates/mantra-engine/src/ode.rs`) — confirmed to fail under each bug individually before the fix.
+The recovery evidence below is the primary check that the fix actually restores `mantra fit`'s
+default path, not just that the two bugs are gone.
+
+**A separate, pre-existing gap issue #217 surfaced but does not fix: `mantra diagnostics`.**
+`mantra diagnostics` on this same fixture still fails, but on an unrelated bug —
+`ExecutableModelPlan::evaluate_all_individual_parameters` never resolves *any* series-backed
+covariate (step, step-backward, or smooth; `generic_ode`, `one_compartment_linear`, or
+`mammillary_linear`), so `diagnostics`'s unconditional per-subject individual-parameter report
+fails on every series-backed-covariate model, not something specific to `generic_ode`/`smooth` or
+to `ConditionalModeSearch`. Filed separately as issue #218.
 
 **Bugs found and fixed while building this validation:**
 
@@ -281,6 +318,21 @@ covariate the RHS closure recomputes per call):
    checks a *second* segment (a subject with more than one observation) against an independently
    hand-written RK4 integrator — a first-segment-only test would not have caught this, since local
    and absolute time coincide there.
+
+Stage 4 (issue #217; see above for the full account — not caught by any previously-shipped test,
+since #215's own RK4-oracle tests exercise `SecondOrderDual`/`HigherOrderDual` directly, never the
+first-order `simulate_subject_with_sensitivities` driver `mantra fit`'s Rtr default and
+`--eta-optimizer fisher-scoring` actually call):
+
+4. `solve_ode_segment`'s `sens` closure never seeded a `Smooth`-imputed covariate into its cached
+   parameter-value template at all (only *existing* keys were ever updated). Fixed by inserting
+   every declared smooth covariate into the template on every call, at the interpolated value for
+   that call's time, with a zero optimization-coordinate tangent (matching the `jac` closure's own
+   treatment of the same covariate).
+5. `simulate_subject_ode_forward`'s single-record fallback branch (reached for *every* record once
+   a `Smooth`-imputed covariate disables run-batching) never called `push_forward_value_prediction`
+   — every observation silently vanished from the returned sensitivities rather than erroring.
+   Fixed by adding the missing call, matching its run-batched and `value_only` siblings.
 
 ## Reproducing
 

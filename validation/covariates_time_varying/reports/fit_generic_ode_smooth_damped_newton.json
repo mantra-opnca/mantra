@@ -1,0 +1,5896 @@
+{
+  "optimizer": "riemannian_trust_region_product_manifold",
+  "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian; fixed-effect metric block overridden by FitConfig::fixed_effect_metric: auto: individual_expected_fim_at_eta_zero unless numerically rank-deficient (min correlation-Cholesky pivot below AUTO_FIXED_EFFECT_METRIC_PIVOT_FLOOR), then conditional_gauss_newton at each subject's accepted-iterate conditional mode for the whole block",
+  "model": {
+    "id": "tv-initial-generic-ode-smooth",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 3.3735671864254066,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 17.63716929834516,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "THETA_ALLO",
+        "value": 0.7469815671078659,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "real",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.03735742816100513,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      },
+      {
+        "id": "SIGMA_PROP",
+        "value": 0.10189880914971433,
+        "unit": {
+          "symbol": "1"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL"
+        ],
+        "covariance": [
+          [
+            0.09638822022754623
+          ]
+        ]
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "pow",
+              "base": {
+                "op": "divide",
+                "numerator": {
+                  "op": "covariate",
+                  "id": "WT"
+                },
+                "denominator": {
+                  "op": "constant",
+                  "value": 70.0
+                }
+              },
+              "exponent": {
+                "op": "fixed",
+                "id": "THETA_ALLO"
+              }
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "random_effect",
+                "id": "ETA_CL"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "generic_ode",
+        "id": "PK",
+        "compartments": [
+          "Central"
+        ],
+        "derivatives": [
+          {
+            "op": "negate",
+            "arg": {
+              "op": "multiply",
+              "args": [
+                {
+                  "op": "divide",
+                  "numerator": {
+                    "op": "individual",
+                    "id": "CL_i"
+                  },
+                  "denominator": {
+                    "op": "individual",
+                    "id": "V_i"
+                  }
+                },
+                {
+                  "op": "state",
+                  "id": "Central"
+                }
+              ]
+            }
+          }
+        ],
+        "dose_compartment": "Central"
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": {
+          "compartment": {
+            "id": "Central"
+          }
+        },
+        "likelihood": {
+          "kind": "combined_normal",
+          "sigma_add": "SIGMA_ADD",
+          "sigma_prop": "SIGMA_PROP"
+        }
+      }
+    ],
+    "covariates": [
+      {
+        "id": "WT",
+        "imputation": {
+          "smooth": {
+            "curve": "linear"
+          }
+        }
+      }
+    ]
+  },
+  "objective": 1320.8300012334164,
+  "converged": true,
+  "iterations": [
+    {
+      "iteration": 0,
+      "objective": 1331.9457640633534,
+      "gradient_norm": 4.577226134793762,
+      "step": 1.0,
+      "trust_region_radius": 1.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 1,
+      "objective": 1325.413735508743,
+      "gradient_norm": 2.047469954093796,
+      "step": 2.0,
+      "trust_region_radius": 2.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 2,
+      "objective": 1322.9209384621724,
+      "gradient_norm": 0.3829678392151618,
+      "step": 3.9999999999999996,
+      "trust_region_radius": 4.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 3,
+      "objective": 1321.8962205036412,
+      "gradient_norm": 0.5556658197530715,
+      "step": 8.0,
+      "trust_region_radius": 8.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 4,
+      "objective": 1320.8712635967925,
+      "gradient_norm": 0.11014634479423226,
+      "step": 14.939398711704373,
+      "trust_region_radius": 16.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 5,
+      "objective": 1320.830035732377,
+      "gradient_norm": 0.007165549891683477,
+      "step": 3.714098050131884,
+      "trust_region_radius": 32.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 6,
+      "objective": 1320.8300012790253,
+      "gradient_norm": 6.748280592242316e-6,
+      "step": 0.06203265751044934,
+      "trust_region_radius": 32.0,
+      "used_curvature_fallback": false
+    }
+  ],
+  "uncertainty": null,
+  "boundary_diagnostics": [
+    "6 of 60 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
+    "34 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (sm-001, sm-003, sm-004, sm-006, sm-007, sm-008, sm-013, sm-014, sm-017, sm-018, sm-019, sm-020, sm-021, sm-022, sm-025, sm-028, sm-032, sm-033, sm-035, sm-042, sm-043, sm-045, sm-047, sm-048, sm-050, sm-051, sm-052, sm-053, sm-054, sm-055, sm-056, sm-057, sm-058, sm-060); step directions computed from those evaluations may be inexact even where the final point above converged",
+    "fixed_effect_metric = Auto replaced the eta=0 expected-FIM fixed-effect metric block with conditional Gauss-Newton at the accepted iterate's conditional modes in 8 of 8 metric assemblies, because the eta=0 block was numerically rank-deficient there (a fixed parameter the eta=0 linearization carries no information on, e.g. a random_effect_transforms shape parameter; issue #190)"
+  ],
+  "population_evaluation": {
+    "objective_name": "LaplaceContinuous",
+    "status": "unconverged",
+    "objective": 1320.8300012334164,
+    "total_subjects": 60,
+    "evaluated_subjects": 60,
+    "failed_subjects": 6,
+    "subjects": [
+      {
+        "subject": "sm-001",
+        "eta": [
+          0.22594006569978803
+        ],
+        "conditional_nll": 16.04310012805059,
+        "laplace_nll": 19.184943322212405,
+        "hessian_log_determinant": 8.121563454732978,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.168532103359212e-11,
+        "predictions": [
+          {
+            "subject": "sm-001",
+            "time": 0.25,
+            "source_row": 1,
+            "prediction": 90.63451385224045,
+            "record_state": "observed",
+            "observation": 71.33384346012024,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-001",
+            "time": 0.5,
+            "source_row": 2,
+            "prediction": 82.11157484096697,
+            "record_state": "observed",
+            "observation": 78.0876588623864,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-001",
+            "time": 1.0,
+            "source_row": 3,
+            "prediction": 67.30982567089104,
+            "record_state": "observed",
+            "observation": 49.45221708800893,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-001",
+            "time": 2.0,
+            "source_row": 4,
+            "prediction": 45.0032687454335,
+            "record_state": "observed",
+            "observation": 41.14113168878417,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-001",
+            "time": 4.0,
+            "source_row": 5,
+            "prediction": 19.719757762952007,
+            "record_state": "observed",
+            "observation": 21.52396396039634,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-001",
+            "time": 8.0,
+            "source_row": 6,
+            "prediction": 3.5403945617855785,
+            "record_state": "observed",
+            "observation": 3.777924612230616,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-001",
+            "time": 12.0,
+            "source_row": 7,
+            "prediction": 0.6265135597878163,
+            "record_state": "observed",
+            "observation": 0.5990986103005135,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-001",
+            "time": 24.0,
+            "source_row": 8,
+            "prediction": 0.00347189853754304,
+            "record_state": "observed",
+            "observation": 0.03516365301428694,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-002",
+        "eta": [
+          0.030124562845900277
+        ],
+        "conditional_nll": 14.185660765923009,
+        "laplace_nll": 17.102556587761192,
+        "hessian_log_determinant": 7.671668710085712,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 6.078821335187001e-10,
+        "predictions": [
+          {
+            "subject": "sm-002",
+            "time": 0.25,
+            "source_row": 12,
+            "prediction": 93.84273083017118,
+            "record_state": "observed",
+            "observation": 101.60459260785204,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-002",
+            "time": 0.5,
+            "source_row": 13,
+            "prediction": 88.04968800970514,
+            "record_state": "observed",
+            "observation": 84.74954817528501,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-002",
+            "time": 1.0,
+            "source_row": 14,
+            "prediction": 77.47509081860879,
+            "record_state": "observed",
+            "observation": 85.37246498936017,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-002",
+            "time": 2.0,
+            "source_row": 15,
+            "prediction": 59.862118901015634,
+            "record_state": "observed",
+            "observation": 59.87230384485435,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-002",
+            "time": 4.0,
+            "source_row": 16,
+            "prediction": 35.4513067460893,
+            "record_state": "observed",
+            "observation": 38.62077796172881,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-002",
+            "time": 8.0,
+            "source_row": 17,
+            "prediction": 12.099831504418109,
+            "record_state": "observed",
+            "observation": 11.940057452780701,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-002",
+            "time": 12.0,
+            "source_row": 18,
+            "prediction": 4.105640658777045,
+            "record_state": "observed",
+            "observation": 4.018939274575313,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-002",
+            "time": 24.0,
+            "source_row": 19,
+            "prediction": 0.16039320379316288,
+            "record_state": "observed",
+            "observation": 0.16735025203512333,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-003",
+        "eta": [
+          0.07907486162162755
+        ],
+        "conditional_nll": 14.553004279725265,
+        "laplace_nll": 17.392828762796693,
+        "hessian_log_determinant": 7.517526032552207,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.6229378285714802e-8,
+        "predictions": [
+          {
+            "subject": "sm-003",
+            "time": 0.25,
+            "source_row": 23,
+            "prediction": 94.05676392579338,
+            "record_state": "observed",
+            "observation": 95.4006627513156,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-003",
+            "time": 0.5,
+            "source_row": 24,
+            "prediction": 88.43590022888188,
+            "record_state": "observed",
+            "observation": 92.81059065396961,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-003",
+            "time": 1.0,
+            "source_row": 25,
+            "prediction": 78.10026413353478,
+            "record_state": "observed",
+            "observation": 74.66000330473852,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-003",
+            "time": 2.0,
+            "source_row": 26,
+            "prediction": 60.65900884316231,
+            "record_state": "observed",
+            "observation": 68.14210943295765,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-003",
+            "time": 4.0,
+            "source_row": 27,
+            "prediction": 35.99335825424639,
+            "record_state": "observed",
+            "observation": 35.161495529310244,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-003",
+            "time": 8.0,
+            "source_row": 28,
+            "prediction": 11.991746840134015,
+            "record_state": "observed",
+            "observation": 11.73084951762604,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-003",
+            "time": 12.0,
+            "source_row": 29,
+            "prediction": 3.9481334596316175,
+            "record_state": "observed",
+            "observation": 3.7168136441788118,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-003",
+            "time": 24.0,
+            "source_row": 30,
+            "prediction": 0.14090294919478002,
+            "record_state": "observed",
+            "observation": 0.18184249939538913,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-004",
+        "eta": [
+          -0.6875301618610622
+        ],
+        "conditional_nll": 27.297067267134434,
+        "laplace_nll": 29.770500640128496,
+        "hessian_log_determinant": 6.784743812397472,
+        "iterations": 21,
+        "converged": false,
+        "gradient_norm": 0.0000642539707484957,
+        "predictions": [
+          {
+            "subject": "sm-004",
+            "time": 0.25,
+            "source_row": 34,
+            "prediction": 97.64353467772509,
+            "record_state": "observed",
+            "observation": 98.43170181832875,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-004",
+            "time": 0.5,
+            "source_row": 35,
+            "prediction": 95.33506780998786,
+            "record_state": "observed",
+            "observation": 120.92140693915765,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-004",
+            "time": 1.0,
+            "source_row": 36,
+            "prediction": 90.8590711359841,
+            "record_state": "observed",
+            "observation": 96.01062405669224,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-004",
+            "time": 2.0,
+            "source_row": 37,
+            "prediction": 82.44978553014062,
+            "record_state": "observed",
+            "observation": 76.24874364647123,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-004",
+            "time": 4.0,
+            "source_row": 38,
+            "prediction": 67.63949576850169,
+            "record_state": "observed",
+            "observation": 65.86263922321709,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-004",
+            "time": 8.0,
+            "source_row": 39,
+            "prediction": 44.94932884382491,
+            "record_state": "observed",
+            "observation": 48.57038628846865,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-004",
+            "time": 12.0,
+            "source_row": 40,
+            "prediction": 29.789430341402007,
+            "record_state": "observed",
+            "observation": 28.745183215020432,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-004",
+            "time": 24.0,
+            "source_row": 41,
+            "prediction": 8.671199273890258,
+            "record_state": "observed",
+            "observation": 9.015197401752392,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-005",
+        "eta": [
+          0.1479866105820427
+        ],
+        "conditional_nll": 19.272794598628245,
+        "laplace_nll": 22.359488552188008,
+        "hessian_log_determinant": 8.011264973528876,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 7.698690490443028e-6,
+        "predictions": [
+          {
+            "subject": "sm-005",
+            "time": 0.25,
+            "source_row": 45,
+            "prediction": 95.46136875788915,
+            "record_state": "observed",
+            "observation": 90.81020350331788,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-005",
+            "time": 0.5,
+            "source_row": 46,
+            "prediction": 91.10914519033666,
+            "record_state": "observed",
+            "observation": 80.59590287634668,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-005",
+            "time": 1.0,
+            "source_row": 47,
+            "prediction": 82.93754108348804,
+            "record_state": "observed",
+            "observation": 90.94779574065873,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-005",
+            "time": 2.0,
+            "source_row": 48,
+            "prediction": 68.55130682882185,
+            "record_state": "observed",
+            "observation": 59.89819555365712,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-005",
+            "time": 4.0,
+            "source_row": 49,
+            "prediction": 46.357595289278684,
+            "record_state": "observed",
+            "observation": 43.53204825902496,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-005",
+            "time": 8.0,
+            "source_row": 50,
+            "prediction": 20.486484064831853,
+            "record_state": "observed",
+            "observation": 19.660069779820002,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-005",
+            "time": 12.0,
+            "source_row": 51,
+            "prediction": 8.98709113951761,
+            "record_state": "observed",
+            "observation": 7.71939986442289,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-005",
+            "time": 24.0,
+            "source_row": 52,
+            "prediction": 0.7587075193949208,
+            "record_state": "observed",
+            "observation": 0.8483314526671462,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-006",
+        "eta": [
+          0.4106431477462379
+        ],
+        "conditional_nll": 23.103343765587383,
+        "laplace_nll": 26.10129971242142,
+        "hessian_log_determinant": 7.833788960077419,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.1945734946248194e-9,
+        "predictions": [
+          {
+            "subject": "sm-006",
+            "time": 0.25,
+            "source_row": 56,
+            "prediction": 94.27967426058866,
+            "record_state": "observed",
+            "observation": 96.89338378696324,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-006",
+            "time": 0.5,
+            "source_row": 57,
+            "prediction": 88.8780063441503,
+            "record_state": "observed",
+            "observation": 112.469059501139,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-006",
+            "time": 1.0,
+            "source_row": 58,
+            "prediction": 78.96258019112601,
+            "record_state": "observed",
+            "observation": 80.28788008734927,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-006",
+            "time": 2.0,
+            "source_row": 59,
+            "prediction": 62.2550072660025,
+            "record_state": "observed",
+            "observation": 79.21024777808904,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-006",
+            "time": 4.0,
+            "source_row": 60,
+            "prediction": 38.5195243062585,
+            "record_state": "observed",
+            "observation": 38.826187560500344,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-006",
+            "time": 8.0,
+            "source_row": 61,
+            "prediction": 14.518730580715319,
+            "record_state": "observed",
+            "observation": 11.951624400373875,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-006",
+            "time": 12.0,
+            "source_row": 62,
+            "prediction": 5.454018000483005,
+            "record_state": "observed",
+            "observation": 5.673466301542196,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-006",
+            "time": 24.0,
+            "source_row": 63,
+            "prediction": 0.28912153575453353,
+            "record_state": "observed",
+            "observation": 0.28790848413291054,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-007",
+        "eta": [
+          0.07870391748111548
+        ],
+        "conditional_nll": 12.509417604148762,
+        "laplace_nll": 15.487087733644072,
+        "hessian_log_determinant": 7.793217325399967,
+        "iterations": 21,
+        "converged": false,
+        "gradient_norm": 0.00003741631690024061,
+        "predictions": [
+          {
+            "subject": "sm-007",
+            "time": 0.25,
+            "source_row": 67,
+            "prediction": 92.1942671189945,
+            "record_state": "observed",
+            "observation": 88.41952814069363,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-007",
+            "time": 0.5,
+            "source_row": 68,
+            "prediction": 84.9823413672877,
+            "record_state": "observed",
+            "observation": 92.31492955529465,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-007",
+            "time": 1.0,
+            "source_row": 69,
+            "prediction": 72.16740055395603,
+            "record_state": "observed",
+            "observation": 78.22980666046634,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-007",
+            "time": 2.0,
+            "source_row": 70,
+            "prediction": 51.93004990024881,
+            "record_state": "observed",
+            "observation": 50.56368323862131,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-007",
+            "time": 4.0,
+            "source_row": 71,
+            "prediction": 26.6562450175068,
+            "record_state": "observed",
+            "observation": 28.486042567828022,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-007",
+            "time": 8.0,
+            "source_row": 72,
+            "prediction": 6.82030606538548,
+            "record_state": "observed",
+            "observation": 7.397440835321539,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-007",
+            "time": 12.0,
+            "source_row": 73,
+            "prediction": 1.7340383829631838,
+            "record_state": "observed",
+            "observation": 1.6092687833885255,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-007",
+            "time": 24.0,
+            "source_row": 74,
+            "prediction": 0.028498595908992508,
+            "record_state": "observed",
+            "observation": 0.016250136161311456,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-008",
+        "eta": [
+          -0.47438149864031753
+        ],
+        "conditional_nll": 25.458248310830154,
+        "laplace_nll": 28.031523521913574,
+        "hessian_log_determinant": 6.984427488576189,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 2.1236967739923784e-10,
+        "predictions": [
+          {
+            "subject": "sm-008",
+            "time": 0.25,
+            "source_row": 78,
+            "prediction": 97.45606335469373,
+            "record_state": "observed",
+            "observation": 80.61357235446512,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-008",
+            "time": 0.5,
+            "source_row": 79,
+            "prediction": 94.9661852237566,
+            "record_state": "observed",
+            "observation": 107.572921638895,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-008",
+            "time": 1.0,
+            "source_row": 80,
+            "prediction": 90.14534940220621,
+            "record_state": "observed",
+            "observation": 78.93129340147318,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-008",
+            "time": 2.0,
+            "source_row": 81,
+            "prediction": 81.11669925136236,
+            "record_state": "observed",
+            "observation": 81.18806139666368,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-008",
+            "time": 4.0,
+            "source_row": 82,
+            "prediction": 65.3330009927148,
+            "record_state": "observed",
+            "observation": 61.86332926812069,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-008",
+            "time": 8.0,
+            "source_row": 83,
+            "prediction": 41.62996831801555,
+            "record_state": "observed",
+            "observation": 45.69498167312873,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-008",
+            "time": 12.0,
+            "source_row": 84,
+            "prediction": 26.424614112004218,
+            "record_state": "observed",
+            "observation": 23.636444656601352,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-008",
+            "time": 24.0,
+            "source_row": 85,
+            "prediction": 6.757972038567472,
+            "record_state": "observed",
+            "observation": 7.162680033398233,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-009",
+        "eta": [
+          0.06597327529383905
+        ],
+        "conditional_nll": 15.038470649816128,
+        "laplace_nll": 18.011066770665796,
+        "hessian_log_determinant": 7.7830693081086855,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.7380500372254915e-9,
+        "predictions": [
+          {
+            "subject": "sm-009",
+            "time": 0.25,
+            "source_row": 89,
+            "prediction": 94.32229032678067,
+            "record_state": "observed",
+            "observation": 84.4158841982142,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-009",
+            "time": 0.5,
+            "source_row": 90,
+            "prediction": 88.94453172885389,
+            "record_state": "observed",
+            "observation": 84.62700904058978,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-009",
+            "time": 1.0,
+            "source_row": 91,
+            "prediction": 79.03172304370207,
+            "record_state": "observed",
+            "observation": 70.93202742119131,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-009",
+            "time": 2.0,
+            "source_row": 92,
+            "prediction": 62.20992676782373,
+            "record_state": "observed",
+            "observation": 58.63395493303242,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-009",
+            "time": 4.0,
+            "source_row": 93,
+            "prediction": 38.0877798835515,
+            "record_state": "observed",
+            "observation": 41.23554236616153,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-009",
+            "time": 8.0,
+            "source_row": 94,
+            "prediction": 13.714684811206116,
+            "record_state": "observed",
+            "observation": 13.852719649369346,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-009",
+            "time": 12.0,
+            "source_row": 95,
+            "prediction": 4.895910658861515,
+            "record_state": "observed",
+            "observation": 4.907694441594169,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-009",
+            "time": 24.0,
+            "source_row": 96,
+            "prediction": 0.22272890767595252,
+            "record_state": "observed",
+            "observation": 0.22615821934930483,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-010",
+        "eta": [
+          -0.03175147276232784
+        ],
+        "conditional_nll": 16.65402426709736,
+        "laplace_nll": 19.721793881987686,
+        "hessian_log_determinant": 7.973416296190006,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.7836793930747774e-8,
+        "predictions": [
+          {
+            "subject": "sm-010",
+            "time": 0.25,
+            "source_row": 100,
+            "prediction": 95.24947709690267,
+            "record_state": "observed",
+            "observation": 95.12528494730832,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-010",
+            "time": 0.5,
+            "source_row": 101,
+            "prediction": 90.71014512424826,
+            "record_state": "observed",
+            "observation": 89.32619963566724,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-010",
+            "time": 1.0,
+            "source_row": 102,
+            "prediction": 82.23083035710098,
+            "record_state": "observed",
+            "observation": 86.18406680283796,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-010",
+            "time": 2.0,
+            "source_row": 103,
+            "prediction": 67.44714771604968,
+            "record_state": "observed",
+            "observation": 74.04629493800493,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-010",
+            "time": 4.0,
+            "source_row": 104,
+            "prediction": 45.03220252697706,
+            "record_state": "observed",
+            "observation": 43.62965286814492,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-010",
+            "time": 8.0,
+            "source_row": 105,
+            "prediction": 19.567086747897935,
+            "record_state": "observed",
+            "observation": 17.393615977025526,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-010",
+            "time": 12.0,
+            "source_row": 106,
+            "prediction": 8.45543218921526,
+            "record_state": "observed",
+            "observation": 9.054515022927575,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-010",
+            "time": 24.0,
+            "source_row": 107,
+            "prediction": 0.6822834323975854,
+            "record_state": "observed",
+            "observation": 0.6909206901757459,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-011",
+        "eta": [
+          0.3578310527564686
+        ],
+        "conditional_nll": 17.387042735189446,
+        "laplace_nll": 20.330138794679733,
+        "hessian_log_determinant": 7.724069185389921,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.971522666290639e-9,
+        "predictions": [
+          {
+            "subject": "sm-011",
+            "time": 0.25,
+            "source_row": 111,
+            "prediction": 94.32901945005189,
+            "record_state": "observed",
+            "observation": 101.78865056290832,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-011",
+            "time": 0.5,
+            "source_row": 112,
+            "prediction": 88.95195056259857,
+            "record_state": "observed",
+            "observation": 73.65100745326407,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-011",
+            "time": 1.0,
+            "source_row": 113,
+            "prediction": 79.02622971500108,
+            "record_state": "observed",
+            "observation": 85.70429044859429,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-011",
+            "time": 2.0,
+            "source_row": 114,
+            "prediction": 62.14288168724514,
+            "record_state": "observed",
+            "observation": 65.89833457670558,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-011",
+            "time": 4.0,
+            "source_row": 115,
+            "prediction": 37.864950269875315,
+            "record_state": "observed",
+            "observation": 33.89807800399259,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-011",
+            "time": 8.0,
+            "source_row": 116,
+            "prediction": 13.380736231140983,
+            "record_state": "observed",
+            "observation": 14.823780133423448,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-011",
+            "time": 12.0,
+            "source_row": 117,
+            "prediction": 4.678603072794436,
+            "record_state": "observed",
+            "observation": 4.441312981381817,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-011",
+            "time": 24.0,
+            "source_row": 118,
+            "prediction": 0.19999767503595856,
+            "record_state": "observed",
+            "observation": 0.20072515485159945,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-012",
+        "eta": [
+          -0.28684111518568706
+        ],
+        "conditional_nll": 24.151212540077722,
+        "laplace_nll": 27.02696140144037,
+        "hessian_log_determinant": 7.589374789134642,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.9496272918881914e-10,
+        "predictions": [
+          {
+            "subject": "sm-012",
+            "time": 0.25,
+            "source_row": 122,
+            "prediction": 96.45649853583362,
+            "record_state": "observed",
+            "observation": 104.88470157326692,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-012",
+            "time": 0.5,
+            "source_row": 123,
+            "prediction": 93.02776081581526,
+            "record_state": "observed",
+            "observation": 90.60644505360365,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-012",
+            "time": 1.0,
+            "source_row": 124,
+            "prediction": 86.50150897755853,
+            "record_state": "observed",
+            "observation": 89.60845004777057,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-012",
+            "time": 2.0,
+            "source_row": 125,
+            "prediction": 74.68670385695465,
+            "record_state": "observed",
+            "observation": 65.94023489188814,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-012",
+            "time": 4.0,
+            "source_row": 126,
+            "prediction": 55.37119498885382,
+            "record_state": "observed",
+            "observation": 66.1146925084096,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-012",
+            "time": 8.0,
+            "source_row": 127,
+            "prediction": 29.873058318634573,
+            "record_state": "observed",
+            "observation": 22.715786212445163,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-012",
+            "time": 12.0,
+            "source_row": 128,
+            "prediction": 16.052198738348384,
+            "record_state": "observed",
+            "observation": 15.789123478396561,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-012",
+            "time": 24.0,
+            "source_row": 129,
+            "prediction": 2.4905719847725183,
+            "record_state": "observed",
+            "observation": 2.651050028213234,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-013",
+        "eta": [
+          0.20995753161532124
+        ],
+        "conditional_nll": 17.213766629547663,
+        "laplace_nll": 20.237454916609117,
+        "hessian_log_determinant": 7.885253640532259,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 6.2345220097626e-8,
+        "predictions": [
+          {
+            "subject": "sm-013",
+            "time": 0.25,
+            "source_row": 133,
+            "prediction": 95.45896515326598,
+            "record_state": "observed",
+            "observation": 87.95765040471008,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-013",
+            "time": 0.5,
+            "source_row": 134,
+            "prediction": 91.10571822601618,
+            "record_state": "observed",
+            "observation": 99.45290665747501,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-013",
+            "time": 1.0,
+            "source_row": 135,
+            "prediction": 82.9355167659348,
+            "record_state": "observed",
+            "observation": 80.21478494603119,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-013",
+            "time": 2.0,
+            "source_row": 136,
+            "prediction": 68.56181386078818,
+            "record_state": "observed",
+            "observation": 66.60425806931949,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-013",
+            "time": 4.0,
+            "source_row": 137,
+            "prediction": 46.40887331671684,
+            "record_state": "observed",
+            "observation": 48.16918135543107,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-013",
+            "time": 8.0,
+            "source_row": 138,
+            "prediction": 20.589074884759185,
+            "record_state": "observed",
+            "observation": 21.871316311850688,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-013",
+            "time": 12.0,
+            "source_row": 139,
+            "prediction": 9.071145012276476,
+            "record_state": "observed",
+            "observation": 9.783674718221718,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-013",
+            "time": 24.0,
+            "source_row": 140,
+            "prediction": 0.7757790052534274,
+            "record_state": "observed",
+            "observation": 0.7236875558266558,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-014",
+        "eta": [
+          0.1381134757085395
+        ],
+        "conditional_nll": 21.46512189529803,
+        "laplace_nll": 24.49432651553473,
+        "hessian_log_determinant": 7.8962863068827485,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 4.521495622356042e-9,
+        "predictions": [
+          {
+            "subject": "sm-014",
+            "time": 0.25,
+            "source_row": 144,
+            "prediction": 95.73096910763603,
+            "record_state": "observed",
+            "observation": 108.5152377576502,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-014",
+            "time": 0.5,
+            "source_row": 145,
+            "prediction": 91.62833369177291,
+            "record_state": "observed",
+            "observation": 98.98129789242286,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-014",
+            "time": 1.0,
+            "source_row": 146,
+            "prediction": 83.89952269638533,
+            "record_state": "observed",
+            "observation": 70.35876614095724,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-014",
+            "time": 2.0,
+            "source_row": 147,
+            "prediction": 70.19752498789232,
+            "record_state": "observed",
+            "observation": 74.84546916233668,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-014",
+            "time": 4.0,
+            "source_row": 148,
+            "prediction": 48.73934296426829,
+            "record_state": "observed",
+            "observation": 55.77845487563756,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-014",
+            "time": 8.0,
+            "source_row": 149,
+            "prediction": 22.855647105713164,
+            "record_state": "observed",
+            "observation": 19.017334102431896,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-014",
+            "time": 12.0,
+            "source_row": 150,
+            "prediction": 10.654316318551794,
+            "record_state": "observed",
+            "observation": 10.139455949034847,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-014",
+            "time": 24.0,
+            "source_row": 151,
+            "prediction": 1.0792495642303483,
+            "record_state": "observed",
+            "observation": 1.1435968377052557,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-015",
+        "eta": [
+          -0.0740554980580939
+        ],
+        "conditional_nll": 26.73115289261643,
+        "laplace_nll": 29.24306145531006,
+        "hessian_log_determinant": 6.86169419179661,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.5765255767519193e-10,
+        "predictions": [
+          {
+            "subject": "sm-015",
+            "time": 0.25,
+            "source_row": 155,
+            "prediction": 97.37197560036978,
+            "record_state": "observed",
+            "observation": 108.90218294135616,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-015",
+            "time": 0.5,
+            "source_row": 156,
+            "prediction": 94.79987449765987,
+            "record_state": "observed",
+            "observation": 103.76731658480628,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-015",
+            "time": 1.0,
+            "source_row": 157,
+            "prediction": 89.82043258665958,
+            "record_state": "observed",
+            "observation": 88.38993518829473,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-015",
+            "time": 2.0,
+            "source_row": 158,
+            "prediction": 80.49929382349069,
+            "record_state": "observed",
+            "observation": 67.17856400812363,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-015",
+            "time": 4.0,
+            "source_row": 159,
+            "prediction": 64.23578614373551,
+            "record_state": "observed",
+            "observation": 78.16826591212183,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-015",
+            "time": 8.0,
+            "source_row": 160,
+            "prediction": 40.011770716532524,
+            "record_state": "observed",
+            "observation": 48.107334898977754,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-015",
+            "time": 12.0,
+            "source_row": 161,
+            "prediction": 24.805345192701623,
+            "record_state": "observed",
+            "observation": 23.852308735758644,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-015",
+            "time": 24.0,
+            "source_row": 162,
+            "prediction": 5.910412687118724,
+            "record_state": "observed",
+            "observation": 5.467109093336065,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-016",
+        "eta": [
+          -0.23835402859146795
+        ],
+        "conditional_nll": 27.19795698363504,
+        "laplace_nll": 29.494628552561913,
+        "hessian_log_determinant": 6.4312202042630915,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.2701351082000656e-10,
+        "predictions": [
+          {
+            "subject": "sm-016",
+            "time": 0.25,
+            "source_row": 166,
+            "prediction": 97.98304227099739,
+            "record_state": "observed",
+            "observation": 111.48566983046994,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-016",
+            "time": 0.5,
+            "source_row": 167,
+            "prediction": 95.99559245658853,
+            "record_state": "observed",
+            "observation": 81.63246388564039,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-016",
+            "time": 1.0,
+            "source_row": 168,
+            "prediction": 92.10872894694083,
+            "record_state": "observed",
+            "observation": 77.31723337462005,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-016",
+            "time": 2.0,
+            "source_row": 169,
+            "prediction": 84.68323446409745,
+            "record_state": "observed",
+            "observation": 87.67259205626257,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-016",
+            "time": 4.0,
+            "source_row": 170,
+            "prediction": 71.18720246524839,
+            "record_state": "observed",
+            "observation": 66.1796695752675,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-016",
+            "time": 8.0,
+            "source_row": 171,
+            "prediction": 49.386069531487855,
+            "record_state": "observed",
+            "observation": 59.91523990420729,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-016",
+            "time": 12.0,
+            "source_row": 172,
+            "prediction": 34.126229537015604,
+            "record_state": "observed",
+            "observation": 34.723329752160275,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-016",
+            "time": 24.0,
+            "source_row": 173,
+            "prediction": 11.26003776377328,
+            "record_state": "observed",
+            "observation": 10.724586643280132,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-017",
+        "eta": [
+          0.034931326602830416
+        ],
+        "conditional_nll": 20.191048204254557,
+        "laplace_nll": 23.257988832852153,
+        "hessian_log_determinant": 7.971758323604541,
+        "iterations": 21,
+        "converged": false,
+        "gradient_norm": 0.00034721153638572755,
+        "predictions": [
+          {
+            "subject": "sm-017",
+            "time": 0.25,
+            "source_row": 177,
+            "prediction": 95.45024461622448,
+            "record_state": "observed",
+            "observation": 68.76632317646087,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-017",
+            "time": 0.5,
+            "source_row": 178,
+            "prediction": 91.07721139151592,
+            "record_state": "observed",
+            "observation": 91.59237486394501,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-017",
+            "time": 1.0,
+            "source_row": 179,
+            "prediction": 82.84062419894461,
+            "record_state": "observed",
+            "observation": 86.92247203789499,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-017",
+            "time": 2.0,
+            "source_row": 180,
+            "prediction": 68.26422851500699,
+            "record_state": "observed",
+            "observation": 68.84460432833441,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-017",
+            "time": 4.0,
+            "source_row": 181,
+            "prediction": 45.634714953423824,
+            "record_state": "observed",
+            "observation": 50.39959654651032,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-017",
+            "time": 8.0,
+            "source_row": 182,
+            "prediction": 19.354712304407453,
+            "record_state": "observed",
+            "observation": 17.820042280043065,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-017",
+            "time": 12.0,
+            "source_row": 183,
+            "prediction": 8.117276748874001,
+            "record_state": "observed",
+            "observation": 7.558952551836777,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-017",
+            "time": 24.0,
+            "source_row": 184,
+            "prediction": 0.5987993936694859,
+            "record_state": "observed",
+            "observation": 0.6415034840727725,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-018",
+        "eta": [
+          -0.14734612356787058
+        ],
+        "conditional_nll": 25.214354209299053,
+        "laplace_nll": 27.988579365765567,
+        "hessian_log_determinant": 7.386327379342373,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 4.514577600644998e-10,
+        "predictions": [
+          {
+            "subject": "sm-018",
+            "time": 0.25,
+            "source_row": 188,
+            "prediction": 96.82160298907223,
+            "record_state": "observed",
+            "observation": 95.3369229570745,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-018",
+            "time": 0.5,
+            "source_row": 189,
+            "prediction": 93.7347662688724,
+            "record_state": "observed",
+            "observation": 82.58646733881508,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-018",
+            "time": 1.0,
+            "source_row": 190,
+            "prediction": 87.82663442702619,
+            "record_state": "observed",
+            "observation": 78.11002411434812,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-018",
+            "time": 2.0,
+            "source_row": 191,
+            "prediction": 77.0110953986337,
+            "record_state": "observed",
+            "observation": 70.44169852547762,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-018",
+            "time": 4.0,
+            "source_row": 192,
+            "prediction": 58.92795630420369,
+            "record_state": "observed",
+            "observation": 67.76424284894287,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-018",
+            "time": 8.0,
+            "source_row": 193,
+            "prediction": 33.94878303682388,
+            "record_state": "observed",
+            "observation": 34.46218798102131,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-018",
+            "time": 12.0,
+            "source_row": 194,
+            "prediction": 19.490027090246166,
+            "record_state": "observed",
+            "observation": 14.382211987481135,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-018",
+            "time": 24.0,
+            "source_row": 195,
+            "prediction": 3.6878833363593424,
+            "record_state": "observed",
+            "observation": 4.036073106166995,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-019",
+        "eta": [
+          0.07346940386462024
+        ],
+        "conditional_nll": 18.826374026586752,
+        "laplace_nll": 21.814878745060028,
+        "hessian_log_determinant": 7.8148865033559005,
+        "iterations": 24,
+        "converged": false,
+        "gradient_norm": 0.0001897918463589221,
+        "predictions": [
+          {
+            "subject": "sm-019",
+            "time": 0.25,
+            "source_row": 199,
+            "prediction": 95.70100912147674,
+            "record_state": "observed",
+            "observation": 80.21808934436241,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-019",
+            "time": 0.5,
+            "source_row": 200,
+            "prediction": 91.57876403592726,
+            "record_state": "observed",
+            "observation": 89.42880171115809,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-019",
+            "time": 1.0,
+            "source_row": 201,
+            "prediction": 83.83717449817046,
+            "record_state": "observed",
+            "observation": 81.25483157863425,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-019",
+            "time": 2.0,
+            "source_row": 202,
+            "prediction": 70.18792435283046,
+            "record_state": "observed",
+            "observation": 61.63308209780862,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-019",
+            "time": 4.0,
+            "source_row": 203,
+            "prediction": 48.9877895157447,
+            "record_state": "observed",
+            "observation": 52.290416242387714,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-019",
+            "time": 8.0,
+            "source_row": 204,
+            "prediction": 23.526916629754833,
+            "record_state": "observed",
+            "observation": 25.100759835651974,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-019",
+            "time": 12.0,
+            "source_row": 205,
+            "prediction": 11.26446902137954,
+            "record_state": "observed",
+            "observation": 11.236672951448556,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-019",
+            "time": 24.0,
+            "source_row": 206,
+            "prediction": 1.23636855096148,
+            "record_state": "observed",
+            "observation": 1.232643007313898,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-020",
+        "eta": [
+          0.16598839155323675
+        ],
+        "conditional_nll": 16.664420182295014,
+        "laplace_nll": 19.58372118566413,
+        "hessian_log_determinant": 7.6764790731475765,
+        "iterations": 21,
+        "converged": false,
+        "gradient_norm": 0.0001854118883048983,
+        "predictions": [
+          {
+            "subject": "sm-020",
+            "time": 0.25,
+            "source_row": 210,
+            "prediction": 93.79910998314884,
+            "record_state": "observed",
+            "observation": 92.59094225411474,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-020",
+            "time": 0.5,
+            "source_row": 211,
+            "prediction": 87.95554071224603,
+            "record_state": "observed",
+            "observation": 82.05394792388242,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-020",
+            "time": 1.0,
+            "source_row": 212,
+            "prediction": 77.26634109318887,
+            "record_state": "observed",
+            "observation": 93.06658406437597,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-020",
+            "time": 2.0,
+            "source_row": 213,
+            "prediction": 59.407780721120865,
+            "record_state": "observed",
+            "observation": 57.41220118671338,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-020",
+            "time": 4.0,
+            "source_row": 214,
+            "prediction": 34.609129645008885,
+            "record_state": "observed",
+            "observation": 28.341528991243077,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-020",
+            "time": 8.0,
+            "source_row": 215,
+            "prediction": 11.182307515270043,
+            "record_state": "observed",
+            "observation": 11.507006073124344,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-020",
+            "time": 12.0,
+            "source_row": 216,
+            "prediction": 3.5750614374283307,
+            "record_state": "observed",
+            "observation": 3.6783788413128136,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-020",
+            "time": 24.0,
+            "source_row": 217,
+            "prediction": 0.11682611253352015,
+            "record_state": "observed",
+            "observation": 0.12109503440214141,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-021",
+        "eta": [
+          -0.052901605792730656
+        ],
+        "conditional_nll": 16.010276839507867,
+        "laplace_nll": 19.004596207823234,
+        "hessian_log_determinant": 7.826515803040081,
+        "iterations": 21,
+        "converged": false,
+        "gradient_norm": 0.000015887352509569297,
+        "predictions": [
+          {
+            "subject": "sm-021",
+            "time": 0.25,
+            "source_row": 221,
+            "prediction": 94.71070918126323,
+            "record_state": "observed",
+            "observation": 81.32517019429378,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-021",
+            "time": 0.5,
+            "source_row": 222,
+            "prediction": 89.66832496415336,
+            "record_state": "observed",
+            "observation": 88.98658599977291,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-021",
+            "time": 1.0,
+            "source_row": 223,
+            "prediction": 80.28660068940171,
+            "record_state": "observed",
+            "observation": 75.2348623904604,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-021",
+            "time": 2.0,
+            "source_row": 224,
+            "prediction": 64.08512543114624,
+            "record_state": "observed",
+            "observation": 56.24385079365808,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-021",
+            "time": 4.0,
+            "source_row": 225,
+            "prediction": 40.13153149284796,
+            "record_state": "observed",
+            "observation": 37.66803875724611,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-021",
+            "time": 8.0,
+            "source_row": 226,
+            "prediction": 14.854632153706097,
+            "record_state": "observed",
+            "observation": 15.708848165624067,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-021",
+            "time": 12.0,
+            "source_row": 227,
+            "prediction": 5.430758640486655,
+            "record_state": "observed",
+            "observation": 5.383184617218109,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-021",
+            "time": 24.0,
+            "source_row": 228,
+            "prediction": 0.26537283030469166,
+            "record_state": "observed",
+            "observation": 0.2812952558874417,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-022",
+        "eta": [
+          -0.03777834992493056
+        ],
+        "conditional_nll": 22.811756640667802,
+        "laplace_nll": 25.661287179758112,
+        "hessian_log_determinant": 7.5369381445899695,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 4.468570569127195e-9,
+        "predictions": [
+          {
+            "subject": "sm-022",
+            "time": 0.25,
+            "source_row": 232,
+            "prediction": 96.37091223960113,
+            "record_state": "observed",
+            "observation": 108.06751426543418,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-022",
+            "time": 0.5,
+            "source_row": 233,
+            "prediction": 92.863348403318,
+            "record_state": "observed",
+            "observation": 84.5574292096358,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-022",
+            "time": 1.0,
+            "source_row": 234,
+            "prediction": 86.19825317851509,
+            "record_state": "observed",
+            "observation": 93.20786264724742,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-022",
+            "time": 2.0,
+            "source_row": 235,
+            "prediction": 74.17158935156142,
+            "record_state": "observed",
+            "observation": 74.90869125763939,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-022",
+            "time": 4.0,
+            "source_row": 236,
+            "prediction": 54.63232203577379,
+            "record_state": "observed",
+            "observation": 63.20051203564328,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-022",
+            "time": 8.0,
+            "source_row": 237,
+            "prediction": 29.122606001796598,
+            "record_state": "observed",
+            "observation": 23.10338818505708,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-022",
+            "time": 12.0,
+            "source_row": 238,
+            "prediction": 15.46551760743244,
+            "record_state": "observed",
+            "observation": 17.01473760941238,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-022",
+            "time": 24.0,
+            "source_row": 239,
+            "prediction": 2.3161526516404685,
+            "record_state": "observed",
+            "observation": 2.289624268878818,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-023",
+        "eta": [
+          -0.07977953387437117
+        ],
+        "conditional_nll": 20.059890503346832,
+        "laplace_nll": 23.11790531842465,
+        "hessian_log_determinant": 7.953906696564984,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.1177043169350327e-9,
+        "predictions": [
+          {
+            "subject": "sm-023",
+            "time": 0.25,
+            "source_row": 243,
+            "prediction": 94.78744496825855,
+            "record_state": "observed",
+            "observation": 114.89498874145346,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-023",
+            "time": 0.5,
+            "source_row": 244,
+            "prediction": 89.83865530864185,
+            "record_state": "observed",
+            "observation": 77.15461998293884,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-023",
+            "time": 1.0,
+            "source_row": 245,
+            "prediction": 80.68132240966032,
+            "record_state": "observed",
+            "observation": 88.06613163985664,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-023",
+            "time": 2.0,
+            "source_row": 246,
+            "prediction": 65.00290810447746,
+            "record_state": "observed",
+            "observation": 76.18016852922017,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-023",
+            "time": 4.0,
+            "source_row": 247,
+            "prediction": 42.016324562649125,
+            "record_state": "observed",
+            "observation": 43.378209172071635,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-023",
+            "time": 8.0,
+            "source_row": 248,
+            "prediction": 17.30540232601203,
+            "record_state": "observed",
+            "observation": 16.722496689046274,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-023",
+            "time": 12.0,
+            "source_row": 249,
+            "prediction": 7.105686960904878,
+            "record_state": "observed",
+            "observation": 6.513981837944135,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-023",
+            "time": 24.0,
+            "source_row": 250,
+            "prediction": 0.4919028225906533,
+            "record_state": "observed",
+            "observation": 0.5233546454937095,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-024",
+        "eta": [
+          0.008357295753145777
+        ],
+        "conditional_nll": 20.690581082967306,
+        "laplace_nll": 23.44518322173146,
+        "hessian_log_determinant": 7.347081343937656,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 6.892405118863465e-10,
+        "predictions": [
+          {
+            "subject": "sm-024",
+            "time": 0.25,
+            "source_row": 254,
+            "prediction": 96.70417085577314,
+            "record_state": "observed",
+            "observation": 92.82149143021537,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-024",
+            "time": 0.5,
+            "source_row": 255,
+            "prediction": 93.50402444430746,
+            "record_state": "observed",
+            "observation": 80.80089421394756,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-024",
+            "time": 1.0,
+            "source_row": 256,
+            "prediction": 87.38170402135829,
+            "record_state": "observed",
+            "observation": 95.75395534094132,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-024",
+            "time": 2.0,
+            "source_row": 257,
+            "prediction": 76.1874204375656,
+            "record_state": "observed",
+            "observation": 84.2870960400702,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-024",
+            "time": 4.0,
+            "source_row": 258,
+            "prediction": 57.53818616807293,
+            "record_state": "observed",
+            "observation": 58.35732558723623,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-024",
+            "time": 8.0,
+            "source_row": 259,
+            "prediction": 32.100127227447196,
+            "record_state": "observed",
+            "observation": 32.87781109715855,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-024",
+            "time": 12.0,
+            "source_row": 260,
+            "prediction": 17.82352832800744,
+            "record_state": "observed",
+            "observation": 19.297665058623735,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-024",
+            "time": 24.0,
+            "source_row": 261,
+            "prediction": 3.0510863396728154,
+            "record_state": "observed",
+            "observation": 2.9098346037725173,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-025",
+        "eta": [
+          0.08466977122346472
+        ],
+        "conditional_nll": 19.402941816576586,
+        "laplace_nll": 22.22136734944735,
+        "hessian_log_determinant": 7.474728132150871,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 2.658444075986921e-8,
+        "predictions": [
+          {
+            "subject": "sm-025",
+            "time": 0.25,
+            "source_row": 265,
+            "prediction": 93.82673405882582,
+            "record_state": "observed",
+            "observation": 86.49558050075562,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-025",
+            "time": 0.5,
+            "source_row": 266,
+            "prediction": 88.01642715865898,
+            "record_state": "observed",
+            "observation": 112.55180350210571,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-025",
+            "time": 1.0,
+            "source_row": 267,
+            "prediction": 77.405176446654,
+            "record_state": "observed",
+            "observation": 77.43546954012277,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-025",
+            "time": 2.0,
+            "source_row": 268,
+            "prediction": 59.7190974282872,
+            "record_state": "observed",
+            "observation": 68.34841868340584,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-025",
+            "time": 4.0,
+            "source_row": 269,
+            "prediction": 35.200077959252546,
+            "record_state": "observed",
+            "observation": 38.23633584668292,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-025",
+            "time": 8.0,
+            "source_row": 270,
+            "prediction": 11.832002857973078,
+            "record_state": "observed",
+            "observation": 11.283093455930079,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-025",
+            "time": 12.0,
+            "source_row": 271,
+            "prediction": 3.9489712690278957,
+            "record_state": "observed",
+            "observation": 3.514667641993688,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-025",
+            "time": 24.0,
+            "source_row": 272,
+            "prediction": 0.14681191924005654,
+            "record_state": "observed",
+            "observation": 0.18769075729080067,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-026",
+        "eta": [
+          0.10544757955351759
+        ],
+        "conditional_nll": 15.134228480409405,
+        "laplace_nll": 18.083955066684887,
+        "hessian_log_determinant": 7.737330238960308,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 4.3687142792236955e-10,
+        "predictions": [
+          {
+            "subject": "sm-026",
+            "time": 0.25,
+            "source_row": 276,
+            "prediction": 94.3972341432845,
+            "record_state": "observed",
+            "observation": 99.7784039502242,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-026",
+            "time": 0.5,
+            "source_row": 277,
+            "prediction": 89.08491067284733,
+            "record_state": "observed",
+            "observation": 90.04919020264526,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-026",
+            "time": 1.0,
+            "source_row": 278,
+            "prediction": 79.27777246704484,
+            "record_state": "observed",
+            "observation": 81.53730914784585,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-026",
+            "time": 2.0,
+            "source_row": 279,
+            "prediction": 62.58654650232592,
+            "record_state": "observed",
+            "observation": 55.54497436772865,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-026",
+            "time": 4.0,
+            "source_row": 280,
+            "prediction": 38.522782505424935,
+            "record_state": "observed",
+            "observation": 41.68637570454475,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-026",
+            "time": 8.0,
+            "source_row": 281,
+            "prediction": 13.994912220123199,
+            "record_state": "observed",
+            "observation": 13.018051444037644,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-026",
+            "time": 12.0,
+            "source_row": 282,
+            "prediction": 5.038555850689423,
+            "record_state": "observed",
+            "observation": 4.9107957614818,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-026",
+            "time": 24.0,
+            "source_row": 283,
+            "prediction": 0.2351331810418368,
+            "record_state": "observed",
+            "observation": 0.26455002311093656,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-027",
+        "eta": [
+          0.18843968933054656
+        ],
+        "conditional_nll": 13.925057507997266,
+        "laplace_nll": 16.841300714425028,
+        "hessian_log_determinant": 7.670363479264873,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 4.722073843055341e-10,
+        "predictions": [
+          {
+            "subject": "sm-027",
+            "time": 0.25,
+            "source_row": 287,
+            "prediction": 93.08919745266813,
+            "record_state": "observed",
+            "observation": 81.20142739583693,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-027",
+            "time": 0.5,
+            "source_row": 288,
+            "prediction": 86.63091692358675,
+            "record_state": "observed",
+            "observation": 83.82090147200697,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-027",
+            "time": 1.0,
+            "source_row": 289,
+            "prediction": 74.96246524846846,
+            "record_state": "observed",
+            "observation": 86.0848399975322,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-027",
+            "time": 2.0,
+            "source_row": 290,
+            "prediction": 55.935210316732054,
+            "record_state": "observed",
+            "observation": 55.05821704781945,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-027",
+            "time": 4.0,
+            "source_row": 291,
+            "prediction": 30.718711605089958,
+            "record_state": "observed",
+            "observation": 30.26691549732661,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-027",
+            "time": 8.0,
+            "source_row": 292,
+            "prediction": 8.8464650517659,
+            "record_state": "observed",
+            "observation": 9.179444262416077,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-027",
+            "time": 12.0,
+            "source_row": 293,
+            "prediction": 2.522434448902059,
+            "record_state": "observed",
+            "observation": 2.477821140327386,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-027",
+            "time": 24.0,
+            "source_row": 294,
+            "prediction": 0.0584750299459495,
+            "record_state": "observed",
+            "observation": 0.06643334039919017,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-028",
+        "eta": [
+          -0.21497271319302175
+        ],
+        "conditional_nll": 22.874032546431078,
+        "laplace_nll": 25.614750401539773,
+        "hessian_log_determinant": 7.31931277662674,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 5.627674726227383e-8,
+        "predictions": [
+          {
+            "subject": "sm-028",
+            "time": 0.25,
+            "source_row": 298,
+            "prediction": 96.92224831679462,
+            "record_state": "observed",
+            "observation": 114.64778977859866,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-028",
+            "time": 0.5,
+            "source_row": 299,
+            "prediction": 93.92274231501543,
+            "record_state": "observed",
+            "observation": 99.69037772741237,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-028",
+            "time": 1.0,
+            "source_row": 300,
+            "prediction": 88.15304545352434,
+            "record_state": "observed",
+            "observation": 73.38744265150427,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-028",
+            "time": 2.0,
+            "source_row": 301,
+            "prediction": 77.49297334772483,
+            "record_state": "observed",
+            "observation": 78.16978199246698,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-028",
+            "time": 4.0,
+            "source_row": 302,
+            "prediction": 59.38959945411487,
+            "record_state": "observed",
+            "observation": 63.57458725471434,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-028",
+            "time": 8.0,
+            "source_row": 303,
+            "prediction": 33.92590580177301,
+            "record_state": "observed",
+            "observation": 31.70661016467882,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-028",
+            "time": 12.0,
+            "source_row": 304,
+            "prediction": 19.264606196891002,
+            "record_state": "observed",
+            "observation": 21.075923537528343,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-028",
+            "time": 24.0,
+            "source_row": 305,
+            "prediction": 3.5273310302040017,
+            "record_state": "observed",
+            "observation": 3.4820927129849877,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-029",
+        "eta": [
+          -0.2863000913689527
+        ],
+        "conditional_nll": 18.381930467525954,
+        "laplace_nll": 21.408097761107456,
+        "hessian_log_determinant": 7.890211653572354,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.8951196167904527e-10,
+        "predictions": [
+          {
+            "subject": "sm-029",
+            "time": 0.25,
+            "source_row": 309,
+            "prediction": 94.57309025563997,
+            "record_state": "observed",
+            "observation": 96.66689347080325,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-029",
+            "time": 0.5,
+            "source_row": 310,
+            "prediction": 89.42657571156124,
+            "record_state": "observed",
+            "observation": 109.78717560632111,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-029",
+            "time": 1.0,
+            "source_row": 311,
+            "prediction": 79.92069045915392,
+            "record_state": "observed",
+            "observation": 88.1540233481602,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-029",
+            "time": 2.0,
+            "source_row": 312,
+            "prediction": 63.71249734787113,
+            "record_state": "observed",
+            "observation": 57.37906836535102,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-029",
+            "time": 4.0,
+            "source_row": 313,
+            "prediction": 40.18743480449903,
+            "record_state": "observed",
+            "observation": 39.39547756298104,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-029",
+            "time": 8.0,
+            "source_row": 314,
+            "prediction": 15.588522645353185,
+            "record_state": "observed",
+            "observation": 15.192660710612579,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-029",
+            "time": 12.0,
+            "source_row": 315,
+            "prediction": 6.013763379930645,
+            "record_state": "observed",
+            "observation": 5.67815158352287,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-029",
+            "time": 24.0,
+            "source_row": 316,
+            "prediction": 0.345279349295124,
+            "record_state": "observed",
+            "observation": 0.38448146378160275,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-030",
+        "eta": [
+          -0.41356010863730236
+        ],
+        "conditional_nll": 23.859442533845254,
+        "laplace_nll": 26.208092851217934,
+        "hessian_log_determinant": 6.535177701154712,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.2013325323987374e-10,
+        "predictions": [
+          {
+            "subject": "sm-030",
+            "time": 0.25,
+            "source_row": 320,
+            "prediction": 97.88218237897098,
+            "record_state": "observed",
+            "observation": 102.58768943943748,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-030",
+            "time": 0.5,
+            "source_row": 321,
+            "prediction": 95.8006225681054,
+            "record_state": "observed",
+            "observation": 90.7970375210661,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-030",
+            "time": 1.0,
+            "source_row": 322,
+            "prediction": 91.7447153210623,
+            "record_state": "observed",
+            "observation": 93.04845175715342,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-030",
+            "time": 2.0,
+            "source_row": 323,
+            "prediction": 84.05071820235472,
+            "record_state": "observed",
+            "observation": 99.49871405349825,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-030",
+            "time": 4.0,
+            "source_row": 324,
+            "prediction": 70.24471749664508,
+            "record_state": "observed",
+            "observation": 71.34818892565393,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-030",
+            "time": 8.0,
+            "source_row": 325,
+            "prediction": 48.36612784818181,
+            "record_state": "observed",
+            "observation": 48.70787251903547,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-030",
+            "time": 12.0,
+            "source_row": 326,
+            "prediction": 33.19953553748252,
+            "record_state": "observed",
+            "observation": 34.996046786181346,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-030",
+            "time": 24.0,
+            "source_row": 327,
+            "prediction": 10.737522364207296,
+            "record_state": "observed",
+            "observation": 10.650225027553281,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-031",
+        "eta": [
+          0.13680292204040354
+        ],
+        "conditional_nll": 16.12400311268966,
+        "laplace_nll": 19.071318781871533,
+        "hessian_log_determinant": 7.73250840477309,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 6.894913529009727e-10,
+        "predictions": [
+          {
+            "subject": "sm-031",
+            "time": 0.25,
+            "source_row": 331,
+            "prediction": 94.29491409676685,
+            "record_state": "observed",
+            "observation": 88.85039573570181,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-031",
+            "time": 0.5,
+            "source_row": 332,
+            "prediction": 88.9029728132576,
+            "record_state": "observed",
+            "observation": 83.4853126887695,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-031",
+            "time": 1.0,
+            "source_row": 333,
+            "prediction": 78.99356962595985,
+            "record_state": "observed",
+            "observation": 77.56441313395233,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-031",
+            "time": 2.0,
+            "source_row": 334,
+            "prediction": 62.261803235181816,
+            "record_state": "observed",
+            "observation": 63.4460369834922,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-031",
+            "time": 4.0,
+            "source_row": 335,
+            "prediction": 38.42450594347178,
+            "record_state": "observed",
+            "observation": 35.60261463877229,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-031",
+            "time": 8.0,
+            "source_row": 336,
+            "prediction": 14.311193196389615,
+            "record_state": "observed",
+            "observation": 13.31242409196755,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-031",
+            "time": 12.0,
+            "source_row": 337,
+            "prediction": 5.304582876382867,
+            "record_state": "observed",
+            "observation": 4.72513840295136,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-031",
+            "time": 24.0,
+            "source_row": 338,
+            "prediction": 0.2701329503648299,
+            "record_state": "observed",
+            "observation": 0.3366926457686383,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-032",
+        "eta": [
+          0.4246043201630062
+        ],
+        "conditional_nll": 10.85772630527364,
+        "laplace_nll": 13.988131390818088,
+        "hessian_log_determinant": 8.098687237498238,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 5.236078237658148e-11,
+        "predictions": [
+          {
+            "subject": "sm-032",
+            "time": 0.25,
+            "source_row": 342,
+            "prediction": 90.31807018331912,
+            "record_state": "observed",
+            "observation": 96.8788246058634,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-032",
+            "time": 0.5,
+            "source_row": 343,
+            "prediction": 81.54874229353379,
+            "record_state": "observed",
+            "observation": 77.2169933293408,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-032",
+            "time": 1.0,
+            "source_row": 344,
+            "prediction": 66.42123399050539,
+            "record_state": "observed",
+            "observation": 71.7670424436334,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-032",
+            "time": 2.0,
+            "source_row": 345,
+            "prediction": 43.9043663006872,
+            "record_state": "observed",
+            "observation": 46.553606438006774,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-032",
+            "time": 4.0,
+            "source_row": 346,
+            "prediction": 18.907055427039317,
+            "record_state": "observed",
+            "observation": 18.29970123467217,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-032",
+            "time": 8.0,
+            "source_row": 347,
+            "prediction": 3.339314699944589,
+            "record_state": "observed",
+            "observation": 3.0646655325148937,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-032",
+            "time": 12.0,
+            "source_row": 348,
+            "prediction": 0.5836130101373076,
+            "record_state": "observed",
+            "observation": 0.625897453267967,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-032",
+            "time": 24.0,
+            "source_row": 349,
+            "prediction": 0.0031155012812972556,
+            "record_state": "observed",
+            "observation": 1e-6,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-033",
+        "eta": [
+          -0.7111084921576782
+        ],
+        "conditional_nll": 24.441813125266947,
+        "laplace_nll": 27.018607586093708,
+        "hessian_log_determinant": 6.991465988062867,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 9.367173703367371e-11,
+        "predictions": [
+          {
+            "subject": "sm-033",
+            "time": 0.25,
+            "source_row": 353,
+            "prediction": 97.28435891890607,
+            "record_state": "observed",
+            "observation": 96.9757954958183,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-033",
+            "time": 0.5,
+            "source_row": 354,
+            "prediction": 94.63503681893914,
+            "record_state": "observed",
+            "observation": 98.45271720437106,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-033",
+            "time": 1.0,
+            "source_row": 355,
+            "prediction": 89.52981618219604,
+            "record_state": "observed",
+            "observation": 85.86604483623985,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-033",
+            "time": 2.0,
+            "source_row": 356,
+            "prediction": 80.0555697891731,
+            "record_state": "observed",
+            "observation": 79.40277478683527,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-033",
+            "time": 4.0,
+            "source_row": 357,
+            "prediction": 63.769932239115164,
+            "record_state": "observed",
+            "observation": 55.42748733610861,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-033",
+            "time": 8.0,
+            "source_row": 358,
+            "prediction": 39.95654682134268,
+            "record_state": "observed",
+            "observation": 45.142914180108335,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-033",
+            "time": 12.0,
+            "source_row": 359,
+            "prediction": 24.967790535008987,
+            "record_state": "observed",
+            "observation": 26.918808623913286,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-033",
+            "time": 24.0,
+            "source_row": 360,
+            "prediction": 6.091954036663528,
+            "record_state": "observed",
+            "observation": 5.962813505682252,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-034",
+        "eta": [
+          -0.5137327101345571
+        ],
+        "conditional_nll": 20.08230248419242,
+        "laplace_nll": 23.11843059304027,
+        "hessian_log_determinant": 7.910133284105045,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 9.650316101783574e-10,
+        "predictions": [
+          {
+            "subject": "sm-034",
+            "time": 0.25,
+            "source_row": 364,
+            "prediction": 95.93128678418842,
+            "record_state": "observed",
+            "observation": 92.55830008145801,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-034",
+            "time": 0.5,
+            "source_row": 365,
+            "prediction": 92.0117312550794,
+            "record_state": "observed",
+            "observation": 91.84077660211221,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-034",
+            "time": 1.0,
+            "source_row": 366,
+            "prediction": 84.60139025782202,
+            "record_state": "observed",
+            "observation": 89.53369489352835,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-034",
+            "time": 2.0,
+            "source_row": 367,
+            "prediction": 71.37118440720286,
+            "record_state": "observed",
+            "observation": 63.39216910607957,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-034",
+            "time": 4.0,
+            "source_row": 368,
+            "prediction": 50.366866423761266,
+            "record_state": "observed",
+            "observation": 51.7924247930201,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-034",
+            "time": 8.0,
+            "source_row": 369,
+            "prediction": 24.381082808117295,
+            "record_state": "observed",
+            "observation": 21.996067028502118,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-034",
+            "time": 12.0,
+            "source_row": 370,
+            "prediction": 11.730281822265715,
+            "record_state": "observed",
+            "observation": 10.650180723337623,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-034",
+            "time": 24.0,
+            "source_row": 371,
+            "prediction": 1.3063962041722517,
+            "record_state": "observed",
+            "observation": 1.4415562387028678,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-035",
+        "eta": [
+          -0.22840777118355374
+        ],
+        "conditional_nll": 24.62447494473288,
+        "laplace_nll": 27.53439259667466,
+        "hessian_log_determinant": 7.6577123702929075,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 2.6830893062879113e-10,
+        "predictions": [
+          {
+            "subject": "sm-035",
+            "time": 0.25,
+            "source_row": 375,
+            "prediction": 96.39956714028129,
+            "record_state": "observed",
+            "observation": 113.27053091309942,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-035",
+            "time": 0.5,
+            "source_row": 376,
+            "prediction": 92.91971603533489,
+            "record_state": "observed",
+            "observation": 85.78015548107983,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-035",
+            "time": 1.0,
+            "source_row": 377,
+            "prediction": 86.30713981643572,
+            "record_state": "observed",
+            "observation": 78.51641793674625,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-035",
+            "time": 2.0,
+            "source_row": 378,
+            "prediction": 74.37355796088005,
+            "record_state": "observed",
+            "observation": 77.57467607410963,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-035",
+            "time": 4.0,
+            "source_row": 379,
+            "prediction": 54.97269492387999,
+            "record_state": "observed",
+            "observation": 47.8757367016851,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-035",
+            "time": 8.0,
+            "source_row": 380,
+            "prediction": 29.566628238986507,
+            "record_state": "observed",
+            "observation": 22.035774944502272,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-035",
+            "time": 12.0,
+            "source_row": 381,
+            "prediction": 15.848598314441512,
+            "record_state": "observed",
+            "observation": 16.079606335126194,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-035",
+            "time": 24.0,
+            "source_row": 382,
+            "prediction": 2.4409454747180304,
+            "record_state": "observed",
+            "observation": 2.671052082389664,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-036",
+        "eta": [
+          0.6575982753663333
+        ],
+        "conditional_nll": 14.545391551442352,
+        "laplace_nll": 17.586207482263713,
+        "hessian_log_determinant": 7.91950892805207,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.6197150287666773e-9,
+        "predictions": [
+          {
+            "subject": "sm-036",
+            "time": 0.25,
+            "source_row": 386,
+            "prediction": 92.17655327124994,
+            "record_state": "observed",
+            "observation": 90.99688760951416,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-036",
+            "time": 0.5,
+            "source_row": 387,
+            "prediction": 84.92082114076776,
+            "record_state": "observed",
+            "observation": 95.68471958009238,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-036",
+            "time": 1.0,
+            "source_row": 388,
+            "prediction": 71.96533299601606,
+            "record_state": "observed",
+            "observation": 80.72324328395953,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-036",
+            "time": 2.0,
+            "source_row": 389,
+            "prediction": 51.36199083842507,
+            "record_state": "observed",
+            "observation": 48.18644948993761,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-036",
+            "time": 4.0,
+            "source_row": 390,
+            "prediction": 25.525980265467993,
+            "record_state": "observed",
+            "observation": 23.834681602716017,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-036",
+            "time": 8.0,
+            "source_row": 391,
+            "prediction": 5.805869139933335,
+            "record_state": "observed",
+            "observation": 5.76195665570864,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-036",
+            "time": 12.0,
+            "source_row": 392,
+            "prediction": 1.29740066791899,
+            "record_state": "observed",
+            "observation": 1.326002785409517,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-036",
+            "time": 24.0,
+            "source_row": 393,
+            "prediction": 0.014477543979404633,
+            "record_state": "observed",
+            "observation": 0.029414685682743063,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-037",
+        "eta": [
+          0.22077297544184604
+        ],
+        "conditional_nll": 17.693992582683318,
+        "laplace_nll": 20.723855409915444,
+        "hessian_log_determinant": 7.897602720873599,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.2229586232592737e-9,
+        "predictions": [
+          {
+            "subject": "sm-037",
+            "time": 0.25,
+            "source_row": 397,
+            "prediction": 94.61473499262706,
+            "record_state": "observed",
+            "observation": 112.0432615573906,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-037",
+            "time": 0.5,
+            "source_row": 398,
+            "prediction": 89.50763256888239,
+            "record_state": "observed",
+            "observation": 95.8038613866057,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-037",
+            "time": 1.0,
+            "source_row": 399,
+            "prediction": 80.07379090385244,
+            "record_state": "observed",
+            "observation": 82.7297397853317,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-037",
+            "time": 2.0,
+            "source_row": 400,
+            "prediction": 63.98280090931585,
+            "record_state": "observed",
+            "observation": 69.56568034162477,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-037",
+            "time": 4.0,
+            "source_row": 401,
+            "prediction": 40.594574657918315,
+            "record_state": "observed",
+            "observation": 41.58382616520132,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-037",
+            "time": 8.0,
+            "source_row": 402,
+            "prediction": 15.99630020222762,
+            "record_state": "observed",
+            "observation": 14.20692337589695,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-037",
+            "time": 12.0,
+            "source_row": 403,
+            "prediction": 6.274447889589091,
+            "record_state": "observed",
+            "observation": 5.907929456020487,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-037",
+            "time": 24.0,
+            "source_row": 404,
+            "prediction": 0.3786548967100493,
+            "record_state": "observed",
+            "observation": 0.41771413128518525,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-038",
+        "eta": [
+          -0.13660599747802613
+        ],
+        "conditional_nll": 17.41549849866963,
+        "laplace_nll": 20.479959874219734,
+        "hessian_log_determinant": 7.966799817509553,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 6.073508362902658e-10,
+        "predictions": [
+          {
+            "subject": "sm-038",
+            "time": 0.25,
+            "source_row": 408,
+            "prediction": 95.14204913272782,
+            "record_state": "observed",
+            "observation": 98.48675903802959,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-038",
+            "time": 0.5,
+            "source_row": 409,
+            "prediction": 90.50255524424031,
+            "record_state": "observed",
+            "observation": 75.15278045230004,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-038",
+            "time": 1.0,
+            "source_row": 410,
+            "prediction": 81.8437426778276,
+            "record_state": "observed",
+            "observation": 89.67915500696584,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-038",
+            "time": 2.0,
+            "source_row": 411,
+            "prediction": 66.77742126466559,
+            "record_state": "observed",
+            "observation": 71.74363069479624,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-038",
+            "time": 4.0,
+            "source_row": 412,
+            "prediction": 44.04750296107162,
+            "record_state": "observed",
+            "observation": 41.571207677004644,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-038",
+            "time": 8.0,
+            "source_row": 413,
+            "prediction": 18.580343040160564,
+            "record_state": "observed",
+            "observation": 19.58213556809311,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-038",
+            "time": 12.0,
+            "source_row": 414,
+            "prediction": 7.785605942123471,
+            "record_state": "observed",
+            "observation": 7.822927068268097,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-038",
+            "time": 24.0,
+            "source_row": 415,
+            "prediction": 0.572807367624186,
+            "record_state": "observed",
+            "observation": 0.5739931409872592,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-039",
+        "eta": [
+          0.27994191553459125
+        ],
+        "conditional_nll": 14.476363071711488,
+        "laplace_nll": 17.41731240724564,
+        "hessian_log_determinant": 7.719775737477654,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.198188380792999e-10,
+        "predictions": [
+          {
+            "subject": "sm-039",
+            "time": 0.25,
+            "source_row": 419,
+            "prediction": 92.9451952957925,
+            "record_state": "observed",
+            "observation": 96.22706009555412,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-039",
+            "time": 0.5,
+            "source_row": 420,
+            "prediction": 86.35835367727819,
+            "record_state": "observed",
+            "observation": 93.64983176113319,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-039",
+            "time": 1.0,
+            "source_row": 421,
+            "prediction": 74.47517250982752,
+            "record_state": "observed",
+            "observation": 81.71885469341714,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-039",
+            "time": 2.0,
+            "source_row": 422,
+            "prediction": 55.16221993136575,
+            "record_state": "observed",
+            "observation": 47.58585262259476,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-039",
+            "time": 4.0,
+            "source_row": 423,
+            "prediction": 29.772575980058757,
+            "record_state": "observed",
+            "observation": 32.94021952879244,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-039",
+            "time": 8.0,
+            "source_row": 424,
+            "prediction": 8.210380554127571,
+            "record_state": "observed",
+            "observation": 8.588275314341706,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-039",
+            "time": 12.0,
+            "source_row": 425,
+            "prediction": 2.2376625525935876,
+            "record_state": "observed",
+            "observation": 2.154745538823147,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-039",
+            "time": 24.0,
+            "source_row": 426,
+            "prediction": 0.04529900895182368,
+            "record_state": "observed",
+            "observation": 0.02635008686738665,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-040",
+        "eta": [
+          -0.067890727130557
+        ],
+        "conditional_nll": 17.921578141881525,
+        "laplace_nll": 20.917604571295712,
+        "hessian_log_determinant": 7.829929925237719,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 7.979372718125433e-11,
+        "predictions": [
+          {
+            "subject": "sm-040",
+            "time": 0.25,
+            "source_row": 430,
+            "prediction": 95.07402614869265,
+            "record_state": "observed",
+            "observation": 87.57344705304052,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-040",
+            "time": 0.5,
+            "source_row": 431,
+            "prediction": 90.35442302720767,
+            "record_state": "observed",
+            "observation": 93.55994368103488,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-040",
+            "time": 1.0,
+            "source_row": 432,
+            "prediction": 81.50856906136497,
+            "record_state": "observed",
+            "observation": 84.52819583530605,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-040",
+            "time": 2.0,
+            "source_row": 433,
+            "prediction": 66.01441193185995,
+            "record_state": "observed",
+            "observation": 64.0992774621146,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-040",
+            "time": 4.0,
+            "source_row": 434,
+            "prediction": 42.492990237688716,
+            "record_state": "observed",
+            "observation": 47.6106788457392,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-040",
+            "time": 8.0,
+            "source_row": 435,
+            "prediction": 16.532799493141464,
+            "record_state": "observed",
+            "observation": 17.86714382575901,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-040",
+            "time": 12.0,
+            "source_row": 436,
+            "prediction": 6.346346897848744,
+            "record_state": "observed",
+            "observation": 5.055782361475463,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-040",
+            "time": 24.0,
+            "source_row": 437,
+            "prediction": 0.35896835643821995,
+            "record_state": "observed",
+            "observation": 0.3934367936051225,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-041",
+        "eta": [
+          -0.039105240316849595
+        ],
+        "conditional_nll": 19.350573749753686,
+        "laplace_nll": 22.32960117289323,
+        "hessian_log_determinant": 7.795931912688436,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 2.761483613999971e-8,
+        "predictions": [
+          {
+            "subject": "sm-041",
+            "time": 0.25,
+            "source_row": 441,
+            "prediction": 95.76690850091155,
+            "record_state": "observed",
+            "observation": 97.146823659375,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-041",
+            "time": 0.5,
+            "source_row": 442,
+            "prediction": 91.7052802569116,
+            "record_state": "observed",
+            "observation": 85.6974473756334,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-041",
+            "time": 1.0,
+            "source_row": 443,
+            "prediction": 84.07026320632403,
+            "record_state": "observed",
+            "observation": 81.01973731452141,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-041",
+            "time": 2.0,
+            "source_row": 444,
+            "prediction": 70.58305778059396,
+            "record_state": "observed",
+            "observation": 70.36602350089485,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-041",
+            "time": 4.0,
+            "source_row": 445,
+            "prediction": 49.55296129852396,
+            "record_state": "observed",
+            "observation": 54.89750238297042,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-041",
+            "time": 8.0,
+            "source_row": 446,
+            "prediction": 24.093550726485308,
+            "record_state": "observed",
+            "observation": 26.910396664486832,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-041",
+            "time": 12.0,
+            "source_row": 447,
+            "prediction": 11.680406228453084,
+            "record_state": "observed",
+            "observation": 9.738441427445,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-041",
+            "time": 24.0,
+            "source_row": 448,
+            "prediction": 1.3308509992890383,
+            "record_state": "observed",
+            "observation": 1.3747629449858223,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-042",
+        "eta": [
+          -0.3013410157881788
+        ],
+        "conditional_nll": 20.76879755029171,
+        "laplace_nll": 23.80149257409098,
+        "hessian_log_determinant": 7.903267114007887,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 4.5346095767229144e-9,
+        "predictions": [
+          {
+            "subject": "sm-042",
+            "time": 0.25,
+            "source_row": 452,
+            "prediction": 95.79190651744725,
+            "record_state": "observed",
+            "observation": 95.43033153783844,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-042",
+            "time": 0.5,
+            "source_row": 453,
+            "prediction": 91.73852360141197,
+            "record_state": "observed",
+            "observation": 70.34335869556915,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-042",
+            "time": 1.0,
+            "source_row": 454,
+            "prediction": 84.0776856894529,
+            "record_state": "observed",
+            "observation": 94.8335212537727,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-042",
+            "time": 2.0,
+            "source_row": 455,
+            "prediction": 70.41689346608648,
+            "record_state": "observed",
+            "observation": 69.83618321017741,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-042",
+            "time": 4.0,
+            "source_row": 456,
+            "prediction": 48.827480720046154,
+            "record_state": "observed",
+            "observation": 53.4314922625173,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-042",
+            "time": 8.0,
+            "source_row": 457,
+            "prediction": 22.587256118885428,
+            "record_state": "observed",
+            "observation": 20.570261606864783,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-042",
+            "time": 12.0,
+            "source_row": 458,
+            "prediction": 10.362423634709284,
+            "record_state": "observed",
+            "observation": 10.681337144501564,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-042",
+            "time": 24.0,
+            "source_row": 459,
+            "prediction": 1.0005874222554598,
+            "record_state": "observed",
+            "observation": 1.0238692030552237,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-043",
+        "eta": [
+          -0.6196196188967014
+        ],
+        "conditional_nll": 24.598919465538565,
+        "laplace_nll": 27.160056798108908,
+        "hessian_log_determinant": 6.960151731550032,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 7.796074896759819e-11,
+        "predictions": [
+          {
+            "subject": "sm-043",
+            "time": 0.25,
+            "source_row": 463,
+            "prediction": 97.53770564899021,
+            "record_state": "observed",
+            "observation": 110.55215193026666,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-043",
+            "time": 0.5,
+            "source_row": 464,
+            "prediction": 95.12749597709119,
+            "record_state": "observed",
+            "observation": 89.23865410879935,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-043",
+            "time": 1.0,
+            "source_row": 465,
+            "prediction": 90.45993986938223,
+            "record_state": "observed",
+            "observation": 90.82839540696342,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-043",
+            "time": 2.0,
+            "source_row": 466,
+            "prediction": 81.71292293168068,
+            "record_state": "observed",
+            "observation": 77.15949866725371,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-043",
+            "time": 4.0,
+            "source_row": 467,
+            "prediction": 66.39048728280916,
+            "record_state": "observed",
+            "observation": 65.88679265399587,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-043",
+            "time": 8.0,
+            "source_row": 468,
+            "prediction": 43.20091013425873,
+            "record_state": "observed",
+            "observation": 40.76551720991597,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-043",
+            "time": 12.0,
+            "source_row": 469,
+            "prediction": 28.02439918126718,
+            "record_state": "observed",
+            "observation": 25.111590855660793,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-043",
+            "time": 24.0,
+            "source_row": 470,
+            "prediction": 7.6500904068919136,
+            "record_state": "observed",
+            "observation": 8.457077474594906,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-044",
+        "eta": [
+          -0.4891378605204483
+        ],
+        "conditional_nll": 24.938404478626325,
+        "laplace_nll": 27.374619129127705,
+        "hessian_log_determinant": 6.710306367412109,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.0337863898257638e-10,
+        "predictions": [
+          {
+            "subject": "sm-044",
+            "time": 0.25,
+            "source_row": 474,
+            "prediction": 97.61094196562044,
+            "record_state": "observed",
+            "observation": 88.5459759943822,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-044",
+            "time": 0.5,
+            "source_row": 475,
+            "prediction": 95.27579933675055,
+            "record_state": "observed",
+            "observation": 96.43609656015208,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-044",
+            "time": 1.0,
+            "source_row": 476,
+            "prediction": 90.762740912581,
+            "record_state": "observed",
+            "observation": 90.57688958518294,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-044",
+            "time": 2.0,
+            "source_row": 477,
+            "prediction": 82.33510040386052,
+            "record_state": "observed",
+            "observation": 97.24685138974783,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-044",
+            "time": 4.0,
+            "source_row": 478,
+            "prediction": 67.64738075768476,
+            "record_state": "observed",
+            "observation": 63.419135697618906,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-044",
+            "time": 8.0,
+            "source_row": 479,
+            "prediction": 45.42032775923469,
+            "record_state": "observed",
+            "observation": 50.58816973891185,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-044",
+            "time": 12.0,
+            "source_row": 480,
+            "prediction": 30.461130857954224,
+            "record_state": "observed",
+            "observation": 28.106770152797157,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-044",
+            "time": 24.0,
+            "source_row": 481,
+            "prediction": 9.188260614340244,
+            "record_state": "observed",
+            "observation": 9.463510545214247,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-045",
+        "eta": [
+          0.5775003062461095
+        ],
+        "conditional_nll": 16.950187947303803,
+        "laplace_nll": 19.770018052837095,
+        "hessian_log_determinant": 7.4775372774759346,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.2151170614724833e-10,
+        "predictions": [
+          {
+            "subject": "sm-045",
+            "time": 0.25,
+            "source_row": 485,
+            "prediction": 92.67546749813516,
+            "record_state": "observed",
+            "observation": 90.61897123559956,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-045",
+            "time": 0.5,
+            "source_row": 486,
+            "prediction": 85.87343291565159,
+            "record_state": "observed",
+            "observation": 89.43458023955041,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-045",
+            "time": 1.0,
+            "source_row": 487,
+            "prediction": 73.69446483459996,
+            "record_state": "observed",
+            "observation": 76.84555283516032,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-045",
+            "time": 2.0,
+            "source_row": 488,
+            "prediction": 54.16768107706008,
+            "record_state": "observed",
+            "observation": 50.380297341527914,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-045",
+            "time": 4.0,
+            "source_row": 489,
+            "prediction": 29.0385786240041,
+            "record_state": "observed",
+            "observation": 32.24409001003134,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-045",
+            "time": 8.0,
+            "source_row": 490,
+            "prediction": 8.128996694964055,
+            "record_state": "observed",
+            "observation": 8.477799477750047,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-045",
+            "time": 12.0,
+            "source_row": 491,
+            "prediction": 2.2627604177749236,
+            "record_state": "observed",
+            "observation": 1.967961072740826,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-045",
+            "time": 24.0,
+            "source_row": 492,
+            "prediction": 0.048802680264147774,
+            "record_state": "observed",
+            "observation": 0.12253756929786042,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-046",
+        "eta": [
+          0.12763559957338447
+        ],
+        "conditional_nll": 17.235900189802678,
+        "laplace_nll": 20.151287270049288,
+        "hessian_log_determinant": 7.6686512269025675,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.8030491575913317e-6,
+        "predictions": [
+          {
+            "subject": "sm-046",
+            "time": 0.25,
+            "source_row": 496,
+            "prediction": 94.35575386588006,
+            "record_state": "observed",
+            "observation": 87.12988545653533,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-046",
+            "time": 0.5,
+            "source_row": 497,
+            "prediction": 88.99660555543713,
+            "record_state": "observed",
+            "observation": 75.31946350327078,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-046",
+            "time": 1.0,
+            "source_row": 498,
+            "prediction": 79.08515322130839,
+            "record_state": "observed",
+            "observation": 63.92539341025761,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-046",
+            "time": 2.0,
+            "source_row": 499,
+            "prediction": 62.171786457506066,
+            "record_state": "observed",
+            "observation": 62.83427372419558,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-046",
+            "time": 4.0,
+            "source_row": 500,
+            "prediction": 37.74732976382644,
+            "record_state": "observed",
+            "observation": 36.167037399426604,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-046",
+            "time": 8.0,
+            "source_row": 501,
+            "prediction": 13.112757041096438,
+            "record_state": "observed",
+            "observation": 12.019229172941152,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-046",
+            "time": 12.0,
+            "source_row": 502,
+            "prediction": 4.49751966134042,
+            "record_state": "observed",
+            "observation": 4.6090904142604945,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-046",
+            "time": 24.0,
+            "source_row": 503,
+            "prediction": 0.18147233627593629,
+            "record_state": "observed",
+            "observation": 0.21501737094243178,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-047",
+        "eta": [
+          -0.4202060404577925
+        ],
+        "conditional_nll": 24.370868150854996,
+        "laplace_nll": 27.029948207055902,
+        "hessian_log_determinant": 7.156037178811162,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 2.2035351321392227e-10,
+        "predictions": [
+          {
+            "subject": "sm-047",
+            "time": 0.25,
+            "source_row": 507,
+            "prediction": 97.16664113960941,
+            "record_state": "observed",
+            "observation": 104.54197772464522,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-047",
+            "time": 0.5,
+            "source_row": 508,
+            "prediction": 94.40381942833653,
+            "record_state": "observed",
+            "observation": 94.21735028281343,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-047",
+            "time": 1.0,
+            "source_row": 509,
+            "prediction": 89.08407758600029,
+            "record_state": "observed",
+            "observation": 79.97949787977736,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-047",
+            "time": 2.0,
+            "source_row": 510,
+            "prediction": 79.22928120346177,
+            "record_state": "observed",
+            "observation": 86.74380008692255,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-047",
+            "time": 4.0,
+            "source_row": 511,
+            "prediction": 62.36300561284282,
+            "record_state": "observed",
+            "observation": 59.03691729492227,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-047",
+            "time": 8.0,
+            "source_row": 512,
+            "prediction": 38.00461126584186,
+            "record_state": "observed",
+            "observation": 42.98568612624593,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-047",
+            "time": 12.0,
+            "source_row": 513,
+            "prediction": 23.07818843878881,
+            "record_state": "observed",
+            "observation": 18.726440408620075,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-047",
+            "time": 24.0,
+            "source_row": 514,
+            "prediction": 5.1677083003701085,
+            "record_state": "observed",
+            "observation": 5.4966064535450005,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-048",
+        "eta": [
+          -0.3483506599090639
+        ],
+        "conditional_nll": 20.76979460087506,
+        "laplace_nll": 23.55884396493593,
+        "hessian_log_determinant": 7.415975794531095,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.9808599205362043e-11,
+        "predictions": [
+          {
+            "subject": "sm-048",
+            "time": 0.25,
+            "source_row": 518,
+            "prediction": 96.60382331985436,
+            "record_state": "observed",
+            "observation": 100.52230848937943,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-048",
+            "time": 0.5,
+            "source_row": 519,
+            "prediction": 93.32235402594857,
+            "record_state": "observed",
+            "observation": 82.41972661970419,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-048",
+            "time": 1.0,
+            "source_row": 520,
+            "prediction": 87.088255727206,
+            "record_state": "observed",
+            "observation": 83.14728474888088,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-048",
+            "time": 2.0,
+            "source_row": 521,
+            "prediction": 75.83541681865759,
+            "record_state": "observed",
+            "observation": 72.80620731740932,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-048",
+            "time": 4.0,
+            "source_row": 522,
+            "prediction": 57.48516483103238,
+            "record_state": "observed",
+            "observation": 55.096553327380875,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-048",
+            "time": 8.0,
+            "source_row": 523,
+            "prediction": 32.99463724006113,
+            "record_state": "observed",
+            "observation": 29.857019943667176,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-048",
+            "time": 12.0,
+            "source_row": 524,
+            "prediction": 18.933337946337364,
+            "record_state": "observed",
+            "observation": 19.68528999463233,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-048",
+            "time": 24.0,
+            "source_row": 525,
+            "prediction": 3.5774922040896664,
+            "record_state": "observed",
+            "observation": 3.7659529044400095,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-049",
+        "eta": [
+          -0.31939902123204733
+        ],
+        "conditional_nll": 20.18850631702206,
+        "laplace_nll": 22.947555152934694,
+        "hessian_log_determinant": 7.3559747382346155,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.8894787956469372e-9,
+        "predictions": [
+          {
+            "subject": "sm-049",
+            "time": 0.25,
+            "source_row": 529,
+            "prediction": 96.80801819313146,
+            "record_state": "observed",
+            "observation": 96.78319677274666,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-049",
+            "time": 0.5,
+            "source_row": 530,
+            "prediction": 93.70640411738428,
+            "record_state": "observed",
+            "observation": 97.22295791864153,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-049",
+            "time": 1.0,
+            "source_row": 531,
+            "prediction": 87.76579105345563,
+            "record_state": "observed",
+            "observation": 79.42867689548854,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-049",
+            "time": 2.0,
+            "source_row": 532,
+            "prediction": 76.87756215118954,
+            "record_state": "observed",
+            "observation": 75.5291122117615,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-049",
+            "time": 4.0,
+            "source_row": 533,
+            "prediction": 58.64247804079985,
+            "record_state": "observed",
+            "observation": 64.728014645397,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-049",
+            "time": 8.0,
+            "source_row": 534,
+            "prediction": 33.458072952304384,
+            "record_state": "observed",
+            "observation": 32.533924237194434,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-049",
+            "time": 12.0,
+            "source_row": 535,
+            "prediction": 19.008713525839042,
+            "record_state": "observed",
+            "observation": 19.543314754655693,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-049",
+            "time": 24.0,
+            "source_row": 536,
+            "prediction": 3.4858457767926745,
+            "record_state": "observed",
+            "observation": 3.529027271850041,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-050",
+        "eta": [
+          0.29576399331001035
+        ],
+        "conditional_nll": 14.66769356024866,
+        "laplace_nll": 17.520133320462325,
+        "hessian_log_determinant": 7.542756586836675,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.3539156462627489e-8,
+        "predictions": [
+          {
+            "subject": "sm-050",
+            "time": 0.25,
+            "source_row": 540,
+            "prediction": 93.80747656028953,
+            "record_state": "observed",
+            "observation": 97.50930350730957,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-050",
+            "time": 0.5,
+            "source_row": 541,
+            "prediction": 87.97515260658552,
+            "record_state": "observed",
+            "observation": 79.75554338903862,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-050",
+            "time": 1.0,
+            "source_row": 542,
+            "prediction": 77.31454145317745,
+            "record_state": "observed",
+            "observation": 81.25182645405273,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-050",
+            "time": 2.0,
+            "source_row": 543,
+            "prediction": 59.52397564284535,
+            "record_state": "observed",
+            "observation": 65.46459479607321,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-050",
+            "time": 4.0,
+            "source_row": 544,
+            "prediction": 34.84188182430386,
+            "record_state": "observed",
+            "observation": 35.663743777148966,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-050",
+            "time": 8.0,
+            "source_row": 545,
+            "prediction": 11.444144202588923,
+            "record_state": "observed",
+            "observation": 10.987993165994126,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-050",
+            "time": 12.0,
+            "source_row": 546,
+            "prediction": 3.7249563195548077,
+            "record_state": "observed",
+            "observation": 3.5745996743802713,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-050",
+            "time": 24.0,
+            "source_row": 547,
+            "prediction": 0.12845024580654793,
+            "record_state": "observed",
+            "observation": 0.1584306759946127,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-051",
+        "eta": [
+          0.2413875582517622
+        ],
+        "conditional_nll": 17.604453913662756,
+        "laplace_nll": 20.618575365394843,
+        "hessian_log_determinant": 7.866119969873526,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 2.8345222169434692e-8,
+        "predictions": [
+          {
+            "subject": "sm-051",
+            "time": 0.25,
+            "source_row": 551,
+            "prediction": 94.02869967768764,
+            "record_state": "observed",
+            "observation": 114.13866777710479,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-051",
+            "time": 0.5,
+            "source_row": 552,
+            "prediction": 88.40169182603252,
+            "record_state": "observed",
+            "observation": 91.21344365561664,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-051",
+            "time": 1.0,
+            "source_row": 553,
+            "prediction": 78.10524528632246,
+            "record_state": "observed",
+            "observation": 77.8672506974064,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-051",
+            "time": 2.0,
+            "source_row": 554,
+            "prediction": 60.86926374433815,
+            "record_state": "observed",
+            "observation": 66.06085631205089,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-051",
+            "time": 4.0,
+            "source_row": 555,
+            "prediction": 36.724695087248435,
+            "record_state": "observed",
+            "observation": 38.77864758183124,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-051",
+            "time": 8.0,
+            "source_row": 556,
+            "prediction": 13.072623208108164,
+            "record_state": "observed",
+            "observation": 12.290555138078691,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-051",
+            "time": 12.0,
+            "source_row": 557,
+            "prediction": 4.630977290234361,
+            "record_state": "observed",
+            "observation": 5.14555594761317,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-051",
+            "time": 24.0,
+            "source_row": 558,
+            "prediction": 0.20587449223345672,
+            "record_state": "observed",
+            "observation": 0.1581747225127181,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-052",
+        "eta": [
+          -0.14734783281544223
+        ],
+        "conditional_nll": 19.833666400730255,
+        "laplace_nll": 22.594963208216335,
+        "hessian_log_determinant": 7.360470681381508,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.4800605185882887e-11,
+        "predictions": [
+          {
+            "subject": "sm-052",
+            "time": 0.25,
+            "source_row": 562,
+            "prediction": 96.71314087865017,
+            "record_state": "observed",
+            "observation": 93.35067746767473,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-052",
+            "time": 0.5,
+            "source_row": 563,
+            "prediction": 93.52044824873201,
+            "record_state": "observed",
+            "observation": 90.86568219366956,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-052",
+            "time": 1.0,
+            "source_row": 564,
+            "prediction": 87.40896151061584,
+            "record_state": "observed",
+            "observation": 78.8275119245132,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-052",
+            "time": 2.0,
+            "source_row": 565,
+            "prediction": 76.2230212038109,
+            "record_state": "observed",
+            "observation": 75.19064508378717,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-052",
+            "time": 4.0,
+            "source_row": 566,
+            "prediction": 57.55630901141092,
+            "record_state": "observed",
+            "observation": 61.623220222776624,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-052",
+            "time": 8.0,
+            "source_row": 567,
+            "prediction": 32.05106399073697,
+            "record_state": "observed",
+            "observation": 33.24090280850131,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-052",
+            "time": 12.0,
+            "source_row": 568,
+            "prediction": 17.75764241395422,
+            "record_state": "observed",
+            "observation": 19.51758610680152,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-052",
+            "time": 24.0,
+            "source_row": 569,
+            "prediction": 3.02004841917303,
+            "record_state": "observed",
+            "observation": 2.8701359597658,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-053",
+        "eta": [
+          0.3744374395784144
+        ],
+        "conditional_nll": 12.535767213586723,
+        "laplace_nll": 15.533339802709436,
+        "hessian_log_determinant": 7.833022244654771,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 9.513587251319677e-9,
+        "predictions": [
+          {
+            "subject": "sm-053",
+            "time": 0.25,
+            "source_row": 573,
+            "prediction": 92.16498509993484,
+            "record_state": "observed",
+            "observation": 83.22013617015975,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-053",
+            "time": 0.5,
+            "source_row": 574,
+            "prediction": 84.92432580747229,
+            "record_state": "observed",
+            "observation": 77.3790959807174,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-053",
+            "time": 1.0,
+            "source_row": 575,
+            "prediction": 72.05520666456422,
+            "record_state": "observed",
+            "observation": 68.72679393308076,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-053",
+            "time": 2.0,
+            "source_row": 576,
+            "prediction": 51.72950870416043,
+            "record_state": "observed",
+            "observation": 52.04403976951659,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-053",
+            "time": 4.0,
+            "source_row": 577,
+            "prediction": 26.371258242482583,
+            "record_state": "observed",
+            "observation": 27.161776127072123,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-053",
+            "time": 8.0,
+            "source_row": 578,
+            "prediction": 6.605064613967547,
+            "record_state": "observed",
+            "observation": 6.865400560896702,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-053",
+            "time": 12.0,
+            "source_row": 579,
+            "prediction": 1.6412248128827882,
+            "record_state": "observed",
+            "observation": 1.6067405498218092,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-053",
+            "time": 24.0,
+            "source_row": 580,
+            "prediction": 0.025179162146108346,
+            "record_state": "observed",
+            "observation": 0.03470235384115337,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-054",
+        "eta": [
+          0.19859542015184486
+        ],
+        "conditional_nll": 19.732999370431823,
+        "laplace_nll": 22.77479012531019,
+        "hessian_log_determinant": 7.921458576166082,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 3.423927807943983e-11,
+        "predictions": [
+          {
+            "subject": "sm-054",
+            "time": 0.25,
+            "source_row": 584,
+            "prediction": 94.79007402485519,
+            "record_state": "observed",
+            "observation": 73.21327528345081,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-054",
+            "time": 0.5,
+            "source_row": 585,
+            "prediction": 89.83639336848938,
+            "record_state": "observed",
+            "observation": 74.61012107854104,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-054",
+            "time": 1.0,
+            "source_row": 586,
+            "prediction": 80.65127954449925,
+            "record_state": "observed",
+            "observation": 83.49867225277839,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-054",
+            "time": 2.0,
+            "source_row": 587,
+            "prediction": 64.87114807586192,
+            "record_state": "observed",
+            "observation": 67.70500107175225,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-054",
+            "time": 4.0,
+            "source_row": 588,
+            "prediction": 41.63311194698224,
+            "record_state": "observed",
+            "observation": 45.14573255517153,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-054",
+            "time": 8.0,
+            "source_row": 589,
+            "prediction": 16.689225647390067,
+            "record_state": "observed",
+            "observation": 16.062938866491564,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-054",
+            "time": 12.0,
+            "source_row": 590,
+            "prediction": 6.651160476059258,
+            "record_state": "observed",
+            "observation": 5.946434493331252,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-054",
+            "time": 24.0,
+            "source_row": 591,
+            "prediction": 0.42099922509198856,
+            "record_state": "observed",
+            "observation": 0.4611115956996786,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-055",
+        "eta": [
+          0.5277172080370894
+        ],
+        "conditional_nll": 21.76471563789525,
+        "laplace_nll": 24.4542098875094,
+        "hessian_log_determinant": 7.216865565637648,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 7.56407025903627e-9,
+        "predictions": [
+          {
+            "subject": "sm-055",
+            "time": 0.25,
+            "source_row": 595,
+            "prediction": 93.54456525800435,
+            "record_state": "observed",
+            "observation": 114.43438792884508,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-055",
+            "time": 0.5,
+            "source_row": 596,
+            "prediction": 87.4800898842465,
+            "record_state": "observed",
+            "observation": 92.0924180712456,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-055",
+            "time": 1.0,
+            "source_row": 597,
+            "prediction": 76.43769717487524,
+            "record_state": "observed",
+            "observation": 85.55030489304352,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-055",
+            "time": 2.0,
+            "source_row": 598,
+            "prediction": 58.15375969384201,
+            "record_state": "observed",
+            "observation": 58.35052555748516,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-055",
+            "time": 4.0,
+            "source_row": 599,
+            "prediction": 33.193480981262255,
+            "record_state": "observed",
+            "observation": 30.177521354214285,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-055",
+            "time": 8.0,
+            "source_row": 600,
+            "prediction": 10.31844474401874,
+            "record_state": "observed",
+            "observation": 9.528052338774858,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-055",
+            "time": 12.0,
+            "source_row": 601,
+            "prediction": 3.1753548524262154,
+            "record_state": "observed",
+            "observation": 2.8753692934521338,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-055",
+            "time": 24.0,
+            "source_row": 602,
+            "prediction": 0.09253936494281985,
+            "record_state": "observed",
+            "observation": 0.1977696153110658,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-056",
+        "eta": [
+          0.42576101406749334
+        ],
+        "conditional_nll": 13.233735173539928,
+        "laplace_nll": 16.25227223332877,
+        "hessian_log_determinant": 7.874951185987036,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 5.851243045640331e-9,
+        "predictions": [
+          {
+            "subject": "sm-056",
+            "time": 0.25,
+            "source_row": 606,
+            "prediction": 92.52883038932089,
+            "record_state": "observed",
+            "observation": 87.23622150129997,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-056",
+            "time": 0.5,
+            "source_row": 607,
+            "prediction": 85.55108671485279,
+            "record_state": "observed",
+            "observation": 76.43487761880861,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-056",
+            "time": 1.0,
+            "source_row": 608,
+            "prediction": 72.96941577442823,
+            "record_state": "observed",
+            "observation": 72.79632317838839,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-056",
+            "time": 2.0,
+            "source_row": 609,
+            "prediction": 52.6107106597039,
+            "record_state": "observed",
+            "observation": 51.42143753044385,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-056",
+            "time": 4.0,
+            "source_row": 610,
+            "prediction": 26.397934551630588,
+            "record_state": "observed",
+            "observation": 27.450484552400287,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-056",
+            "time": 8.0,
+            "source_row": 611,
+            "prediction": 5.908432376415651,
+            "record_state": "observed",
+            "observation": 6.605222624500893,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-056",
+            "time": 12.0,
+            "source_row": 612,
+            "prediction": 1.2896005554470291,
+            "record_state": "observed",
+            "observation": 1.1746641697699316,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-056",
+            "time": 24.0,
+            "source_row": 613,
+            "prediction": 0.013409240749460856,
+            "record_state": "observed",
+            "observation": 1e-6,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-057",
+        "eta": [
+          0.1349405789952218
+        ],
+        "conditional_nll": 18.483925622324996,
+        "laplace_nll": 21.539514331832255,
+        "hessian_log_determinant": 7.949054485423867,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 2.9412865476530214e-9,
+        "predictions": [
+          {
+            "subject": "sm-057",
+            "time": 0.25,
+            "source_row": 617,
+            "prediction": 94.95136757936477,
+            "record_state": "observed",
+            "observation": 107.40138906817998,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-057",
+            "time": 0.5,
+            "source_row": 618,
+            "prediction": 90.13592622044985,
+            "record_state": "observed",
+            "observation": 95.67954032723684,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-057",
+            "time": 1.0,
+            "source_row": 619,
+            "prediction": 81.16679801385385,
+            "record_state": "observed",
+            "observation": 81.27083201076255,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-057",
+            "time": 2.0,
+            "source_row": 620,
+            "prediction": 65.62846194692708,
+            "record_state": "observed",
+            "observation": 77.52718149521469,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-057",
+            "time": 4.0,
+            "source_row": 621,
+            "prediction": 42.419563076865316,
+            "record_state": "observed",
+            "observation": 35.56913897379163,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-057",
+            "time": 8.0,
+            "source_row": 622,
+            "prediction": 17.05577640344787,
+            "record_state": "observed",
+            "observation": 16.44012630303579,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-057",
+            "time": 12.0,
+            "source_row": 623,
+            "prediction": 6.80142192944917,
+            "record_state": "observed",
+            "observation": 7.065823861620569,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-057",
+            "time": 24.0,
+            "source_row": 624,
+            "prediction": 0.43130501966752605,
+            "record_state": "observed",
+            "observation": 0.4375286311625595,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-058",
+        "eta": [
+          0.13072380902447295
+        ],
+        "conditional_nll": 20.814647389820205,
+        "laplace_nll": 23.625861443435014,
+        "hessian_log_determinant": 7.460305173638961,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 1.2327383558385918e-10,
+        "predictions": [
+          {
+            "subject": "sm-058",
+            "time": 0.25,
+            "source_row": 628,
+            "prediction": 96.56766651100982,
+            "record_state": "observed",
+            "observation": 112.38252544067096,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-058",
+            "time": 0.5,
+            "source_row": 629,
+            "prediction": 93.23728252719835,
+            "record_state": "observed",
+            "observation": 82.47041653435168,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-058",
+            "time": 1.0,
+            "source_row": 630,
+            "prediction": 86.87288200101996,
+            "record_state": "observed",
+            "observation": 81.18700737054982,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-058",
+            "time": 2.0,
+            "source_row": 631,
+            "prediction": 75.26487267533882,
+            "record_state": "observed",
+            "observation": 74.18211610347196,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-058",
+            "time": 4.0,
+            "source_row": 632,
+            "prediction": 56.04150925680525,
+            "record_state": "observed",
+            "observation": 60.03648195234922,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-058",
+            "time": 8.0,
+            "source_row": 633,
+            "prediction": 30.241009837149743,
+            "record_state": "observed",
+            "observation": 33.04091229942921,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-058",
+            "time": 12.0,
+            "source_row": 634,
+            "prediction": 16.224012528879467,
+            "record_state": "observed",
+            "observation": 16.384055304130083,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-058",
+            "time": 24.0,
+            "source_row": 635,
+            "prediction": 2.5052107588158967,
+            "record_state": "observed",
+            "observation": 2.4308988810168315,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-059",
+        "eta": [
+          0.04416165827553399
+        ],
+        "conditional_nll": 17.269105791825424,
+        "laplace_nll": 20.215664123522647,
+        "hessian_log_determinant": 7.730993729803795,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 6.008251607347859e-8,
+        "predictions": [
+          {
+            "subject": "sm-059",
+            "time": 0.25,
+            "source_row": 639,
+            "prediction": 94.0530426534861,
+            "record_state": "observed",
+            "observation": 91.89232961234397,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-059",
+            "time": 0.5,
+            "source_row": 640,
+            "prediction": 88.43258095890516,
+            "record_state": "observed",
+            "observation": 109.1768822876374,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-059",
+            "time": 1.0,
+            "source_row": 641,
+            "prediction": 78.1073497359343,
+            "record_state": "observed",
+            "observation": 87.04909559744779,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-059",
+            "time": 2.0,
+            "source_row": 642,
+            "prediction": 60.70997961512358,
+            "record_state": "observed",
+            "observation": 62.97829636618727,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-059",
+            "time": 4.0,
+            "source_row": 643,
+            "prediction": 36.14767372624795,
+            "record_state": "observed",
+            "observation": 38.073913094568184,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-059",
+            "time": 8.0,
+            "source_row": 644,
+            "prediction": 12.204455995021672,
+            "record_state": "observed",
+            "observation": 10.890890072931862,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-059",
+            "time": 12.0,
+            "source_row": 645,
+            "prediction": 4.077569206321387,
+            "record_state": "observed",
+            "observation": 4.357777518774762,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-059",
+            "time": 24.0,
+            "source_row": 646,
+            "prediction": 0.15207234672504047,
+            "record_state": "observed",
+            "observation": 0.1369750040852588,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      },
+      {
+        "subject": "sm-060",
+        "eta": [
+          0.30915337822211014
+        ],
+        "conditional_nll": 12.413736170429,
+        "laplace_nll": 15.480069052865955,
+        "hessian_log_determinant": 7.9705428312832565,
+        "iterations": 1,
+        "converged": true,
+        "gradient_norm": 6.637703720002719e-10,
+        "predictions": [
+          {
+            "subject": "sm-060",
+            "time": 0.25,
+            "source_row": 650,
+            "prediction": 91.7365200249795,
+            "record_state": "observed",
+            "observation": 74.0135405449304,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-060",
+            "time": 0.5,
+            "source_row": 651,
+            "prediction": 84.12977994303836,
+            "record_state": "observed",
+            "observation": 84.66736453497732,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-060",
+            "time": 1.0,
+            "source_row": 652,
+            "prediction": 70.6905042230467,
+            "record_state": "observed",
+            "observation": 70.39914315393717,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-060",
+            "time": 2.0,
+            "source_row": 653,
+            "prediction": 49.724866037934305,
+            "record_state": "observed",
+            "observation": 49.03392676850197,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-060",
+            "time": 4.0,
+            "source_row": 654,
+            "prediction": 24.243404338514384,
+            "record_state": "observed",
+            "observation": 23.993087750463737,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-060",
+            "time": 8.0,
+            "source_row": 655,
+            "prediction": 5.483556135056503,
+            "record_state": "observed",
+            "observation": 5.546566977857828,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-060",
+            "time": 12.0,
+            "source_row": 656,
+            "prediction": 1.227124346439547,
+            "record_state": "observed",
+            "observation": 1.2480792333655382,
+            "lloq": null,
+            "exclusion_reason": null
+          },
+          {
+            "subject": "sm-060",
+            "time": 24.0,
+            "source_row": 657,
+            "prediction": 0.013752054121589577,
+            "record_state": "observed",
+            "observation": 0.015056499989267124,
+            "lloq": null,
+            "exclusion_reason": null
+          }
+        ]
+      }
+    ]
+  }
+}

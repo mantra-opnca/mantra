@@ -849,6 +849,27 @@ fn solve_ode_segment(
                     entry.value = interpolator.value_at(segment_start + t);
                 }
             }
+            // A `Smooth`-imputed covariate is never a declared model parameter (see
+            // `ScientificModel::covariates`), so it is never a key of `sens_fixed_template`
+            // (built from `fixed_values`, itself seeded only from `model.model.parameters`) — the
+            // loop above, which only mutates *existing* entries, silently never seeds it. Unlike
+            // the `rhs`/`jac` closures (which rebuild their whole `fixed_map` afresh every call via
+            // `smooth_covariate_fixed_map`, so a missing key is simply inserted), this closure
+            // mutates a cached template in place, so a covariate absent at construction stayed
+            // absent forever: `ode_tape_forward` then failed to resolve `Fixed{id}` on every call,
+            // regardless of `eta` (issue #217 — this is why every subject failed identically,
+            // including ones with an eta far from any actual instability). It plays no role in
+            // this closure's own optimization-coordinate tangent (only `theta`/`eta` do), so it is
+            // seeded with a zero tangent, exactly like `jac`'s treatment of the same covariate.
+            for (id, interpolator) in sens_smooth.iter() {
+                fixed_map.insert(
+                    id.clone(),
+                    ForwardValue {
+                        value: interpolator.value_at(segment_start + t),
+                        derivatives: vec![0.0],
+                    },
+                );
+            }
         }
         {
             let mut random_map = sens_random_template.borrow_mut();
@@ -2534,6 +2555,14 @@ pub(crate) fn simulate_subject_ode_forward(
             record,
             Some(crate::dose_events::DoseSite::subject(&mut scheduler)),
         )?;
+        // Issue #217: this single-record fallback (reached for every record once a `Smooth`-
+        // imputed covariate disables the run-batching optimization above, via `smooth.is_empty()`
+        // in the inner `while`'s guard — previously *every* record, observation-like or not, took
+        // this branch) must push a prediction exactly like its run-batched and `value_only`
+        // siblings do; it never did, so every observation silently vanished from the returned
+        // list rather than erroring, surfacing downstream as a missing-prediction/empty-
+        // sensitivities failure far from this cause.
+        push_forward_value_prediction(&mut predictions, subject, record, &state, model)?;
         i += 1;
     }
     crate::record_data::attach_record_data(
@@ -8431,6 +8460,120 @@ mod tests {
             (smooth_mid - step_mid).abs() / step_mid.abs() > 0.01,
             "smooth ({smooth_mid}) and step ({step_mid}) predictions should materially differ mid-gap"
         );
+    }
+
+    /// Issue #217: the first-order (`simulate_subject_with_sensitivities`) sibling of
+    /// `generic_ode_smooth_series_covariate_matches_independent_rk4_reference` — the path
+    /// `mantra fit --eta-optimizer fisher-scoring` and `mantra-information`'s own expected-
+    /// information closures use, and the one `mantra diagnostics`'s CWRES/IWRES computation goes
+    /// through. Never covered by a `Smooth`-imputed-covariate test before: the `SecondOrderDual`/
+    /// `HigherOrderDual` drivers issue #215 fixed and validated are a *different* code path
+    /// (`solve_ode_segment_second_order`/`_higher_order`, which rebuild their `fixed` map fresh
+    /// every RHS/Jacobian call) from this one's diffsol-native `rhs_sens_implicit` augmentation
+    /// (`solve_ode_segment`'s `sens` closure, which mutates a cached template in place). Two
+    /// distinct bugs hid behind that gap, both unconditional (every `eta`, not a stiffness/
+    /// robustness edge case): (1) the `sens` closure's template never gained the covariate id as a
+    /// key in the first place (a covariate is never a declared model parameter, so it starts
+    /// absent, and the closure's per-call loop only ever *mutates existing* keys), so
+    /// `ode_tape_forward` failed to resolve `Fixed{id}` on every sensitivity evaluation; and (2)
+    /// once that was fixed, a `Smooth`-imputed covariate disables this driver's run-batching
+    /// optimization entirely (`smooth.is_empty()` in the batching loop's own guard), routing every
+    /// record — including every observation — through a single-record fallback branch that never
+    /// called `push_forward_value_prediction` at all, so the returned sensitivities list came back
+    /// empty rather than erroring. Fails under either bug alone: the first as an `Err`, the second
+    /// as `sensitivities.len() != times.len()`.
+    #[test]
+    fn generic_ode_first_order_smooth_series_covariate_matches_independent_rk4_reference() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 12.0;
+        let plan = smooth_linear_series_covariate_plan(cl, v);
+        let times = [1.0, 3.0, 6.0, 9.0, 11.0];
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        let sensitivities = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(sensitivities.len(), times.len());
+
+        // Independent RK4 reference, identical to the value-only/second-order siblings' own.
+        let wt_at = |t: f64| -> f64 {
+            if t <= 0.0 {
+                return wt1;
+            }
+            if t >= t_break {
+                return wt2;
+            }
+            wt1 + (wt2 - wt1) * t / t_break
+        };
+        let rhs = |t: f64, y: f64| -> f64 { -(cl * (wt_at(t) / 70.0) / v) * y };
+        let rk4_at = |target: f64| -> f64 {
+            let n_steps = 200_000usize;
+            let h = target / n_steps as f64;
+            let mut y = dose;
+            let mut t = 0.0;
+            for _ in 0..n_steps {
+                let k1 = rhs(t, y);
+                let k2 = rhs(t + h / 2.0, y + h / 2.0 * k1);
+                let k3 = rhs(t + h / 2.0, y + h / 2.0 * k2);
+                let k4 = rhs(t + h, y + h * k3);
+                y += h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+                t += h;
+            }
+            y
+        };
+
+        for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
+            let expected = rk4_at(t);
+            let got = sensitivity.prediction.prediction;
+            let rel = (got - expected).abs() / expected.abs().max(1e-9);
+            assert!(rel < 1e-4, "t={t}: got={got}, expected={expected}");
+        }
+
+        // Central finite-difference check of the CL-direction gradient: confirms the
+        // *derivative*, not just the value, evaluates the smooth covariate continuously rather
+        // than freezing it at the segment start (same style as this test's second-order sibling).
+        let cl_index = plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let h: f64 = 1e-4;
+        let plan_plus = smooth_linear_series_covariate_plan(cl * h.exp(), v);
+        let plan_minus = smooth_linear_series_covariate_plan(cl * (-h).exp(), v);
+        let predictions_plus = simulate_subject(
+            &plan_plus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let predictions_minus = simulate_subject(
+            &plan_minus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        for ((sensitivity, plus), minus) in sensitivities
+            .iter()
+            .zip(predictions_plus.iter())
+            .zip(predictions_minus.iter())
+        {
+            let fd = (plus.prediction - minus.prediction) / (2.0 * h);
+            let exact = sensitivity.fixed_log_derivatives[cl_index];
+            let scale = exact.abs().max(1.0);
+            assert!((fd - exact).abs() / scale < 5e-4, "fd={fd} exact={exact}");
+        }
     }
 
     fn smooth_linear_series_covariate_plan(cl: f64, v: f64) -> ExecutableModelPlan {

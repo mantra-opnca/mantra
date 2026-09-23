@@ -846,17 +846,27 @@ def build_stage3_recovery_evidence():
     # `generic_ode`'s own amount-scale units, reusing the identical `template` (same weights, same
     # series-covariate breakpoints) rather than the `one_compartment_linear`-scaled `events_path`.
     #
-    # This is deliberately `evaluate-population`, not `mantra fit`: a full population-level *fit*
-    # (optimizing fixed effects, not just each subject's own conditional mode at the truth-model's
-    # own declared values) currently hits a distinct, pre-existing `ConditionalModeSearch`
-    # divergence (`MinimumStepSizeReached`) that also reproduces under `--eta-optimizer
-    # fisher-scoring` and under `mantra diagnostics` -- i.e. it is not specific to the
-    # second-order/higher-order drivers this issue fixes, and not reproducible through a direct,
-    # fixed-eta call into those drivers (see `generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference`
-    # and its higher-order sibling in `crates/mantra-engine/src/ode.rs`, which pass at every eta
-    # tried, including the exact value `evaluate-population` itself converges to below). Filed
-    # separately as issue #217, since it is a `ConditionalModeSearch`/optimizer-robustness question
-    # in the spirit of #150, not a defect in the driver work this issue delivers.
+    # Issue #217 (now fixed): a full population-level *fit* through `mantra fit`'s default
+    # `--eta-optimizer damped-newton` and through `--eta-optimizer fisher-scoring` both used to
+    # diverge with `ConditionalModeSearch`/`MinimumStepSizeReached`, even at the exact `eta` a
+    # direct, fixed-eta call into the same second-order/higher-order drivers evaluated correctly
+    # (`generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference` and its
+    # higher-order sibling in `crates/mantra-engine/src/ode.rs`). Root cause was two bugs in the
+    # first-order-only `simulate_subject_with_sensitivities` driver (`solve_ode_segment`'s
+    # diffsol-native sensitivity closure) that #215's own SecondOrderDual/HigherOrderDual fix never
+    # touched: (1) a `Smooth`-imputed covariate was never seeded into the closure's cached
+    # parameter-value template at all (only *existing* keys were ever updated, and a covariate is
+    # never a declared model parameter to begin with), so the ODE right-hand side's sensitivity
+    # evaluation failed on every call; and (2) once fixed, a `Smooth`-imputed covariate disables
+    # this driver's run-batching optimization entirely, routing every record through a
+    # single-record fallback branch that never pushed a prediction at all, so the returned
+    # sensitivities list came back silently empty rather than erroring -- this is what `mantra
+    # fit`'s Rtr default (via `mantra-information`'s own expected-information closures) and
+    # `--eta-optimizer fisher-scoring` both depend on. Both are covered by
+    # `generic_ode_first_order_smooth_series_covariate_matches_independent_rk4_reference` in
+    # `ode.rs`. `mantra diagnostics` on this same fixture still fails, but on an unrelated,
+    # pre-existing bug (`evaluate_all_individual_parameters` never resolves *any* series-backed
+    # covariate, step or smooth, generic_ode or not) filed separately as issue #218.
     generic_ode_truth = generic_ode_package(
         "tv-truth-generic-ode-smooth", TRUTH, imputation="smooth", omega=OMEGA_TRUTH
     )
@@ -896,6 +906,39 @@ def build_stage3_recovery_evidence():
         f"{converged}/{generic_ode_evalpop['total_subjects']} subjects converged,",
         "objective", generic_ode_evalpop.get("objective"),
     )
+
+    # Issue #217 recovery check: the same perturbed-start-vs-truth shape as the
+    # `one_compartment_linear` `reports[imputation]` fits above, but for `generic_ode`'s own
+    # `smooth`-imputed `DampedNewton`/`FisherScoring` drivers -- the two eta-optimizers #217's
+    # bugs broke. A perturbed `INITIAL`/`OMEGA_INITIAL` start (never the truth values themselves,
+    # unlike the oracle check above) fit against the identical simulated observations, through
+    # `mantra fit`'s real Rtr population optimizer end to end (not just a per-subject conditional
+    # mode at fixed, already-correct fixed effects).
+    generic_ode_initial = generic_ode_package(
+        "tv-initial-generic-ode-smooth", INITIAL, imputation="smooth", omega=OMEGA_INITIAL
+    )
+    generic_ode_initial_path = FIXTURES / "initial_covariate_generic_ode_smooth.model.json"
+    generic_ode_initial_path.write_text(json.dumps(generic_ode_initial, indent=2) + "\n")
+
+    generic_ode_fit_reports = {}
+    for eta_optimizer in ("damped-newton", "fisher-scoring"):
+        report_path = REPORTS / f"fit_generic_ode_smooth_{eta_optimizer.replace('-', '_')}.json"
+        run_cli(
+            "fit", str(generic_ode_initial_path), str(generic_ode_events_path),
+            "--eta-optimizer", eta_optimizer, "--max-iterations", "200", "--no-uncertainty",
+            "--output", str(report_path),
+        )
+        generic_ode_fit_reports[eta_optimizer] = json.loads(report_path.read_text())
+
+    for eta_optimizer, report in generic_ode_fit_reports.items():
+        fitted = {p["id"]: p["value"] for p in report["model"]["parameters"]}
+        theta_error_pct = 100.0 * (fitted["THETA_ALLO"] - TRUTH["THETA_ALLO"]) / TRUTH["THETA_ALLO"]
+        print(
+            f"Stage 3 generic_ode/{eta_optimizer} fit recovery:",
+            f"converged={report['converged']}", f"objective={report['objective']:.4f}",
+            f"THETA_ALLO={fitted['THETA_ALLO']:.4f} (truth {TRUTH['THETA_ALLO']}, {theta_error_pct:+.1f}%)",
+            f"CL={fitted['CL']:.4f} (truth {TRUTH['CL']})", f"V={fitted['V']:.4f} (truth {TRUTH['V']})",
+        )
 
 
 def main():
