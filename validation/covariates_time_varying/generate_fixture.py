@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Generate the time-varying (series-backed) declared covariate worked example, issue #60 Stage 2.
+
+Two independent pieces of evidence, both driven through the real `mantra` CLI (never a
+hand-rolled evaluator):
+
+1. **Oracle + cross-kernel check.** A single subject whose weight changes once, from `WT1` to
+   `WT2`, at `t_break` strictly inside the observation window. The *same* `covariate("WT")` -
+   scaled clearance model is expressed three ways -- `one_compartment_linear`, `mammillary_linear`
+   (with a negligible-but-nonzero peripheral, since that kernel rejects zero peripherals/depots),
+   and `generic_ode` -- and simulated deterministically (`mantra simulate`, eta=0, no CLI
+   noise) against the identical event document. All three must reproduce the same hand-derived
+   piecewise closed form (`value_at` below); a fourth "naive" run, whose event document declares
+   `WT` as a time-invariant covariate holding only the baseline value, must instead reproduce the
+   *wrong*, never-updated curve -- the same negative-control shape as
+   `validation/covariate_series_breakpoint_spike/`, now exercised end-to-end through production
+   code (compile -> bind -> simulate), not a hand-rolled example binary.
+
+2. **Recovery.** A 60-subject population simulated from `truth.model.json` (`one_compartment_linear`,
+   `CL_i = CL_pop * (WT/70)^theta_allo * exp(eta_CL)`), each subject's weight drawn once at
+   baseline and again after a systematic ~12% shift at `t_break` (a real, not cosmetic, change).
+   The *same* fit model (`initial_covariate.model.json`) is fit twice from the same perturbed
+   start against the same simulated observations: once against an event document that correctly
+   declares `WT` as a numeric event series (`population_series.events.json`), and once against an
+   event document that only ever declares the baseline value as a time-invariant covariate
+   (`population_naive.events.json`) -- exactly the common real-world mistake of "the weight
+   column, read once at baseline" the AGENTS.md per-subject-value invariant calls out. The model
+   file does not change between the two fits; only what the data declares does.
+"""
+
+import json
+import math
+import pathlib
+import random
+import subprocess
+import sys
+
+ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+BASE = ROOT / "validation" / "covariates_time_varying"
+FIXTURES = BASE / "fixtures"
+REPORTS = BASE / "reports"
+FIXTURES.mkdir(parents=True, exist_ok=True)
+REPORTS.mkdir(parents=True, exist_ok=True)
+
+SEED = 20260923
+SUBJECTS = 60
+TIMES = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 12.0, 24.0]
+REFERENCE_WEIGHT = 70.0
+T_BREAK = 6.1  # strictly off the dense oracle grid (0.25 * i) and the coarse TIMES grid alike
+DOSE = 100.0
+
+TRUTH = {"CL": 4.0, "V": 20.0, "THETA_ALLO": 0.75, "SIGMA_ADD": 0.05, "SIGMA_PROP": 0.1}
+# Perturbed starting point shared by both recovery fits, so any difference in the fitted result is
+# attributable only to whether the covariate's time-variation is correctly declared -- never a
+# different start.
+INITIAL = {"CL": 3.4, "V": 17.5, "THETA_ALLO": 0.5, "SIGMA_ADD": 0.045, "SIGMA_PROP": 0.09}
+OMEGA_TRUTH = [[0.09]]
+OMEGA_INITIAL = [[0.06]]
+
+WT_NUMERIC_TYPE = {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0}
+
+
+def covariate_expr():
+    """`(WT/70)^theta_allo`, reading `WT` through the `covariate` leaf -- resolved as
+    time-invariant or series-backed purely by what the event document declares (issue #60,
+    Stages 1-2), never by anything in the model itself."""
+    return {
+        "op": "pow",
+        "base": {
+            "op": "divide",
+            "numerator": {"op": "covariate", "id": "WT"},
+            "denominator": {"op": "constant", "value": REFERENCE_WEIGHT},
+        },
+        "exponent": {"op": "fixed", "id": "THETA_ALLO"},
+    }
+
+
+def base_parameters(values, residual=True):
+    params = [
+        {"id": "CL", "value": values["CL"], "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+        {"id": "V", "value": values["V"], "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+        {"id": "THETA_ALLO", "value": values["THETA_ALLO"], "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
+    ]
+    if residual:
+        params += [
+            {"id": "SIGMA_ADD", "value": values["SIGMA_ADD"], "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
+            {"id": "SIGMA_PROP", "value": values["SIGMA_PROP"], "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"},
+        ]
+    return params
+
+
+def cl_i_expression():
+    return {
+        "op": "multiply",
+        "args": [
+            {"op": "fixed", "id": "CL"},
+            covariate_expr(),
+            {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}},
+        ],
+    }
+
+
+def one_compartment_package(identifier, values, omega):
+    return {
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": identifier,
+            "parameters": base_parameters(values),
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": omega}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": cl_i_expression()},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+            ],
+            "components": [{"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}],
+        },
+        "data_bindings": [],
+        "capability_requirements": ["pk.one_compartment", "route.iv_bolus", "iiv.lognormal", "covariate.time_varying"],
+        "extensions": {},
+    }
+
+
+def mammillary_package(identifier, values):
+    """Cross-kernel oracle check only: a negligible-but-nonzero peripheral (`mammillary_linear`
+    rejects zero peripherals/depots), so the central compartment is numerically indistinguishable
+    from the one-compartment case while exercising the genuinely different kernel code path."""
+    params = base_parameters(values) + [
+        {"id": "CL2", "value": 1e-9, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+        {"id": "V2", "value": 10.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+    ]
+    return {
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": identifier,
+            "parameters": params,
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": OMEGA_TRUTH}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": cl_i_expression()},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+                {"id": "CL2_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "CL2"}},
+                {"id": "V2_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V2"}},
+            ],
+            "components": [{
+                "kind": "mammillary_linear", "id": "PK",
+                "dosing": {"mode": "direct", "route": "iv_bolus"},
+                "central_clearance": "CL_i", "central_volume": "V_i",
+                "peripherals": [{"clearance": "CL2_i", "volume": "V2_i"}],
+            }],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}],
+        },
+        "data_bindings": [],
+        "capability_requirements": ["pk.mammillary", "route.iv_bolus", "iiv.lognormal", "covariate.time_varying"],
+        "extensions": {"validation_role": "covariates_time_varying_cross_kernel_oracle"},
+    }
+
+
+def generic_ode_package(identifier, values):
+    """Cross-kernel oracle check only: `dCentral/dt = -(CL_i/V_i) * Central`, the same right-hand
+    side `one_compartment_package` solves in closed form. Prediction is the raw compartment
+    amount (`generic_ode` applies no implicit unit conversion) -- divided by `V` in Python when
+    comparing to the concentration oracle, since `V` carries no random effect here."""
+    return {
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": identifier,
+            "parameters": base_parameters(values),
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": OMEGA_TRUTH}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": cl_i_expression()},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+            ],
+            "components": [{
+                "kind": "generic_ode", "id": "PK",
+                "compartments": ["Central"],
+                "derivatives": [{
+                    "op": "negate",
+                    "arg": {
+                        "op": "multiply",
+                        "args": [
+                            {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
+                            {"op": "state", "id": "Central"},
+                        ],
+                    },
+                }],
+                "dose_compartment": "Central",
+            }],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}],
+        },
+        "data_bindings": [],
+        "capability_requirements": ["pk.generic_ode", "route.iv_bolus", "iiv.lognormal", "covariate.time_varying"],
+        "extensions": {"validation_role": "covariates_time_varying_cross_kernel_oracle"},
+    }
+
+
+def naive_events_declarations():
+    return {"covariates": [{"id": "WT", "value": WT_NUMERIC_TYPE, "missingness": {"policy": "forbidden"}}]}
+
+
+def series_events_declarations():
+    return {"series": [{"id": "WT", "value": WT_NUMERIC_TYPE, "missingness": {"policy": "forbidden"}}]}
+
+
+def oracle_subject_records(wt1, wt2, times, naive):
+    records = []
+    row = 0
+    records.append({"subject": "oracle-1", "time": 0.0, "order": 0, "source_row": row, "kind": "dose", "administration": "iv", "amount": DOSE})
+    row += 1
+    for t in times:
+        records.append({"subject": "oracle-1", "time": t, "order": None, "source_row": row, "kind": "observation", "value": 1.0})
+        row += 1
+    if naive:
+        records.append({"subject": "oracle-1", "time": 0.0, "order": None, "source_row": row, "kind": "covariate_value", "covariate": "WT", "value": wt1})
+        row += 1
+    else:
+        # A series event needs explicit `order` when it shares a timestamp with a dose (dose is
+        # `order: 0`), unlike a covariate value, which carries no "in force" semantics.
+        records.append({"subject": "oracle-1", "time": 0.0, "order": 1, "source_row": row, "kind": "series_event", "series": "WT", "value": wt1})
+        row += 1
+        records.append({"subject": "oracle-1", "time": T_BREAK, "order": None, "source_row": row, "kind": "series_event", "series": "WT", "value": wt2})
+        row += 1
+    declarations = naive_events_declarations() if naive else series_events_declarations()
+    return {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        **declarations,
+        "records": records,
+    }
+
+
+def value_at(t, cl_pop, v, theta, wt1, wt2, t_break):
+    """Hand closed-form oracle: piecewise IV-bolus decay, clearance recomputed at `t_break`."""
+    def cl_of(wt):
+        return cl_pop * (wt / REFERENCE_WEIGHT) ** theta
+
+    if t <= t_break:
+        return (DOSE / v) * math.exp(-(cl_of(wt1) / v) * t)
+    y_break = (DOSE / v) * math.exp(-(cl_of(wt1) / v) * t_break)
+    return y_break * math.exp(-(cl_of(wt2) / v) * (t - t_break))
+
+
+def run_cli(*args):
+    subprocess.run(["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", *args], cwd=ROOT, check=True)
+
+
+def build_oracle_evidence():
+    wt1, wt2 = REFERENCE_WEIGHT, REFERENCE_WEIGHT * math.exp(0.12)
+    dense_times = [round(0.25 * i, 4) for i in range(1, 97)]  # 0.25 .. 24.0
+
+    kernels = {
+        "one_compartment_linear": one_compartment_package("oracle-ocl", TRUTH, OMEGA_TRUTH),
+        "mammillary_linear": mammillary_package("oracle-mam", TRUTH),
+        "generic_ode": generic_ode_package("oracle-ode", TRUTH),
+    }
+    for name, package in kernels.items():
+        (FIXTURES / f"oracle_{name}.model.json").write_text(json.dumps(package, indent=2) + "\n")
+
+    series_events = oracle_subject_records(wt1, wt2, dense_times, naive=False)
+    naive_events = oracle_subject_records(wt1, wt2, dense_times, naive=True)
+    (FIXTURES / "oracle_series.events.json").write_text(json.dumps(series_events, indent=2) + "\n")
+    (FIXTURES / "oracle_naive.events.json").write_text(json.dumps(naive_events, indent=2) + "\n")
+
+    predictions = {}
+    for name in kernels:
+        out = REPORTS / f"_oracle_{name}_series.json"
+        run_cli("simulate", str(FIXTURES / f"oracle_{name}.model.json"), str(FIXTURES / "oracle_series.events.json"), "--output", str(out))
+        predictions[name] = json.loads(out.read_text())
+        out.unlink()
+    naive_out = REPORTS / "_oracle_ocl_naive.json"
+    run_cli("simulate", str(FIXTURES / "oracle_one_compartment_linear.model.json"), str(FIXTURES / "oracle_naive.events.json"), "--output", str(naive_out))
+    naive_predictions = json.loads(naive_out.read_text())
+    naive_out.unlink()
+
+    def series(rows, divide_by_v=False):
+        out = []
+        for row in sorted(rows, key=lambda r: r["time"]):
+            value = row["prediction"] / TRUTH["V"] if divide_by_v else row["prediction"]
+            out.append({"time": row["time"], "value": value})
+        return out
+
+    oracle_curve = [{"time": t, "value": value_at(t, TRUTH["CL"], TRUTH["V"], TRUTH["THETA_ALLO"], wt1, wt2, T_BREAK)} for t in dense_times]
+
+    cases = {}
+    max_rel_error = {}
+    for name, rows in predictions.items():
+        divide = name == "generic_ode"
+        curve = series(rows, divide_by_v=divide)
+        errs = [
+            abs(c["value"] - o["value"]) / max(abs(o["value"]), 1e-12)
+            for c, o in zip(curve, oracle_curve)
+        ]
+        cases[name] = curve
+        max_rel_error[name] = max(errs)
+
+    naive_curve = series(naive_predictions)
+
+    report = {
+        "wt1": wt1, "wt2": wt2, "t_break": T_BREAK, "v": TRUTH["V"], "dose": DOSE,
+        "oracle_curve": oracle_curve,
+        "kernel_curves": cases,
+        "naive_curve": naive_curve,
+        "max_relative_error": max_rel_error,
+        "naive_min_relative_error_vs_oracle": min(
+            abs(n["value"] - o["value"]) / max(abs(o["value"]), 1e-12)
+            for n, o in zip(naive_curve, oracle_curve)
+        ),
+    }
+    (REPORTS / "oracle_check.json").write_text(json.dumps(report, indent=2) + "\n")
+    print("oracle/cross-kernel max relative error vs. closed form:", max_rel_error)
+    return wt1, wt2
+
+
+def population_events_template(weights, naive):
+    records = []
+    row = 0
+    for index, (wt1, wt2) in enumerate(weights, start=1):
+        subject = f"tv-{index:03d}"
+        records.append({"subject": subject, "time": 0.0, "order": 0, "source_row": row, "kind": "dose", "administration": "iv", "amount": DOSE})
+        row += 1
+        for t in TIMES:
+            records.append({"subject": subject, "time": t, "order": None, "source_row": row, "kind": "observation", "value": 1.0})
+            row += 1
+        if naive:
+            records.append({"subject": subject, "time": 0.0, "order": None, "source_row": row, "kind": "covariate_value", "covariate": "WT", "value": round(wt1, 3)})
+            row += 1
+        else:
+            records.append({"subject": subject, "time": 0.0, "order": 1, "source_row": row, "kind": "series_event", "series": "WT", "value": round(wt1, 3)})
+            row += 1
+            records.append({"subject": subject, "time": T_BREAK, "order": None, "source_row": row, "kind": "series_event", "series": "WT", "value": round(wt2, 3)})
+            row += 1
+    declarations = naive_events_declarations() if naive else series_events_declarations()
+    return {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        **declarations,
+        "records": records,
+    }
+
+
+def build_recovery_evidence():
+    rng = random.Random(SEED)
+    weights = []
+    for _ in range(SUBJECTS):
+        wt1 = REFERENCE_WEIGHT * math.exp(rng.gauss(0.0, 0.28))
+        wt2 = wt1 * math.exp(rng.gauss(0.12, 0.05))
+        weights.append((wt1, wt2))
+
+    truth = one_compartment_package("tv-truth", TRUTH, OMEGA_TRUTH)
+    initial_covariate = one_compartment_package("tv-initial-covariate", INITIAL, OMEGA_INITIAL)
+    (FIXTURES / "truth.model.json").write_text(json.dumps(truth, indent=2) + "\n")
+    (FIXTURES / "initial_covariate.model.json").write_text(json.dumps(initial_covariate, indent=2) + "\n")
+
+    series_template = population_events_template(weights, naive=False)
+    template_path = FIXTURES / "_template.events.json"
+    simulation_path = REPORTS / "_simulation.json"
+    template_path.write_text(json.dumps(series_template, indent=2) + "\n")
+    run_cli(
+        "simulate", str(FIXTURES / "truth.model.json"), str(template_path),
+        "--replicates", "1", "--seed", str(SEED), "--with-variability", "--output", str(simulation_path),
+    )
+    simulation = json.loads(simulation_path.read_text())
+    observed = {(record["subject"], record["time"]): record["simulated_observation"] for record in simulation["records"]}
+
+    def fill_observations(template):
+        records = [dict(r) for r in template["records"]]
+        for record in records:
+            if record["kind"] == "observation":
+                record["value"] = max(1e-6, observed[(record["subject"], record["time"])])
+        return {**template, "records": records}
+
+    series_events = fill_observations(series_template)
+    naive_template = population_events_template(weights, naive=True)
+    naive_events = fill_observations(naive_template)
+    (FIXTURES / "population_series.events.json").write_text(json.dumps(series_events, indent=2) + "\n")
+    (FIXTURES / "population_naive.events.json").write_text(json.dumps(naive_events, indent=2) + "\n")
+    template_path.unlink()
+    simulation_path.unlink()
+
+    run_cli(
+        "fit", str(FIXTURES / "initial_covariate.model.json"), str(FIXTURES / "population_series.events.json"),
+        "--max-iterations", "200", "--uncertainty-draws", "200",
+        "--output", str(REPORTS / "fit_series_aware.json"),
+    )
+    run_cli(
+        "fit", str(FIXTURES / "initial_covariate.model.json"), str(FIXTURES / "population_naive.events.json"),
+        "--max-iterations", "200", "--no-uncertainty",
+        "--output", str(REPORTS / "fit_naive_baseline.json"),
+    )
+    print(f"wrote {SUBJECTS}-subject recovery fixture (mean WT1 {sum(w[0] for w in weights) / len(weights):.1f} kg, "
+          f"mean WT2 {sum(w[1] for w in weights) / len(weights):.1f} kg)")
+
+
+def main():
+    build_oracle_evidence()
+    build_recovery_evidence()
+
+
+if __name__ == "__main__":
+    main()

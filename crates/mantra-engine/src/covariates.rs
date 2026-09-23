@@ -234,6 +234,39 @@ pub fn validate_plan_against_declarations(
     Ok(())
 }
 
+/// Classifies every covariate id `plan` reads against `declarations` (see
+/// [`classify_plan_covariates`]), validates every series-backed one the same way
+/// [`validate_plan_against_declarations`] does, and returns `plan` with
+/// `series_backed_covariates` populated — the single chokepoint any caller that combines a
+/// freshly compiled plan with a population's declarations should go through, rather than
+/// hand-rolling classification + `ExecutableModelPlan::with_series_backed_covariates` itself.
+///
+/// This exists because that hand-rolled sequence was found missing from a *second* compile site
+/// (issue #60, Stage 2 follow-up): `mantra_cli`'s own `compile_checked` was the only caller doing
+/// it, but `mantra_fit::estimate_parameter_uncertainty` also recompiles a plan from the fitted
+/// package (to evaluate at the fitted point) and must reclassify covariates against the same
+/// population before any of that plan's series-backed-covariate-aware evaluators can resolve
+/// anything — without this, a model with a series-backed covariate fits fine but its
+/// `--uncertainty-draws`/`--uncertainty-request` pass fails with "unresolved fixed parameter or
+/// covariate", since the recompiled plan's `series_backed_covariates` was silently left empty.
+/// Every future caller that recompiles a plan from a package + population pair should use this
+/// instead of repeating the classify-then-bind sequence by hand.
+pub fn bind_series_backed_covariates(
+    plan: ExecutableModelPlan,
+    declarations: &EventDeclarations,
+) -> Result<ExecutableModelPlan> {
+    let classification = classify_plan_covariates(&plan, declarations)?;
+    let series_backed: BTreeMap<SemanticId, String> = classification
+        .into_iter()
+        .filter_map(|(id, binding)| match binding {
+            CovariateBinding::SeriesBacked { series } => Some((id, series)),
+            CovariateBinding::TimeInvariant => None,
+        })
+        .collect();
+    plan.series_scoped_parameters_for(&series_backed.keys().cloned().collect())?;
+    plan.with_series_backed_covariates(&series_backed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -12804,57 +12804,65 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             CompiledComponent::GenericOde(ode) => {
                 // Covariate ids share `Fixed`'s runtime map (issue #60, Stage 1), so a
                 // covariate-reading individual parameter needs an entry here too — the actual
-                // value is a data-binding concern `compile()` can't know, so this compile-time
-                // self-check (like the occasion block's kappa ids below) seeds 0.0.
-                let fixed: BTreeMap<_, _> = plan
-                    .model
-                    .parameters
-                    .iter()
-                    .map(|parameter| {
-                        (
-                            parameter.id.clone(),
-                            ForwardValue::constant(parameter.value, 0),
-                        )
-                    })
-                    .chain(
-                        plan.covariate_ids()
-                            .into_iter()
-                            .map(|id| (id, ForwardValue::constant(0.0, 0))),
-                    )
-                    .collect();
-                // Includes the occasion block's kappa ids at 0.0 too (issue #52 Stage 2), so a
-                // generic_ode component whose derivatives reference kappa still gets the tape-
-                // vs-tree-walk cross-check below — that check is orthogonal to Phase 3's real
-                // derivative-width occasion plumbing, since it only evaluates values (width 0).
-                let random: BTreeMap<_, _> = plan
-                    .eta_ids
-                    .iter()
-                    .cloned()
-                    .chain(
-                        plan.occasion_block
+                // value is a data-binding concern `compile()` can't know. Unlike the occasion
+                // block's kappa ids below (which are safe to seed at 0.0 — they only ever enter
+                // additively), no synthetic covariate value is safe to seed here: 0.0 breaks a
+                // multiplicative formula and is an outright domain error for `pow`/`log`/`sqrt`
+                // of a ratio like the standard allometric `(WT/70)^theta` form — exactly the
+                // reasoning `validate_expression_references` already applies to skip its own
+                // eager self-check for a covariate-scoped individual parameter. So this
+                // tape-vs-tree-walk cross-check is skipped entirely, not seeded, whenever the
+                // component reads a covariate — a real domain error still surfaces once a real
+                // covariate value is supplied at bind/simulate time, exactly like the
+                // individual-parameters case; only the tape-lowering self-check coverage is
+                // deferred for a covariate-reading component (issue #60, Stage 2).
+                if plan.covariate_ids().is_empty() {
+                    let fixed: BTreeMap<_, _> = plan
+                        .model
+                        .parameters
+                        .iter()
+                        .map(|parameter| {
+                            (
+                                parameter.id.clone(),
+                                ForwardValue::constant(parameter.value, 0),
+                            )
+                        })
+                        .collect();
+                    // Includes the occasion block's kappa ids at 0.0 too (issue #52 Stage 2), so a
+                    // generic_ode component whose derivatives reference kappa still gets the tape-
+                    // vs-tree-walk cross-check below — that check is orthogonal to Phase 3's real
+                    // derivative-width occasion plumbing, since it only evaluates values (width 0).
+                    let random: BTreeMap<_, _> =
+                        plan.eta_ids
                             .iter()
-                            .flat_map(|occasion_block| occasion_block.kappa_ids.iter().cloned()),
-                    )
-                    .map(|id| (id, ForwardValue::constant(0.0, 0)))
-                    .collect();
-                let state: BTreeMap<_, _> = ode
-                    .compartments
-                    .iter()
-                    .cloned()
-                    .map(|id| (id, ForwardValue::constant(0.0, 0)))
-                    .collect();
-                let mut scratch = Vec::new();
-                plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)?;
-                for index in 0..ode.compartments.len() {
-                    let tree_walk = plan.ode_derivative_forward(index, &fixed, &random, &state)?;
-                    let tape = plan.ode_tape_compartment(&scratch, index)?;
-                    if tree_walk.value != tape.value || tree_walk.derivatives != tape.derivatives {
-                        return Err(MantraError::Validation(format!(
-                            "generic_ode tape evaluator disagrees with the reference tree-walk \
-                             evaluator at compartment {index} of component {} — this indicates a \
-                             tape lowering/execution bug, not a model authoring error",
-                            ode.id.0
-                        )));
+                            .cloned()
+                            .chain(plan.occasion_block.iter().flat_map(|occasion_block| {
+                                occasion_block.kappa_ids.iter().cloned()
+                            }))
+                            .map(|id| (id, ForwardValue::constant(0.0, 0)))
+                            .collect();
+                    let state: BTreeMap<_, _> = ode
+                        .compartments
+                        .iter()
+                        .cloned()
+                        .map(|id| (id, ForwardValue::constant(0.0, 0)))
+                        .collect();
+                    let mut scratch = Vec::new();
+                    plan.ode_tape_forward(&fixed, &random, &state, &mut scratch)?;
+                    for index in 0..ode.compartments.len() {
+                        let tree_walk =
+                            plan.ode_derivative_forward(index, &fixed, &random, &state)?;
+                        let tape = plan.ode_tape_compartment(&scratch, index)?;
+                        if tree_walk.value != tape.value
+                            || tree_walk.derivatives != tape.derivatives
+                        {
+                            return Err(MantraError::Validation(format!(
+                                "generic_ode tape evaluator disagrees with the reference tree-walk \
+                                 evaluator at compartment {index} of component {} — this indicates \
+                                 a tape lowering/execution bug, not a model authoring error",
+                                ode.id.0
+                            )));
+                        }
                     }
                 }
             }

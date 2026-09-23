@@ -792,22 +792,8 @@ fn compile_checked(
     population: &data::SegmentedPopulation,
 ) -> Result<model::ExecutableModelPlan> {
     let plan = package.compile().map_err(anyhow::Error::msg)?;
-    let classification =
-        engine::covariates::classify_plan_covariates(&plan, &population.declarations)
-            .map_err(anyhow::Error::msg)?;
-    let series_backed: std::collections::BTreeMap<model::SemanticId, String> = classification
-        .into_iter()
-        .filter_map(|(id, binding)| match binding {
-            engine::covariates::CovariateBinding::SeriesBacked { series } => Some((id, series)),
-            engine::covariates::CovariateBinding::TimeInvariant => None,
-        })
-        .collect();
-    plan.series_scoped_parameters_for(&series_backed.keys().cloned().collect())
-        .map_err(anyhow::Error::msg)?;
-    let plan = plan
-        .with_series_backed_covariates(&series_backed)
-        .map_err(anyhow::Error::msg)?;
-    Ok(plan)
+    engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+        .map_err(anyhow::Error::msg)
 }
 
 /// Loads and applies a `--held-request` flag (issue #199), shared by every CLI entry point that

@@ -141,6 +141,11 @@ pub fn simulate_population_with_uncertainty_report(
         )));
     }
     let base = package.compile()?;
+    // Issue #60, Stage 2: see `estimate_parameter_uncertainty`'s identical comment — this
+    // recompiled plan needs its own classify-then-bind pass, a provable no-op for every model
+    // that reads no covariate.
+    let base =
+        mantra_engine::covariates::bind_series_backed_covariates(base, &population.declarations)?;
     let mut replicate_models = Vec::with_capacity(replicate_count);
     let mut consumed_draws = Vec::with_capacity(replicate_count);
     for (replicate, draw) in uncertainty.draws.iter().enumerate() {

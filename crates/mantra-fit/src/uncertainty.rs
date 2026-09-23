@@ -819,6 +819,14 @@ pub fn estimate_parameter_uncertainty(
     fitted_package.scientific_model = fit.model.clone();
     let fitted_model_hash = fitted_package.semantic_hash()?;
     let model = fitted_package.compile()?;
+    // Issue #60, Stage 2: `compile()` alone never classifies/binds a series-backed covariate
+    // (model and data are separate artifacts) — this recompiled plan needs the same
+    // classify-then-bind pass `mantra_cli`'s own `compile_checked` already runs, or every
+    // series-backed-covariate-aware evaluator below fails with "unresolved fixed parameter or
+    // covariate" the moment this function's regenerated plan — not the original fitted one — is
+    // evaluated. A provable no-op for every model that reads no covariate.
+    let model =
+        mantra_engine::covariates::bind_series_backed_covariates(model, &population.declarations)?;
     // Issue #199: `compile()` never carries a held annotation (holding lives outside
     // `ScientificModel` entirely) — re-resolve and re-apply whatever this fit held, so
     // `natural_parameter_descriptors()`/`coordinates()` below see the identical held set the fit

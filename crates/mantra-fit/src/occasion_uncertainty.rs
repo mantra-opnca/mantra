@@ -213,6 +213,11 @@ pub fn estimate_occasion_parameter_uncertainty(
     fitted_package.scientific_model = fit.model.clone();
     let fitted_model_hash = fitted_package.semantic_hash()?;
     let model = fitted_package.compile()?;
+    // Issue #60, Stage 2: see `estimate_parameter_uncertainty`'s identical comment — this
+    // recompiled plan needs its own classify-then-bind pass, a provable no-op for every model
+    // that reads no covariate.
+    let model =
+        mantra_engine::covariates::bind_series_backed_covariates(model, &population.declarations)?;
     if model.occasion_block.is_none() {
         return Err(MantraError::Validation(
             "estimate_occasion_parameter_uncertainty needs an occasion-level random-effect \
