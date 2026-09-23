@@ -486,8 +486,16 @@ An `id` resolves one of two ways:
   `derivatives`) — `ExecutableModelPlan::series_scoped_parameters_for` rejects a series-backed read
   from a `dose_values` source, an `initial_state` source, or a likelihood expression, each resolved
   once per dose/at t=0/per record rather than once per solver segment. Its value at an arbitrary
-  query time is determined by the declaration's `imputation` (`SeriesDeclaration.imputation`,
-  default `step_forward`):
+  query time is determined by the *model's own* declared `imputation`
+  (`ScientificModel.covariates: [{id, imputation}]`, default `step_forward` for any id the model
+  doesn't list) — deliberately **not** a property of the event document's `SeriesDeclaration`: the
+  event document only ever declares *whether* a covariate is time-varying and what its raw declared
+  occurrences are (a fact about what was measured), never how to read between them (a modeling
+  assumption), matching AGENTS.md's model/data-binding separation invariant. `compile()` rejects an
+  id declared more than once in `covariates`; an id declared but never read, or one that ends up
+  resolving as time-invariant rather than series-backed at binding time, is legal but inert.
+  `ExecutableModelPlan::covariate_imputations: BTreeMap<SemanticId, SeriesImputation>` carries this
+  straight from `compile()` — no data binding needed, unlike `series_backed_covariates` itself.
   - `step_forward` (LOCF) — in force from its own declared record onward; querying before the
     first record is an explicit error (nothing to carry forward from yet).
   - `step_backward` (NOCB) — the structural mirror: in force from the *previous* declared record

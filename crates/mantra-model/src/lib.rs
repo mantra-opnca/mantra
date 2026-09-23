@@ -1583,6 +1583,64 @@ pub struct Endpoint {
     pub likelihood: ObservationLikelihood,
 }
 
+/// How a series-backed covariate resolves at a query time between (or outside) its own declared
+/// occurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level
+/// (`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to
+/// interpolate a time-varying value between its declared occurrences is a modeling assumption, not
+/// a fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which
+/// genuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the
+/// event document) — it belongs with the model, exactly like a structural or error-model choice
+/// would.
+///
+/// `StepForward` (default) is "in force from its own record onward" (LOCF), kept as the default so
+/// every model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying
+/// before the first declared occurrence is a runtime error — there is nothing to carry forward from
+/// yet.
+///
+/// `StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous
+/// record onward* (`StepForward`'s own convention is "from its own record onward"), so a leading
+/// gap before any occurrence is filled by the first known value (well-defined, not an error)
+/// rather than the trailing gap `StepForward` fills; both extend flat past their own last declared
+/// record, since there is nothing further to carry either direction once the data runs out. Which
+/// of the two neighboring values applies at an exact shared declared instant is this same kind of
+/// explicit, named convention as `StepForward`'s own tie behavior — not a claim that either is
+/// more "correct" — matching `abs`/`min`/`max`'s documented kink-convention precedent.
+///
+/// `Smooth` is piecewise-linear interpolation between consecutive declared points, flat before the
+/// first and after the last — an explicit nonsmooth-at-the-declared-points convention, not an
+/// approximation of some hidden underlying smoother curve, matching `abs`/`min`/`max`'s existing
+/// documented kink convention. Only `generic_ode` evaluates it as a genuine continuous function of
+/// integration time inside the ODE right-hand side (its first-order driver only —
+/// `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual` drivers explicitly
+/// reject it rather than silently treat it as a per-segment constant);
+/// `one_compartment_linear`/`mammillary_linear` instead resample it at every event time as an
+/// explicit approximation (their closed-form solution has no continuously-varying-coefficient
+/// form), which the CLI surfaces as a warning, never silently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SeriesImputation {
+    #[default]
+    StepForward,
+    StepBackward,
+    Smooth,
+}
+
+/// One covariate id's declared imputation method (issue #60, Stage 2/3) — meaningful only when
+/// `id` ends up resolving against a series-backed (time-varying) declaration at binding time;
+/// inert (ignored, not an error) if `id` resolves against a time-invariant one instead, since a
+/// time-invariant value has nothing to interpolate between. An id the model never actually reads
+/// through `Expression::Covariate` is legal but pointless; a `covariate` read whose id never
+/// appears here simply defaults to `SeriesImputation::StepForward` (see its own doc comment). The
+/// same id appearing twice — necessarily with two different declared methods, since a repeat with
+/// the same method would just be redundant — is rejected by `compile()`: no implicit "last one
+/// wins" tie-break.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CovariateDeclaration {
+    pub id: SemanticId,
+    pub imputation: SeriesImputation,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ScientificModel {
@@ -1592,6 +1650,11 @@ pub struct ScientificModel {
     pub individual_parameters: Vec<IndividualParameter>,
     pub components: Vec<StructuralComponent>,
     pub endpoints: Vec<Endpoint>,
+    /// Declared imputation methods for series-backed covariates (issue #60, Stage 2/3): empty for
+    /// every model that doesn't need to override the `StepForward` default, including every
+    /// pre-existing fixture, so the semantic hash is unaffected for any model that doesn't use it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariates: Vec<CovariateDeclaration>,
     /// Lumped-eta IOV declarations (issue #183): empty for every model that doesn't use it,
     /// including every pre-existing fixture, so `random_effects`-only code paths and the
     /// semantic hash are unaffected — same zero-cost-when-unused precedent as
@@ -3343,31 +3406,21 @@ pub struct ExecutableModelPlan {
     /// (`mantra_engine::covariates::validate_plan_against_declarations`), not left to fail with a
     /// confusing "unresolved" error deep in evaluation.
     pub series_backed_covariates: BTreeMap<SemanticId, SeriesBackedCovariate>,
-}
-
-/// How a series-backed covariate resolves at a query time between (or outside) its own declared
-/// occurrences (issue #60, Stage 3) — mirrors `mantra_data::ImputationMethod`'s three variants
-/// without this crate depending on `mantra-data` (this crate stays independent of event/data
-/// types, matching `series_backed_covariates` already storing the series id as a plain `String`
-/// rather than a `mantra-data` type); `mantra_engine::covariates` translates one into the other at
-/// binding time. `StepForward`/`StepBackward` both resolve through the existing per-segment
-/// breakpoint queue (`mantra_engine::covariates::merged_series_breakpoints`), which only needs the
-/// *value* each breakpoint carries to differ by method, not the segment-recompute mechanism
-/// itself. `Smooth` is evaluated as a genuine continuous function of integration time inside
-/// `generic_ode`'s right-hand side; `one_compartment_linear`/`mammillary_linear` instead resample
-/// it at every event time as an explicit approximation (their closed-form solution has no
-/// continuously-varying-coefficient form).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SeriesImputation {
-    #[default]
-    StepForward,
-    StepBackward,
-    Smooth,
+    /// The model's own declared imputation method per covariate id (issue #60, Stage 2/3;
+    /// `ScientificModel::covariates`) — unlike `series_backed_covariates`, this is available
+    /// straight from `compile()`, no data binding needed, since it's a purely model-side
+    /// declaration. An id absent here defaults to `SeriesImputation::StepForward`
+    /// (`mantra_engine::covariates::classify_plan_covariates` applies that default); an id present
+    /// here that ends up resolving as time-invariant, rather than series-backed, at binding time is
+    /// simply inert (see `CovariateDeclaration`'s own doc comment).
+    pub covariate_imputations: BTreeMap<SemanticId, SeriesImputation>,
 }
 
 /// One series-backed covariate's binding (issue #60, Stage 2/3): which declared series it reads
-/// and how its value resolves between declared occurrences. See `series_backed_covariates`'s own
-/// doc comment for why a series-backed covariate's *value* is never stored on the plan itself.
+/// and, via `imputation` (`SeriesImputation`, declared once per id at the model level —
+/// `ScientificModel::covariates`), how its value resolves between declared occurrences. See
+/// `series_backed_covariates`'s own doc comment for why a series-backed covariate's *value* is
+/// never stored on the plan itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeriesBackedCovariate {
     pub series: String,
@@ -12755,6 +12808,22 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                     .join(", ")
             )));
         }
+        // Issue #60, Stage 2/3: `covariates` declares each id's imputation once, at the model
+        // level — a repeated id (necessarily with two different declared methods, since a repeat
+        // with the same method is just redundant) is rejected outright rather than silently
+        // resolved by an implicit "last one wins" tie-break.
+        let mut covariate_imputations = BTreeMap::new();
+        for declaration in &self.covariates {
+            if covariate_imputations
+                .insert(declaration.id.clone(), declaration.imputation)
+                .is_some()
+            {
+                return Err(MantraError::Validation(format!(
+                    "covariate '{}' is declared more than once in `covariates`",
+                    declaration.id.0
+                )));
+            }
+        }
         let plan = ExecutableModelPlan {
             model: self.clone(),
             kernel,
@@ -12778,6 +12847,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             pi_held: Vec::new(),
             resolved_covariates: BTreeMap::new(),
             series_backed_covariates: BTreeMap::new(),
+            covariate_imputations,
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
@@ -17287,6 +17357,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id,
             parameters: population_parameters,
             random_effects: vec![RandomEffectBlock {
@@ -17953,6 +18024,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -18122,6 +18194,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![PopulationParameter {
                 id: SemanticId("KA".into()),
@@ -18974,6 +19047,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M2".into()),
             parameters: vec![
                 PopulationParameter {
@@ -19089,6 +19163,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -20899,6 +20974,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {

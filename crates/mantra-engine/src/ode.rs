@@ -7836,6 +7836,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -7946,6 +7947,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M_series_covariate".into()),
             parameters: vec![
                 PopulationParameter {
@@ -8397,6 +8399,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("stiff_linear".into()),
             parameters: vec![
                 PopulationParameter {
@@ -8520,6 +8523,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -8624,6 +8628,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -9122,6 +9127,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("mm_stiff".into()),
             parameters: vec![
                 PopulationParameter {
@@ -9376,6 +9382,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("exchangeable_decoys".into()),
             parameters: vec![
                 PopulationParameter {

@@ -105,9 +105,14 @@ exactly like every other parameter's, giving the CI quoted above.
 
 ## Stage 3: declared imputation (`step_backward` / `smooth`)
 
-`SeriesDeclaration.imputation` (default `step_forward`, unchanged from above) generalizes how a
-series-backed covariate resolves at a query time between — or outside — its own declared
-occurrences. `step_backward` (NOCB) is `step_forward`'s (LOCF's) structural mirror: a value governs
+`ScientificModel.covariates: [{id, imputation}]` (default `step_forward`, unchanged from above, for
+any id the model doesn't list) generalizes how a series-backed covariate resolves at a query time
+between — or outside — its own declared occurrences. This is declared once per covariate id on the
+**model**, deliberately not on the event document's own `SeriesDeclaration`: how to interpolate a
+time-varying value between its declared occurrences is a modeling assumption, not a fact about what
+was measured — unlike *whether* the covariate is time-varying at all, which genuinely is a data
+fact (a `CovariateDeclaration` vs. a `SeriesDeclaration`) and stays correctly on the event-document
+side, unchanged from Stage 1/2 above. `step_backward` (NOCB) is `step_forward`'s (LOCF's) structural mirror: a value governs
 *from the previous declared record onward* instead of *from its own record onward*, so it fills the
 leading gap before any occurrence — the one case `step_forward` cannot resolve at all — at the cost
 of using the *next*, not the *previous*, value across an interior gap. `smooth` is piecewise-linear
@@ -124,20 +129,22 @@ never applied silently.
 matches its own hand closed form to floating-point precision (max relative error `3.7e-15`, panel
 A/C); a **leading-gap** case (`WT` declared only at t=2.1h, queried at t=1.0h) makes `step_forward`
 fail outright (`"unresolved fixed parameter or covariate WT"`) while `step_backward` resolves it
-exactly (panel D). A `smooth` scenario on the *same two points* Stage 2's own oracle uses matches
-the exact power-linear closed form (derived in `generate_fixture.py`'s `value_at_smooth`, not a
-numerically-integrated approximation) to `6.5e-3` relative error for `one_compartment_linear`'s
-event-resampled approximation and `1.4e-8` for `generic_ode`'s true continuous evaluation — three
-orders of magnitude tighter, quantifying exactly what the closed-form kernels' approximation costs
-(panel C). Panel B/B2 overlay the *same two declared points* read as `step_forward` instead (Stage
-2's own curve): the naive step misspecifies the continuously-varying process by up to **6.1%**,
-while the `smooth` approximation tracks the true curve to within `0.6%` throughout — a real,
-quantified difference, not a cosmetic one.
+exactly (panel D). A `smooth` scenario, run against *the exact same, unmodified*
+`oracle_series.events.json` Stage 2's own oracle uses — only the model's own declared `imputation`
+differs — matches the exact power-linear closed form (derived in `generate_fixture.py`'s
+`value_at_smooth`, not a numerically-integrated approximation) to `2.3e-3` relative error for
+`one_compartment_linear`'s event-resampled approximation and `1.3e-9` for `generic_ode`'s true
+continuous evaluation — six orders of magnitude tighter, quantifying exactly what the closed-form
+kernels' approximation costs (panel C). Panel B/B2 overlay the identical event document read by the
+`step_forward`-default model instead (Stage 2's own curve): the naive step misspecifies the
+continuously-varying process by up to **5.9%**, while the `smooth` approximation tracks the true
+curve to within `0.23%` throughout — a real, quantified difference, not a cosmetic one, isolated
+entirely to the model's own declared imputation.
 
 **Recovery (panels E/F).** A 60-subject population is simulated from a **genuinely continuous**
-truth (`truth.model.json`, weight interpolated `smooth`ly between two per-subject measurements) and
-fit three times against the identical observations, varying only the fitted event document's
-declared `imputation`:
+truth (`truth_smooth.model.json`, weight interpolated `smooth`ly between two per-subject
+measurements) and fit three times against the identical, unmodified event document
+(`population_stage3.events.json`), varying only the fitted model's own declared `imputation`:
 
 | Imputation | objective (final NLL) | `THETA_ALLO` (truth 0.75) |
 |---|---:|---:|
@@ -148,7 +155,7 @@ declared `imputation`:
 `smooth` achieves the lowest objective, as expected: it is the only declared imputation that
 matches the data-generating process's own continuous shape. `step_forward` and `step_backward` are
 each a *different* piecewise misspecification of the same continuous truth — neither is
-"more correct" than the other in general (see `ImputationMethod`'s own doc comment). The objective
+"more correct" than the other in general (see `SeriesImputation`'s own doc comment). The objective
 column is the primary reading here: `THETA_ALLO`'s own point estimate can land closer to truth by
 chance under a worse-fitting model (both step methods happen to give it the *same* value to three
 decimals, `0.813`, while differing materially in objective), so it is secondary, corroborating

@@ -2236,6 +2236,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M-covariate".into()),
             parameters: vec![
                 PopulationParameter {
@@ -3019,6 +3020,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {

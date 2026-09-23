@@ -179,6 +179,7 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        covariates: Vec::new(),
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {
@@ -244,6 +245,7 @@ fn mm_stiff_fixture() -> (ExecutableModelPlan, SubjectEvents) {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        covariates: Vec::new(),
         id: SemanticId("mm_stiff".into()),
         parameters: vec![
             PopulationParameter {

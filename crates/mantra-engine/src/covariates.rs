@@ -31,22 +31,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_data::{
-    DeclaredValueType, EventDeclarations, EventKind, ImputationMethod, MissingnessDeclaration,
-    SeriesValue, SubjectEvents,
+    DeclaredValueType, EventDeclarations, EventKind, MissingnessDeclaration, SeriesValue,
+    SubjectEvents,
 };
 use mantra_model::{ExecutableModelPlan, SemanticId, SeriesBackedCovariate, SeriesImputation};
 use mantra_types::{MantraError, Result};
-
-/// Translates `mantra_data::ImputationMethod` into `mantra-model`'s own mirror enum (issue #60,
-/// Stage 3) — see `SeriesImputation`'s doc comment for why the two types exist separately rather
-/// than `mantra-model` depending on `mantra-data`.
-fn compiled_imputation(method: ImputationMethod) -> SeriesImputation {
-    match method {
-        ImputationMethod::StepForward => SeriesImputation::StepForward,
-        ImputationMethod::StepBackward => SeriesImputation::StepBackward,
-        ImputationMethod::Smooth => SeriesImputation::Smooth,
-    }
-}
 
 /// The resolved declared covariate values of `subject`, keyed by covariate id. Trusts that
 /// `mantra-data` already validated "exactly one record per declared covariate, each a finite
@@ -117,7 +106,7 @@ a series-backed covariate needs at least one declared occurrence to resolve from
 }
 
 /// Transforms `resolve_subject_series_covariate`'s raw ascending declared points into the
-/// breakpoint sequence that reproduces `ImputationMethod::StepBackward` (NOCB) semantics through
+/// breakpoint sequence that reproduces `SeriesImputation::StepBackward` (NOCB) semantics through
 /// the exact same "insert on due, keep active until overridden" drain every consumer already runs
 /// for `StepForward` (issue #60, Stage 3) — no engine change needed, only a different sequence fed
 /// into the unchanged mechanism, so no solver ever sees a vanishingly narrow segment.
@@ -156,7 +145,7 @@ fn step_backward_breakpoints(points: &[CovariateChangePoint]) -> Vec<CovariateCh
 }
 
 /// Piecewise-linear interpolation between a series-backed covariate's declared change points,
-/// flat before the first and after the last (`ImputationMethod::Smooth`, issue #60, Stage 3) — an
+/// flat before the first and after the last (`SeriesImputation::Smooth`, issue #60, Stage 3) — an
 /// explicit nonsmooth-at-the-declared-points convention, not an approximation of some hidden
 /// underlying smoother curve, matching `abs`/`min`/`max`'s existing documented kink convention.
 #[derive(Debug, Clone)]
@@ -376,11 +365,21 @@ admits missing states; a model cannot yet branch on a missing covariate (issue #
 one requires forbidden missingness"
                         )));
                     }
+                    // Issue #60, Stage 2/3: imputation is a *model*-declared choice
+                    // (`ScientificModel::covariates`), never the event document's — the event
+                    // document only ever declares *whether* a covariate is time-varying and what
+                    // its declared occurrences are, never how to interpolate between them. An id
+                    // the model doesn't mention in `covariates` defaults to `StepForward`.
+                    let imputation = plan
+                        .covariate_imputations
+                        .get(&id)
+                        .copied()
+                        .unwrap_or_default();
                     classification.insert(
                         id,
                         CovariateBinding::SeriesBacked {
                             series: name.clone(),
-                            imputation: compiled_imputation(declaration.imputation),
+                            imputation,
                         },
                     );
                 }
@@ -535,6 +534,7 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
                 PopulationParameter {
@@ -660,14 +660,6 @@ mod tests {
         id: &str,
         missingness: MissingnessDeclaration,
     ) -> mantra_data::SeriesDeclaration {
-        numeric_series_with_imputation(id, missingness, ImputationMethod::StepForward)
-    }
-
-    fn numeric_series_with_imputation(
-        id: &str,
-        missingness: MissingnessDeclaration,
-        imputation: ImputationMethod,
-    ) -> mantra_data::SeriesDeclaration {
         mantra_data::SeriesDeclaration {
             id: id.into(),
             value: DeclaredValueType::Numeric {
@@ -676,7 +668,6 @@ mod tests {
                 upper: None,
             },
             missingness,
-            imputation,
         }
     }
 
@@ -704,17 +695,17 @@ mod tests {
         );
     }
 
-    /// Issue #60, Stage 3: a series declared with non-default imputation classifies with that
-    /// method carried through, not silently normalized to `StepForward`.
+    /// Issue #60, Stage 3: a covariate id the *model* declares a non-default imputation for
+    /// (`ScientificModel::covariates`, `ExecutableModelPlan::covariate_imputations`) classifies
+    /// with that method carried through, not silently normalized to `StepForward` — and the event
+    /// document's own series declaration carries no imputation of its own to consult at all.
     #[test]
     fn classification_carries_a_non_default_imputation_method_through() {
-        let plan = covariate_reading_plan();
+        let mut plan = covariate_reading_plan();
+        plan.covariate_imputations =
+            BTreeMap::from([(SemanticId("WT".into()), SeriesImputation::StepBackward)]);
         let declarations = EventDeclarations {
-            series: vec![numeric_series_with_imputation(
-                "WT",
-                MissingnessDeclaration::Forbidden,
-                ImputationMethod::StepBackward,
-            )],
+            series: vec![numeric_series("WT", MissingnessDeclaration::Forbidden)],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
             covariates: Vec::new(),
@@ -737,7 +728,6 @@ mod tests {
                 id: "WT".into(),
                 value: DeclaredValueType::Marker,
                 missingness: MissingnessDeclaration::Forbidden,
-                imputation: ImputationMethod::StepForward,
             }],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
@@ -759,7 +749,6 @@ mod tests {
                     levels: vec!["low".into(), "high".into()],
                 },
                 missingness: MissingnessDeclaration::Forbidden,
-                imputation: ImputationMethod::StepForward,
             }],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),

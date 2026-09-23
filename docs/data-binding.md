@@ -127,7 +127,10 @@ undeclared covariate, or one whose declaration admits missing states, is rejecte
 is bound (`mantra_engine::covariates::validate_plan_against_declarations`), naming which case
 applies. A series-backed (time-varying) `covariate` id is additionally restricted to reading from a
 structural kernel parameter only — see `docs/model-ir.md`'s covariate section for the full
-Stage 2/3 resolution rules (`step_forward`/`step_backward`/`smooth` imputation).
+Stage 2/3 resolution rules. *How* to interpolate between a series' declared occurrences
+(`step_forward`/`step_backward`/`smooth`) is declared by the **model**
+(`ScientificModel.covariates`), never by this event document: the event side only ever declares
+whether a covariate is time-varying at all and what its raw occurrences are.
 
 **Endpoints.** In a `mantra.events/v1alpha5` document an observation-class record (`observation`,
 `censored_observation`, `missing_observation`, `excluded_observation`) may carry an `endpoint` id.
@@ -141,9 +144,10 @@ the whole binding. An unbound `DVID` column is still rejected as an unsupported 
 Same-time observations of different endpoints are legal (observations never mutate state); two
 records at one time that carry the same explicit `order` are still a duplicate-order error.
 Per-subject values, including covariates, follow the invariants in `AGENTS.md` (issue #60):
-time-invariant values declared once, time-varying values via a declared event series with a
-declared imputation method (`step_forward`/`step_backward`/`smooth` — all three shipped, above and
-`docs/model-ir.md`) — never an implicit per-row column read. The model package's retained inline `data_bindings` field is a
+time-invariant values declared once, time-varying values via a declared event series whose
+interpolation between occurrences (`step_forward`/`step_backward`/`smooth`, all three shipped) the
+*model* declares — never an implicit per-row column read, and never a data-declared property (see
+`docs/model-ir.md`). The model package's retained inline `data_bindings` field is a
 deprecated wire-compatibility placeholder; nonempty values are non-executable and direct the
 caller to this standalone artifact.
 

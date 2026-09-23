@@ -316,6 +316,23 @@
       ],
       "type": "object"
     },
+    "CovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "One covariate id's declared imputation method (issue #60, Stage 2/3) — meaningful only when\n`id` ends up resolving against a series-backed (time-varying) declaration at binding time;\ninert (ignored, not an error) if `id` resolves against a time-invariant one instead, since a\ntime-invariant value has nothing to interpolate between. An id the model never actually reads\nthrough `Expression::Covariate` is legal but pointless; a `covariate` read whose id never\nappears here simply defaults to `SeriesImputation::StepForward` (see its own doc comment). The\nsame id appearing twice — necessarily with two different declared methods, since a repeat with\nthe same method would just be redundant — is rejected by `compile()`: no implicit \"last one\nwins\" tie-break.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "imputation": {
+          "$ref": "#/$defs/SeriesImputation"
+        }
+      },
+      "required": [
+        "id",
+        "imputation"
+      ],
+      "type": "object"
+    },
     "DataBindingProfile": {
       "additionalProperties": false,
       "properties": {
@@ -3719,6 +3736,13 @@
           },
           "type": "array"
         },
+        "covariates": {
+          "description": "Declared imputation methods for series-backed covariates (issue #60, Stage 2/3): empty for\nevery model that doesn't need to override the `StepForward` default, including every\npre-existing fixture, so the semantic hash is unaffected for any model that doesn't use it.",
+          "items": {
+            "$ref": "#/$defs/CovariateDeclaration"
+          },
+          "type": "array"
+        },
         "dose_values": {
           "anyOf": [
             {
@@ -3801,6 +3825,15 @@
           "type": "string"
         }
       ]
+    },
+    "SeriesImputation": {
+      "description": "How a series-backed covariate resolves at a query time between (or outside) its own declared\noccurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level\n(`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to\ninterpolate a time-varying value between its declared occurrences is a modeling assumption, not\na fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which\ngenuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the\nevent document) — it belongs with the model, exactly like a structural or error-model choice\nwould.\n\n`StepForward` (default) is \"in force from its own record onward\" (LOCF), kept as the default so\nevery model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying\nbefore the first declared occurrence is a runtime error — there is nothing to carry forward from\nyet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent.\n\n`Smooth` is piecewise-linear interpolation between consecutive declared points, flat before the\nfirst and after the last — an explicit nonsmooth-at-the-declared-points convention, not an\napproximation of some hidden underlying smoother curve, matching `abs`/`min`/`max`'s existing\ndocumented kink convention. Only `generic_ode` evaluates it as a genuine continuous function of\nintegration time inside the ODE right-hand side (its first-order driver only —\n`crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual` drivers explicitly\nreject it rather than silently treat it as a per-segment constant);\n`one_compartment_linear`/`mammillary_linear` instead resample it at every event time as an\nexplicit approximation (their closed-form solution has no continuously-varying-coefficient\nform), which the CLI surfaces as a warning, never silently.",
+      "enum": [
+        "step_forward",
+        "step_backward",
+        "smooth"
+      ],
+      "type": "string"
     },
     "StructuralComponent": {
       "oneOf": [

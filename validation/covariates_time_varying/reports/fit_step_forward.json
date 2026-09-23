@@ -2,7 +2,7 @@
   "optimizer": "riemannian_trust_region_product_manifold",
   "metric": "Riemannian trust-region (Steihaug-Toint tCG) on product manifold with Fisher information metric and exact implicit-function-theorem Hessian",
   "model": {
-    "id": "tv-initial-covariate",
+    "id": "tv-initial-step_forward",
     "parameters": [
       {
         "id": "CL",

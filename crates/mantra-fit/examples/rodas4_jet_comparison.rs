@@ -188,6 +188,7 @@ fn linear_twin_fixture() -> Fixture {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        covariates: Vec::new(),
         id: SemanticId("linear_twin".into()),
         parameters: vec![
             PopulationParameter {
@@ -269,6 +270,7 @@ fn mm_stiff_fixture() -> Fixture {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        covariates: Vec::new(),
         id: SemanticId("mm_stiff".into()),
         parameters: vec![
             PopulationParameter {
@@ -415,6 +417,7 @@ fn wide_carrier_fixture() -> Fixture {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        covariates: Vec::new(),
         id: SemanticId("wide_carrier".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {
@@ -518,6 +521,7 @@ fn wide_carrier_15_fixture() -> Fixture {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        covariates: Vec::new(),
         id: SemanticId("wide_carrier_15".into()),
         parameters,
         random_effects: vec![RandomEffectBlock {
@@ -670,6 +674,7 @@ fn stiff_linear_fixture() -> Fixture {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        covariates: Vec::new(),
         id: SemanticId("stiff_linear".into()),
         parameters: vec![
             PopulationParameter {
