@@ -659,6 +659,17 @@ pub(crate) trait KernelDispatch {
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>>;
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_subject_with_joint_derivatives_through_order_directed(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        max_order: u8,
+        policy: GradingPolicy,
+        fixed_direction: Option<&[f64]>,
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointHigherOrderSensitivity>>;
 }
 
 /// The dispatch table itself: one zero-sized marker type per `CompiledComponent` kind, matched
@@ -805,6 +816,64 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
                 .collect(),
         )
     }
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_subject_with_joint_derivatives_through_order_directed(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        max_order: u8,
+        policy: GradingPolicy,
+        fixed_direction: Option<&[f64]>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+        let seeding = mantra_model::JointJetSeeding {
+            policy,
+            fixed_direction,
+            max_order,
+        };
+        let individual = model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
+        let initial: Vec<Option<HigherOrderDual>> =
+            initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?
+                .into_iter()
+                .map(|amount| {
+                    amount.map(|value| {
+                        if max_order == 3 {
+                            value.truncate_to_third_order()
+                        } else {
+                            value
+                        }
+                    })
+                })
+                .collect();
+        Ok(simulate_subject_forward(
+            model,
+            subject,
+            if max_order == 3 {
+                individual.clearance.truncate_to_third_order()
+            } else {
+                individual.clearance
+            },
+            if max_order == 3 {
+                individual.volume.truncate_to_third_order()
+            } else {
+                individual.volume
+            },
+            individual.absorption_rate.map(|value| {
+                if max_order == 3 {
+                    value.truncate_to_third_order()
+                } else {
+                    value
+                }
+            }),
+            &initial,
+            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+                .as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+        .collect())
+    }
 }
 impl KernelDispatch for GenericOdeDispatch {
     fn simulate_subject(
@@ -909,6 +978,35 @@ impl KernelDispatch for GenericOdeDispatch {
                 hessian: value.hessian,
             },
         )
+        .collect())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_subject_with_joint_derivatives_through_order_directed(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        max_order: u8,
+        policy: GradingPolicy,
+        fixed_direction: Option<&[f64]>,
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+        let (fixed, random) = ode::seed_joint_higher_order_through_directed(
+            model,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+        );
+        Ok(ode::simulate_subject_ode_forward_higher_order(
+            model,
+            subject,
+            &fixed,
+            &random,
+            generic_ode_solver,
+        )?
+        .into_iter()
+        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
         .collect())
     }
 }
@@ -1067,6 +1165,63 @@ impl KernelDispatch for MammillaryLinearDispatch {
         )
         .collect())
     }
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_subject_with_joint_derivatives_through_order_directed(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        max_order: u8,
+        policy: GradingPolicy,
+        fixed_direction: Option<&[f64]>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+        let seeding = mantra_model::JointJetSeeding {
+            policy,
+            fixed_direction,
+            max_order,
+        };
+        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
+        };
+        let values = model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
+        let (central_cl, central_v, peripherals, depots, absorption_values) =
+            mammillary::unpack(values, kernel);
+        let initial = {
+            let amounts =
+                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?;
+            if max_order == 3 {
+                amounts
+                    .into_iter()
+                    .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                    .collect::<Vec<_>>()
+            } else {
+                amounts
+            }
+        };
+        Ok(mammillary::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            depots,
+            absorption_values,
+            &initial,
+            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+                .as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+            prediction,
+            dual: if max_order == 3 {
+                dual.truncate_to_third_order()
+            } else {
+                dual
+            },
+        })
+        .collect())
+    }
 }
 impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
     fn simulate_subject(
@@ -1199,6 +1354,57 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         )
         .collect())
     }
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_subject_with_joint_derivatives_through_order_directed(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        max_order: u8,
+        policy: GradingPolicy,
+        fixed_direction: Option<&[f64]>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+        let seeding = mantra_model::JointJetSeeding {
+            policy,
+            fixed_direction,
+            max_order,
+        };
+        let values = model.joint_higher_order_michaelis_menten_values_seeded(eta, &seeding)?;
+        let (vmax, km, volume) = michaelis_menten::unpack(values);
+        let initial = {
+            let amounts =
+                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?;
+            if max_order == 3 {
+                amounts
+                    .into_iter()
+                    .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                    .collect::<Vec<_>>()
+            } else {
+                amounts
+            }
+        };
+        Ok(michaelis_menten::simulate_subject_forward(
+            model,
+            subject,
+            vmax,
+            km,
+            volume,
+            &initial,
+            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+                .as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+            prediction,
+            dual: if max_order == 3 {
+                dual.truncate_to_third_order()
+            } else {
+                dual
+            },
+        })
+        .collect())
+    }
 }
 impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
     fn simulate_subject(
@@ -1325,6 +1531,57 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
                 hessian: value.hessian,
             },
         )
+        .collect())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_subject_with_joint_derivatives_through_order_directed(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        max_order: u8,
+        policy: GradingPolicy,
+        fixed_direction: Option<&[f64]>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+        let seeding = mantra_model::JointJetSeeding {
+            policy,
+            fixed_direction,
+            max_order,
+        };
+        let values =
+            model.joint_higher_order_zero_order_elimination_values_seeded(eta, &seeding)?;
+        let (k0, volume) = zero_order_elimination::unpack(values);
+        let initial = {
+            let amounts =
+                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?;
+            if max_order == 3 {
+                amounts
+                    .into_iter()
+                    .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                    .collect::<Vec<_>>()
+            } else {
+                amounts
+            }
+        };
+        Ok(zero_order_elimination::simulate_subject_forward(
+            model,
+            subject,
+            k0,
+            volume,
+            &initial,
+            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+                .as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+            prediction,
+            dual: if max_order == 3 {
+                dual.truncate_to_third_order()
+            } else {
+                dual
+            },
+        })
         .collect())
     }
 }
@@ -1502,6 +1759,59 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         )
         .collect())
     }
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_subject_with_joint_derivatives_through_order_directed(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        max_order: u8,
+        policy: GradingPolicy,
+        fixed_direction: Option<&[f64]>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+        let seeding = mantra_model::JointJetSeeding {
+            policy,
+            fixed_direction,
+            max_order,
+        };
+        let values = model.higher_order_dual_transit_absorption_values_seeded(eta, &seeding)?;
+        let initial = {
+            let amounts =
+                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?;
+            if max_order == 3 {
+                amounts
+                    .into_iter()
+                    .map(|amount| amount.map(|value| value.truncate_to_third_order()))
+                    .collect::<Vec<_>>()
+            } else {
+                amounts
+            }
+        };
+        Ok(transit_absorption::simulate_subject_forward(
+            model,
+            subject,
+            values.central_clearance,
+            values.central_volume,
+            values.peripherals,
+            values.transit_rate,
+            values.transit_shape,
+            values.bioavailability,
+            &initial,
+            dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
+                .as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+            prediction,
+            dual: if max_order == 3 {
+                dual.truncate_to_third_order()
+            } else {
+                dual
+            },
+        })
+        .collect())
+    }
 }
 impl KernelDispatch for MatrixExponentialDispatch {
     fn simulate_subject(
@@ -1593,6 +1903,42 @@ impl KernelDispatch for MatrixExponentialDispatch {
                 hessian: value.hessian,
             },
         )
+        .collect())
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn simulate_subject_with_joint_derivatives_through_order_directed(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        max_order: u8,
+        policy: GradingPolicy,
+        fixed_direction: Option<&[f64]>,
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
+        let (fixed, random) = ode::seed_joint_higher_order_through_directed(
+            model,
+            eta,
+            max_order,
+            policy,
+            fixed_direction,
+        );
+        Ok(matrix_exponential::simulate_subject_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
+            prediction,
+            dual: if max_order == 3 {
+                dual.truncate_to_third_order()
+            } else {
+                dual
+            },
+        })
         .collect())
     }
 }
@@ -2300,300 +2646,15 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
             fixed_direction,
         );
     }
-    let seeding = mantra_model::JointJetSeeding {
+    kernel_dispatch(&model.kernel).simulate_subject_with_joint_derivatives_through_order_directed(
+        model,
+        subject,
+        eta,
+        max_order,
         policy,
         fixed_direction,
-        max_order,
-    };
-    match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(_) => {
-            let individual = model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
-            let initial: Vec<Option<HigherOrderDual>> =
-                initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?
-                    .into_iter()
-                    .map(|amount| {
-                        amount.map(|value| {
-                            if max_order == 3 {
-                                value.truncate_to_third_order()
-                            } else {
-                                value
-                            }
-                        })
-                    })
-                    .collect();
-            Ok(simulate_subject_forward(
-                model,
-                subject,
-                if max_order == 3 {
-                    individual.clearance.truncate_to_third_order()
-                } else {
-                    individual.clearance
-                },
-                if max_order == 3 {
-                    individual.volume.truncate_to_third_order()
-                } else {
-                    individual.volume
-                },
-                individual.absorption_rate.map(|value| {
-                    if max_order == 3 {
-                        value.truncate_to_third_order()
-                    } else {
-                        value
-                    }
-                }),
-                &initial,
-                dose_events::styles::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )
-                .as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
-            .collect())
-        }
-        CompiledComponent::GenericOde(_) => {
-            let (fixed, random) = ode::seed_joint_higher_order_through_directed(
-                model,
-                eta,
-                max_order,
-                policy,
-                fixed_direction,
-            );
-            Ok(ode::simulate_subject_ode_forward_higher_order(
-                model,
-                subject,
-                &fixed,
-                &random,
-                generic_ode_solver,
-            )?
-            .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
-            .collect())
-        }
-        CompiledComponent::MammillaryLinear(kernel) => {
-            let values = model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
-            let (central_cl, central_v, peripherals, depots, absorption_values) =
-                mammillary::unpack(values, kernel);
-            let initial = {
-                let amounts = initial_state::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )?;
-                if max_order == 3 {
-                    amounts
-                        .into_iter()
-                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                        .collect::<Vec<_>>()
-                } else {
-                    amounts
-                }
-            };
-            Ok(mammillary::simulate_subject_forward(
-                model,
-                subject,
-                central_cl,
-                central_v,
-                peripherals,
-                depots,
-                absorption_values,
-                &initial,
-                dose_events::styles::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )
-                .as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                prediction,
-                dual: if max_order == 3 {
-                    dual.truncate_to_third_order()
-                } else {
-                    dual
-                },
-            })
-            .collect())
-        }
-        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
-            let values = model.joint_higher_order_michaelis_menten_values_seeded(eta, &seeding)?;
-            let (vmax, km, volume) = michaelis_menten::unpack(values);
-            let initial = {
-                let amounts = initial_state::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )?;
-                if max_order == 3 {
-                    amounts
-                        .into_iter()
-                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                        .collect::<Vec<_>>()
-                } else {
-                    amounts
-                }
-            };
-            Ok(michaelis_menten::simulate_subject_forward(
-                model,
-                subject,
-                vmax,
-                km,
-                volume,
-                &initial,
-                dose_events::styles::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )
-                .as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                prediction,
-                dual: if max_order == 3 {
-                    dual.truncate_to_third_order()
-                } else {
-                    dual
-                },
-            })
-            .collect())
-        }
-        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-            let values =
-                model.joint_higher_order_zero_order_elimination_values_seeded(eta, &seeding)?;
-            let (k0, volume) = zero_order_elimination::unpack(values);
-            let initial = {
-                let amounts = initial_state::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )?;
-                if max_order == 3 {
-                    amounts
-                        .into_iter()
-                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                        .collect::<Vec<_>>()
-                } else {
-                    amounts
-                }
-            };
-            Ok(zero_order_elimination::simulate_subject_forward(
-                model,
-                subject,
-                k0,
-                volume,
-                &initial,
-                dose_events::styles::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )
-                .as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                prediction,
-                dual: if max_order == 3 {
-                    dual.truncate_to_third_order()
-                } else {
-                    dual
-                },
-            })
-            .collect())
-        }
-        CompiledComponent::TransitAbsorptionLinear(_) => {
-            let values = model.higher_order_dual_transit_absorption_values_seeded(eta, &seeding)?;
-            let initial = {
-                let amounts = initial_state::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )?;
-                if max_order == 3 {
-                    amounts
-                        .into_iter()
-                        .map(|amount| amount.map(|value| value.truncate_to_third_order()))
-                        .collect::<Vec<_>>()
-                } else {
-                    amounts
-                }
-            };
-            Ok(transit_absorption::simulate_subject_forward(
-                model,
-                subject,
-                values.central_clearance,
-                values.central_volume,
-                values.peripherals,
-                values.transit_rate,
-                values.transit_shape,
-                values.bioavailability,
-                &initial,
-                dose_events::styles::joint_higher_order(
-                    model,
-                    eta,
-                    max_order,
-                    policy,
-                    fixed_direction,
-                )
-                .as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                prediction,
-                dual: if max_order == 3 {
-                    dual.truncate_to_third_order()
-                } else {
-                    dual
-                },
-            })
-            .collect())
-        }
-        CompiledComponent::MatrixExponential(_) => {
-            let (fixed, random) = ode::seed_joint_higher_order_through_directed(
-                model,
-                eta,
-                max_order,
-                policy,
-                fixed_direction,
-            );
-            Ok(matrix_exponential::simulate_subject_forward(
-                model,
-                subject,
-                &fixed,
-                &random,
-                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
-                prediction,
-                dual: if max_order == 3 {
-                    dual.truncate_to_third_order()
-                } else {
-                    dual
-                },
-            })
-            .collect())
-        }
-    }
+        generic_ode_solver,
+    )
 }
 
 fn simulate_subject_forward<T: DualNumber>(
