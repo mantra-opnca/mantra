@@ -3,9 +3,9 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{evaluate_population, simulate_subject, Prediction};
 use mantra_information::{
-    fixed_log_coordinates, information_decomposition,
-    population_laplace_nll_implicit_adjoint_gradient, InformationDecomposition, InformationKind,
-    InformationMatrix, RecordInformationContribution, SubjectInformationContribution,
+    information_decomposition, population_laplace_nll_implicit_adjoint_gradient,
+    InformationDecomposition, InformationKind, InformationMatrix, RecordInformationContribution,
+    SubjectInformationContribution,
 };
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
@@ -578,11 +578,19 @@ fn record_geometry(
         .collect()
 }
 
+/// Issue #199: uses the *free* fixed-effect coordinates, a provable no-op for every model without
+/// a held structural parameter (`free_fixed_coordinates`/`with_free_fixed_coordinates` equal the
+/// full versions exactly then). `analyze_geometry` has no way to reach a held-parameter plan today
+/// — `package.compile()` never carries a held annotation, and this crate has no held-request
+/// wiring of its own (only `mantra fit` does) — but keeping this substitution correct now avoids
+/// a latent dimension mismatch against `information.values`/`eigensystem` for the information
+/// kinds this crate's own `weighted_jacobian_decomposition` already made free-coordinate-aware,
+/// the moment a caller does wire held-model input through here.
 fn model_at_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &[f64],
 ) -> Result<ExecutableModelPlan> {
-    model.with_fixed_log_coordinates(coordinates)
+    model.with_free_fixed_coordinates(coordinates)
 }
 
 fn parameter_values(model: &ExecutableModelPlan) -> Vec<NamedValue> {
@@ -849,7 +857,8 @@ pub fn analyze_geometry(
             .collect(),
         });
     }
-    let baseline_coordinates = fixed_log_coordinates(&model);
+    // Issue #199: matches `model_at_coordinates`'s own free-coordinate switch above.
+    let baseline_coordinates = model.free_fixed_coordinates();
     let baseline_predictions = eta_zero_predictions(&model, population, policy.generic_ode_solver)?;
     let baseline_objective = evaluate_population(&model, population, policy)?.objective_value()?;
     let mut weak_direction_probes = Vec::new();
