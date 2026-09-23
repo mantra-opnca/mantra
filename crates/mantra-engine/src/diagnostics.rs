@@ -669,8 +669,20 @@ pub fn compute_population_diagnostics(
         let ipred_sens =
             subject_sensitivities(model, subject_events, eta_hat, policy.generic_ode_solver)?;
 
-        // Individual parameters evaluated at eta_hat
-        let indiv_params = model.evaluate_all_individual_parameters(eta_hat)?;
+        // Individual parameters evaluated at eta_hat. A series-backed covariate has no single
+        // subject-constant value over a subject's timeline (issue #218) — this scalar report is a
+        // t=0 snapshot, the same value every closed-form kernel dispatcher already seeds its own
+        // first clearance/volume/ka evaluation from (`initial_series_covariate_state`).
+        let indiv_bound;
+        let indiv_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            let (_, active_covariates) =
+                crate::initial_series_covariate_state(model, subject_events)?;
+            indiv_bound = model.with_covariates(&active_covariates)?;
+            &indiv_bound
+        };
+        let indiv_params = indiv_model.evaluate_all_individual_parameters(eta_hat)?;
         let individual_parameters: Vec<_> = indiv_params
             .into_iter()
             .map(|(name, value)| SubjectIndividualParameter { name, value })
@@ -1447,6 +1459,57 @@ mod tests {
             (prod_norm_sq - ref_norm_sq).abs() < 1e-8,
             "Mahalanobis norm mismatch: {prod_norm_sq} vs {ref_norm_sq}"
         );
+    }
+
+    /// Issue #218: `evaluate_all_individual_parameters` never read `series_backed_covariates`, so
+    /// `compute_population_diagnostics` failed with "unresolved fixed parameter or covariate WT"
+    /// on any model with a series-backed covariate — regardless of imputation kind. Fails under a
+    /// reversion that drops the `initial_series_covariate_state` re-bind before that call.
+    #[test]
+    fn diagnostics_resolves_a_series_backed_covariates_individual_parameter() {
+        let model_bytes = include_bytes!(
+            "../../../validation/covariates_time_varying/fixtures/initial_covariate_step_backward.model.json"
+        );
+        let events_bytes = include_bytes!(
+            "../../../validation/covariates_time_varying/fixtures/population_stage3.events.json"
+        );
+
+        let package: ModelPackage = serde_json::from_slice(model_bytes).unwrap();
+        let model = package.compile().unwrap();
+        let events: CanonicalEventDocument = serde_json::from_slice(events_bytes).unwrap();
+        let population = mantra_data::compile_event_document(&events).unwrap();
+        let model =
+            crate::covariates::bind_series_backed_covariates(model, &population.declarations)
+                .unwrap();
+        assert!(!model.series_backed_covariates.is_empty());
+        let policy = RuntimePolicy::default();
+
+        let eval = evaluate_population(&model, &population, &policy).unwrap();
+        let config = DiagnosticsConfig {
+            npde_replicates: 50,
+            npde_seed: Some(20260901),
+            enable_shash: None,
+        };
+
+        let diag = compute_population_diagnostics(
+            &model,
+            &population,
+            "test_model_hash",
+            &policy,
+            &eval,
+            &config,
+        )
+        .unwrap();
+
+        assert_eq!(diag.subjects.len(), population.subjects.len());
+        for subject in &diag.subjects {
+            let cl_i = subject
+                .individual_parameters
+                .iter()
+                .find(|p| p.name == "CL_i")
+                .expect("CL_i reported for every subject");
+            assert!(cl_i.value.is_finite() && cl_i.value > 0.0);
+        }
     }
 
     #[test]
