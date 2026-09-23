@@ -116,8 +116,12 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   censoring inflates the estimated per-observation SD by +181% on data the composite recovers from).
   A reported dispersion is a further *term* beside the mean rather than a second endpoint, since
   endpoints own disjoint residual parameters (#46); that factorization is what sidesteps the
-  `Cov(Ybar, S^2)` truncation induces. Still open in #206, and secondary: a scipy/Monte-Carlo grid
-  bounding the truncated composite's central-limit approximation. `validation/mbma/README.md`
+  `Cov(Ybar, S^2)` truncation induces. A committed scipy/Monte-Carlo grid bounds the truncated
+  composite's central-limit approximation of `Ybar | m`: because the two moments it states are exact,
+  it is a moment-matched quasi-likelihood whose score is unbiased at the truth, so the approximation
+  costs **no consistency** at any `k` — only the information equality, leaving a model-based standard
+  error optimistic by up to 1.37x at `k = 2` under 90% censoring and by under 5% from `k >= 20`.
+  `validation/mbma/README.md`
   carries the stage table, the derivations, the recovery table and the research questions. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,

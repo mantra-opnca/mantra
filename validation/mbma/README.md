@@ -12,7 +12,7 @@ landed in stages.
 | 4a | The named `mbma_truncated_summary` composite: a reported mean scored against truncated moments jointly with the censored count | **Complete** |
 | 4b | `mbma_order_statistic_summary`: the exact order-statistic likelihood for a reported median and IQR, on the **continuous-rank** convention `r = p(n+1)` (decided by the project owner) | **Complete** |
 | 5 | **Parameter recovery** through the default `Rtr`, from independently generated underlying samples, with the naive alternatives as controls | **Complete** — the primary evidence; see "Recovery" below |
-| 6 | Numerical-approximation evidence: a committed scipy/Monte-Carlo grid bounding 4a's central-limit approximation as a function of `k` and the censored fraction, with generated tables and figures | **Not started** — secondary to recovery |
+| 6 | Numerical-approximation evidence: a committed scipy/Monte-Carlo grid bounding 4a's central-limit approximation as a function of `k` and the censored fraction, with generated tables and figures | **Complete** — secondary to recovery; see "The central-limit approximation" below |
 
 The kinds themselves are documented, with their formulas and scope, in
 [`docs/likelihood-library.md`](../../docs/likelihood-library.md) ("Aggregate likelihoods" and
@@ -107,7 +107,10 @@ sample itself (`n` normal deviates around that subject's own prediction, `n` cyc
 study's own reporting step, with its own xorshift/Box–Muller RNG. So the data owe nothing to the
 likelihood being fitted, and a likelihood with the truncation correction wrong would be fitting
 misspecified data and would show it. 60 subjects, 5 timepoints, lognormal IIV on clearance, fits
-started 2.2x off on `sigma` and 1.6x/0.8x off on `CL`/`V`.
+started 2.2x off on `sigma` and 1.6x/0.8x off on `CL`/`V`. The `(small samples)` row repeats the
+truncated composite over `[4, 6, 3, 8, 5]` instead, where censoring leaves several records standing
+on one or two retained observations — the worst corner of the stage-6 grid, and the operational test
+of its finding that the approximation costs efficiency rather than consistency.
 
 The naive control is what makes this evidence rather than a smoke test: ignoring that part of each
 sample was censored inflates the estimated per-observation SD by a factor of nearly three on exactly
@@ -130,6 +133,7 @@ Cohorts are generated independently of the engine — each timepoint's underlyin
 |---|--:|--:|--:|--:|:-:|--:|
 | `mbma_truncated_summary` | 0.4567 | +1.5% | 3.850 | -3.7% | 5/5 | 7.8e-06 |
 | **sample_size_scaled (naive control)** | 1.2658 | +181.3% | 3.361 | -16.0% | 5/5 | 6.1e-06 |
+| `mbma_truncated_summary (small samples)` | 0.4632 | +2.9% | 4.063 | +1.6% | 5/5 | 3.1e-06 |
 | `mbma_order_statistic_summary` | 0.4457 | -1.0% | 4.013 | +0.3% | 5/5 | 2.3e-06 |
 | `mean + SD as two terms` | 0.4478 | -0.5% | 4.072 | +1.8% | 3/3 | 8.2e-06 |
 
@@ -146,6 +150,28 @@ Over censored fractions from 0% to 70%, the moments the composite scores the rep
 The continuous-rank convention $r = p(n+1)$ keeps the density **proper**: it integrates to one to 1.0e-14 across $n$, at non-integer ranks as well as integer ones. Where the rank is an integer it equals the discrete order-statistic density built from explicit factorials (to 2.1e-13), and it matches a 120,000-draw Monte Carlo histogram within 2.0 binomial standard errors.
 
 ![Order statistics](assets/mbma-order-statistics.png)
+
+### The central-limit approximation of the reported mean
+
+`mbma_truncated_summary` scores the reported mean as $\bar Y \mid m \sim N(\mu_T, \sigma_T^2/k)$. Conditional on $m$ the retained observations are exactly i.i.d. from the truncated law, so *both of those moments are exact*; the approximation is only that the mean of $k$ skewed draws is treated as normal. At every one of the 49 grid points of [`fixtures/clt_grid.json`](fixtures/clt_grid.json) the production expression tree reproduces `scipy`'s negative log likelihood for the whole record — the exact binomial count factor and the approximate mean factor, the latter carrying the $\ln\sigma$ Jacobian the former must not — to 4.5e-13, and the truncated moments to 1.4e-14 relative. So what is bounded below is what MANTRA ships.
+
+**The approximation costs no consistency.** Because $E[\bar Y \mid m] = \mu_T$ and $\mathrm{Var}(\bar Y \mid m) = \sigma_T^2/k$ hold exactly, the composite is a moment-matched quasi-likelihood and its score has mean zero at the truth for *any* $k$ and any censored fraction. Measured over 200,000 draws per grid point, the largest deviation anywhere on the grid is 2.1 Monte Carlo standard errors. What is lost is the information equality: $B = \mathrm{Var}(\text{score})$ drifts away from $A = E[-\text{Hessian}]$, so a standard error read off the composite's own curvature is wrong by $\sqrt{B/A}$.
+
+| censored fraction | $\gamma_1(\bar Y)$ at $k=2$ | KS at $k=2$ | noise floor | $\sqrt{B/A}$ at $k=2$ | smallest grid $k$ with $\sqrt{B/A} < 1.05$ | KS rate | $B/A - 1$ rate |
+|--:|--:|--:|--:|--:|:-:|--:|--:|
+| 0% | 0.000 | 0.0012 | 0.0014 | 1.001 | 2 | exact | exact |
+| 10% | 0.337 | 0.0235 | 0.0014 | 1.103 | 10 | $k^{-0.45}$ | $k^{-0.57}$ |
+| 20% | 0.465 | 0.0329 | 0.0017 | 1.151 | 20 | $k^{-0.58}$ | $k^{-0.70}$ |
+| 30% | 0.558 | 0.0394 | 0.0020 | 1.183 | 20 | $k^{-0.45}$ | $k^{-0.76}$ |
+| 50% | 0.704 | 0.0511 | 0.0022 | 1.250 | 20 | $k^{-0.52}$ | $k^{-0.87}$ |
+| 70% | 0.832 | 0.0607 | 0.0017 | 1.307 | 20 | $k^{-0.51}$ | $k^{-0.90}$ |
+| 90% | 0.981 | 0.0712 | 0.0021 | 1.374 | 20 | $k^{-0.51}$ | $k^{-0.94}$ |
+
+With nothing censored the truncated law *is* the normal, and the row measures the grid's own Monte Carlo noise floor rather than an error. Elsewhere the distance falls off as $k^{-1/2}$, and the information misstatement between $k^{-1/2}$ and $k^{-1}$ — its skewness and excess-kurtosis terms — tending to the latter under heavy censoring, where the kurtosis dominates. Both rates are asserted, not eyeballed, so a column that had degenerated into sampling noise would fail rather than render. The worst case on the grid is $k = 2$ at 90% censoring: the 99th percentile of the reported mean is misplaced by 0.65 of its own SD and a model-based standard error is understated by a factor 1.37. From $k \ge 20$ retained observations the misstatement is under 5% at every censored fraction in the grid.
+
+![Central-limit approximation](assets/mbma-clt-approximation.png)
+
+The operational check is the `mbma_truncated_summary (small samples)` row of the recovery table above: 5 cohorts whose reported means stand on samples of `[4, 6, 3, 8, 5]` before censoring — so several records retain one or two observations, the worst corner of this grid — still recover $\sigma$ to +2.9% and $CL$ to +1.6%, which is what the unbiased score predicts.
 <!-- evidence:end -->
 
 ## A reported dispersion: its own term, beside the mean
@@ -179,8 +205,15 @@ $$\bar Y \mid m \;\approx\; N\!\left(\mu_T,\ \sigma_T^{2}/k\right), \qquad \oper
 
 The non-zero $\operatorname{Cov}(\bar Y, S^2)$ is the substantive point: truncation breaks the
 mean/variance independence that makes the uncensored case a clean product, so the composite is a
-bivariate approximation with delta-method moments, not a product of two marginals. Bounding that
-approximation against `scipy.stats.truncnorm` and simulation is RQ2 below.
+bivariate approximation with delta-method moments, not a product of two marginals. Bounding the
+approximation in the first of those factors against `scipy.stats.truncnorm` is RQ2, answered under
+"Stage 6" below.
+
+Note what the $\approx$ is and is not. Conditional on $m$, the $k$ retained observations are
+*exactly* i.i.d. draws from the truncated law, so $E[\bar Y \mid m] = \mu_T$ and
+$\operatorname{Var}(\bar Y \mid m) = \sigma_T^2/k$ are exact statements, not approximations; and
+$P(m \mid n)$ is an exact binomial. The only approximation in the shipped composite is that the mean
+of $k$ *skewed* draws is scored as normal.
 
 One identity worth recording, because it makes the mean term's Fisher weight closed-form rather
 than a research question. Since $\mathrm{d}\lambda/\mathrm{d}\alpha = \lambda^{2} - \alpha\lambda$
@@ -247,12 +280,62 @@ order-statistic density, not an approximation of it. For quartiles every $a_j$ i
 $\Phi$ in the oracles is integrated by Simpson rather than taken from an `erf` approximation: A&S
 7.1.26's ~1.5e-7 is not accurate enough once a density multiplies $\ln \Phi$ by $n$.
 
+## Stage 6: bounding the central-limit approximation
+
+`validation/scripts/generate_mbma_clt_grid.py` → `fixtures/clt_grid.json`, rendered into the
+generated block above. The measured numbers are there; this section is what the measurement *means*.
+
+**What is approximated.** Only the shape of $\bar Y \mid m$. The count factor is an exact binomial,
+and conditional on $m$ the retained observations are exactly i.i.d. truncated normals, so the two
+moments the composite states are exact. What is not exact is normality: the truncated law is skewed,
+so $\bar Y$ carries skewness $\gamma_1/\sqrt{k}$ and excess kurtosis $\gamma_2/k$ that the normal
+does not.
+
+**Why that costs no consistency.** Write the mean factor's contribution as
+$L = \tfrac12\ln(2\pi\sigma_T^2/k) + k(\bar y - \mu_T)^2 / (2\sigma_T^2)$. Its score is
+
+$$\partial L = \tfrac12\,\partial\ln\sigma_T^2 \;-\; \frac{k(\bar y - \mu_T)}{\sigma_T^2}\,\partial\mu_T \;-\; \frac{k(\bar y - \mu_T)^2}{2\sigma_T^4}\,\partial\sigma_T^2,$$
+
+and taking its expectation under the *exact* law, where $E[\bar Y - \mu_T] = 0$ and
+$E[(\bar Y - \mu_T)^2] = \sigma_T^2/k$ hold exactly, the first and third terms cancel and
+$E[\partial L] = 0$ — for any $k$, at any censored fraction. The composite is a moment-matched
+quasi-likelihood: its estimating equation is unbiased at the truth even where the normal shape is
+badly wrong. The grid measures that rather than asserting it (largest deviation anywhere on the grid:
+2.1 Monte Carlo standard errors), and the `mbma_truncated_summary (small samples)` recovery row is
+the operational consequence.
+
+**What it does cost** is the information equality. $B = \operatorname{Var}(\text{score})$ picks up
+the skewness and kurtosis the normal omits while $A = E[-\text{Hessian}]$ does not, so a standard
+error read off the composite's own curvature is wrong by $\sqrt{B/A}$ — up to a factor 1.37 in the
+grid's worst corner ($k = 2$ at 90% censoring), under 5% from $k \ge 20$ everywhere.
+
+That is reported per parameter, one at a time, deliberately. A *single* reported mean makes $\mu$
+and $\sigma$ nearly collinear — a joint shift holds $\mu_T$ and $\sigma_T^2$ almost fixed — so one
+record's 2×2 sandwich is dominated by a near-null direction no fit leans on. The marginal ratio
+$B_{ii}/A_{ii}$ is the well-posed statement, and a fit's total misstatement is a weighted average of
+it over records. It also *bounds* the composite's, not just the mean factor's: the count factor is
+correctly specified so its own $A$ and $B$ are equal, and since $E[\text{mean-factor score} \mid m] = 0$
+the two factors' scores are uncorrelated, so $B - A$ for the composite is this factor's $B - A$ set
+against a strictly larger $A$.
+
+| Invariant | Oracle | Negative control |
+|---|---|---|
+| The bound applies to the shipped expressions, not to a formula written twice | `examples/mbma_evidence.rs` evaluates the production tree at all 49 grid points × 3 probe positions and reproduces scipy's whole-record NLL to 4.5e-13 and the truncated moments to 1.4e-14 relative | The mean factor carries the $\ln\sigma$ Jacobian of the standardised grid and the count factor, a probability, must not: getting either wrong fails |
+| With nothing censored the approximation is *exact* | KS distance at the Monte Carlo noise floor and $B/A = 1$ to 0.01 at every $k$ | The noise floor is measured on draws from the normal itself, not assumed |
+| The score is unbiased at the truth | 200k draws per point; worst deviation 2.1 standard errors | A composite that had truncation wrong would fail here first |
+| The error falls off at the theoretical rates | KS as $k^{-1/2}$, the information misstatement between $k^{-1/2}$ (skewness) and $k^{-1}$ (kurtosis), fitted and asserted per censored fraction | A column that had degenerated into sampling noise has slope $\approx 0$ |
+| The metric stands clear of its own noise | Total variation at $k = 2$ exceeds its noise floor by 5–21x | — |
+
+**Not covered.** The grid bounds the mean factor. A reported dispersion written as a further term
+inherits the same treatment on $S^2$, whose own approximation is not bounded here; that is the
+$\operatorname{Cov}(\bar Y, S^2)$ scope note above, unchanged.
+
 ## Stage 5: the research questions
 
 | RQ | Question | Oracle |
 |---|---|---|
 | RQ1 | Does summing term NLLs reproduce the exact joint likelihood? | Brute-force simulation of the underlying sample — *qualitatively answered*: recovery from independently drawn, censored samples succeeds where the naive model is +181% biased |
-| RQ2 | Error of the bivariate $(\bar Y, S)$ approximation vs. $k$ and censored fraction | `scipy.stats.truncnorm` + Monte Carlo |
+| RQ2 | Error of the $\bar Y$ approximation vs. $k$ and censored fraction | **Answered** (stage 6): `scipy.stats.truncnorm` + Monte Carlo. No consistency cost at any $k$; standard errors misstated by up to 1.37x at $k = 2$ under 90% censoring, under 5% from $k \ge 20$. The $S^2$ half stays out of scope with the dispersion term |
 | RQ3 | Does the binomial censored-count term carry information the truncated moments do not? | The composite with vs. without the term; *partly answered* by the recovery control |
 | RQ4 | Do the terms' Fisher weights sum to $E[\text{score}^2]$ of the composite? | Quadrature / Monte Carlo score outer product |
 | RQ5 | How much does the Wan/Luo median–IQR conversion lose against the exact order-statistic form? | 4b's density; a *qualitative* answer (they differ by more than 1 nat on a realistic record) is already committed, the magnitude as a function of `n` is not |
@@ -274,5 +357,9 @@ $\Phi$ in the oracles is integrated by Simpson rather than taken from an `erf` a
 - The research questions below bound the *numerical approximation* rather than the capability, and
   are secondary to the recovery evidence above. RQ1/RQ3 are answered qualitatively by that evidence
   (the composite recovers where the naive model does not, so the count factor and the truncated
-  moments both earn their place); what is not yet measured is how 4a's central-limit approximation
-  of $\bar Y \mid m$ degrades as a function of $k$ and the censored fraction.
+  moments both earn their place). RQ2 is answered by stage 6: the approximation costs no
+  consistency, and misstates a model-based standard error by under 5% from $k \ge 20$ retained
+  observations at any censored fraction. RQ4 and RQ5's magnitudes remain unmeasured.
+- Standard errors reported from `mbma_truncated_summary`'s own curvature are optimistic on records
+  with few retained observations under heavy censoring (1.37x at $k = 2$, 90% censored). MANTRA has
+  no sandwich/robust covariance surface to correct that with; the grid says when it matters.

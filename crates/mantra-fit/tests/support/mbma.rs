@@ -32,6 +32,10 @@ pub const SUBJECTS: usize = 60;
 pub const TIMES: [f64; 5] = [1.0, 2.0, 4.0, 6.0, 9.0];
 /// Underlying sample size per reported record, cycled; MBMA data never has a constant `n`.
 pub const SAMPLE_SIZES: [f64; 5] = [18.0, 40.0, 12.0, 60.0, 25.0];
+/// Sample sizes small enough that `mbma_truncated_summary`'s central-limit statement about the
+/// reported mean is at its worst: after censoring, several records retain only one or two
+/// observations, where the approximation error grid (stage 6) is largest.
+pub const SMALL_SAMPLE_SIZES: [f64; 5] = [4.0, 6.0, 3.0, 8.0, 5.0];
 
 /// A plain xorshift + Box-Muller, so the generated data owe nothing to the production RNG.
 pub struct Rng(pub u64);
@@ -177,8 +181,24 @@ pub fn aggregate(
 pub enum Shape {
     /// Mean, `n` and the censored count, censored at `THRESHOLD`.
     TruncatedMean,
+    /// The same, over `SMALL_SAMPLE_SIZES`: the central-limit statement's worst case.
+    SmallTruncatedMean,
     /// Median and interquartile bounds of the whole (uncensored) sample.
     Quartiles,
+}
+
+impl Shape {
+    /// Whether the underlying sample is censored at `THRESHOLD` before being summarized.
+    fn censors(self) -> bool {
+        !matches!(self, Shape::Quartiles)
+    }
+
+    fn sample_sizes(self) -> &'static [f64; 5] {
+        match self {
+            Shape::SmallTruncatedMean => &SMALL_SAMPLE_SIZES,
+            _ => &SAMPLE_SIZES,
+        }
+    }
 }
 
 /// A cohort: each subject gets its own `(CL, V)` from a lognormal IIV draw, and each timepoint's
@@ -193,12 +213,12 @@ pub fn cohort(shape: Shape, seed: u64) -> SegmentedPopulation {
         records.push(dose(&subject, row, 100.0));
         for (slot, &time) in TIMES.iter().enumerate() {
             row += 1;
-            let n = SAMPLE_SIZES[slot % SAMPLE_SIZES.len()];
+            let sizes = shape.sample_sizes();
+            let n = sizes[slot % sizes.len()];
             let mu = concentration(time, cl, TRUE_V, 100.0);
-            let reported =
-                draw_and_summarize(mu, n, TRUE_SIGMA, &mut rng, shape == Shape::TruncatedMean);
+            let reported = draw_and_summarize(mu, n, TRUE_SIGMA, &mut rng, shape.censors());
             match shape {
-                Shape::TruncatedMean => records.push(aggregate(
+                Shape::TruncatedMean | Shape::SmallTruncatedMean => records.push(aggregate(
                     &subject,
                     row,
                     time,
@@ -233,7 +253,7 @@ pub fn cohort(shape: Shape, seed: u64) -> SegmentedPopulation {
         }
     }
     let declarations = match shape {
-        Shape::TruncatedMean => vec![
+        Shape::TruncatedMean | Shape::SmallTruncatedMean => vec![
             declaration("n", Some(1.0)),
             declaration("n_censored", Some(0.0)),
             declaration("lloq", None),

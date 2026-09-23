@@ -419,7 +419,13 @@ With `alpha = (c - pred)/sigma`, inverse Mills ratio `lambda = phi(alpha)/(1 - P
   uncensored answers (`n/sigma^2` and `0`) with no threshold, and the sum is checked against
   `E[score^2]` derived by numerically differentiating independently integrated truncated moments.
 - **What is exact and what is not.** The count factor and the truncated moments are exact; the
-  *normal* shape of `Ybar | m` is a central-limit approximation, exact only as `k` grows.
+  *normal* shape of `Ybar | m` is a central-limit approximation, exact only as `k` grows. Because
+  the two moments it states are exact, the composite is a moment-matched quasi-likelihood: its
+  score has mean zero at the truth for any `k` and any censored fraction, so the approximation costs
+  **no consistency**. What it costs is the information equality — a standard error taken from the
+  composite's own curvature is optimistic by up to 1.37x at `k = 2` under 90% censoring, and by
+  under 5% from `k >= 20` retained observations at any censored fraction. The grid behind those
+  numbers is [`validation/mbma/`](../validation/mbma/README.md)'s stage 6.
 - **A reported dispersion is a further term, not part of this kind.** A reported SD is scored as its
   own contribution beside the mean, which is what sidesteps the non-zero
   `Cov(Ybar, S^2) = mu_3T/k` truncation induces: the author declares a conditional independence

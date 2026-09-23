@@ -117,6 +117,7 @@ validation:
     ./target/release/mantra diagnostics validation/mbma/fixtures/one_compartment_mbma_truncated_summary.model.json validation/mbma/fixtures/one_compartment_mbma_truncated_summary.events.json --output validation/mbma/reports/mbma_truncated_summary_diagnostics.json
     ./target/release/mantra simulate validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_predictions.json
     ./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_laplace_objective.json
+    python3 validation/scripts/generate_mbma_clt_grid.py .
     ./target/release/examples/mbma_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mbma.py .
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json

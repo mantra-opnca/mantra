@@ -10,7 +10,13 @@
 //!   integration of the truncated density;
 //! - **order_statistics** — the order-statistic density's integral over a grid of sample sizes
 //!   (integer and non-integer ranks, the claim that the continuous-rank convention keeps it proper),
-//!   and the density itself against the discrete factorial form and a Monte Carlo histogram.
+//!   and the density itself against the discrete factorial form and a Monte Carlo histogram;
+//! - **clt_grid** — the agreement, over every point of
+//!   [`validation/mbma/fixtures/clt_grid.json`](../../../validation/mbma/fixtures/clt_grid.json),
+//!   between what the production expression tree scores a summary record as and the same quantity
+//!   from `scipy`. That fixture bounds the composite's central-limit approximation of the reported
+//!   mean; this section is what pins the bound to the shipped expressions rather than to a formula
+//!   written out twice.
 //!
 //! `validation/scripts/plot_mbma.py` renders the figures and the README tables from this file;
 //! nothing in the README's evidence block is typed by hand. The generator, oracles and model
@@ -30,6 +36,7 @@ use support::{
 };
 
 const RECOVERY_SEEDS: [u64; 5] = [1, 2, 3, 4, 5];
+const SMALL_SEEDS: [u64; 5] = [31, 32, 33, 34, 35];
 const QUARTILE_SEEDS: [u64; 5] = [11, 12, 13, 14, 15];
 const TERM_SEEDS: [u64; 3] = [21, 22, 23];
 
@@ -285,6 +292,89 @@ fn order_statistic_evidence() -> Value {
     })
 }
 
+/// The production composite evaluated at every point of the scipy CLT grid.
+///
+/// The grid is standardised (`mu = 0`, `sigma = 1`); the probe records live at this plan's own
+/// prediction with `sigma = TRUE_SIGMA`, so a grid position `z` maps to a threshold
+/// `pred + sigma * z` and a reported mean the same way. A density transforms under that scaling, so
+/// the mean factor's NLL picks up `ln sigma` while the count factor — a probability — does not. That
+/// asymmetry is deliberate evidence: an implementation that scored the count with the mean's
+/// Jacobian, or the mean without it, disagrees here.
+fn clt_grid_agreement() -> Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../validation/mbma/fixtures/clt_grid.json");
+    let grid: Value = serde_json::from_slice(
+        &std::fs::read(&path).expect("validation/scripts/generate_mbma_clt_grid.py has been run"),
+    )
+    .expect("the grid is JSON");
+    let plan = truth_plan(truncated_likelihood());
+    let eta = vec![0.0; plan.eta_dimension()];
+    let reference = truncated_record_population(40.0, 0.0, -1e6, 1.0);
+    let pred = probe_prediction(&plan, &reference);
+    let jacobian = TRUE_SIGMA.ln();
+
+    let mut points = Vec::new();
+    let (mut worst_nll, mut worst_moment) = (0.0_f64, 0.0_f64);
+    for point in grid["points"].as_array().unwrap() {
+        let n = point["n"].as_f64().unwrap();
+        let censored = point["censored"].as_f64().unwrap();
+        let retained = point["retained"].as_f64().unwrap();
+        let threshold = pred + TRUE_SIGMA * point["threshold"].as_f64().unwrap();
+        // scipy's own truncated moments, mapped onto this plan's scale.
+        let scipy_mean = pred + TRUE_SIGMA * point["truncated_mean"].as_f64().unwrap();
+        let scipy_variance =
+            TRUE_SIGMA * TRUE_SIGMA * point["reported_mean_variance"].as_f64().unwrap();
+
+        let mut nll_error = 0.0_f64;
+        let mut moment_error = 0.0_f64;
+        for probe in point["probes"].as_array().unwrap() {
+            let reported = pred + TRUE_SIGMA * probe["reported_mean"].as_f64().unwrap();
+            let population = truncated_record_population(n, censored, threshold, reported);
+            let predictions = mantra_engine::simulate_subject(
+                &plan,
+                &population.subjects[0],
+                &eta,
+                Default::default(),
+            )
+            .unwrap();
+            let produced = mantra_engine::observation_nll_for_plan(&predictions, &plan).unwrap();
+            let expected = probe["count_nll"].as_f64().unwrap()
+                + probe["mean_nll"].as_f64().unwrap()
+                + jacobian;
+            nll_error = nll_error.max((produced - expected).abs());
+            let record = predictions[0].likelihood_record();
+            let (mean, variance) = plan
+                .endpoint_residual(0)
+                .summary_moments(predictions[0].prediction, &record)
+                .expect("the composite declares its summary moments");
+            moment_error = moment_error
+                .max(((mean - scipy_mean) / scipy_mean).abs())
+                .max(((variance - scipy_variance) / scipy_variance).abs());
+        }
+        worst_nll = worst_nll.max(nll_error);
+        worst_moment = worst_moment.max(moment_error);
+        points.push(json!({
+            "censored_fraction": point["censored_fraction"],
+            "retained": retained,
+            "n": n,
+            "censored": censored,
+            "nll_absolute_error": nll_error,
+            "moment_relative_error": moment_error,
+        }));
+    }
+    json!({
+        "fixture": "validation/mbma/fixtures/clt_grid.json",
+        "generator": grid["generator"],
+        "scipy": grid["scipy"],
+        "draws": grid["draws"],
+        "prediction": pred,
+        "sigma": TRUE_SIGMA,
+        "points": points,
+        "max_nll_absolute_error": worst_nll,
+        "max_moment_relative_error": worst_moment,
+    })
+}
+
 fn main() {
     let recovery = vec![
         recovery_row(
@@ -300,6 +390,13 @@ fn main() {
             naive_likelihood(),
             Shape::TruncatedMean,
             &RECOVERY_SEEDS,
+        ),
+        recovery_row(
+            "mbma_truncated_summary (small samples)",
+            false,
+            truncated_likelihood(),
+            Shape::SmallTruncatedMean,
+            &SMALL_SEEDS,
         ),
         recovery_row(
             "mbma_order_statistic_summary",
@@ -321,6 +418,7 @@ fn main() {
         "recovery": recovery,
         "truncated_moments": truncated_moment_grid(),
         "order_statistics": order_statistic_evidence(),
+        "clt_grid": clt_grid_agreement(),
     });
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../validation/mbma/reports/evidence.json");

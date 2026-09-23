@@ -90,6 +90,48 @@ naive model ({naive_sigma})"
     );
 }
 
+/// The operational half of the stage-6 approximation grid. `mbma_truncated_summary` scores the
+/// reported mean as normal, which the mean of a handful of *truncated* draws is not — the grid in
+/// `validation/mbma/fixtures/clt_grid.json` puts the Kolmogorov–Smirnov distance at 0.071 and the
+/// standard-error misstatement at 1.37x in this corner. The grid's claim is that this costs
+/// efficiency and not consistency, because the two moments the composite states are exact and so
+/// its score is still unbiased at the truth. This is that claim as a fit: samples of `[4, 6, 3, 8, 5]`
+/// leave records retaining one or two observations, and several fully censored, and the parameters
+/// still come back.
+#[test]
+fn the_truncated_composite_recovers_from_samples_too_small_for_the_normal_approximation() {
+    let mut fits = Vec::new();
+    for seed in 31_u64..=33 {
+        let population = cohort(Shape::SmallTruncatedMean, seed);
+        let fitted = fit(
+            &start_plan(truncated_likelihood(), TRUE_SIGMA * 2.2),
+            &population,
+        );
+        assert!(
+            fitted.gradient_norm < 1e-2,
+            "the fit must reach a stationary point, got gradient norm {}",
+            fitted.gradient_norm
+        );
+        fits.push(fitted);
+    }
+    let sigma = median(fits.iter().map(|f| f.sigma).collect());
+    let cl = median(fits.iter().map(|f| f.cl).collect());
+    println!(
+        "small samples: sigma {sigma:.4} ({:+.1}%), CL {cl:.3} ({:+.1}%)",
+        100.0 * (sigma - TRUE_SIGMA) / TRUE_SIGMA,
+        100.0 * (cl - TRUE_CL) / TRUE_CL
+    );
+    assert!(
+        (sigma - TRUE_SIGMA).abs() / TRUE_SIGMA < 0.15,
+        "sigma recovered as {sigma} from tiny samples, truth {TRUE_SIGMA}; if the central-limit \
+approximation cost consistency rather than efficiency, this is where it would show"
+    );
+    assert!(
+        (cl - TRUE_CL).abs() / TRUE_CL < 0.15,
+        "CL recovered as {cl}, truth {TRUE_CL}"
+    );
+}
+
 /// **The primary evidence for `mbma_order_statistic_summary`.** Fitting it to the empirical
 /// quartiles of independently drawn samples recovers the SD and clearance that generated them.
 #[test]
