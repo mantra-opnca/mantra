@@ -517,6 +517,68 @@ model, as does `mantra diagnostics`, which reports a presentational
 apples-to-apples uncertainty-metric comparison against the occasion path's own occasion-aware
 metric.
 
+**Held parameters (issue #199).** Holding selected population parameters at their declared values
+during estimation — "fix KA while fitting CL/V/IIV covariance/residual error" — is deliberately
+**not** part of `mantra.model-package/v1alpha5` at all. It is a sidecar
+`mantra.held-parameter-request/v1alpha1` document (`mantra_model::held::HeldParameterRequest`),
+resolved against a specific `ScientificModel` at compile time
+(`mantra_model::held::resolve_held_parameters`) and applied to an already-compiled
+`ExecutableModelPlan` (`with_held_parameters`) — never a field on `PopulationParameter` or
+`RandomEffectBlock`. The issue is explicit that "fixed effect" (a population parameter,
+`ParameterRole::Structural`) must stay a distinct concept from "held fixed during estimation": the
+former is a scientific claim the model makes; the latter is an analysis-time choice about *this
+run*, so it never touches `semantic_hash()` — the same model can be fit under different held sets
+without ambiguity about which value governs, since the held value is always exactly whatever the
+model already declares (`PopulationParameter.value` / `RandomEffectBlock.covariance`), never a
+second copy of the number.
+
+A request names either a scalar structural or residual `Parameter`, or a `RandomEffectGroup`: a
+whole random-effect block, or a *diagonal sub-block* of one (a named subset of its own `effects`,
+held at their own covariance among each other) — covering both subject-level (Omega) and
+occasion-level (Pi) blocks. Cross-covariance from a held group to anything outside it (a still-free
+effect, another held group, a `same` replica) must already be exactly `0` in the model, or the
+request is rejected, mirroring `same`'s own cross-block validation; a group whose named effects
+conflict with a `same` source/replica declaration is rejected too (holding and tying are mutually
+exclusive for one effect). **A single interior (off-diagonal, not-whole-effect) covariance cell has
+no representation here** — there is no chart that can hold just a covariance while leaving its own
+row/column's variances free — mirroring issue #98's own scope boundary for `same`'s "factor" and
+relational forms; #209 tracks this as a follow-up.
+
+A held group's own declared diagonal is tagged, at resolution time, as **held-nonzero** or
+**held-zero** (every named effect's variance exactly `0.0`; a group mixing zero and nonzero entries
+is rejected as an ambiguous boundary case) — the two need materially different downstream
+treatment. A held-nonzero entry only excludes a coordinate from the fitting chart, exactly like a
+`same` replica's own exclusion (`omega_free_indices`/`expand_omega_like`, generalized to a
+three-way free/replica/held selection; the analogous `pi_free_indices`/`expand_pi_like` pair is new
+for Pi, which `same` itself does not reach): the natural `Omega`/`Pi` matrix stays genuinely
+positive definite and is inverted whole, so every consumer of that matrix needs no change beyond
+the chart reduction — including the exact population Laplace closure
+(`OmegaPrecomputedDerivatives::for_omega`, `subject_joint_blocks_at` and the theta-space assembly
+around them in `crates/mantra-information/src/population_conditional_nll_closure.rs`), so `mantra
+fit` reaches a genuine fitted point for a held-nonzero declaration on every `OptimizerKind` except
+`joint-simultaneous` (issue #21's own closure has not been extended the same way). A held-zero
+entry is the harder, genuinely deterministic boundary case: the corresponding eta is provably
+always exactly `0` (value *and* every derivative order), which needs excluding that row/column from
+`Omega⁻¹`/its log-determinant entirely — not merely from the fitting chart — and masking the eta's
+value the same way `iov_lumped`'s inactive-group masking already does (a dual **constant** rather
+than a genuine coordinate). This reaches every per-subject entry point (`conditional_nll`,
+`conditional_nll_gradient(_hessian)`, `subject_data_fisher_information`, and therefore
+`evaluate-population`/`diagnostics`/`simulate`) for the one-compartment analytical kernel, matching
+`iov_lumped`'s own current kernel scope — but **not** the population-level exact Laplace closure,
+which still inverts the literal full `Omega` matrix for its own chart derivatives, so `mantra fit`
+rejects a held-zero declaration explicitly (`reject_held_zero_omega`) rather than crashing or
+silently misfitting. `mantra fit`'s `--held-request` flag applies to every population optimizer;
+`simulate`/`evaluate-population`/`diagnostics` also accept it, and are the entry points a held-zero
+declaration actually reaches. `mantra uncertainty` reports a held parameter's derivation as
+`HeldFixed { declared_value }` — distinct from `same`'s `FixedZero` (a model-declared structural
+constant) — with no coordinate of its own and, deliberately, no standard error at all (not a
+computed `0.0`, which the delta method would otherwise produce from an all-zero natural-Jacobian
+row): a held parameter's true uncertainty is unknown, not zero, since it was never estimated this
+run. See `validation/parameter_holding/README.md` for the full worked example, including why a
+grammar-reduction oracle is valid for a held structural parameter or a held-zero group but not for
+a held-*nonzero* covariance entry (its eta still genuinely varies per subject; dropping it from the
+grammar would silently change the estimation problem, not merely simplify it).
+
 **Random-effect transforms (issue #110).** A model may declare `ScientificModel.
 random_effect_transforms`, a list of `RandomEffectTransformDeclaration`s: each names one raw
 random effect (`effect`, currently restricted to a subject-level `RandomEffectBlock`'s own
