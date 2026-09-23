@@ -645,6 +645,13 @@ pub(crate) trait KernelDispatch {
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSensitivity>>;
+    fn simulate_subject_with_second_order_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>>;
 }
 
 /// The dispatch table itself: one zero-sized marker type per `CompiledComponent` kind, matched
@@ -731,6 +738,35 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
                 .collect(),
         )
     }
+    fn simulate_subject_with_second_order_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+        let individual = model.second_order_individual_values(eta)?;
+        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+            value: value.value,
+            gradient: value.eta_gradient,
+            hessian: value.eta_hessian,
+        };
+        let cl = join(individual.clearance);
+        let v = join(individual.volume);
+        let ka = individual.absorption_rate.map(join);
+        let initial = initial_state::second_order(model, eta)?;
+        let dose_context = dose_events::styles::second_order(model, eta);
+        Ok(
+            simulate_subject_forward(model, subject, cl, v, ka, &initial, dose_context.as_ref())?
+                .into_iter()
+                .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+                    prediction,
+                    eta_gradient: value.gradient,
+                    eta_hessian: value.hessian,
+                })
+                .collect(),
+        )
+    }
 }
 impl KernelDispatch for GenericOdeDispatch {
     fn simulate_subject(
@@ -784,6 +820,30 @@ impl KernelDispatch for GenericOdeDispatch {
             prediction,
             fixed_log_derivatives: value.derivatives[..p].to_vec(),
             eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+    fn simulate_subject_with_second_order_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+        let (fixed, random) = ode::seed_eta_second_order(model, eta);
+        Ok(ode::simulate_subject_ode_forward_second_order(
+            model,
+            subject,
+            &fixed,
+            &random,
+            generic_ode_solver,
+            telemetry::SolveOrder::Second,
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+            prediction,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
         })
         .collect())
     }
@@ -865,6 +925,44 @@ impl KernelDispatch for MammillaryLinearDispatch {
         })
         .collect())
     }
+    fn simulate_subject_with_second_order_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
+        };
+        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+            value: value.value,
+            gradient: value.eta_gradient,
+            hessian: value.eta_hessian,
+        };
+        let values = model.second_order_mammillary_values(eta)?;
+        let (central_cl, central_v, peripherals, depots, absorption_values) =
+            mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+        let initial = initial_state::second_order(model, eta)?;
+        Ok(mammillary::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            depots,
+            absorption_values,
+            &initial,
+            dose_events::styles::second_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+            prediction,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
+        })
+        .collect())
+    }
 }
 impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
     fn simulate_subject(
@@ -931,6 +1029,38 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         })
         .collect())
     }
+    fn simulate_subject_with_second_order_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+            value: value.value,
+            gradient: value.eta_gradient,
+            hessian: value.eta_hessian,
+        };
+        let values = model.second_order_michaelis_menten_values(eta)?;
+        let (vmax, km, volume) = michaelis_menten::unpack(values.into_iter().map(join).collect());
+        let initial = initial_state::second_order(model, eta)?;
+        Ok(michaelis_menten::simulate_subject_forward(
+            model,
+            subject,
+            vmax,
+            km,
+            volume,
+            &initial,
+            dose_events::styles::second_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+            prediction,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
+        })
+        .collect())
+    }
 }
 impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
     fn simulate_subject(
@@ -992,6 +1122,37 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             prediction,
             fixed_log_derivatives: value.derivatives[..p].to_vec(),
             eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+    fn simulate_subject_with_second_order_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+            value: value.value,
+            gradient: value.eta_gradient,
+            hessian: value.eta_hessian,
+        };
+        let values = model.second_order_zero_order_elimination_values(eta)?;
+        let (k0, volume) = zero_order_elimination::unpack(values.into_iter().map(join).collect());
+        let initial = initial_state::second_order(model, eta)?;
+        Ok(zero_order_elimination::simulate_subject_forward(
+            model,
+            subject,
+            k0,
+            volume,
+            &initial,
+            dose_events::styles::second_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+            prediction,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
         })
         .collect())
     }
@@ -1080,6 +1241,50 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         })
         .collect())
     }
+    fn simulate_subject_with_second_order_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
+            value: value.value,
+            gradient: value.eta_gradient,
+            hessian: value.eta_hessian,
+        };
+        let values = model.second_order_transit_absorption_values(eta)?;
+        let central_cl = join(values.central_clearance);
+        let central_v = join(values.central_volume);
+        let peripherals = values
+            .peripherals
+            .into_iter()
+            .map(|(cl, v)| (join(cl), join(v)))
+            .collect();
+        let transit_rate = join(values.transit_rate);
+        let transit_shape = join(values.transit_shape);
+        let bioavailability = values.bioavailability.map(join);
+        let initial = initial_state::second_order(model, eta)?;
+        Ok(transit_absorption::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+            &initial,
+            dose_events::styles::second_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+            prediction,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
+        })
+        .collect())
+    }
 }
 impl KernelDispatch for MatrixExponentialDispatch {
     fn simulate_subject(
@@ -1122,6 +1327,29 @@ impl KernelDispatch for MatrixExponentialDispatch {
             prediction,
             fixed_log_derivatives: value.derivatives[..p].to_vec(),
             eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+    fn simulate_subject_with_second_order_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
+        let (fixed, random) = ode::seed_eta_second_order(model, eta);
+        Ok(matrix_exponential::simulate_subject_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+            prediction,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
         })
         .collect())
     }
@@ -1660,192 +1888,12 @@ pub fn simulate_subject_with_second_order_sensitivities(
             model, subject, eta,
         );
     }
-    match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(_) => {
-            let individual = model.second_order_individual_values(eta)?;
-            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-                value: value.value,
-                gradient: value.eta_gradient,
-                hessian: value.eta_hessian,
-            };
-            let cl = join(individual.clearance);
-            let v = join(individual.volume);
-            let ka = individual.absorption_rate.map(join);
-            let initial = initial_state::second_order(model, eta)?;
-            let dose_context = dose_events::styles::second_order(model, eta);
-            Ok(simulate_subject_forward(
-                model,
-                subject,
-                cl,
-                v,
-                ka,
-                &initial,
-                dose_context.as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
-        }
-        CompiledComponent::GenericOde(_) => {
-            let (fixed, random) = ode::seed_eta_second_order(model, eta);
-            Ok(ode::simulate_subject_ode_forward_second_order(
-                model,
-                subject,
-                &fixed,
-                &random,
-                generic_ode_solver,
-                telemetry::SolveOrder::Second,
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
-        }
-        CompiledComponent::MammillaryLinear(kernel) => {
-            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-                value: value.value,
-                gradient: value.eta_gradient,
-                hessian: value.eta_hessian,
-            };
-            let values = model.second_order_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, depots, absorption_values) =
-                mammillary::unpack(values.into_iter().map(join).collect(), kernel);
-            let initial = initial_state::second_order(model, eta)?;
-            Ok(mammillary::simulate_subject_forward(
-                model,
-                subject,
-                central_cl,
-                central_v,
-                peripherals,
-                depots,
-                absorption_values,
-                &initial,
-                dose_events::styles::second_order(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
-        }
-        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
-            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-                value: value.value,
-                gradient: value.eta_gradient,
-                hessian: value.eta_hessian,
-            };
-            let values = model.second_order_michaelis_menten_values(eta)?;
-            let (vmax, km, volume) =
-                michaelis_menten::unpack(values.into_iter().map(join).collect());
-            let initial = initial_state::second_order(model, eta)?;
-            Ok(michaelis_menten::simulate_subject_forward(
-                model,
-                subject,
-                vmax,
-                km,
-                volume,
-                &initial,
-                dose_events::styles::second_order(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
-        }
-        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-                value: value.value,
-                gradient: value.eta_gradient,
-                hessian: value.eta_hessian,
-            };
-            let values = model.second_order_zero_order_elimination_values(eta)?;
-            let (k0, volume) =
-                zero_order_elimination::unpack(values.into_iter().map(join).collect());
-            let initial = initial_state::second_order(model, eta)?;
-            Ok(zero_order_elimination::simulate_subject_forward(
-                model,
-                subject,
-                k0,
-                volume,
-                &initial,
-                dose_events::styles::second_order(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
-        }
-        CompiledComponent::TransitAbsorptionLinear(_) => {
-            let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-                value: value.value,
-                gradient: value.eta_gradient,
-                hessian: value.eta_hessian,
-            };
-            let values = model.second_order_transit_absorption_values(eta)?;
-            let central_cl = join(values.central_clearance);
-            let central_v = join(values.central_volume);
-            let peripherals = values
-                .peripherals
-                .into_iter()
-                .map(|(cl, v)| (join(cl), join(v)))
-                .collect();
-            let transit_rate = join(values.transit_rate);
-            let transit_shape = join(values.transit_shape);
-            let bioavailability = values.bioavailability.map(join);
-            let initial = initial_state::second_order(model, eta)?;
-            Ok(transit_absorption::simulate_subject_forward(
-                model,
-                subject,
-                central_cl,
-                central_v,
-                peripherals,
-                transit_rate,
-                transit_shape,
-                bioavailability,
-                &initial,
-                dose_events::styles::second_order(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
-        }
-        CompiledComponent::MatrixExponential(_) => {
-            let (fixed, random) = ode::seed_eta_second_order(model, eta);
-            Ok(matrix_exponential::simulate_subject_forward(
-                model,
-                subject,
-                &fixed,
-                &random,
-                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                prediction,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
-        }
-    }
+    kernel_dispatch(&model.kernel).simulate_subject_with_second_order_sensitivities(
+        model,
+        subject,
+        eta,
+        generic_ode_solver,
+    )
 }
 
 /// A prediction and its exact gradient/Hessian in the *joint* `[fixed_log; eta]` coordinate
