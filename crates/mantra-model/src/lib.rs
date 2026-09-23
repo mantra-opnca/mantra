@@ -3327,6 +3327,22 @@ pub struct ExecutableModelPlan {
     /// never collide with a declared `PopulationParameter` id; `with_covariates` rejects that
     /// explicitly rather than letting one silently shadow the other.
     pub resolved_covariates: BTreeMap<SemanticId, f64>,
+    /// Covariate ids resolved against a declared **event series** rather than a time-invariant
+    /// declaration (issue #60, Stage 2), mapping covariate id to the underlying series id. Empty
+    /// for every plan `compile()` produces and for every subject with only time-invariant
+    /// covariates (`resolved_covariates` covers those, unchanged) — a provable no-op for every
+    /// consumer that hasn't been updated. Set only by `with_series_backed_covariates`, once per
+    /// subject, alongside `with_covariates`. Unlike `resolved_covariates` (a flat, subject-constant
+    /// map every "individual values" entry point merges in), a series-backed covariate's *value*
+    /// is not stored here — only which series it reads. Its value changes over the subject's
+    /// timeline, so only evaluation paths taught to re-resolve it per solver segment
+    /// (`mantra_engine::ode`'s `generic_ode` drivers, and the `one_compartment_linear`/
+    /// `mammillary_linear` closed-form per-segment chaining) may legally read it; every other
+    /// evaluation context (a likelihood expression, `dose_values`, `initial_state`, an unsupported
+    /// kernel kind) is rejected at binding time
+    /// (`mantra_engine::covariates::validate_plan_against_declarations`), not left to fail with a
+    /// confusing "unresolved" error deep in evaluation.
+    pub series_backed_covariates: BTreeMap<SemanticId, String>,
 }
 
 /// A `SecondOrderDual` seeded as coordinate `index` of a `dimension`-wide space: `value` at that
@@ -3985,6 +4001,32 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         }
         let mut plan = self.clone();
         plan.resolved_covariates = covariates.clone();
+        Ok(plan)
+    }
+
+    /// Sets a subject's series-backed covariate ids (issue #60, Stage 2), each mapped to the
+    /// declared series it resolves against — the `with_covariates` sibling for the case where a
+    /// covariate's *value* is not a single subject-constant number and so is not stored on the
+    /// plan itself (see `series_backed_covariates`'s own doc comment for why). Same collision
+    /// check as `with_covariates`, since both resolve through the same runtime map.
+    pub fn with_series_backed_covariates(
+        &self,
+        mapping: &BTreeMap<SemanticId, String>,
+    ) -> Result<Self> {
+        if let Some(id) = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| &parameter.id)
+            .find(|id| mapping.contains_key(*id))
+        {
+            return Err(MantraError::Validation(format!(
+                "covariate '{}' collides with a declared parameter of the same id",
+                id.0
+            )));
+        }
+        let mut plan = self.clone();
+        plan.series_backed_covariates = mapping.clone();
         Ok(plan)
     }
 
@@ -12706,6 +12748,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             omega_held: Vec::new(),
             pi_held: Vec::new(),
             resolved_covariates: BTreeMap::new(),
+            series_backed_covariates: BTreeMap::new(),
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
@@ -15330,6 +15373,51 @@ fn covariate_scoped_parameter_ids(
     scoped
 }
 
+/// The individual parameters that read a *series-backed* covariate id in `series_backed_ids`,
+/// directly or through another individual parameter (issue #60, Stage 2) —
+/// `covariate_scoped_parameter_ids`'s sibling, restricted to specifically series-backed ids: a
+/// time-invariant covariate needs no per-segment re-evaluation (`resolved_covariates` already
+/// covers it as an ordinary subject-constant), so a parameter reading only those is not included
+/// here even though `covariate_scoped_parameter_ids` does include it.
+fn series_scoped_parameter_ids(
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    series_backed_ids: &BTreeSet<SemanticId>,
+) -> BTreeSet<SemanticId> {
+    let direct: BTreeMap<&SemanticId, (bool, BTreeSet<SemanticId>)> = definitions
+        .iter()
+        .map(|(id, expression)| {
+            (
+                id,
+                (
+                    !expression_leaf_ids(expression, "covariate").is_disjoint(series_backed_ids),
+                    expression_leaf_ids(expression, "individual"),
+                ),
+            )
+        })
+        .collect();
+    let mut scoped: BTreeSet<SemanticId> = direct
+        .iter()
+        .filter(|(_, (reads_series_covariate, _))| *reads_series_covariate)
+        .map(|(id, _)| (*id).clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, (_, references)) in &direct {
+            if !scoped.contains(*id)
+                && references
+                    .iter()
+                    .any(|reference| scoped.contains(reference))
+            {
+                scoped.insert((*id).clone());
+            }
+        }
+        if scoped.len() == before {
+            break;
+        }
+    }
+    scoped
+}
+
 /// Rejects any event-scoped parameter reachable from a continuous context: a structural rate/
 /// volume/fraction, an initial amount, an ODE right-hand side, or a likelihood expression
 /// (issue #99). `roots` are the individual ids those contexts read directly.
@@ -15619,6 +15707,87 @@ impl ExecutableModelPlan {
     /// True when the model reads any declared covariate.
     pub fn uses_covariates(&self) -> bool {
         !self.covariate_ids().is_empty()
+    }
+
+    /// Validates that every series-backed covariate id in `series_backed_ids` (issue #60, Stage 2,
+    /// classified at binding time by `mantra_engine::covariates`) is only read from a context this
+    /// landing's engine actually re-evaluates per solver segment — a `generic_ode`,
+    /// `one_compartment_linear` or `mammillary_linear` kernel's own individual-parameter
+    /// evaluation — never a likelihood expression, a `dose_values` source or an `initial_state`
+    /// source, each of which is resolved once (per record, or once at `t=0`), not once per
+    /// segment, and would silently freeze at whichever value happened to be resolved first rather
+    /// than tracking the covariate's declared changes. Returns the full transitive set of
+    /// individual parameters depending on a series-backed covariate — `mantra_engine::ode` and the
+    /// two supported analytical kernels re-evaluate exactly this set at each segment boundary.
+    pub fn series_scoped_parameters_for(
+        &self,
+        series_backed_ids: &BTreeSet<SemanticId>,
+    ) -> Result<BTreeSet<SemanticId>> {
+        if series_backed_ids.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        if !matches!(
+            self.kernel,
+            CompiledComponent::GenericOde(_)
+                | CompiledComponent::OneCompartmentLinear(_)
+                | CompiledComponent::MammillaryLinear(_)
+        ) {
+            return Err(MantraError::Unsupported(
+                "a series-backed (time-varying) covariate is only supported for a generic_ode, \
+one_compartment_linear or mammillary_linear component (issue #60, Stage 2)"
+                    .into(),
+            ));
+        }
+        let definitions: BTreeMap<SemanticId, &Expression> = self
+            .individual_parameter_definitions
+            .iter()
+            .map(|(id, expression)| (id.clone(), expression))
+            .collect();
+        let scoped = series_scoped_parameter_ids(&definitions, series_backed_ids);
+
+        if let Some(dose_values) = &self.model.dose_values {
+            for (name, source) in dose_values.declared() {
+                if let DoseValueSource::Individual { id } = source {
+                    if scoped.contains(id) {
+                        return Err(MantraError::Validation(format!(
+                            "dose value '{name}' reads individual parameter {} (series-backed \
+covariate, issue #60, Stage 2), which is resolved once per dose event, not once per solver \
+segment; a series-backed covariate may only feed a structural kernel parameter",
+                            id.0
+                        )));
+                    }
+                }
+            }
+        }
+        for value in &self.initial_state {
+            if let InitialValueSource::Individual { id } = &value.source {
+                if scoped.contains(id) {
+                    return Err(MantraError::Validation(format!(
+                        "initial state reads individual parameter {} (series-backed covariate, \
+issue #60, Stage 2), which is resolved once at t=0, not once per solver segment",
+                        id.0
+                    )));
+                }
+            }
+        }
+        for endpoint in &self.model.endpoints {
+            if let Ok(value) = serde_json::to_value(&endpoint.likelihood) {
+                let mut raw = BTreeSet::new();
+                collect_expression_references(&value, "individual", &mut raw);
+                if let Some(hit) = raw
+                    .iter()
+                    .find(|id| scoped.contains(&SemanticId((*id).clone())))
+                {
+                    return Err(MantraError::Validation(format!(
+                        "endpoint {} likelihood reads individual parameter {hit} (series-backed \
+covariate, issue #60, Stage 2), which is resolved once per record, not once per solver segment; \
+a series-backed covariate is not yet supported inside a likelihood expression",
+                        endpoint.id.0
+                    )));
+                }
+            }
+        }
+        Ok(scoped)
     }
 
     /// Merges `self.resolved_covariates` into a `fixed`-shaped value map, at the same derivative
@@ -18873,6 +19042,174 @@ mod tests {
         assert_eq!(tree_walk.derivatives, tape.derivatives);
         // dCentral/dt = -CL_i * Central = -(CL * WT) * Central.
         assert!((tree_walk.value - (-5.0 * 1.4 * 10.0)).abs() < 1e-9);
+    }
+
+    /// A minimal `generic_ode` model whose sole individual parameter `CL_i` reads
+    /// `covariate("WT")` and feeds `dCentral/dt = -CL_i * Central` — the shared fixture shape for
+    /// `series_scoped_parameters_for`'s tests (issue #60, Stage 2).
+    fn generic_ode_reading_covariate_plan() -> ExecutableModelPlan {
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 5.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 1.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![IndividualParameter {
+                id: SemanticId("CL_i".into()),
+                unit: Unit::new("L/h").unwrap(),
+                expression: Expression::Multiply {
+                    args: vec![
+                        fixed("CL"),
+                        covariate("WT"),
+                        Expression::Exp {
+                            arg: Box::new(random("ETA_CL")),
+                        },
+                    ],
+                },
+            }],
+            components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Individual {
+                                id: SemanticId("CL_i".into()),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// Issue #60, Stage 2: a series-backed covariate read directly by a `generic_ode` derivative's
+    /// individual parameter is legal — the whole point of the mechanism.
+    #[test]
+    fn series_scoped_parameters_for_accepts_a_generic_ode_structural_read() {
+        let plan = generic_ode_reading_covariate_plan();
+        let series_backed = BTreeSet::from([SemanticId("WT".into())]);
+        let scoped = plan.series_scoped_parameters_for(&series_backed).unwrap();
+        assert_eq!(scoped, BTreeSet::from([SemanticId("CL_i".into())]));
+    }
+
+    /// Issue #60, Stage 2: an empty `series_backed_ids` is always a no-op, even for a kernel this
+    /// landing does not support at all — nothing is being asked of it yet.
+    #[test]
+    fn series_scoped_parameters_for_is_a_no_op_when_nothing_is_series_backed() {
+        let plan = generic_ode_reading_covariate_plan();
+        assert_eq!(
+            plan.series_scoped_parameters_for(&BTreeSet::new()).unwrap(),
+            BTreeSet::new()
+        );
+    }
+
+    /// Issue #60, Stage 2: a series-backed covariate reaching a `dose_values` source (resolved
+    /// once per dose event, not once per solver segment) is rejected explicitly rather than
+    /// silently freezing at whichever value happened to be resolved first.
+    #[test]
+    fn series_scoped_parameters_for_rejects_a_dose_values_source() {
+        let mut plan = generic_ode_reading_covariate_plan();
+        plan.model.dose_values = Some(DoseValueSources {
+            amount: Some(DoseValueSource::Individual {
+                id: SemanticId("CL_i".into()),
+            }),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+        });
+        let series_backed = BTreeSet::from([SemanticId("WT".into())]);
+        let error = plan
+            .series_scoped_parameters_for(&series_backed)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("dose value"), "{error}");
+    }
+
+    /// Issue #60, Stage 2: a series-backed covariate reaching a custom likelihood expression
+    /// (resolved once per record, not once per solver segment) is rejected explicitly.
+    #[test]
+    fn series_scoped_parameters_for_rejects_a_likelihood_reference() {
+        let mut plan = generic_ode_reading_covariate_plan();
+        plan.model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            parameters: Vec::new(),
+            observed_nll: Expression::Individual {
+                id: SemanticId("CL_i".into()),
+            },
+            censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        let series_backed = BTreeSet::from([SemanticId("WT".into())]);
+        let error = plan
+            .series_scoped_parameters_for(&series_backed)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("likelihood"), "{error}");
+    }
+
+    /// Issue #60, Stage 2: a series-backed covariate is only supported for `generic_ode`,
+    /// `one_compartment_linear` or `mammillary_linear` — an unsupported kernel kind is rejected
+    /// explicitly rather than silently never re-evaluating the covariate per segment.
+    #[test]
+    fn series_scoped_parameters_for_rejects_an_unsupported_kernel() {
+        let mut plan = generic_ode_reading_covariate_plan();
+        // Swap in a kernel kind this landing does not support, keeping the individual parameters
+        // (and their covariate reference) unchanged.
+        plan.kernel = CompiledComponent::OneCompartmentZeroOrderElimination(
+            CompiledOneCompartmentZeroOrderElimination {
+                id: SemanticId("PK".into()),
+                k0: SemanticId("CL_i".into()),
+                volume: SemanticId("CL_i".into()),
+            },
+        );
+        let series_backed = BTreeSet::from([SemanticId("WT".into())]);
+        let error = plan
+            .series_scoped_parameters_for(&series_backed)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("Stage 2"), "{error}");
     }
 
     #[test]
