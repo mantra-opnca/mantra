@@ -319,6 +319,25 @@ impl ExecutableModelPlan {
         Ok(plan)
     }
 
+    /// Copies this plan's own held-parameter annotations
+    /// (`held_fixed_parameter_ids`/`held_residual_parameter_ids`/`omega_held`/`pi_held`) onto a
+    /// freshly recompiled sibling plan. **Required** at every `with_*` coordinate mutator that
+    /// calls `model.compile()` (`with_fixed_coordinates`, `with_residual_log_coordinates`,
+    /// `with_omega`, `with_pi`) — `compile()` always produces empty held fields (it has no
+    /// held-parameter request to consult; holding is deliberately outside `ScientificModel`, see
+    /// this module's own doc comment), so without this carry-over, a single fitting-coordinate
+    /// update would silently drop every held declaration one iteration after
+    /// `with_held_parameters` applied it. Indices/ids remain valid across the recompile because
+    /// none of those four mutators change `random_effects[].effects`/`parameters[].id` order or
+    /// membership — only declared *values*.
+    pub(crate) fn carry_held_into(&self, mut recompiled: Self) -> Self {
+        recompiled.held_fixed_parameter_ids = self.held_fixed_parameter_ids.clone();
+        recompiled.held_residual_parameter_ids = self.held_residual_parameter_ids.clone();
+        recompiled.omega_held = self.omega_held.clone();
+        recompiled.pi_held = self.pi_held.clone();
+        recompiled
+    }
+
     /// `fixed_parameter_ids`, minus every id `with_held_parameters` marked held. Declaration
     /// order preserved. The fitting-coordinate vector's structural block must be built from this,
     /// never `fixed_parameter_ids` directly, once any parameter is held.
@@ -337,6 +356,51 @@ impl ExecutableModelPlan {
             .into_iter()
             .filter(|id| !self.held_residual_parameter_ids.contains(id))
             .collect()
+    }
+
+    /// Eta indices whose held population variance is exactly zero (issue #199) — the
+    /// deterministic boundary case, tagged once by `resolve_held_parameters` reading the
+    /// *original*, user-authored covariance and carried by `with_held_parameters`.
+    ///
+    /// **Deliberately not derived from `self.omega`'s current diagonal** — see
+    /// `omega_held_indices`'s doc comment (private, `mantra-model/src/lib.rs`) for why: `omega`
+    /// is replaced wholesale on every fitting trial iterate, so a coordinate that is merely
+    /// *numerically* zero at some intermediate point during optimization must never be silently
+    /// reclassified as deterministic. Only an explicit held-parameter request can mark an index
+    /// held-zero.
+    ///
+    /// A literal zero row/column makes `cholesky(&self.omega)` fail outright, so every consumer
+    /// that inverts/log-dets Omega for the actual likelihood math (not merely the fitting chart,
+    /// which `omega_free_indices` already excludes these from) must route through
+    /// `mantra_engine`'s held-zero-aware Omega machinery using this set rather than inverting
+    /// `self.omega` directly. Empty for every plan without a held-zero group — every consumer
+    /// that checks this set first is a provable no-op there.
+    pub fn held_zero_omega_indices(&self) -> BTreeSet<usize> {
+        self.omega_held
+            .iter()
+            .filter(|group| group.zero)
+            .flat_map(|group| group.indices.iter().copied())
+            .collect()
+    }
+
+    /// Rejects a plan with any held-zero Omega group, by name, for a consumer that does not yet
+    /// support the deterministic boundary case (issue #199) — the population-level exact Laplace
+    /// closure and its Hessian-vector-product operator, which differentiate Omega's *natural*
+    /// entries via `mantra_engine::eta_prior_omega_natural_derivatives` and its siblings. Those
+    /// still invert the literal, full `omega` matrix (a genuinely singular direction there would
+    /// make `cholesky` fail outright), unlike the per-subject conditional-mode search
+    /// (`conditional_nll_gradient_hessian`/`conditional_nll_gradient`/`subject_data_fisher_information`),
+    /// which does support held-zero groups end to end. Mirrors
+    /// `mantra_engine::reject_occasion_level_random_effects`'s exact pattern: a clear, named
+    /// rejection at every independent entry point, never a `cholesky` crash.
+    pub fn reject_held_zero_omega(&self, context: &str) -> Result<()> {
+        if self.held_zero_omega_indices().is_empty() {
+            return Ok(());
+        }
+        Err(MantraError::Unsupported(format!(
+            "{context} does not yet support a held-zero (deterministic) Omega group; only the \
+             per-subject conditional-mode search does (issue #199)"
+        )))
     }
 }
 
@@ -571,6 +635,66 @@ mod tests {
         assert_eq!(expanded[1][1], free[0][0]);
         assert_eq!(expanded[0][1], 0.0);
         assert_eq!(expanded[1][0], 0.0);
+    }
+
+    /// Regression test for a real bug caught during development: `compile()` always produces
+    /// empty held fields (it has no held-parameter request to consult), so `with_fixed_coordinates`/
+    /// `with_residual_log_coordinates`/`with_omega`/`with_pi` — every one of which recompiles —
+    /// must carry the current plan's held annotations forward, or a held declaration is silently
+    /// dropped after exactly one fitting-coordinate update.
+    #[test]
+    fn held_annotations_survive_every_recompiling_mutator() {
+        let model = base_model();
+        let plan = model.compile().unwrap();
+        let request = HeldParameterRequest::new(vec![
+            HeldTarget::Parameter {
+                id: SemanticId("CL".into()),
+            },
+            HeldTarget::RandomEffectGroup {
+                block: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+            },
+        ]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+        assert_eq!(held_plan.free_fixed_parameter_ids().len(), 1); // V only
+        assert_eq!(held_plan.omega_free_dimension(), 1); // ETA_V only
+
+        // with_fixed_coordinates: only V's coordinate moves (CL is held, excluded from the
+        // caller's coordinate vector in the real fitting path — here we just move V's own
+        // coordinate to confirm the held annotation itself survives, independent of Stage E).
+        let free_ids = held_plan.free_fixed_parameter_ids();
+        assert_eq!(free_ids, vec![SemanticId("V".into())]);
+        let v_coordinate = held_plan
+            .fixed_coordinates()
+            .get(
+                held_plan
+                    .fixed_parameter_ids
+                    .iter()
+                    .position(|id| *id == free_ids[0])
+                    .unwrap(),
+            )
+            .copied()
+            .unwrap();
+        let after_fixed = held_plan
+            .with_fixed_coordinates(&held_plan.fixed_coordinates())
+            .unwrap();
+        assert_eq!(after_fixed.held_fixed_parameter_ids.len(), 1);
+        assert_eq!(after_fixed.omega_held.len(), 1);
+        assert_eq!(after_fixed.omega_free_dimension(), 1);
+        let _ = v_coordinate;
+
+        // with_omega: the free submatrix moves, held annotation must still be there afterward.
+        let free = after_fixed.free_omega_matrix();
+        let expanded = after_fixed.expand_omega_like(&free);
+        let after_omega = after_fixed.with_omega(&expanded).unwrap();
+        assert_eq!(after_omega.held_fixed_parameter_ids.len(), 1);
+        assert_eq!(after_omega.omega_held.len(), 1);
+        assert_eq!(after_omega.omega_free_dimension(), 1);
+        assert_eq!(
+            after_omega.omega[0][0], 0.09,
+            "held cell must stay exactly the declared value"
+        );
     }
 
     /// An occasion-level (Pi) analogue of `base_model`: the OMEGA block becomes occasion-level

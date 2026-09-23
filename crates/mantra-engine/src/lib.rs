@@ -4,6 +4,7 @@ pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
 pub use dose_events::EventScopedValues;
+mod held_zero_eta;
 mod initial_state;
 pub mod iov_lumped;
 #[cfg(test)]
@@ -83,7 +84,7 @@ use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
 /// The distinct states a record can be in. `aggregate` (issue #206) is a record that summarizes
@@ -1488,6 +1489,11 @@ pub fn simulate_subject_with_second_order_sensitivities(
         model,
         "simulate_subject_with_second_order_sensitivities",
     )?;
+    if !model.held_zero_omega_indices().is_empty() {
+        return held_zero_eta::simulate_subject_with_held_zero_second_order_sensitivities(
+            model, subject, eta,
+        );
+    }
     if !model.iov_lumped.is_empty() {
         return iov_lumped::simulate_subject_with_iov_lumped_second_order_sensitivities(
             model, subject, eta,
@@ -2706,14 +2712,38 @@ pub(crate) fn logdet_from_cholesky(lower: &[Vec<f64>]) -> f64 {
     2.0 * (0..lower.len()).map(|i| lower[i][i].ln()).sum::<f64>()
 }
 
-fn eta_prior_nll(eta: &[f64], omega: &[Vec<f64>]) -> Result<f64> {
-    let lower = cholesky(omega)?;
-    let solved = solve_cholesky(&lower, eta)?;
-    Ok(
-        0.5 * eta.iter().zip(solved).map(|(a, b)| a * b).sum::<f64>()
-            + 0.5 * logdet_from_cholesky(&lower)
-            + 0.5 * eta.len() as f64 * (2.0 * PI).ln(),
-    )
+/// The Gaussian eta-prior term `0.5*eta'*Omega^-1*eta + 0.5*log|Omega| + 0.5*q*log(2*pi)`,
+/// generalized for held-zero eta indices (issue #199): those dimensions are excluded from the
+/// Cholesky factorization/inversion entirely (a literal zero row/column would make `cholesky`
+/// fail outright) and contribute no entropy term — a deterministic quantity has none. Passing an
+/// empty `held_zero` reproduces the pre-#199 formula bit-for-bit. Held-zero `eta` components must
+/// already be exactly `0.0` (the masking machinery that guarantees this lives in
+/// `crate::iov_lumped`'s generalization, `crate::held_zero_eta`); this function does not check
+/// that itself, but the quadratic form's held-zero row/column of `Omega^-1` is exactly zero
+/// regardless, so a nonzero held-zero eta component would silently be ignored here rather than
+/// caught — callers must guarantee it.
+pub(crate) fn eta_prior_nll_held(
+    eta: &[f64],
+    omega: &[Vec<f64>],
+    held_zero: &BTreeSet<usize>,
+) -> Result<f64> {
+    let (lower, free) = omega_reduced_cholesky(omega, held_zero)?;
+    let solved = omega_reduced_solve(&lower, &free, eta.len(), eta)?;
+    let quad = eta.iter().zip(&solved).map(|(a, b)| a * b).sum::<f64>();
+    let logdet = logdet_from_cholesky(&lower);
+    let free_count = free.len();
+    Ok(0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * PI).ln())
+}
+
+/// [`eta_prior_nll_held`] with an empty held-zero set — the exact pre-#199 formula, kept under its
+/// original name because `latent_prior.rs`'s own cross-check test imports it by name to prove
+/// `LatentPrior::nll` reproduces it bit-for-bit at `k=0` (see that module's doc comment on why its
+/// call sites are deliberately left untouched). No production code calls this any more (every
+/// production call site now threads its own held-zero set through `eta_prior_nll_held` directly),
+/// so it is test-only.
+#[cfg(test)]
+pub(crate) fn eta_prior_nll(eta: &[f64], omega: &[Vec<f64>]) -> Result<f64> {
+    eta_prior_nll_held(eta, omega, &BTreeSet::new())
 }
 
 pub fn conditional_nll(
@@ -2724,7 +2754,8 @@ pub fn conditional_nll(
 ) -> Result<f64> {
     reject_occasion_level_random_effects(model, "conditional_nll")?;
     let predictions = simulate_subject(model, subject, eta, generic_ode_solver)?;
-    Ok(observation_nll_for_plan(&predictions, model)? + eta_prior_nll(eta, &model.omega)?)
+    Ok(observation_nll_for_plan(&predictions, model)?
+        + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?)
 }
 
 /// Per-record `(d(nll)/d(pred), or None if the record doesn't contribute)`, shared by
@@ -2826,24 +2857,31 @@ pub(crate) fn conditional_nll_gradient_hessian_internal(
             hessian[i][j] += chain_hessian[i][j];
         }
     }
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let held_zero = model.held_zero_omega_indices();
+    let (lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
+    let logdet = logdet_from_cholesky(&lower);
+    let free_count = free.len();
+    // Direct triangular solve against `eta` itself, not a matrix-vector product against a
+    // separately-computed `Omega^-1` — bit-identical to the pre-#199 `solve_cholesky(&omega_lower,
+    // eta)` when `held_zero` is empty (see `omega_reduced_solve`'s doc comment for why this
+    // distinction matters).
+    let omega_inv_eta = omega_reduced_solve(&lower, &free, q, eta)?;
     let quad = eta
         .iter()
         .zip(&omega_inv_eta)
         .map(|(a, b)| a * b)
         .sum::<f64>();
-    let logdet = logdet_from_cholesky(&omega_lower);
-    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let prior_nll =
+        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * std::f64::consts::PI).ln();
     let total_nll = observation_nll_val + prior_nll;
 
     for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
         *g += o;
     }
-    for a in 0..q {
+    for &a in &free {
         let mut basis = vec![0.0; q];
         basis[a] = 1.0;
-        let column = solve_cholesky(&omega_lower, &basis)?;
+        let column = omega_reduced_solve(&lower, &free, q, &basis)?;
         for (b, value) in column.into_iter().enumerate() {
             hessian[b][a] += value;
         }
@@ -2914,20 +2952,106 @@ fn record_nll_joint_derivatives(
 }
 
 /// `Omega^-1`, computed once via the shared Cholesky factorization and used by
-/// `eta_prior_omega_natural_derivatives`'s closed-form matrix calculus.
+/// `eta_prior_omega_natural_derivatives`'s closed-form matrix calculus. Does not support
+/// held-zero indices (issue #199) — callers that must (the per-subject conditional-mode search)
+/// use `omega_inverse_and_logdet` instead; callers that don't yet (the population-level exact
+/// Laplace closure's Omega-natural-derivative chain rule) reject a held-zero plan before ever
+/// reaching here (`ExecutableModelPlan::reject_held_zero_omega`).
 fn omega_inverse(omega: &[Vec<f64>]) -> Result<Vec<Vec<f64>>> {
-    let d = omega.len();
-    let lower = cholesky(omega)?;
-    let mut inverse = vec![vec![0.0; d]; d];
-    for a in 0..d {
-        let mut basis = vec![0.0; d];
+    Ok(omega_inverse_and_logdet(omega, &BTreeSet::new())?.0)
+}
+
+/// The principal submatrix of `matrix` restricted to the indices *not* in `held_zero` (issue
+/// #199) — shared by `omega_inverse_and_logdet` and every Laplace log-determinant site that
+/// factors a per-subject conditional-mode Hessian, whose held-zero row/column is exactly zero
+/// (data term masked, prior curvature zero) and therefore singular in the full shape: the Laplace
+/// approximation's own log-determinant/normalizing-constant term must be computed over the
+/// reduced (deterministic dimensions excluded) space, since a Dirac point mass contributes no
+/// entropy. Passing an empty `held_zero` returns `matrix` unchanged.
+fn reduced_matrix(matrix: &[Vec<f64>], held_zero: &BTreeSet<usize>) -> Vec<Vec<f64>> {
+    if held_zero.is_empty() {
+        return matrix.to_vec();
+    }
+    let free: Vec<usize> = (0..matrix.len())
+        .filter(|i| !held_zero.contains(i))
+        .collect();
+    free.iter()
+        .map(|&i| free.iter().map(|&j| matrix[i][j]).collect())
+        .collect()
+}
+
+/// The Cholesky lower factor of Omega's *reduced* principal submatrix over the non-held-zero
+/// indices, plus that index list itself (issue #199) — the single factorization
+/// `omega_inverse_and_logdet` and `omega_reduced_solve` both build on, so every consumer computes
+/// `Omega^-1` (however it's used downstream) from the *same* factor rather than independently
+/// re-deriving it. Passing an empty `held_zero` reduces to `cholesky(omega)` over every index.
+fn omega_reduced_cholesky(
+    omega: &[Vec<f64>],
+    held_zero: &BTreeSet<usize>,
+) -> Result<(Vec<Vec<f64>>, Vec<usize>)> {
+    let free: Vec<usize> = (0..omega.len())
+        .filter(|i| !held_zero.contains(i))
+        .collect();
+    let reduced: Vec<Vec<f64>> = free
+        .iter()
+        .map(|&i| free.iter().map(|&j| omega[i][j]).collect())
+        .collect();
+    Ok((cholesky(&reduced)?, free))
+}
+
+/// Solves `Omega @ x = rhs` for the non-held-zero dimensions only, scattered back to the full
+/// length with an exact `0.0` at every held-zero position (issue #199) — a direct triangular
+/// solve via `solve_cholesky` against the *reduced* right-hand side, not a matrix-vector product
+/// against a separately-computed `Omega^-1`. This distinction is load-bearing, not stylistic: the
+/// two are mathematically identical but **not bit-identical** (different floating-point operation
+/// order), and an adversarial/chaotic optimizer trajectory can and does diverge under that
+/// difference (`joint_simultaneous`'s own per-subject-safeguard stress test caught this during
+/// development). Passing an empty `held_zero` reproduces `solve_cholesky(&cholesky(omega)?, rhs)`
+/// bit-for-bit — every consumer switching to this function is a provable no-op on every model
+/// without a held-zero group.
+fn omega_reduced_solve(
+    lower: &[Vec<f64>],
+    free: &[usize],
+    n: usize,
+    rhs: &[f64],
+) -> Result<Vec<f64>> {
+    let reduced_rhs: Vec<f64> = free.iter().map(|&i| rhs[i]).collect();
+    let solved = solve_cholesky(lower, &reduced_rhs)?;
+    let mut full = vec![0.0; n];
+    for (position, &i) in free.iter().enumerate() {
+        full[i] = solved[position];
+    }
+    Ok(full)
+}
+
+/// `Omega^-1` (scattered to the full `d`x`d` shape, with any `held_zero` row/column set to exactly
+/// `0.0` rather than inverted) and Omega's log-determinant (summed only over the non-held-zero
+/// reduced dimension), built column-by-column via `omega_reduced_solve` against each standard
+/// basis vector — exactly how the pre-#199 code built the (then always-full) inverse, so this is
+/// bit-identical to it whenever `held_zero` is empty (issue #199). A literal zero row/column in
+/// `omega` makes `cholesky(omega)` fail outright, so held-zero dimensions must never reach it —
+/// they contribute deterministically instead (see `crate::iov_lumped`'s masking, generalized for
+/// this case). Used where the full matrix (not just one right-hand side) is genuinely needed — the
+/// per-subject Hessian's Omega block; a single right-hand side (the eta-prior gradient/quadratic
+/// form) should use `omega_reduced_solve` directly instead, for the bit-identity reason its own
+/// doc comment explains.
+fn omega_inverse_and_logdet(
+    omega: &[Vec<f64>],
+    held_zero: &BTreeSet<usize>,
+) -> Result<(Vec<Vec<f64>>, f64)> {
+    let n = omega.len();
+    let (lower, free) = omega_reduced_cholesky(omega, held_zero)?;
+    let logdet = logdet_from_cholesky(&lower);
+    let mut inverse = vec![vec![0.0; n]; n];
+    for &a in &free {
+        let mut basis = vec![0.0; n];
         basis[a] = 1.0;
-        let column = solve_cholesky(&lower, &basis)?;
-        for (row, value) in column.into_iter().enumerate() {
-            inverse[row][a] = value;
+        let column = omega_reduced_solve(&lower, &free, n, &basis)?;
+        for (i, value) in column.into_iter().enumerate() {
+            inverse[i][a] = value;
         }
     }
-    Ok(inverse)
+    Ok((inverse, logdet))
 }
 
 /// Closed-form gradient of the eta-prior term `eta_prior_nll` with respect to Omega's
@@ -3698,6 +3822,9 @@ fn eta_first_order_sensitivities(
     eta: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSensitivity>> {
+    if !model.held_zero_omega_indices().is_empty() {
+        return held_zero_eta::simulate_subject_with_held_zero_sensitivities(model, subject, eta);
+    }
     if !model.iov_lumped.is_empty() {
         return iov_lumped::simulate_subject_with_iov_lumped_sensitivities(model, subject, eta);
     }
@@ -3738,15 +3865,18 @@ pub fn conditional_nll_gradient(
     for (g, d) in gradient.iter_mut().zip(&chain_gradient) {
         *g += d;
     }
-    let omega_lower = cholesky(&model.omega)?;
-    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let held_zero = model.held_zero_omega_indices();
+    let (lower, free) = omega_reduced_cholesky(&model.omega, &held_zero)?;
+    let logdet = logdet_from_cholesky(&lower);
+    let free_count = free.len();
+    let omega_inv_eta = omega_reduced_solve(&lower, &free, q, eta)?;
     let quad = eta
         .iter()
         .zip(&omega_inv_eta)
         .map(|(a, b)| a * b)
         .sum::<f64>();
-    let logdet = logdet_from_cholesky(&omega_lower);
-    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let prior_nll =
+        0.5 * quad + 0.5 * logdet + 0.5 * free_count as f64 * (2.0 * std::f64::consts::PI).ln();
     let total_nll = observation_nll_val + prior_nll;
 
     for (g, o) in gradient.iter_mut().zip(&omega_inv_eta) {
@@ -3805,13 +3935,11 @@ fn eta_fisher_information(
 ) -> Result<Vec<Vec<f64>>> {
     let q = eta.len();
     let mut information = subject_data_fisher_information(model, subject, eta, generic_ode_solver)?;
-    let omega_lower = cholesky(&model.omega)?;
+    let (omega_inverse_matrix, _logdet) =
+        omega_inverse_and_logdet(&model.omega, &model.held_zero_omega_indices())?;
     for a in 0..q {
-        let mut basis = vec![0.0; q];
-        basis[a] = 1.0;
-        let column = solve_cholesky(&omega_lower, &basis)?;
-        for (b, value) in column.into_iter().enumerate() {
-            information[b][a] += value;
+        for b in 0..q {
+            information[b][a] += omega_inverse_matrix[b][a];
         }
     }
     Ok(information)
@@ -4609,7 +4737,8 @@ fn evaluate_subject_detailed_inner(
             }
         };
         let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        let lower = match cholesky(&carrier.hessian) {
+        let held_zero = model.held_zero_omega_indices();
+        let lower = match cholesky(&reduced_matrix(&carrier.hessian, &held_zero)) {
             Ok(l) => l,
             Err(err) => {
                 return Err(SubjectFailure {
@@ -4626,7 +4755,9 @@ fn evaluate_subject_detailed_inner(
             }
         };
         let logdet = logdet_from_cholesky(&lower);
-        let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
+        let free_q = q - held_zero.len();
+        let laplace =
+            carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
         return Ok(SubjectEvaluation {
             subject: subject.subject.clone(),
             eta,
@@ -4832,7 +4963,8 @@ fn evaluate_subject_detailed_inner(
         };
 
         let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-        let lower = match cholesky(&carrier.hessian) {
+        let held_zero = model.held_zero_omega_indices();
+        let lower = match cholesky(&reduced_matrix(&carrier.hessian, &held_zero)) {
             Ok(l) => l,
             Err(err) => {
                 return Err(SubjectFailure {
@@ -4850,7 +4982,9 @@ fn evaluate_subject_detailed_inner(
         };
 
         let logdet = logdet_from_cholesky(&lower);
-        let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
+        let free_q = q - held_zero.len();
+        let laplace =
+            carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
 
         return Ok(SubjectEvaluation {
             subject: subject.subject.clone(),
@@ -5022,7 +5156,8 @@ fn evaluate_subject_detailed_inner(
     };
 
     let gradient_norm = carrier.gradient.iter().map(|v| v * v).sum::<f64>().sqrt();
-    let lower = match cholesky(&carrier.hessian) {
+    let held_zero = model.held_zero_omega_indices();
+    let lower = match cholesky(&reduced_matrix(&carrier.hessian, &held_zero)) {
         Ok(l) => l,
         Err(err) => {
             return Err(SubjectFailure {
@@ -5040,7 +5175,8 @@ fn evaluate_subject_detailed_inner(
     };
 
     let logdet = logdet_from_cholesky(&lower);
-    let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * q as f64 * (2.0 * PI).ln();
+    let free_q = q - held_zero.len();
+    let laplace = carrier.conditional_nll + 0.5 * logdet - 0.5 * free_q as f64 * (2.0 * PI).ln();
 
     Ok(SubjectEvaluation {
         subject: subject.subject.clone(),
@@ -6057,6 +6193,105 @@ mod tests {
             simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h")
                 .unwrap();
         assert!(!report.records.is_empty());
+    }
+
+    /// Issue #199: a model declaring `ETA_CL`'s population variance held at exactly zero (the
+    /// deterministic boundary case) reaches every eta-only entry point without a `cholesky`
+    /// crash, the held-zero coordinate's gradient/Hessian row/column are exactly zero (both the
+    /// data term, via the masking machinery reused from `iov_lumped`, and the Omega-prior term,
+    /// via `omega_inverse_and_logdet`'s reduced-submatrix inversion), and the surviving free
+    /// coordinate's own gradient/Hessian are bitwise unaffected — checked against a genuine
+    /// independent oracle, central finite differences of the *plain, unmasked* `conditional_nll`
+    /// value path perturbed only in the free coordinate (never touching the held-zero index, so
+    /// masking is provably irrelevant to that comparison).
+    #[test]
+    fn eta_only_entry_points_reach_held_zero_omega_via_masked_eta_sensitivities() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+
+        let base = model(AdministrationRoute::IvBolus);
+        assert_eq!(base.eta_dimension(), 2);
+        let block_id = base.model.random_effects[0].id.clone();
+        let eta_cl_id = base.model.random_effects[0].effects[0].clone();
+
+        let mut held_model = base.model.clone();
+        // Zero ETA_CL's own variance and its cross-covariance with ETA_V (both required for a
+        // valid held-zero declaration — resolve_held_parameters rejects a nonzero cross term).
+        held_model.random_effects[0].covariance[0][0] = 0.0;
+        held_model.random_effects[0].covariance[0][1] = 0.0;
+        held_model.random_effects[0].covariance[1][0] = 0.0;
+        let held_plan = held_model.compile().unwrap();
+
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: block_id,
+            effects: vec![eta_cl_id],
+        }]);
+        let held = resolve_held_parameters(&held_model, &request).unwrap();
+        assert!(held.omega[0].zero);
+        let held_plan = held_plan.with_held_parameters(&held).unwrap();
+        assert_eq!(
+            held_plan.held_zero_omega_indices(),
+            [0].into_iter().collect()
+        );
+
+        let records = vec![
+            record(0, 0.0, None, EventKind::BolusDose { amount: 100.0 }),
+            record(1, 2.0, None, EventKind::Observation { value: 3.0 }),
+        ];
+        let population = compile_events(&records).unwrap();
+        let subject = &population.subjects[0];
+        let solver = GenericOdeSolverPolicy::default();
+        let policy = RuntimePolicy::default();
+        let eta = [0.0, 0.3];
+
+        // Plain value evaluation and the joint conditional-mode search entry points all reach a
+        // held-zero model without a `cholesky` crash.
+        let predictions = simulate_subject(&held_plan, subject, &eta, solver).unwrap();
+        assert!(!predictions.is_empty());
+        assert!(conditional_nll(&held_plan, subject, &eta, solver)
+            .unwrap()
+            .is_finite());
+
+        let (nll, gradient, hessian) =
+            conditional_nll_gradient_hessian(&held_plan, subject, &eta, solver).unwrap();
+        assert!(nll.is_finite());
+        assert_eq!(gradient[0], 0.0, "held-zero coordinate's gradient");
+        assert_eq!(hessian[0][0], 0.0, "held-zero coordinate's own curvature");
+        assert_eq!(hessian[0][1], 0.0, "held-zero cross curvature");
+        assert_eq!(hessian[1][0], 0.0, "held-zero cross curvature");
+
+        let (grad_only_nll, grad_only) =
+            conditional_nll_gradient(&held_plan, subject, &eta, solver).unwrap();
+        assert!((grad_only_nll - nll).abs() < 1e-12);
+        assert_eq!(grad_only[0], 0.0);
+        assert!((grad_only[1] - gradient[1]).abs() < 1e-10);
+
+        let fisher = subject_data_fisher_information(&held_plan, subject, &eta, solver).unwrap();
+        assert!(fisher.iter().flatten().all(|v| v.is_finite()));
+
+        let evaluation = evaluate_subject(&held_plan, subject, &policy).unwrap();
+        assert!(evaluation.eta.iter().all(|e| e.is_finite()));
+        let population_evaluation = evaluate_population(&held_plan, &population, &policy).unwrap();
+        assert_eq!(population_evaluation.subjects.len(), 1);
+
+        // Independent oracle for the surviving free coordinate (index 1, ETA_V): central finite
+        // differences of the *plain, unmasked* value path, perturbed only in that coordinate —
+        // masking is never exercised by this comparison, since eta[0] stays exactly 0.0
+        // throughout, so any drift here would indict the held-zero Omega-prior machinery, not the
+        // masking machinery (already covered by iov_lumped's own extensive test suite, reused
+        // verbatim).
+        let h = 1e-6;
+        let mut plus = eta;
+        plus[1] += h;
+        let mut minus = eta;
+        minus[1] -= h;
+        let fd = (conditional_nll(&held_plan, subject, &plus, solver).unwrap()
+            - conditional_nll(&held_plan, subject, &minus, solver).unwrap())
+            / (2.0 * h);
+        assert!(
+            (gradient[1] - fd).abs() < 1e-4 * fd.abs().max(1.0),
+            "analytic={}, fd={fd}",
+            gradient[1]
+        );
     }
 
     #[test]
@@ -7768,7 +8003,7 @@ mod tests {
         )
         .unwrap();
 
-        let eta_prior_value = eta_prior_nll(&eta, &plan.omega).unwrap();
+        let eta_prior_value = eta_prior_nll_held(&eta, &plan.omega, &BTreeSet::new()).unwrap();
         let omega_lower = cholesky(&plan.omega).unwrap();
         let omega_inv_eta = solve_cholesky(&omega_lower, &eta).unwrap();
         let mut omega_inverse_matrix = vec![vec![0.0; q]; q];
@@ -7850,7 +8085,7 @@ mod tests {
                 GenericOdeSolverPolicy::default(),
             )
             .unwrap();
-            let eta_prior = eta_prior_nll(eta, &perturbed.omega).unwrap();
+            let eta_prior = eta_prior_nll_held(eta, &perturbed.omega, &BTreeSet::new()).unwrap();
             nll - eta_prior
         };
 
@@ -8024,8 +8259,8 @@ mod tests {
         };
         let h = 1e-5;
         for (row, &(a, b)) in rows.iter().enumerate() {
-            let plus = eta_prior_nll(&eta, &perturb(a, b, h)).unwrap();
-            let minus = eta_prior_nll(&eta, &perturb(a, b, -h)).unwrap();
+            let plus = eta_prior_nll_held(&eta, &perturb(a, b, h), &BTreeSet::new()).unwrap();
+            let minus = eta_prior_nll_held(&eta, &perturb(a, b, -h), &BTreeSet::new()).unwrap();
             let fd = (plus - minus) / (2.0 * h);
             assert!(
                 (gradient[row] - fd).abs() < 1e-4 * fd.abs().max(1.0),
@@ -8036,7 +8271,8 @@ mod tests {
                 let f = |eta_k: f64, delta: f64| -> f64 {
                     let mut perturbed_eta = eta;
                     perturbed_eta[k] = eta_k;
-                    eta_prior_nll(&perturbed_eta, &perturb(a, b, delta)).unwrap()
+                    eta_prior_nll_held(&perturbed_eta, &perturb(a, b, delta), &BTreeSet::new())
+                        .unwrap()
                 };
                 let mixed = (f(eta[k] + h, h) - f(eta[k] + h, -h) - f(eta[k] - h, h)
                     + f(eta[k] - h, -h))
@@ -8100,7 +8336,7 @@ mod tests {
                     if c != d {
                         m[d][c] += delta_cd;
                     }
-                    eta_prior_nll(&eta, &m).unwrap()
+                    eta_prior_nll_held(&eta, &m, &BTreeSet::new()).unwrap()
                 };
                 let fd = if row_c == row_e {
                     (f(h, 0.0) - 2.0 * f(0.0, 0.0) + f(-h, 0.0)) / (h * h)

@@ -3367,6 +3367,14 @@ impl ExecutableModelPlan {
     /// indices are excluded from the fitting chart exactly like replicas, but unlike replicas
     /// `expand_omega_like` copies their cell verbatim from `self.omega` rather than from another
     /// index's chart-derived value.
+    ///
+    /// **Deliberately not derived from `self.omega`'s current diagonal.** `self.omega` is
+    /// replaced wholesale on every fitting trial iterate (`with_omega`), so a coordinate that is
+    /// merely *numerically* zero at some intermediate trial point — a legitimate, ordinary
+    /// occurrence during optimization, not a declared boundary condition — must never be
+    /// silently reclassified as deterministic mid-fit. `omega_held` is set once, by
+    /// `with_held_parameters`, from `resolve_held_parameters`'s reading of the *original*,
+    /// user-authored covariance; that is the only source of truth for which indices are held.
     fn omega_held_indices(&self) -> BTreeSet<usize> {
         self.omega_held
             .iter()
@@ -3487,8 +3495,9 @@ impl ExecutableModelPlan {
     }
 
     /// Every index named by any `pi_held` group (issue #199) — the occasion-level analogue of
-    /// `omega_held_indices`. `same` does not reach occasion-level blocks, so there is no replica
-    /// case here at all.
+    /// `omega_held_indices`, same "never derived from the current matrix's numeric content"
+    /// discipline (see that doc comment). `same` does not reach occasion-level blocks, so there
+    /// is no replica case here at all.
     fn pi_held_indices(&self) -> BTreeSet<usize> {
         self.pi_held
             .iter()
@@ -3676,7 +3685,7 @@ impl ExecutableModelPlan {
                 .ok_or_else(|| MantraError::Numerical("compiled parameter disappeared".into()))?;
             parameter.value = parameter.domain.from_coordinate(coordinate)?;
         }
-        model.compile()
+        Ok(self.carry_held_into(model.compile()?))
     }
 
     pub fn with_fixed_log_coordinates(&self, coordinates: &[f64]) -> Result<Self> {
@@ -3820,7 +3829,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 _ => parameter.domain.from_coordinate(*coordinate)?,
             };
         }
-        model.compile()
+        Ok(self.carry_held_into(model.compile()?))
     }
 
     /// Replaces the single random-effect block's covariance with `matrix` and recompiles,
@@ -3839,7 +3848,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .find(|block| block.level.is_subject())
             .ok_or_else(|| MantraError::Validation("model has no subject-level block".into()))?;
         subject.covariance = matrix.iter().map(|row| row.to_vec()).collect();
-        model.compile()
+        Ok(self.carry_held_into(model.compile()?))
     }
 
     /// Replaces the occasion-level random-effect block's Π covariance with `matrix` and
@@ -3859,7 +3868,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             .find(|block| !block.level.is_subject())
             .ok_or_else(|| MantraError::Validation("model has no occasion-level block".into()))?;
         occasion.covariance = matrix.iter().map(|row| row.to_vec()).collect();
-        model.compile()
+        Ok(self.carry_held_into(model.compile()?))
     }
 
     /// Issue #146 round 2: sets a diagonal affine chart-scale vector over
@@ -11016,7 +11025,7 @@ impl ScientificModel {
                 "random-effect block cannot be empty".into(),
             ));
         }
-        validate_covariance(&block.covariance, block.effects.len())?;
+        validate_covariance(&block.covariance, block.effects.len(), false)?;
         // Occasion effects vary within a subject's record, so a likelihood expression that reaches
         // one (directly or through individual parameters) has no defined single value; reject it.
         let kappa: BTreeSet<String> = block.effects.iter().map(|id| id.0.clone()).collect();
@@ -11701,7 +11710,7 @@ the endpoint's structural prediction would never enter the likelihood"
                 return Err(MantraError::Validation("duplicate random effect".into()));
             }
         }
-        validate_covariance(&block.covariance, block.effects.len())?;
+        validate_covariance(&block.covariance, block.effects.len(), true)?;
         let omega_replicas = resolve_covariance_replication(block)?;
         // The occasion block's own id/effects are registered for global uniqueness here (issue
         // #52 Stage 2); `occasion_block()` already validated its rule, covariance, and likelihood
@@ -15813,7 +15822,17 @@ pub fn cholesky_with_damping_floor(
     })
 }
 
-fn validate_covariance(matrix: &[Vec<f64>], dimension: usize) -> Result<()> {
+/// `allow_zero_variance` is `true` only for the subject-level (Omega) block: the deterministic
+/// boundary case (issue #199) has engine support (`mantra_engine::held_zero_eta`) only there.
+/// Occasion-level (Pi) blocks pass `false` and keep the strict pre-#199 positive-definite
+/// requirement — declaring a zero-variance kappa would compile but has no execution support
+/// (`occasion_execution`'s own Cholesky/inversion machinery is untouched by this issue), which
+/// would surface as a confusing crash far from the declaration rather than a clear rejection here.
+fn validate_covariance(
+    matrix: &[Vec<f64>],
+    dimension: usize,
+    allow_zero_variance: bool,
+) -> Result<()> {
     if matrix.len() != dimension || matrix.iter().any(|row| row.len() != dimension) {
         return Err(MantraError::Validation(format!(
             "covariance must be a {dimension}x{dimension} matrix"
@@ -15828,7 +15847,35 @@ fn validate_covariance(matrix: &[Vec<f64>], dimension: usize) -> Result<()> {
             }
         }
     }
-    cholesky(matrix).map(|_| ())
+    if !allow_zero_variance {
+        return cholesky(matrix).map(|_| ());
+    }
+    // A diagonal entry declared exactly zero is a valid boundary case (issue #199): that
+    // dimension is deterministic, not merely "small variance," and needs no Cholesky coordinate
+    // at all — `ExecutableModelPlan::omega_free_indices` excludes it automatically from here on,
+    // independent of any held-parameter request. By Cauchy-Schwarz, a valid covariance matrix's
+    // zero-variance row/column must be entirely zero; anything else is an ill-posed declaration,
+    // rejected explicitly rather than silently coerced. The remaining (nonzero-diagonal)
+    // principal submatrix must still be genuinely positive definite.
+    let zero: Vec<usize> = (0..dimension).filter(|&i| matrix[i][i] == 0.0).collect();
+    for &i in &zero {
+        if matrix[i].iter().any(|&value| value != 0.0) {
+            return Err(MantraError::Validation(format!(
+                "covariance row/column {i} declares exactly zero variance but a nonzero \
+                 covariance with another effect — a zero-variance dimension must have exactly \
+                 zero covariance with everything else"
+            )));
+        }
+    }
+    if zero.len() == dimension {
+        return Ok(());
+    }
+    let free: Vec<usize> = (0..dimension).filter(|i| !zero.contains(i)).collect();
+    let reduced: Vec<Vec<f64>> = free
+        .iter()
+        .map(|&i| free.iter().map(|&j| matrix[i][j]).collect())
+        .collect();
+    cholesky(&reduced).map(|_| ())
 }
 
 /// Resolves `random_effect_transforms` declarations against a compiled plan's `eta_ids` for

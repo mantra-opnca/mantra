@@ -231,6 +231,9 @@ impl OmegaPrecomputedDerivatives {
     /// `expand_omega_like` are both provable no-ops, so this is unconditional: no separate
     /// replicated/unreplicated branch.
     pub fn for_omega(model: &ExecutableModelPlan) -> Result<Self> {
+        model.reject_held_zero_omega(
+            "the exact Laplace closure's Omega chart derivatives (OmegaPrecomputedDerivatives)",
+        )?;
         Self::new_with_free_chart(&model.omega, &model.free_omega_matrix(), |free| {
             model.expand_omega_like(free)
         })
@@ -468,6 +471,7 @@ pub fn subject_joint_blocks_at(
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectJointBlocks> {
+    model.reject_held_zero_omega("subject_joint_blocks_at")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
