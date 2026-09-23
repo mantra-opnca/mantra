@@ -322,12 +322,13 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    // Issue #199: held-nonzero structural/residual/Omega/Pi parameters are supported end to end
-    // for every `OptimizerKind` below (routing through the free-coordinate-aware exact closure in
-    // `mantra-information`); a held-zero Omega group, and the narrower combinations the closure
-    // extension didn't reach (`JointSimultaneous`, the `ImplicitAdjoint` + matrix-free Hessian
-    // backend, and a plan whose likelihood needs the Monte Carlo information metric), each reject
-    // explicitly at their own entry point instead of a single blanket check here.
+    // Issues #199/#210: held-nonzero structural/residual/Omega/Pi parameters are supported end to
+    // end for every `OptimizerKind` below, including `JointSimultaneous` (routing through the
+    // free-coordinate-aware exact closure in `mantra-information`); a held-zero Omega group, and
+    // the narrower combinations the closure extension didn't reach (the `ImplicitAdjoint` +
+    // matrix-free Hessian backend, and a plan whose likelihood needs the Monte Carlo information
+    // metric), each reject explicitly at their own entry point instead of a single blanket check
+    // here.
     validate_eta_predictor_policy(optimizer, policy)?;
     let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
@@ -2529,15 +2530,17 @@ mod tests {
         initial.with_held_parameters(&held).unwrap()
     }
 
-    /// Issue #199: every `OptimizerKind` except `JointSimultaneous` (explicitly out of scope for
-    /// this closure extension — see `fit_joint_simultaneous_experimental`'s own doc comment) must
-    /// reach a held-nonzero Omega declaration end to end through the exact population closure: the
-    /// held cell stays byte-identical to its declared value at the fitted result, and the free
+    /// Issues #199/#210: every `OptimizerKind`, including `JointSimultaneous`, must reach a
+    /// held-nonzero Omega declaration end to end through the exact population closure: the held
+    /// cell stays byte-identical to its declared value at the fitted result, and the free
     /// parameters (CL, V, which start perturbed) still converge materially closer to the
     /// generative truth. A plausible wrong implementation that silently misaligned the closure's
     /// reduced theta-space output (rather than genuinely restricting to it) would either panic on
     /// a dimension mismatch or move the held cell away from its declared value; neither happens
-    /// here.
+    /// here. Note `JointSimultaneous`'s production config fixes `LogDetCurvature::Secant`, so this
+    /// loop only exercises `subject_half_logdet_and_gradient_at`'s free-coordinate path — the
+    /// `LogDetCurvature::Exact` (Hessian/jet) path is covered separately in
+    /// `joint_simultaneous::tests`.
     #[test]
     fn holding_a_nonzero_omega_group_converges_free_parameters_on_every_supported_optimizer() {
         let initial = perturbed_initial_model_with_held_eta_cl();
@@ -2571,6 +2574,7 @@ mod tests {
             OptimizerKind::Lbfgs,
             OptimizerKind::Rbfgs,
             OptimizerKind::Rtr,
+            OptimizerKind::JointSimultaneous,
         ] {
             let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
                 .unwrap_or_else(|error| {
@@ -2618,9 +2622,26 @@ mod tests {
         }
     }
 
+    /// Issue #210 narrowed `JointSimultaneous`'s held-parameter guard from "reject any held
+    /// declaration" to "reject only a held-zero Omega group" — the same population-fitting-wide
+    /// boundary every optimizer shares (the deterministic-boundary engine support is
+    /// one-compartment-kernel-only). This must still fail, with the held-zero message, not the
+    /// old blanket `reject_any_held` "issue #199" message.
     #[test]
-    fn joint_simultaneous_still_rejects_any_held_parameter() {
-        let initial = perturbed_initial_model_with_held_eta_cl();
+    fn joint_simultaneous_still_rejects_a_held_zero_omega_group() {
+        let mut initial = perturbed_initial_model();
+        initial.model.random_effects[0].covariance[0][0] = 0.0;
+        let block_id = initial.model.random_effects[0].id.clone();
+        let eta_cl_id = initial.model.random_effects[0].effects[0].clone();
+        let request = mantra_model::held::HeldParameterRequest::new(vec![
+            mantra_model::held::HeldTarget::RandomEffectGroup {
+                block: block_id,
+                effects: vec![eta_cl_id],
+            },
+        ]);
+        let held = mantra_model::held::resolve_held_parameters(&initial.model, &request).unwrap();
+        let initial = initial.with_held_parameters(&held).unwrap();
+
         let population = truth_population();
         let policy = RuntimePolicy::default();
         let config = FitConfig::default();
@@ -2633,8 +2654,8 @@ mod tests {
         )
         .unwrap_err();
         assert!(
-            matches!(&error, MantraError::Unsupported(message) if message.contains("issue #199")),
-            "JointSimultaneous must still reject a held-parameter declaration cleanly: {error}"
+            matches!(&error, MantraError::Unsupported(message) if message.contains("held-zero (deterministic) Omega group")),
+            "JointSimultaneous must reject a held-zero Omega group cleanly: {error}"
         );
     }
 

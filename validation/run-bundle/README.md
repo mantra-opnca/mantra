@@ -43,6 +43,14 @@ The canonical run bundle structure produced by `mantra fit ... --bundle <DIR>`:
 └── diagnostics.json         # Empirical Bayes estimates, shrinkage, CWRES, and NPDE (if computed)
 ```
 
+Several further artifacts are **conditional**: written only when the corresponding CLI flag or run
+condition applies, and tracked in `manifest.json` exactly like every always-present artifact above
+(same SHA-256/byte-length verification, no special-casing). `held-request.json` (manifest artifact
+name `held-request`, kind `held_parameter_request`) is written only when `mantra fit` was given
+`--held-request`; `uncertainty-request.json`/`parameter-uncertainty.json` only when uncertainty was
+requested (absent under `--no-uncertainty`); `failures.json` only when a subject-level failure was
+captured. Absence of a conditional artifact is not itself a verification failure.
+
 ---
 
 ## Golden Run Bundle Evidence
@@ -59,6 +67,12 @@ A reference golden run bundle is preserved under [`golden_bundle/`](golden_bundl
 | [`golden_bundle/estimates.json`](golden_bundle/estimates.json) | `fit_estimates` | Converged natural-gradient parameter estimates and observed-information covariance. |
 | [`golden_bundle/subject-results.json`](golden_bundle/subject-results.json) | `population_evaluation` | Per-subject evaluations and individual prediction contributions. |
 | [`golden_bundle/diagnostics.json`](golden_bundle/diagnostics.json) | `population_diagnostics` | EBEs, eta shrinkage, epsilon shrinkage, and residual diagnostic records. |
+
+`golden_bundle/` is an unheld run, so it carries none of the conditional artifacts above. For a
+worked example of the `held-request.json` artifact — its manifest entry, its agreement with
+`estimates.json`'s own `held` field, `mantra verify-bundle` passing, and reproducing the held fit
+from the bundle's own copy — see `validation/parameter_holding/README.md`'s "Run bundle artifacts"
+section.
 
 ---
 

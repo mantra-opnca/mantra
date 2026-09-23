@@ -928,13 +928,18 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         "fit_joint_simultaneous_experimental",
     )?;
-    // Issue #199: this optimizer's own theta assembly (`subject_joint_blocks_at`,
-    // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) has not been extended
-    // to the free coordinate space — `subject_joint_blocks_at` itself now accepts held-nonzero,
-    // but `logdet_first_order`'s own `p`/`r`/`eta_pos` (used by the two `subject_half_logdet_*`
-    // functions this file calls) still assume every fixed/residual coordinate is free. Reject
-    // explicitly rather than silently misalign.
-    initial.reject_any_held("fit_joint_simultaneous_experimental")?;
+    // Issue #210: this optimizer's own theta assembly (`subject_joint_blocks_at`,
+    // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) is now fully
+    // free-coordinate-aware, closing out the #199 follow-up for `JointSimultaneous`. A held-zero
+    // Omega group stays out of scope for population-level fitting generally (not a
+    // `JointSimultaneous`-specific limitation) — the deterministic-boundary engine support is
+    // one-compartment-kernel-only (`mantra_engine::held_zero_eta`); every optimizer shares this
+    // same boundary via `OmegaPrecomputedDerivatives::for_omega`'s own central rejection, and this
+    // explicit check just fails fast with a clean, named error instead of three calls deep.
+    // Occasion-level (Pi) holds never reach this function at all —
+    // `reject_occasion_level_random_effects` above already rejects any occasion-level
+    // random-effect block outright.
+    initial.reject_held_zero_omega("fit_joint_simultaneous_experimental")?;
     crate::validate_fixed_effect_metric("fit_joint_simultaneous_experimental", &config.fit)?;
     if population.subjects.is_empty() {
         return Err(MantraError::Validation(
@@ -1854,6 +1859,133 @@ mod tests {
             "{} vs rtr {}",
             result.marginal_objective_at_reconverged_modes,
             rtr.objective
+        );
+        for id in ["CL", "V", "Ka"] {
+            let a = parameter(&result.model, id);
+            let b = parameter(&rtr.model, id);
+            assert!((a - b).abs() < 0.05 * b.abs(), "{id}: {a} vs rtr {b}");
+        }
+    }
+
+    /// Issue #210: a held **structural** parameter (Ka) under `LogDetCurvature::Exact` — the only
+    /// production path that exercises `subject_half_logdet_jet_at`'s `theta_hessian`/`cross`
+    /// free-coordinate remap (production config fixes `Secant`, which never reaches the jet). Ka
+    /// must stay byte-identical to its declared value, and the free parameters must converge close
+    /// to an independently-obtained RTR held fit of the identical held declaration on the same
+    /// model/data — the same cross-optimizer agreement check
+    /// `laplace_merit_converges_near_the_marginal_optimum_without_mode_searches` already uses for
+    /// the unheld case. A wrong `free_positions`/`is_omega` remap would either panic on a
+    /// dimension mismatch or converge to a different fixed point; neither happens here.
+    #[test]
+    fn held_structural_parameter_converges_near_rtr_under_exact_logdet_curvature() {
+        let (initial, population) = fixture();
+        let ka_id = initial
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "Ka")
+            .unwrap()
+            .id
+            .clone();
+        let held_ka_value = initial
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "Ka")
+            .unwrap()
+            .value;
+        let request = mantra_model::held::HeldParameterRequest::new(vec![
+            mantra_model::held::HeldTarget::Parameter { id: ka_id },
+        ]);
+        let held = mantra_model::held::resolve_held_parameters(&initial.model, &request).unwrap();
+        let held_initial = initial.with_held_parameters(&held).unwrap();
+        let policy = RuntimePolicy::default();
+
+        let rtr = fit_rtr(
+            &held_initial,
+            &population,
+            &policy,
+            &FitConfig {
+                max_iterations: 80,
+                ..FitConfig::default()
+            },
+        )
+        .unwrap();
+        assert!(rtr.converged);
+        assert_eq!(parameter(&rtr.model, "Ka"), held_ka_value);
+
+        let result = fit_joint_simultaneous_experimental(
+            &held_initial,
+            &population,
+            &policy,
+            &JointSimultaneousConfig {
+                logdet_curvature: LogDetCurvature::Exact,
+                ..config(SimultaneousMerit::LaplaceAtCurrentEta)
+            },
+        )
+        .unwrap();
+        assert!(result.converged, "{:?}", result.iterations.last());
+        assert_eq!(
+            parameter(&result.model, "Ka"),
+            held_ka_value,
+            "held Ka must stay byte-identical through the joint step"
+        );
+        for id in ["CL", "V"] {
+            let a = parameter(&result.model, id);
+            let b = parameter(&rtr.model, id);
+            assert!((a - b).abs() < 0.05 * b.abs(), "{id}: {a} vs rtr {b}");
+        }
+    }
+
+    /// Issue #210: a held **nonzero Omega group** (ETA_KA's own variance) under
+    /// `LogDetCurvature::Exact` — the Omega branch of `subject_half_logdet_jet_at`'s `is_omega`
+    /// predicate and `theta_hessian`'s `co_a - free_len`/`co_b - free_len` indexing is a separate
+    /// code path from the fixed/residual branch the structural-hold test above exercises; a bug in
+    /// one would not be caught by a test of only the other.
+    #[test]
+    fn held_nonzero_omega_group_converges_near_rtr_under_exact_logdet_curvature() {
+        let (initial, population) = fixture();
+        let block_id = initial.model.random_effects[0].id.clone();
+        let eta_ka_id = initial.model.random_effects[0].effects[2].clone();
+        assert_eq!(eta_ka_id.0, "ETA_KA");
+        let request = mantra_model::held::HeldParameterRequest::new(vec![
+            mantra_model::held::HeldTarget::RandomEffectGroup {
+                block: block_id,
+                effects: vec![eta_ka_id],
+            },
+        ]);
+        let held = mantra_model::held::resolve_held_parameters(&initial.model, &request).unwrap();
+        let held_initial = initial.with_held_parameters(&held).unwrap();
+        let held_variance = held_initial.model.random_effects[0].covariance[2][2];
+        let policy = RuntimePolicy::default();
+
+        let rtr = fit_rtr(
+            &held_initial,
+            &population,
+            &policy,
+            &FitConfig {
+                max_iterations: 80,
+                ..FitConfig::default()
+            },
+        )
+        .unwrap();
+        assert!(rtr.converged);
+        assert_eq!(rtr.model.random_effects[0].covariance[2][2], held_variance);
+
+        let result = fit_joint_simultaneous_experimental(
+            &held_initial,
+            &population,
+            &policy,
+            &JointSimultaneousConfig {
+                logdet_curvature: LogDetCurvature::Exact,
+                ..config(SimultaneousMerit::LaplaceAtCurrentEta)
+            },
+        )
+        .unwrap();
+        assert!(result.converged, "{:?}", result.iterations.last());
+        assert_eq!(
+            result.model.random_effects[0].covariance[2][2], held_variance,
+            "held ETA_KA variance must stay byte-identical through the joint step"
         );
         for id in ["CL", "V", "Ka"] {
             let a = parameter(&result.model, id);

@@ -593,24 +593,32 @@ struct LogDetFirstOrder {
     /// `½ log det H_i` (from the damped-if-needed Cholesky factor).
     value: f64,
     h_inverse: Vec<Vec<f64>>,
-    /// `dH_i/d(theta_c)`, `theta_dim` matrices of `q x q` (Omega coordinates from the closed form).
+    /// `dH_i/d(theta_c)`, `free_len + m` matrices of `q x q` (free fixed/residual positions in
+    /// `free_theta_prefix_positions` order, then free Omega coordinates from the closed form) —
+    /// issue #210.
     dh_dtheta: Vec<Vec<Vec<f64>>>,
     /// `dH_i/d(eta_a)`, `q` matrices of `q x q`.
     dh_deta: Vec<Vec<Vec<f64>>>,
     damping: f64,
 }
 
+/// Issue #210: `model` locates the eta block inside the raw joint AD tensors (`mantra-engine`'s
+/// AD always differentiates every *declared* fixed/residual coordinate — held or not — so
+/// `eta_pos` must stay full-indexed) and selects which raw fixed/residual positions survive into
+/// `dh_dtheta`, via `free_theta_prefix_positions`, exactly like `subject_joint_blocks_at`.
 #[allow(clippy::needless_range_loop)]
 fn logdet_first_order(
-    p: usize,
-    r: usize,
+    model: &ExecutableModelPlan,
     eta_hessian: &[Vec<f64>],
     higher: &HigherOrderDual,
     precomputed: &OmegaPrecomputedDerivatives,
 ) -> Result<LogDetFirstOrder> {
+    let p_full = model.fixed_parameter_ids.len();
+    let r_full = model.residual_parameter_ids().len();
+    let free_positions = free_theta_prefix_positions(model);
     let q = eta_hessian.len();
     let m = precomputed.m;
-    let eta_pos = |k: usize| p + r + k;
+    let eta_pos = |k: usize| p_full + r_full + k;
     let mut damping = 0.0_f64;
     let lower = mantra_model::cholesky_with_damping_floor(eta_hessian, &mut damping)?;
     let value: f64 = (0..q).map(|i| lower[i][i].ln()).sum();
@@ -628,9 +636,11 @@ fn logdet_first_order(
             .map(|k| (0..q).map(|l| entry(k, l)).collect())
             .collect()
     };
-    let mut dh_dtheta = Vec::with_capacity(p + r + m);
-    for c in 0..(p + r) {
-        dh_dtheta.push(matrix_of(&|k, l| higher.d3[[eta_pos(k), eta_pos(l), c]]));
+    let mut dh_dtheta = Vec::with_capacity(free_positions.len() + m);
+    for &full_c in &free_positions {
+        dh_dtheta.push(matrix_of(&|k, l| {
+            higher.d3[[eta_pos(k), eta_pos(l), full_c]]
+        }));
     }
     for co in 0..m {
         dh_dtheta.push(matrix_of(&|k, l| precomputed.d1_omega_inv[co][k][l]));
@@ -674,8 +684,6 @@ pub fn subject_half_logdet_and_gradient_at(
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<f64>, f64)> {
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
     let higher = conditional_nll_joint_third_order_derivatives(
         model,
         subject,
@@ -683,7 +691,7 @@ pub fn subject_half_logdet_and_gradient_at(
         GradingPolicy::HessianVector,
         generic_ode_solver,
     )?;
-    let first = logdet_first_order(p, r, eta_hessian, &higher, precomputed)?;
+    let first = logdet_first_order(model, eta_hessian, &higher, precomputed)?;
     let theta_gradient: Vec<f64> = first
         .dh_dtheta
         .iter()
@@ -738,13 +746,15 @@ pub fn subject_half_logdet_jet_at(
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectLogDetJet> {
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let p_full = model.fixed_parameter_ids.len();
+    let r_full = model.residual_parameter_ids().len();
+    let free_positions = free_theta_prefix_positions(model);
+    let free_len = free_positions.len();
     let q = eta.len();
     let m = precomputed.m;
-    let theta_dim = p + r + m;
-    let eta_pos = |k: usize| p + r + k;
-    let is_omega = |c: usize| c >= p + r;
+    let theta_dim = free_len + m;
+    let eta_pos = |k: usize| p_full + r_full + k;
+    let is_omega = |c: usize| c >= free_len;
     let higher = conditional_nll_joint_higher_order_derivatives(
         model,
         subject,
@@ -752,7 +762,7 @@ pub fn subject_half_logdet_jet_at(
         GradingPolicy::Hessian,
         generic_ode_solver,
     )?;
-    let first = logdet_first_order(p, r, eta_hessian, &higher, precomputed)?;
+    let first = logdet_first_order(model, eta_hessian, &higher, precomputed)?;
     let h_inverse = &first.h_inverse;
     let multiply = |a: &[Vec<f64>], b: &[Vec<f64>]| -> Vec<Vec<f64>> {
         (0..q)
@@ -799,9 +809,11 @@ pub fn subject_half_logdet_jet_at(
     for a in 0..theta_dim {
         for b in 0..=a {
             let direct = if !is_omega(a) && !is_omega(b) {
-                half_trace_with(&|k, l| higher.d4[[eta_pos(k), eta_pos(l), a, b]])
+                half_trace_with(&|k, l| {
+                    higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
+                })
             } else if is_omega(a) && is_omega(b) {
-                let (co_a, co_b) = (a - (p + r), b - (p + r));
+                let (co_a, co_b) = (a - free_len, b - free_len);
                 half_trace_with(&|k, l| precomputed.d2_omega_inv[co_a][co_b][k][l])
             } else {
                 0.0
@@ -815,7 +827,9 @@ pub fn subject_half_logdet_jet_at(
     for c in 0..theta_dim {
         for a in 0..q {
             let direct = if !is_omega(c) {
-                half_trace_with(&|k, l| higher.d4[[eta_pos(k), eta_pos(l), c, eta_pos(a)]])
+                half_trace_with(&|k, l| {
+                    higher.d4[[eta_pos(k), eta_pos(l), free_positions[c], eta_pos(a)]]
+                })
             } else {
                 0.0
             };
@@ -2887,6 +2901,138 @@ mod tests {
 
     fn subject_ref(subject: &mantra_data::SubjectEvents) -> &mantra_data::SubjectEvents {
         subject
+    }
+
+    /// Issue #210: with a held structural parameter (Ka), `subject_half_logdet_and_gradient_at`'s
+    /// `theta_gradient` must (a) actually shrink to `free_len + m` — strictly shorter than the
+    /// unheld `p_full + r_full + m` — rather than silently keeping the held coordinate's slot, and
+    /// (b) its surviving entries must still match central differences of the log-determinant value
+    /// along each *free* coordinate. A plausible wrong implementation that iterated
+    /// `free_theta_prefix_positions` for the loop bound but still read `higher.d3` at the loop
+    /// counter `c` (rather than `free_positions[c]`) would read the wrong raw tensor slot for every
+    /// residual coordinate (whose raw position is offset by `p_full`, not `free_len`'s prefix) and
+    /// fail the finite-difference check below, even though the length would look right.
+    #[test]
+    fn half_logdet_gradient_excludes_a_held_structural_parameter_and_still_matches_finite_differences(
+    ) {
+        let model = load_model_package(include_bytes!(
+            "../../../validation/basic/fixtures/simple_initial.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let document = mantra_data::load_event_document(include_bytes!(
+            "../../../validation/basic/fixtures/simple_population.events.json"
+        ))
+        .unwrap()
+        .document;
+        let population = compile_events(&document.records).unwrap();
+        let ka_id = model
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "Ka")
+            .unwrap()
+            .id
+            .clone();
+        let request = mantra_model::held::HeldParameterRequest::new(vec![
+            mantra_model::held::HeldTarget::Parameter { id: ka_id },
+        ]);
+        let held = mantra_model::held::resolve_held_parameters(&model.model, &request).unwrap();
+        let model = model.with_held_parameters(&held).unwrap();
+
+        let policy = RuntimePolicy::default();
+        let solver = policy.generic_ode_solver;
+        let subject = population.subjects[1].clone();
+        let eta: Vec<f64> = mantra_engine::evaluate_subject_seeded(&model, &subject, &policy, None)
+            .unwrap()
+            .eta
+            .iter()
+            .enumerate()
+            .map(|(k, e)| e + if k % 2 == 0 { 0.05 } else { -0.04 })
+            .collect();
+
+        let full_len = model.fixed_parameter_ids.len() + model.residual_parameter_ids().len();
+        let free_len =
+            model.free_fixed_parameter_ids().len() + model.free_residual_parameter_ids().len();
+        assert!(free_len < full_len, "fixture must actually hold something");
+
+        let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+        let m = precomputed.m;
+        let blocks = subject_joint_blocks_at(&model, &subject, &eta, &precomputed, solver).unwrap();
+        let (_, theta_gradient, _, damping) = subject_half_logdet_and_gradient_at(
+            &model,
+            &subject,
+            &eta,
+            &blocks.eta_hessian,
+            &precomputed,
+            solver,
+        )
+        .unwrap();
+        assert_eq!(
+            damping, 0.0,
+            "H_etaeta must be positive definite at the test point"
+        );
+        assert_eq!(
+            theta_gradient.len(),
+            free_len + m,
+            "held Ka must be excluded from theta_gradient, not merely zeroed"
+        );
+
+        // Finite-difference cross-check along every free fixed/residual coordinate (Ka excluded by
+        // construction). Fixed and residual charts are perturbed separately, offset in
+        // `theta_gradient` exactly like `free_theta_prefix_positions`: free fixed positions first,
+        // then free residual.
+        let value_at = |model: &ExecutableModelPlan| -> f64 {
+            let precomputed = OmegaPrecomputedDerivatives::new(&model.omega).unwrap();
+            let blocks =
+                subject_joint_blocks_at(model, &subject, &eta, &precomputed, solver).unwrap();
+            let (value, _, _, damping) = subject_half_logdet_and_gradient_at(
+                model,
+                &subject,
+                &eta,
+                &blocks.eta_hessian,
+                &precomputed,
+                solver,
+            )
+            .unwrap();
+            assert_eq!(damping, 0.0);
+            value
+        };
+        let h = 1e-4;
+        let free_fixed_len = model.free_fixed_parameter_ids().len();
+        let free_fixed0 = model.free_fixed_coordinates();
+        for c in 0..free_fixed_len {
+            let mut plus = free_fixed0.clone();
+            plus[c] += h;
+            let mut minus = free_fixed0.clone();
+            minus[c] -= h;
+            let fd = (value_at(&model.with_free_fixed_coordinates(&plus).unwrap())
+                - value_at(&model.with_free_fixed_coordinates(&minus).unwrap()))
+                / (2.0 * h);
+            assert!(
+                (theta_gradient[c] - fd).abs() < 1e-5 * fd.abs().max(1.0),
+                "free fixed coordinate {c}: exact {} vs fd {fd}",
+                theta_gradient[c]
+            );
+        }
+        let free_residual0 = model.free_residual_log_coordinates();
+        for c in 0..free_residual0.len() {
+            let mut plus = free_residual0.clone();
+            plus[c] += h;
+            let mut minus = free_residual0.clone();
+            minus[c] -= h;
+            let fd = (value_at(&model.with_free_residual_log_coordinates(&plus).unwrap())
+                - value_at(&model.with_free_residual_log_coordinates(&minus).unwrap()))
+                / (2.0 * h);
+            let out = free_fixed_len + c;
+            assert!(
+                (theta_gradient[out] - fd).abs() < 1e-5 * fd.abs().max(1.0),
+                "free residual coordinate {c}: exact {} vs fd {fd}",
+                theta_gradient[out]
+            );
+        }
     }
 
     /// `subject_half_logdet_jet_at`'s three Hessian blocks against central differences of the

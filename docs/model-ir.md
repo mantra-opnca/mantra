@@ -641,8 +641,10 @@ positive definite and is inverted whole, so every consumer of that matrix needs 
 the chart reduction — including the exact population Laplace closure
 (`OmegaPrecomputedDerivatives::for_omega`, `subject_joint_blocks_at` and the theta-space assembly
 around them in `crates/mantra-information/src/population_conditional_nll_closure.rs`), so `mantra
-fit` reaches a genuine fitted point for a held-nonzero declaration on every `OptimizerKind` except
-`joint-simultaneous` (issue #21's own closure has not been extended the same way). A held-zero
+fit` reaches a genuine fitted point for a held-nonzero declaration on every `OptimizerKind`,
+including `joint-simultaneous` (issue #210 extended its own log-determinant derivative assembly —
+`logdet_first_order`, `subject_half_logdet_and_gradient_at`, `subject_half_logdet_jet_at` — to the
+same free-coordinate space `subject_joint_blocks_at` already used). A held-zero
 entry is the harder, genuinely deterministic boundary case: the corresponding eta is provably
 always exactly `0` (value *and* every derivative order), which needs excluding that row/column from
 `Omega⁻¹`/its log-determinant entirely — not merely from the fitting chart — and masking the eta's
@@ -664,6 +666,22 @@ run. See `validation/parameter_holding/README.md` for the full worked example, i
 grammar-reduction oracle is valid for a held structural parameter or a held-zero group but not for
 a held-*nonzero* covariance entry (its eta still genuinely varies per subject; dropping it from the
 grammar would silently change the estimation problem, not merely simplify it).
+
+A `mantra fit ... --held-request REQUEST --bundle DIR` invocation persists the resolved request
+itself as an optional run bundle artifact, `DIR/held-request.json` (manifest artifact name
+`held-request`, kind `held_parameter_request`), tracked in `manifest.json` with the same
+SHA-256/byte-length verification as every other artifact — written only when `--held-request` was
+supplied, exactly like `uncertainty-request.json`. Its content is the identical
+`HeldParameterRequest` document also embedded in `estimates.json`'s own `held` field (`FitResult`'s
+`held: Option<HeldParameterRequest>`, reconstructed from the fitted plan's own held annotations via
+`held_parameter_request()`) — the two must always agree, which is how a caller confirms a bundled
+fit's `HeldFixed { declared_value }` uncertainty reporting (above) reflects the same declaration
+that actually ran. Because `--held-request` reads any JSON file at the given path with no
+bundle-specific logic, pointing it at `DIR/held-request.json` on a fresh `mantra fit` (or `mantra
+uncertainty`) invocation reproduces the identical held analysis from a bundle's own inputs — this is
+an ordinary fit replay, not a claim that `mantra verify-bundle`'s hash/size check itself re-runs
+anything. See `validation/parameter_holding/README.md`'s "Run bundle artifacts" section for the
+worked transcript.
 
 **Random-effect transforms (issue #110).** A model may declare `ScientificModel.
 random_effect_transforms`, a list of `RandomEffectTransformDeclaration`s: each names one raw

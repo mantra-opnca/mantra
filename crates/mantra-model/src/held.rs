@@ -613,19 +613,19 @@ impl ExecutableModelPlan {
 
     /// Rejects a plan with *any* held parameter — structural, residual, or Omega/Pi, zero or
     /// nonzero — for a consumer that does not yet restrict its own computation to the free
-    /// coordinate space (issue #199). This is broader than [`Self::reject_held_zero_omega`]:
-    /// while the grammar/compile layer (`resolve_held_parameters`, `omega_free_indices`,
-    /// `expand_omega_like`/`expand_pi_like`) and the per-subject conditional-mode search
-    /// (`mantra_engine::conditional_nll_gradient_hessian`/`conditional_nll_gradient`/
-    /// `subject_data_fisher_information`, including the held-zero case) correctly support
-    /// holding end to end, **the population-level exact Laplace closure's gradient/Hessian
-    /// (`mantra-information`) has not yet been restricted to the free coordinate space** — it
-    /// still differentiates every structural/residual/Omega coordinate, held or not. Applying a
-    /// held declaration through it today would silently misalign
-    /// `mantra_fit::block_offsets`'s slicing (a length that no longer matches the closure's own
-    /// output) rather than erroring, which is exactly the silent-wrong-result class of bug this
-    /// codebase's invariants forbid — so every population-level exact-closure entry point rejects
-    /// explicitly here until that extension lands, rather than exposing it.
+    /// coordinate space (issue #199; the exact Laplace closure and `JointSimultaneous` were both
+    /// extended for this by issue #210, so neither calls this guard anymore). This is broader than
+    /// [`Self::reject_held_zero_omega`]: while the grammar/compile layer (`resolve_held_parameters`,
+    /// `omega_free_indices`, `expand_omega_like`/`expand_pi_like`) and the per-subject
+    /// conditional-mode search (`mantra_engine::conditional_nll_gradient_hessian`/
+    /// `conditional_nll_gradient`/`subject_data_fisher_information`, including the held-zero case)
+    /// correctly support holding end to end, each remaining caller of this guard has its own
+    /// distinct gradient/Hessian assembly that still differentiates every structural/residual/Omega
+    /// coordinate, held or not, rather than restricting to the free coordinate space — applying a
+    /// held declaration through one today would silently misalign a slicing step (a length that no
+    /// longer matches that assembly's own output) rather than erroring, which is exactly the
+    /// silent-wrong-result class of bug this codebase's invariants forbid. Each such consumer
+    /// rejects explicitly here until it is individually extended, rather than exposing the bug.
     pub fn reject_any_held(&self, context: &str) -> Result<()> {
         if !self.has_any_held_parameters() {
             return Ok(());
