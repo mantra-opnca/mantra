@@ -7321,7 +7321,7 @@ pub(crate) fn seed_joint_higher_order_through_directed(
     BTreeMap<SemanticId, HigherOrderDual>,
     BTreeMap<SemanticId, HigherOrderDual>,
 ) {
-    model.seed_joint_higher_order_through_directed(eta, max_order, policy, fixed_direction, None, &[])
+    model.seed_joint_higher_order_through_directed(eta, max_order, policy, fixed_direction)
 }
 
 /// The `HigherOrderDual` sibling of `simulate_subject_ode_forward_second_order`, needed for the

@@ -3,7 +3,7 @@
 //! analogue of `ode_second_order_independent_oracle_validation.rs`.
 //!
 //! `simulate_subject_with_second_order_sensitivities` treats every fixed effect except the ones
-//! with an eta as constants (see `SecondOrderIndividualValue`'s doc comment in `mantra-model`);
+//! with an eta as constants (see `second_order_mammillary_values`'s doc comment in `mantra-model`);
 //! this fixture's only eta is on `CL`, so the oracle only needs `A`'s first and second partial
 //! derivatives with respect to `CL` (`V`/`Q1`/`V2`/`Q2`/`V3` held fixed at their nominal values) —
 //! `d^2A/dCL^2` is exactly the zero matrix, since `A` is linear in `CL`; the *solution*'s

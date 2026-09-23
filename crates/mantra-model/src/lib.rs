@@ -3124,64 +3124,16 @@ pub struct MatrixExponentialValues<T> {
     pub eliminations: Vec<(usize, T)>,
 }
 
+/// The compiled `one_compartment_linear` kernel's individual clearance, volume, and absorption
+/// rate (if extravascular) — generic over derivative order via `T: DualNumber` (issue #214): the
+/// same carrier serves the value-only, forward, second-order, joint second-order, and joint
+/// higher-order cases, one per instantiation of `T` (`ForwardValue` at dimension 0, `ForwardValue`,
+/// `SecondOrderDual`, `SecondOrderDual`, `HigherOrderDual` respectively).
 #[derive(Debug, Clone, PartialEq)]
-pub struct IndividualValues {
-    pub clearance: f64,
-    pub volume: f64,
-    pub absorption_rate: Option<f64>,
-}
-
-/// One compiled individual parameter together with exact forward derivatives in the
-/// executable plan's declared coordinate orders. Fixed-effect derivatives are with respect
-/// to `fixed_log_coordinates()`; random-effect derivatives are with respect to `eta_ids`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DifferentiatedValue {
-    pub value: f64,
-    pub fixed_log_derivatives: Vec<f64>,
-    pub eta_derivatives: Vec<f64>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct DifferentiatedIndividualValues {
-    pub clearance: DifferentiatedValue,
-    pub volume: DifferentiatedValue,
-    pub absorption_rate: Option<DifferentiatedValue>,
-}
-
-/// One compiled individual parameter together with its exact eta-gradient and eta-Hessian
-/// (`eta_ids` order). Unlike `DifferentiatedValue`, fixed effects are treated as constants here
-/// (zero gradient/Hessian contribution) — this is scoped to the conditional-mode objective's
-/// eta-only second-order closure; see `ExecutableModelPlan::second_order_individual_values`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SecondOrderIndividualValue {
-    pub value: f64,
-    pub eta_gradient: Vec<f64>,
-    pub eta_hessian: Vec<Vec<f64>>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SecondOrderIndividualValues {
-    pub clearance: SecondOrderIndividualValue,
-    pub volume: SecondOrderIndividualValue,
-    pub absorption_rate: Option<SecondOrderIndividualValue>,
-}
-
-/// One compiled individual parameter together with its exact gradient and Hessian in the *joint*
-/// `[fixed_log; eta]` coordinate (`fixed_parameter_ids` order, then `eta_ids` order — the same
-/// convention `DifferentiatedValue`'s split uses) — the population-level (issue #25) extension of
-/// `SecondOrderIndividualValue`, which treats fixed effects as constants.
-#[derive(Debug, Clone, PartialEq)]
-pub struct JointSecondOrderIndividualValue {
-    pub value: f64,
-    pub gradient: Vec<f64>,
-    pub hessian: Vec<Vec<f64>>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct JointSecondOrderIndividualValues {
-    pub clearance: JointSecondOrderIndividualValue,
-    pub volume: JointSecondOrderIndividualValue,
-    pub absorption_rate: Option<JointSecondOrderIndividualValue>,
+pub struct IndividualValues<T> {
+    pub clearance: T,
+    pub volume: T,
+    pub absorption_rate: Option<T>,
 }
 
 /// How a joint `[fixed_log; eta]` `HigherOrderDual` carrier is seeded.
@@ -3217,17 +3169,6 @@ impl Default for JointJetSeeding<'_> {
             max_order: 4,
         }
     }
-}
-
-/// One compiled individual parameter's full `HigherOrderDual` (value plus gradient/Hessian/third-
-/// /fourth-order tensors) in the same joint `[fixed_log; eta]` coordinate as
-/// `JointSecondOrderIndividualValue` — the issue #27 extension of that type to third and fourth
-/// order, needed for the Laplace log-determinant term's exact `theta`-sensitivity.
-#[derive(Debug, Clone, PartialEq)]
-pub struct JointHigherOrderIndividualValues {
-    pub clearance: HigherOrderDual,
-    pub volume: HigherOrderDual,
-    pub absorption_rate: Option<HigherOrderDual>,
 }
 
 /// The compiled occasion-level random-effect block (issue #52 Stage 2): kappa ids, the Π
@@ -4146,7 +4087,81 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         Ok(plan)
     }
 
-    pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues> {
+    /// Evaluates the `one_compartment_linear` kernel's individual clearance, volume, and
+    /// absorption rate — generic over derivative order via `T: DualNumber` (issue #214): one body
+    /// serves every order, evaluated against `fixed`/`random` maps the caller has already seeded
+    /// (`seed_value`/`seed_fixed_and_random`/`seed_eta_second_order`/`seed_joint_second_order`/
+    /// `joint_higher_order_seeds`, occasion-kappa and `iov_lumped`-masking included via those
+    /// seeders' own `kappa`/`masked_indices` parameters and, for masking,
+    /// `with_transform_masked_definitions`).
+    pub fn individual_values_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<IndividualValues<T>> {
+        let kernel = self.analytical_kernel()?;
+        let definitions = &self.individual_parameter_definitions;
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+        let clearance = evaluate_individual_forward(
+            &kernel.clearance,
+            definitions,
+            fixed,
+            random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let volume = evaluate_individual_forward(
+            &kernel.volume,
+            definitions,
+            fixed,
+            random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let absorption_rate = kernel
+            .absorption_rate
+            .as_ref()
+            .map(|id| {
+                evaluate_individual_forward(
+                    id,
+                    definitions,
+                    fixed,
+                    random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
+            })
+            .transpose()?;
+        if !clearance.value().is_finite()
+            || clearance.value() <= 0.0
+            || !volume.value().is_finite()
+            || volume.value() <= 0.0
+        {
+            return Err(MantraError::Numerical(
+                "individual clearance and volume must be positive and finite".into(),
+            ));
+        }
+        if absorption_rate
+            .as_ref()
+            .is_some_and(|value| !value.value().is_finite() || value.value() <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "individual absorption rate must be positive and finite".into(),
+            ));
+        }
+        Ok(IndividualValues {
+            clearance,
+            volume,
+            absorption_rate,
+        })
+    }
+
+    fn individual_values_eta_dimension_check(&self, eta: &[f64]) -> Result<()> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -4154,13 +4169,15 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 self.eta_ids.len()
             )));
         }
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .zip(eta.iter().copied())
-            .collect();
-        self.individual_values_from_random(&random)
+        Ok(())
+    }
+
+    /// Value-only (`T = ForwardValue` at dimension 0) convenience wrapper.
+    pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues<ForwardValue>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_value(eta, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// Occasion-aware sibling of `individual_values` (issue #52 Stage 2): evaluates clearance,
@@ -4171,14 +4188,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         &self,
         eta: &[f64],
         kappa: &[f64],
-    ) -> Result<IndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    ) -> Result<IndividualValues<ForwardValue>> {
+        self.individual_values_eta_dimension_check(eta)?;
         if kappa.len() != self.kappa_dimension() {
             return Err(MantraError::Validation(format!(
                 "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
@@ -4186,81 +4197,9 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 self.kappa_dimension()
             )));
         }
-        let mut random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .zip(eta.iter().copied())
-            .collect();
-        if let Some(occasion_block) = &self.occasion_block {
-            random.extend(
-                occasion_block
-                    .kappa_ids
-                    .iter()
-                    .cloned()
-                    .zip(kappa.iter().copied()),
-            );
-        }
-        self.individual_values_from_random(&random)
-    }
-
-    fn individual_values_from_random(
-        &self,
-        random: &BTreeMap<SemanticId, f64>,
-    ) -> Result<IndividualValues> {
-        let kernel = self.analytical_kernel()?;
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), parameter.value))
-            .collect();
-        fixed.extend(
-            self.resolved_covariates
-                .iter()
-                .map(|(id, value)| (id.clone(), *value)),
-        );
-        let definitions = &self.individual_parameter_definitions;
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let clearance = evaluate_individual(
-            &kernel.clearance,
-            definitions,
-            &fixed,
-            random,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let volume = evaluate_individual(
-            &kernel.volume,
-            definitions,
-            &fixed,
-            random,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let absorption_rate = kernel
-            .absorption_rate
-            .as_ref()
-            .map(|id| {
-                evaluate_individual(id, definitions, &fixed, random, &mut cache, &mut visiting)
-            })
-            .transpose()?;
-        if !clearance.is_finite() || clearance <= 0.0 || !volume.is_finite() || volume <= 0.0 {
-            return Err(MantraError::Numerical(
-                "individual clearance and volume must be positive and finite".into(),
-            ));
-        }
-        if absorption_rate.is_some_and(|value| !value.is_finite() || value <= 0.0) {
-            return Err(MantraError::Numerical(
-                "individual absorption rate must be positive and finite".into(),
-            ));
-        }
-        Ok(IndividualValues {
-            clearance,
-            volume,
-            absorption_rate,
-        })
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// Whether execution must keep doses at their nominal time and resolve them against the
@@ -4360,121 +4299,11 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     pub fn differentiated_individual_values(
         &self,
         eta: &[f64],
-    ) -> Result<DifferentiatedIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.analytical_kernel()?;
-        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut derivatives = vec![0.0; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    derivatives[index] = d1;
-                }
-                (
-                    parameter.id.clone(),
-                    ForwardValue {
-                        value: parameter.value,
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
+    ) -> Result<IndividualValues<ForwardValue>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_fixed_and_random(eta);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut derivatives = vec![0.0; dimension];
-                derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
-                (
-                    id,
-                    ForwardValue {
-                        value: eta[index],
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let clearance = evaluate_individual_forward(
-            &kernel.clearance,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let volume = evaluate_individual_forward(
-            &kernel.volume,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let absorption_rate = kernel
-            .absorption_rate
-            .as_ref()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .transpose()?;
-        if !clearance.value.is_finite()
-            || clearance.value <= 0.0
-            || !volume.value.is_finite()
-            || volume.value <= 0.0
-        {
-            return Err(MantraError::Numerical(
-                "individual clearance and volume must be positive and finite".into(),
-            ));
-        }
-        if absorption_rate
-            .as_ref()
-            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "individual absorption rate must be positive and finite".into(),
-            ));
-        }
-        let split = |value: ForwardValue| DifferentiatedValue {
-            value: value.value,
-            fixed_log_derivatives: value.derivatives[..self.fixed_parameter_ids.len()].to_vec(),
-            eta_derivatives: value.derivatives[self.fixed_parameter_ids.len()..].to_vec(),
-        };
-        Ok(DifferentiatedIndividualValues {
-            clearance: split(clearance),
-            volume: split(volume),
-            absorption_rate: absorption_rate.map(split),
-        })
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// Exact eta-gradient and eta-Hessian of each compiled individual parameter, via the same
@@ -4484,23 +4313,11 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     pub fn second_order_individual_values(
         &self,
         eta: &[f64],
-    ) -> Result<SecondOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let dimension = self.eta_ids.len();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| (id, seeded_second_order_dual(eta[index], index, dimension)))
-            .collect();
-        self.second_order_individual_values_from_random(&random, dimension)
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// "Transform-masked-to-zero" (issue #110): returns a plan whose
@@ -4565,31 +4382,12 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
-    ) -> Result<SecondOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let dimension = self.eta_ids.len();
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let dual = if masked_indices.contains(&index) {
-                    SecondOrderDual::constant(0.0, dimension)
-                } else {
-                    seeded_second_order_dual(eta[index], index, dimension)
-                };
-                (id, dual)
-            })
-            .collect();
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, masked_indices);
+        self.extend_fixed_with_covariates(&mut fixed);
         self.with_transform_masked_definitions(masked_indices)
-            .second_order_individual_values_from_random(&random, dimension)
+            .individual_values_forward(&fixed, &random)
     }
 
     /// Occasion-aware sibling of `second_order_individual_values` (issue #52 Stage 2): exact
@@ -4605,14 +4403,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         &self,
         eta: &[f64],
         kappa: &[f64],
-    ) -> Result<SecondOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
         if kappa.len() != self.kappa_dimension() {
             return Err(MantraError::Validation(format!(
                 "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
@@ -4620,110 +4412,9 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 self.kappa_dimension()
             )));
         }
-        let dimension = self.eta_ids.len() + kappa.len();
-        let mut random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| (id, seeded_second_order_dual(eta[index], index, dimension)))
-            .collect();
-        if let Some(occasion_block) = &self.occasion_block {
-            let offset = self.eta_ids.len();
-            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
-                |(index, id)| {
-                    (
-                        id,
-                        seeded_second_order_dual(kappa[index], offset + index, dimension),
-                    )
-                },
-            ));
-        }
-        self.second_order_individual_values_from_random(&random, dimension)
-    }
-
-    fn second_order_individual_values_from_random(
-        &self,
-        random: &BTreeMap<SemanticId, SecondOrderDual>,
-        dimension: usize,
-    ) -> Result<SecondOrderIndividualValues> {
-        let kernel = self.analytical_kernel()?;
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual::constant(parameter.value, dimension),
-                )
-            })
-            .collect();
+        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let clearance = evaluate_individual_forward(
-            &kernel.clearance,
-            definitions,
-            &fixed,
-            random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let volume = evaluate_individual_forward(
-            &kernel.volume,
-            definitions,
-            &fixed,
-            random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let absorption_rate = kernel
-            .absorption_rate
-            .as_ref()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .transpose()?;
-        if !clearance.value.is_finite()
-            || clearance.value <= 0.0
-            || !volume.value.is_finite()
-            || volume.value <= 0.0
-        {
-            return Err(MantraError::Numerical(
-                "individual clearance and volume must be positive and finite".into(),
-            ));
-        }
-        if absorption_rate
-            .as_ref()
-            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "individual absorption rate must be positive and finite".into(),
-            ));
-        }
-        let split = |value: SecondOrderDual| SecondOrderIndividualValue {
-            value: value.value,
-            eta_gradient: value.gradient,
-            eta_hessian: value.hessian,
-        };
-        Ok(SecondOrderIndividualValues {
-            clearance: split(clearance),
-            volume: split(volume),
-            absorption_rate: absorption_rate.map(split),
-        })
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// Exact gradient and Hessian of each compiled individual parameter in the *joint*
@@ -4738,30 +4429,11 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     pub fn joint_second_order_individual_values(
         &self,
         eta: &[f64],
-    ) -> Result<JointSecondOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let fixed = self.joint_second_order_fixed_seeds(dimension);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                (
-                    id,
-                    seeded_second_order_dual(eta[index], p + index, dimension),
-                )
-            })
-            .collect();
-        self.joint_second_order_individual_values_from_maps(&fixed, &random)
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// As [`Self::joint_second_order_individual_values`], but every eta index in
@@ -4774,33 +4446,12 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         &self,
         eta: &[f64],
         masked_indices: &[usize],
-    ) -> Result<JointSecondOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let fixed = self.joint_second_order_fixed_seeds(dimension);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let dual = if masked_indices.contains(&index) {
-                    SecondOrderDual::constant(0.0, dimension)
-                } else {
-                    seeded_second_order_dual(eta[index], p + index, dimension)
-                };
-                (id, dual)
-            })
-            .collect();
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, masked_indices);
+        self.extend_fixed_with_covariates(&mut fixed);
         self.with_transform_masked_definitions(masked_indices)
-            .joint_second_order_individual_values_from_maps(&fixed, &random)
+            .individual_values_forward(&fixed, &random)
     }
 
     /// Occasion-aware sibling of [`Self::joint_second_order_individual_values`] (issue #52 Stage 4):
@@ -4815,14 +4466,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         &self,
         eta: &[f64],
         kappa: &[f64],
-    ) -> Result<JointSecondOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
         if kappa.len() != self.kappa_dimension() {
             return Err(MantraError::Validation(format!(
                 "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
@@ -4830,144 +4475,9 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 self.kappa_dimension()
             )));
         }
-        let p = self.fixed_parameter_ids.len();
-        let q = self.eta_ids.len();
-        let dimension = p + q + kappa.len();
-        let fixed = self.joint_second_order_fixed_seeds(dimension);
-        let mut random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                (
-                    id,
-                    seeded_second_order_dual(eta[index], p + index, dimension),
-                )
-            })
-            .collect();
-        if let Some(occasion_block) = &self.occasion_block {
-            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
-                |(index, id)| {
-                    (
-                        id,
-                        seeded_second_order_dual(kappa[index], p + q + index, dimension),
-                    )
-                },
-            ));
-        }
-        self.joint_second_order_individual_values_from_maps(&fixed, &random)
-    }
-
-    /// The fixed-effect seeds of a joint second-order carrier of the given `dimension`: every
-    /// estimated fixed effect carries its domain chart's exact first- and second-order coordinate
-    /// derivatives at its own `fixed_parameter_ids` slot; every other parameter is a constant.
-    fn joint_second_order_fixed_seeds(
-        &self,
-        dimension: usize,
-    ) -> BTreeMap<SemanticId, SecondOrderDual> {
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut gradient = vec![0.0; dimension];
-                let mut hessian = vec![vec![0.0; dimension]; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    gradient[index] = d1;
-                    hessian[index][index] = d2;
-                }
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual {
-                        value: parameter.value,
-                        gradient,
-                        hessian,
-                    },
-                )
-            })
-            .collect();
+        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        fixed
-    }
-
-    /// Shared tail of the joint second-order evaluators: runs the generic forward-mode evaluator
-    /// over already-seeded `fixed`/`random` maps and validates the resulting kernel parameters.
-    fn joint_second_order_individual_values_from_maps(
-        &self,
-        fixed: &BTreeMap<SemanticId, SecondOrderDual>,
-        random: &BTreeMap<SemanticId, SecondOrderDual>,
-    ) -> Result<JointSecondOrderIndividualValues> {
-        let kernel = self.analytical_kernel()?;
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let clearance = evaluate_individual_forward(
-            &kernel.clearance,
-            definitions,
-            fixed,
-            random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let volume = evaluate_individual_forward(
-            &kernel.volume,
-            definitions,
-            fixed,
-            random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let absorption_rate = kernel
-            .absorption_rate
-            .as_ref()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    fixed,
-                    random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .transpose()?;
-        if !clearance.value.is_finite()
-            || clearance.value <= 0.0
-            || !volume.value.is_finite()
-            || volume.value <= 0.0
-        {
-            return Err(MantraError::Numerical(
-                "individual clearance and volume must be positive and finite".into(),
-            ));
-        }
-        if absorption_rate
-            .as_ref()
-            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "individual absorption rate must be positive and finite".into(),
-            ));
-        }
-        let split = |value: SecondOrderDual| JointSecondOrderIndividualValue {
-            value: value.value,
-            gradient: value.gradient,
-            hessian: value.hessian,
-        };
-        Ok(JointSecondOrderIndividualValues {
-            clearance: split(clearance),
-            volume: split(volume),
-            absorption_rate: absorption_rate.map(split),
-        })
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// Seeds the fixed-effect and eta `HigherOrderDual` maps for a joint `[fixed_log; eta]` carrier
@@ -5374,33 +4884,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let mut fixed = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    ForwardValue::constant(parameter.value, 0),
-                )
-            })
-            .collect();
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let mut random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .zip(eta.iter().map(|value| ForwardValue::constant(*value, 0)))
-            .collect();
-        if let Some(occasion_block) = &self.occasion_block {
-            random.extend(
-                occasion_block
-                    .kappa_ids
-                    .iter()
-                    .cloned()
-                    .zip(kappa.iter().map(|value| ForwardValue::constant(*value, 0))),
-            );
-        }
         Ok((fixed, random))
     }
 
@@ -5433,37 +4918,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let dimension = self.eta_ids.len() + kappa.len();
-        let mut fixed = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual::constant(parameter.value, dimension),
-                )
-            })
-            .collect();
+        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let mut random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| (id, seeded_second_order_dual(eta[index], index, dimension)))
-            .collect();
-        if let Some(occasion_block) = &self.occasion_block {
-            let offset = self.eta_ids.len();
-            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
-                |(index, id)| {
-                    (
-                        id,
-                        seeded_second_order_dual(kappa[index], offset + index, dimension),
-                    )
-                },
-            ));
-        }
         Ok((fixed, random))
     }
 
@@ -5495,32 +4951,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let p = self.fixed_parameter_ids.len();
-        let q = self.eta_ids.len();
-        let dimension = p + q + kappa.len();
-        let fixed = self.joint_second_order_fixed_seeds(dimension);
-        let mut random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                (
-                    id,
-                    seeded_second_order_dual(eta[index], p + index, dimension),
-                )
-            })
-            .collect();
-        if let Some(occasion_block) = &self.occasion_block {
-            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
-                |(index, id)| {
-                    (
-                        id,
-                        seeded_second_order_dual(kappa[index], p + q + index, dimension),
-                    )
-                },
-            ));
-        }
+        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
 
@@ -5555,32 +4987,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let mut fixed = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    ForwardValue::constant(parameter.value, 0),
-                )
-            })
-            .collect();
+        let (mut fixed, random) = self.seed_value(eta, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let value = if masked_indices.contains(&index) {
-                    0.0
-                } else {
-                    eta[index]
-                };
-                (id, ForwardValue::constant(value, 0))
-            })
-            .collect();
         Ok((fixed, random))
     }
 
@@ -5611,33 +5019,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let dimension = self.eta_ids.len();
-        let mut fixed = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual::constant(parameter.value, dimension),
-                )
-            })
-            .collect();
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let dual = if masked_indices.contains(&index) {
-                    SecondOrderDual::constant(0.0, dimension)
-                } else {
-                    seeded_second_order_dual(eta[index], index, dimension)
-                };
-                (id, dual)
-            })
-            .collect();
         Ok((fixed, random))
     }
 
@@ -5669,23 +5052,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let fixed = self.joint_second_order_fixed_seeds(dimension);
-        let random = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let dual = if masked_indices.contains(&index) {
-                    SecondOrderDual::constant(0.0, dimension)
-                } else {
-                    seeded_second_order_dual(eta[index], p + index, dimension)
-                };
-                (id, dual)
-            })
-            .collect();
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, masked_indices);
+        self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
 
@@ -5701,7 +5069,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     pub fn joint_higher_order_individual_values(
         &self,
         eta: &[f64],
-    ) -> Result<JointHigherOrderIndividualValues> {
+    ) -> Result<IndividualValues<HigherOrderDual>> {
         self.joint_higher_order_individual_values_seeded(eta, &JointJetSeeding::default())
     }
 
@@ -5711,16 +5079,10 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         &self,
         eta: &[f64],
         seeding: &JointJetSeeding<'_>,
-    ) -> Result<JointHigherOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    ) -> Result<IndividualValues<HigherOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        self.joint_higher_order_individual_values_from_maps(&fixed, &random)
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// As [`Self::joint_higher_order_individual_values_seeded`], but every eta index in
@@ -5736,84 +5098,11 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         eta: &[f64],
         seeding: &JointJetSeeding<'_>,
         masked_indices: &[usize],
-    ) -> Result<JointHigherOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    ) -> Result<IndividualValues<HigherOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
         let (fixed, random) = self.joint_higher_order_seeds_masked(eta, seeding, masked_indices)?;
         self.with_transform_masked_definitions(masked_indices)
-            .joint_higher_order_individual_values_from_maps(&fixed, &random)
-    }
-
-    fn joint_higher_order_individual_values_from_maps(
-        &self,
-        fixed: &BTreeMap<SemanticId, HigherOrderDual>,
-        random: &BTreeMap<SemanticId, HigherOrderDual>,
-    ) -> Result<JointHigherOrderIndividualValues> {
-        let kernel = self.analytical_kernel()?;
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let clearance = evaluate_individual_forward(
-            &kernel.clearance,
-            definitions,
-            fixed,
-            random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let volume = evaluate_individual_forward(
-            &kernel.volume,
-            definitions,
-            fixed,
-            random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let absorption_rate = kernel
-            .absorption_rate
-            .as_ref()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    fixed,
-                    random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .transpose()?;
-        if !clearance.value.is_finite()
-            || clearance.value <= 0.0
-            || !volume.value.is_finite()
-            || volume.value <= 0.0
-        {
-            return Err(MantraError::Numerical(
-                "individual clearance and volume must be positive and finite".into(),
-            ));
-        }
-        if absorption_rate
-            .as_ref()
-            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "individual absorption rate must be positive and finite".into(),
-            ));
-        }
-        Ok(JointHigherOrderIndividualValues {
-            clearance,
-            volume,
-            absorption_rate,
-        })
+            .individual_values_forward(&fixed, &random)
     }
 
     /// Occasion-aware sibling of [`Self::joint_higher_order_individual_values_seeded`] (issue #52
@@ -5828,121 +5117,47 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         kappa: &[f64],
         seeding: &JointJetSeeding<'_>,
         latent_direction: Option<&[f64]>,
-    ) -> Result<JointHigherOrderIndividualValues> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.analytical_kernel()?;
+    ) -> Result<IndividualValues<HigherOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
         let (fixed, random) =
             self.joint_higher_order_seeds_with_kappa(eta, kappa, seeding, latent_direction)?;
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let clearance = evaluate_individual_forward(
-            &kernel.clearance,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let volume = evaluate_individual_forward(
-            &kernel.volume,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let absorption_rate = kernel
-            .absorption_rate
-            .as_ref()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .transpose()?;
-        if !clearance.value.is_finite()
-            || clearance.value <= 0.0
-            || !volume.value.is_finite()
-            || volume.value <= 0.0
-        {
-            return Err(MantraError::Numerical(
-                "individual clearance and volume must be positive and finite".into(),
-            ));
-        }
-        if absorption_rate
-            .as_ref()
-            .is_some_and(|v| !v.value.is_finite() || v.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "individual absorption rate must be positive and finite".into(),
-            ));
-        }
-        Ok(JointHigherOrderIndividualValues {
-            clearance,
-            volume,
-            absorption_rate,
-        })
+        self.individual_values_forward(&fixed, &random)
     }
 
     /// The compiled `mammillary_linear` kernel's individual central clearance, central volume,
-    /// each peripheral's clearance and volume, and absorption rate (if extravascular) — value only, no
-    /// derivatives — in `Self::mammillary_component_ids`'s fixed order. The `mammillary_linear`
-    /// analogue of `individual_values`.
-    pub fn mammillary_values(&self, eta: &[f64]) -> Result<Vec<f64>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    /// each peripheral's clearance and volume, and absorption rate (if extravascular), in
+    /// `Self::mammillary_component_ids`'s fixed order — generic over derivative order via
+    /// `T: DualNumber` (issue #214): one body serves every order, evaluated against `fixed`/
+    /// `random` maps the caller has already seeded (`seed_value`/`seed_fixed_and_random`/
+    /// `seed_eta_second_order`/`seed_joint_second_order`/`joint_higher_order_seeds`).
+    pub fn mammillary_values_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<Vec<T>> {
         let kernel = self.mammillary_kernel()?;
         let ids = Self::mammillary_component_ids(kernel);
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), parameter.value))
-            .collect();
-        fixed.extend(
-            self.resolved_covariates
-                .iter()
-                .map(|(id, value)| (id.clone(), *value)),
-        );
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .zip(eta.iter().copied())
-            .collect();
         let definitions = &self.individual_parameter_definitions;
+        let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let values = ids
             .iter()
             .map(|id| {
-                evaluate_individual(id, definitions, &fixed, &random, &mut cache, &mut visiting)
+                evaluate_individual_forward(
+                    id,
+                    definitions,
+                    fixed,
+                    random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
             })
             .collect::<Result<Vec<_>>>()?;
         if values
             .iter()
-            .any(|value| !value.is_finite() || *value <= 0.0)
+            .any(|value| !value.value().is_finite() || value.value() <= 0.0)
         {
             return Err(MantraError::Numerical(
                 "mammillary_linear individual clearances, volumes, depot rate constants, and \
@@ -5953,13 +5168,7 @@ dose fractions must be positive and finite"
         Ok(values)
     }
 
-    /// The `mammillary_linear` analogue of `differentiated_individual_values`: exact forward-mode
-    /// `[fixed_log; eta]` derivatives of each value `mammillary_values` returns, in the same
-    /// fixed order.
-    pub fn differentiated_mammillary_values(
-        &self,
-        eta: &[f64],
-    ) -> Result<Vec<DifferentiatedValue>> {
+    fn mammillary_eta_dimension_check(&self, eta: &[f64]) -> Result<()> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -5967,170 +5176,35 @@ dose fractions must be positive and finite"
                 self.eta_ids.len()
             )));
         }
-        let kernel = self.mammillary_kernel()?;
-        let ids = Self::mammillary_component_ids(kernel);
-        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut derivatives = vec![0.0; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    derivatives[index] = d1;
-                }
-                (
-                    parameter.id.clone(),
-                    ForwardValue {
-                        value: parameter.value,
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
+        Ok(())
+    }
+
+    /// Value-only (`T = ForwardValue` at dimension 0) convenience wrapper. The `mammillary_linear`
+    /// analogue of `individual_values`.
+    pub fn mammillary_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
+        self.mammillary_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_value(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut derivatives = vec![0.0; dimension];
-                derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
-                (
-                    id,
-                    ForwardValue {
-                        value: eta[index],
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, depot rate constants, and \
-dose fractions must be positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| DifferentiatedValue {
-                value: value.value,
-                fixed_log_derivatives: value.derivatives[..self.fixed_parameter_ids.len()].to_vec(),
-                eta_derivatives: value.derivatives[self.fixed_parameter_ids.len()..].to_vec(),
-            })
-            .collect())
+        self.mammillary_values_forward(&fixed, &random)
+    }
+
+    /// The `mammillary_linear` analogue of `differentiated_individual_values`: exact forward-mode
+    /// `[fixed_log; eta]` derivatives of each value `mammillary_values` returns, in the same
+    /// fixed order.
+    pub fn differentiated_mammillary_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
+        self.mammillary_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_fixed_and_random(eta);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.mammillary_values_forward(&fixed, &random)
     }
 
     /// The `mammillary_linear` analogue of `second_order_individual_values`: exact eta-gradient
     /// and eta-Hessian of each value `mammillary_values` returns, in the same fixed order.
-    pub fn second_order_mammillary_values(
-        &self,
-        eta: &[f64],
-    ) -> Result<Vec<SecondOrderIndividualValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.mammillary_kernel()?;
-        let ids = Self::mammillary_component_ids(kernel);
-        let dimension = self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual::constant(parameter.value, dimension),
-                )
-            })
-            .collect();
+    pub fn second_order_mammillary_values(&self, eta: &[f64]) -> Result<Vec<SecondOrderDual>> {
+        self.mammillary_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, depot rate constants, and \
-dose fractions must be positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| SecondOrderIndividualValue {
-                value: value.value,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
+        self.mammillary_values_forward(&fixed, &random)
     }
 
     /// The `mammillary_linear` analogue of `joint_second_order_individual_values`: exact gradient
@@ -6139,99 +5213,11 @@ dose fractions must be positive and finite"
     pub fn joint_second_order_mammillary_values(
         &self,
         eta: &[f64],
-    ) -> Result<Vec<JointSecondOrderIndividualValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.mammillary_kernel()?;
-        let ids = Self::mammillary_component_ids(kernel);
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut gradient = vec![0.0; dimension];
-                let mut hessian = vec![vec![0.0; dimension]; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    gradient[index] = d1;
-                    hessian[index][index] = d2;
-                }
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual {
-                        value: parameter.value,
-                        gradient,
-                        hessian,
-                    },
-                )
-            })
-            .collect();
+    ) -> Result<Vec<SecondOrderDual>> {
+        self.mammillary_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[p + index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, depot rate constants, and \
-dose fractions must be positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| JointSecondOrderIndividualValue {
-                value: value.value,
-                gradient: value.gradient,
-                hessian: value.hessian,
-            })
-            .collect())
+        self.mammillary_values_forward(&fixed, &random)
     }
 
     /// The `mammillary_linear` analogue of `joint_higher_order_individual_values`: each value
@@ -6251,45 +5237,9 @@ dose fractions must be positive and finite"
         eta: &[f64],
         seeding: &JointJetSeeding<'_>,
     ) -> Result<Vec<HigherOrderDual>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.mammillary_kernel()?;
-        let ids = Self::mammillary_component_ids(kernel);
+        self.mammillary_eta_dimension_check(eta)?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "mammillary_linear individual clearances, volumes, depot rate constants, and \
-dose fractions must be positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values)
+        self.mammillary_values_forward(&fixed, &random)
     }
 
     /// The semantic ids of a `one_compartment_michaelis_menten` kernel's individual parameters,
@@ -6305,48 +5255,38 @@ dose fractions must be positive and finite"
         ]
     }
 
-    /// The compiled `one_compartment_michaelis_menten` kernel's individual Vmax, Km, and volume —
-    /// value only, no derivatives — in `Self::michaelis_menten_component_ids`'s fixed order. The
-    /// `one_compartment_michaelis_menten` analogue of `individual_values`.
-    pub fn michaelis_menten_values(&self, eta: &[f64]) -> Result<Vec<f64>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    /// The compiled `one_compartment_michaelis_menten` kernel's individual Vmax, Km, and volume,
+    /// in `Self::michaelis_menten_component_ids`'s fixed order — generic over derivative order via
+    /// `T: DualNumber` (issue #214): one body serves every order, evaluated against `fixed`/
+    /// `random` maps the caller has already seeded.
+    pub fn michaelis_menten_values_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<Vec<T>> {
         let kernel = self.michaelis_menten_kernel()?;
         let ids = Self::michaelis_menten_component_ids(kernel);
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), parameter.value))
-            .collect();
-        fixed.extend(
-            self.resolved_covariates
-                .iter()
-                .map(|(id, value)| (id.clone(), *value)),
-        );
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .zip(eta.iter().copied())
-            .collect();
         let definitions = &self.individual_parameter_definitions;
+        let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let values = ids
             .iter()
             .map(|id| {
-                evaluate_individual(id, definitions, &fixed, &random, &mut cache, &mut visiting)
+                evaluate_individual_forward(
+                    id,
+                    definitions,
+                    fixed,
+                    random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
             })
             .collect::<Result<Vec<_>>>()?;
         if values
             .iter()
-            .any(|value| !value.is_finite() || *value <= 0.0)
+            .any(|value| !value.value().is_finite() || value.value() <= 0.0)
         {
             return Err(MantraError::Numerical(
                 "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
@@ -6357,13 +5297,7 @@ positive and finite"
         Ok(values)
     }
 
-    /// The `one_compartment_michaelis_menten` analogue of `differentiated_individual_values`:
-    /// exact forward-mode `[fixed_log; eta]` derivatives of each value `michaelis_menten_values`
-    /// returns, in the same fixed order.
-    pub fn differentiated_michaelis_menten_values(
-        &self,
-        eta: &[f64],
-    ) -> Result<Vec<DifferentiatedValue>> {
+    fn michaelis_menten_eta_dimension_check(&self, eta: &[f64]) -> Result<()> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -6371,86 +5305,26 @@ positive and finite"
                 self.eta_ids.len()
             )));
         }
-        let kernel = self.michaelis_menten_kernel()?;
-        let ids = Self::michaelis_menten_component_ids(kernel);
-        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut derivatives = vec![0.0; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    derivatives[index] = d1;
-                }
-                (
-                    parameter.id.clone(),
-                    ForwardValue {
-                        value: parameter.value,
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
+        Ok(())
+    }
+
+    /// Value-only (`T = ForwardValue` at dimension 0) convenience wrapper. The
+    /// `one_compartment_michaelis_menten` analogue of `individual_values`.
+    pub fn michaelis_menten_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
+        self.michaelis_menten_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_value(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut derivatives = vec![0.0; dimension];
-                derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
-                (
-                    id,
-                    ForwardValue {
-                        value: eta[index],
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
-positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| DifferentiatedValue {
-                value: value.value,
-                fixed_log_derivatives: value.derivatives[..self.fixed_parameter_ids.len()].to_vec(),
-                eta_derivatives: value.derivatives[self.fixed_parameter_ids.len()..].to_vec(),
-            })
-            .collect())
+        self.michaelis_menten_values_forward(&fixed, &random)
+    }
+
+    /// The `one_compartment_michaelis_menten` analogue of `differentiated_individual_values`:
+    /// exact forward-mode `[fixed_log; eta]` derivatives of each value `michaelis_menten_values`
+    /// returns, in the same fixed order.
+    pub fn differentiated_michaelis_menten_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
+        self.michaelis_menten_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_fixed_and_random(eta);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.michaelis_menten_values_forward(&fixed, &random)
     }
 
     /// The `one_compartment_michaelis_menten` analogue of `second_order_individual_values`: exact
@@ -6459,83 +5333,11 @@ positive and finite"
     pub fn second_order_michaelis_menten_values(
         &self,
         eta: &[f64],
-    ) -> Result<Vec<SecondOrderIndividualValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.michaelis_menten_kernel()?;
-        let ids = Self::michaelis_menten_component_ids(kernel);
-        let dimension = self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual::constant(parameter.value, dimension),
-                )
-            })
-            .collect();
+    ) -> Result<Vec<SecondOrderDual>> {
+        self.michaelis_menten_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
-positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| SecondOrderIndividualValue {
-                value: value.value,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
+        self.michaelis_menten_values_forward(&fixed, &random)
     }
 
     /// The `one_compartment_michaelis_menten` analogue of `joint_second_order_individual_values`:
@@ -6544,99 +5346,11 @@ positive and finite"
     pub fn joint_second_order_michaelis_menten_values(
         &self,
         eta: &[f64],
-    ) -> Result<Vec<JointSecondOrderIndividualValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.michaelis_menten_kernel()?;
-        let ids = Self::michaelis_menten_component_ids(kernel);
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut gradient = vec![0.0; dimension];
-                let mut hessian = vec![vec![0.0; dimension]; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    gradient[index] = d1;
-                    hessian[index][index] = d2;
-                }
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual {
-                        value: parameter.value,
-                        gradient,
-                        hessian,
-                    },
-                )
-            })
-            .collect();
+    ) -> Result<Vec<SecondOrderDual>> {
+        self.michaelis_menten_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[p + index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
-positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| JointSecondOrderIndividualValue {
-                value: value.value,
-                gradient: value.gradient,
-                hessian: value.hessian,
-            })
-            .collect())
+        self.michaelis_menten_values_forward(&fixed, &random)
     }
 
     /// The `one_compartment_michaelis_menten` analogue of `joint_higher_order_individual_values`:
@@ -6656,45 +5370,9 @@ positive and finite"
         eta: &[f64],
         seeding: &JointJetSeeding<'_>,
     ) -> Result<Vec<HigherOrderDual>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.michaelis_menten_kernel()?;
-        let ids = Self::michaelis_menten_component_ids(kernel);
+        self.michaelis_menten_eta_dimension_check(eta)?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "one_compartment_michaelis_menten individual Vmax, Km, and volume must be \
-positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values)
+        self.michaelis_menten_values_forward(&fixed, &random)
     }
 
     /// The semantic ids of a `one_compartment_zero_order_elimination` kernel's individual
@@ -6706,48 +5384,38 @@ positive and finite"
         vec![kernel.k0.clone(), kernel.volume.clone()]
     }
 
-    /// The compiled `one_compartment_zero_order_elimination` kernel's individual K0 and volume —
-    /// value only, no derivatives — in `Self::zero_order_elimination_component_ids`'s fixed
-    /// order. The `one_compartment_zero_order_elimination` analogue of `individual_values`.
-    pub fn zero_order_elimination_values(&self, eta: &[f64]) -> Result<Vec<f64>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    /// The compiled `one_compartment_zero_order_elimination` kernel's individual K0 and volume, in
+    /// `Self::zero_order_elimination_component_ids`'s fixed order — generic over derivative order
+    /// via `T: DualNumber` (issue #214): one body serves every order, evaluated against `fixed`/
+    /// `random` maps the caller has already seeded.
+    pub fn zero_order_elimination_values_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<Vec<T>> {
         let kernel = self.zero_order_elimination_kernel()?;
         let ids = Self::zero_order_elimination_component_ids(kernel);
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), parameter.value))
-            .collect();
-        fixed.extend(
-            self.resolved_covariates
-                .iter()
-                .map(|(id, value)| (id.clone(), *value)),
-        );
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .zip(eta.iter().copied())
-            .collect();
         let definitions = &self.individual_parameter_definitions;
+        let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
         let values = ids
             .iter()
             .map(|id| {
-                evaluate_individual(id, definitions, &fixed, &random, &mut cache, &mut visiting)
+                evaluate_individual_forward(
+                    id,
+                    definitions,
+                    fixed,
+                    random,
+                    &state,
+                    &mut cache,
+                    &mut visiting,
+                )
             })
             .collect::<Result<Vec<_>>>()?;
         if values
             .iter()
-            .any(|value| !value.is_finite() || *value <= 0.0)
+            .any(|value| !value.value().is_finite() || value.value() <= 0.0)
         {
             return Err(MantraError::Numerical(
                 "one_compartment_zero_order_elimination individual K0 and volume must be \
@@ -6758,13 +5426,7 @@ positive and finite"
         Ok(values)
     }
 
-    /// The `one_compartment_zero_order_elimination` analogue of `differentiated_individual_values`:
-    /// exact forward-mode `[fixed_log; eta]` derivatives of each value
-    /// `zero_order_elimination_values` returns, in the same fixed order.
-    pub fn differentiated_zero_order_elimination_values(
-        &self,
-        eta: &[f64],
-    ) -> Result<Vec<DifferentiatedValue>> {
+    fn zero_order_elimination_eta_dimension_check(&self, eta: &[f64]) -> Result<()> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
                 "eta dimension {} does not match model dimension {}",
@@ -6772,86 +5434,29 @@ positive and finite"
                 self.eta_ids.len()
             )));
         }
-        let kernel = self.zero_order_elimination_kernel()?;
-        let ids = Self::zero_order_elimination_component_ids(kernel);
-        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut derivatives = vec![0.0; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    derivatives[index] = d1;
-                }
-                (
-                    parameter.id.clone(),
-                    ForwardValue {
-                        value: parameter.value,
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
+        Ok(())
+    }
+
+    /// Value-only (`T = ForwardValue` at dimension 0) convenience wrapper. The
+    /// `one_compartment_zero_order_elimination` analogue of `individual_values`.
+    pub fn zero_order_elimination_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
+        self.zero_order_elimination_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_value(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut derivatives = vec![0.0; dimension];
-                derivatives[self.fixed_parameter_ids.len() + index] = 1.0;
-                (
-                    id,
-                    ForwardValue {
-                        value: eta[index],
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "one_compartment_zero_order_elimination individual K0 and volume must be \
-positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| DifferentiatedValue {
-                value: value.value,
-                fixed_log_derivatives: value.derivatives[..self.fixed_parameter_ids.len()].to_vec(),
-                eta_derivatives: value.derivatives[self.fixed_parameter_ids.len()..].to_vec(),
-            })
-            .collect())
+        self.zero_order_elimination_values_forward(&fixed, &random)
+    }
+
+    /// The `one_compartment_zero_order_elimination` analogue of `differentiated_individual_values`:
+    /// exact forward-mode `[fixed_log; eta]` derivatives of each value
+    /// `zero_order_elimination_values` returns, in the same fixed order.
+    pub fn differentiated_zero_order_elimination_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<Vec<ForwardValue>> {
+        self.zero_order_elimination_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_fixed_and_random(eta);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.zero_order_elimination_values_forward(&fixed, &random)
     }
 
     /// The `one_compartment_zero_order_elimination` analogue of `second_order_individual_values`:
@@ -6860,83 +5465,11 @@ positive and finite"
     pub fn second_order_zero_order_elimination_values(
         &self,
         eta: &[f64],
-    ) -> Result<Vec<SecondOrderIndividualValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.zero_order_elimination_kernel()?;
-        let ids = Self::zero_order_elimination_component_ids(kernel);
-        let dimension = self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual::constant(parameter.value, dimension),
-                )
-            })
-            .collect();
+    ) -> Result<Vec<SecondOrderDual>> {
+        self.zero_order_elimination_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "one_compartment_zero_order_elimination individual K0 and volume must be \
-positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| SecondOrderIndividualValue {
-                value: value.value,
-                eta_gradient: value.gradient,
-                eta_hessian: value.hessian,
-            })
-            .collect())
+        self.zero_order_elimination_values_forward(&fixed, &random)
     }
 
     /// The `one_compartment_zero_order_elimination` analogue of
@@ -6946,99 +5479,11 @@ positive and finite"
     pub fn joint_second_order_zero_order_elimination_values(
         &self,
         eta: &[f64],
-    ) -> Result<Vec<JointSecondOrderIndividualValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.zero_order_elimination_kernel()?;
-        let ids = Self::zero_order_elimination_component_ids(kernel);
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut gradient = vec![0.0; dimension];
-                let mut hessian = vec![vec![0.0; dimension]; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    gradient[index] = d1;
-                    hessian[index][index] = d2;
-                }
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual {
-                        value: parameter.value,
-                        gradient,
-                        hessian,
-                    },
-                )
-            })
-            .collect();
+    ) -> Result<Vec<SecondOrderDual>> {
+        self.zero_order_elimination_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[p + index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "one_compartment_zero_order_elimination individual K0 and volume must be \
-positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values
-            .into_iter()
-            .map(|value| JointSecondOrderIndividualValue {
-                value: value.value,
-                gradient: value.gradient,
-                hessian: value.hessian,
-            })
-            .collect())
+        self.zero_order_elimination_values_forward(&fixed, &random)
     }
 
     /// The `one_compartment_zero_order_elimination` analogue of
@@ -7062,45 +5507,9 @@ positive and finite"
         eta: &[f64],
         seeding: &JointJetSeeding<'_>,
     ) -> Result<Vec<HigherOrderDual>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.zero_order_elimination_kernel()?;
-        let ids = Self::zero_order_elimination_component_ids(kernel);
+        self.zero_order_elimination_eta_dimension_check(eta)?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-        let values = ids
-            .iter()
-            .map(|id| {
-                evaluate_individual_forward(
-                    id,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )
-            })
-            .collect::<Result<Vec<_>>>()?;
-        if values
-            .iter()
-            .any(|value| !value.value.is_finite() || value.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "one_compartment_zero_order_elimination individual K0 and volume must be \
-positive and finite"
-                    .into(),
-            ));
-        }
-        Ok(values)
+        self.zero_order_elimination_values_forward(&fixed, &random)
     }
 
     /// The compiled `one_compartment_zero_order_elimination` kernel, or an explicit `Unsupported`
@@ -7213,68 +5622,56 @@ matrix_exponential_values family instead (see issue #37)"
         }
     }
 
-    /// Evaluates individual parameter values (value only, no derivatives) for a `TransitAbsorptionLinear` component.
-    pub fn transit_absorption_values(&self, eta: &[f64]) -> Result<TransitAbsorptionValues<f64>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
+    /// Evaluates individual parameter values for a `TransitAbsorptionLinear` component — generic
+    /// over derivative order via `T: DualNumber` (issue #214): one body serves every order,
+    /// evaluated against `fixed`/`random` maps the caller has already seeded.
+    pub fn transit_absorption_values_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<TransitAbsorptionValues<T>> {
         let kernel = self.transit_absorption_kernel()?;
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| (parameter.id.clone(), parameter.value))
-            .collect();
-        fixed.extend(
-            self.resolved_covariates
-                .iter()
-                .map(|(id, value)| (id.clone(), *value)),
-        );
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .zip(eta.iter().copied())
-            .collect();
         let definitions = &self.individual_parameter_definitions;
+        let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
 
-        let central_clearance = evaluate_individual(
+        let central_clearance = evaluate_individual_forward(
             &kernel.central_clearance,
             definitions,
-            &fixed,
-            &random,
+            fixed,
+            random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
-        let central_volume = evaluate_individual(
+        let dimension = central_clearance.dimension();
+        let central_volume = evaluate_individual_forward(
             &kernel.central_volume,
             definitions,
-            &fixed,
-            &random,
+            fixed,
+            random,
+            &state,
             &mut cache,
             &mut visiting,
         )?;
         let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
-        for p in &kernel.peripherals {
-            let cl = evaluate_individual(
-                &p.clearance,
+        for periph in &kernel.peripherals {
+            let cl = evaluate_individual_forward(
+                &periph.clearance,
                 definitions,
-                &fixed,
-                &random,
+                fixed,
+                random,
+                &state,
                 &mut cache,
                 &mut visiting,
             )?;
-            let v = evaluate_individual(
-                &p.volume,
+            let v = evaluate_individual_forward(
+                &periph.volume,
                 definitions,
-                &fixed,
-                &random,
+                fixed,
+                random,
+                &state,
                 &mut cache,
                 &mut visiting,
             )?;
@@ -7286,31 +5683,34 @@ matrix_exponential_values family instead (see issue #37)"
                 n,
                 bioavailability,
             } => {
-                let ktr = evaluate_individual(
+                let ktr = evaluate_individual_forward(
                     rate,
                     definitions,
-                    &fixed,
-                    &random,
+                    fixed,
+                    random,
+                    &state,
                     &mut cache,
                     &mut visiting,
                 )?;
                 let shape = match n {
-                    CompiledTransitShape::Fixed(v) => *v,
-                    CompiledTransitShape::Parameter(param_id) => evaluate_individual(
+                    CompiledTransitShape::Fixed(val) => T::constant(*val, dimension),
+                    CompiledTransitShape::Parameter(param_id) => evaluate_individual_forward(
                         param_id,
                         definitions,
-                        &fixed,
-                        &random,
+                        fixed,
+                        random,
+                        &state,
                         &mut cache,
                         &mut visiting,
                     )?,
                 };
                 let bio = match bioavailability {
-                    Some(bio_id) => Some(evaluate_individual(
+                    Some(bio_id) => Some(evaluate_individual_forward(
                         bio_id,
                         definitions,
-                        &fixed,
-                        &random,
+                        fixed,
+                        random,
+                        &state,
                         &mut cache,
                         &mut visiting,
                     )?),
@@ -7320,18 +5720,23 @@ matrix_exponential_values family instead (see issue #37)"
             }
         };
 
-        if !central_clearance.is_finite()
-            || central_clearance <= 0.0
-            || !central_volume.is_finite()
-            || central_volume <= 0.0
-            || !transit_rate.is_finite()
-            || transit_rate <= 0.0
-            || !transit_shape.is_finite()
-            || transit_shape <= 0.0
-            || peripherals
-                .iter()
-                .any(|(cl, v)| !cl.is_finite() || *cl <= 0.0 || !v.is_finite() || *v <= 0.0)
-            || bioavailability.is_some_and(|b| !b.is_finite() || b <= 0.0)
+        if !central_clearance.value().is_finite()
+            || central_clearance.value() <= 0.0
+            || !central_volume.value().is_finite()
+            || central_volume.value() <= 0.0
+            || !transit_rate.value().is_finite()
+            || transit_rate.value() <= 0.0
+            || !transit_shape.value().is_finite()
+            || transit_shape.value() <= 0.0
+            || peripherals.iter().any(|(cl, v)| {
+                !cl.value().is_finite()
+                    || cl.value() <= 0.0
+                    || !v.value().is_finite()
+                    || v.value() <= 0.0
+            })
+            || bioavailability
+                .as_ref()
+                .is_some_and(|b| !b.value().is_finite() || b.value() <= 0.0)
         {
             return Err(MantraError::Numerical(
                 "transit_absorption_linear individual parameters must be positive and finite"
@@ -7347,561 +5752,61 @@ matrix_exponential_values family instead (see issue #37)"
             transit_shape,
             bioavailability,
         })
+    }
+
+    fn transit_absorption_eta_dimension_check(&self, eta: &[f64]) -> Result<()> {
+        if eta.len() != self.eta_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "eta dimension {} does not match model dimension {}",
+                eta.len(),
+                self.eta_ids.len()
+            )));
+        }
+        Ok(())
+    }
+
+    /// Value-only (`T = ForwardValue` at dimension 0) convenience wrapper.
+    pub fn transit_absorption_values(
+        &self,
+        eta: &[f64],
+    ) -> Result<TransitAbsorptionValues<ForwardValue>> {
+        self.transit_absorption_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_value(eta, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.transit_absorption_values_forward(&fixed, &random)
     }
 
     /// Evaluates individual parameter values and exact forward-mode `[fixed_log; eta]` derivatives.
     pub fn differentiated_transit_absorption_values(
         &self,
         eta: &[f64],
-    ) -> Result<TransitAbsorptionValues<DifferentiatedValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.transit_absorption_kernel()?;
-        let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut derivatives = vec![0.0; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    derivatives[index] = d1;
-                }
-                (
-                    parameter.id.clone(),
-                    ForwardValue {
-                        value: parameter.value,
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
+    ) -> Result<TransitAbsorptionValues<ForwardValue>> {
+        self.transit_absorption_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_fixed_and_random(eta);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut derivatives = vec![0.0; dimension];
-                derivatives[p + index] = 1.0;
-                (
-                    id,
-                    ForwardValue {
-                        value: eta[index],
-                        derivatives,
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-
-        let to_diff = |fv: ForwardValue| DifferentiatedValue {
-            value: fv.value,
-            fixed_log_derivatives: fv.derivatives[..p].to_vec(),
-            eta_derivatives: fv.derivatives[p..].to_vec(),
-        };
-
-        let central_clearance = to_diff(evaluate_individual_forward(
-            &kernel.central_clearance,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?);
-        let central_volume = to_diff(evaluate_individual_forward(
-            &kernel.central_volume,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?);
-        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
-        for periph in &kernel.peripherals {
-            let cl = to_diff(evaluate_individual_forward(
-                &periph.clearance,
-                definitions,
-                &fixed,
-                &random,
-                &state,
-                &mut cache,
-                &mut visiting,
-            )?);
-            let v = to_diff(evaluate_individual_forward(
-                &periph.volume,
-                definitions,
-                &fixed,
-                &random,
-                &state,
-                &mut cache,
-                &mut visiting,
-            )?);
-            peripherals.push((cl, v));
-        }
-
-        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
-            CompiledAbsorptionModel::Transit {
-                rate,
-                n,
-                bioavailability,
-            } => {
-                let ktr = to_diff(evaluate_individual_forward(
-                    rate,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )?);
-                let shape = match n {
-                    CompiledTransitShape::Fixed(val) => DifferentiatedValue {
-                        value: *val,
-                        fixed_log_derivatives: vec![0.0; p],
-                        eta_derivatives: vec![0.0; self.eta_ids.len()],
-                    },
-                    CompiledTransitShape::Parameter(param_id) => {
-                        to_diff(evaluate_individual_forward(
-                            param_id,
-                            definitions,
-                            &fixed,
-                            &random,
-                            &state,
-                            &mut cache,
-                            &mut visiting,
-                        )?)
-                    }
-                };
-                let bio = match bioavailability {
-                    Some(bio_id) => Some(to_diff(evaluate_individual_forward(
-                        bio_id,
-                        definitions,
-                        &fixed,
-                        &random,
-                        &state,
-                        &mut cache,
-                        &mut visiting,
-                    )?)),
-                    None => None,
-                };
-                (ktr, shape, bio)
-            }
-        };
-
-        if !central_clearance.value.is_finite()
-            || central_clearance.value <= 0.0
-            || !central_volume.value.is_finite()
-            || central_volume.value <= 0.0
-            || !transit_rate.value.is_finite()
-            || transit_rate.value <= 0.0
-            || !transit_shape.value.is_finite()
-            || transit_shape.value <= 0.0
-            || peripherals.iter().any(|(cl, v)| {
-                !cl.value.is_finite() || cl.value <= 0.0 || !v.value.is_finite() || v.value <= 0.0
-            })
-            || bioavailability
-                .as_ref()
-                .is_some_and(|b| !b.value.is_finite() || b.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "transit_absorption_linear individual parameters must be positive and finite"
-                    .into(),
-            ));
-        }
-
-        Ok(TransitAbsorptionValues {
-            central_clearance,
-            central_volume,
-            peripherals,
-            transit_rate,
-            transit_shape,
-            bioavailability,
-        })
+        self.transit_absorption_values_forward(&fixed, &random)
     }
 
     /// Evaluates individual parameter values and exact second-order eta derivatives.
     pub fn second_order_transit_absorption_values(
         &self,
         eta: &[f64],
-    ) -> Result<TransitAbsorptionValues<SecondOrderIndividualValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.transit_absorption_kernel()?;
-        let dimension = self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual::constant(parameter.value, dimension),
-                )
-            })
-            .collect();
+    ) -> Result<TransitAbsorptionValues<SecondOrderDual>> {
+        self.transit_absorption_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-
-        let to_second = |v: SecondOrderDual| SecondOrderIndividualValue {
-            value: v.value,
-            eta_gradient: v.gradient,
-            eta_hessian: v.hessian,
-        };
-
-        let central_clearance = to_second(evaluate_individual_forward(
-            &kernel.central_clearance,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?);
-        let central_volume = to_second(evaluate_individual_forward(
-            &kernel.central_volume,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?);
-        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
-        for periph in &kernel.peripherals {
-            let cl = to_second(evaluate_individual_forward(
-                &periph.clearance,
-                definitions,
-                &fixed,
-                &random,
-                &state,
-                &mut cache,
-                &mut visiting,
-            )?);
-            let v = to_second(evaluate_individual_forward(
-                &periph.volume,
-                definitions,
-                &fixed,
-                &random,
-                &state,
-                &mut cache,
-                &mut visiting,
-            )?);
-            peripherals.push((cl, v));
-        }
-
-        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
-            CompiledAbsorptionModel::Transit {
-                rate,
-                n,
-                bioavailability,
-            } => {
-                let ktr = to_second(evaluate_individual_forward(
-                    rate,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )?);
-                let shape = match n {
-                    CompiledTransitShape::Fixed(val) => SecondOrderIndividualValue {
-                        value: *val,
-                        eta_gradient: vec![0.0; dimension],
-                        eta_hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                    CompiledTransitShape::Parameter(param_id) => {
-                        to_second(evaluate_individual_forward(
-                            param_id,
-                            definitions,
-                            &fixed,
-                            &random,
-                            &state,
-                            &mut cache,
-                            &mut visiting,
-                        )?)
-                    }
-                };
-                let bio = match bioavailability {
-                    Some(bio_id) => Some(to_second(evaluate_individual_forward(
-                        bio_id,
-                        definitions,
-                        &fixed,
-                        &random,
-                        &state,
-                        &mut cache,
-                        &mut visiting,
-                    )?)),
-                    None => None,
-                };
-                (ktr, shape, bio)
-            }
-        };
-
-        if !central_clearance.value.is_finite()
-            || central_clearance.value <= 0.0
-            || !central_volume.value.is_finite()
-            || central_volume.value <= 0.0
-            || !transit_rate.value.is_finite()
-            || transit_rate.value <= 0.0
-            || !transit_shape.value.is_finite()
-            || transit_shape.value <= 0.0
-            || peripherals.iter().any(|(cl, v)| {
-                !cl.value.is_finite() || cl.value <= 0.0 || !v.value.is_finite() || v.value <= 0.0
-            })
-            || bioavailability
-                .as_ref()
-                .is_some_and(|b| !b.value.is_finite() || b.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "transit_absorption_linear individual parameters must be positive and finite"
-                    .into(),
-            ));
-        }
-
-        Ok(TransitAbsorptionValues {
-            central_clearance,
-            central_volume,
-            peripherals,
-            transit_rate,
-            transit_shape,
-            bioavailability,
-        })
+        self.transit_absorption_values_forward(&fixed, &random)
     }
 
     /// Evaluates individual parameter values and exact joint `[fixed_log; eta]` second-order derivatives.
     pub fn joint_second_order_transit_absorption_values(
         &self,
         eta: &[f64],
-    ) -> Result<TransitAbsorptionValues<JointSecondOrderIndividualValue>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.transit_absorption_kernel()?;
-        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let mut fixed: BTreeMap<_, _> = self
-            .model
-            .parameters
-            .iter()
-            .map(|parameter| {
-                let mut gradient = vec![0.0; dimension];
-                let mut hessian = vec![vec![0.0; dimension]; dimension];
-                if let Some(index) = self
-                    .fixed_parameter_ids
-                    .iter()
-                    .position(|id| *id == parameter.id)
-                {
-                    let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                    gradient[index] = d1;
-                    hessian[index][index] = d2;
-                }
-                (
-                    parameter.id.clone(),
-                    SecondOrderDual {
-                        value: parameter.value,
-                        gradient,
-                        hessian,
-                    },
-                )
-            })
-            .collect();
+    ) -> Result<TransitAbsorptionValues<SecondOrderDual>> {
+        self.transit_absorption_eta_dimension_check(eta)?;
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
-        let random: BTreeMap<_, _> = self
-            .eta_ids
-            .iter()
-            .cloned()
-            .enumerate()
-            .map(|(index, id)| {
-                let mut gradient = vec![0.0; dimension];
-                gradient[self.fixed_parameter_ids.len() + index] = 1.0;
-                (
-                    id,
-                    SecondOrderDual {
-                        value: eta[index],
-                        gradient,
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                )
-            })
-            .collect();
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-
-        let to_joint = |v: SecondOrderDual| JointSecondOrderIndividualValue {
-            value: v.value,
-            gradient: v.gradient,
-            hessian: v.hessian,
-        };
-
-        let central_clearance = to_joint(evaluate_individual_forward(
-            &kernel.central_clearance,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?);
-        let central_volume = to_joint(evaluate_individual_forward(
-            &kernel.central_volume,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?);
-        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
-        for periph in &kernel.peripherals {
-            let cl = to_joint(evaluate_individual_forward(
-                &periph.clearance,
-                definitions,
-                &fixed,
-                &random,
-                &state,
-                &mut cache,
-                &mut visiting,
-            )?);
-            let v = to_joint(evaluate_individual_forward(
-                &periph.volume,
-                definitions,
-                &fixed,
-                &random,
-                &state,
-                &mut cache,
-                &mut visiting,
-            )?);
-            peripherals.push((cl, v));
-        }
-
-        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
-            CompiledAbsorptionModel::Transit {
-                rate,
-                n,
-                bioavailability,
-            } => {
-                let ktr = to_joint(evaluate_individual_forward(
-                    rate,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )?);
-                let shape = match n {
-                    CompiledTransitShape::Fixed(val) => JointSecondOrderIndividualValue {
-                        value: *val,
-                        gradient: vec![0.0; dimension],
-                        hessian: vec![vec![0.0; dimension]; dimension],
-                    },
-                    CompiledTransitShape::Parameter(param_id) => {
-                        to_joint(evaluate_individual_forward(
-                            param_id,
-                            definitions,
-                            &fixed,
-                            &random,
-                            &state,
-                            &mut cache,
-                            &mut visiting,
-                        )?)
-                    }
-                };
-                let bio = match bioavailability {
-                    Some(bio_id) => Some(to_joint(evaluate_individual_forward(
-                        bio_id,
-                        definitions,
-                        &fixed,
-                        &random,
-                        &state,
-                        &mut cache,
-                        &mut visiting,
-                    )?)),
-                    None => None,
-                };
-                (ktr, shape, bio)
-            }
-        };
-
-        if !central_clearance.value.is_finite()
-            || central_clearance.value <= 0.0
-            || !central_volume.value.is_finite()
-            || central_volume.value <= 0.0
-            || !transit_rate.value.is_finite()
-            || transit_rate.value <= 0.0
-            || !transit_shape.value.is_finite()
-            || transit_shape.value <= 0.0
-            || peripherals.iter().any(|(cl, v)| {
-                !cl.value.is_finite() || cl.value <= 0.0 || !v.value.is_finite() || v.value <= 0.0
-            })
-            || bioavailability
-                .as_ref()
-                .is_some_and(|b| !b.value.is_finite() || b.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "transit_absorption_linear individual parameters must be positive and finite"
-                    .into(),
-            ));
-        }
-
-        Ok(TransitAbsorptionValues {
-            central_clearance,
-            central_volume,
-            peripherals,
-            transit_rate,
-            transit_shape,
-            bioavailability,
-        })
+        self.transit_absorption_values_forward(&fixed, &random)
     }
 
     /// Evaluates individual parameter values and exact joint `[fixed_log; eta]` higher-order dual tensors.
@@ -7919,135 +5824,9 @@ matrix_exponential_values family instead (see issue #37)"
         eta: &[f64],
         seeding: &JointJetSeeding<'_>,
     ) -> Result<TransitAbsorptionValues<HigherOrderDual>> {
-        if eta.len() != self.eta_ids.len() {
-            return Err(MantraError::Validation(format!(
-                "eta dimension {} does not match model dimension {}",
-                eta.len(),
-                self.eta_ids.len()
-            )));
-        }
-        let kernel = self.transit_absorption_kernel()?;
+        self.transit_absorption_eta_dimension_check(eta)?;
         let (fixed, random) = self.joint_higher_order_seeds(eta, seeding)?;
-        let definitions = &self.individual_parameter_definitions;
-        let state = BTreeMap::new();
-        let mut cache = BTreeMap::new();
-        let mut visiting = BTreeSet::new();
-
-        let central_clearance = evaluate_individual_forward(
-            &kernel.central_clearance,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let central_volume = evaluate_individual_forward(
-            &kernel.central_volume,
-            definitions,
-            &fixed,
-            &random,
-            &state,
-            &mut cache,
-            &mut visiting,
-        )?;
-        let mut peripherals = Vec::with_capacity(kernel.peripherals.len());
-        for periph in &kernel.peripherals {
-            let cl = evaluate_individual_forward(
-                &periph.clearance,
-                definitions,
-                &fixed,
-                &random,
-                &state,
-                &mut cache,
-                &mut visiting,
-            )?;
-            let v = evaluate_individual_forward(
-                &periph.volume,
-                definitions,
-                &fixed,
-                &random,
-                &state,
-                &mut cache,
-                &mut visiting,
-            )?;
-            peripherals.push((cl, v));
-        }
-
-        let (transit_rate, transit_shape, bioavailability) = match &kernel.absorption {
-            CompiledAbsorptionModel::Transit {
-                rate,
-                n,
-                bioavailability,
-            } => {
-                let ktr = evaluate_individual_forward(
-                    rate,
-                    definitions,
-                    &fixed,
-                    &random,
-                    &state,
-                    &mut cache,
-                    &mut visiting,
-                )?;
-                let shape = match n {
-                    CompiledTransitShape::Fixed(val) => {
-                        HigherOrderDual::constant(*val, central_clearance.dimension())
-                    }
-                    CompiledTransitShape::Parameter(param_id) => evaluate_individual_forward(
-                        param_id,
-                        definitions,
-                        &fixed,
-                        &random,
-                        &state,
-                        &mut cache,
-                        &mut visiting,
-                    )?,
-                };
-                let bio = match bioavailability {
-                    Some(bio_id) => Some(evaluate_individual_forward(
-                        bio_id,
-                        definitions,
-                        &fixed,
-                        &random,
-                        &state,
-                        &mut cache,
-                        &mut visiting,
-                    )?),
-                    None => None,
-                };
-                (ktr, shape, bio)
-            }
-        };
-
-        if !central_clearance.value.is_finite()
-            || central_clearance.value <= 0.0
-            || !central_volume.value.is_finite()
-            || central_volume.value <= 0.0
-            || !transit_rate.value.is_finite()
-            || transit_rate.value <= 0.0
-            || !transit_shape.value.is_finite()
-            || transit_shape.value <= 0.0
-            || peripherals.iter().any(|(cl, v)| {
-                !cl.value.is_finite() || cl.value <= 0.0 || !v.value.is_finite() || v.value <= 0.0
-            })
-            || bioavailability
-                .as_ref()
-                .is_some_and(|b| !b.value.is_finite() || b.value <= 0.0)
-        {
-            return Err(MantraError::Numerical(
-                "transit_absorption_linear individual parameters must be positive and finite"
-                    .into(),
-            ));
-        }
-
-        Ok(TransitAbsorptionValues {
-            central_clearance,
-            central_volume,
-            peripherals,
-            transit_rate,
-            transit_shape,
-            bioavailability,
-        })
+        self.transit_absorption_values_forward(&fixed, &random)
     }
 
     /// The compiled `mammillary_linear` kernel, or an explicit `Unsupported` error otherwise.
@@ -17786,12 +15565,13 @@ mod tests {
             .second_order_individual_values_with_kappa(&eta, &kappa)
             .unwrap();
         // dimension = q(3) + r(1) = 4; last coordinate is the kappa slot.
-        assert_eq!(dual.clearance.eta_gradient.len(), 4);
+        assert_eq!(dual.clearance.gradient.len(), 4);
         let step = 1e-6;
         let clearance_at = |eta: &[f64], kappa: &[f64]| {
             plan.individual_values_with_kappa(eta, kappa)
                 .unwrap()
                 .clearance
+                .value
         };
         // Finite-difference the joint [eta; kappa] gradient against the (much simpler) plain
         // f64 evaluator, an independent check that never touches SecondOrderDual at all.
@@ -17812,13 +15592,13 @@ mod tests {
                 - clearance_at(&eta_minus, &kappa_minus))
                 / (2.0 * step);
             assert!(
-                (dual.clearance.eta_gradient[i] - fd).abs() < 1e-4,
+                (dual.clearance.gradient[i] - fd).abs() < 1e-4,
                 "coordinate {i}: {} vs fd {fd}",
-                dual.clearance.eta_gradient[i]
+                dual.clearance.gradient[i]
             );
         }
         // CL_i = CL*exp(eta_cl + kappa), so d2/d(kappa)^2 = CL_i itself (exponential fixed point).
-        assert!((dual.clearance.eta_hessian[3][3] - dual.clearance.value).abs() < 1e-9);
+        assert!((dual.clearance.hessian[3][3] - dual.clearance.value).abs() < 1e-9);
         // Rejects the wrong kappa shape, exactly like the plain (f64) sibling.
         assert!(plan
             .second_order_individual_values_with_kappa(&eta, &[])
@@ -17836,10 +15616,10 @@ mod tests {
         let eta = [0.1, -0.2, 0.05];
         let kappa = [0.2];
         let values = plan.individual_values_with_kappa(&eta, &kappa).unwrap();
-        assert!((values.clearance - 4.0 * (0.1_f64 + 0.2).exp()).abs() < 1e-12);
+        assert!((values.clearance.value - 4.0 * (0.1_f64 + 0.2).exp()).abs() < 1e-12);
         // Zero kappa reproduces the plain exp(eta) value CL_i would have with no occasion effect.
         let zero_kappa = plan.individual_values_with_kappa(&eta, &[0.0]).unwrap();
-        assert!((zero_kappa.clearance - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
+        assert!((zero_kappa.clearance.value - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
         // individual_values itself cannot evaluate CL_i at all here, since CL_i references
         // KAPPA_CL and individual_values never puts kappa in scope — the occasion-aware sibling
         // exists precisely because eta-only evaluation is not merely incomplete but outright
@@ -18321,9 +16101,9 @@ mod tests {
             .compile()
             .unwrap();
         let values = plan.individual_values(&[0.1, -0.2, 0.3]).unwrap();
-        assert!((values.clearance - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
-        assert!((values.volume - 20.0 * (-0.2_f64).exp()).abs() < 1e-12);
-        assert!((values.absorption_rate.unwrap() - 1.2 * 0.3_f64.exp()).abs() < 1e-12);
+        assert!((values.clearance.value - 4.0 * 0.1_f64.exp()).abs() < 1e-12);
+        assert!((values.volume.value - 20.0 * (-0.2_f64).exp()).abs() < 1e-12);
+        assert!((values.absorption_rate.unwrap().value - 1.2 * 0.3_f64.exp()).abs() < 1e-12);
     }
 
     #[test]
@@ -18357,18 +16137,19 @@ mod tests {
         let values = plan
             .differentiated_individual_values(&[0.1, -0.2, 0.3])
             .unwrap();
+        let p = plan.fixed_parameter_ids.len();
         let clearance = 4.0 * 0.1_f64.exp();
         assert!((values.clearance.value - clearance).abs() < 1e-12);
-        assert_eq!(values.clearance.fixed_log_derivatives.len(), 3);
-        assert!((values.clearance.fixed_log_derivatives[0] - clearance).abs() < 1e-12);
-        assert_eq!(values.clearance.fixed_log_derivatives[1], 0.0);
-        assert!((values.clearance.eta_derivatives[0] - clearance).abs() < 1e-12);
+        assert_eq!(values.clearance.derivatives.len(), p + 3);
+        assert!((values.clearance.derivatives[0] - clearance).abs() < 1e-12);
+        assert_eq!(values.clearance.derivatives[1], 0.0);
+        assert!((values.clearance.derivatives[p] - clearance).abs() < 1e-12);
 
         assert!((values.volume.value - (19.0 + clearance / 2.0)).abs() < 1e-12);
-        assert!((values.volume.fixed_log_derivatives[0] - clearance / 2.0).abs() < 1e-12);
-        assert!((values.volume.fixed_log_derivatives[1] - 20.0).abs() < 1e-12);
-        assert!((values.volume.eta_derivatives[0] - clearance / 2.0).abs() < 1e-12);
-        assert_eq!(values.volume.eta_derivatives[1], 0.0);
+        assert!((values.volume.derivatives[0] - clearance / 2.0).abs() < 1e-12);
+        assert!((values.volume.derivatives[1] - 20.0).abs() < 1e-12);
+        assert!((values.volume.derivatives[p] - clearance / 2.0).abs() < 1e-12);
+        assert_eq!(values.volume.derivatives[p + 1], 0.0);
     }
 
     #[test]
@@ -18408,24 +16189,24 @@ mod tests {
 
         let clearance = 4.0 * eta[0].exp();
         assert!((values.clearance.value - clearance).abs() < 1e-12);
-        assert_eq!(values.clearance.eta_gradient.len(), 3);
-        assert!((values.clearance.eta_gradient[0] - clearance).abs() < 1e-12);
-        assert_eq!(values.clearance.eta_gradient[1], 0.0);
-        assert_eq!(values.clearance.eta_gradient[2], 0.0);
+        assert_eq!(values.clearance.gradient.len(), 3);
+        assert!((values.clearance.gradient[0] - clearance).abs() < 1e-12);
+        assert_eq!(values.clearance.gradient[1], 0.0);
+        assert_eq!(values.clearance.gradient[2], 0.0);
         // d^2(CL*exp(eta0))/d(eta0)^2 = CL*exp(eta0) = clearance; every cross/other term is zero.
         for i in 0..3 {
             for j in 0..3 {
                 let expected = if i == 0 && j == 0 { clearance } else { 0.0 };
                 assert!(
-                    (values.clearance.eta_hessian[i][j] - expected).abs() < 1e-12,
+                    (values.clearance.hessian[i][j] - expected).abs() < 1e-12,
                     "clearance hessian[{i}][{j}] = {}, expected {expected}",
-                    values.clearance.eta_hessian[i][j]
+                    values.clearance.hessian[i][j]
                 );
             }
         }
 
         assert!((values.volume.value - (19.0 + clearance / 2.0)).abs() < 1e-12);
-        assert!((values.volume.eta_gradient[0] - clearance / 2.0).abs() < 1e-12);
+        assert!((values.volume.gradient[0] - clearance / 2.0).abs() < 1e-12);
         for i in 0..3 {
             for j in 0..3 {
                 let expected = if i == 0 && j == 0 {
@@ -18434,9 +16215,9 @@ mod tests {
                     0.0
                 };
                 assert!(
-                    (values.volume.eta_hessian[i][j] - expected).abs() < 1e-12,
+                    (values.volume.hessian[i][j] - expected).abs() < 1e-12,
                     "volume hessian[{i}][{j}] = {}, expected {expected}",
-                    values.volume.eta_hessian[i][j]
+                    values.volume.hessian[i][j]
                 );
             }
         }
@@ -18484,9 +16265,9 @@ mod tests {
         let second_order = plan.second_order_individual_values(&eta).unwrap();
         let joint = plan.joint_second_order_individual_values(&eta).unwrap();
 
-        let check = |joint_value: &JointSecondOrderIndividualValue,
-                     differentiated_value: &DifferentiatedValue,
-                     second_order_value: &SecondOrderIndividualValue,
+        let check = |joint_value: &SecondOrderDual,
+                     differentiated_value: &ForwardValue,
+                     second_order_value: &SecondOrderDual,
                      name: &str| {
             assert!(
                 (joint_value.value - differentiated_value.value).abs() < 1e-12,
@@ -18495,32 +16276,30 @@ mod tests {
             assert_eq!(joint_value.gradient.len(), p + q);
             for i in 0..p {
                 assert!(
-                    (joint_value.gradient[i] - differentiated_value.fixed_log_derivatives[i]).abs()
-                        < 1e-10,
+                    (joint_value.gradient[i] - differentiated_value.derivatives[i]).abs() < 1e-10,
                     "{name}: fixed gradient[{i}] = {}, differentiated = {}",
                     joint_value.gradient[i],
-                    differentiated_value.fixed_log_derivatives[i]
+                    differentiated_value.derivatives[i]
                 );
             }
             for k in 0..q {
                 assert!(
-                    (joint_value.gradient[p + k] - differentiated_value.eta_derivatives[k]).abs()
+                    (joint_value.gradient[p + k] - differentiated_value.derivatives[p + k]).abs()
                         < 1e-10,
                     "{name}: eta gradient[{k}] mismatch vs differentiated"
                 );
                 assert!(
-                    (joint_value.gradient[p + k] - second_order_value.eta_gradient[k]).abs()
-                        < 1e-10,
+                    (joint_value.gradient[p + k] - second_order_value.gradient[k]).abs() < 1e-10,
                     "{name}: eta gradient[{k}] mismatch vs second_order"
                 );
                 for l in 0..q {
                     assert!(
-                        (joint_value.hessian[p + k][p + l] - second_order_value.eta_hessian[k][l])
+                        (joint_value.hessian[p + k][p + l] - second_order_value.hessian[k][l])
                             .abs()
                             < 1e-10,
                         "{name}: eta-eta hessian[{k}][{l}] = {}, second_order = {}",
                         joint_value.hessian[p + k][p + l],
-                        second_order_value.eta_hessian[k][l]
+                        second_order_value.hessian[k][l]
                     );
                 }
             }
@@ -18626,8 +16405,7 @@ mod tests {
         let joint2 = plan.joint_second_order_individual_values(&eta).unwrap();
         let higher = plan.joint_higher_order_individual_values(&eta).unwrap();
 
-        let check = |higher_value: &HigherOrderDual,
-                     joint2_value: &JointSecondOrderIndividualValue| {
+        let check = |higher_value: &HigherOrderDual, joint2_value: &SecondOrderDual| {
             assert!((higher_value.value - joint2_value.value).abs() < 1e-12);
             for i in 0..n {
                 assert!(
@@ -18898,12 +16676,12 @@ mod tests {
     /// `clearance` component's gradient/Hessian (joint `[fixed_log; eta]` coordinate, `eta =
     /// [0.11, -0.07, 0.05]`) against a finite-difference oracle, then cross-checks that
     /// `HigherOrderDual`'s d1/d2 exactly reproduce the FD-validated gradient/Hessian. Returns the
-    /// full `JointHigherOrderIndividualValues` so a caller needing a third-order check, a domain
+    /// full `IndividualValues<HigherOrderDual>` so a caller needing a third-order check, a domain
     /// boundary check, or a non-smoothness convention check can build on the same compiled plan.
     #[allow(clippy::needless_range_loop)]
     fn assert_new_operator_matches_finite_differences(
         expression: Expression,
-    ) -> JointHigherOrderIndividualValues {
+    ) -> IndividualValues<HigherOrderDual> {
         let mut package = load_model_package(legacy_fixture()).unwrap().package;
         package.scientific_model.individual_parameters[0].expression = expression;
         let plan = package.compile().unwrap();
@@ -19019,11 +16797,11 @@ mod tests {
 
         // Doubling the covariate exactly doubles the value (it enters by multiplication) — a
         // simple, index-independent correctness check.
-        let value_1x = bound.individual_values(&eta).unwrap().clearance;
+        let value_1x = bound.individual_values(&eta).unwrap().clearance.value;
         let doubled = bound
             .with_covariates(&BTreeMap::from([(SemanticId("WT".into()), 2.8)]))
             .unwrap();
-        let value_2x = doubled.individual_values(&eta).unwrap().clearance;
+        let value_2x = doubled.individual_values(&eta).unwrap().clearance.value;
         assert!(
             (value_2x - 2.0 * value_1x).abs() < 1e-9 * value_1x.abs().max(1.0),
             "value_1x={value_1x}, value_2x={value_2x}"
@@ -20817,7 +18595,9 @@ mod tests {
             );
             let values = plan.mammillary_values(&[0.0]).unwrap();
             assert_eq!(values.len(), 2 + 2 * peripheral_count);
-            assert!(values.iter().all(|value| value.is_finite() && *value > 0.0));
+            assert!(values
+                .iter()
+                .all(|value| value.value.is_finite() && value.value > 0.0));
         }
     }
 
@@ -21488,9 +19268,9 @@ mod tests {
         let values = plan.individual_values(&eta).unwrap();
         let expected_transformed_eta = (epsilon / delta).sinh();
         assert!(
-            (values.volume / v_pop - expected_transformed_eta.exp()).abs() < 1e-10,
+            (values.volume.value / v_pop - expected_transformed_eta.exp()).abs() < 1e-10,
             "V_i/V = {}, expected exp({expected_transformed_eta})",
-            values.volume / v_pop
+            values.volume.value / v_pop
         );
     }
 
@@ -21696,9 +19476,9 @@ mod tests {
                 let values = plan.individual_values_with_kappa(&eta, &[kappa]).unwrap();
                 let expected = 4.0 * (eta[0] + transformed).exp();
                 assert!(
-                    (values.clearance - expected).abs() <= 1e-12 * expected,
+                    (values.clearance.value - expected).abs() <= 1e-12 * expected,
                     "{transform:?} kappa={kappa}: {} vs {expected}",
-                    values.clearance
+                    values.clearance.value
                 );
             }
         }
@@ -21715,6 +19495,7 @@ mod tests {
             plan.individual_values_with_kappa(&eta, &[k])
                 .unwrap()
                 .clearance
+                .value
         };
         let h = 1e-4;
         let fd1 = (value(kappa + h) - value(kappa - h)) / (2.0 * h);
@@ -21723,8 +19504,8 @@ mod tests {
             .second_order_individual_values_with_kappa(&eta, &[kappa])
             .unwrap();
         let kappa_index = eta.len();
-        let d1 = dual.clearance.eta_gradient[kappa_index];
-        let d2 = dual.clearance.eta_hessian[kappa_index][kappa_index];
+        let d1 = dual.clearance.gradient[kappa_index];
+        let d2 = dual.clearance.hessian[kappa_index][kappa_index];
         assert!(
             (d1 - fd1).abs() < 1e-6 * fd1.abs().max(1.0),
             "{d1} vs {fd1}"
@@ -21818,10 +19599,10 @@ mod tests {
         // CL_i = CL * exp(OCC1_masked_to_zero + OCC2 + OCC3_zero) = CL * exp(0.1) exactly — no
         // leaked sinh(epsilon/delta) contribution from the masked OCC1.
         assert!(
-            (values.clearance / cl_pop - 0.1_f64.exp()).abs() < 1e-10,
+            (values.clearance.value / cl_pop - 0.1_f64.exp()).abs() < 1e-10,
             "CL_i/CL = {}, expected exp(0.1) with the masked SHASH-transformed OCC1 contributing \
 exactly zero",
-            values.clearance / cl_pop
+            values.clearance.value / cl_pop
         );
     }
 
@@ -21912,7 +19693,7 @@ exactly zero",
             .find(|p| p.id == SemanticId("V".into()))
             .unwrap()
             .value;
-        values.volume / v_pop
+        values.volume.value / v_pop
     }
 
     #[test]
@@ -22460,7 +20241,7 @@ exactly zero",
         let eta = vec![0.0; plan.eta_dimension()];
         let diff = plan.differentiated_individual_values(&eta).unwrap();
         let clearance = diff.clearance.value;
-        assert!((diff.clearance.fixed_log_derivatives[3] - clearance).abs() < 1e-10 * clearance);
+        assert!((diff.clearance.derivatives[3] - clearance).abs() < 1e-10 * clearance);
         let higher = plan.joint_higher_order_individual_values(&eta).unwrap();
         assert_eq!(higher.clearance.d1.len(), 4 + plan.eta_dimension());
     }
@@ -22510,7 +20291,7 @@ exactly zero",
         let diff = moved.differentiated_individual_values(&eta).unwrap();
         let clearance = diff.clearance.value;
         let expected = clearance / 1.25 * 1.0;
-        assert!((diff.clearance.fixed_log_derivatives[3] - expected).abs() < 1e-10 * clearance);
+        assert!((diff.clearance.derivatives[3] - expected).abs() < 1e-10 * clearance);
         // The legacy fixture's residual scales are declared nonnegative: they stay log-charted.
         assert!(plan
             .residual_coordinate_labels()
@@ -22741,7 +20522,8 @@ exactly zero",
         // Sensitivities through 4th order execute cleanly
         let eta = vec![0.0; plan.eta_dimension()];
         let diff = plan.differentiated_individual_values(&eta).unwrap();
-        assert_eq!(diff.clearance.fixed_log_derivatives.len(), 4);
+        assert_eq!(plan.fixed_parameter_ids.len(), 4);
+        assert_eq!(diff.clearance.derivatives.len(), 4 + plan.eta_dimension());
 
         let second = plan.joint_second_order_individual_values(&eta).unwrap();
         assert_eq!(second.clearance.gradient.len(), 4 + plan.eta_dimension());
@@ -23492,7 +21274,7 @@ but the order-{} entry is {}",
         let values_fixed = plan_fixed
             .transit_absorption_values(&[0.0, 0.0, 0.0])
             .unwrap();
-        assert_eq!(values_fixed.transit_shape, 3.0);
+        assert_eq!(values_fixed.transit_shape.value, 3.0);
         assert_eq!(values_fixed.peripherals.len(), 0);
 
         // Now test with continuous N as a parameter
@@ -23534,7 +21316,7 @@ but the order-{} entry is {}",
 
         let eta = vec![0.0, 0.0, 0.0];
         let values_param = plan_param.transit_absorption_values(&eta).unwrap();
-        assert_eq!(values_param.transit_shape, 2.5);
+        assert_eq!(values_param.transit_shape.value, 2.5);
 
         let diff_values = plan_param
             .differentiated_transit_absorption_values(&eta)

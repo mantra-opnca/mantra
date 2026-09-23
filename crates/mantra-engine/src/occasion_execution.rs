@@ -114,11 +114,9 @@ pub fn simulate_subject_occasion_aware(
                 |group: usize| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
                     let individual = model.individual_values_with_kappa(eta, group_kappa(group))?;
                     Ok((
-                        ForwardValue::constant(individual.clearance, 0),
-                        ForwardValue::constant(individual.volume, 0),
-                        individual
-                            .absorption_rate
-                            .map(|value| ForwardValue::constant(value, 0)),
+                        individual.clearance,
+                        individual.volume,
+                        individual.absorption_rate,
                     ))
                 };
             let (mut cl, mut v, mut ka) = seed(active_group)?;
@@ -509,17 +507,8 @@ derivative scope; truncated passes are latent-only"
                     local.embed(&active, width)
                 }
             };
-            let embed_value = |value: mantra_model::SecondOrderIndividualValue,
-                               slot_map: &[usize]| {
-                embed_local(
-                    SecondOrderDual {
-                        value: value.value,
-                        gradient: value.eta_gradient,
-                        hessian: value.eta_hessian,
-                    },
-                    slot_map,
-                )
-            };
+            let embed_value =
+                |value: SecondOrderDual, slot_map: &[usize]| embed_local(value, slot_map);
             // The baseline (issue #105) for `group`, embedded exactly like that group's own
             // individual parameters so its kappa sensitivity lands in the group's own slots.
             let baseline = |group: usize| -> Result<Vec<Option<SecondOrderDual>>> {
@@ -547,14 +536,7 @@ derivative scope; truncated passes are latent-only"
                     let local = model
                         .joint_second_order_individual_values_with_kappa(eta, group_kappa(group))?;
                     let slot_map = kappa_slot_map(group, fixed_dim, q, r);
-                    let embed_joint = |value: mantra_model::JointSecondOrderIndividualValue| {
-                        SecondOrderDual {
-                            value: value.value,
-                            gradient: value.gradient,
-                            hessian: value.hessian,
-                        }
-                        .embed(&slot_map, width)
-                    };
+                    let embed_joint = |value: SecondOrderDual| value.embed(&slot_map, width);
                     return Ok((
                         embed_joint(local.clearance),
                         embed_joint(local.volume),

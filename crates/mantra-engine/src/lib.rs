@@ -718,22 +718,14 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let initial = initial_state::value_style(model, eta)?;
         let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
             let individual = model.with_covariates(covariate_values)?.individual_values(eta)?;
-            Ok((
-                ForwardValue::constant(individual.clearance, 0),
-                ForwardValue::constant(individual.volume, 0),
-                individual
-                    .absorption_rate
-                    .map(|value| ForwardValue::constant(value, 0)),
-            ))
+            Ok((individual.clearance, individual.volume, individual.absorption_rate))
         };
         Ok(simulate_subject_forward(
             model,
             subject,
-            ForwardValue::constant(individual.clearance, 0),
-            ForwardValue::constant(individual.volume, 0),
-            individual
-                .absorption_rate
-                .map(|value| ForwardValue::constant(value, 0)),
+            individual.clearance,
+            individual.volume,
+            individual.absorption_rate,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
             breakpoints,
@@ -752,14 +744,6 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
-        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-            value: value.value,
-            derivatives: value
-                .fixed_log_derivatives
-                .into_iter()
-                .chain(value.eta_derivatives)
-                .collect(),
-        };
         let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty() {
@@ -769,20 +753,16 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &bound
         };
         let individual = covariate_model.differentiated_individual_values(eta)?;
-        let cl = join(individual.clearance);
-        let v = join(individual.volume);
-        let ka = individual.absorption_rate.map(join);
+        let cl = individual.clearance;
+        let v = individual.volume;
+        let ka = individual.absorption_rate;
         let initial = initial_state::first_order(model, eta)?;
         let dose_context = dose_events::styles::first_order(model, eta);
         let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
             let individual = model
                 .with_covariates(covariate_values)?
                 .differentiated_individual_values(eta)?;
-            Ok((
-                join(individual.clearance),
-                join(individual.volume),
-                individual.absorption_rate.map(join),
-            ))
+            Ok((individual.clearance, individual.volume, individual.absorption_rate))
         };
         Ok(simulate_subject_forward(
             model,
@@ -811,11 +791,6 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.eta_gradient,
-            hessian: value.eta_hessian,
-        };
         let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty() {
@@ -825,20 +800,16 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &bound
         };
         let individual = covariate_model.second_order_individual_values(eta)?;
-        let cl = join(individual.clearance);
-        let v = join(individual.volume);
-        let ka = individual.absorption_rate.map(join);
+        let cl = individual.clearance;
+        let v = individual.volume;
+        let ka = individual.absorption_rate;
         let initial = initial_state::second_order(model, eta)?;
         let dose_context = dose_events::styles::second_order(model, eta);
         let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
             let individual = model
                 .with_covariates(covariate_values)?
                 .second_order_individual_values(eta)?;
-            Ok((
-                join(individual.clearance),
-                join(individual.volume),
-                individual.absorption_rate.map(join),
-            ))
+            Ok((individual.clearance, individual.volume, individual.absorption_rate))
         };
         Ok(simulate_subject_forward(
             model,
@@ -867,11 +838,6 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.gradient,
-            hessian: value.hessian,
-        };
         let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty() {
@@ -881,20 +847,16 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &bound
         };
         let individual = covariate_model.joint_second_order_individual_values(eta)?;
-        let cl = join(individual.clearance);
-        let v = join(individual.volume);
-        let ka = individual.absorption_rate.map(join);
+        let cl = individual.clearance;
+        let v = individual.volume;
+        let ka = individual.absorption_rate;
         let initial = initial_state::joint_second_order(model, eta)?;
         let dose_context = dose_events::styles::joint_second_order(model, eta);
         let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
             let individual = model
                 .with_covariates(covariate_values)?
                 .joint_second_order_individual_values(eta)?;
-            Ok((
-                join(individual.clearance),
-                join(individual.volume),
-                individual.absorption_rate.map(join),
-            ))
+            Ok((individual.clearance, individual.volume, individual.absorption_rate))
         };
         Ok(simulate_subject_forward(
             model,
@@ -1142,23 +1104,12 @@ impl KernelDispatch for MammillaryLinearDispatch {
             &bound
         };
         let values = covariate_model.mammillary_values(eta)?;
-        let (central_cl, central_v, peripherals, depots, absorption_values) = mammillary::unpack(
-            values
-                .into_iter()
-                .map(|value| ForwardValue::constant(value, 0))
-                .collect(),
-            kernel,
-        );
+        let (central_cl, central_v, peripherals, depots, absorption_values) =
+            mammillary::unpack(values, kernel);
         let initial = initial_state::value_style(model, eta)?;
         let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<ForwardValue>> {
             let values = model.with_covariates(covariate_values)?.mammillary_values(eta)?;
-            Ok(mammillary::unpack(
-                values
-                    .into_iter()
-                    .map(|value| ForwardValue::constant(value, 0))
-                    .collect(),
-                kernel,
-            ))
+            Ok(mammillary::unpack(values, kernel))
         };
         Ok(mammillary::simulate_subject_forward(
             model,
@@ -1189,14 +1140,6 @@ impl KernelDispatch for MammillaryLinearDispatch {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
         let p = model.fixed_parameter_ids.len();
-        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-            value: value.value,
-            derivatives: value
-                .fixed_log_derivatives
-                .into_iter()
-                .chain(value.eta_derivatives)
-                .collect(),
-        };
         let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty() {
@@ -1207,16 +1150,13 @@ impl KernelDispatch for MammillaryLinearDispatch {
         };
         let values = covariate_model.differentiated_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
-            mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            mammillary::unpack(values, kernel);
         let initial = initial_state::first_order(model, eta)?;
         let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<ForwardValue>> {
             let values = model
                 .with_covariates(covariate_values)?
                 .differentiated_mammillary_values(eta)?;
-            Ok(mammillary::unpack(
-                values.into_iter().map(join).collect(),
-                kernel,
-            ))
+            Ok(mammillary::unpack(values, kernel))
         };
         Ok(mammillary::simulate_subject_forward(
             model,
@@ -1250,11 +1190,6 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.eta_gradient,
-            hessian: value.eta_hessian,
-        };
         let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty() {
@@ -1265,16 +1200,13 @@ impl KernelDispatch for MammillaryLinearDispatch {
         };
         let values = covariate_model.second_order_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
-            mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            mammillary::unpack(values, kernel);
         let initial = initial_state::second_order(model, eta)?;
         let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<SecondOrderDual>> {
             let values = model
                 .with_covariates(covariate_values)?
                 .second_order_mammillary_values(eta)?;
-            Ok(mammillary::unpack(
-                values.into_iter().map(join).collect(),
-                kernel,
-            ))
+            Ok(mammillary::unpack(values, kernel))
         };
         Ok(mammillary::simulate_subject_forward(
             model,
@@ -1308,11 +1240,6 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.gradient,
-            hessian: value.hessian,
-        };
         let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty() {
@@ -1323,16 +1250,13 @@ impl KernelDispatch for MammillaryLinearDispatch {
         };
         let values = covariate_model.joint_second_order_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
-            mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+            mammillary::unpack(values, kernel);
         let initial = initial_state::joint_second_order(model, eta)?;
         let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<SecondOrderDual>> {
             let values = model
                 .with_covariates(covariate_values)?
                 .joint_second_order_mammillary_values(eta)?;
-            Ok(mammillary::unpack(
-                values.into_iter().map(join).collect(),
-                kernel,
-            ))
+            Ok(mammillary::unpack(values, kernel))
         };
         Ok(mammillary::simulate_subject_forward(
             model,
@@ -1442,12 +1366,7 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>> {
         let values = model.michaelis_menten_values(eta)?;
-        let (vmax, km, volume) = michaelis_menten::unpack(
-            values
-                .into_iter()
-                .map(|value| ForwardValue::constant(value, 0))
-                .collect(),
-        );
+        let (vmax, km, volume) = michaelis_menten::unpack(values);
         let initial = initial_state::value_style(model, eta)?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
@@ -1470,16 +1389,8 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
-        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-            value: value.value,
-            derivatives: value
-                .fixed_log_derivatives
-                .into_iter()
-                .chain(value.eta_derivatives)
-                .collect(),
-        };
         let values = model.differentiated_michaelis_menten_values(eta)?;
-        let (vmax, km, volume) = michaelis_menten::unpack(values.into_iter().map(join).collect());
+        let (vmax, km, volume) = michaelis_menten::unpack(values);
         let initial = initial_state::first_order(model, eta)?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
@@ -1505,13 +1416,8 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.eta_gradient,
-            hessian: value.eta_hessian,
-        };
         let values = model.second_order_michaelis_menten_values(eta)?;
-        let (vmax, km, volume) = michaelis_menten::unpack(values.into_iter().map(join).collect());
+        let (vmax, km, volume) = michaelis_menten::unpack(values);
         let initial = initial_state::second_order(model, eta)?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
@@ -1537,13 +1443,8 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.gradient,
-            hessian: value.hessian,
-        };
         let values = model.joint_second_order_michaelis_menten_values(eta)?;
-        let (vmax, km, volume) = michaelis_menten::unpack(values.into_iter().map(join).collect());
+        let (vmax, km, volume) = michaelis_menten::unpack(values);
         let initial = initial_state::joint_second_order(model, eta)?;
         Ok(michaelis_menten::simulate_subject_forward(
             model,
@@ -1625,12 +1526,7 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>> {
         let values = model.zero_order_elimination_values(eta)?;
-        let (k0, volume) = zero_order_elimination::unpack(
-            values
-                .into_iter()
-                .map(|value| ForwardValue::constant(value, 0))
-                .collect(),
-        );
+        let (k0, volume) = zero_order_elimination::unpack(values);
         let initial = initial_state::value_style(model, eta)?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
@@ -1652,16 +1548,8 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
-        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-            value: value.value,
-            derivatives: value
-                .fixed_log_derivatives
-                .into_iter()
-                .chain(value.eta_derivatives)
-                .collect(),
-        };
         let values = model.differentiated_zero_order_elimination_values(eta)?;
-        let (k0, volume) = zero_order_elimination::unpack(values.into_iter().map(join).collect());
+        let (k0, volume) = zero_order_elimination::unpack(values);
         let initial = initial_state::first_order(model, eta)?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
@@ -1686,13 +1574,8 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.eta_gradient,
-            hessian: value.eta_hessian,
-        };
         let values = model.second_order_zero_order_elimination_values(eta)?;
-        let (k0, volume) = zero_order_elimination::unpack(values.into_iter().map(join).collect());
+        let (k0, volume) = zero_order_elimination::unpack(values);
         let initial = initial_state::second_order(model, eta)?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
@@ -1717,13 +1600,8 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.gradient,
-            hessian: value.hessian,
-        };
         let values = model.joint_second_order_zero_order_elimination_values(eta)?;
-        let (k0, volume) = zero_order_elimination::unpack(values.into_iter().map(join).collect());
+        let (k0, volume) = zero_order_elimination::unpack(values);
         let initial = initial_state::joint_second_order(model, eta)?;
         Ok(zero_order_elimination::simulate_subject_forward(
             model,
@@ -1804,26 +1682,16 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>> {
         let values = model.transit_absorption_values(eta)?;
-        let central_cl = ForwardValue::constant(values.central_clearance, 0);
-        let central_v = ForwardValue::constant(values.central_volume, 0);
-        let peripherals = values
-            .peripherals
-            .into_iter()
-            .map(|(cl, v)| (ForwardValue::constant(cl, 0), ForwardValue::constant(v, 0)))
-            .collect();
-        let transit_rate = ForwardValue::constant(values.transit_rate, 0);
-        let transit_shape = ForwardValue::constant(values.transit_shape, 0);
-        let bioavailability = values.bioavailability.map(|b| ForwardValue::constant(b, 0));
         let initial = initial_state::value_style(model, eta)?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
             subject,
-            central_cl,
-            central_v,
-            peripherals,
-            transit_rate,
-            transit_shape,
-            bioavailability,
+            values.central_clearance,
+            values.central_volume,
+            values.peripherals,
+            values.transit_rate,
+            values.transit_shape,
+            values.bioavailability,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
         )?
@@ -1839,35 +1707,17 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
-        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-            value: value.value,
-            derivatives: value
-                .fixed_log_derivatives
-                .into_iter()
-                .chain(value.eta_derivatives)
-                .collect(),
-        };
         let values = model.differentiated_transit_absorption_values(eta)?;
-        let central_cl = join(values.central_clearance);
-        let central_v = join(values.central_volume);
-        let peripherals = values
-            .peripherals
-            .into_iter()
-            .map(|(cl, v)| (join(cl), join(v)))
-            .collect();
-        let transit_rate = join(values.transit_rate);
-        let transit_shape = join(values.transit_shape);
-        let bioavailability = values.bioavailability.map(join);
         let initial = initial_state::first_order(model, eta)?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
             subject,
-            central_cl,
-            central_v,
-            peripherals,
-            transit_rate,
-            transit_shape,
-            bioavailability,
+            values.central_clearance,
+            values.central_volume,
+            values.peripherals,
+            values.transit_rate,
+            values.transit_shape,
+            values.bioavailability,
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
         )?
@@ -1886,32 +1736,17 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.eta_gradient,
-            hessian: value.eta_hessian,
-        };
         let values = model.second_order_transit_absorption_values(eta)?;
-        let central_cl = join(values.central_clearance);
-        let central_v = join(values.central_volume);
-        let peripherals = values
-            .peripherals
-            .into_iter()
-            .map(|(cl, v)| (join(cl), join(v)))
-            .collect();
-        let transit_rate = join(values.transit_rate);
-        let transit_shape = join(values.transit_shape);
-        let bioavailability = values.bioavailability.map(join);
         let initial = initial_state::second_order(model, eta)?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
             subject,
-            central_cl,
-            central_v,
-            peripherals,
-            transit_rate,
-            transit_shape,
-            bioavailability,
+            values.central_clearance,
+            values.central_volume,
+            values.peripherals,
+            values.transit_rate,
+            values.transit_shape,
+            values.bioavailability,
             &initial,
             dose_events::styles::second_order(model, eta).as_ref(),
         )?
@@ -1930,32 +1765,17 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
-            value: value.value,
-            gradient: value.gradient,
-            hessian: value.hessian,
-        };
         let values = model.joint_second_order_transit_absorption_values(eta)?;
-        let central_cl = join(values.central_clearance);
-        let central_v = join(values.central_volume);
-        let peripherals = values
-            .peripherals
-            .into_iter()
-            .map(|(cl, v)| (join(cl), join(v)))
-            .collect();
-        let transit_rate = join(values.transit_rate);
-        let transit_shape = join(values.transit_shape);
-        let bioavailability = values.bioavailability.map(join);
         let initial = initial_state::joint_second_order(model, eta)?;
         Ok(transit_absorption::simulate_subject_forward(
             model,
             subject,
-            central_cl,
-            central_v,
-            peripherals,
-            transit_rate,
-            transit_shape,
-            bioavailability,
+            values.central_clearance,
+            values.central_volume,
+            values.peripherals,
+            values.transit_rate,
+            values.transit_shape,
+            values.bioavailability,
             &initial,
             dose_events::styles::joint_second_order(model, eta).as_ref(),
         )?

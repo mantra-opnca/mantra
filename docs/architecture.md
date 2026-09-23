@@ -195,3 +195,30 @@ with the readable absorption stages and `unabsorbed`; the readable-not-resettabl
 `initial_state` on `compartment_names`. The stage amounts are the closed forms of
 `mammillary::absorption_stage_amounts` and, for transit, explicit `transit_1..N` or the regularized upper
 incomplete gamma (`transit_absorption::upper_incomplete_gamma_regularized`, generic over the derivative type).
+
+**Full generic unification of the per-kernel accessor layer (issue #214).** The `KernelDispatch`
+trait (`mantra-engine`) already virtualized *kernel-kind* dispatch into one call per derivative
+order; issue #214 closed the remaining axis, *derivative order*, on the `mantra-model` side it
+called into. `matrix_exponential` and `generic_ode` already showed the target shape — one method
+generic over `T: DualNumber` per kernel, fed by a small set of order-specific (not kernel-specific)
+seeding functions. The other five kernels (`one_compartment_linear`, `mammillary_linear`,
+`one_compartment_michaelis_menten`, `one_compartment_zero_order_elimination`,
+`transit_absorption_linear`) each had 5-6 hand-written, near-duplicate methods, one per order. Both
+axes now use that same shape everywhere: `ExecutableModelPlan::seed_value`/`seed_fixed_and_random`/
+`seed_eta_second_order`/`seed_joint_second_order`/`seed_joint_higher_order_through_directed`
+(`mantra-model/src/seeding.rs`) are the canonical, kernel-agnostic seeders — moved down from
+`mantra-engine::ode`, which held the only non-duplicated copies, and extended with optional
+`kappa`/`masked_indices` parameters covering the occasion-level (issue #52) and `iov_lumped`
+(issue #183) cases that already existed per kernel. Each kernel now has exactly one generic
+evaluator (`individual_values_forward`, `mammillary_values_forward`,
+`michaelis_menten_values_forward`, `zero_order_elimination_values_forward`,
+`transit_absorption_values_forward`), and `IndividualValues<T>` replaced five bespoke non-generic
+structs the same way `TransitAbsorptionValues<T>`/`MatrixExponentialValues<T>` already were. Value
+order is `T = ForwardValue` at dimension 0 for every kernel, matching `matrix_exponential`'s and
+`generic_ode`'s existing convention, retiring the separate plain-`f64` fast path the other five used
+to have; this is a refactor-only, bit-for-bit-verified change (CLI output diffed byte-for-byte
+before/after across all five kernels at every order, including at large scale). The joint-higher-order
+occasion-kappa/masked seeding already lived in kernel-agnostic, covariate-aware helpers
+(`joint_higher_order_seeds`/`joint_higher_order_seeds_masked`/`joint_higher_order_seeds_with_kappa`)
+and was left as is rather than folded into `seeding.rs`'s bare (covariate-unaware) seeders, which
+exist only to match `generic_ode`'s own covariate-handling convention.

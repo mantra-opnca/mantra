@@ -2577,9 +2577,11 @@ alongside others"
             let values = model
                 .individual_values_with_kappa(&[0.0], &[group.kappa[0]])
                 .unwrap();
-            assert!((values.volume - 20.0 * expected.exp()).abs() < 1e-9 * values.volume);
+            assert!(
+                (values.volume.value - 20.0 * expected.exp()).abs() < 1e-9 * values.volume.value
+            );
             // A plan that ignored the transform would give V * exp(z) instead.
-            assert!((values.volume - 20.0 * group.kappa[0].exp()).abs() > 1e-6);
+            assert!((values.volume.value - 20.0 * group.kappa[0].exp()).abs() > 1e-6);
         }
         // An untransformed model reports no transformed kappa at all.
         let plain = iv_plan(false, 0.3, 0.5);

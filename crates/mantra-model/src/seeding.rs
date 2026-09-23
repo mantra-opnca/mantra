@@ -43,10 +43,14 @@ impl ExecutableModelPlan {
     /// Value-only seeding: every fixed parameter and eta as a dimension-0 `ForwardValue` (no
     /// derivative coordinates at all), matching `matrix_exponential_values`'s existing convention
     /// for its own value-only wrapper. `kappa`, when present, is seeded the same way alongside eta.
+    /// `masked_indices` (issue #183) seeds those eta indices as the constant `0.0` instead of
+    /// their real value — at dimension 0 there is no derivative to zero, so this is simply "use
+    /// 0.0 instead of eta[index]", unlike the derivative-carrying orders' masking.
     pub fn seed_value(
         &self,
         eta: &[f64],
         kappa: Option<&[f64]>,
+        masked_indices: &[usize],
     ) -> (
         BTreeMap<SemanticId, ForwardValue>,
         BTreeMap<SemanticId, ForwardValue>,
@@ -55,13 +59,26 @@ impl ExecutableModelPlan {
             .model
             .parameters
             .iter()
-            .map(|parameter| (parameter.id.clone(), ForwardValue::constant(parameter.value, 0)))
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    ForwardValue::constant(parameter.value, 0),
+                )
+            })
             .collect();
         let mut random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
             .cloned()
-            .zip(eta.iter().map(|&e| ForwardValue::constant(e, 0)))
+            .enumerate()
+            .map(|(index, id)| {
+                let value = if masked_indices.contains(&index) {
+                    0.0
+                } else {
+                    eta[index]
+                };
+                (id, ForwardValue::constant(value, 0))
+            })
             .collect();
         if let (Some(kappa), Some(occasion_block)) = (kappa, &self.occasion_block) {
             random.extend(
@@ -387,26 +404,23 @@ impl ExecutableModelPlan {
 
     /// Seeds fixed effects and every eta as `HigherOrderDual` in the joint `[fixed_log; eta]`
     /// coordinate (dimension `p + q`, plus one extra directional column when `fixed_direction` is
-    /// given, plus an occasion group's `kappa` when given), graded per `policy` through `max_order`.
-    /// `masked_indices` masks eta exactly as `seed_eta_second_order` does, generalized to every
-    /// order `HigherOrderDual` carries (constant-seeding zeroes every derivative order at once).
-    #[allow(clippy::too_many_arguments)]
+    /// given), graded per `policy` through `max_order`. `generic_ode`-only: the analytical kernels'
+    /// occasion-kappa/`iov_lumped`-masked higher-order seeding goes through the separate, already
+    /// covariate-aware `joint_higher_order_seeds`/`joint_higher_order_seeds_masked`/
+    /// `joint_higher_order_seeds_with_kappa` (this crate), not through this function.
     pub fn seed_joint_higher_order_through_directed(
         &self,
         eta: &[f64],
         max_order: u8,
         policy: GradingPolicy,
         fixed_direction: Option<&[f64]>,
-        kappa: Option<&[f64]>,
-        masked_indices: &[usize],
     ) -> (
         BTreeMap<SemanticId, HigherOrderDual>,
         BTreeMap<SemanticId, HigherOrderDual>,
     ) {
         let p = self.fixed_parameter_ids.len();
         let q = self.eta_ids.len();
-        let r = kappa.map_or(0, <[f64]>::len);
-        let dimension = p + q + r + usize::from(fixed_direction.is_some());
+        let dimension = p + q + usize::from(fixed_direction.is_some());
         let fixed = self
             .model
             .parameters
@@ -433,7 +447,7 @@ impl ExecutableModelPlan {
                             policy,
                             index,
                             [d1, d2, d3, d4],
-                            fixed_direction.map(|v| (p + q + r, v[index])),
+                            fixed_direction.map(|v| (p + q, v[index])),
                         )
                     }
                     None => HigherOrderDual::constant_through_order_graded(
@@ -447,42 +461,19 @@ impl ExecutableModelPlan {
                 (parameter.id.clone(), dual)
             })
             .collect();
-        let mut random: BTreeMap<_, _> = self
+        let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
             .cloned()
             .enumerate()
             .map(|(index, id)| {
-                let dual = if masked_indices.contains(&index) {
-                    HigherOrderDual::constant_through_order_graded(
-                        0.0, dimension, max_order, p, policy,
-                    )
-                } else {
-                    let mut dual = HigherOrderDual::constant_through_order_graded(
-                        eta[index], dimension, max_order, p, policy,
-                    );
-                    dual.d1[p + index] = 1.0;
-                    dual
-                };
+                let mut dual = HigherOrderDual::constant_through_order_graded(
+                    eta[index], dimension, max_order, p, policy,
+                );
+                dual.d1[p + index] = 1.0;
                 (id, dual)
             })
             .collect();
-        if let (Some(kappa), Some(occasion_block)) = (kappa, &self.occasion_block) {
-            let offset = p + q;
-            random.extend(occasion_block.kappa_ids.iter().cloned().enumerate().map(
-                |(index, id)| {
-                    let mut dual = HigherOrderDual::constant_through_order_graded(
-                        kappa[index],
-                        dimension,
-                        max_order,
-                        p,
-                        policy,
-                    );
-                    dual.d1[offset + index] = 1.0;
-                    (id, dual)
-                },
-            ));
-        }
         (fixed, random)
     }
 }

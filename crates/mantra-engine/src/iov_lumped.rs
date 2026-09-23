@@ -24,7 +24,7 @@
 use mantra_data::SubjectEvents;
 use mantra_model::{
     AdministrationRoute, CompiledComponent, CompiledIovLumped, DualNumber, ExecutableModelPlan,
-    ForwardValue, GradingPolicy, HigherOrderDual, JointJetSeeding, SecondOrderDual,
+    GradingPolicy, HigherOrderDual, JointJetSeeding,
 };
 use mantra_types::{MantraError, Result};
 
@@ -396,11 +396,9 @@ pub fn simulate_subject_with_iov_lumped(
             let plan = model.with_transform_masked_definitions(&masked_indices);
             let individual = plan.individual_values(&masked)?;
             Ok((
-                ForwardValue::constant(individual.clearance, 0),
-                ForwardValue::constant(individual.volume, 0),
-                individual
-                    .absorption_rate
-                    .map(|value| ForwardValue::constant(value, 0)),
+                individual.clearance,
+                individual.volume,
+                individual.absorption_rate,
             ))
         },
         |group| {
@@ -442,11 +440,6 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
             model.eta_dimension()
         )));
     }
-    let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
-        value: value.value,
-        gradient: value.eta_gradient,
-        hessian: value.eta_hessian,
-    };
     Ok(iov_lumped_forward(
         model,
         subject,
@@ -454,9 +447,9 @@ pub fn simulate_subject_with_iov_lumped_second_order_sensitivities(
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
             let individual = model.second_order_individual_values_masked(eta, &masked)?;
             Ok((
-                join(individual.clearance),
-                join(individual.volume),
-                individual.absorption_rate.map(join),
+                individual.clearance,
+                individual.volume,
+                individual.absorption_rate,
             ))
         },
         |group| {
@@ -496,11 +489,6 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
             model.eta_dimension()
         )));
     }
-    let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
-        value: value.value,
-        gradient: value.gradient,
-        hessian: value.hessian,
-    };
     Ok(iov_lumped_forward(
         model,
         subject,
@@ -508,9 +496,9 @@ pub fn simulate_subject_with_iov_lumped_joint_second_order_sensitivities(
             let masked = masked_eta_indices_for_group(&model.iov_lumped, group);
             let individual = model.joint_second_order_individual_values_masked(eta, &masked)?;
             Ok((
-                join(individual.clearance),
-                join(individual.volume),
-                individual.absorption_rate.map(join),
+                individual.clearance,
+                individual.volume,
+                individual.absorption_rate,
             ))
         },
         |group| {

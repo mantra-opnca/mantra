@@ -79,11 +79,6 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
         "simulate_subject_with_held_zero_joint_second_order_sensitivities",
     )?;
     let masked: Vec<usize> = model.held_zero_omega_indices().into_iter().collect();
-    let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
-        value: value.value,
-        gradient: value.gradient,
-        hessian: value.hessian,
-    };
     // Issue #60, Stage 2: a held-zero-omega subject still binds a series-backed covariate the same
     // way an unmasked one does — masking only zeroes the held eta coordinates, not the covariate
     // resolution this module otherwise leaves entirely to `initial_series_covariate_state`/
@@ -97,20 +92,16 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
         &bound
     };
     let individual = covariate_model.joint_second_order_individual_values_masked(eta, &masked)?;
-    let cl = join(individual.clearance);
-    let v = join(individual.volume);
-    let ka = individual.absorption_rate.map(join);
+    let cl = individual.clearance;
+    let v = individual.volume;
+    let ka = individual.absorption_rate;
     let initial = model.joint_initial_state_masked_second_order(eta, &masked)?;
     let dose_context = dose_events::styles::masked_second_order(model, eta, &masked, true)?;
     let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
         let individual = model
             .with_covariates(covariate_values)?
             .joint_second_order_individual_values_masked(eta, &masked)?;
-        Ok((
-            join(individual.clearance),
-            join(individual.volume),
-            individual.absorption_rate.map(join),
-        ))
+        Ok((individual.clearance, individual.volume, individual.absorption_rate))
     };
     Ok(simulate_subject_forward(
         model,
