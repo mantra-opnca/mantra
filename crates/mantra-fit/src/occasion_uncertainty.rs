@@ -225,6 +225,14 @@ pub fn estimate_occasion_parameter_uncertainty(
                 .into(),
         ));
     }
+    // Issue #211: this function is always on the occasion-block path once the check above
+    // passes — validate its rule's series/tag references against the event document's
+    // declarations, mirroring the covariate check above (this recompiled plan bypasses
+    // `mantra_cli`'s `compile_checked` chokepoint entirely).
+    mantra_engine::occasions::validate_rule_against_declarations(
+        &model.occasion_block.as_ref().expect("checked above").rule,
+        &population.declarations,
+    )?;
     let (field, metric, effective_ridge) =
         regularized_occasion_field_and_metric(&model, population, policy, request)?;
     let coordinates = field.coordinates()?;

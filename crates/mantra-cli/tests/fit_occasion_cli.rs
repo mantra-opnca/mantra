@@ -160,3 +160,37 @@ fn fit_occasion_runs_end_to_end_and_bundles_the_occasion_population_evaluation()
 
     let _ = fs::remove_dir_all(&bundle_dir);
 }
+
+/// Fails under: `fit-occasion` accepts an occasion rule whose trigger references a dose tag the
+/// event document never declares (issue #211) — `validate_rule_against_declarations` previously
+/// only ran from `inspect-occasions`'s internal call, so every other command reaching a compiled
+/// occasion-block plan, including this one, never caught it.
+#[test]
+fn fit_occasion_rejects_a_rule_reading_an_undeclared_dose_tag() {
+    let directory = temporary_dir("undeclared-tag");
+    fs::create_dir_all(&directory).unwrap();
+    let mut model: Value =
+        serde_json::from_slice(&fs::read(root().join(IOV_MODEL)).unwrap()).unwrap();
+    model["scientific_model"]["random_effects"][1]["level"]["occasion"]["trigger"]["tag_change"] =
+        "route".into();
+    model["scientific_model"]["random_effects"][1]["level"]["occasion"]["sharing"]["key"]["tag"] =
+        "route".into();
+    let model_path = directory.join("undeclared-tag.model.json");
+    fs::write(&model_path, serde_json::to_vec(&model).unwrap()).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "fit-occasion",
+            model_path.to_str().unwrap(),
+            IOV_EVENTS,
+            "--max-iterations",
+            "5",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("does not declare"));
+
+    let _ = fs::remove_dir_all(&directory);
+}

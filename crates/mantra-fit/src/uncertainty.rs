@@ -819,6 +819,16 @@ pub fn estimate_parameter_uncertainty(
     fitted_package.scientific_model = fit.model.clone();
     let fitted_model_hash = fitted_package.semantic_hash()?;
     let model = fitted_package.compile()?;
+    // Issue #211: `compile()` never checks an occasion rule's series/tag references against the
+    // event document's declarations either (same reasoning as the covariate check below) — this
+    // recompiled plan bypasses `mantra_cli`'s `compile_checked` chokepoint entirely, so a
+    // `--model` that declares an occasion-level block needs its own check here.
+    if let Some(occasion_block) = model.occasion_block.as_ref() {
+        mantra_engine::occasions::validate_rule_against_declarations(
+            &occasion_block.rule,
+            &population.declarations,
+        )?;
+    }
     // Issue #60, Stage 2: `compile()` alone never classifies/binds a series-backed covariate
     // (model and data are separate artifacts) — this recompiled plan needs the same
     // classify-then-bind pass `mantra_cli`'s own `compile_checked` already runs, or every

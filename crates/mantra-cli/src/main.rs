@@ -778,20 +778,28 @@ fn load(
     Ok((package, population))
 }
 
-/// Compiles `package` and validates every covariate id the resulting plan reads against
-/// `population`'s declarations (issue #60, Stages 1-2): `compile()` alone cannot make this check —
-/// model and data are separate artifacts, exactly like an `Endpoint` id — so every command that
-/// combines a compiled plan with a loaded population goes through this instead of a bare
-/// `package.compile()`, the same way `apply_held_request` is the shared `--held-request` entry
-/// point every command with that flag funnels through. Also sets `series_backed_covariates` (the
-/// population-level, subject-independent id -> series mapping) on the returned plan, once, so
-/// every per-subject evaluator downstream (`simulate_subject`, diagnostics, every `information`
-/// kind) sees it without recomputing the classification itself.
+/// Compiles `package` and validates every covariate id the resulting plan reads, and (issue
+/// #211) every occasion rule's series/tag references, against `population`'s declarations:
+/// `compile()` alone cannot make either check — model and data are separate artifacts, exactly
+/// like an `Endpoint` id — so every command that combines a compiled plan with a loaded
+/// population goes through this instead of a bare `package.compile()`, the same way
+/// `apply_held_request` is the shared `--held-request` entry point every command with that flag
+/// funnels through. Also sets `series_backed_covariates` (the population-level, subject-
+/// independent id -> series mapping) on the returned plan, once, so every per-subject evaluator
+/// downstream (`simulate_subject`, diagnostics, every `information` kind) sees it without
+/// recomputing the classification itself.
 fn compile_checked(
     package: &model::ModelPackage,
     population: &data::SegmentedPopulation,
 ) -> Result<model::ExecutableModelPlan> {
     let plan = package.compile().map_err(anyhow::Error::msg)?;
+    if let Some(occasion_block) = plan.occasion_block.as_ref() {
+        engine::occasions::validate_rule_against_declarations(
+            &occasion_block.rule,
+            &population.declarations,
+        )
+        .map_err(anyhow::Error::msg)?;
+    }
     let plan = engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
         .map_err(anyhow::Error::msg)?;
     warn_smooth_covariate_approximation(&plan);
