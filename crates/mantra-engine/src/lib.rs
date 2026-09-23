@@ -706,8 +706,26 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>> {
-        let individual = model.individual_values(eta)?;
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let individual = covariate_model.individual_values(eta)?;
         let initial = initial_state::value_style(model, eta)?;
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
+            let individual = model.with_covariates(covariate_values)?.individual_values(eta)?;
+            Ok((
+                ForwardValue::constant(individual.clearance, 0),
+                ForwardValue::constant(individual.volume, 0),
+                individual
+                    .absorption_rate
+                    .map(|value| ForwardValue::constant(value, 0)),
+            ))
+        };
         Ok(simulate_subject_forward(
             model,
             subject,
@@ -718,6 +736,9 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
                 .map(|value| ForwardValue::constant(value, 0)),
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -730,7 +751,6 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSensitivity>> {
-        let individual = model.differentiated_individual_values(eta)?;
         let p = model.fixed_parameter_ids.len();
         let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
             value: value.value,
@@ -740,21 +760,49 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
                 .chain(value.eta_derivatives)
                 .collect(),
         };
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let individual = covariate_model.differentiated_individual_values(eta)?;
         let cl = join(individual.clearance);
         let v = join(individual.volume);
         let ka = individual.absorption_rate.map(join);
         let initial = initial_state::first_order(model, eta)?;
         let dose_context = dose_events::styles::first_order(model, eta);
-        Ok(
-            simulate_subject_forward(model, subject, cl, v, ka, &initial, dose_context.as_ref())?
-                .into_iter()
-                .map(|(prediction, value)| PredictionSensitivity {
-                    prediction,
-                    fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                    eta_derivatives: value.derivatives[p..].to_vec(),
-                })
-                .collect(),
-        )
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
+            let individual = model
+                .with_covariates(covariate_values)?
+                .differentiated_individual_values(eta)?;
+            Ok((
+                join(individual.clearance),
+                join(individual.volume),
+                individual.absorption_rate.map(join),
+            ))
+        };
+        Ok(simulate_subject_forward(
+            model,
+            subject,
+            cl,
+            v,
+            ka,
+            &initial,
+            dose_context.as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
     }
     fn simulate_subject_with_second_order_sensitivities(
         &self,
@@ -763,27 +811,54 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let individual = model.second_order_individual_values(eta)?;
         let join = |value: mantra_model::SecondOrderIndividualValue| SecondOrderDual {
             value: value.value,
             gradient: value.eta_gradient,
             hessian: value.eta_hessian,
         };
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let individual = covariate_model.second_order_individual_values(eta)?;
         let cl = join(individual.clearance);
         let v = join(individual.volume);
         let ka = individual.absorption_rate.map(join);
         let initial = initial_state::second_order(model, eta)?;
         let dose_context = dose_events::styles::second_order(model, eta);
-        Ok(
-            simulate_subject_forward(model, subject, cl, v, ka, &initial, dose_context.as_ref())?
-                .into_iter()
-                .map(|(prediction, value)| PredictionSecondOrderSensitivity {
-                    prediction,
-                    eta_gradient: value.gradient,
-                    eta_hessian: value.hessian,
-                })
-                .collect(),
-        )
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+            let individual = model
+                .with_covariates(covariate_values)?
+                .second_order_individual_values(eta)?;
+            Ok((
+                join(individual.clearance),
+                join(individual.volume),
+                individual.absorption_rate.map(join),
+            ))
+        };
+        Ok(simulate_subject_forward(
+            model,
+            subject,
+            cl,
+            v,
+            ka,
+            &initial,
+            dose_context.as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSecondOrderSensitivity {
+            prediction,
+            eta_gradient: value.gradient,
+            eta_hessian: value.hessian,
+        })
+        .collect())
     }
     fn simulate_subject_with_joint_second_order_sensitivities(
         &self,
@@ -792,29 +867,56 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let individual = model.joint_second_order_individual_values(eta)?;
         let join = |value: mantra_model::JointSecondOrderIndividualValue| SecondOrderDual {
             value: value.value,
             gradient: value.gradient,
             hessian: value.hessian,
         };
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let individual = covariate_model.joint_second_order_individual_values(eta)?;
         let cl = join(individual.clearance);
         let v = join(individual.volume);
         let ka = individual.absorption_rate.map(join);
         let initial = initial_state::joint_second_order(model, eta)?;
         let dose_context = dose_events::styles::joint_second_order(model, eta);
-        Ok(
-            simulate_subject_forward(model, subject, cl, v, ka, &initial, dose_context.as_ref())?
-                .into_iter()
-                .map(
-                    |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                        prediction,
-                        gradient: value.gradient,
-                        hessian: value.hessian,
-                    },
-                )
-                .collect(),
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+            let individual = model
+                .with_covariates(covariate_values)?
+                .joint_second_order_individual_values(eta)?;
+            Ok((
+                join(individual.clearance),
+                join(individual.volume),
+                individual.absorption_rate.map(join),
+            ))
+        };
+        Ok(simulate_subject_forward(
+            model,
+            subject,
+            cl,
+            v,
+            ka,
+            &initial,
+            dose_context.as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
+        )?
+        .into_iter()
+        .map(
+            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                prediction,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            },
         )
+        .collect())
     }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
@@ -832,43 +934,53 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             fixed_direction,
             max_order,
         };
-        let individual = model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
+        let truncate = move |value: HigherOrderDual| {
+            if max_order == 3 {
+                value.truncate_to_third_order()
+            } else {
+                value
+            }
+        };
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let individual =
+            covariate_model.joint_higher_order_individual_values_seeded(eta, &seeding)?;
         let initial: Vec<Option<HigherOrderDual>> =
             initial_state::joint_higher_order(model, eta, max_order, policy, fixed_direction)?
                 .into_iter()
-                .map(|amount| {
-                    amount.map(|value| {
-                        if max_order == 3 {
-                            value.truncate_to_third_order()
-                        } else {
-                            value
-                        }
-                    })
-                })
+                .map(|amount| amount.map(truncate))
                 .collect();
+        let cl = truncate(individual.clearance);
+        let v = truncate(individual.volume);
+        let ka = individual.absorption_rate.map(truncate);
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
+            let individual = model
+                .with_covariates(covariate_values)?
+                .joint_higher_order_individual_values_seeded(eta, &seeding)?;
+            Ok((
+                truncate(individual.clearance),
+                truncate(individual.volume),
+                individual.absorption_rate.map(truncate),
+            ))
+        };
         Ok(simulate_subject_forward(
             model,
             subject,
-            if max_order == 3 {
-                individual.clearance.truncate_to_third_order()
-            } else {
-                individual.clearance
-            },
-            if max_order == 3 {
-                individual.volume.truncate_to_third_order()
-            } else {
-                individual.volume
-            },
-            individual.absorption_rate.map(|value| {
-                if max_order == 3 {
-                    value.truncate_to_third_order()
-                } else {
-                    value
-                }
-            }),
+            cl,
+            v,
+            ka,
             &initial,
             dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
                 .as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
@@ -1021,7 +1133,15 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let values = model.mammillary_values(eta)?;
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let values = covariate_model.mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) = mammillary::unpack(
             values
                 .into_iter()
@@ -1030,6 +1150,16 @@ impl KernelDispatch for MammillaryLinearDispatch {
             kernel,
         );
         let initial = initial_state::value_style(model, eta)?;
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<ForwardValue>> {
+            let values = model.with_covariates(covariate_values)?.mammillary_values(eta)?;
+            Ok(mammillary::unpack(
+                values
+                    .into_iter()
+                    .map(|value| ForwardValue::constant(value, 0))
+                    .collect(),
+                kernel,
+            ))
+        };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1040,6 +1170,9 @@ impl KernelDispatch for MammillaryLinearDispatch {
             absorption_values,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1064,10 +1197,27 @@ impl KernelDispatch for MammillaryLinearDispatch {
                 .chain(value.eta_derivatives)
                 .collect(),
         };
-        let values = model.differentiated_mammillary_values(eta)?;
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let values = covariate_model.differentiated_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values.into_iter().map(join).collect(), kernel);
         let initial = initial_state::first_order(model, eta)?;
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<ForwardValue>> {
+            let values = model
+                .with_covariates(covariate_values)?
+                .differentiated_mammillary_values(eta)?;
+            Ok(mammillary::unpack(
+                values.into_iter().map(join).collect(),
+                kernel,
+            ))
+        };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1078,6 +1228,9 @@ impl KernelDispatch for MammillaryLinearDispatch {
             absorption_values,
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSensitivity {
@@ -1102,10 +1255,27 @@ impl KernelDispatch for MammillaryLinearDispatch {
             gradient: value.eta_gradient,
             hessian: value.eta_hessian,
         };
-        let values = model.second_order_mammillary_values(eta)?;
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let values = covariate_model.second_order_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values.into_iter().map(join).collect(), kernel);
         let initial = initial_state::second_order(model, eta)?;
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<SecondOrderDual>> {
+            let values = model
+                .with_covariates(covariate_values)?
+                .second_order_mammillary_values(eta)?;
+            Ok(mammillary::unpack(
+                values.into_iter().map(join).collect(),
+                kernel,
+            ))
+        };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1116,6 +1286,9 @@ impl KernelDispatch for MammillaryLinearDispatch {
             absorption_values,
             &initial,
             dose_events::styles::second_order(model, eta).as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
         )?
         .into_iter()
         .map(|(prediction, value)| PredictionSecondOrderSensitivity {
@@ -1140,10 +1313,27 @@ impl KernelDispatch for MammillaryLinearDispatch {
             gradient: value.gradient,
             hessian: value.hessian,
         };
-        let values = model.joint_second_order_mammillary_values(eta)?;
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let values = covariate_model.joint_second_order_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values.into_iter().map(join).collect(), kernel);
         let initial = initial_state::joint_second_order(model, eta)?;
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<SecondOrderDual>> {
+            let values = model
+                .with_covariates(covariate_values)?
+                .joint_second_order_mammillary_values(eta)?;
+            Ok(mammillary::unpack(
+                values.into_iter().map(join).collect(),
+                kernel,
+            ))
+        };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1154,6 +1344,9 @@ impl KernelDispatch for MammillaryLinearDispatch {
             absorption_values,
             &initial,
             dose_events::styles::joint_second_order(model, eta).as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
         )?
         .into_iter()
         .map(
@@ -1184,7 +1377,15 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let values = model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
+        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty() {
+            model
+        } else {
+            bound = model.with_covariates(&active_covariates)?;
+            &bound
+        };
+        let values = covariate_model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
         let initial = {
@@ -1199,6 +1400,12 @@ impl KernelDispatch for MammillaryLinearDispatch {
                 amounts
             }
         };
+        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<HigherOrderDual>> {
+            let values = model
+                .with_covariates(covariate_values)?
+                .joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
+            Ok(mammillary::unpack(values, kernel))
+        };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1210,6 +1417,9 @@ impl KernelDispatch for MammillaryLinearDispatch {
             &initial,
             dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
                 .as_ref(),
+            breakpoints,
+            active_covariates,
+            &recompute,
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity {
@@ -2657,6 +2867,66 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
     )
 }
 
+/// Recomputes clearance/volume/absorption-rate at a series-covariate breakpoint (issue #60, Stage
+/// 2): given `model` (already bound to this subject's time-invariant covariates, per
+/// `simulate_subject`'s own top-level `with_covariates` call) and an updated covariate value map
+/// (that same `resolved_covariates` plus every series-backed value in force so far), returns fresh
+/// `(clearance, volume, absorption_rate)` at the same derivative order and dimension the caller's
+/// initial values were computed at. Each `KernelDispatch` method builds this from the exact same
+/// `model.*_individual_values(eta)`-family call it already uses once at subject entry — re-running
+/// it against an updated covariate map is the same computation, not a different one, so a subject
+/// with no series-backed covariate still gets bit-identical cl/v/ka to before this closure existed
+/// (it is simply never invoked, since `breakpoints` is then empty).
+type RecomputeClearanceVolume<'a, T> =
+    dyn Fn(&BTreeMap<SemanticId, f64>) -> Result<(T, T, Option<T>)> + 'a;
+
+/// The `mammillary_linear` sibling of [`RecomputeClearanceVolume`]'s return shape: `unpack`'s own
+/// `(central_clearance, central_volume, peripherals, depots, absorption_values)` tuple, named here
+/// purely to keep clippy's `type_complexity` lint quiet at each `MammillaryLinearDispatch` closure
+/// — not a new abstraction over `mammillary::unpack`'s own return type.
+#[allow(clippy::type_complexity)]
+type MammillaryValues<T> = (T, T, Vec<(T, T)>, Vec<mammillary::DepotSpec<T>>, Vec<T>);
+
+/// Drains every series-covariate breakpoint at or before `at_time` into `active` (issue #60, Stage
+/// 2's closed-form-kernel sibling of `ode::apply_due_series_breakpoints`): mutates a plain `f64`
+/// value map fed to `ExecutableModelPlan::with_covariates` rather than an already-`T`-typed `fixed`
+/// map, since a closed-form kernel recomputes clearance/volume/absorption-rate wholesale at each
+/// breakpoint instead of consulting a map at every RHS evaluation like `generic_ode` does.
+fn apply_due_series_breakpoints_map(
+    breakpoints: &mut Vec<covariates::SeriesCovariateBreakpoint>,
+    active: &mut BTreeMap<SemanticId, f64>,
+    at_time: f64,
+) {
+    while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
+        let bp = breakpoints.remove(0);
+        active.insert(bp.id, bp.value);
+    }
+}
+
+/// A subject's series-covariate breakpoint queue plus the covariate value map clearance/volume/
+/// absorption-rate's *first* evaluation must already reflect (issue #60, Stage 2): every
+/// breakpoint due at or before t=0 is folded in immediately, since a closed-form kernel computes
+/// cl/v/ka once up front rather than consulting a live map during propagation like `generic_ode`
+/// does. Returns `model.resolved_covariates` itself, unmodified, when the model reads no
+/// series-backed covariate — a provable no-op for every model that doesn't use this Stage 2
+/// feature, matching every other empty-is-inert precedent in this landing.
+fn initial_series_covariate_state(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<(
+    Vec<covariates::SeriesCovariateBreakpoint>,
+    BTreeMap<SemanticId, f64>,
+)> {
+    if model.series_backed_covariates.is_empty() {
+        return Ok((Vec::new(), model.resolved_covariates.clone()));
+    }
+    let mut breakpoints = covariates::merged_series_breakpoints(model, subject)?;
+    let mut active = model.resolved_covariates.clone();
+    apply_due_series_breakpoints_map(&mut breakpoints, &mut active, 0.0);
+    Ok((breakpoints, active))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn simulate_subject_forward<T: DualNumber>(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -2665,6 +2935,9 @@ fn simulate_subject_forward<T: DualNumber>(
     ka: Option<T>,
     initial: &[Option<T>],
     dose_context: Option<&dose_events::DoseContext<T>>,
+    mut breakpoints: Vec<covariates::SeriesCovariateBreakpoint>,
+    mut active_covariates: BTreeMap<SemanticId, f64>,
+    recompute: &RecomputeClearanceVolume<'_, T>,
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => kernel.administration,
@@ -2698,7 +2971,31 @@ fn simulate_subject_forward<T: DualNumber>(
         mantra_data::lower_doses_for_execution(subject)?
     };
     let mut scheduler = dose_events::EventScheduler::new(model, &events, dose_context)?;
-    while let Some(step) = scheduler.pop() {
+    let mut cl = cl;
+    let mut v = v;
+    let mut ka = ka;
+    loop {
+        // A pending series-covariate breakpoint at or before the next scheduled record's time ends
+        // the current segment early (issue #60, Stage 2): propagate up to the breakpoint on the
+        // still-active coefficients (state is continuous across it — see
+        // `validation/covariate_series_breakpoint_spike/README.md`), recompute clearance/volume/
+        // absorption-rate against the newly-updated covariate map, and re-check before touching the
+        // scheduler at all. A model with no series-backed covariate never enters this branch, since
+        // `breakpoints` is then always empty.
+        if let Some(bp_time) = breakpoints.first().map(|bp| bp.time) {
+            if scheduler.peek_time().is_none_or(|next| bp_time <= next) {
+                propagate(&mut state, bp_time, &cl, &v, ka.as_ref())?;
+                apply_due_series_breakpoints_map(&mut breakpoints, &mut active_covariates, bp_time);
+                let (new_cl, new_v, new_ka) = recompute(&active_covariates)?;
+                cl = new_cl;
+                v = new_v;
+                ka = new_ka;
+                continue;
+            }
+        }
+        let Some(step) = scheduler.pop() else {
+            break;
+        };
         propagate_to(&mut state, &step.time, &cl, &v, ka.as_ref())?;
         let has_depot = ka.is_some();
         let Some(slot) = scheduler.settle(step.slot, &step.time, &mut || {
@@ -8969,5 +9266,435 @@ mod tests {
             .contains("all 2 subjects in the population failed"));
         assert!(!eval.is_success());
         assert!(eval.is_failed());
+    }
+
+    /// A bolus at `t=0`, `WT_SERIES` declared `wt1` at `t=0` and changing to `wt2` at `t_break`,
+    /// and an observation at every entry of `times` (straddling `t_break`) — the analytical-kernel
+    /// sibling of `ode::tests::bolus_with_series_covariate_and_observations` (issue #60, Stage 2).
+    fn bolus_with_series_covariate_and_observations(
+        dose: f64,
+        wt1: f64,
+        wt2: f64,
+        t_break: f64,
+        times: &[f64],
+    ) -> SubjectEvents {
+        use mantra_data::SeriesValue;
+
+        let mut records = vec![
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(0),
+                source_row: 0,
+                event: EventKind::BolusDose { amount: dose },
+            },
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(1),
+                source_row: 1,
+                event: EventKind::SeriesEvent {
+                    series: "WT_SERIES".into(),
+                    value: Some(SeriesValue::Number(wt1)),
+                    missing: None,
+                },
+            },
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: t_break,
+                order: None,
+                source_row: 2,
+                event: EventKind::SeriesEvent {
+                    series: "WT_SERIES".into(),
+                    value: Some(SeriesValue::Number(wt2)),
+                    missing: None,
+                },
+            },
+        ];
+        for (index, &t) in times.iter().enumerate() {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: t,
+                order: None,
+                source_row: index + 3,
+                event: EventKind::Observation { value: 0.0 },
+            });
+        }
+        // Built directly rather than through `compile_events` (which rejects any record with
+        // declared values, `SeriesEvent` included, without a full `EventDeclarations`) — the
+        // records above are already in compiled (time, order, source_row) order.
+        SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: records,
+        }
+    }
+
+    /// Closed-form piecewise **concentration** (central amount divided by `v`, matching the test
+    /// models' `PredictionSource::CentralConcentration` endpoint) for
+    /// `bolus_with_series_covariate_and_observations`'s system: `dCentral/dt = -(CL*(WT_i/70)/V) *
+    /// Central`, `WT_i` the covariate value in force at `t` (issue #60, Stage 2) — the same
+    /// piecewise-decay math as `ode::tests::series_covariate_closed_form` (which returns the raw
+    /// amount, since its model predicts `PredictionSource::Compartment`, not concentration).
+    fn series_covariate_closed_form(
+        dose: f64,
+        cl: f64,
+        v: f64,
+        wt1: f64,
+        wt2: f64,
+        t_break: f64,
+        t: f64,
+    ) -> f64 {
+        let k1 = cl * (wt1 / 70.0) / v;
+        let amount = if t <= t_break {
+            dose * (-k1 * t).exp()
+        } else {
+            let k2 = cl * (wt2 / 70.0) / v;
+            let y_break = dose * (-k1 * t_break).exp();
+            y_break * (-k2 * (t - t_break)).exp()
+        };
+        amount / v
+    }
+
+    /// `CL_i = CL * covariate(WT) / 70 * exp(eta_CL)`, `V_i = V`, a `one_compartment_linear`
+    /// component (issue #60, Stage 2): `WT` is declared series-backed in the returned plan, so a
+    /// subject whose `WT_SERIES` changes mid-timeline exercises
+    /// `crate::simulate_subject_forward`'s new per-segment breakpoint handling.
+    fn one_compartment_linear_series_covariate_model(cl: f64, v: f64) -> ExecutableModelPlan {
+        use mantra_model::{
+            Endpoint, Expression, IndividualParameter, ObservationLikelihood, ParameterDomain,
+            ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+            ScientificModel,
+        };
+        use mantra_types::Unit;
+
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            id: SemanticId("M_ocl_series_covariate".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Covariate {
+                                    id: SemanticId("WT".into()),
+                                }),
+                                denominator: Box::new(Expression::Constant { value: 70.0 }),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        let plan = model.compile().unwrap();
+        plan.with_series_backed_covariates(&BTreeMap::from([(
+            SemanticId("WT".into()),
+            "WT_SERIES".into(),
+        )]))
+        .unwrap()
+    }
+
+    /// `one_compartment_linear_series_covariate_model`'s `mammillary_linear` sibling (issue #60,
+    /// Stage 2): zero peripherals and direct IV-bolus dosing make it mathematically identical to
+    /// the one-compartment system above, exercising `mammillary::simulate_subject_forward`'s own
+    /// breakpoint handling (a materially different code path: `unpack`'s flat-vector reconstruction
+    /// rather than a flat `(cl, v, ka)` tuple) against the same closed-form oracle.
+    fn mammillary_linear_series_covariate_model(cl: f64, v: f64) -> ExecutableModelPlan {
+        use mantra_model::{
+            Endpoint, Expression, IndividualParameter, MammillaryDosing, ObservationLikelihood,
+            ParameterDomain, ParameterRole, PeripheralCompartment, PopulationParameter,
+            PredictionSource, RandomEffectBlock, ScientificModel,
+        };
+        use mantra_types::Unit;
+
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            id: SemanticId("M_mam_series_covariate".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                // `mammillary_linear` requires at least one peripheral or depot compartment (a
+                // model with neither should use `one_compartment_linear` instead); an
+                // astronomically small inter-compartmental clearance keeps this model
+                // mathematically indistinguishable (to well under this test's tolerance) from the
+                // pure one-compartment system `series_covariate_closed_form` is the oracle for,
+                // while still exercising the genuinely different `mammillary::unpack`/
+                // `simulate_subject_forward` code path.
+                PopulationParameter {
+                    id: SemanticId("CL2".into()),
+                    value: 1e-9,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V2".into()),
+                    value: 10.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Covariate {
+                                    id: SemanticId("WT".into()),
+                                }),
+                                denominator: Box::new(Expression::Constant { value: 70.0 }),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("CL2_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("CL2".into()),
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V2_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V2".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::MammillaryLinear {
+                id: SemanticId("PK".into()),
+                dosing: MammillaryDosing::Direct {
+                    route: AdministrationRoute::IvBolus,
+                },
+                central_clearance: SemanticId("CL_i".into()),
+                central_volume: SemanticId("V_i".into()),
+                peripherals: vec![PeripheralCompartment {
+                    clearance: SemanticId("CL2_i".into()),
+                    volume: SemanticId("V2_i".into()),
+                }],
+                initial_state: Default::default(),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        let plan = model.compile().unwrap();
+        plan.with_series_backed_covariates(&BTreeMap::from([(
+            SemanticId("WT".into()),
+            "WT_SERIES".into(),
+        )]))
+        .unwrap()
+    }
+
+    /// Fails under: the plausible wrong implementation that silently drops the `WT_SERIES` change
+    /// (`SeriesEvent` records were dropped before execution prior to Stage 2) and so integrates the
+    /// whole trajectory at `wt1`; also fails under an implementation that jumps the *state* at the
+    /// breakpoint instead of leaving it continuous, or that never resolves the covariate at all
+    /// (the compile-time-legal-but-runtime-unimplemented state this landing replaces).
+    #[test]
+    fn one_compartment_linear_series_backed_covariate_matches_closed_form_value_and_sensitivity() {
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 1.3;
+        let times = [0.5, 1.0, 1.3, 2.0, 4.0, 8.0];
+        let plan = one_compartment_linear_series_covariate_model(cl, v);
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        let predictions =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default())
+                .expect("value-only simulation with a series-backed covariate should succeed");
+        assert_eq!(predictions.len(), times.len());
+        for (prediction, &t) in predictions.iter().zip(times.iter()) {
+            let expected = series_covariate_closed_form(dose, cl, v, wt1, wt2, t_break, t);
+            let relative_error = (prediction.prediction - expected).abs() / expected.abs();
+            assert!(
+                relative_error < 1e-9,
+                "t={t}: got {}, expected {expected} (relative error {relative_error:.3e})",
+                prediction.prediction
+            );
+        }
+
+        // First-order sensitivities: finite-difference the closed form in `cl` and confirm the
+        // engine's analytical `fixed_log_derivatives[0]` (d/d(log CL)) matches, at every time.
+        let sensitivities = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .expect("sensitivity simulation with a series-backed covariate should succeed");
+        let h = 1e-6;
+        for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
+            let base = series_covariate_closed_form(dose, cl, v, wt1, wt2, t_break, t);
+            let bumped =
+                series_covariate_closed_form(dose, cl * (1.0 + h), v, wt1, wt2, t_break, t);
+            let expected_d_log_cl = (bumped - base) / h;
+            let got = sensitivity.fixed_log_derivatives[0];
+            let relative_error =
+                (got - expected_d_log_cl).abs() / expected_d_log_cl.abs().max(1e-8);
+            assert!(
+                relative_error < 1e-4,
+                "t={t}: d/d(log CL) got {got}, expected {expected_d_log_cl} (relative error {relative_error:.3e})"
+            );
+        }
+    }
+
+    /// `mammillary_linear` sibling of
+    /// [`one_compartment_linear_series_backed_covariate_matches_closed_form_value_and_sensitivity`]
+    /// (issue #60, Stage 2): same closed-form oracle, exercising `mammillary::simulate_subject_forward`'s
+    /// independent breakpoint-handling code path instead of `crate::simulate_subject_forward`'s.
+    #[test]
+    fn mammillary_linear_series_backed_covariate_matches_closed_form_value() {
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 1.3;
+        let times = [0.5, 1.0, 1.3, 2.0, 4.0, 8.0];
+        let plan = mammillary_linear_series_covariate_model(cl, v);
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        let predictions =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).expect(
+                "value-only mammillary simulation with a series-backed covariate should succeed",
+            );
+        assert_eq!(predictions.len(), times.len());
+        for (prediction, &t) in predictions.iter().zip(times.iter()) {
+            let expected = series_covariate_closed_form(dose, cl, v, wt1, wt2, t_break, t);
+            let relative_error = (prediction.prediction - expected).abs() / expected.abs();
+            // `1e-6`, not this file's usual `1e-9`: `CL2 = 1e-9` is a genuine, if utterly
+            // negligible, second decay mode the pure one-compartment oracle doesn't model.
+            assert!(
+                relative_error < 1e-6,
+                "t={t}: got {}, expected {expected} (relative error {relative_error:.3e})",
+                prediction.prediction
+            );
+        }
     }
 }

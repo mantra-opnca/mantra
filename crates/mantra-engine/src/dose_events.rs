@@ -428,6 +428,14 @@ impl<'a, T: DualNumber> EventScheduler<'a, T> {
         self.heap.peek().map(|Reverse(entry)| entry.source_row)
     }
 
+    /// The data time of the step [`Self::pop`] would return next, without consuming it (issue #60,
+    /// Stage 2): lets a closed-form kernel's event loop compare a pending series-covariate
+    /// breakpoint against the next scheduled record's time and decide which to advance to first,
+    /// without popping and having to push a record back.
+    pub fn peek_time(&self) -> Option<f64> {
+        self.heap.peek().map(|Reverse(entry)| entry.time.value)
+    }
+
     /// Turns a popped slot into something the kernel can apply: a deferred dose is resolved
     /// against `state` (called only if a source needs it) and becomes an action, or `None` when
     /// it was queued for its shifted time.

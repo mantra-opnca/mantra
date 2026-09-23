@@ -100,7 +100,8 @@ use mantra_model::{
     DepotCompartment, DepotDosing, DoseValueSource, DualNumber, ExecutableModelPlan,
     MammillaryDosing, ParallelAbsorptionPathway,
 };
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, Result, SemanticId};
+use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, PI};
 
 type Matrix<T> = Vec<Vec<T>>;
@@ -1295,6 +1296,17 @@ fn resolve_history_entry<T: DualNumber>(
     resolve_dose(absorption, &mut cursor, &event, record.time)
 }
 
+/// Recomputes `(central_clearance, central_volume, peripherals, depots, absorption_values)` at a
+/// series-covariate breakpoint (issue #60, Stage 2) — the `mammillary_linear` sibling of
+/// `crate::RecomputeClearanceVolume`, in the flat-vector-plus-`unpack` shape
+/// `ExecutableModelPlan::mammillary_values` and its siblings already return. Each `KernelDispatch`
+/// method builds this from the exact same `model.*_mammillary_values(eta)` call it already uses
+/// once at subject entry, re-run against an updated covariate map and unpacked with the same
+/// `kernel` structure — a subject with no series-backed covariate never invokes it.
+#[allow(clippy::type_complexity)]
+type RecomputeMammillaryValues<'a, T> = dyn Fn(&BTreeMap<SemanticId, f64>) -> Result<(T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>)>
+    + 'a;
+
 /// The `mammillary_linear` analogue of `crate::simulate_subject_forward`: the same event-loop
 /// shape (bolus/extravascular dosing into central or a depot, infusion accumulation, five
 /// observation-like event kinds all reading `central / central_volume`), generic over
@@ -1310,7 +1322,15 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     absorption_values: Vec<T>,
     initial: &[Option<T>],
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
+    mut breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    mut active_covariates: BTreeMap<SemanticId, f64>,
+    recompute: &RecomputeMammillaryValues<'_, T>,
 ) -> Result<Vec<(Prediction, T)>> {
+    let mut central_clearance = central_clearance;
+    let mut central_volume = central_volume;
+    let mut peripherals = peripherals;
+    let mut depots = depots;
+    let mut absorption_values = absorption_values;
     let compartment_names = model.kernel.compartment_names();
     let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
         return Err(MantraError::Unsupported(
@@ -1402,20 +1422,58 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     if let CompiledComponent::MammillaryLinear(kernel) = &model.kernel {
         scheduler.request_extras(kernel.event_scoped_fractions.iter().cloned());
     }
-    // The fraction of a dose a depot receives: the event-scoped value fixed at the dose's nominal
-    // time when the depot declares one, the seeded individual value otherwise (issue #99).
-    let depot_fraction = |depot: usize,
-                          seeded: &T,
-                          extras: &std::collections::BTreeMap<mantra_model::SemanticId, T>|
-     -> Result<T> {
-        match &depots[depot].event_scoped_fraction {
-            Some(id) => extras.get(id).cloned().ok_or_else(|| {
-                MantraError::Validation(format!("unresolved event-scoped dose fraction {}", id.0))
-            }),
-            None => Ok(seeded.clone()),
+    loop {
+        // A pending series-covariate breakpoint at or before the next scheduled record's time ends
+        // the current segment early (issue #60, Stage 2), mirroring `crate::simulate_subject_forward`
+        // exactly: propagate up to the breakpoint on the still-active coefficients, recompute every
+        // structural value against the newly-updated covariate map, and re-check before touching
+        // the scheduler at all. A model with no series-backed covariate never enters this branch.
+        if let Some(bp_time) = breakpoints.first().map(|bp| bp.time) {
+            if scheduler.peek_time().is_none_or(|next| bp_time <= next) {
+                propagate_to(
+                    &mut state,
+                    &crate::dose_events::EventTime::fixed(bp_time),
+                    &central_clearance,
+                    &central_volume,
+                    &peripherals,
+                    &depots,
+                )?;
+                crate::apply_due_series_breakpoints_map(
+                    &mut breakpoints,
+                    &mut active_covariates,
+                    bp_time,
+                );
+                let (new_cl, new_v, new_peripherals, new_depots, new_absorption) =
+                    recompute(&active_covariates)?;
+                central_clearance = new_cl;
+                central_volume = new_v;
+                peripherals = new_peripherals;
+                depots = new_depots;
+                absorption_values = new_absorption;
+                continue;
+            }
         }
-    };
-    while let Some(step) = scheduler.pop() {
+        let Some(step) = scheduler.pop() else {
+            break;
+        };
+        // The fraction of a dose a depot receives: the event-scoped value fixed at the dose's
+        // nominal time when the depot declares one, the seeded individual value otherwise (issue
+        // #99). Redefined each iteration so a series-covariate breakpoint's freshly recomputed
+        // `depots` (issue #60, Stage 2) is always what this closure reads, never a stale capture.
+        let depot_fraction = |depot: usize,
+                              seeded: &T,
+                              extras: &std::collections::BTreeMap<mantra_model::SemanticId, T>|
+         -> Result<T> {
+            match &depots[depot].event_scoped_fraction {
+                Some(id) => extras.get(id).cloned().ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "unresolved event-scoped dose fraction {}",
+                        id.0
+                    ))
+                }),
+                None => Ok(seeded.clone()),
+            }
+        };
         propagate_to(
             &mut state,
             &step.time,

@@ -30,13 +30,16 @@
 //! `ExecutableModelPlan::reject_held_zero_omega` — it differentiates Omega's *natural* entries
 //! through machinery that still inverts the literal full matrix.
 
+use std::collections::BTreeMap;
+
 use mantra_data::SubjectEvents;
 use mantra_model::{CompiledComponent, ExecutableModelPlan, SecondOrderDual};
-use mantra_types::{MantraError, Result};
+use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::dose_events;
 use crate::{
-    simulate_subject_forward, PredictionJointSecondOrderSensitivity, PredictionSensitivity,
+    initial_series_covariate_state, simulate_subject_forward,
+    PredictionJointSecondOrderSensitivity, PredictionSensitivity,
 };
 
 /// Rejects, by name, a plan/context combination this module does not support: any kernel other
@@ -81,24 +84,55 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
         gradient: value.gradient,
         hessian: value.hessian,
     };
-    let individual = model.joint_second_order_individual_values_masked(eta, &masked)?;
+    // Issue #60, Stage 2: a held-zero-omega subject still binds a series-backed covariate the same
+    // way an unmasked one does — masking only zeroes the held eta coordinates, not the covariate
+    // resolution this module otherwise leaves entirely to `initial_series_covariate_state`/
+    // `simulate_subject_forward`, exactly like `OneCompartmentLinearDispatch` itself.
+    let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+    let bound;
+    let covariate_model = if model.series_backed_covariates.is_empty() {
+        model
+    } else {
+        bound = model.with_covariates(&active_covariates)?;
+        &bound
+    };
+    let individual = covariate_model.joint_second_order_individual_values_masked(eta, &masked)?;
     let cl = join(individual.clearance);
     let v = join(individual.volume);
     let ka = individual.absorption_rate.map(join);
     let initial = model.joint_initial_state_masked_second_order(eta, &masked)?;
     let dose_context = dose_events::styles::masked_second_order(model, eta, &masked, true)?;
-    Ok(
-        simulate_subject_forward(model, subject, cl, v, ka, &initial, dose_context.as_ref())?
-            .into_iter()
-            .map(
-                |(prediction, value)| PredictionJointSecondOrderSensitivity {
-                    prediction,
-                    gradient: value.gradient,
-                    hessian: value.hessian,
-                },
-            )
-            .collect(),
+    let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+        let individual = model
+            .with_covariates(covariate_values)?
+            .joint_second_order_individual_values_masked(eta, &masked)?;
+        Ok((
+            join(individual.clearance),
+            join(individual.volume),
+            individual.absorption_rate.map(join),
+        ))
+    };
+    Ok(simulate_subject_forward(
+        model,
+        subject,
+        cl,
+        v,
+        ka,
+        &initial,
+        dose_context.as_ref(),
+        breakpoints,
+        active_covariates,
+        &recompute,
+    )?
+    .into_iter()
+    .map(
+        |(prediction, value)| PredictionJointSecondOrderSensitivity {
+            prediction,
+            gradient: value.gradient,
+            hessian: value.hessian,
+        },
     )
+    .collect())
 }
 
 /// Eta-only second-order sensitivities for a model with a held-zero Omega group (issue #199): a
