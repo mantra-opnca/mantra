@@ -617,162 +617,515 @@ pub fn simulate_subject(
     if !model.iov_lumped.is_empty() {
         return iov_lumped::simulate_subject_with_iov_lumped(model, subject, eta);
     }
-    match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(_) => {
-            let individual = model.individual_values(eta)?;
-            let initial = initial_state::value_style(model, eta)?;
-            Ok(simulate_subject_forward(
-                model,
-                subject,
-                ForwardValue::constant(individual.clearance, 0),
-                ForwardValue::constant(individual.volume, 0),
-                individual
-                    .absorption_rate
-                    .map(|value| ForwardValue::constant(value, 0)),
-                &initial,
-                dose_events::styles::value_style(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect())
-        }
-        CompiledComponent::GenericOde(_) => {
-            // Plain `bdf` (no sensitivity equations) via `solve_ode_segment_value_only` (issue
-            // #117). This used to always route through the sensitivity-computing `bdf_sens` path
-            // and discard the derivatives, on the premise that diffsol's native sensitivities were
-            // "natively and cheaply" computed regardless; solver telemetry (issues #112/#116)
-            // measured that premise false for this workload (~7.4 Newton iterations/step on
-            // `bdf_sens`, close to diffsol's default cap of 10, vs ~1.1-1.15 for this module's
-            // hand-rolled second/higher-order paths) and found this exact call site — value-only,
-            // no need for `d(state)/d(theta)` at all — responsible for the majority of a fit's
-            // total BDF step count.
-            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-            Ok(ode::simulate_subject_ode_forward(
-                model,
-                subject,
-                &fixed,
-                &random,
-                true,
-                generic_ode_solver,
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect())
-        }
-        CompiledComponent::MammillaryLinear(kernel) => {
-            let values = model.mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, depots, absorption_values) =
-                mammillary::unpack(
-                    values
-                        .into_iter()
-                        .map(|value| ForwardValue::constant(value, 0))
-                        .collect(),
-                    kernel,
-                );
-            let initial = initial_state::value_style(model, eta)?;
-            Ok(mammillary::simulate_subject_forward(
-                model,
-                subject,
-                central_cl,
-                central_v,
-                peripherals,
-                depots,
-                absorption_values,
-                &initial,
-                dose_events::styles::value_style(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect())
-        }
+    kernel_dispatch(&model.kernel).simulate_subject(model, subject, eta, generic_ode_solver)
+}
+
+/// Uniform per-kernel-kind interface replacing a repeated `match &model.kernel { 7 arms }` in
+/// every derivative-order entry point below with one virtual call through a dispatch table built
+/// once from `&model.kernel` (issue #60 Stage 2 follow-up: analytical-kernel cleanup done
+/// alongside that stage's own per-kernel breakpoint work, so both land in the same place per
+/// kernel instead of split across this file's dispatchers and each kernel's own module).
+///
+/// Every method here is a **pure relocation** of what used to be inlined per dispatcher: the body
+/// of `OneCompartmentLinearDispatch::simulate_subject` below is byte-for-byte the same code that
+/// used to sit in `simulate_subject`'s `CompiledComponent::OneCompartmentLinear` match arm, not a
+/// reimplementation. No derivative math changes here — only where the code lives.
+pub(crate) trait KernelDispatch {
+    fn simulate_subject(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>>;
+    fn simulate_subject_with_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSensitivity>>;
+}
+
+/// The dispatch table itself: one zero-sized marker type per `CompiledComponent` kind, matched
+/// once here instead of once per derivative-order entry point.
+pub(crate) fn kernel_dispatch(kernel: &CompiledComponent) -> &'static dyn KernelDispatch {
+    match kernel {
+        CompiledComponent::OneCompartmentLinear(_) => &OneCompartmentLinearDispatch,
+        CompiledComponent::GenericOde(_) => &GenericOdeDispatch,
+        CompiledComponent::MammillaryLinear(_) => &MammillaryLinearDispatch,
         CompiledComponent::OneCompartmentMichaelisMenten(_) => {
-            let values = model.michaelis_menten_values(eta)?;
-            let (vmax, km, volume) = michaelis_menten::unpack(
-                values
-                    .into_iter()
-                    .map(|value| ForwardValue::constant(value, 0))
-                    .collect(),
-            );
-            let initial = initial_state::value_style(model, eta)?;
-            Ok(michaelis_menten::simulate_subject_forward(
-                model,
-                subject,
-                vmax,
-                km,
-                volume,
-                &initial,
-                dose_events::styles::value_style(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect())
+            &OneCompartmentMichaelisMentenDispatch
         }
         CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-            let values = model.zero_order_elimination_values(eta)?;
-            let (k0, volume) = zero_order_elimination::unpack(
-                values
-                    .into_iter()
-                    .map(|value| ForwardValue::constant(value, 0))
-                    .collect(),
-            );
-            let initial = initial_state::value_style(model, eta)?;
-            Ok(zero_order_elimination::simulate_subject_forward(
-                model,
-                subject,
-                k0,
-                volume,
-                &initial,
-                dose_events::styles::value_style(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect())
+            &OneCompartmentZeroOrderEliminationDispatch
         }
-        CompiledComponent::TransitAbsorptionLinear(_) => {
-            let values = model.transit_absorption_values(eta)?;
-            let central_cl = ForwardValue::constant(values.central_clearance, 0);
-            let central_v = ForwardValue::constant(values.central_volume, 0);
-            let peripherals = values
-                .peripherals
-                .into_iter()
-                .map(|(cl, v)| (ForwardValue::constant(cl, 0), ForwardValue::constant(v, 0)))
-                .collect();
-            let transit_rate = ForwardValue::constant(values.transit_rate, 0);
-            let transit_shape = ForwardValue::constant(values.transit_shape, 0);
-            let bioavailability = values.bioavailability.map(|b| ForwardValue::constant(b, 0));
-            let initial = initial_state::value_style(model, eta)?;
-            Ok(transit_absorption::simulate_subject_forward(
-                model,
-                subject,
-                central_cl,
-                central_v,
-                peripherals,
-                transit_rate,
-                transit_shape,
-                bioavailability,
-                &initial,
-                dose_events::styles::value_style(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect())
-        }
-        CompiledComponent::MatrixExponential(_) => {
-            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-            Ok(matrix_exponential::simulate_subject_forward(
-                model,
-                subject,
-                &fixed,
-                &random,
-                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, _)| prediction)
-            .collect())
-        }
+        CompiledComponent::TransitAbsorptionLinear(_) => &TransitAbsorptionLinearDispatch,
+        CompiledComponent::MatrixExponential(_) => &MatrixExponentialDispatch,
     }
 }
 
+struct OneCompartmentLinearDispatch;
+struct GenericOdeDispatch;
+struct MammillaryLinearDispatch;
+struct OneCompartmentMichaelisMentenDispatch;
+struct OneCompartmentZeroOrderEliminationDispatch;
+struct TransitAbsorptionLinearDispatch;
+struct MatrixExponentialDispatch;
+
+impl KernelDispatch for OneCompartmentLinearDispatch {
+    fn simulate_subject(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let individual = model.individual_values(eta)?;
+        let initial = initial_state::value_style(model, eta)?;
+        Ok(simulate_subject_forward(
+            model,
+            subject,
+            ForwardValue::constant(individual.clearance, 0),
+            ForwardValue::constant(individual.volume, 0),
+            individual
+                .absorption_rate
+                .map(|value| ForwardValue::constant(value, 0)),
+            &initial,
+            dose_events::styles::value_style(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSensitivity>> {
+        let individual = model.differentiated_individual_values(eta)?;
+        let p = model.fixed_parameter_ids.len();
+        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+            value: value.value,
+            derivatives: value
+                .fixed_log_derivatives
+                .into_iter()
+                .chain(value.eta_derivatives)
+                .collect(),
+        };
+        let cl = join(individual.clearance);
+        let v = join(individual.volume);
+        let ka = individual.absorption_rate.map(join);
+        let initial = initial_state::first_order(model, eta)?;
+        let dose_context = dose_events::styles::first_order(model, eta);
+        Ok(
+            simulate_subject_forward(model, subject, cl, v, ka, &initial, dose_context.as_ref())?
+                .into_iter()
+                .map(|(prediction, value)| PredictionSensitivity {
+                    prediction,
+                    fixed_log_derivatives: value.derivatives[..p].to_vec(),
+                    eta_derivatives: value.derivatives[p..].to_vec(),
+                })
+                .collect(),
+        )
+    }
+}
+impl KernelDispatch for GenericOdeDispatch {
+    fn simulate_subject(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        // Plain `bdf` (no sensitivity equations) via `solve_ode_segment_value_only` (issue
+        // #117). This used to always route through the sensitivity-computing `bdf_sens` path
+        // and discard the derivatives, on the premise that diffsol's native sensitivities were
+        // "natively and cheaply" computed regardless; solver telemetry (issues #112/#116)
+        // measured that premise false for this workload (~7.4 Newton iterations/step on
+        // `bdf_sens`, close to diffsol's default cap of 10, vs ~1.1-1.15 for this module's
+        // hand-rolled second/higher-order paths) and found this exact call site — value-only,
+        // no need for `d(state)/d(theta)` at all — responsible for the majority of a fit's
+        // total BDF step count.
+        let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+        Ok(ode::simulate_subject_ode_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            true,
+            generic_ode_solver,
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSensitivity>> {
+        let p = model.fixed_parameter_ids.len();
+        let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+        Ok(ode::simulate_subject_ode_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            false,
+            generic_ode_solver,
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+}
+impl KernelDispatch for MammillaryLinearDispatch {
+    fn simulate_subject(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
+        };
+        let values = model.mammillary_values(eta)?;
+        let (central_cl, central_v, peripherals, depots, absorption_values) = mammillary::unpack(
+            values
+                .into_iter()
+                .map(|value| ForwardValue::constant(value, 0))
+                .collect(),
+            kernel,
+        );
+        let initial = initial_state::value_style(model, eta)?;
+        Ok(mammillary::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            depots,
+            absorption_values,
+            &initial,
+            dose_events::styles::value_style(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSensitivity>> {
+        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
+        };
+        let p = model.fixed_parameter_ids.len();
+        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+            value: value.value,
+            derivatives: value
+                .fixed_log_derivatives
+                .into_iter()
+                .chain(value.eta_derivatives)
+                .collect(),
+        };
+        let values = model.differentiated_mammillary_values(eta)?;
+        let (central_cl, central_v, peripherals, depots, absorption_values) =
+            mammillary::unpack(values.into_iter().map(join).collect(), kernel);
+        let initial = initial_state::first_order(model, eta)?;
+        Ok(mammillary::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            depots,
+            absorption_values,
+            &initial,
+            dose_events::styles::first_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+}
+impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
+    fn simulate_subject(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let values = model.michaelis_menten_values(eta)?;
+        let (vmax, km, volume) = michaelis_menten::unpack(
+            values
+                .into_iter()
+                .map(|value| ForwardValue::constant(value, 0))
+                .collect(),
+        );
+        let initial = initial_state::value_style(model, eta)?;
+        Ok(michaelis_menten::simulate_subject_forward(
+            model,
+            subject,
+            vmax,
+            km,
+            volume,
+            &initial,
+            dose_events::styles::value_style(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSensitivity>> {
+        let p = model.fixed_parameter_ids.len();
+        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+            value: value.value,
+            derivatives: value
+                .fixed_log_derivatives
+                .into_iter()
+                .chain(value.eta_derivatives)
+                .collect(),
+        };
+        let values = model.differentiated_michaelis_menten_values(eta)?;
+        let (vmax, km, volume) = michaelis_menten::unpack(values.into_iter().map(join).collect());
+        let initial = initial_state::first_order(model, eta)?;
+        Ok(michaelis_menten::simulate_subject_forward(
+            model,
+            subject,
+            vmax,
+            km,
+            volume,
+            &initial,
+            dose_events::styles::first_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+}
+impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
+    fn simulate_subject(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let values = model.zero_order_elimination_values(eta)?;
+        let (k0, volume) = zero_order_elimination::unpack(
+            values
+                .into_iter()
+                .map(|value| ForwardValue::constant(value, 0))
+                .collect(),
+        );
+        let initial = initial_state::value_style(model, eta)?;
+        Ok(zero_order_elimination::simulate_subject_forward(
+            model,
+            subject,
+            k0,
+            volume,
+            &initial,
+            dose_events::styles::value_style(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSensitivity>> {
+        let p = model.fixed_parameter_ids.len();
+        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+            value: value.value,
+            derivatives: value
+                .fixed_log_derivatives
+                .into_iter()
+                .chain(value.eta_derivatives)
+                .collect(),
+        };
+        let values = model.differentiated_zero_order_elimination_values(eta)?;
+        let (k0, volume) = zero_order_elimination::unpack(values.into_iter().map(join).collect());
+        let initial = initial_state::first_order(model, eta)?;
+        Ok(zero_order_elimination::simulate_subject_forward(
+            model,
+            subject,
+            k0,
+            volume,
+            &initial,
+            dose_events::styles::first_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+}
+impl KernelDispatch for TransitAbsorptionLinearDispatch {
+    fn simulate_subject(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let values = model.transit_absorption_values(eta)?;
+        let central_cl = ForwardValue::constant(values.central_clearance, 0);
+        let central_v = ForwardValue::constant(values.central_volume, 0);
+        let peripherals = values
+            .peripherals
+            .into_iter()
+            .map(|(cl, v)| (ForwardValue::constant(cl, 0), ForwardValue::constant(v, 0)))
+            .collect();
+        let transit_rate = ForwardValue::constant(values.transit_rate, 0);
+        let transit_shape = ForwardValue::constant(values.transit_shape, 0);
+        let bioavailability = values.bioavailability.map(|b| ForwardValue::constant(b, 0));
+        let initial = initial_state::value_style(model, eta)?;
+        Ok(transit_absorption::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+            &initial,
+            dose_events::styles::value_style(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSensitivity>> {
+        let p = model.fixed_parameter_ids.len();
+        let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
+            value: value.value,
+            derivatives: value
+                .fixed_log_derivatives
+                .into_iter()
+                .chain(value.eta_derivatives)
+                .collect(),
+        };
+        let values = model.differentiated_transit_absorption_values(eta)?;
+        let central_cl = join(values.central_clearance);
+        let central_v = join(values.central_volume);
+        let peripherals = values
+            .peripherals
+            .into_iter()
+            .map(|(cl, v)| (join(cl), join(v)))
+            .collect();
+        let transit_rate = join(values.transit_rate);
+        let transit_shape = join(values.transit_shape);
+        let bioavailability = values.bioavailability.map(join);
+        let initial = initial_state::first_order(model, eta)?;
+        Ok(transit_absorption::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            transit_rate,
+            transit_shape,
+            bioavailability,
+            &initial,
+            dose_events::styles::first_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+}
+impl KernelDispatch for MatrixExponentialDispatch {
+    fn simulate_subject(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+        Ok(matrix_exponential::simulate_subject_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_sensitivities(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionSensitivity>> {
+        let p = model.fixed_parameter_ids.len();
+        let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+        Ok(matrix_exponential::simulate_subject_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, value)| PredictionSensitivity {
+            prediction,
+            fixed_log_derivatives: value.derivatives[..p].to_vec(),
+            eta_derivatives: value.derivatives[p..].to_vec(),
+        })
+        .collect())
+    }
+}
 pub fn simulate_subject_with_sensitivities(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -781,214 +1134,12 @@ pub fn simulate_subject_with_sensitivities(
 ) -> Result<Vec<PredictionSensitivity>> {
     reject_occasion_level_random_effects(model, "simulate_subject_with_sensitivities")?;
     reject_iov_lumped(model, "simulate_subject_with_sensitivities")?;
-    match &model.kernel {
-        CompiledComponent::OneCompartmentLinear(_) => {
-            let individual = model.differentiated_individual_values(eta)?;
-            let p = model.fixed_parameter_ids.len();
-            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-                value: value.value,
-                derivatives: value
-                    .fixed_log_derivatives
-                    .into_iter()
-                    .chain(value.eta_derivatives)
-                    .collect(),
-            };
-            let cl = join(individual.clearance);
-            let v = join(individual.volume);
-            let ka = individual.absorption_rate.map(join);
-            let initial = initial_state::first_order(model, eta)?;
-            let dose_context = dose_events::styles::first_order(model, eta);
-            Ok(simulate_subject_forward(
-                model,
-                subject,
-                cl,
-                v,
-                ka,
-                &initial,
-                dose_context.as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSensitivity {
-                prediction,
-                fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                eta_derivatives: value.derivatives[p..].to_vec(),
-            })
-            .collect())
-        }
-        CompiledComponent::GenericOde(_) => {
-            let p = model.fixed_parameter_ids.len();
-            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-            Ok(ode::simulate_subject_ode_forward(
-                model,
-                subject,
-                &fixed,
-                &random,
-                false,
-                generic_ode_solver,
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSensitivity {
-                prediction,
-                fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                eta_derivatives: value.derivatives[p..].to_vec(),
-            })
-            .collect())
-        }
-        CompiledComponent::MammillaryLinear(kernel) => {
-            let p = model.fixed_parameter_ids.len();
-            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-                value: value.value,
-                derivatives: value
-                    .fixed_log_derivatives
-                    .into_iter()
-                    .chain(value.eta_derivatives)
-                    .collect(),
-            };
-            let values = model.differentiated_mammillary_values(eta)?;
-            let (central_cl, central_v, peripherals, depots, absorption_values) =
-                mammillary::unpack(values.into_iter().map(join).collect(), kernel);
-            let initial = initial_state::first_order(model, eta)?;
-            Ok(mammillary::simulate_subject_forward(
-                model,
-                subject,
-                central_cl,
-                central_v,
-                peripherals,
-                depots,
-                absorption_values,
-                &initial,
-                dose_events::styles::first_order(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSensitivity {
-                prediction,
-                fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                eta_derivatives: value.derivatives[p..].to_vec(),
-            })
-            .collect())
-        }
-        CompiledComponent::OneCompartmentMichaelisMenten(_) => {
-            let p = model.fixed_parameter_ids.len();
-            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-                value: value.value,
-                derivatives: value
-                    .fixed_log_derivatives
-                    .into_iter()
-                    .chain(value.eta_derivatives)
-                    .collect(),
-            };
-            let values = model.differentiated_michaelis_menten_values(eta)?;
-            let (vmax, km, volume) =
-                michaelis_menten::unpack(values.into_iter().map(join).collect());
-            let initial = initial_state::first_order(model, eta)?;
-            Ok(michaelis_menten::simulate_subject_forward(
-                model,
-                subject,
-                vmax,
-                km,
-                volume,
-                &initial,
-                dose_events::styles::first_order(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSensitivity {
-                prediction,
-                fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                eta_derivatives: value.derivatives[p..].to_vec(),
-            })
-            .collect())
-        }
-        CompiledComponent::OneCompartmentZeroOrderElimination(_) => {
-            let p = model.fixed_parameter_ids.len();
-            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-                value: value.value,
-                derivatives: value
-                    .fixed_log_derivatives
-                    .into_iter()
-                    .chain(value.eta_derivatives)
-                    .collect(),
-            };
-            let values = model.differentiated_zero_order_elimination_values(eta)?;
-            let (k0, volume) =
-                zero_order_elimination::unpack(values.into_iter().map(join).collect());
-            let initial = initial_state::first_order(model, eta)?;
-            Ok(zero_order_elimination::simulate_subject_forward(
-                model,
-                subject,
-                k0,
-                volume,
-                &initial,
-                dose_events::styles::first_order(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSensitivity {
-                prediction,
-                fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                eta_derivatives: value.derivatives[p..].to_vec(),
-            })
-            .collect())
-        }
-        CompiledComponent::TransitAbsorptionLinear(_) => {
-            let p = model.fixed_parameter_ids.len();
-            let join = |value: mantra_model::DifferentiatedValue| ForwardValue {
-                value: value.value,
-                derivatives: value
-                    .fixed_log_derivatives
-                    .into_iter()
-                    .chain(value.eta_derivatives)
-                    .collect(),
-            };
-            let values = model.differentiated_transit_absorption_values(eta)?;
-            let central_cl = join(values.central_clearance);
-            let central_v = join(values.central_volume);
-            let peripherals = values
-                .peripherals
-                .into_iter()
-                .map(|(cl, v)| (join(cl), join(v)))
-                .collect();
-            let transit_rate = join(values.transit_rate);
-            let transit_shape = join(values.transit_shape);
-            let bioavailability = values.bioavailability.map(join);
-            let initial = initial_state::first_order(model, eta)?;
-            Ok(transit_absorption::simulate_subject_forward(
-                model,
-                subject,
-                central_cl,
-                central_v,
-                peripherals,
-                transit_rate,
-                transit_shape,
-                bioavailability,
-                &initial,
-                dose_events::styles::first_order(model, eta).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSensitivity {
-                prediction,
-                fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                eta_derivatives: value.derivatives[p..].to_vec(),
-            })
-            .collect())
-        }
-        CompiledComponent::MatrixExponential(_) => {
-            let p = model.fixed_parameter_ids.len();
-            let (fixed, random) = ode::seed_fixed_and_random(model, eta);
-            Ok(matrix_exponential::simulate_subject_forward(
-                model,
-                subject,
-                &fixed,
-                &random,
-                dose_events::styles::seeded(model, &fixed, &random).as_ref(),
-            )?
-            .into_iter()
-            .map(|(prediction, value)| PredictionSensitivity {
-                prediction,
-                fixed_log_derivatives: value.derivatives[..p].to_vec(),
-                eta_derivatives: value.derivatives[p..].to_vec(),
-            })
-            .collect())
-        }
-    }
+    kernel_dispatch(&model.kernel).simulate_subject_with_sensitivities(
+        model,
+        subject,
+        eta,
+        generic_ode_solver,
+    )
 }
 
 /// A prediction and its exact directional (Jacobian-vector-product) forward sensitivities — the
