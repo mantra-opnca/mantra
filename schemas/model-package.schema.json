@@ -3827,11 +3827,40 @@
       ]
     },
     "SeriesImputation": {
-      "description": "How a series-backed covariate resolves at a query time between (or outside) its own declared\noccurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level\n(`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to\ninterpolate a time-varying value between its declared occurrences is a modeling assumption, not\na fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which\ngenuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the\nevent document) — it belongs with the model, exactly like a structural or error-model choice\nwould.\n\n`StepForward` (default) is \"in force from its own record onward\" (LOCF), kept as the default so\nevery model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying\nbefore the first declared occurrence is a runtime error — there is nothing to carry forward from\nyet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent.\n\n`Smooth` is piecewise-linear interpolation between consecutive declared points, flat before the\nfirst and after the last — an explicit nonsmooth-at-the-declared-points convention, not an\napproximation of some hidden underlying smoother curve, matching `abs`/`min`/`max`'s existing\ndocumented kink convention. Only `generic_ode` evaluates it as a genuine continuous function of\nintegration time inside the ODE right-hand side (its first-order driver only —\n`crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual` drivers explicitly\nreject it rather than silently treat it as a per-segment constant);\n`one_compartment_linear`/`mammillary_linear` instead resample it at every event time as an\nexplicit approximation (their closed-form solution has no continuously-varying-coefficient\nform), which the CLI surfaces as a warning, never silently.",
+      "description": "How a series-backed covariate resolves at a query time between (or outside) its own declared\noccurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level\n(`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to\ninterpolate a time-varying value between its declared occurrences is a modeling assumption, not\na fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which\ngenuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the\nevent document) — it belongs with the model, exactly like a structural or error-model choice\nwould.\n\n`StepForward` (default) is \"in force from its own record onward\" (LOCF), kept as the default so\nevery model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying\nbefore the first declared occurrence is a runtime error — there is nothing to carry forward from\nyet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent.\n\n`Smooth` interpolates between consecutive declared points along a declared [`SmoothCurve`]\nshape, flat before the first and after the last — an explicit nonsmooth-at-the-declared-points\nconvention, not an approximation of some hidden underlying smoother curve, matching\n`abs`/`min`/`max`'s existing documented kink convention. Only `generic_ode` evaluates it as a\ngenuine continuous function of integration time inside the ODE right-hand side (its\nfirst-order driver only — `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/\n`HigherOrderDual` drivers explicitly reject it rather than silently treat it as a per-segment\nconstant); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time\nas an explicit approximation (their closed-form solution has no continuously-varying-coefficient\nform), which the CLI surfaces as a warning, never silently.\n\n`Smooth`'s own wire shape is `{\"smooth\": {\"curve\": \"linear\" | \"log\"}}` (`curve` optional,\ndefaulting to `linear`) — not the bare string `\"smooth\"` the unit variants get, because the\ncurve toggle needs somewhere to live; there is no implicit \"smooth means linear\" left\nunstated.",
+      "oneOf": [
+        {
+          "enum": [
+            "step_forward",
+            "step_backward"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "smooth": {
+              "properties": {
+                "curve": {
+                  "$ref": "#/$defs/SmoothCurve",
+                  "default": "linear"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "smooth"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SmoothCurve": {
+      "description": "The curve shape `SeriesImputation::Smooth` interpolates along between consecutive declared\npoints (issue #60, Stage 3 toggle). Deliberately **not** the full flexibility of an\narbitrary user-supplied smoothing function — that would be exactly the kind of arbitrary\nuser-supplied code the grammar document declares out of scope — just the handful of shapes\nthat come up constantly in real covariate data, selected by a plain toggle.\n\n`Linear` (default) interpolates the raw value arithmetically:\n`v0 + (v1 - v0) * (t - t0) / (t1 - t0)`.\n\n`Log` interpolates the *logarithm* of the value arithmetically, then exponentiates back:\n`exp(ln(v0) + (ln(v1) - ln(v0)) * (t - t0) / (t1 - t0))`, i.e. geometric rather than\narithmetic interpolation — a constant *proportional*, not additive, rate of change between\ndeclared points, which is the shape many biological covariates that only take positive values\n(body weight trending over a study, viral load, an exposure trajectory) actually follow more\noften than a straight line does. Every declared point the interpolator is built from must be\nstrictly positive; a non-positive one is an explicit binding-time error naming the covariate,\nnever a silent fallback to `Linear` or a NaN reaching a solver.",
       "enum": [
-        "step_forward",
-        "step_backward",
-        "smooth"
+        "linear",
+        "log"
       ],
       "type": "string"
     },

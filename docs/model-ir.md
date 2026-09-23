@@ -501,17 +501,31 @@ An `id` resolves one of two ways:
   - `step_backward` (NOCB) — the structural mirror: in force from the *previous* declared record
     onward, so the leading gap `step_forward` cannot resolve is well-defined instead; both extend
     flat past the last record.
-  - `smooth` — piecewise-linear interpolation between consecutive declared points, flat before the
-    first and after the last (an explicit nonsmooth-at-the-declared-points convention, like
-    `abs`/`min`/`max`'s own kink convention, not an approximation of a hidden curve). `generic_ode`
-    evaluates it as a genuine continuous function of integration time inside the right-hand side —
-    but only for its first-order (`ForwardValue`) driver (`simulate`/`evaluate-population`/
-    diagnostics/information, and `mantra fit --eta-optimizer fisher-scoring`); the `DampedNewton`
-    (fit's default eta-optimizer) and joint higher-order drivers reject a `smooth`-imputed
-    covariate explicitly rather than silently treating it as a per-segment constant.
-    `one_compartment_linear`/`mammillary_linear` have no continuously-varying-coefficient solution
-    form, so they instead resample the interpolation at every one of the subject's own event
-    times — a genuine, named approximation the CLI warns about, never applies silently.
+  - `smooth` — interpolation between consecutive declared points along a declared `curve`
+    (`{"smooth": {"curve": "linear" | "log"}}`; `curve` optional, defaulting to `linear`), flat
+    before the first and after the last (an explicit nonsmooth-at-the-declared-points convention,
+    like `abs`/`min`/`max`'s own kink convention, not an approximation of a hidden curve) —
+    deliberately not the full flexibility of an arbitrary user-supplied smoothing function, just a
+    plain toggle between the two shapes real covariate data actually takes:
+    - `linear` — arithmetic interpolation, `v0 + (v1 - v0) * frac`.
+    - `log` — geometric interpolation: interpolates `ln(value)` arithmetically, then exponentiates
+      back — a constant *proportional*, not additive, rate of change between declared points.
+      Requires every declared point strictly positive; a non-positive one is an explicit
+      binding-time error naming the covariate. Computed via a stable log-ratio (`ln_1p` on the
+      relative difference) and a stable reconstruction (`exp_m1` on the scaled log-ratio), not the
+      naive `v0 * exp(frac * (v1.ln() - v0.ln()))`, which loses the entire declared difference to
+      cancellation once two declared points are close enough (`crates/mantra-engine/src/covariates.rs`'s
+      `SeriesInterpolator::value_at` doc comment has the concrete collapse case).
+
+    `generic_ode` evaluates `smooth` as a genuine continuous function of integration time inside
+    the right-hand side — but only for its first-order (`ForwardValue`) driver (`simulate`/
+    `evaluate-population`/diagnostics/information, and `mantra fit --eta-optimizer
+    fisher-scoring`); the `DampedNewton` (fit's default eta-optimizer) and joint higher-order
+    drivers reject a `smooth`-imputed covariate explicitly rather than silently treating it as a
+    per-segment constant (issue #215, open). `one_compartment_linear`/`mammillary_linear` have no
+    continuously-varying-coefficient solution form, so they instead resample the interpolation
+    (whichever `curve`) at every one of the subject's own event times — a genuine, named
+    approximation the CLI warns about, never applies silently.
 
   `step_forward`/`step_backward` both resolve through one time-ordered per-subject breakpoint
   queue (`mantra_engine::covariates::merged_series_breakpoints`) that a per-segment kernel

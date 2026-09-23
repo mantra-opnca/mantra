@@ -109,10 +109,23 @@ def covariate_imputation_declaration(imputation):
     exactly the shipped `step_forward` default -- every model in this folder that doesn't need to
     override it (`truth.model.json`, `oracle_one_compartment_linear.model.json`, etc.) stays
     silent about `covariates`, the same zero-cost-when-unused precedent as every other optional
-    `ScientificModel` field."""
+    `ScientificModel` field.
+
+    `imputation` is `None`, the plain strings `"step_forward"`/`"step_backward"`, the plain
+    string `"smooth"` (linear curve, the `SmoothCurve` default), or the pair `("smooth", curve)`
+    for an explicit `"linear"`/`"log"` curve -- `SeriesImputation::Smooth`'s own wire shape is
+    `{"smooth": {"curve": ...}}`, not a bare string, precisely because the curve toggle needs
+    somewhere to live (`crates/mantra-model/src/lib.rs`'s `SeriesImputation`/`SmoothCurve` doc
+    comments)."""
     if imputation is None:
         return {}
-    return {"covariates": [{"id": "WT", "imputation": imputation}]}
+    if imputation == "smooth":
+        wire = {"smooth": {"curve": "linear"}}
+    elif isinstance(imputation, tuple) and imputation[0] == "smooth":
+        wire = {"smooth": {"curve": imputation[1]}}
+    else:
+        wire = imputation
+    return {"covariates": [{"id": "WT", "imputation": wire}]}
 
 
 def one_compartment_package(identifier, values, omega, imputation=None):
@@ -474,6 +487,32 @@ def value_at_smooth(t, cl_pop, v, theta, wt1, wt2, t_break):
     return (DOSE / v) * math.exp(-integral_k(t))
 
 
+def value_at_smooth_log(t, cl_pop, v, theta, wt1, wt2, t_break):
+    """Exact hand closed-form oracle for `smooth`'s `log` curve (issue #60, Stage 3 curve
+    toggle): `WT(s) = wt1 * (wt2/wt1)^(s/t_break)` for `s` in `[0, t_break]`, flat `wt2` after --
+    geometric, not arithmetic, interpolation between the same two declared points
+    `value_at_smooth` uses for `linear`. Because `WT(s)` is itself already an exponential of `s`,
+    `k(s) = (CL/V)*(WT(s)/70)^theta` is a *pure* exponential of `s` too (`(wt1/70)^theta *
+    exp(theta*c*s)` with `c = ln(wt2/wt1)/t_break`), whose integral is the ordinary
+    `(exp(rate*s) - 1)/rate` closed form -- no power-of-a-linear-function special case the
+    `linear` curve's oracle above needs."""
+    c = math.log(wt2 / wt1) / t_break
+
+    def integral_k(upto):
+        if upto <= 0.0:
+            return 0.0
+        capped = min(upto, t_break)
+        rate = theta * c
+        base = (cl_pop / v) * (wt1 / REFERENCE_WEIGHT) ** theta
+        at_break = base * capped if abs(rate) < 1e-12 else base * (math.exp(rate * capped) - 1.0) / rate
+        if upto <= t_break:
+            return at_break
+        tail = (cl_pop / v) * (wt2 / REFERENCE_WEIGHT) ** theta * (upto - t_break)
+        return at_break + tail
+
+    return (DOSE / v) * math.exp(-integral_k(t))
+
+
 def plain_series_events(records):
     """The event document for every Stage 3 scenario: a plain numeric series declaration (no
     imputation -- that's the model's job now) plus `records`."""
@@ -605,6 +644,85 @@ def build_stage3_oracle_evidence():
         abs(c["value"] - o["value"]) / max(abs(o["value"]), 1e-12) for c, o in zip(ode_curve, smooth_oracle)
     )
 
+    # --- smooth's `log` curve toggle (issue #60, Stage 3 curve toggle): the SAME two declared
+    # points as the `linear` curve above (`oracle_series.events.json`, unmodified again), but
+    # interpolated geometrically instead of arithmetically. Checked against its own independent
+    # closed-form oracle (`value_at_smooth_log`, not a reuse of `value_at_smooth`'s formula) and,
+    # separately, against the `linear`-curve oracle -- the two curves must *disagree* away from
+    # the shared endpoints (t=0, t=T_BREAK), or the `curve` toggle would be dead grammar.
+    smooth_log_ocl_model = one_compartment_package(
+        "oracle-smooth-log-ocl", TRUTH, OMEGA_TRUTH, imputation=("smooth", "log")
+    )
+    smooth_log_ode_model = generic_ode_package("oracle-smooth-log-ode", TRUTH, imputation=("smooth", "log"))
+    (FIXTURES / "oracle_smooth_log_one_compartment_linear.model.json").write_text(
+        json.dumps(smooth_log_ocl_model, indent=2) + "\n"
+    )
+    (FIXTURES / "oracle_smooth_log_generic_ode.model.json").write_text(
+        json.dumps(smooth_log_ode_model, indent=2) + "\n"
+    )
+    smooth_log_oracle = [
+        {"time": t, "value": value_at_smooth_log(t, TRUTH["CL"], TRUTH["V"], theta, smooth_wt1, smooth_wt2, T_BREAK)}
+        for t in dense_times
+    ]
+    log_vs_linear_max_rel_diff = max(
+        abs(a["value"] - b["value"]) / max(abs(b["value"]), 1e-12)
+        for a, b in zip(smooth_log_oracle, smooth_oracle)
+    )
+
+    log_ocl_out = REPORTS / "_oracle_smooth_log_ocl.json"
+    run_cli(
+        "simulate", str(FIXTURES / "oracle_smooth_log_one_compartment_linear.model.json"),
+        str(FIXTURES / "oracle_series.events.json"), "--output", str(log_ocl_out),
+    )
+    log_ocl_predictions = json.loads(log_ocl_out.read_text())
+    log_ocl_out.unlink()
+    log_ocl_curve = [{"time": r["time"], "value": r["prediction"]} for r in sorted(log_ocl_predictions, key=lambda r: r["time"])]
+    log_ocl_max_rel_error = max(
+        abs(c["value"] - o["value"]) / max(abs(o["value"]), 1e-12) for c, o in zip(log_ocl_curve, smooth_log_oracle)
+    )
+
+    log_ode_out = REPORTS / "_oracle_smooth_log_ode.json"
+    run_cli(
+        "simulate", str(FIXTURES / "oracle_smooth_log_generic_ode.model.json"),
+        str(FIXTURES / "oracle_series.events.json"), "--output", str(log_ode_out),
+    )
+    log_ode_predictions = json.loads(log_ode_out.read_text())
+    log_ode_out.unlink()
+    log_ode_curve = [{"time": r["time"], "value": r["prediction"] / TRUTH["V"]} for r in sorted(log_ode_predictions, key=lambda r: r["time"])]
+    log_ode_max_rel_error = max(
+        abs(c["value"] - o["value"]) / max(abs(o["value"]), 1e-12) for c, o in zip(log_ode_curve, smooth_log_oracle)
+    )
+
+    # Negative control: `log` curve requires every declared point strictly positive
+    # (`crates/mantra-model/src/lib.rs`'s `SmoothCurve::Log` doc comment) -- a declared
+    # non-positive value is an explicit rejection naming the covariate, never a silent NaN
+    # reaching a solver. Needs its own event document with a *widened* declared-bounds lower
+    # limit (the standard `WT_NUMERIC_TYPE` declares `lower: 1.0`, which would itself reject
+    # -5.0 first -- exercising the wrong validation layer, not `SmoothCurve::Log`'s own check).
+    wide_bounds_wt_type = {"type": "numeric", "unit": "kg", "lower": -100.0, "upper": 400.0}
+    negative_wt_events = {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [{"id": "WT", "value": wide_bounds_wt_type, "missingness": {"policy": "forbidden"}}],
+        "records": [
+            {"subject": "oracle-1", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose", "administration": "iv", "amount": DOSE},
+            {"subject": "oracle-1", "time": 0.5, "order": None, "source_row": 1, "kind": "series_event", "series": "WT", "value": -5.0},
+            {"subject": "oracle-1", "time": 1.0, "order": None, "source_row": 2, "kind": "observation", "value": 1.0},
+        ],
+    }
+    (FIXTURES / "oracle_smooth_log_rejects_non_positive.events.json").write_text(
+        json.dumps(negative_wt_events, indent=2) + "\n"
+    )
+    negative_result = run_cli_allow_failure(
+        "simulate", str(FIXTURES / "oracle_smooth_log_one_compartment_linear.model.json"),
+        str(FIXTURES / "oracle_smooth_log_rejects_non_positive.events.json"),
+    )
+    negative_control = {
+        "declared_value": -5.0,
+        "rejected": negative_result.returncode != 0,
+        "stderr_excerpt": negative_result.stderr.strip().splitlines()[-1] if negative_result.stderr.strip() else "",
+    }
+
     report = {
         "step_backward": {
             "wt1": wt1, "wt2": wt2, "wt3": wt3, "t1": T1, "t2": T2,
@@ -617,12 +735,23 @@ def build_stage3_oracle_evidence():
             "one_compartment_linear_curve": ocl_curve, "one_compartment_linear_max_relative_error": ocl_max_rel_error,
             "generic_ode_curve": ode_curve, "generic_ode_max_relative_error": ode_max_rel_error,
         },
+        "smooth_log": {
+            "wt1": smooth_wt1, "wt2": smooth_wt2, "t_break": T_BREAK,
+            "oracle_curve": smooth_log_oracle,
+            "one_compartment_linear_curve": log_ocl_curve, "one_compartment_linear_max_relative_error": log_ocl_max_rel_error,
+            "generic_ode_curve": log_ode_curve, "generic_ode_max_relative_error": log_ode_max_rel_error,
+            "max_relative_difference_from_linear_curve": log_vs_linear_max_rel_diff,
+            "negative_control_rejects_non_positive_declared_value": negative_control,
+        },
     }
     (REPORTS / "stage3_oracle_check.json").write_text(json.dumps(report, indent=2) + "\n")
     print(
         "Stage 3 oracle: step_backward max rel error", sb_max_rel_error,
         "| leading-gap step_forward failed:", leading_gap["step_forward_failed"],
-        "| smooth ocl max rel error", ocl_max_rel_error, "| smooth generic_ode max rel error", ode_max_rel_error,
+        "| smooth (linear) ocl max rel error", ocl_max_rel_error, "| smooth (linear) generic_ode max rel error", ode_max_rel_error,
+        "| smooth (log) ocl max rel error", log_ocl_max_rel_error, "| smooth (log) generic_ode max rel error", log_ode_max_rel_error,
+        "| log vs linear curve max rel diff", log_vs_linear_max_rel_diff,
+        "| log curve rejects non-positive:", negative_control["rejected"],
     )
 
 

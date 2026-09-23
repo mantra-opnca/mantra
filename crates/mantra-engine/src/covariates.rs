@@ -34,7 +34,9 @@ use mantra_data::{
     DeclaredValueType, EventDeclarations, EventKind, MissingnessDeclaration, SeriesValue,
     SubjectEvents,
 };
-use mantra_model::{ExecutableModelPlan, SemanticId, SeriesBackedCovariate, SeriesImputation};
+use mantra_model::{
+    ExecutableModelPlan, SemanticId, SeriesBackedCovariate, SeriesImputation, SmoothCurve,
+};
 use mantra_types::{MantraError, Result};
 
 /// The resolved declared covariate values of `subject`, keyed by covariate id. Trusts that
@@ -144,31 +146,53 @@ fn step_backward_breakpoints(points: &[CovariateChangePoint]) -> Vec<CovariateCh
     out
 }
 
-/// Piecewise-linear interpolation between a series-backed covariate's declared change points,
-/// flat before the first and after the last (`SeriesImputation::Smooth`, issue #60, Stage 3) — an
-/// explicit nonsmooth-at-the-declared-points convention, not an approximation of some hidden
-/// underlying smoother curve, matching `abs`/`min`/`max`'s existing documented kink convention.
+/// Interpolation between a series-backed covariate's declared change points along a declared
+/// [`SmoothCurve`] shape, flat before the first and after the last (`SeriesImputation::Smooth`,
+/// issue #60, Stage 3) — an explicit nonsmooth-at-the-declared-points convention, not an
+/// approximation of some hidden underlying smoother curve, matching `abs`/`min`/`max`'s existing
+/// documented kink convention.
 #[derive(Debug, Clone)]
 pub struct SeriesInterpolator {
     /// Ascending by time, always nonempty (built only from `resolve_subject_series_covariate`'s
     /// own already-nonempty output).
     points: Vec<(f64, f64)>,
+    curve: SmoothCurve,
 }
 
 impl SeriesInterpolator {
-    fn from_change_points(points: &[CovariateChangePoint]) -> Self {
+    /// `id` is used only to name the covariate in a `Log`-curve non-positive-value error;
+    /// `Linear` never rejects a point.
+    fn from_change_points(
+        points: &[CovariateChangePoint],
+        curve: SmoothCurve,
+        id: &SemanticId,
+    ) -> Result<Self> {
         debug_assert!(!points.is_empty());
-        Self {
+        if curve == SmoothCurve::Log {
+            if let Some(bad) = points
+                .iter()
+                .find(|point| point.value.is_nan() || point.value <= 0.0)
+            {
+                return Err(MantraError::Validation(format!(
+                    "series-backed covariate '{}' declares value {} at time {}, which is not \
+strictly positive; `smooth` imputation's `log` curve requires every declared point positive \
+(geometric interpolation has no fixed point to interpolate through or past zero)",
+                    id.0, bad.value, bad.time
+                )));
+            }
+        }
+        Ok(Self {
             points: points
                 .iter()
                 .map(|point| (point.time, point.value))
                 .collect(),
-        }
+            curve,
+        })
     }
 
     /// The interpolated value at `t`. Fails under: reading only the nearest declared point (a
-    /// step, not a true interpolation) or extrapolating past the first/last point instead of
-    /// holding flat.
+    /// step, not a true interpolation), extrapolating past the first/last point instead of
+    /// holding flat, or interpolating linearly regardless of the declared `curve`.
     pub fn value_at(&self, t: f64) -> f64 {
         let first = self.points[0];
         if t <= first.0 {
@@ -185,7 +209,37 @@ impl SeriesInterpolator {
         if t1 <= t0 {
             return v0;
         }
-        v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+        let frac = (t - t0) / (t1 - t0);
+        match self.curve {
+            SmoothCurve::Linear => v0 + (v1 - v0) * frac,
+            SmoothCurve::Log => {
+                // Small-difference cancellation on *both* ends of this formula, guarded the same
+                // way `~/opnca`'s `opnca-backend-ndarray::numerics::stable_phi1`/`stable_phi2`
+                // guard their own `expm1`-based small-`q` regime — a covariate barely changing
+                // between two declared points is the common case here, not an edge case:
+                //
+                // - Forming the log-ratio: naively `v1.ln() - v0.ln()` subtracts two logs of the
+                //   same order of magnitude and loses precision as `v0` and `v1` converge — at
+                //   close enough separation it collapses to exactly `0.0` (both logs round to the
+                //   identical f64). `ln_1p` on the *relative* difference stays exact as `v1 ->
+                //   v0` (`ln_1p(0) = 0` exactly), where `(v1 / v0).ln()` would already have
+                //   rounded the ratio itself toward `1.0` first and lost precision one step
+                //   earlier.
+                // - Reconstructing the value: naively `v0 * (frac * log_ratio).exp()` rounds
+                //   `exp(x)` itself to exactly `1.0` once `x` drops below `f64::EPSILON / 2`
+                //   (the tiny correction `1 + x` has no representable double between it and
+                //   `1.0`), silently discarding the entire interpolated difference before the
+                //   multiply ever happens — this is `stable_phi1`/`stable_phi2`'s exact `expm1`
+                //   concern, mirrored on this side of the formula. `exp_m1` stays accurate for
+                //   tiny `x`, so `v0 + v0 * exp_m1(x)` never loses that correction to rounding.
+                //
+                // Positivity of every declared point is enforced at construction
+                // (`from_change_points`), so `v0 > 0` always holds here.
+                let log_ratio = ((v1 - v0) / v0).ln_1p();
+                let exponent = frac * log_ratio;
+                v0 + v0 * exponent.exp_m1()
+            }
+        }
     }
 }
 
@@ -217,7 +271,7 @@ fn sort_breakpoints(breakpoints: &mut [SeriesCovariateBreakpoint]) {
 pub fn has_smooth_series_covariate(plan: &ExecutableModelPlan) -> bool {
     plan.series_backed_covariates
         .values()
-        .any(|binding| binding.imputation == SeriesImputation::Smooth)
+        .any(|binding| matches!(binding.imputation, SeriesImputation::Smooth { .. }))
 }
 
 /// Merges every `StepForward`/`StepBackward`-imputed series-backed covariate `plan` reads
@@ -236,7 +290,7 @@ pub fn merged_series_breakpoints(
     let mut breakpoints = Vec::new();
     for (id, binding) in &plan.series_backed_covariates {
         let resolved = match binding.imputation {
-            SeriesImputation::Smooth => continue,
+            SeriesImputation::Smooth { .. } => continue,
             SeriesImputation::StepForward => {
                 resolve_subject_series_covariate(subject, &binding.series)?
             }
@@ -270,9 +324,12 @@ pub fn resolve_subject_smooth_covariates(
 ) -> Result<BTreeMap<SemanticId, SeriesInterpolator>> {
     let mut interpolators = BTreeMap::new();
     for (id, binding) in &plan.series_backed_covariates {
-        if binding.imputation == SeriesImputation::Smooth {
+        if let SeriesImputation::Smooth { curve } = binding.imputation {
             let points = resolve_subject_series_covariate(subject, &binding.series)?;
-            interpolators.insert(id.clone(), SeriesInterpolator::from_change_points(&points));
+            interpolators.insert(
+                id.clone(),
+                SeriesInterpolator::from_change_points(&points, curve, id)?,
+            );
         }
     }
     Ok(interpolators)
@@ -1054,28 +1111,111 @@ mod tests {
         assert_eq!(drain_bp_at(&breakpoints, 4.0), Some(79.0));
     }
 
-    #[test]
-    fn interpolator_is_flat_outside_the_declared_range_and_linear_between_points() {
-        let points = vec![
+    fn two_change_points(v0: f64, v1: f64) -> Vec<CovariateChangePoint> {
+        vec![
             CovariateChangePoint {
                 time: 0.0,
                 order: None,
                 source_row: 0,
-                value: 70.0,
+                value: v0,
             },
             CovariateChangePoint {
                 time: 10.0,
                 order: None,
                 source_row: 1,
-                value: 80.0,
+                value: v1,
             },
-        ];
-        let interpolator = SeriesInterpolator::from_change_points(&points);
+        ]
+    }
+
+    #[test]
+    fn interpolator_is_flat_outside_the_declared_range_and_linear_between_points() {
+        let points = two_change_points(70.0, 80.0);
+        let interpolator =
+            SeriesInterpolator::from_change_points(&points, SmoothCurve::Linear, &wt_id()).unwrap();
         assert_eq!(interpolator.value_at(-5.0), 70.0);
         assert_eq!(interpolator.value_at(0.0), 70.0);
         assert_eq!(interpolator.value_at(5.0), 75.0);
         assert_eq!(interpolator.value_at(10.0), 80.0);
         assert_eq!(interpolator.value_at(15.0), 80.0);
+    }
+
+    fn wt_id() -> SemanticId {
+        SemanticId("WT".into())
+    }
+
+    /// `Log` curve interpolates geometrically, not arithmetically: at the midpoint it lands on the
+    /// two declared values' geometric mean (`sqrt(v0 * v1)`), not their arithmetic mean —
+    /// distinguishing it from `Linear`, which a wrong implementation could otherwise pass through
+    /// unchanged regardless of the declared `curve`.
+    #[test]
+    fn log_curve_interpolates_geometrically_between_declared_points() {
+        let points = two_change_points(50.0, 200.0);
+        let interpolator =
+            SeriesInterpolator::from_change_points(&points, SmoothCurve::Log, &wt_id()).unwrap();
+        assert_eq!(interpolator.value_at(-5.0), 50.0);
+        assert_eq!(interpolator.value_at(0.0), 50.0);
+        assert!((interpolator.value_at(5.0) - (50.0_f64 * 200.0).sqrt()).abs() < 1e-9);
+        assert_eq!(interpolator.value_at(10.0), 200.0);
+        assert_eq!(interpolator.value_at(15.0), 200.0);
+    }
+
+    /// The small-difference cancellation `value_at`'s doc comment names (mirroring `~/opnca`'s
+    /// `expm1`-based `stable_phi1`/`stable_phi2`), reproduced concretely: at this separation
+    /// (about one f64 ulp near 70.0), the naive `v1.ln() - v0.ln()` a first implementation might
+    /// reach for collapses to *exactly* `0.0` — both logs round to the identical f64 — losing the
+    /// entire declared difference and making the interpolated value equal `v0` everywhere between
+    /// the two points instead of a tiny nonzero ramp. Fails under exactly that naive
+    /// implementation (this test's own premise, asserted below, is that `v1.ln() - v0.ln()`
+    /// really does vanish here — if it stops vanishing on some platform, the test's premise, not
+    /// its content, needs revisiting).
+    #[test]
+    fn log_curve_resolves_a_near_ulp_relative_difference_naive_ln_subtraction_would_lose() {
+        let v0 = 70.0_f64;
+        let v1 = 70.0 + 2e-14;
+        assert!(
+            v1 > v0,
+            "test's own premise: v1 must be distinguishable from v0"
+        );
+        assert_eq!(
+            v1.ln() - v0.ln(),
+            0.0,
+            "test's own premise: naive log subtraction must vanish at this separation"
+        );
+
+        let points = two_change_points(v0, v1);
+        let interpolator =
+            SeriesInterpolator::from_change_points(&points, SmoothCurve::Log, &wt_id()).unwrap();
+        // Queried at `frac = 0.9` (`t = 9.0`, not the midpoint): at `frac = 0.5` here the *true*
+        // mathematical interpolated value itself sits almost exactly halfway between the two
+        // f64s adjacent to `v0` — a genuine representability tie no formula can resolve either
+        // way, not a computational defect — so this test deliberately queries far enough toward
+        // `v1` that the true answer is unambiguously representable as distinct from `v0`, and
+        // checks that this implementation actually reaches it.
+        let queried = interpolator.value_at(9.0);
+        assert!(
+            queried > v0,
+            "collapsed to v0 exactly (lost the declared difference): {queried}"
+        );
+        let expected = v0 + (v1 - v0) * 0.9;
+        assert!(
+            (queried - expected).abs() < 1e-3 * (v1 - v0).abs(),
+            "queried={queried}, expected={expected}"
+        );
+    }
+
+    /// A non-positive declared point under `Log` is an explicit binding-time error naming the
+    /// covariate — never a silent `Linear` fallback or a NaN reaching a solver. Fails under: an
+    /// implementation that only checks the *first* point, or that defers the check to `value_at`
+    /// (where it would surface as a NaN deep inside a solver instead of a named rejection here).
+    #[test]
+    fn log_curve_rejects_a_non_positive_declared_point() {
+        let points = two_change_points(50.0, -1.0);
+        let error = SeriesInterpolator::from_change_points(&points, SmoothCurve::Log, &wt_id())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("WT"), "{error}");
+        assert!(error.contains("not strictly positive"), "{error}");
     }
 
     #[test]
@@ -1093,7 +1233,9 @@ mod tests {
             SemanticId("WT".into()),
             SeriesBackedCovariate {
                 series: "WT_SERIES".into(),
-                imputation: SeriesImputation::Smooth,
+                imputation: SeriesImputation::Smooth {
+                    curve: SmoothCurve::Linear,
+                },
             },
         );
         assert!(has_smooth_series_covariate(&plan));
@@ -1114,7 +1256,9 @@ mod tests {
             SemanticId("WT".into()),
             SeriesBackedCovariate {
                 series: "WT_SERIES".into(),
-                imputation: SeriesImputation::Smooth,
+                imputation: SeriesImputation::Smooth {
+                    curve: SmoothCurve::Linear,
+                },
             },
         )]);
         let subject = SubjectEvents {

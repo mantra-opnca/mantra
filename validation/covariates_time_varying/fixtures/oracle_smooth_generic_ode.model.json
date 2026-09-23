@@ -168,7 +168,11 @@
     "covariates": [
       {
         "id": "WT",
-        "imputation": "smooth"
+        "imputation": {
+          "smooth": {
+            "curve": "linear"
+          }
+        }
       }
     ]
   },

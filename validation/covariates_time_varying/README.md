@@ -115,13 +115,26 @@ fact (a `CovariateDeclaration` vs. a `SeriesDeclaration`) and stays correctly on
 side, unchanged from Stage 1/2 above. `step_backward` (NOCB) is `step_forward`'s (LOCF's) structural mirror: a value governs
 *from the previous declared record onward* instead of *from its own record onward*, so it fills the
 leading gap before any occurrence — the one case `step_forward` cannot resolve at all — at the cost
-of using the *next*, not the *previous*, value across an interior gap. `smooth` is piecewise-linear
-interpolation between declared points, flat before the first / after the last: `generic_ode`
-evaluates it as a genuine continuous function of integration time inside the ODE right-hand side;
+of using the *next*, not the *previous*, value across an interior gap. `smooth` interpolates between
+declared points along a declared `curve` (`{"smooth": {"curve": "linear" | "log"}}`, `curve`
+optional, defaulting to `linear`), flat before the first / after the last: `generic_ode` evaluates it
+as a genuine continuous function of integration time inside the ODE right-hand side;
 `one_compartment_linear`/`mammillary_linear` have no continuously-varying-coefficient solution form,
 so they instead resample the interpolated value at every one of the subject's own event times — a
 named, deliberate approximation the CLI warns about (`mantra_cli::warn_smooth_covariate_approximation`),
-never applied silently.
+never applied silently. `curve` is deliberately a plain toggle, not the full flexibility of an
+arbitrary user-supplied smoothing function: `linear` interpolates the raw value arithmetically;
+`log` interpolates the value's *logarithm* arithmetically and exponentiates back — geometric rather
+than arithmetic interpolation, a constant proportional (not additive) rate of change, the shape many
+positive-only covariates (weight, viral load, an exposure trajectory) actually follow more often than
+a straight line does. `log` requires every declared point strictly positive (an explicit
+binding-time error naming the covariate otherwise) and is computed via a stable log-ratio (`ln_1p`
+on the relative difference) and a stable reconstruction (`exp_m1` on the scaled log-ratio) rather
+than the naive `v0 * exp(frac * (v1.ln() - v0.ln()))`, which loses the entire declared difference to
+cancellation once two declared points are close — mirroring `~/opnca`'s own `expm1`-based
+`stable_phi1`/`stable_phi2` small-difference guards (`crates/mantra-engine/src/covariates.rs`'s
+`SeriesInterpolator::value_at` doc comment has the concrete collapse case and the regression test
+that reproduces it).
 
 ![Declared imputation dashboard](assets/covariates-imputation.png)
 
@@ -140,6 +153,21 @@ kernels' approximation costs (panel C). Panel B/B2 overlay the identical event d
 continuously-varying process by up to **5.9%**, while the `smooth` approximation tracks the true
 curve to within `0.23%` throughout — a real, quantified difference, not a cosmetic one, isolated
 entirely to the model's own declared imputation.
+
+**Curve toggle (panels B2/C).** The same two declared points, `smooth`'s `log` curve instead of the
+`linear` default, checked against its own independent closed-form oracle (`value_at_smooth_log`,
+derived from the observation that a geometrically-interpolated covariate makes `k(t) = (CL/V)*(WT(t)/70)^theta`
+a pure exponential of time, not the power-of-a-linear-function form `linear`'s own oracle needs):
+`2.3e-3` relative error for `one_compartment_linear`'s event-resampled approximation and `1.3e-8` for
+`generic_ode`'s true continuous evaluation — a similarly many-orders-of-magnitude gap to `linear`'s
+own (`2.3e-3` vs. `1.3e-9`), confirming the approximation cost is a property of the closed-form
+kernel, not the curve shape.
+Panel B2 overlays the `log`-curve oracle against the `linear`-curve oracle directly: the two curves
+diverge by up to `0.11%` between the shared endpoints (t=0, t=T_BREAK) — nonzero and structurally
+where expected (both curves agree exactly *at* the endpoints, by construction), confirming `curve` is
+live grammar, not dead. A negative control run against a one-off event document whose only declared
+`WT` occurrence is negative confirms `log` rejects it outright at simulate time
+(`"not strictly positive"` in the CLI's stderr) rather than propagating a `NaN`.
 
 **Recovery (panels E/F).** A 60-subject population is simulated from a **genuinely continuous**
 truth (`truth_smooth.model.json`, weight interpolated `smooth`ly between two per-subject

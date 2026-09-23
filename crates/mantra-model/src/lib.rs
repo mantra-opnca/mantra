@@ -1606,23 +1606,56 @@ pub struct Endpoint {
 /// explicit, named convention as `StepForward`'s own tie behavior — not a claim that either is
 /// more "correct" — matching `abs`/`min`/`max`'s documented kink-convention precedent.
 ///
-/// `Smooth` is piecewise-linear interpolation between consecutive declared points, flat before the
-/// first and after the last — an explicit nonsmooth-at-the-declared-points convention, not an
-/// approximation of some hidden underlying smoother curve, matching `abs`/`min`/`max`'s existing
-/// documented kink convention. Only `generic_ode` evaluates it as a genuine continuous function of
-/// integration time inside the ODE right-hand side (its first-order driver only —
-/// `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual` drivers explicitly
-/// reject it rather than silently treat it as a per-segment constant);
-/// `one_compartment_linear`/`mammillary_linear` instead resample it at every event time as an
-/// explicit approximation (their closed-form solution has no continuously-varying-coefficient
+/// `Smooth` interpolates between consecutive declared points along a declared [`SmoothCurve`]
+/// shape, flat before the first and after the last — an explicit nonsmooth-at-the-declared-points
+/// convention, not an approximation of some hidden underlying smoother curve, matching
+/// `abs`/`min`/`max`'s existing documented kink convention. Only `generic_ode` evaluates it as a
+/// genuine continuous function of integration time inside the ODE right-hand side (its
+/// first-order driver only — `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/
+/// `HigherOrderDual` drivers explicitly reject it rather than silently treat it as a per-segment
+/// constant); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time
+/// as an explicit approximation (their closed-form solution has no continuously-varying-coefficient
 /// form), which the CLI surfaces as a warning, never silently.
+///
+/// `Smooth`'s own wire shape is `{"smooth": {"curve": "linear" | "log"}}` (`curve` optional,
+/// defaulting to `linear`) — not the bare string `"smooth"` the unit variants get, because the
+/// curve toggle needs somewhere to live; there is no implicit "smooth means linear" left
+/// unstated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum SeriesImputation {
     #[default]
     StepForward,
     StepBackward,
-    Smooth,
+    Smooth {
+        #[serde(default)]
+        curve: SmoothCurve,
+    },
+}
+
+/// The curve shape `SeriesImputation::Smooth` interpolates along between consecutive declared
+/// points (issue #60, Stage 3 toggle). Deliberately **not** the full flexibility of an
+/// arbitrary user-supplied smoothing function — that would be exactly the kind of arbitrary
+/// user-supplied code the grammar document declares out of scope — just the handful of shapes
+/// that come up constantly in real covariate data, selected by a plain toggle.
+///
+/// `Linear` (default) interpolates the raw value arithmetically:
+/// `v0 + (v1 - v0) * (t - t0) / (t1 - t0)`.
+///
+/// `Log` interpolates the *logarithm* of the value arithmetically, then exponentiates back:
+/// `exp(ln(v0) + (ln(v1) - ln(v0)) * (t - t0) / (t1 - t0))`, i.e. geometric rather than
+/// arithmetic interpolation — a constant *proportional*, not additive, rate of change between
+/// declared points, which is the shape many biological covariates that only take positive values
+/// (body weight trending over a study, viral load, an exposure trajectory) actually follow more
+/// often than a straight line does. Every declared point the interpolator is built from must be
+/// strictly positive; a non-positive one is an explicit binding-time error naming the covariate,
+/// never a silent fallback to `Linear` or a NaN reaching a solver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SmoothCurve {
+    #[default]
+    Linear,
+    Log,
 }
 
 /// One covariate id's declared imputation method (issue #60, Stage 2/3) — meaningful only when

@@ -8,7 +8,10 @@ interior gap (the opposite of `step_forward`'s *previous*-value choice on the sa
 B: `smooth` trajectory — the exact power-linear closed-form oracle against `one_compartment_linear`
 (resampled-at-every-event approximation) and `generic_ode` (true continuous evaluation), plus the
 Stage 2 `step_forward` curve on the identical two declared points for visual contrast (a smooth
-process vs. a step approximation of it).
+process vs. a step approximation of it). B2 additionally overlays the `smooth` `log`-curve toggle's
+own exact oracle, read against the same `linear`-curve oracle as its baseline — the two curves
+disagree away from the shared endpoints, showing the `curve` toggle actually changes the
+interpolated value rather than being dead grammar.
 
 C: max relative error vs. oracle, log scale, across every Stage 3 method/kernel combination.
 
@@ -38,6 +41,7 @@ ASSETS.mkdir(parents=True, exist_ok=True)
 stage3 = json.loads((REPORTS / "stage3_oracle_check.json").read_text())
 sb = stage3["step_backward"]
 sm = stage3["smooth"]
+sml = stage3["smooth_log"]
 fits = {m: json.loads((REPORTS / f"fit_{m}.json").read_text()) for m in ("step_forward", "step_backward", "smooth")}
 
 TRUTH_THETA_ALLO = 0.75
@@ -93,34 +97,45 @@ ax_b.grid(True, color=ds.GRID_COLOR, ls="--", alpha=0.6)
 ax_b.tick_params(labelbottom=False)
 ax_b.legend(loc="upper right", fontsize=7, facecolor=ds.BG_CARD, edgecolor=ds.BORDER_CARD, labelcolor=ds.TEXT_LIGHT)
 
-# Panel B2: percent difference from the smooth oracle -- makes `step_forward`'s misspecification of
-# the same underlying continuous process visible as a real, non-noise error, the same treatment
-# Stage 2's own A/A2 pairing gives the naive-vs-correct divergence.
+# Panel B2: percent difference from the smooth (linear-curve) oracle -- makes `step_forward`'s
+# misspecification of the same underlying continuous process visible as a real, non-noise error
+# (Stage 2's own A/A2 pairing gives the naive-vs-correct divergence the same treatment), and
+# additionally overlays the `log`-curve toggle's own exact oracle read against the *same* linear
+# baseline, showing the two curve shapes genuinely disagree between the shared endpoints.
 ocl_pct = [100.0 * (c["value"] - o["value"]) / o["value"] for c, o in zip(sm["one_compartment_linear_curve"], sm["oracle_curve"])]
 sf_pct = [100.0 * (s["value"] - o["value"]) / o["value"] for s, o in zip(sf_curve, sm["oracle_curve"])]
+log_pct = [100.0 * (a["value"] - b["value"]) / b["value"] for a, b in zip(sml["oracle_curve"], sm["oracle_curve"])]
 ax_b2.axhline(0.0, color=ds.TEXT_MUTED, lw=1.0)
-ax_b2.plot(sm_times, ocl_pct, color=ds.TEAL, lw=1.8, label="smooth (resampled)")
+ax_b2.plot(sm_times, ocl_pct, color=ds.TEAL, lw=1.8, label="smooth, linear (resampled)")
 ax_b2.plot(sm_times, sf_pct, color=ds.ORANGE, lw=1.8, label="step_forward on same points")
+ax_b2.plot(sm_times, log_pct, color=ds.PINK, lw=1.5, ls="-.", label="smooth, log curve (oracle)")
 ax_b2.axvline(sm["t_break"], color=ds.PURPLE, lw=1.2, ls=":")
 ax_b2.set_xlabel("Time (h)", color=ds.TEXT_LIGHT)
-ax_b2.set_ylabel("% diff. vs.\nsmooth oracle", color=ds.TEXT_LIGHT, fontsize=9)
+ax_b2.set_ylabel("% diff. vs.\nsmooth-linear oracle", color=ds.TEXT_LIGHT, fontsize=9)
 ax_b2.grid(True, color=ds.GRID_COLOR, ls="--", alpha=0.6)
-ax_b2.legend(loc="upper right", fontsize=7.5, facecolor=ds.BG_CARD, edgecolor=ds.BORDER_CARD, labelcolor=ds.TEXT_LIGHT)
+ax_b2.legend(loc="upper right", fontsize=7, facecolor=ds.BG_CARD, edgecolor=ds.BORDER_CARD, labelcolor=ds.TEXT_LIGHT)
 
-# Panel C: max relative error vs. oracle, log scale, every Stage 3 method/kernel combination.
-labels = ["step_backward\n(ocl)", "smooth\n(ocl, approx.)", "smooth\n(generic_ode, exact)"]
+# Panel C: max relative error vs. oracle, log scale, every Stage 3 method/kernel combination
+# (linear and log curves each checked against their own independent closed-form oracle).
+labels = [
+    "step_backward\n(ocl)",
+    "smooth, linear\n(ocl, approx.)", "smooth, linear\n(generic_ode, exact)",
+    "smooth, log\n(ocl, approx.)", "smooth, log\n(generic_ode, exact)",
+]
 errs = [
     max(sb["max_relative_error"], 1e-17),
     max(sm["one_compartment_linear_max_relative_error"], 1e-17),
     max(sm["generic_ode_max_relative_error"], 1e-17),
+    max(sml["one_compartment_linear_max_relative_error"], 1e-17),
+    max(sml["generic_ode_max_relative_error"], 1e-17),
 ]
 ax_c.set_title("C. Max relative error vs. oracle (log scale)", fontsize=10.5, fontweight="bold", color=ds.TEXT_LIGHT)
 x = range(len(labels))
-ax_c.bar(list(x), [math.log10(e) for e in errs], width=0.5, color=[ds.TEAL, ds.BLUE, ds.PINK])
+ax_c.bar(list(x), [math.log10(e) for e in errs], width=0.55, color=[ds.TEAL, ds.BLUE, ds.PINK, ds.BLUE, ds.PINK])
 for i, e in enumerate(errs):
-    ax_c.text(i, math.log10(e) + 0.5, f"{e:.1e}", ha="center", fontsize=8, color=ds.TEXT_LIGHT)
+    ax_c.text(i, math.log10(e) + 0.5, f"{e:.1e}", ha="center", fontsize=7.5, color=ds.TEXT_LIGHT)
 ax_c.set_xticks(list(x))
-ax_c.set_xticklabels(labels, fontsize=8, color=ds.TEXT_MUTED)
+ax_c.set_xticklabels(labels, fontsize=7, color=ds.TEXT_MUTED)
 ax_c.set_ylabel("log10(max rel. error)", color=ds.TEXT_LIGHT)
 ax_c.set_ylim(-16, 2)
 ax_c.grid(True, color=ds.GRID_COLOR, ls="--", alpha=0.6, axis="y")

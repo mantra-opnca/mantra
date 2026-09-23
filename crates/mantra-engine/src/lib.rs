@@ -9704,7 +9704,9 @@ mod tests {
                 SemanticId("WT".into()),
                 mantra_model::SeriesBackedCovariate {
                     series: "WT_SERIES".into(),
-                    imputation: mantra_model::SeriesImputation::Smooth,
+                    imputation: mantra_model::SeriesImputation::Smooth {
+                        curve: mantra_model::SmoothCurve::Linear,
+                    },
                 },
             )]))
             .unwrap();
@@ -9803,7 +9805,9 @@ mod tests {
                 SemanticId("WT".into()),
                 mantra_model::SeriesBackedCovariate {
                     series: "WT_SERIES".into(),
-                    imputation: mantra_model::SeriesImputation::Smooth,
+                    imputation: mantra_model::SeriesImputation::Smooth {
+                        curve: mantra_model::SmoothCurve::Linear,
+                    },
                 },
             )]))
             .unwrap();
