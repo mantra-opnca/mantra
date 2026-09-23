@@ -1,0 +1,207 @@
+{
+  "description": "issue #60 Stage 2 spike: series-change breakpoint via per-segment ForwardValue reseed, cross-checked against a symbolic closed-form oracle and finite differences, plus a monolithic-wrong-value negative control.",
+  "cases": [
+    {
+      "label": "baseline",
+      "y0": 100.0,
+      "cl_pop": 4.0,
+      "v": 20.0,
+      "theta": 0.75,
+      "wt1": 50.0,
+      "wt2": 100.0,
+      "t_break": 0.5,
+      "t_end": 2.0,
+      "segmented_forward_value": 62.51851250960413,
+      "closed_form_value": 62.51851250960413,
+      "value_relative_error": 0.0,
+      "segmented_gradient": [
+        -7.341353130880323,
+        1.4682706261760643,
+        -7.106945983760098
+      ],
+      "symbolic_gradient": [
+        -7.341353130880322,
+        1.4682706261760645,
+        -7.106945983760098
+      ],
+      "finite_difference_gradient": [
+        -7.341353128964556,
+        1.4682706263258185,
+        -7.1069459828265735
+      ],
+      "gradient_relative_error_vs_symbolic": 1.5122866382154627e-16,
+      "symbolic_vs_finite_difference_relative_error": 2.6095546395614905e-10,
+      "monolithic_wrong_value": 73.2869373008373,
+      "monolithic_wrong_value_relative_difference": 0.17224377802621127
+    },
+    {
+      "label": "late_break",
+      "y0": 100.0,
+      "cl_pop": 4.0,
+      "v": 20.0,
+      "theta": 0.75,
+      "wt1": 90.0,
+      "wt2": 60.0,
+      "t_break": 1.6,
+      "t_end": 2.0,
+      "segmented_forward_value": 63.27752470720507,
+      "closed_form_value": 63.27752470720508,
+      "value_relative_error": 2.245798137799769e-16,
+      "segmented_gradient": [
+        -7.2395812822699,
+        1.4479162564539798,
+        -5.449195869330021
+      ],
+      "symbolic_gradient": [
+        -7.239581282269901,
+        1.4479162564539803,
+        -5.44919586933002
+      ],
+      "finite_difference_gradient": [
+        -7.239581282902918,
+        1.4479162562253125,
+        -5.449195867868184
+      ],
+      "gradient_relative_error_vs_symbolic": 3.0670918146720684e-16,
+      "symbolic_vs_finite_difference_relative_error": 2.682663682218116e-10,
+      "monolithic_wrong_value": 61.694957454698915,
+      "monolithic_wrong_value_relative_difference": 0.0250099424689722
+    },
+    {
+      "label": "early_break",
+      "y0": 100.0,
+      "cl_pop": 4.0,
+      "v": 20.0,
+      "theta": 0.75,
+      "wt1": 55.0,
+      "wt2": 95.0,
+      "t_break": 0.05,
+      "t_end": 2.0,
+      "segmented_forward_value": 60.73035136139541,
+      "closed_form_value": 60.73035136139541,
+      "value_relative_error": 0.0,
+      "segmented_gradient": [
+        -7.571960268036398,
+        1.5143920536072797,
+        -8.972351244617224
+      ],
+      "symbolic_gradient": [
+        -7.571960268036398,
+        1.5143920536072797,
+        -8.972351244617224
+      ],
+      "finite_difference_gradient": [
+        -7.5719602685708765,
+        1.5143920535365398,
+        -8.972351245972732
+      ],
+      "gradient_relative_error_vs_symbolic": 0.0,
+      "symbolic_vs_finite_difference_relative_error": 1.5107608573488307e-10,
+      "monolithic_wrong_value": 71.61848163134961,
+      "monolithic_wrong_value_relative_difference": 0.17928646921801747
+    },
+    {
+      "label": "small_weight_change",
+      "y0": 100.0,
+      "cl_pop": 4.0,
+      "v": 20.0,
+      "theta": 0.75,
+      "wt1": 69.0,
+      "wt2": 71.0,
+      "t_break": 1.0,
+      "t_end": 2.0,
+      "segmented_forward_value": 67.0325176301023,
+      "closed_form_value": 67.0325176301023,
+      "value_relative_error": 0.0,
+      "segmented_gradient": [
+        -6.703123505884836,
+        1.3406247011769672,
+        -0.0013681065442793239
+      ],
+      "symbolic_gradient": [
+        -6.703123505884836,
+        1.3406247011769672,
+        -0.0013681065442793011
+      ],
+      "finite_difference_gradient": [
+        -6.703123505147346,
+        1.3406247010294694,
+        -0.0013681074051419273
+      ],
+      "gradient_relative_error_vs_symbolic": 1.6642158256898917e-14,
+      "symbolic_vs_finite_difference_relative_error": 6.292361425406437e-7,
+      "monolithic_wrong_value": 67.32041940058804,
+      "monolithic_wrong_value_relative_difference": 0.004294956845786794
+    },
+    {
+      "label": "negative_theta_like_v",
+      "y0": 100.0,
+      "cl_pop": 6.0,
+      "v": 15.0,
+      "theta": 0.9,
+      "wt1": 40.0,
+      "wt2": 120.0,
+      "t_break": 0.75,
+      "t_end": 3.0,
+      "segmented_forward_value": 19.336134603178134,
+      "closed_form_value": 19.336134603178134,
+      "value_relative_error": 0.0,
+      "segmented_gradient": [
+        -5.295505267327298,
+        2.1182021069309194,
+        -13.274308059591654
+      ],
+      "symbolic_gradient": [
+        -5.295505267327299,
+        2.11820210693092,
+        -13.274308059591654
+      ],
+      "finite_difference_gradient": [
+        -5.2955052671777025,
+        2.1182021067526575,
+        -13.274308058086604
+      ],
+      "gradient_relative_error_vs_symbolic": 2.0965384199976416e-16,
+      "symbolic_vs_finite_difference_relative_error": 1.1338069749838773e-10,
+      "monolithic_wrong_value": 48.423644086065494,
+      "monolithic_wrong_value_relative_difference": 1.5043083884049124
+    },
+    {
+      "label": "long_horizon_three_dose_intervals",
+      "y0": 250.0,
+      "cl_pop": 3.5,
+      "v": 25.0,
+      "theta": 0.6,
+      "wt1": 48.0,
+      "wt2": 88.0,
+      "t_break": 2.2,
+      "t_end": 6.0,
+      "segmented_forward_value": 106.22479821551208,
+      "closed_form_value": 106.22479821551207,
+      "value_relative_error": 1.3378095279004996e-16,
+      "segmented_gradient": [
+        -25.97661676461094,
+        3.6367263470455313,
+        -4.9921910964533645
+      ],
+      "symbolic_gradient": [
+        -25.97661676461093,
+        3.6367263470455313,
+        -4.9921910964533645
+      ],
+      "finite_difference_gradient": [
+        -25.976616764670066,
+        3.6367263473380267,
+        -4.992191101393928
+      ],
+      "gradient_relative_error_vs_symbolic": 4.1029750459734793e-16,
+      "symbolic_vs_finite_difference_relative_error": 9.896583310835217e-10,
+      "monolithic_wrong_value": 127.94877355516407,
+      "monolithic_wrong_value_relative_difference": 0.20450945263814713
+    }
+  ],
+  "max_value_relative_error": 2.245798137799769e-16,
+  "max_gradient_relative_error_vs_symbolic": 1.6642158256898917e-14,
+  "max_symbolic_vs_finite_difference_relative_error": 6.292361425406437e-7,
+  "min_monolithic_wrong_value_relative_difference": 0.004294956845786794
+}
