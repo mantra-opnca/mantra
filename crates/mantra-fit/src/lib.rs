@@ -2627,6 +2627,76 @@ mod tests {
         );
     }
 
+    /// Issue #199's own headline example: hold a *structural* parameter (CL) at its declared
+    /// value while V and the residual/Omega blocks fit around it — the primary motivating use
+    /// case ("fix KA while fitting CL/V/IIV covariance/residual error"), as opposed to the
+    /// previous test's Omega-group case. Uses the default `Rtr` optimizer.
+    #[test]
+    fn holding_a_structural_parameter_converges_the_remaining_free_parameters() {
+        let initial = perturbed_initial_model();
+        let cl_id = initial
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .id
+            .clone();
+        let held_cl_value = initial
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .value;
+        let request = mantra_model::held::HeldParameterRequest::new(vec![
+            mantra_model::held::HeldTarget::Parameter { id: cl_id },
+        ]);
+        let held = mantra_model::held::resolve_held_parameters(&initial.model, &request).unwrap();
+        let initial = initial.with_held_parameters(&held).unwrap();
+
+        let population = truth_population();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 40,
+            ..FitConfig::default()
+        };
+        let perturbed_v = initial
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "V")
+            .unwrap()
+            .value;
+
+        let result =
+            fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config)
+                .unwrap();
+
+        let fitted_cl = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .value;
+        assert_eq!(
+            fitted_cl, held_cl_value,
+            "held CL must stay byte-identical to its declared value throughout the fit"
+        );
+        let fitted_v = result
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "V")
+            .unwrap()
+            .value;
+        assert!(
+            (fitted_v - TRUTH_V).abs() < (perturbed_v - TRUTH_V).abs(),
+            "fitted V {fitted_v} must move closer to truth {TRUTH_V} than the perturbed start {perturbed_v} while CL stays held"
+        );
+    }
+
     /// A two-eta (ETA_CL, ETA_V) IV-bolus one-compartment model, built the same way
     /// `mantra-information`'s tests build one: drop the oral/absorption pieces off the shared
     /// v1alpha1 fixture, then overwrite CL/V/Omega/residual to the requested values.
