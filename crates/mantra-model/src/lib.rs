@@ -5,6 +5,7 @@ pub mod distributions;
 pub mod held;
 mod higher_order_dual;
 pub mod mbma;
+mod seeding;
 mod special_functions;
 mod tensor;
 

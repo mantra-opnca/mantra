@@ -406,28 +406,17 @@ struct OdeState {
     time: f64,
 }
 
-/// `id -> position in the [fixed_log_coordinates(); eta_ids] joint coordinate`, the same
-/// convention `mantra_model::ExecutableModelPlan::differentiated_individual_values` seeds
-/// `ForwardValue`s with — needed by `sens`'s closure to know which slot of diffsol's own
-/// direction vector `v` corresponds to a given `Fixed`/`RandomEffect` id.
+/// `id -> position in the [fixed_log_coordinates(); eta_ids] joint coordinate` — thin alias for
+/// `ExecutableModelPlan::coordinate_index` (issue #214: moved to `mantra-model` so every kernel's
+/// seeding, not just `generic_ode`'s, can share it).
 fn coordinate_index(model: &ExecutableModelPlan) -> BTreeMap<SemanticId, usize> {
-    let mut index = BTreeMap::new();
-    for (position, id) in model.fixed_parameter_ids.iter().enumerate() {
-        index.insert(id.clone(), position);
-    }
-    for (position, id) in model.eta_ids.iter().enumerate() {
-        index.insert(id.clone(), model.fixed_parameter_ids.len() + position);
-    }
-    index
+    model.coordinate_index()
 }
 
 /// Seeds every declared population parameter and every eta as a `ForwardValue` in the joint
-/// `[fixed_log_coordinates(); eta_ids]` coordinate — the same seeding
-/// `ExecutableModelPlan::differentiated_individual_values` uses for the analytical kernel's
-/// `clearance`/`volume`/`absorption_rate` scalars, reimplemented here because a `GenericOde`
-/// component's derivatives reference parameters directly by id rather than through those three
-/// named slots (see `docs/architecture.md`'s note on why the ODE path bypasses the
-/// `*IndividualValues` structs entirely).
+/// `[fixed_log_coordinates(); eta_ids]` coordinate — thin alias for
+/// `ExecutableModelPlan::seed_fixed_and_random` (issue #214: moved to `mantra-model` so every
+/// kernel's first-order seeding, not just `generic_ode`'s, can share one implementation).
 pub(crate) fn seed_fixed_and_random(
     model: &ExecutableModelPlan,
     eta: &[f64],
@@ -435,59 +424,12 @@ pub(crate) fn seed_fixed_and_random(
     BTreeMap<SemanticId, ForwardValue>,
     BTreeMap<SemanticId, ForwardValue>,
 ) {
-    let dimension = model.fixed_parameter_ids.len() + model.eta_ids.len();
-    let fixed = model
-        .model
-        .parameters
-        .iter()
-        .map(|parameter| {
-            let mut derivatives = vec![0.0; dimension];
-            if let Some(index) = model
-                .fixed_parameter_ids
-                .iter()
-                .position(|id| *id == parameter.id)
-            {
-                let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                derivatives[index] = d1;
-            }
-            (
-                parameter.id.clone(),
-                ForwardValue {
-                    value: parameter.value,
-                    derivatives,
-                },
-            )
-        })
-        .collect();
-    let random = model
-        .eta_ids
-        .iter()
-        .cloned()
-        .enumerate()
-        .map(|(index, id)| {
-            let mut derivatives = vec![0.0; dimension];
-            derivatives[model.fixed_parameter_ids.len() + index] = 1.0;
-            (
-                id,
-                ForwardValue {
-                    value: eta[index],
-                    derivatives,
-                },
-            )
-        })
-        .collect();
-    (fixed, random)
+    model.seed_fixed_and_random(eta)
 }
 
 /// Seeds every declared population parameter and every eta as a `ForwardValue` carrying `k =
-/// directions.len()` caller-chosen tangent columns instead of `seed_fixed_and_random`'s full
-/// `[fixed_log_coordinates(); eta_ids]` standard basis — the directional/JVP primitive's own
-/// seeding (issue #128). Each `directions[j]` is a vector in that same joint coordinate; a given
-/// id's column-`j` tangent is `directions[j][coordinate_index(id)]`, contracted through the same
-/// `ParameterDomain::coordinate_derivatives` chart factor `seed_fixed_and_random` and
-/// `solve_ode_segment`'s own `sens` closure already use for fixed effects (etas have no chart, so
-/// their tangent is the raw `directions[j][idx]`). `k` need not equal
-/// `fixed_parameter_ids.len() + eta_ids.len()` — that is the entire point of this seeding.
+/// directions.len()` caller-chosen tangent columns — thin alias for
+/// `ExecutableModelPlan::seed_fixed_and_random_directional` (issue #214).
 pub(crate) fn seed_fixed_and_random_directional(
     model: &ExecutableModelPlan,
     eta: &[f64],
@@ -496,46 +438,7 @@ pub(crate) fn seed_fixed_and_random_directional(
     BTreeMap<SemanticId, ForwardValue>,
     BTreeMap<SemanticId, ForwardValue>,
 ) {
-    let k = directions.len();
-    let coordinate_of = coordinate_index(model);
-    let fixed = model
-        .model
-        .parameters
-        .iter()
-        .map(|parameter| {
-            let derivatives = if let Some(&idx) = coordinate_of.get(&parameter.id) {
-                let (d1, _, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                directions.iter().map(|v| v[idx] * d1).collect()
-            } else {
-                vec![0.0; k]
-            };
-            (
-                parameter.id.clone(),
-                ForwardValue {
-                    value: parameter.value,
-                    derivatives,
-                },
-            )
-        })
-        .collect();
-    let random = model
-        .eta_ids
-        .iter()
-        .cloned()
-        .enumerate()
-        .map(|(index, id)| {
-            let idx = model.fixed_parameter_ids.len() + index;
-            let derivatives = directions.iter().map(|v| v[idx]).collect();
-            (
-                id,
-                ForwardValue {
-                    value: eta[index],
-                    derivatives,
-                },
-            )
-        })
-        .collect();
-    (fixed, random)
+    model.seed_fixed_and_random_directional(eta, directions)
 }
 
 fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeComponent> {
@@ -5739,10 +5642,8 @@ fn solve_ode_run_second_order(
 }
 
 /// Seeds fixed effects (held constant: zero gradient/Hessian) and every eta (identity gradient,
-/// zero Hessian) as `SecondOrderDual` at eta-only dimension `q` — the `GenericOde` sibling of
-/// `mantra_model::ExecutableModelPlan::second_order_individual_values`'s own seeding, reimplemented
-/// here because a `GenericOde` component's derivatives reference parameters directly by id (the
-/// same rationale `seed_fixed_and_random`'s doc comment gives at first order).
+/// zero Hessian) as `SecondOrderDual` at eta-only dimension `q` — thin alias for
+/// `ExecutableModelPlan::seed_eta_second_order` (issue #214).
 pub(crate) fn seed_eta_second_order(
     model: &ExecutableModelPlan,
     eta: &[f64],
@@ -5750,48 +5651,11 @@ pub(crate) fn seed_eta_second_order(
     BTreeMap<SemanticId, SecondOrderDual>,
     BTreeMap<SemanticId, SecondOrderDual>,
 ) {
-    let dimension = model.eta_ids.len();
-    let fixed = model
-        .model
-        .parameters
-        .iter()
-        .map(|parameter| {
-            (
-                parameter.id.clone(),
-                SecondOrderDual::constant(parameter.value, dimension),
-            )
-        })
-        .collect();
-    let random = model
-        .eta_ids
-        .iter()
-        .cloned()
-        .enumerate()
-        .map(|(index, id)| {
-            let mut gradient = vec![0.0; dimension];
-            gradient[index] = 1.0;
-            (
-                id,
-                SecondOrderDual {
-                    value: eta[index],
-                    gradient,
-                    hessian: vec![vec![0.0; dimension]; dimension],
-                },
-            )
-        })
-        .collect();
-    (fixed, random)
+    model.seed_eta_second_order(eta, None, &[])
 }
 
-/// Seeds fixed effects and every eta as `SecondOrderDual` in the *joint* `[fixed_log; eta]`
-/// coordinate (dimension `p + q`) — the `GenericOde` sibling of `mantra_model::
-/// ExecutableModelPlan::joint_second_order_individual_values`'s own seeding. Fixed effects carry
-/// the log-positive chart's exact first- *and* second-order derivative at their own coordinate
-/// slot (`d(exp(theta))/d(theta) = d²(exp(theta))/d(theta)² = parameter`, the same identity
-/// `joint_second_order_individual_values` uses); eta carries an identity gradient and zero
-/// Hessian, same as `seed_eta_second_order`. Dimension is read off this seeding by every
-/// downstream `solve_ode_segment_second_order`/`simulate_subject_ode_forward_second_order` call —
-/// no separate joint-dimension solver was needed to support this wider coordinate.
+/// Seeds fixed effects and every eta as `SecondOrderDual` in the joint `[fixed_log; eta]`
+/// coordinate — thin alias for `ExecutableModelPlan::seed_joint_second_order` (issue #214).
 pub(crate) fn seed_joint_second_order(
     model: &ExecutableModelPlan,
     eta: &[f64],
@@ -5799,77 +5663,12 @@ pub(crate) fn seed_joint_second_order(
     BTreeMap<SemanticId, SecondOrderDual>,
     BTreeMap<SemanticId, SecondOrderDual>,
 ) {
-    let p = model.fixed_parameter_ids.len();
-    let dimension = p + model.eta_ids.len();
-    let fixed = model
-        .model
-        .parameters
-        .iter()
-        .map(|parameter| {
-            let mut gradient = vec![0.0; dimension];
-            let mut hessian = vec![vec![0.0; dimension]; dimension];
-            if let Some(index) = model
-                .fixed_parameter_ids
-                .iter()
-                .position(|id| *id == parameter.id)
-            {
-                let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                gradient[index] = d1;
-                hessian[index][index] = d2;
-            }
-            (
-                parameter.id.clone(),
-                SecondOrderDual {
-                    value: parameter.value,
-                    gradient,
-                    hessian,
-                },
-            )
-        })
-        .collect();
-    let random = model
-        .eta_ids
-        .iter()
-        .cloned()
-        .enumerate()
-        .map(|(index, id)| {
-            let mut gradient = vec![0.0; dimension];
-            gradient[p + index] = 1.0;
-            (
-                id,
-                SecondOrderDual {
-                    value: eta[index],
-                    gradient,
-                    hessian: vec![vec![0.0; dimension]; dimension],
-                },
-            )
-        })
-        .collect();
-    (fixed, random)
+    model.seed_joint_second_order(eta, None, &[])
 }
 
-/// Seeds fixed effects and every eta as `SecondOrderDual` at dimension `q + 1`: the first `q`
-/// columns are the dense eta standard basis (identical to `seed_eta_second_order`), and column `q`
-/// carries exactly one caller-chosen fixed-effect optimization-coordinate directional tangent
-/// `theta_fixed_direction` (length `p`), contracted through each fixed parameter's
-/// `ParameterDomain::coordinate_derivatives` chart factor exactly like `seed_joint_second_order`
-/// does for the full standard basis. Eta's own tangent along column `q` is held at exactly 0 --
-/// this seeding is for `d/d(theta direction)[grad_eta NLL]` at *fixed* eta (a mixed second-order
-/// cross term), not a joint eta+theta directional derivative.
-///
-/// Every off-diagonal `hessian[i][q]`/`hessian[q][i]` entry is correctly left at 0 in the seed
-/// itself for every input (fixed effects and eta alike): a fixed effect's dependence on the seed
-/// directions is *linear* in column `q` (only `gradient[q]` is nonzero), so its own second
-/// derivative cross-term is exactly 0 -- the nonzero mixed partial a caller wants only emerges from
-/// the ODE's own nonlinear composition during `ode_derivative_forward`, not from the seed.
-///
-/// Issue #129 research question 2: generalizes issue #128's directional-JVP seeding trick
-/// (`seed_fixed_and_random_directional`) to a second-order mixed partial, so that
-/// `Qηθ_fixed · v = ∂/∂(theta direction v)[∇_η NLL(θ,η)]` can be read off as
-/// `hessian[k][q]` for `k in 0..q` after one `(q+1)`-wide solve, without ever forming the full
-/// `p x q` (or joint) Hessian block. Scope: only the fixed-effect sub-block of theta -- residual
-/// parameters never enter the ODE, and the eta-prior's cross term with theta is exactly zero (see
-/// `conditional_nll_eta_theta_fixed_cross_directional`'s own doc comment).
+/// Seeds fixed effects and every eta as `SecondOrderDual` at dimension `q + 1` for the theta-
+/// directional mixed second-order cross term — thin alias for
+/// `ExecutableModelPlan::seed_eta_second_order_theta_directional` (issue #214).
 pub(crate) fn seed_eta_second_order_theta_directional(
     model: &ExecutableModelPlan,
     eta: &[f64],
@@ -5878,54 +5677,7 @@ pub(crate) fn seed_eta_second_order_theta_directional(
     BTreeMap<SemanticId, SecondOrderDual>,
     BTreeMap<SemanticId, SecondOrderDual>,
 ) {
-    let q = model.eta_ids.len();
-    let dimension = q + 1;
-    let fixed = model
-        .model
-        .parameters
-        .iter()
-        .map(|parameter| {
-            let mut gradient = vec![0.0; dimension];
-            let mut hessian = vec![vec![0.0; dimension]; dimension];
-            if let Some(index) = model
-                .fixed_parameter_ids
-                .iter()
-                .position(|id| *id == parameter.id)
-            {
-                let (d1, d2, _, _) = parameter.domain.coordinate_derivatives(parameter.value);
-                let v = theta_fixed_direction[index];
-                gradient[q] = v * d1;
-                hessian[q][q] = v * v * d2;
-            }
-            (
-                parameter.id.clone(),
-                SecondOrderDual {
-                    value: parameter.value,
-                    gradient,
-                    hessian,
-                },
-            )
-        })
-        .collect();
-    let random = model
-        .eta_ids
-        .iter()
-        .cloned()
-        .enumerate()
-        .map(|(index, id)| {
-            let mut gradient = vec![0.0; dimension];
-            gradient[index] = 1.0;
-            (
-                id,
-                SecondOrderDual {
-                    value: eta[index],
-                    gradient,
-                    hessian: vec![vec![0.0; dimension]; dimension],
-                },
-            )
-        })
-        .collect();
-    (fixed, random)
+    model.seed_eta_second_order_theta_directional(eta, theta_fixed_direction)
 }
 
 /// The `SecondOrderDual` sibling of `simulate_subject_ode_forward`, needed for `DampedNewton`
@@ -7556,24 +7308,9 @@ fn solve_ode_run_higher_order(
 }
 
 /// Seeds fixed effects and every eta as `HigherOrderDual` in the joint `[fixed_log; eta]`
-/// coordinate (dimension `p + q`) — the `GenericOde` sibling of `mantra_model::
-/// ExecutableModelPlan::joint_higher_order_individual_values`'s own seeding. Fixed effects carry
-/// the log-positive chart's exact derivative at *every* order (`d^n(exp(theta))/d(theta)^n =
-/// parameter` for all `n`, the same fixed-point identity `seed_joint_second_order` uses at orders
-/// 1-2, extended without new derivation); eta carries an identity first derivative and zero beyond.
-///
-/// `policy` (issue #119, theta-graded jets) seeds directly at the intended grading — `theta_count
-/// = p`, this coordinate's own fixed-effect count — rather than seeding dense and truncating after
-/// the fact, which is required for the adjoint-gradient policy's stricter order-3 cap (see
-/// `GradingPolicy`'s doc comment).
-///
-/// When `fixed_direction` (length `p`) is `Some`, appends one trailing **eta-typed** direction
-/// column `t` (dimension `p + q + 1`) and seeds each fixed effect `j` as
-/// `x_j(theta_j + t * fixed_direction[j])` instead of the plain `x_j(theta_j)` — the forward-mode
-/// direction column the exact Laplace Hessian-vector product (issue #129 research question 3)
-/// needs. Every mixed partial along `t` is then exactly the contraction of the ordinary jet with
-/// `fixed_direction` (`mantra_model::HigherOrderDual::seeded_coordinate_through_order`'s own doc
-/// comment proves this). With `fixed_direction: None` this is bit-identical to the undirected seed.
+/// coordinate — thin alias for `ExecutableModelPlan::seed_joint_higher_order_through_directed`
+/// (issue #214: moved to `mantra-model` so every kernel's higher-order seeding, not just
+/// `generic_ode`'s, can share one implementation).
 pub(crate) fn seed_joint_higher_order_through_directed(
     model: &ExecutableModelPlan,
     eta: &[f64],
@@ -7584,62 +7321,7 @@ pub(crate) fn seed_joint_higher_order_through_directed(
     BTreeMap<SemanticId, HigherOrderDual>,
     BTreeMap<SemanticId, HigherOrderDual>,
 ) {
-    let p = model.fixed_parameter_ids.len();
-    let q = model.eta_ids.len();
-    let dimension = p + q + usize::from(fixed_direction.is_some());
-    let fixed = model
-        .model
-        .parameters
-        .iter()
-        .map(|parameter| {
-            let dual = match model
-                .fixed_parameter_ids
-                .iter()
-                .position(|id| *id == parameter.id)
-            {
-                Some(index) => {
-                    let (d1, d2, d3, d4) = parameter.domain.coordinate_derivatives(parameter.value);
-                    // Issue #146 round 2: diagonal affine chart-scale multiply. `s == 1.0` (the
-                    // `chart_scale: None` default) makes this an exact no-op — see
-                    // `chart_scale`'s doc comment on `ExecutableModelPlan`.
-                    let s = model.chart_scale.as_ref().map_or(1.0, |scale| scale[index]);
-                    let (d1, d2, d3, d4) = (s * d1, s * s * d2, s * s * s * d3, s * s * s * s * d4);
-                    HigherOrderDual::seeded_coordinate_through_order(
-                        parameter.value,
-                        dimension,
-                        max_order,
-                        p,
-                        policy,
-                        index,
-                        [d1, d2, d3, d4],
-                        fixed_direction.map(|v| (p + q, v[index])),
-                    )
-                }
-                None => HigherOrderDual::constant_through_order_graded(
-                    parameter.value,
-                    dimension,
-                    max_order,
-                    p,
-                    policy,
-                ),
-            };
-            (parameter.id.clone(), dual)
-        })
-        .collect();
-    let random = model
-        .eta_ids
-        .iter()
-        .cloned()
-        .enumerate()
-        .map(|(index, id)| {
-            let mut dual = HigherOrderDual::constant_through_order_graded(
-                eta[index], dimension, max_order, p, policy,
-            );
-            dual.d1[p + index] = 1.0;
-            (id, dual)
-        })
-        .collect();
-    (fixed, random)
+    model.seed_joint_higher_order_through_directed(eta, max_order, policy, fixed_direction, None, &[])
 }
 
 /// The `HigherOrderDual` sibling of `simulate_subject_ode_forward_second_order`, needed for the
