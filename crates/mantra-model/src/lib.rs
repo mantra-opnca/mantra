@@ -3342,7 +3342,36 @@ pub struct ExecutableModelPlan {
     /// kernel kind) is rejected at binding time
     /// (`mantra_engine::covariates::validate_plan_against_declarations`), not left to fail with a
     /// confusing "unresolved" error deep in evaluation.
-    pub series_backed_covariates: BTreeMap<SemanticId, String>,
+    pub series_backed_covariates: BTreeMap<SemanticId, SeriesBackedCovariate>,
+}
+
+/// How a series-backed covariate resolves at a query time between (or outside) its own declared
+/// occurrences (issue #60, Stage 3) — mirrors `mantra_data::ImputationMethod`'s three variants
+/// without this crate depending on `mantra-data` (this crate stays independent of event/data
+/// types, matching `series_backed_covariates` already storing the series id as a plain `String`
+/// rather than a `mantra-data` type); `mantra_engine::covariates` translates one into the other at
+/// binding time. `StepForward`/`StepBackward` both resolve through the existing per-segment
+/// breakpoint queue (`mantra_engine::covariates::merged_series_breakpoints`), which only needs the
+/// *value* each breakpoint carries to differ by method, not the segment-recompute mechanism
+/// itself. `Smooth` is evaluated as a genuine continuous function of integration time inside
+/// `generic_ode`'s right-hand side; `one_compartment_linear`/`mammillary_linear` instead resample
+/// it at every event time as an explicit approximation (their closed-form solution has no
+/// continuously-varying-coefficient form).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SeriesImputation {
+    #[default]
+    StepForward,
+    StepBackward,
+    Smooth,
+}
+
+/// One series-backed covariate's binding (issue #60, Stage 2/3): which declared series it reads
+/// and how its value resolves between declared occurrences. See `series_backed_covariates`'s own
+/// doc comment for why a series-backed covariate's *value* is never stored on the plan itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeriesBackedCovariate {
+    pub series: String,
+    pub imputation: SeriesImputation,
 }
 
 /// A `SecondOrderDual` seeded as coordinate `index` of a `dimension`-wide space: `value` at that
@@ -4011,7 +4040,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     /// check as `with_covariates`, since both resolve through the same runtime map.
     pub fn with_series_backed_covariates(
         &self,
-        mapping: &BTreeMap<SemanticId, String>,
+        mapping: &BTreeMap<SemanticId, SeriesBackedCovariate>,
     ) -> Result<Self> {
         if let Some(id) = self
             .model

@@ -61,16 +61,54 @@ impl MissingnessDeclaration {
     }
 }
 
+/// How a declared event series' value at an arbitrary query time between (or outside) its own
+/// declared occurrences is determined (issue #60, Stage 3) — consulted only when the series backs
+/// a `Expression::Covariate` read (occasion rules stay method-agnostic; they only ever care about
+/// discrete occurrence/change events).
+///
+/// `StepForward` (default) is Stage 2's already-shipped behavior: a declared value is in force
+/// from its own record onward (LOCF), kept as the default so every `SeriesDeclaration` written
+/// before this field existed keeps its exact current behavior and semantic hash. Querying before
+/// the first declared occurrence is a runtime error — there is nothing to carry forward from yet.
+///
+/// `StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous
+/// record onward* (`StepForward`'s own convention is "from its own record onward"), so a leading
+/// gap before any occurrence is filled by the first known value (well-defined, not an error)
+/// rather than the trailing gap `StepForward` fills; both extend flat past their own last declared
+/// record, since there is nothing further to carry either direction once the data runs out. Which
+/// of the two neighboring values applies at an exact shared declared instant is this same kind of
+/// explicit, named convention as `StepForward`'s own tie behavior — not a claim that either is
+/// more "correct" — matching `abs`/`min`/`max`'s documented kink-convention precedent below.
+///
+/// `Smooth` is piecewise-linear interpolation between consecutive declared points, flat before the
+/// first and after the last — an explicit nonsmooth-at-the-declared-points convention, not an
+/// approximation of some hidden underlying smoother curve, matching `abs`/`min`/`max`'s existing
+/// documented kink convention. Only `generic_ode` evaluates it as a genuine continuous function of
+/// integration time inside the ODE right-hand side; `one_compartment_linear`/`mammillary_linear`
+/// resample the interpolated value at every event time instead of solving with a continuously
+/// varying coefficient (their closed-form solution has no way to represent that), which the CLI
+/// surfaces as an explicit approximation warning, never silently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ImputationMethod {
+    #[default]
+    StepForward,
+    StepBackward,
+    Smooth,
+}
+
 /// A declared event series. This is the event-series substrate for time-varying per-subject
 /// values (issue #52): occasion rules consume series, and — for a genuinely time-invariant value
-/// — see [`CovariateDeclaration`] instead. Model expressions still cannot reference a *series*
-/// value directly (issue #60, Stage 2).
+/// — see [`CovariateDeclaration`] instead. A series backing a `covariate` expression read resolves
+/// per `imputation` (issue #60, Stage 2/3).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SeriesDeclaration {
     pub id: String,
     pub value: DeclaredValueType,
     pub missingness: MissingnessDeclaration,
+    #[serde(default)]
+    pub imputation: ImputationMethod,
 }
 
 /// A declared categorical dose attribute such as a formulation. Every dose record must carry

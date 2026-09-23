@@ -18,7 +18,8 @@
       },
       "missingness": {
         "policy": "forbidden"
-      }
+      },
+      "imputation": "step_forward"
     }
   ],
   "dose_tags": [

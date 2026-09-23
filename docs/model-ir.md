@@ -450,33 +450,70 @@ At most one occasion-level block and exactly one subject-level block are support
 effects are referenced by the ordinary `random_effect` expression leaf. A likelihood expression
 that reaches an occasion effect, directly or through individual parameters, is rejected.
 Series and dose-tag declarations live in `mantra.events/v1alpha5` event documents
-([`data-binding.md`](data-binding.md)); expressions still cannot reference a *series* value
-directly (issue #60, Stage 2, open) — only a declared time-invariant covariate, below.
+([`data-binding.md`](data-binding.md)); `{"op": "covariate", "id": "..."}` reads a per-subject
+value that may resolve against either kind of declaration — see below.
 
-**Declared covariates (issue #60, Stage 1).** `{"op": "covariate", "id": "..."}` reads a declared,
-time-invariant per-subject value — data, never a function of the parameters, exactly like `lag`/
+**Declared covariates (issue #60, all three stages shipped).** `{"op": "covariate", "id": "..."}`
+reads a declared per-subject value — data, never a function of the parameters, exactly like `lag`/
 `summary` in that sense, but unlike them it is legal *everywhere* an expression is legal
 (individual-parameter definitions, a `generic_ode` component's `derivatives`, and likelihood
-expressions alike), not only inside a likelihood: a time-invariant value carries no derivative to
-get wrong regardless of where it's read, so none of the likelihood-only restrictions apply to it.
-`compile()` cannot check `id` against anything — the model and the bound event document are
-separate artifacts, exactly like an `Endpoint` id — so a `covariate` reference is unconditionally
-legal at compile time; existence, that it names a `covariates` declaration rather than a `series`
-one (Stage 2 is not yet supported), and that its declared missingness is `forbidden` are all
-checked once a population is bound (`mantra_engine::covariates::validate_plan_against_declarations`),
+expressions alike), not only inside a likelihood: a covariate carries no derivative to get wrong
+regardless of where it's read, so none of the likelihood-only restrictions apply to it. `compile()`
+cannot check `id` against anything — the model and the bound event document are separate artifacts,
+exactly like an `Endpoint` id — so a `covariate` reference is unconditionally legal at compile
+time; existence, which kind of declaration it names, and that its declared missingness is
+`forbidden` are all checked once a population is bound
+(`mantra_engine::covariates::validate_plan_against_declarations`/`classify_plan_covariates`),
 mirroring `occasions::validate_rule_against_declarations`'s role for occasion rules. A covariate
 whose declaration admits a missing state cannot yet be read directly — there is no way to branch
 on it (`select` is not legal outside a likelihood expression; general conditional support is issue
 #187, which is blocked on this one) — so the declaration itself must be `forbidden`-missingness to
-be read this way. Internally, `covariate` resolves through the exact same runtime lookup as
-`fixed` (both are per-subject-constant values, differing only in where their value comes from —
-the model's own declared parameters versus a bound event document), which is why it needs no new
-evaluator plumbing of its own: `ExecutableModelPlan::with_covariates` binds a subject's resolved
-values onto a plan (mirroring `with_chart_scale`/`with_pi`'s "clone, set one field" shape), called
-once per subject exactly like `eta` is supplied once per subject. A covariate id that collides
-with a declared `PopulationParameter` id is rejected explicitly by `with_covariates`, since both
-would otherwise resolve through the same map. Series-backed (time-varying) covariates and a
-declared-imputation time×value interpolation remain issue #60's open Stages 2 and 3.
+be read this way.
+
+An `id` resolves one of two ways:
+
+- **Time-invariant (Stage 1)** — a `CovariateDeclaration`: one frozen value per subject. Resolves
+  through the exact same runtime lookup as `fixed` (both are per-subject-constant values, differing
+  only in where their value comes from), needing no new evaluator plumbing:
+  `ExecutableModelPlan::with_covariates` binds a subject's resolved values onto a plan (mirroring
+  `with_chart_scale`/`with_pi`'s "clone, set one field" shape), called once per subject exactly like
+  `eta` is supplied once per subject. A covariate id that collides with a declared
+  `PopulationParameter` id is rejected explicitly by `with_covariates`, since both would otherwise
+  resolve through the same map.
+- **Time-varying (Stages 2/3)** — a numeric `SeriesDeclaration` (`Marker`/`Categorical` series
+  rejected — neither has a legal expression use yet, issue #187). Legal only from a *structural
+  kernel parameter* (`one_compartment_linear`, `mammillary_linear`, or `generic_ode`'s
+  `derivatives`) — `ExecutableModelPlan::series_scoped_parameters_for` rejects a series-backed read
+  from a `dose_values` source, an `initial_state` source, or a likelihood expression, each resolved
+  once per dose/at t=0/per record rather than once per solver segment. Its value at an arbitrary
+  query time is determined by the declaration's `imputation` (`SeriesDeclaration.imputation`,
+  default `step_forward`):
+  - `step_forward` (LOCF) — in force from its own declared record onward; querying before the
+    first record is an explicit error (nothing to carry forward from yet).
+  - `step_backward` (NOCB) — the structural mirror: in force from the *previous* declared record
+    onward, so the leading gap `step_forward` cannot resolve is well-defined instead; both extend
+    flat past the last record.
+  - `smooth` — piecewise-linear interpolation between consecutive declared points, flat before the
+    first and after the last (an explicit nonsmooth-at-the-declared-points convention, like
+    `abs`/`min`/`max`'s own kink convention, not an approximation of a hidden curve). `generic_ode`
+    evaluates it as a genuine continuous function of integration time inside the right-hand side —
+    but only for its first-order (`ForwardValue`) driver (`simulate`/`evaluate-population`/
+    diagnostics/information, and `mantra fit --eta-optimizer fisher-scoring`); the `DampedNewton`
+    (fit's default eta-optimizer) and joint higher-order drivers reject a `smooth`-imputed
+    covariate explicitly rather than silently treating it as a per-segment constant.
+    `one_compartment_linear`/`mammillary_linear` have no continuously-varying-coefficient solution
+    form, so they instead resample the interpolation at every one of the subject's own event
+    times — a genuine, named approximation the CLI warns about, never applies silently.
+
+  `step_forward`/`step_backward` both resolve through one time-ordered per-subject breakpoint
+  queue (`mantra_engine::covariates::merged_series_breakpoints`) that a per-segment kernel
+  evaluator drains as it advances — `generic_ode` gains solver-segment breakpoints at each change
+  (`mantra_engine::ode`'s `apply_due_series_breakpoints`, chaining state continuously across the
+  boundary exactly like a `reset` chunk boundary already does); the two analytical kernels chain
+  per-segment closed-form coefficients the same way.
+
+See `validation/covariates/README.md` (Stage 1) and `validation/covariates_time_varying/README.md`
+(Stage 2) for worked recovery examples and naive-control comparisons.
 
 **Execution status.** Occasion-level packages load, validate (every reference, uniqueness,
 covariance, and zero-point evaluation check), and hash. `compile()` populates `occasion_block` for

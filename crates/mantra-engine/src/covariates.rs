@@ -31,11 +31,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mantra_data::{
-    DeclaredValueType, EventDeclarations, EventKind, MissingnessDeclaration, SeriesValue,
-    SubjectEvents,
+    DeclaredValueType, EventDeclarations, EventKind, ImputationMethod, MissingnessDeclaration,
+    SeriesValue, SubjectEvents,
 };
-use mantra_model::{ExecutableModelPlan, SemanticId};
+use mantra_model::{ExecutableModelPlan, SemanticId, SeriesBackedCovariate, SeriesImputation};
 use mantra_types::{MantraError, Result};
+
+/// Translates `mantra_data::ImputationMethod` into `mantra-model`'s own mirror enum (issue #60,
+/// Stage 3) — see `SeriesImputation`'s doc comment for why the two types exist separately rather
+/// than `mantra-model` depending on `mantra-data`.
+fn compiled_imputation(method: ImputationMethod) -> SeriesImputation {
+    match method {
+        ImputationMethod::StepForward => SeriesImputation::StepForward,
+        ImputationMethod::StepBackward => SeriesImputation::StepBackward,
+        ImputationMethod::Smooth => SeriesImputation::Smooth,
+    }
+}
 
 /// The resolved declared covariate values of `subject`, keyed by covariate id. Trusts that
 /// `mantra-data` already validated "exactly one record per declared covariate, each a finite
@@ -105,6 +116,90 @@ a series-backed covariate needs at least one declared occurrence to resolve from
     Ok(changes)
 }
 
+/// Transforms `resolve_subject_series_covariate`'s raw ascending declared points into the
+/// breakpoint sequence that reproduces `ImputationMethod::StepBackward` (NOCB) semantics through
+/// the exact same "insert on due, keep active until overridden" drain every consumer already runs
+/// for `StepForward` (issue #60, Stage 3) — no engine change needed, only a different sequence fed
+/// into the unchanged mechanism, so no solver ever sees a vanishingly narrow segment.
+///
+/// `StepForward`'s own convention is "value `v_i` governs `[t_i, t_{i+1})`" (in force from its own
+/// record, onward). `StepBackward` is the exact structural mirror: "value `v_i` governs
+/// `[t_{i-1}, t_i)`" (in force from the *previous* record, onward) for `i = 2..=n`, built by
+/// associating each later point's value with the *previous* point's own declared time. The very
+/// first value additionally governs everything strictly before `t_1` (primed at
+/// `f64::NEG_INFINITY`) — the leading gap `StepForward` leaves as an explicit error — and the very
+/// last value governs everything from `t_{n-1}` onward, including flat continuation past `t_n`,
+/// same as `StepForward`'s own trailing behavior (nothing further to carry either direction once
+/// the data runs out). Like `StepForward`'s own tie convention at a shared declared instant, which
+/// of two values applies at an *exact* declared time boundary is this same kind of arbitrary,
+/// explicit, named convention — not a claim that either is more "correct" — matching the project's
+/// existing `abs`/`min`/`max` kink-convention precedent.
+fn step_backward_breakpoints(points: &[CovariateChangePoint]) -> Vec<CovariateChangePoint> {
+    debug_assert!(!points.is_empty());
+    let mut out = Vec::with_capacity(points.len());
+    out.push(CovariateChangePoint {
+        time: f64::NEG_INFINITY,
+        order: points[0].order,
+        source_row: points[0].source_row,
+        value: points[0].value,
+    });
+    for pair in points.windows(2) {
+        let (previous, next) = (&pair[0], &pair[1]);
+        out.push(CovariateChangePoint {
+            time: previous.time,
+            order: next.order,
+            source_row: next.source_row,
+            value: next.value,
+        });
+    }
+    out
+}
+
+/// Piecewise-linear interpolation between a series-backed covariate's declared change points,
+/// flat before the first and after the last (`ImputationMethod::Smooth`, issue #60, Stage 3) — an
+/// explicit nonsmooth-at-the-declared-points convention, not an approximation of some hidden
+/// underlying smoother curve, matching `abs`/`min`/`max`'s existing documented kink convention.
+#[derive(Debug, Clone)]
+pub struct SeriesInterpolator {
+    /// Ascending by time, always nonempty (built only from `resolve_subject_series_covariate`'s
+    /// own already-nonempty output).
+    points: Vec<(f64, f64)>,
+}
+
+impl SeriesInterpolator {
+    fn from_change_points(points: &[CovariateChangePoint]) -> Self {
+        debug_assert!(!points.is_empty());
+        Self {
+            points: points
+                .iter()
+                .map(|point| (point.time, point.value))
+                .collect(),
+        }
+    }
+
+    /// The interpolated value at `t`. Fails under: reading only the nearest declared point (a
+    /// step, not a true interpolation) or extrapolating past the first/last point instead of
+    /// holding flat.
+    pub fn value_at(&self, t: f64) -> f64 {
+        let first = self.points[0];
+        if t <= first.0 {
+            return first.1;
+        }
+        let last = self.points[self.points.len() - 1];
+        if t >= last.0 {
+            return last.1;
+        }
+        // `first.0 < t < last.0` here, so `idx` lands strictly inside `[1, len - 1]`.
+        let idx = self.points.partition_point(|&(time, _)| time <= t);
+        let (t0, v0) = self.points[idx - 1];
+        let (t1, v1) = self.points[idx];
+        if t1 <= t0 {
+            return v0;
+        }
+        v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+    }
+}
+
 /// One resolved series-covariate breakpoint in a subject's compiled record order (issue #60,
 /// Stage 2): at `(time, order, source_row)`, covariate `id` changes to `value`.
 #[derive(Debug, Clone, PartialEq)]
@@ -116,18 +211,51 @@ pub struct SeriesCovariateBreakpoint {
     pub value: f64,
 }
 
-/// Merges every series-backed covariate `plan` reads (`plan.series_backed_covariates`) into one
-/// time-ordered breakpoint queue for `subject` (issue #60, Stage 2) — the per-segment kernel
-/// evaluators' single source of "where does a solver segment need to stop and re-read a
-/// covariate". Empty when the plan reads no series-backed covariate — a provable no-op for every
+fn sort_breakpoints(breakpoints: &mut [SeriesCovariateBreakpoint]) {
+    breakpoints.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .expect("record times are finite")
+            .then(a.order.cmp(&b.order))
+            .then(a.source_row.cmp(&b.source_row))
+    });
+}
+
+/// True when `plan` reads any `Smooth`-imputed series-backed covariate (issue #60, Stage 3) — used
+/// to gate a driver that does not yet evaluate one continuously (an explicit rejection rather than
+/// silently treating it as a constant), and to decide whether the CLI should surface the
+/// closed-form-kernel approximation warning.
+pub fn has_smooth_series_covariate(plan: &ExecutableModelPlan) -> bool {
+    plan.series_backed_covariates
+        .values()
+        .any(|binding| binding.imputation == SeriesImputation::Smooth)
+}
+
+/// Merges every `StepForward`/`StepBackward`-imputed series-backed covariate `plan` reads
+/// (`plan.series_backed_covariates`) into one time-ordered breakpoint queue for `subject` (issue
+/// #60, Stage 2/3) — the per-segment kernel evaluators' single source of "where does a solver
+/// segment need to stop and re-read a covariate". A `Smooth`-imputed covariate contributes no
+/// entry here: `generic_ode` evaluates it continuously instead (`resolve_subject_smooth_covariates`),
+/// and a closed-form kernel needs the denser event-resampled queue
+/// [`merged_series_breakpoints_with_smooth_resampling`] builds on top of this one. Empty when the
+/// plan reads no series-backed covariate (of either step kind) — a provable no-op for every
 /// existing caller, matching every other Stage 1/2 field's empty-is-inert precedent.
 pub fn merged_series_breakpoints(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> Result<Vec<SeriesCovariateBreakpoint>> {
     let mut breakpoints = Vec::new();
-    for (id, series) in &plan.series_backed_covariates {
-        for change in resolve_subject_series_covariate(subject, series)? {
+    for (id, binding) in &plan.series_backed_covariates {
+        let resolved = match binding.imputation {
+            SeriesImputation::Smooth => continue,
+            SeriesImputation::StepForward => {
+                resolve_subject_series_covariate(subject, &binding.series)?
+            }
+            SeriesImputation::StepBackward => step_backward_breakpoints(
+                &resolve_subject_series_covariate(subject, &binding.series)?,
+            ),
+        };
+        for change in resolved {
             breakpoints.push(SeriesCovariateBreakpoint {
                 time: change.time,
                 order: change.order,
@@ -137,23 +265,73 @@ pub fn merged_series_breakpoints(
             });
         }
     }
-    breakpoints.sort_by(|a, b| {
-        a.time
-            .partial_cmp(&b.time)
-            .expect("record times are finite")
-            .then(a.order.cmp(&b.order))
-            .then(a.source_row.cmp(&b.source_row))
-    });
+    sort_breakpoints(&mut breakpoints);
+    Ok(breakpoints)
+}
+
+/// Every `Smooth`-imputed series-backed covariate `plan` reads (issue #60, Stage 3), resolved to
+/// its per-subject [`SeriesInterpolator`] — `generic_ode`'s continuous-time RHS consumption: the
+/// interpolator is evaluated fresh at whatever integration time each right-hand-side call lands
+/// on, rather than being frozen per solver segment like a `StepForward`/`StepBackward` covariate.
+/// Empty when the plan reads no smooth-imputed covariate — a provable no-op for every existing
+/// caller.
+pub fn resolve_subject_smooth_covariates(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<BTreeMap<SemanticId, SeriesInterpolator>> {
+    let mut interpolators = BTreeMap::new();
+    for (id, binding) in &plan.series_backed_covariates {
+        if binding.imputation == SeriesImputation::Smooth {
+            let points = resolve_subject_series_covariate(subject, &binding.series)?;
+            interpolators.insert(id.clone(), SeriesInterpolator::from_change_points(&points));
+        }
+    }
+    Ok(interpolators)
+}
+
+/// The `one_compartment_linear`/`mammillary_linear` sibling of
+/// [`resolve_subject_smooth_covariates`] (issue #60, Stage 3): since a closed-form kernel's
+/// solution has no continuously-varying-coefficient form, a `Smooth`-imputed covariate is instead
+/// **resampled at every one of the subject's own event times**, added as an ordinary breakpoint
+/// carrying the interpolated value at that instant — a closed-form kernel's existing per-segment
+/// recompute machinery ([`merged_series_breakpoints`]'s own consumers) then treats it exactly like
+/// any other breakpoint, unchanged. This is a genuine, named approximation (the interpolated curve
+/// is only actually consulted at each subject's own event times, not truly continuously) — callers
+/// building a closed-form kernel's breakpoint queue must use this function, not
+/// `merged_series_breakpoints` alone, and must surface [`has_smooth_series_covariate`]'s warning.
+pub fn merged_series_breakpoints_with_smooth_resampling(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Vec<SeriesCovariateBreakpoint>> {
+    let mut breakpoints = merged_series_breakpoints(plan, subject)?;
+    for (id, interpolator) in resolve_subject_smooth_covariates(plan, subject)? {
+        breakpoints.extend(
+            subject
+                .events
+                .iter()
+                .map(|record| SeriesCovariateBreakpoint {
+                    time: record.time,
+                    order: record.order,
+                    source_row: record.source_row,
+                    id: id.clone(),
+                    value: interpolator.value_at(record.time),
+                }),
+        );
+    }
+    sort_breakpoints(&mut breakpoints);
     Ok(breakpoints)
 }
 
 /// How a covariate id the plan reads resolves against the event document's declarations (issue
 /// #60): a declared time-invariant covariate (Stage 1), or a declared numeric event series (Stage
-/// 2), naming which series.
+/// 2), naming which series and how it imputes between declared occurrences (Stage 3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CovariateBinding {
     TimeInvariant,
-    SeriesBacked { series: String },
+    SeriesBacked {
+        series: String,
+        imputation: SeriesImputation,
+    },
 }
 
 /// Checks every covariate id `plan` actually reads against `declarations` and classifies how each
@@ -202,6 +380,7 @@ one requires forbidden missingness"
                         id,
                         CovariateBinding::SeriesBacked {
                             series: name.clone(),
+                            imputation: compiled_imputation(declaration.imputation),
                         },
                     );
                 }
@@ -256,10 +435,12 @@ pub fn bind_series_backed_covariates(
     declarations: &EventDeclarations,
 ) -> Result<ExecutableModelPlan> {
     let classification = classify_plan_covariates(&plan, declarations)?;
-    let series_backed: BTreeMap<SemanticId, String> = classification
+    let series_backed: BTreeMap<SemanticId, SeriesBackedCovariate> = classification
         .into_iter()
         .filter_map(|(id, binding)| match binding {
-            CovariateBinding::SeriesBacked { series } => Some((id, series)),
+            CovariateBinding::SeriesBacked { series, imputation } => {
+                Some((id, SeriesBackedCovariate { series, imputation }))
+            }
             CovariateBinding::TimeInvariant => None,
         })
         .collect();
@@ -479,6 +660,14 @@ mod tests {
         id: &str,
         missingness: MissingnessDeclaration,
     ) -> mantra_data::SeriesDeclaration {
+        numeric_series_with_imputation(id, missingness, ImputationMethod::StepForward)
+    }
+
+    fn numeric_series_with_imputation(
+        id: &str,
+        missingness: MissingnessDeclaration,
+        imputation: ImputationMethod,
+    ) -> mantra_data::SeriesDeclaration {
         mantra_data::SeriesDeclaration {
             id: id.into(),
             value: DeclaredValueType::Numeric {
@@ -487,6 +676,7 @@ mod tests {
                 upper: None,
             },
             missingness,
+            imputation,
         }
     }
 
@@ -508,7 +698,33 @@ mod tests {
         assert_eq!(
             classification.get(&SemanticId("WT".into())),
             Some(&CovariateBinding::SeriesBacked {
-                series: "WT".into()
+                series: "WT".into(),
+                imputation: SeriesImputation::StepForward,
+            })
+        );
+    }
+
+    /// Issue #60, Stage 3: a series declared with non-default imputation classifies with that
+    /// method carried through, not silently normalized to `StepForward`.
+    #[test]
+    fn classification_carries_a_non_default_imputation_method_through() {
+        let plan = covariate_reading_plan();
+        let declarations = EventDeclarations {
+            series: vec![numeric_series_with_imputation(
+                "WT",
+                MissingnessDeclaration::Forbidden,
+                ImputationMethod::StepBackward,
+            )],
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+            covariates: Vec::new(),
+        };
+        let classification = classify_plan_covariates(&plan, &declarations).unwrap();
+        assert_eq!(
+            classification.get(&SemanticId("WT".into())),
+            Some(&CovariateBinding::SeriesBacked {
+                series: "WT".into(),
+                imputation: SeriesImputation::StepBackward,
             })
         );
     }
@@ -521,6 +737,7 @@ mod tests {
                 id: "WT".into(),
                 value: DeclaredValueType::Marker,
                 missingness: MissingnessDeclaration::Forbidden,
+                imputation: ImputationMethod::StepForward,
             }],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
@@ -542,6 +759,7 @@ mod tests {
                     levels: vec!["low".into(), "high".into()],
                 },
                 missingness: MissingnessDeclaration::Forbidden,
+                imputation: ImputationMethod::StepForward,
             }],
             dose_tags: Vec::new(),
             summary_statistics: Vec::new(),
@@ -688,8 +906,20 @@ mod tests {
     fn merges_two_series_backed_covariates_breakpoints_in_time_order() {
         let mut plan = covariate_reading_plan();
         plan.series_backed_covariates = BTreeMap::from([
-            (SemanticId("WT".into()), "WT_SERIES".into()),
-            (SemanticId("EGFR".into()), "EGFR_SERIES".into()),
+            (
+                SemanticId("WT".into()),
+                SeriesBackedCovariate {
+                    series: "WT_SERIES".into(),
+                    imputation: SeriesImputation::StepForward,
+                },
+            ),
+            (
+                SemanticId("EGFR".into()),
+                SeriesBackedCovariate {
+                    series: "EGFR_SERIES".into(),
+                    imputation: SeriesImputation::StepForward,
+                },
+            ),
         ]);
         let subject = SubjectEvents {
             subject: SubjectId("s1".into()),
@@ -741,5 +971,189 @@ mod tests {
         assert_eq!(times, vec![0.0, 0.0, 0.5, 1.0]);
         let ids: Vec<&str> = breakpoints.iter().map(|bp| bp.id.0.as_str()).collect();
         assert_eq!(ids, vec!["WT", "EGFR", "EGFR", "WT"]);
+    }
+
+    fn series_event_at(source_row: usize, time: f64, value: f64) -> EventRecord {
+        EventRecord {
+            time,
+            source_row,
+            ..record(
+                source_row,
+                EventKind::SeriesEvent {
+                    series: "WT_SERIES".into(),
+                    value: Some(SeriesValue::Number(value)),
+                    missing: None,
+                },
+            )
+        }
+    }
+
+    /// The exact same "insert on due, keep active until overridden" drain every production
+    /// consumer runs (`crate::apply_due_series_breakpoints_map` in `lib.rs`, private to that
+    /// module) — reproduced here only to check the *effect* of a breakpoint sequence once drained,
+    /// not just its raw shape.
+    fn drain_at(breakpoints: &[CovariateChangePoint], at_time: f64) -> Option<f64> {
+        let mut active = None;
+        for bp in breakpoints {
+            if bp.time <= at_time {
+                active = Some(bp.value);
+            }
+        }
+        active
+    }
+
+    fn drain_bp_at(breakpoints: &[SeriesCovariateBreakpoint], at_time: f64) -> Option<f64> {
+        let mut active = None;
+        for bp in breakpoints {
+            if bp.time <= at_time {
+                active = Some(bp.value);
+            }
+        }
+        active
+    }
+
+    /// Issue #60, Stage 3: `StepBackward` fills the leading gap `StepForward` leaves as an error,
+    /// uses the *next* declared value across an interior gap (the opposite of `StepForward`'s
+    /// *previous*-value fill), and agrees with `StepForward` past the last declared point (both
+    /// hold flat — nothing further to carry either direction).
+    #[test]
+    fn step_backward_fills_the_leading_gap_and_uses_the_next_value_across_interior_gaps() {
+        let points = vec![
+            CovariateChangePoint {
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                value: 50.0,
+            },
+            CovariateChangePoint {
+                time: 6.0,
+                order: None,
+                source_row: 1,
+                value: 79.0,
+            },
+        ];
+        let breakpoints = step_backward_breakpoints(&points);
+        // Leading gap (before the very first declared record): filled by the first known value,
+        // not an error — the whole point of NOCB.
+        assert_eq!(drain_at(&breakpoints, -5.0), Some(50.0));
+        // Interior gap: the *next* value is carried backward, the opposite of StepForward.
+        assert_eq!(drain_at(&breakpoints, 3.0), Some(79.0));
+        // Past the last declared point: flat continuation, same as StepForward.
+        assert_eq!(drain_at(&breakpoints, 10.0), Some(79.0));
+    }
+
+    /// Issue #60, Stage 3: `StepBackward` classifies through `merged_series_breakpoints` end to
+    /// end (not just the standalone transform), including a subject whose first declared record
+    /// happens after the subject's own simulation start (t=0) — the case `StepForward` cannot
+    /// resolve at all (it would error, no value yet), which is exactly what `StepBackward` is for.
+    #[test]
+    fn merged_series_breakpoints_dispatches_step_backward_for_a_step_backward_declared_series() {
+        let mut plan = covariate_reading_plan();
+        plan.series_backed_covariates = BTreeMap::from([(
+            SemanticId("WT".into()),
+            SeriesBackedCovariate {
+                series: "WT_SERIES".into(),
+                imputation: SeriesImputation::StepBackward,
+            },
+        )]);
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![series_event_at(0, 2.0, 50.0), series_event_at(1, 6.0, 79.0)],
+        };
+        let breakpoints = merged_series_breakpoints(&plan, &subject).unwrap();
+        assert_eq!(drain_bp_at(&breakpoints, 0.0), Some(50.0));
+        assert_eq!(drain_bp_at(&breakpoints, 4.0), Some(79.0));
+    }
+
+    #[test]
+    fn interpolator_is_flat_outside_the_declared_range_and_linear_between_points() {
+        let points = vec![
+            CovariateChangePoint {
+                time: 0.0,
+                order: None,
+                source_row: 0,
+                value: 70.0,
+            },
+            CovariateChangePoint {
+                time: 10.0,
+                order: None,
+                source_row: 1,
+                value: 80.0,
+            },
+        ];
+        let interpolator = SeriesInterpolator::from_change_points(&points);
+        assert_eq!(interpolator.value_at(-5.0), 70.0);
+        assert_eq!(interpolator.value_at(0.0), 70.0);
+        assert_eq!(interpolator.value_at(5.0), 75.0);
+        assert_eq!(interpolator.value_at(10.0), 80.0);
+        assert_eq!(interpolator.value_at(15.0), 80.0);
+    }
+
+    #[test]
+    fn has_smooth_series_covariate_detects_only_smooth_imputed_bindings() {
+        let mut plan = covariate_reading_plan();
+        plan.series_backed_covariates = BTreeMap::from([(
+            SemanticId("WT".into()),
+            SeriesBackedCovariate {
+                series: "WT_SERIES".into(),
+                imputation: SeriesImputation::StepForward,
+            },
+        )]);
+        assert!(!has_smooth_series_covariate(&plan));
+        plan.series_backed_covariates.insert(
+            SemanticId("WT".into()),
+            SeriesBackedCovariate {
+                series: "WT_SERIES".into(),
+                imputation: SeriesImputation::Smooth,
+            },
+        );
+        assert!(has_smooth_series_covariate(&plan));
+    }
+
+    /// Issue #60, Stage 3: a `Smooth`-imputed covariate contributes nothing to
+    /// `merged_series_breakpoints` (`generic_ode` reads it continuously instead), but
+    /// `merged_series_breakpoints_with_smooth_resampling` resamples the interpolated curve at
+    /// every one of the subject's own event times, in addition to whatever
+    /// `merged_series_breakpoints` already produces for any step-imputed covariate. Fails under: an
+    /// implementation that only resamples at the declared series-event times (that's `StepForward`
+    /// with extra steps, not a resample of the *interpolation*), or that leaves `Smooth` ids out of
+    /// the resampling function entirely.
+    #[test]
+    fn smooth_resampling_adds_one_entry_per_event_time_using_the_interpolated_value() {
+        let mut plan = covariate_reading_plan();
+        plan.series_backed_covariates = BTreeMap::from([(
+            SemanticId("WT".into()),
+            SeriesBackedCovariate {
+                series: "WT_SERIES".into(),
+                imputation: SeriesImputation::Smooth,
+            },
+        )]);
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                series_event_at(0, 0.0, 70.0),
+                series_event_at(1, 10.0, 80.0),
+                EventRecord {
+                    time: 5.0,
+                    source_row: 2,
+                    ..record(2, EventKind::Observation { value: 1.0 })
+                },
+            ],
+        };
+        assert!(merged_series_breakpoints(&plan, &subject)
+            .unwrap()
+            .is_empty());
+        let breakpoints =
+            merged_series_breakpoints_with_smooth_resampling(&plan, &subject).unwrap();
+        let at = |t: f64| -> f64 {
+            breakpoints
+                .iter()
+                .find(|bp| bp.time == t)
+                .unwrap_or_else(|| panic!("no resampled breakpoint at t={t}"))
+                .value
+        };
+        assert_eq!(at(0.0), 70.0);
+        assert_eq!(at(5.0), 75.0);
+        assert_eq!(at(10.0), 80.0);
     }
 }

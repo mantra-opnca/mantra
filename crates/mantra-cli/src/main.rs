@@ -792,8 +792,29 @@ fn compile_checked(
     population: &data::SegmentedPopulation,
 ) -> Result<model::ExecutableModelPlan> {
     let plan = package.compile().map_err(anyhow::Error::msg)?;
-    engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
-        .map_err(anyhow::Error::msg)
+    let plan = engine::covariates::bind_series_backed_covariates(plan, &population.declarations)
+        .map_err(anyhow::Error::msg)?;
+    warn_smooth_covariate_approximation(&plan);
+    Ok(plan)
+}
+
+/// Issue #60, Stage 3: `one_compartment_linear`/`mammillary_linear` have no continuously-varying-
+/// coefficient solution form, so a `smooth`-imputed series-backed covariate is resampled at every
+/// event time instead of evaluated truly continuously (`merged_series_breakpoints_with_smooth_resampling`)
+/// — a genuine, named approximation, not a silent one. `generic_ode` needs no warning: it evaluates
+/// the interpolation continuously inside the ODE right-hand side. A no-op for every model that
+/// reads no smooth-imputed covariate, or that reads one only through `generic_ode`.
+fn warn_smooth_covariate_approximation(plan: &model::ExecutableModelPlan) {
+    if engine::covariates::has_smooth_series_covariate(plan)
+        && !matches!(plan.kernel, model::CompiledComponent::GenericOde(_))
+    {
+        eprintln!(
+            "warning: this model's structural kernel has no continuously-varying-coefficient \
+solution form, so its `smooth`-imputed series-backed covariate is only resampled at each \
+subject's own event times, not evaluated truly continuously (issue #60, Stage 3) — use \
+generic_ode for an exact continuous evaluation."
+        );
+    }
 }
 
 /// Loads and applies a `--held-request` flag (issue #199), shared by every CLI entry point that

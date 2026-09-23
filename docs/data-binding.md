@@ -94,6 +94,9 @@ interpreted.
 A `mantra.events/v1alpha5` document may declare **covariates** (`covariates`, issue #60, Stage 1):
 per-subject values that are declared once, never read as "whatever column happens to sit at an
 event time" — the deliberate flip side of a series, which is for a value that genuinely changes.
+A `covariate` model-grammar leaf may equally resolve against a numeric `series` declaration instead
+(issue #60, Stages 2/3 — time-varying covariates), covered in "Declared series and dose-tag
+columns" above and `docs/model-ir.md`'s covariate section; this section is the time-invariant case.
 Each declaration carries an id, a `numeric` value type with its canonical unit and optional bounds,
 and an explicit missingness policy, exactly as a series or dose-tag declaration does; a
 `categorical` or `marker` covariate declaration is rejected, since the `covariate` model-grammar
@@ -115,17 +118,16 @@ bind that column as a series instead if it varies. The same source column can be
 the binding declares which semantics apply.
 
 In the model grammar, `{"op": "covariate", "id": "..."}` is a data leaf: never a function of the
-parameters, and — because a covariate is subject-constant — legal everywhere `fixed` is legal
-(individual-parameter definitions, `generic_ode` `derivatives`, likelihood expressions), not only
-inside likelihood expressions the way `lag`/`summary` are. `compile()` cannot check a `covariate`
-id against anything (model and data are separate artifacts, exactly like an `Endpoint` id); a
-model reading an undeclared covariate, a series-backed one, or one whose declaration admits
-missing states is rejected once a population is bound
-(`mantra_engine::covariates::validate_plan_against_declarations`), naming which case applies.
-
-Time-varying (series-backed) covariates and a declared-imputation time×value interpolation are
-issue #60's remaining open stages (Stage 2/3); a `covariate` id currently must resolve against a
-`covariates` declaration, never a `series` one.
+parameters, and — because a covariate value carries no derivative regardless of whether it's
+time-invariant or time-varying — legal everywhere `fixed` is legal (individual-parameter
+definitions, `generic_ode` `derivatives`, likelihood expressions), not only inside likelihood
+expressions the way `lag`/`summary` are. `compile()` cannot check a `covariate` id against anything
+(model and data are separate artifacts, exactly like an `Endpoint` id); a model reading an
+undeclared covariate, or one whose declaration admits missing states, is rejected once a population
+is bound (`mantra_engine::covariates::validate_plan_against_declarations`), naming which case
+applies. A series-backed (time-varying) `covariate` id is additionally restricted to reading from a
+structural kernel parameter only — see `docs/model-ir.md`'s covariate section for the full
+Stage 2/3 resolution rules (`step_forward`/`step_backward`/`smooth` imputation).
 
 **Endpoints.** In a `mantra.events/v1alpha5` document an observation-class record (`observation`,
 `censored_observation`, `missing_observation`, `excluded_observation`) may carry an `endpoint` id.
@@ -139,9 +141,9 @@ the whole binding. An unbound `DVID` column is still rejected as an unsupported 
 Same-time observations of different endpoints are legal (observations never mutate state); two
 records at one time that carry the same explicit `order` are still a duplicate-order error.
 Per-subject values, including covariates, follow the invariants in `AGENTS.md` (issue #60):
-time-invariant values declared once (shipped, above), time-varying values via an explicit
-function, event series, or declared-imputation mapping (open, issue #60 Stages 2/3) — never an
-implicit per-row column read. The model package's retained inline `data_bindings` field is a
+time-invariant values declared once, time-varying values via a declared event series with a
+declared imputation method (`step_forward`/`step_backward`/`smooth` — all three shipped, above and
+`docs/model-ir.md`) — never an implicit per-row column read. The model package's retained inline `data_bindings` field is a
 deprecated wire-compatibility placeholder; nonempty values are non-executable and direct the
 caller to this standalone artifact.
 

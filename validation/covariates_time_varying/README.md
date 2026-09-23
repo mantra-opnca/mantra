@@ -103,17 +103,77 @@ exactly like every other parameter's, giving the CI quoted above.
 - **D1/D2**: the series-aware fit's objective is materially lower, and its `omega(ETA_CL)` sits
   closer to the generative truth.
 
+## Stage 3: declared imputation (`step_backward` / `smooth`)
+
+`SeriesDeclaration.imputation` (default `step_forward`, unchanged from above) generalizes how a
+series-backed covariate resolves at a query time between — or outside — its own declared
+occurrences. `step_backward` (NOCB) is `step_forward`'s (LOCF's) structural mirror: a value governs
+*from the previous declared record onward* instead of *from its own record onward*, so it fills the
+leading gap before any occurrence — the one case `step_forward` cannot resolve at all — at the cost
+of using the *next*, not the *previous*, value across an interior gap. `smooth` is piecewise-linear
+interpolation between declared points, flat before the first / after the last: `generic_ode`
+evaluates it as a genuine continuous function of integration time inside the ODE right-hand side;
+`one_compartment_linear`/`mammillary_linear` have no continuously-varying-coefficient solution form,
+so they instead resample the interpolated value at every one of the subject's own event times — a
+named, deliberate approximation the CLI warns about (`mantra_cli::warn_smooth_covariate_approximation`),
+never applied silently.
+
+![Declared imputation dashboard](assets/covariates-imputation.png)
+
+**Oracle (panels A–D).** A `step_backward` scenario — `WT` declared 55→70→78.9 kg at t=2.1h/6.1h —
+matches its own hand closed form to floating-point precision (max relative error `3.7e-15`, panel
+A/C); a **leading-gap** case (`WT` declared only at t=2.1h, queried at t=1.0h) makes `step_forward`
+fail outright (`"unresolved fixed parameter or covariate WT"`) while `step_backward` resolves it
+exactly (panel D). A `smooth` scenario on the *same two points* Stage 2's own oracle uses matches
+the exact power-linear closed form (derived in `generate_fixture.py`'s `value_at_smooth`, not a
+numerically-integrated approximation) to `6.5e-3` relative error for `one_compartment_linear`'s
+event-resampled approximation and `1.4e-8` for `generic_ode`'s true continuous evaluation — three
+orders of magnitude tighter, quantifying exactly what the closed-form kernels' approximation costs
+(panel C). Panel B/B2 overlay the *same two declared points* read as `step_forward` instead (Stage
+2's own curve): the naive step misspecifies the continuously-varying process by up to **6.1%**,
+while the `smooth` approximation tracks the true curve to within `0.6%` throughout — a real,
+quantified difference, not a cosmetic one.
+
+**Recovery (panels E/F).** A 60-subject population is simulated from a **genuinely continuous**
+truth (`truth.model.json`, weight interpolated `smooth`ly between two per-subject measurements) and
+fit three times against the identical observations, varying only the fitted event document's
+declared `imputation`:
+
+| Imputation | objective (final NLL) | `THETA_ALLO` (truth 0.75) |
+|---|---:|---:|
+| `step_forward` | 37.684 | 0.776 |
+| `step_backward` | 38.951 | 0.813 |
+| `smooth` | **36.758** | 0.813 |
+
+`smooth` achieves the lowest objective, as expected: it is the only declared imputation that
+matches the data-generating process's own continuous shape. `step_forward` and `step_backward` are
+each a *different* piecewise misspecification of the same continuous truth — neither is
+"more correct" than the other in general (see `ImputationMethod`'s own doc comment). The objective
+column is the primary reading here: `THETA_ALLO`'s own point estimate can land closer to truth by
+chance under a worse-fitting model (both step methods happen to give it the *same* value to three
+decimals, `0.813`, while differing materially in objective), so it is secondary, corroborating
+evidence at best, not the comparison's own criterion.
+
 ## What this does and does not cover
 
-This is Stage 2 of issue #60. `generic_ode`'s occasion-aware/directional/adjoint drivers and
-categorical covariates (needs #187) remain out of scope, matching Stage 1. Stage 3 (declared
-`step_backward`/`smooth` imputation on `SeriesDeclaration`, vs. today's implicit step-forward/LOCF)
-is still open.
+Stages 1–3 of issue #60 are complete: time-invariant covariates, series-backed (time-varying)
+covariates, and declared `step_forward`/`step_backward`/`smooth` imputation, across
+`one_compartment_linear`, `mammillary_linear`, and `generic_ode`. Remaining, explicitly out of
+scope: `generic_ode`'s occasion-aware/directional/adjoint drivers never support a series-backed
+covariate at all (Stage 2's own boundary); its `DampedNewton` (`mantra fit`'s *default*
+eta-optimizer, needing `SecondOrderDual` sensitivities) and joint-higher-order
+(`HigherOrderDual`) drivers explicitly reject a `smooth`-imputed covariate rather than silently
+treating it as a per-segment constant — only the first-order (`ForwardValue`) driver evaluates it
+continuously, which still covers `simulate`/`evaluate-population`/diagnostics/information and
+`mantra fit --eta-optimizer fisher-scoring`. Categorical covariates (needs #187) remain out of
+scope throughout.
 
-**Bugs found and fixed while building this validation** (issue #60, Stage 2 follow-up, not present
-in any previously-shipped test because no prior test exercised a `pow`/`log`/`sqrt`-shaped
-covariate expression in `generic_ode`, or a series-backed covariate together with
-`mantra fit --uncertainty-draws`/`--uncertainty-request`/`simulate --parameter-uncertainty-report`):
+**Bugs found and fixed while building this validation:**
+
+Stage 2 follow-up (not present in any previously-shipped test because no prior test exercised a
+`pow`/`log`/`sqrt`-shaped covariate expression in `generic_ode`, or a series-backed covariate
+together with `mantra fit --uncertainty-draws`/`--uncertainty-request`/
+`simulate --parameter-uncertainty-report`):
 
 1. `generic_ode`'s compile-time tape-vs-tree-walk cross-check seeded every covariate id at `0.0`
    for its own structural self-check — safe for an additive/multiplicative covariate expression,
@@ -130,11 +190,29 @@ covariate expression in `generic_ode`, or a series-backed covariate together wit
    `mantra_engine::covariates::bind_series_backed_covariates`, used by all three call sites and by
    `mantra_cli`'s own `compile_checked` (which previously hand-rolled the same sequence).
 
+Stage 3 (caught by this folder's own smooth-imputation tests, not a previously-shipped one, since
+no prior test exercised a `generic_ode` segment whose *start time* was nonzero together with a
+covariate the RHS closure recomputes per call):
+
+3. `generic_ode`'s `solve_ode_segment`/`solve_ode_segment_value_only` RHS/Jacobian/sensitivity
+   closures receive diffsol's own **segment-local** integration time (`0..dt`), not the subject's
+   absolute timeline — every existing consumer only ever used it as an opaque, unread `_t`
+   parameter, so this had never been observed. A `Smooth` covariate's per-call interpolation
+   lookup used that local `t` directly, silently evaluating the interpolated curve at the wrong
+   point (too early) for every segment after the very first one in a subject's timeline. Fixed by
+   capturing each segment's own absolute start time (`state.time`) and offsetting every
+   interpolator lookup by it; caught by
+   `generic_ode_smooth_series_covariate_matches_independent_rk4_reference`, which specifically
+   checks a *second* segment (a subject with more than one observation) against an independently
+   hand-written RK4 integrator — a first-segment-only test would not have caught this, since local
+   and absolute time coincide there.
+
 ## Reproducing
 
 ```sh
 python3 validation/covariates_time_varying/generate_fixture.py .
 python3 validation/scripts/plot_covariates_time_varying.py .
+python3 validation/scripts/plot_covariates_imputation.py .
 ```
 
 Not wired into `just validation` (on-demand only), matching `validation/covariates/`'s own

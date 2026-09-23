@@ -586,6 +586,7 @@ fn solve_ode_segment(
     random: &BTreeMap<SemanticId, ForwardValue>,
     coordinate_of: &BTreeMap<SemanticId, usize>,
     method: GenericOdeSolverMethod,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -663,6 +664,7 @@ fn solve_ode_segment(
         })
         .collect();
     let infusion_rate = state.infusion_rate;
+    let segment_start = state.time;
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -680,7 +682,8 @@ fn solve_ode_segment(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+    let rhs_smooth = smooth.clone();
+    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
@@ -697,9 +700,20 @@ fn solve_ode_segment(
         // just the one that actually failed — this is a superset of the old per-compartment NaN
         // set, never a subset, so it cannot make diffsol accept a step it previously rejected.
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        // Issue #60, Stage 3: a `Smooth`-imputed covariate is a genuine function of `t` (diffsol's
+        // own internal integration time, not just the segment's endpoints), unlike every other
+        // entry in `fixed_map` (constant for the whole segment) — see `smooth_covariate_fixed_map`.
+        let ok = if rhs_smooth.is_empty() {
+            rhs_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok()
+        } else {
+            let fixed_map =
+                smooth_covariate_fixed_map(&fixed_map, &rhs_smooth, segment_start + t, 0);
+            rhs_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok()
+        };
         for i in 0..n {
             let base = if ok {
                 rhs_plan
@@ -726,7 +740,8 @@ fn solve_ode_segment(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let jac_smooth = smooth.clone();
+    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
             .enumerate()
@@ -741,9 +756,17 @@ fn solve_ode_segment(
             })
             .collect();
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = jac_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = if jac_smooth.is_empty() {
+            jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok()
+        } else {
+            let fixed_map =
+                smooth_covariate_fixed_map(&fixed_map, &jac_smooth, segment_start + t, 1);
+            jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok()
+        };
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
@@ -762,11 +785,15 @@ fn solve_ode_segment(
     let sens_random = random_values.clone();
     let sens_coordinate_of = coordinate_of.clone();
     let sens_chart_derivative = fixed_chart_derivative.clone();
+    let sens_smooth = smooth.clone();
     // Issue #136 round 2, increment 3: each id's `value` field is invariant for the whole
     // segment-solve (captured `sens_fixed`/`sens_random`); only the single tangent scalar in
     // `derivatives[0]` genuinely varies with `v` each call. Build the template map once with the
     // correct keys/values and mutate only that one scalar per call instead of `.collect()`-ing a
     // fresh `BTreeMap` (with fresh `Vec` derivative allocations) every RHS/Jacobian evaluation.
+    // Issue #60, Stage 3: a `Smooth`-imputed covariate id's `.value` is *not* invariant across the
+    // segment (unlike every other entry) — the per-call loop below additionally overwrites it from
+    // `sens_smooth`'s interpolator at the current `t`, alongside the tangent it already mutates.
     let sens_fixed_template: RefCell<BTreeMap<SemanticId, ForwardValue>> = RefCell::new(
         sens_fixed
             .iter()
@@ -796,7 +823,7 @@ fn solve_ode_segment(
             .collect(),
     );
     let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let sens = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let sens = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         telemetry::record_native_sens_closure_call();
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
             .iter()
@@ -818,6 +845,9 @@ fn solve_ode_segment(
                 entry.derivatives[0] = sens_coordinate_of.get(id).map_or(0.0, |&idx| {
                     v[idx] * sens_chart_derivative.get(id).copied().unwrap_or(1.0)
                 });
+                if let Some(interpolator) = sens_smooth.get(id) {
+                    entry.value = interpolator.value_at(segment_start + t);
+                }
             }
         }
         {
@@ -1633,6 +1663,7 @@ fn solve_ode_run(
 /// correctness bug if not mirrored in the other, exactly the failure mode a shared helper would
 /// prevent, but this module already accepts that trade for the reasons `solve_ode_segment_higher_order`
 /// gives.
+#[allow(clippy::too_many_arguments)]
 fn solve_ode_segment_value_only(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
@@ -1641,6 +1672,7 @@ fn solve_ode_segment_value_only(
     fixed: &BTreeMap<SemanticId, ForwardValue>,
     random: &BTreeMap<SemanticId, ForwardValue>,
     method: GenericOdeSolverMethod,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeState> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -1686,6 +1718,7 @@ fn solve_ode_segment_value_only(
         .map(|(id, value)| (id.clone(), value.value))
         .collect();
     let infusion_rate = state.infusion_rate;
+    let segment_start = state.time;
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -1703,16 +1736,25 @@ fn solve_ode_segment_value_only(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+    let rhs_smooth = smooth.clone();
+    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
             .enumerate()
             .map(|(i, id)| (id.clone(), ForwardValue::constant(x[i], 0)))
             .collect();
         let mut scratch = rhs_scratch.borrow_mut();
-        let ok = rhs_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = if rhs_smooth.is_empty() {
+            rhs_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok()
+        } else {
+            let fixed_map =
+                smooth_covariate_fixed_map(&fixed_map, &rhs_smooth, segment_start + t, 0);
+            rhs_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok()
+        };
         for i in 0..n {
             let base = if ok {
                 rhs_plan
@@ -1739,7 +1781,8 @@ fn solve_ode_segment_value_only(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let jac_smooth = smooth.clone();
+    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = jac_compartments
             .iter()
             .enumerate()
@@ -1754,9 +1797,17 @@ fn solve_ode_segment_value_only(
             })
             .collect();
         let mut scratch = jac_scratch.borrow_mut();
-        let ok = jac_plan
-            .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
-            .is_ok();
+        let ok = if jac_smooth.is_empty() {
+            jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok()
+        } else {
+            let fixed_map =
+                smooth_covariate_fixed_map(&fixed_map, &jac_smooth, segment_start + t, 1);
+            jac_plan
+                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .is_ok()
+        };
         for i in 0..n {
             y[i] = if ok {
                 jac_plan
@@ -2218,6 +2269,28 @@ fn endpoint_compartment(model: &ExecutableModelPlan, endpoint: usize) -> Result<
 /// themselves needn't change shape between the two modes: `solve_ode_segment_value_only` never
 /// reads their `.derivatives`, only `.value`, so passing the same already-seeded maps either way
 /// is correct, not merely convenient.
+/// Clones `base` with every `Smooth`-imputed series-backed covariate's entry overridden by its
+/// interpolated value at `t` (issue #60, Stage 3) — called once per RHS/Jacobian/sensitivity
+/// evaluation inside a `generic_ode` segment solve whenever `smooth` is non-empty, since (unlike a
+/// `StepForward`/`StepBackward` covariate, frozen for the whole segment via
+/// `apply_due_series_breakpoints`) a smooth-imputed one is a genuine function of continuous
+/// integration time, not a per-segment constant. Callers skip calling this entirely (and use
+/// `base` unmodified) when `smooth` is empty — the overwhelmingly common case, and the only one
+/// worth optimizing: solving even a single segment can call the RHS hundreds of times, so this
+/// clone must never happen for a model that reads no smooth-imputed covariate.
+fn smooth_covariate_fixed_map<T: DualNumber>(
+    base: &BTreeMap<SemanticId, T>,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
+    t: f64,
+    dimension: usize,
+) -> BTreeMap<SemanticId, T> {
+    let mut map = base.clone();
+    for (id, interpolator) in smooth {
+        map.insert(id.clone(), T::constant(interpolator.value_at(t), dimension));
+    }
+    map
+}
+
 /// Applies every series-covariate breakpoint at or before `at_time` to `fixed` (issue #60, Stage
 /// 2), draining them from `breakpoints` — shared by every `generic_ode` subject-level driver's
 /// record loop, each of which calls this whenever it has just advanced the ODE state to a new
@@ -2273,6 +2346,16 @@ pub(crate) fn simulate_subject_ode_forward(
     let mut fixed = fixed.clone();
     let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
     apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
+    // Issue #60, Stage 3: every `Smooth`-imputed covariate the model reads, resolved once per
+    // subject — a provable no-op (`resolve_subject_smooth_covariates` returns an empty map) unless
+    // the model actually declares one. Threaded into every segment solve below so its RHS/
+    // Jacobian/sensitivity closures can evaluate it continuously at whatever integration time
+    // diffsol lands on, rather than freezing it for the whole segment like a step-imputed
+    // covariate. Its presence also disables the observation-run batching optimization just below
+    // (`!smooth.is_empty()` in both run-detection loops): a smooth-imputed covariate makes every
+    // record boundary a genuine value change, not just a state-continuous waypoint, so a run must
+    // never span more than one record while it varies.
+    let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let mut predictions = Vec::new();
     // A model with `dose_values` keeps nominal doses and resolves each bolus against the pre-dose
     // amounts (issue #99); every other model is lowered statically as before.
@@ -2286,7 +2369,8 @@ pub(crate) fn simulate_subject_ode_forward(
     // #124's first-/second-order batching once telemetry showed the value-only path — left
     // unbatched by #124's scoping — had become the dominant `total_bdf_steps` bucket). A pending
     // series-covariate breakpoint (issue #60, Stage 2) ends a run early, exactly like a non-
-    // observation-like record already does.
+    // observation-like record already does; a `Smooth`-imputed covariate (Stage 3) forbids forming
+    // a run at all, since neither run-batched solve function evaluates it continuously.
     if value_only {
         let events = &lowered.events;
         let mut i = 0usize;
@@ -2297,6 +2381,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 && breakpoints
                     .first()
                     .is_none_or(|bp| bp.time > events[i].time)
+                && smooth.is_empty()
             {
                 i += 1;
             }
@@ -2335,6 +2420,7 @@ pub(crate) fn simulate_subject_ode_forward(
                     &fixed,
                     random,
                     solver.value_only,
+                    &smooth,
                 )?;
                 apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
                 continue;
@@ -2349,6 +2435,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 &fixed,
                 random,
                 solver.value_only,
+                &smooth,
             )?;
             apply_ode_boundary_effect(
                 ode,
@@ -2385,6 +2472,7 @@ pub(crate) fn simulate_subject_ode_forward(
             && breakpoints
                 .first()
                 .is_none_or(|bp| bp.time > events[i].time)
+            && smooth.is_empty()
         {
             i += 1;
         }
@@ -2419,6 +2507,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 random,
                 &coordinate_of,
                 solver.first_order,
+                &smooth,
             )?;
             apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
             continue;
@@ -2434,6 +2523,7 @@ pub(crate) fn simulate_subject_ode_forward(
             random,
             &coordinate_of,
             solver.first_order,
+            &smooth,
         )?;
         apply_ode_boundary_effect(
             ode,
@@ -2572,6 +2662,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
                 &fixed,
                 &random,
                 solver.value_only,
+                &BTreeMap::new(),
             )?;
             active_group = groups[i];
             random = seed_random(active_group);
@@ -2608,6 +2699,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             &fixed,
             &random,
             solver.value_only,
+            &BTreeMap::new(),
         )?;
         if !matches!(record.event, EventKind::OccasionSwitch { .. }) {
             let baseline = if matches!(record.event, EventKind::Reset { .. }) {
@@ -5775,6 +5867,22 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         .map_or(0, |value| value.gradient.len());
     let n = ode.compartments.len();
     endpoint_compartments(model)?;
+    // Issue #60, Stage 3: `Smooth`-imputed continuous evaluation is implemented for the
+    // first-order (`ForwardValue`) driver only (`simulate_subject_ode_forward`, used by
+    // `simulate`/`evaluate-population`/diagnostics/information and `mantra fit
+    // --eta-optimizer fisher-scoring`) — an explicit rejection here, not a silent fall-back to
+    // treating it as a per-segment constant, for this `SecondOrderDual` driver (`DampedNewton`,
+    // `mantra fit`'s *default* eta-optimizer). `StepForward`/`StepBackward` are unaffected: both
+    // resolve through the unchanged `merged_series_breakpoints` queue below, exactly as before.
+    if crate::covariates::has_smooth_series_covariate(model) {
+        return Err(MantraError::Unsupported(
+            "a `smooth`-imputed series-backed covariate is not yet supported by the \
+DampedNewton eta-optimizer's second-order generic_ode driver (issue #60, Stage 3); use \
+`--eta-optimizer fisher-scoring`, which resolves it via the supported first-order driver, or \
+declare the series `step_forward`/`step_backward` instead"
+                .into(),
+        ));
+    }
 
     let plan = Rc::new(model.clone());
     let initial = model.initial_state_forward(fixed, random, dimension)?;
@@ -7422,6 +7530,17 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let n = ode.compartments.len();
     endpoint_compartments(model)?;
+    // Issue #60, Stage 3: same explicit rejection, and for the same reason, as
+    // `simulate_subject_ode_forward_second_order`'s identical preamble — `Smooth`-imputed
+    // continuous evaluation is implemented for the first-order (`ForwardValue`) driver only.
+    if crate::covariates::has_smooth_series_covariate(model) {
+        return Err(MantraError::Unsupported(
+            "a `smooth`-imputed series-backed covariate is not yet supported by the joint \
+higher-order generic_ode driver (issue #60, Stage 3); declare the series `step_forward`/\
+`step_backward` instead"
+                .into(),
+        ));
+    }
 
     let plan = Rc::new(model.clone());
     // Grading (issue #119) must match `fixed`'s: this zero state is combined with `fixed`/`random`
@@ -7926,7 +8045,10 @@ mod tests {
         let plan = model.compile().unwrap();
         plan.with_series_backed_covariates(&BTreeMap::from([(
             SemanticId("WT".into()),
-            "WT_SERIES".into(),
+            mantra_model::SeriesBackedCovariate {
+                series: "WT_SERIES".into(),
+                imputation: mantra_model::SeriesImputation::StepForward,
+            },
         )]))
         .unwrap()
     }
@@ -8099,6 +8221,167 @@ mod tests {
             let scale = exact.abs().max(1.0);
             assert!((fd - exact).abs() / scale < 1e-4, "fd={fd} exact={exact}");
         }
+    }
+
+    /// Issue #60, Stage 3: a `Smooth`-imputed series-backed covariate is evaluated as a genuine
+    /// continuous function of `generic_ode`'s own integration time inside the right-hand side, not
+    /// frozen at its nearest declared point like `StepForward`/`StepBackward` — checked against an
+    /// independently hand-written RK4 integrator (a materially different numerical method from
+    /// `generic_ode`'s own adaptive-step diffsol `bdf`, per AGENTS.md's production/reference
+    /// independence invariant), not the tape/solver under test. Fails under: an implementation
+    /// that (wrongly) treats `Smooth` like a per-segment constant — with two declared points 12h
+    /// apart and observations checked deep inside that interior gap, a step-frozen implementation
+    /// would read a value off by a large, non-noise fraction of the true interpolated one, which
+    /// the trailing "materially differs from the step control" assertion below also checks
+    /// directly.
+    #[test]
+    fn generic_ode_smooth_series_covariate_matches_independent_rk4_reference() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 12.0;
+        let plan = one_compartment_generic_ode_model_series_covariate(cl, v)
+            .with_series_backed_covariates(&BTreeMap::from([(
+                SemanticId("WT".into()),
+                mantra_model::SeriesBackedCovariate {
+                    series: "WT_SERIES".into(),
+                    imputation: mantra_model::SeriesImputation::Smooth,
+                },
+            )]))
+            .unwrap();
+        let times = [1.0, 3.0, 6.0, 9.0, 11.0];
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        let predictions =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
+        assert_eq!(predictions.len(), times.len());
+
+        // Independent RK4 reference: dCentral/dt = -(CL*(WT(t)/70)/V) * Central, WT(t)
+        // piecewise-linear between (0, wt1) and (t_break, wt2), flat outside — the exact
+        // `SeriesInterpolator::value_at` convention, reimplemented independently here.
+        let wt_at = |t: f64| -> f64 {
+            if t <= 0.0 {
+                return wt1;
+            }
+            if t >= t_break {
+                return wt2;
+            }
+            wt1 + (wt2 - wt1) * t / t_break
+        };
+        let rhs = |t: f64, y: f64| -> f64 { -(cl * (wt_at(t) / 70.0) / v) * y };
+        let rk4_at = |target: f64| -> f64 {
+            let n_steps = 200_000usize;
+            let h = target / n_steps as f64;
+            let mut y = dose;
+            let mut t = 0.0;
+            for _ in 0..n_steps {
+                let k1 = rhs(t, y);
+                let k2 = rhs(t + h / 2.0, y + h / 2.0 * k1);
+                let k3 = rhs(t + h / 2.0, y + h / 2.0 * k2);
+                let k4 = rhs(t + h, y + h * k3);
+                y += h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+                t += h;
+            }
+            y
+        };
+
+        for (prediction, &t) in predictions.iter().zip(times.iter()) {
+            let expected = rk4_at(t);
+            let rel = (prediction.prediction - expected).abs() / expected.abs().max(1e-9);
+            assert!(
+                rel < 1e-4,
+                "t={t}: got={}, expected={expected}",
+                prediction.prediction
+            );
+        }
+
+        // A step-imputed control at the same declared points must materially differ mid-gap —
+        // otherwise the "smooth" evaluation above could have silently degenerated to a step.
+        let step_plan = one_compartment_generic_ode_model_series_covariate(cl, v);
+        let step_predictions = simulate_subject(
+            &step_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let mid_index = times.iter().position(|&t| t == 6.0).unwrap();
+        let smooth_mid = predictions[mid_index].prediction;
+        let step_mid = step_predictions[mid_index].prediction;
+        assert!(
+            (smooth_mid - step_mid).abs() / step_mid.abs() > 0.01,
+            "smooth ({smooth_mid}) and step ({step_mid}) predictions should materially differ mid-gap"
+        );
+    }
+
+    /// Issue #60, Stage 3: `StepBackward` (NOCB) end to end through the production
+    /// `simulate_subject` entry point — a subject whose `WT_SERIES` is *only* declared starting
+    /// after t=0 (`series_event` at t=`t_break`, none earlier), the exact leading-gap case
+    /// `StepForward` cannot resolve at all (it would error). Fails under: an implementation that
+    /// only handles `StepBackward` for a subject whose first record is at t=0 (the shape every
+    /// other test in this module happens to use), or that silently falls back to `StepForward`'s
+    /// own breakpoint construction.
+    #[test]
+    fn generic_ode_step_backward_series_covariate_resolves_before_the_first_declared_record() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt = 88.0;
+        let t_break = 3.0;
+        let plan = one_compartment_generic_ode_model_series_covariate(cl, v)
+            .with_series_backed_covariates(&BTreeMap::from([(
+                SemanticId("WT".into()),
+                mantra_model::SeriesBackedCovariate {
+                    series: "WT_SERIES".into(),
+                    imputation: mantra_model::SeriesImputation::StepBackward,
+                },
+            )]))
+            .unwrap();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: 0.0,
+                    order: None,
+                    source_row: 0,
+                    event: EventKind::BolusDose { amount: dose },
+                },
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: t_break,
+                    order: None,
+                    source_row: 1,
+                    event: EventKind::SeriesEvent {
+                        series: "WT_SERIES".into(),
+                        value: Some(SeriesValue::Number(wt)),
+                        missing: None,
+                    },
+                },
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: 1.0,
+                    order: None,
+                    source_row: 2,
+                    event: EventKind::Observation { value: 0.0 },
+                },
+            ],
+        };
+        let eta = vec![0.0];
+        let predictions =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
+        let expected = dose * (-(cl * (wt / 70.0) / v) * 1.0f64).exp();
+        let got = predictions[0].prediction;
+        let rel = (got - expected).abs() / expected.abs();
+        assert!(rel < 1e-5, "got={got} expected={expected}");
     }
 
     /// Two-compartment linear transfer system (`A -> B`, elimination from `B` only), rates

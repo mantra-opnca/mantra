@@ -2910,6 +2910,15 @@ fn apply_due_series_breakpoints_map(
 /// does. Returns `model.resolved_covariates` itself, unmodified, when the model reads no
 /// series-backed covariate — a provable no-op for every model that doesn't use this Stage 2
 /// feature, matching every other empty-is-inert precedent in this landing.
+///
+/// Uses `merged_series_breakpoints_with_smooth_resampling`, not `merged_series_breakpoints` alone
+/// (issue #60, Stage 3): a closed-form kernel's solution has no continuously-varying-coefficient
+/// form, so a `Smooth`-imputed covariate is resampled at every one of the subject's own event
+/// times instead — both closed-form kernels (`one_compartment_linear` here, `mammillary_linear` in
+/// `mammillary.rs`) share this one call site, since both receive their breakpoint queue from
+/// whichever of `lib.rs`'s dispatch functions calls this first. `mantra_cli` surfaces the resulting
+/// approximation as an explicit warning (`covariates::has_smooth_series_covariate`), never
+/// silently.
 fn initial_series_covariate_state(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -2920,7 +2929,8 @@ fn initial_series_covariate_state(
     if model.series_backed_covariates.is_empty() {
         return Ok((Vec::new(), model.resolved_covariates.clone()));
     }
-    let mut breakpoints = covariates::merged_series_breakpoints(model, subject)?;
+    let mut breakpoints =
+        covariates::merged_series_breakpoints_with_smooth_resampling(model, subject)?;
     let mut active = model.resolved_covariates.clone();
     apply_due_series_breakpoints_map(&mut breakpoints, &mut active, 0.0);
     Ok((breakpoints, active))
@@ -9457,7 +9467,10 @@ mod tests {
         let plan = model.compile().unwrap();
         plan.with_series_backed_covariates(&BTreeMap::from([(
             SemanticId("WT".into()),
-            "WT_SERIES".into(),
+            mantra_model::SeriesBackedCovariate {
+                series: "WT_SERIES".into(),
+                imputation: mantra_model::SeriesImputation::StepForward,
+            },
         )]))
         .unwrap()
     }
@@ -9601,7 +9614,10 @@ mod tests {
         let plan = model.compile().unwrap();
         plan.with_series_backed_covariates(&BTreeMap::from([(
             SemanticId("WT".into()),
-            "WT_SERIES".into(),
+            mantra_model::SeriesBackedCovariate {
+                series: "WT_SERIES".into(),
+                imputation: mantra_model::SeriesImputation::StepForward,
+            },
         )]))
         .unwrap()
     }
@@ -9663,6 +9679,75 @@ mod tests {
         }
     }
 
+    /// Issue #60, Stage 3: `one_compartment_linear` has no continuously-varying-coefficient
+    /// solution form, so its `Smooth` approximation resamples the piecewise-linear interpolation
+    /// at every one of the subject's own event times, propagating each inter-event segment at the
+    /// covariate value in force since the *previous* resample — a left-endpoint piecewise
+    /// reconstruction of the smooth curve, reimplemented independently here as the test's own
+    /// reference (not `SeriesInterpolator::value_at`, which the production code under test also
+    /// calls). Fails under: an implementation that (wrongly) applies a resample retroactively to
+    /// the segment leading up to it (a right-endpoint reconstruction instead), or that doesn't
+    /// resample at every event at all (degenerating to the original `StepForward` oracle numbers).
+    #[test]
+    fn one_compartment_linear_smooth_series_covariate_matches_event_resampled_reference() {
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 12.0;
+        let plan = one_compartment_linear_series_covariate_model(cl, v)
+            .with_series_backed_covariates(&BTreeMap::from([(
+                SemanticId("WT".into()),
+                mantra_model::SeriesBackedCovariate {
+                    series: "WT_SERIES".into(),
+                    imputation: mantra_model::SeriesImputation::Smooth,
+                },
+            )]))
+            .unwrap();
+        let times = [1.0, 3.0, 6.0, 9.0, 11.0];
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        let predictions =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default())
+                .expect("value-only simulation with a smooth-imputed covariate should succeed");
+        assert_eq!(predictions.len(), times.len());
+
+        let wt_at = |t: f64| -> f64 {
+            if t <= 0.0 {
+                return wt1;
+            }
+            if t >= t_break {
+                return wt2;
+            }
+            wt1 + (wt2 - wt1) * t / t_break
+        };
+        // Left-endpoint piecewise reconstruction over the resample grid {0} ∪ `times` (the
+        // subject's own event times, in order), matching what
+        // `merged_series_breakpoints_with_smooth_resampling` actually builds.
+        let mut grid = vec![0.0];
+        grid.extend_from_slice(&times);
+        let mut y = dose;
+        let mut expected = Vec::new();
+        for window in grid.windows(2) {
+            let (t0, t1) = (window[0], window[1]);
+            let k = cl * (wt_at(t0) / 70.0) / v;
+            y *= (-k * (t1 - t0)).exp();
+            // `y` tracks the central *amount*; the prediction is `CentralConcentration` = amount/V.
+            expected.push(y / v);
+        }
+
+        for ((prediction, &t), &exp) in predictions.iter().zip(times.iter()).zip(expected.iter()) {
+            let relative_error = (prediction.prediction - exp).abs() / exp.abs();
+            assert!(
+                relative_error < 1e-9,
+                "t={t}: got {}, expected {exp} (relative error {relative_error:.3e})",
+                prediction.prediction
+            );
+        }
+    }
+
     /// `mammillary_linear` sibling of
     /// [`one_compartment_linear_series_backed_covariate_matches_closed_form_value_and_sensitivity`]
     /// (issue #60, Stage 2): same closed-form oracle, exercising `mammillary::simulate_subject_forward`'s
@@ -9693,6 +9778,70 @@ mod tests {
             assert!(
                 relative_error < 1e-6,
                 "t={t}: got {}, expected {expected} (relative error {relative_error:.3e})",
+                prediction.prediction
+            );
+        }
+    }
+
+    /// `mammillary_linear` sibling of
+    /// [`one_compartment_linear_smooth_series_covariate_matches_event_resampled_reference`] (issue
+    /// #60, Stage 3): same event-resampled left-endpoint reference, exercising
+    /// `mammillary::simulate_subject_forward`'s independent breakpoint-handling code path.
+    #[test]
+    fn mammillary_linear_smooth_series_covariate_matches_event_resampled_reference() {
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 12.0;
+        let plan = mammillary_linear_series_covariate_model(cl, v)
+            .with_series_backed_covariates(&BTreeMap::from([(
+                SemanticId("WT".into()),
+                mantra_model::SeriesBackedCovariate {
+                    series: "WT_SERIES".into(),
+                    imputation: mantra_model::SeriesImputation::Smooth,
+                },
+            )]))
+            .unwrap();
+        let times = [1.0, 3.0, 6.0, 9.0, 11.0];
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        let predictions =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).expect(
+                "value-only mammillary simulation with a smooth-imputed covariate should succeed",
+            );
+        assert_eq!(predictions.len(), times.len());
+
+        let wt_at = |t: f64| -> f64 {
+            if t <= 0.0 {
+                return wt1;
+            }
+            if t >= t_break {
+                return wt2;
+            }
+            wt1 + (wt2 - wt1) * t / t_break
+        };
+        let mut grid = vec![0.0];
+        grid.extend_from_slice(&times);
+        let mut y = dose;
+        let mut expected = Vec::new();
+        for window in grid.windows(2) {
+            let (t0, t1) = (window[0], window[1]);
+            let k = cl * (wt_at(t0) / 70.0) / v;
+            y *= (-k * (t1 - t0)).exp();
+            expected.push(y / v);
+        }
+
+        for ((prediction, &t), &exp) in predictions.iter().zip(times.iter()).zip(expected.iter()) {
+            let relative_error = (prediction.prediction - exp).abs() / exp.abs();
+            // `1e-6`, not `1e-9`: `CL2 = 1e-9` is a genuine, if negligible, second decay mode the
+            // one-compartment reference doesn't model (same tolerance choice as this file's
+            // existing `StepForward` mammillary oracle test).
+            assert!(
+                relative_error < 1e-6,
+                "t={t}: got {}, expected {exp} (relative error {relative_error:.3e})",
                 prediction.prediction
             );
         }

@@ -196,8 +196,17 @@ def naive_events_declarations():
     return {"covariates": [{"id": "WT", "value": WT_NUMERIC_TYPE, "missingness": {"policy": "forbidden"}}]}
 
 
-def series_events_declarations():
-    return {"series": [{"id": "WT", "value": WT_NUMERIC_TYPE, "missingness": {"policy": "forbidden"}}]}
+def series_events_declarations(imputation="step_forward"):
+    return {
+        "series": [
+            {
+                "id": "WT",
+                "value": WT_NUMERIC_TYPE,
+                "missingness": {"policy": "forbidden"},
+                "imputation": imputation,
+            }
+        ]
+    }
 
 
 def oracle_subject_records(wt1, wt2, times, naive):
@@ -240,6 +249,13 @@ def value_at(t, cl_pop, v, theta, wt1, wt2, t_break):
 
 def run_cli(*args):
     subprocess.run(["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", *args], cwd=ROOT, check=True)
+
+
+def run_cli_allow_failure(*args):
+    return subprocess.run(
+        ["cargo", "run", "-q", "--release", "-p", "mantra-cli", "--", *args],
+        cwd=ROOT, capture_output=True, text=True,
+    )
 
 
 def build_oracle_evidence():
@@ -389,9 +405,268 @@ def build_recovery_evidence():
           f"mean WT2 {sum(w[1] for w in weights) / len(weights):.1f} kg)")
 
 
+# ---------------------------------------------------------------------------------------------
+# Stage 3: declared imputation (`step_backward`/`smooth`) on the same series declaration.
+# ---------------------------------------------------------------------------------------------
+# `T1`/`T2` below are strictly off the dense oracle grid (`0.25 * i`) and each other, the same
+# deliberate-offset precedent `T_BREAK` above sets, to avoid an ambiguous-ordering collision
+# between a declared occurrence and an observation.
+T1 = 2.1
+T2 = T_BREAK  # 6.1h: reuse Stage 2's own break time as the series' *second* declared point
+T3 = 16.3
+
+
+def value_at_step_backward(t, cl_pop, v, theta, wt1, wt2, wt3, t1, t2):
+    """Hand closed-form oracle for `step_backward` (NOCB) with three declared points (`t1 < t2`,
+    `t1 > 0`): `wt1` governs `[0, t1)` (the leading gap `step_forward` cannot resolve at all —
+    NOCB's whole point), `wt2` governs `[t1, t2)` (the *next* value, not the previous one -- the
+    opposite of `step_forward`'s own choice on the same interior gap), and `wt3` governs
+    `[t2, inf)` (flat continuation, same as `step_forward`'s own tail behavior)."""
+    def cl_of(wt):
+        return cl_pop * (wt / REFERENCE_WEIGHT) ** theta
+
+    y1 = (DOSE / v) * math.exp(-(cl_of(wt1) / v) * min(t, t1))
+    if t <= t1:
+        return y1
+    y2 = y1 * math.exp(-(cl_of(wt2) / v) * (min(t, t2) - t1))
+    if t <= t2:
+        return y2
+    return y2 * math.exp(-(cl_of(wt3) / v) * (t - t2))
+
+
+def value_at_smooth(t, cl_pop, v, theta, wt1, wt2, t_break):
+    """Exact hand closed-form oracle for `smooth` (piecewise-linear) imputation between the same
+    two declared points Stage 2's own `value_at` uses: `WT(s) = wt1 + (wt2-wt1)*s/t_break` for
+    `s` in `[0, t_break]`, flat `wt2` after. `k(s) = (CL/V)*(WT(s)/70)^theta` is then a power of a
+    *linear* function of `s`, whose integral has the closed form
+    `(a+bs)^(theta+1) / (b*(theta+1))` -- an exact oracle, not a numerically-integrated one, the
+    same standard this validation folder's other closed forms hold to."""
+    a, b = wt1, (wt2 - wt1) / t_break
+
+    def integral_k(upto):
+        if upto <= 0.0:
+            return 0.0
+        if upto >= t_break:
+            at_break = ((a + b * t_break) ** (theta + 1) - a ** (theta + 1)) / (b * (theta + 1))
+            tail = (wt2 / REFERENCE_WEIGHT) ** theta * (upto - t_break)
+            return (cl_pop / (v * REFERENCE_WEIGHT ** theta)) * at_break + (cl_pop / v) * tail
+        return (cl_pop / (v * REFERENCE_WEIGHT ** theta)) * (
+            (a + b * upto) ** (theta + 1) - a ** (theta + 1)
+        ) / (b * (theta + 1))
+
+    return (DOSE / v) * math.exp(-integral_k(t))
+
+
+def stage3_events(records_fn, imputation, *args):
+    records = records_fn(*args)
+    return {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        **series_events_declarations(imputation),
+        "records": records,
+    }
+
+
+def step_backward_oracle_records(wt1, wt2, wt3, times):
+    records = [{"subject": "oracle-1", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose", "administration": "iv", "amount": DOSE}]
+    row = 1
+    for t in times:
+        records.append({"subject": "oracle-1", "time": t, "order": None, "source_row": row, "kind": "observation", "value": 1.0})
+        row += 1
+    for t, wt in [(T1, wt1), (T2, wt2), (T3, wt3)]:
+        records.append({"subject": "oracle-1", "time": t, "order": None, "source_row": row, "kind": "series_event", "series": "WT", "value": wt})
+        row += 1
+    return records
+
+
+def leading_gap_records(wt, t_declared, query_time):
+    """A single early observation strictly before the series' only declared occurrence -- the
+    case `step_forward` cannot resolve (nothing to carry forward from yet) and `step_backward`
+    resolves by filling the leading gap with the first (here, only) known value."""
+    return [
+        {"subject": "oracle-1", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose", "administration": "iv", "amount": DOSE},
+        {"subject": "oracle-1", "time": query_time, "order": None, "source_row": 1, "kind": "observation", "value": 1.0},
+        {"subject": "oracle-1", "time": t_declared, "order": None, "source_row": 2, "kind": "series_event", "series": "WT", "value": wt},
+    ]
+
+
+def build_stage3_oracle_evidence():
+    dense_times = [round(0.25 * i, 4) for i in range(1, 97)]  # 0.25 .. 24.0
+    wt1, wt2, wt3 = 55.0, REFERENCE_WEIGHT, REFERENCE_WEIGHT * math.exp(0.12)
+    theta = TRUTH["THETA_ALLO"]
+
+    model = FIXTURES / "oracle_one_compartment_linear.model.json"
+    ode_model = FIXTURES / "oracle_generic_ode.model.json"
+
+    # --- step_backward: three-point interior-gap divergence + leading-gap resolution ---
+    sb_events = stage3_events(step_backward_oracle_records, "step_backward", wt1, wt2, wt3, dense_times)
+    (FIXTURES / "oracle_step_backward.events.json").write_text(json.dumps(sb_events, indent=2) + "\n")
+    out = REPORTS / "_oracle_step_backward.json"
+    run_cli("simulate", str(model), str(FIXTURES / "oracle_step_backward.events.json"), "--output", str(out))
+    sb_predictions = json.loads(out.read_text())
+    out.unlink()
+    sb_curve = [{"time": r["time"], "value": r["prediction"]} for r in sorted(sb_predictions, key=lambda r: r["time"])]
+    sb_oracle = [{"time": t, "value": value_at_step_backward(t, TRUTH["CL"], TRUTH["V"], theta, wt1, wt2, wt3, T1, T2)} for t in dense_times]
+    sb_max_rel_error = max(
+        abs(c["value"] - o["value"]) / max(abs(o["value"]), 1e-12) for c, o in zip(sb_curve, sb_oracle)
+    )
+
+    # Leading-gap demonstration: `step_forward` must fail outright; `step_backward` must succeed
+    # and match the trivial single-value oracle exactly.
+    leading_wt = 62.0
+    fwd_events = stage3_events(leading_gap_records, "step_forward", leading_wt, T1, 1.0)
+    bwd_events = stage3_events(leading_gap_records, "step_backward", leading_wt, T1, 1.0)
+    (FIXTURES / "oracle_leading_gap_step_forward.events.json").write_text(json.dumps(fwd_events, indent=2) + "\n")
+    (FIXTURES / "oracle_leading_gap_step_backward.events.json").write_text(json.dumps(bwd_events, indent=2) + "\n")
+    fwd_result = run_cli_allow_failure("simulate", str(model), str(FIXTURES / "oracle_leading_gap_step_forward.events.json"))
+    bwd_out = REPORTS / "_oracle_leading_gap.json"
+    run_cli("simulate", str(model), str(FIXTURES / "oracle_leading_gap_step_backward.events.json"), "--output", str(bwd_out))
+    bwd_prediction = json.loads(bwd_out.read_text())[0]["prediction"]
+    bwd_out.unlink()
+    bwd_expected = value_at_step_backward(1.0, TRUTH["CL"], TRUTH["V"], theta, leading_wt, leading_wt, leading_wt, T1, T1)
+    leading_gap = {
+        "declared_at": T1,
+        "query_time": 1.0,
+        "step_forward_failed": fwd_result.returncode != 0,
+        "step_forward_stderr_excerpt": fwd_result.stderr.strip().splitlines()[-1] if fwd_result.stderr.strip() else "",
+        "step_backward_prediction": bwd_prediction,
+        "step_backward_expected": bwd_expected,
+        "step_backward_relative_error": abs(bwd_prediction - bwd_expected) / abs(bwd_expected),
+    }
+
+    # --- smooth: exact power-linear closed form, one_compartment_linear (approximation, resampled
+    # at every event time) vs generic_ode (continuous) ---
+    # Reuse Stage 2's own 2-point record layout (wt1 at t=0, wt2 at T_BREAK) with `imputation: smooth`.
+    smooth_records = oracle_subject_records(wt1, REFERENCE_WEIGHT * math.exp(0.12), dense_times, naive=False)["records"]
+    smooth_events = {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        **series_events_declarations("smooth"),
+        "records": smooth_records,
+    }
+    (FIXTURES / "oracle_smooth.events.json").write_text(json.dumps(smooth_events, indent=2) + "\n")
+    smooth_oracle = [
+        {"time": t, "value": value_at_smooth(t, TRUTH["CL"], TRUTH["V"], theta, wt1, REFERENCE_WEIGHT * math.exp(0.12), T_BREAK)}
+        for t in dense_times
+    ]
+
+    ocl_out = REPORTS / "_oracle_smooth_ocl.json"
+    run_cli("simulate", str(model), str(FIXTURES / "oracle_smooth.events.json"), "--output", str(ocl_out))
+    ocl_predictions = json.loads(ocl_out.read_text())
+    ocl_out.unlink()
+    ocl_curve = [{"time": r["time"], "value": r["prediction"]} for r in sorted(ocl_predictions, key=lambda r: r["time"])]
+    ocl_max_rel_error = max(
+        abs(c["value"] - o["value"]) / max(abs(o["value"]), 1e-12) for c, o in zip(ocl_curve, smooth_oracle)
+    )
+
+    ode_out = REPORTS / "_oracle_smooth_ode.json"
+    run_cli("simulate", str(ode_model), str(FIXTURES / "oracle_smooth.events.json"), "--output", str(ode_out))
+    ode_predictions = json.loads(ode_out.read_text())
+    ode_out.unlink()
+    ode_curve = [{"time": r["time"], "value": r["prediction"] / TRUTH["V"]} for r in sorted(ode_predictions, key=lambda r: r["time"])]
+    ode_max_rel_error = max(
+        abs(c["value"] - o["value"]) / max(abs(o["value"]), 1e-12) for c, o in zip(ode_curve, smooth_oracle)
+    )
+
+    report = {
+        "step_backward": {
+            "wt1": wt1, "wt2": wt2, "wt3": wt3, "t1": T1, "t2": T2,
+            "curve": sb_curve, "oracle_curve": sb_oracle, "max_relative_error": sb_max_rel_error,
+            "leading_gap": leading_gap,
+        },
+        "smooth": {
+            "wt1": wt1, "wt2": REFERENCE_WEIGHT * math.exp(0.12), "t_break": T_BREAK,
+            "oracle_curve": smooth_oracle,
+            "one_compartment_linear_curve": ocl_curve, "one_compartment_linear_max_relative_error": ocl_max_rel_error,
+            "generic_ode_curve": ode_curve, "generic_ode_max_relative_error": ode_max_rel_error,
+        },
+    }
+    (REPORTS / "stage3_oracle_check.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(
+        "Stage 3 oracle: step_backward max rel error", sb_max_rel_error,
+        "| leading-gap step_forward failed:", leading_gap["step_forward_failed"],
+        "| smooth ocl max rel error", ocl_max_rel_error, "| smooth generic_ode max rel error", ode_max_rel_error,
+    )
+
+
+def build_stage3_recovery_evidence():
+    """A 60-subject population whose *true* weight trajectory is genuinely continuous between two
+    measured points (simulated with `imputation: smooth` declared truth) -- then the *same*
+    perturbed-start fit model is fit three times against the identical simulated observations,
+    varying only the fitted event document's declared `imputation` (`step_forward`,
+    `step_backward`, `smooth`), showing which declaration choice best recovers `THETA_ALLO` and
+    achieves the lowest objective when the underlying process really is smooth."""
+    rng = random.Random(SEED + 1)
+    weights = []
+    for _ in range(SUBJECTS):
+        wt1 = REFERENCE_WEIGHT * math.exp(rng.gauss(0.0, 0.28))
+        wt2 = wt1 * math.exp(rng.gauss(0.12, 0.05))
+        weights.append((wt1, wt2))
+
+    def template(imputation):
+        records = []
+        row = 0
+        for index, (wt1, wt2) in enumerate(weights, start=1):
+            subject = f"sm-{index:03d}"
+            records.append({"subject": subject, "time": 0.0, "order": 0, "source_row": row, "kind": "dose", "administration": "iv", "amount": DOSE})
+            row += 1
+            for t in TIMES:
+                records.append({"subject": subject, "time": t, "order": None, "source_row": row, "kind": "observation", "value": 1.0})
+                row += 1
+            records.append({"subject": subject, "time": 0.0, "order": 1, "source_row": row, "kind": "series_event", "series": "WT", "value": round(wt1, 3)})
+            row += 1
+            records.append({"subject": subject, "time": T_BREAK, "order": None, "source_row": row, "kind": "series_event", "series": "WT", "value": round(wt2, 3)})
+            row += 1
+        return {
+            "schema_version": "mantra.events/v1alpha5",
+            "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+            **series_events_declarations(imputation),
+            "records": records,
+        }
+
+    truth_template = template("smooth")
+    template_path = FIXTURES / "_stage3_template.events.json"
+    simulation_path = REPORTS / "_stage3_simulation.json"
+    template_path.write_text(json.dumps(truth_template, indent=2) + "\n")
+    run_cli(
+        "simulate", str(FIXTURES / "truth.model.json"), str(template_path),
+        "--replicates", "1", "--seed", str(SEED + 1), "--with-variability", "--output", str(simulation_path),
+    )
+    simulation = json.loads(simulation_path.read_text())
+    observed = {(record["subject"], record["time"]): record["simulated_observation"] for record in simulation["records"]}
+    template_path.unlink()
+    simulation_path.unlink()
+
+    def fill_observations(imputation):
+        doc = template(imputation)
+        records = [dict(r) for r in doc["records"]]
+        for record in records:
+            if record["kind"] == "observation":
+                record["value"] = max(1e-6, observed[(record["subject"], record["time"])])
+        return {**doc, "records": records}
+
+    reports = {}
+    for imputation in ("step_forward", "step_backward", "smooth"):
+        events = fill_observations(imputation)
+        events_path = FIXTURES / f"population_{imputation}.events.json"
+        events_path.write_text(json.dumps(events, indent=2) + "\n")
+        report_path = REPORTS / f"fit_{imputation}.json"
+        run_cli(
+            "fit", str(FIXTURES / "initial_covariate.model.json"), str(events_path),
+            "--max-iterations", "200", "--no-uncertainty", "--output", str(report_path),
+        )
+        reports[imputation] = json.loads(report_path.read_text())
+    print(
+        "Stage 3 recovery objectives:",
+        {k: v.get("objective") for k, v in reports.items()},
+    )
+
+
 def main():
     build_oracle_evidence()
     build_recovery_evidence()
+    build_stage3_oracle_evidence()
+    build_stage3_recovery_evidence()
 
 
 if __name__ == "__main__":

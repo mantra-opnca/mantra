@@ -492,6 +492,15 @@
       "type": "object",
       "unevaluatedProperties": false
     },
+    "ImputationMethod": {
+      "description": "How a declared event series' value at an arbitrary query time between (or outside) its own\ndeclared occurrences is determined (issue #60, Stage 3) — consulted only when the series backs\na `Expression::Covariate` read (occasion rules stay method-agnostic; they only ever care about\ndiscrete occurrence/change events).\n\n`StepForward` (default) is Stage 2's already-shipped behavior: a declared value is in force\nfrom its own record onward (LOCF), kept as the default so every `SeriesDeclaration` written\nbefore this field existed keeps its exact current behavior and semantic hash. Querying before\nthe first declared occurrence is a runtime error — there is nothing to carry forward from yet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent below.\n\n`Smooth` is piecewise-linear interpolation between consecutive declared points, flat before the\nfirst and after the last — an explicit nonsmooth-at-the-declared-points convention, not an\napproximation of some hidden underlying smoother curve, matching `abs`/`min`/`max`'s existing\ndocumented kink convention. Only `generic_ode` evaluates it as a genuine continuous function of\nintegration time inside the ODE right-hand side; `one_compartment_linear`/`mammillary_linear`\nresample the interpolated value at every event time instead of solving with a continuously\nvarying coefficient (their closed-form solution has no way to represent that), which the CLI\nsurfaces as an explicit approximation warning, never silently.",
+      "enum": [
+        "step_forward",
+        "step_backward",
+        "smooth"
+      ],
+      "type": "string"
+    },
     "MissingnessDeclaration": {
       "description": "How a missing value is represented. There is no default: a declaration must say whether\nmissingness is impossible or which explicit missing states records may carry.",
       "oneOf": [
@@ -532,10 +541,14 @@
     },
     "SeriesDeclaration": {
       "additionalProperties": false,
-      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues (issue #52): occasion rules consume series, and — for a genuinely time-invariant value\n— see [`CovariateDeclaration`] instead. Model expressions still cannot reference a *series*\nvalue directly (issue #60, Stage 2).",
+      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues (issue #52): occasion rules consume series, and — for a genuinely time-invariant value\n— see [`CovariateDeclaration`] instead. A series backing a `covariate` expression read resolves\nper `imputation` (issue #60, Stage 2/3).",
       "properties": {
         "id": {
           "type": "string"
+        },
+        "imputation": {
+          "$ref": "#/$defs/ImputationMethod",
+          "default": "step_forward"
         },
         "missingness": {
           "$ref": "#/$defs/MissingnessDeclaration"

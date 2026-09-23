@@ -10,8 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub mod declared_values;
 pub use declared_values::{
     CovariateDeclaration, DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations,
-    MissingnessDeclaration, SeriesDeclaration, SeriesValue, SummaryStatisticDeclaration,
-    SummaryStatisticValue,
+    ImputationMethod, MissingnessDeclaration, SeriesDeclaration, SeriesValue,
+    SummaryStatisticDeclaration, SummaryStatisticValue,
 };
 
 pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha5";
