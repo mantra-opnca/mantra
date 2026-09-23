@@ -121,8 +121,15 @@ It is a typed JSON graph, not embedded source code or a textual DSL:
   it is a moment-matched quasi-likelihood whose score is unbiased at the truth, so the approximation
   costs **no consistency** at any `k` — only the information equality, leaving a model-based standard
   error optimistic by up to 1.37x at `k = 2` under 90% censoring and by under 5% from `k >= 20`.
+  An aggregate term may carry a `when` **guard** — a data-only expression, typically `has_summary` —
+  contributing only where it is positive, and the named composites may themselves be **terms**
+  (lowering into the outer list rather than nesting). Together those let **one endpoint score a
+  meta-analysis whose trials reported different summaries**, which two endpoints cannot do because
+  they own disjoint residual parameters (#46); a record no guard matches contributes `-ln 0` rather
+  than zero, since a log-likelihood of zero is a probability of one.
   `validation/mbma/README.md`
-  carries the stage table, the derivations, the recovery table and the research questions. Every compiled
+  carries the stage table, the derivations, the recovery table, the worked indirect-response
+  biomarker meta-analysis and the research questions. Every compiled
   likelihood carries a typed `LikelihoodFamily` and declares its
   `ExpectedInformationSupport`; simulation and reports dispatch on the tag,
   never on a name string. Arbitrary user callbacks are not supported.

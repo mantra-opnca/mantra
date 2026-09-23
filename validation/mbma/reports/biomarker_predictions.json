@@ -1,0 +1,1652 @@
+[
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 76.51866341238753,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 0,
+    "subject": "T01-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "sd": 11.23099428466265
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 76.89754019293258,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 1,
+    "subject": "T01-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 1.0,
+      "sd": 10.414419302865385
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 74.38848842662074,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 2,
+    "subject": "T01-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "sd": 11.542073526659566
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 75.82489323448684,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 3,
+    "subject": "T01-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "sd": 10.778971389631451
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 75.11974361205223,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 4,
+    "subject": "T01-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "sd": 13.579592727795028
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 91.18012536514954,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 6,
+    "subject": "T01-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "sd": 12.097882068798441
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 85.88556859055585,
+    "prediction": 102.8717713437244,
+    "record_state": "aggregate",
+    "source_row": 7,
+    "subject": "T01-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "sd": 13.249450485745113
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 84.39549830578993,
+    "prediction": 111.04364917600601,
+    "record_state": "aggregate",
+    "source_row": 8,
+    "subject": "T01-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "sd": 11.40519125665139
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 91.25883516711902,
+    "prediction": 125.29155689628362,
+    "record_state": "aggregate",
+    "source_row": 9,
+    "subject": "T01-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "sd": 11.486881288145554
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 93.60488396837836,
+    "prediction": 133.72486811942824,
+    "record_state": "aggregate",
+    "source_row": 10,
+    "subject": "T01-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "sd": 11.30122605239397
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 93.67884934330735,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 18,
+    "subject": "T01-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "sd": 12.670521298905166
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 61.52382546887499,
+    "prediction": 41.764174277004,
+    "record_state": "aggregate",
+    "source_row": 19,
+    "subject": "T01-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "sd": 9.801206623354435
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 57.994668259803404,
+    "prediction": 43.742135936722235,
+    "record_state": "aggregate",
+    "source_row": 20,
+    "subject": "T01-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 4.0,
+      "sd": 9.783181124731591
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 72.15310076295044,
+    "prediction": 76.7206814879823,
+    "record_state": "aggregate",
+    "source_row": 21,
+    "subject": "T01-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 1.0,
+      "sd": 11.29458026780827
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 88.6638552052814,
+    "prediction": 123.30764979249908,
+    "record_state": "aggregate",
+    "source_row": 22,
+    "subject": "T01-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "sd": 10.822064790878018
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 106.52781266301479,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 12,
+    "subject": "T01-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 11.735829115978223
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 87.19679814691914,
+    "prediction": 72.61464597506311,
+    "record_state": "aggregate",
+    "source_row": 13,
+    "subject": "T01-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 12.592439485271154
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 86.98172506886682,
+    "prediction": 82.34724764389667,
+    "record_state": "aggregate",
+    "source_row": 14,
+    "subject": "T01-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 12.05922521518471
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 95.09834386642011,
+    "prediction": 109.68676040048315,
+    "record_state": "aggregate",
+    "source_row": 15,
+    "subject": "T01-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 12.538972836463323
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 104.20599382301728,
+    "prediction": 131.25066561146625,
+    "record_state": "aggregate",
+    "source_row": 16,
+    "subject": "T01-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 12.01914411667258
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 93.08528295660363,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 24,
+    "subject": "T01-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "sd": 12.564388239818618
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 53.032410355986656,
+    "prediction": 26.3495256725052,
+    "record_state": "aggregate",
+    "source_row": 25,
+    "subject": "T01-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 29.0,
+      "sd": 10.048862842056542
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 46.57222896256171,
+    "prediction": 19.189878595716483,
+    "record_state": "aggregate",
+    "source_row": 26,
+    "subject": "T01-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 64.0,
+      "sd": 4.524447110773975
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 52.76769949028189,
+    "prediction": 41.487348831494,
+    "record_state": "aggregate",
+    "source_row": 27,
+    "subject": "T01-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 14.0,
+      "sd": 9.226158162977999
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 80.50854182102252,
+    "prediction": 105.29272803364678,
+    "record_state": "aggregate",
+    "source_row": 28,
+    "subject": "T01-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "sd": 13.456005580975962
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 123.37760622437747,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 29,
+    "subject": "T02-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 115.1342801700106,
+      "q3": 133.82532108945517
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 125.48531403315252,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 30,
+    "subject": "T02-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 118.74614539696668,
+      "q3": 133.8064349585348
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 126.19667569719346,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 31,
+    "subject": "T02-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 119.2496769225981,
+      "q3": 135.2509922371705
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 121.95791456228932,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 32,
+    "subject": "T02-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 116.83736472481971,
+      "q3": 132.45880694062552
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 127.44601205626711,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 33,
+    "subject": "T02-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 121.91397067064456,
+      "q3": 136.02453461933075
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 97.46440122248677,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 35,
+    "subject": "T02-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "q1": 89.35908391410538,
+      "q3": 107.24199827622527
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 90.49986356728479,
+    "prediction": 102.8717713437244,
+    "record_state": "aggregate",
+    "source_row": 36,
+    "subject": "T02-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "q1": 84.09736484283847,
+      "q3": 98.83176055647809
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 92.20128686190657,
+    "prediction": 111.04364917600601,
+    "record_state": "aggregate",
+    "source_row": 37,
+    "subject": "T02-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "q1": 84.16180294253569,
+      "q3": 98.8562571365892
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 94.98571446387197,
+    "prediction": 125.29155689628362,
+    "record_state": "aggregate",
+    "source_row": 38,
+    "subject": "T02-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "q1": 88.10524072602121,
+      "q3": 102.55712649587323
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 98.73463538396447,
+    "prediction": 133.72486811942824,
+    "record_state": "aggregate",
+    "source_row": 39,
+    "subject": "T02-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "q1": 91.38534716839571,
+      "q3": 106.19223880643041
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 108.72568170355301,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 47,
+    "subject": "T02-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 102.2801423859101,
+      "q3": 114.54553238256926
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 65.549895968441,
+    "prediction": 41.764174277004,
+    "record_state": "aggregate",
+    "source_row": 48,
+    "subject": "T02-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 58.464042229486935,
+      "q3": 75.42827704129186
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 64.40550080582602,
+    "prediction": 43.742135936722235,
+    "record_state": "aggregate",
+    "source_row": 49,
+    "subject": "T02-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 1.0,
+      "q1": 54.27594035866907,
+      "q3": 72.85092186672054
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 79.68629415539745,
+    "prediction": 76.7206814879823,
+    "record_state": "aggregate",
+    "source_row": 50,
+    "subject": "T02-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 73.03339592169347,
+      "q3": 89.62715345691484
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 103.02788331670834,
+    "prediction": 123.30764979249908,
+    "record_state": "aggregate",
+    "source_row": 51,
+    "subject": "T02-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 97.2487087826566,
+      "q3": 112.81319787854902
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 136.86913028624895,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 41,
+    "subject": "T02-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 130.25669479559744,
+      "q3": 144.60727449417277
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 109.01291285330743,
+    "prediction": 72.61464597506311,
+    "record_state": "aggregate",
+    "source_row": 42,
+    "subject": "T02-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 102.31849212766883,
+      "q3": 115.28222601992867
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 108.5834609536068,
+    "prediction": 82.34724764389667,
+    "record_state": "aggregate",
+    "source_row": 43,
+    "subject": "T02-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 101.59555957176883,
+      "q3": 119.01049376196266
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 125.62511884697763,
+    "prediction": 109.68676040048315,
+    "record_state": "aggregate",
+    "source_row": 44,
+    "subject": "T02-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 113.03821401607237,
+      "q3": 132.15829568105272
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 133.59740985445768,
+    "prediction": 131.25066561146625,
+    "record_state": "aggregate",
+    "source_row": 45,
+    "subject": "T02-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 128.0627268634866,
+      "q3": 137.11667575076183
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 107.6602340119565,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 53,
+    "subject": "T02-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "q1": 102.03584614306752,
+      "q3": 114.86272751482934
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 51.185843884638075,
+    "prediction": 26.3495256725052,
+    "record_state": "aggregate",
+    "source_row": 54,
+    "subject": "T02-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "q1": 41.165179579763155,
+      "q3": 60.09549585904016
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 36.175114774607295,
+    "prediction": 19.189878595716483,
+    "record_state": "aggregate",
+    "source_row": 55,
+    "subject": "T02-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 10.0,
+      "q1": 29.040543871798754,
+      "q3": 44.622386235805195
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 56.995445741381644,
+    "prediction": 41.487348831494,
+    "record_state": "aggregate",
+    "source_row": 56,
+    "subject": "T02-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 1.0,
+      "q1": 45.62808526511634,
+      "q3": 63.34155157303834
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 99.42618612011928,
+    "prediction": 105.29272803364678,
+    "record_state": "aggregate",
+    "source_row": 57,
+    "subject": "T02-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "q1": 89.38427728625524,
+      "q3": 107.24369181464763
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 85.46705684556149,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 58,
+    "subject": "T03-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 12.520944663726443
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 85.51403549806237,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 59,
+    "subject": "T03-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 10.994845579088473
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 84.28578885546976,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 60,
+    "subject": "T03-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 12.340222541592391
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 85.08357303777399,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 61,
+    "subject": "T03-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 10.865131995006914
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 84.70675213241493,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 62,
+    "subject": "T03-D0",
+    "summary": {
+      "lloq": 40.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "sd": 10.468530083811228
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 120.831530512661,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 64,
+    "subject": "T03-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "sd": 11.104948442793658
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 111.13656440417422,
+    "prediction": 102.8717713437244,
+    "record_state": "aggregate",
+    "source_row": 65,
+    "subject": "T03-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "sd": 14.176050576334427
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 112.61501961288113,
+    "prediction": 111.04364917600601,
+    "record_state": "aggregate",
+    "source_row": 66,
+    "subject": "T03-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "sd": 11.327128054773548
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 114.86064266383694,
+    "prediction": 125.29155689628362,
+    "record_state": "aggregate",
+    "source_row": 67,
+    "subject": "T03-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "sd": 12.882988028932177
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 115.6768344444322,
+    "prediction": 133.72486811942824,
+    "record_state": "aggregate",
+    "source_row": 68,
+    "subject": "T03-D10",
+    "summary": {
+      "lloq": 40.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "sd": 10.529659620509541
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 99.36497651231397,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 76,
+    "subject": "T03-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "sd": 12.638414129630828
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 63.86855197764659,
+    "prediction": 41.764174277004,
+    "record_state": "aggregate",
+    "source_row": 77,
+    "subject": "T03-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 2.0,
+      "sd": 11.131138009216937
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 59.84957823189339,
+    "prediction": 43.742135936722235,
+    "record_state": "aggregate",
+    "source_row": 78,
+    "subject": "T03-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 4.0,
+      "sd": 9.93666860398116
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 75.72522782109439,
+    "prediction": 76.7206814879823,
+    "record_state": "aggregate",
+    "source_row": 79,
+    "subject": "T03-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "sd": 13.030172382706688
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 95.58647515815709,
+    "prediction": 123.30764979249908,
+    "record_state": "aggregate",
+    "source_row": 80,
+    "subject": "T03-D100",
+    "summary": {
+      "lloq": 40.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "sd": 12.841972478628335
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 100.77490295166128,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 70,
+    "subject": "T03-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "sd": 11.373370821845267
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 81.19095569367875,
+    "prediction": 72.61464597506311,
+    "record_state": "aggregate",
+    "source_row": 71,
+    "subject": "T03-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "sd": 12.880736710190046
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 81.46361211926059,
+    "prediction": 82.34724764389667,
+    "record_state": "aggregate",
+    "source_row": 72,
+    "subject": "T03-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "sd": 12.094861256101632
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 88.49693364743563,
+    "prediction": 109.68676040048315,
+    "record_state": "aggregate",
+    "source_row": 73,
+    "subject": "T03-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "sd": 11.707011590544687
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 96.14813795642213,
+    "prediction": 131.25066561146625,
+    "record_state": "aggregate",
+    "source_row": 74,
+    "subject": "T03-D30",
+    "summary": {
+      "lloq": 40.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "sd": 11.116452155715042
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 115.89875646543837,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 82,
+    "subject": "T03-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "sd": 9.969379486966123
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 55.00363012021604,
+    "prediction": 26.3495256725052,
+    "record_state": "aggregate",
+    "source_row": 83,
+    "subject": "T03-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 2.0,
+      "sd": 7.680592295947142
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 49.67954263198701,
+    "prediction": 19.189878595716483,
+    "record_state": "aggregate",
+    "source_row": 84,
+    "subject": "T03-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 16.0,
+      "sd": 7.561043651246947
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 62.44070521062957,
+    "prediction": 41.487348831494,
+    "record_state": "aggregate",
+    "source_row": 85,
+    "subject": "T03-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 2.0,
+      "sd": 13.678176923180752
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 105.57989134669756,
+    "prediction": 105.29272803364678,
+    "record_state": "aggregate",
+    "source_row": 86,
+    "subject": "T03-D300",
+    "summary": {
+      "lloq": 40.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "sd": 12.03576642008745
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 86.05240656772735,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 87,
+    "subject": "T04-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 80.14683108161975,
+      "q3": 94.92665097821316
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 86.16316311776798,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 88,
+    "subject": "T04-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 75.99771216015935,
+      "q3": 91.81258286970338
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 87.10372205145589,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 89,
+    "subject": "T04-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 80.39609948461596,
+      "q3": 99.11936863690453
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 87.50602105606656,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 90,
+    "subject": "T04-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 78.3471807270882,
+      "q3": 94.20188238550091
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 88.50964157360478,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 91,
+    "subject": "T04-D0",
+    "summary": {
+      "lloq": 22.0,
+      "n": 45.0,
+      "n_blq": 0.0,
+      "q1": 83.5785407341065,
+      "q3": 98.69221882853742
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 108.09714402989758,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 93,
+    "subject": "T04-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 99.81002058733337,
+      "q3": 113.89396628917865
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 96.97359915199033,
+    "prediction": 102.8717713437244,
+    "record_state": "aggregate",
+    "source_row": 94,
+    "subject": "T04-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 88.69286169364733,
+      "q3": 104.8771038914791
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 98.26334666690934,
+    "prediction": 111.04364917600601,
+    "record_state": "aggregate",
+    "source_row": 95,
+    "subject": "T04-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 92.3186609049624,
+      "q3": 104.0602775713812
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 102.92495127408827,
+    "prediction": 125.29155689628362,
+    "record_state": "aggregate",
+    "source_row": 96,
+    "subject": "T04-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 93.81708016291083,
+      "q3": 110.3847263056993
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 104.54996798458603,
+    "prediction": 133.72486811942824,
+    "record_state": "aggregate",
+    "source_row": 97,
+    "subject": "T04-D10",
+    "summary": {
+      "lloq": 22.0,
+      "n": 86.0,
+      "n_blq": 0.0,
+      "q1": 95.93208921031737,
+      "q3": 114.50260561988328
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 87.17496068691324,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 105,
+    "subject": "T04-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 81.37015893040746,
+      "q3": 95.29498161447736
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 55.69443666671819,
+    "prediction": 41.764174277004,
+    "record_state": "aggregate",
+    "source_row": 106,
+    "subject": "T04-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 49.19080668777426,
+      "q3": 65.27959165129845
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 45.98127106545566,
+    "prediction": 43.742135936722235,
+    "record_state": "aggregate",
+    "source_row": 107,
+    "subject": "T04-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 37.71391300191519,
+      "q3": 59.935589490160126
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 68.04454735280697,
+    "prediction": 76.7206814879823,
+    "record_state": "aggregate",
+    "source_row": 108,
+    "subject": "T04-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 60.78307073776165,
+      "q3": 75.36454093085747
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 86.02381399366224,
+    "prediction": 123.30764979249908,
+    "record_state": "aggregate",
+    "source_row": 109,
+    "subject": "T04-D100",
+    "summary": {
+      "lloq": 22.0,
+      "n": 38.0,
+      "n_blq": 0.0,
+      "q1": 75.67831515597675,
+      "q3": 92.24191505446576
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 94.78116881033806,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 99,
+    "subject": "T04-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "q1": 86.08414395381244,
+      "q3": 100.49969446728291
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 78.13641684891215,
+    "prediction": 72.61464597506311,
+    "record_state": "aggregate",
+    "source_row": 100,
+    "subject": "T04-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "q1": 67.60754610779284,
+      "q3": 86.0180845796874
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 74.05265349803517,
+    "prediction": 82.34724764389667,
+    "record_state": "aggregate",
+    "source_row": 101,
+    "subject": "T04-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "q1": 64.79393816883876,
+      "q3": 82.39188073538475
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 85.5598906344665,
+    "prediction": 109.68676040048315,
+    "record_state": "aggregate",
+    "source_row": 102,
+    "subject": "T04-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "q1": 75.4395781607937,
+      "q3": 93.52973898203953
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 88.32251277655163,
+    "prediction": 131.25066561146625,
+    "record_state": "aggregate",
+    "source_row": 103,
+    "subject": "T04-D30",
+    "summary": {
+      "lloq": 22.0,
+      "n": 64.0,
+      "n_blq": 0.0,
+      "q1": 83.08060583971591,
+      "q3": 96.55495264989806
+    },
+    "time": 28.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 82.97584010791473,
+    "prediction": 135.0,
+    "record_state": "aggregate",
+    "source_row": 111,
+    "subject": "T04-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "q1": 76.19849457092658,
+      "q3": 92.32121596260392
+    },
+    "time": 0.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 40.89895142716911,
+    "prediction": 26.3495256725052,
+    "record_state": "aggregate",
+    "source_row": 112,
+    "subject": "T04-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 5.0,
+      "q1": 33.92309766491433,
+      "q3": 46.78668608197265
+    },
+    "time": 3.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 30.941016051519032,
+    "prediction": 19.189878595716483,
+    "record_state": "aggregate",
+    "source_row": 113,
+    "subject": "T04-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 29.0,
+      "q1": 22.1298792188711,
+      "q3": 39.86951858268188
+    },
+    "time": 7.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 43.62523894963755,
+    "prediction": 41.487348831494,
+    "record_state": "aggregate",
+    "source_row": 114,
+    "subject": "T04-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 5.0,
+      "q1": 35.29148290948438,
+      "q3": 52.66295567604293
+    },
+    "time": 14.0
+  },
+  {
+    "exclusion_reason": null,
+    "lloq": null,
+    "observation": 74.9483816801455,
+    "prediction": 105.29272803364678,
+    "record_state": "aggregate",
+    "source_row": 115,
+    "subject": "T04-D300",
+    "summary": {
+      "lloq": 22.0,
+      "n": 120.0,
+      "n_blq": 0.0,
+      "q1": 66.07224099628544,
+      "q3": 82.43657698625609
+    },
+    "time": 28.0
+  }
+]

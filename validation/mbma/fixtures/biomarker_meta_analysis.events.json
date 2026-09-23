@@ -1,0 +1,2126 @@
+{
+ "schema_version": "mantra.events/v1alpha5",
+ "summary_statistics": [
+  {
+   "id": "n",
+   "value": {
+    "type": "numeric",
+    "unit": "1",
+    "lower": 1.0
+   },
+   "missingness": {
+    "policy": "forbidden"
+   }
+  },
+  {
+   "id": "n_blq",
+   "value": {
+    "type": "numeric",
+    "unit": "1",
+    "lower": 0.0
+   },
+   "missingness": {
+    "policy": "forbidden"
+   }
+  },
+  {
+   "id": "lloq",
+   "value": {
+    "type": "numeric",
+    "unit": "ng/mL",
+    "lower": 0.0
+   },
+   "missingness": {
+    "policy": "forbidden"
+   }
+  },
+  {
+   "id": "sd",
+   "value": {
+    "type": "numeric",
+    "unit": "ng/mL",
+    "lower": 0.0
+   },
+   "missingness": {
+    "policy": "explicit_states",
+    "states": [
+     "not_reported"
+    ]
+   }
+  },
+  {
+   "id": "q1",
+   "value": {
+    "type": "numeric",
+    "unit": "ng/mL",
+    "lower": 0.0
+   },
+   "missingness": {
+    "policy": "explicit_states",
+    "states": [
+     "not_reported"
+    ]
+   }
+  },
+  {
+   "id": "q3",
+   "value": {
+    "type": "numeric",
+    "unit": "ng/mL",
+    "lower": 0.0
+   },
+   "missingness": {
+    "policy": "explicit_states",
+    "states": [
+     "not_reported"
+    ]
+   }
+  }
+ ],
+ "records": [
+  {
+   "subject": "T01-D0",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 0,
+   "kind": "aggregate_observation",
+   "value": 76.51866341238753,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.23099428466265,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D0",
+   "time": 3.0,
+   "order": null,
+   "source_row": 1,
+   "kind": "aggregate_observation",
+   "value": 76.89754019293258,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 1.0,
+    "lloq": 40.0,
+    "sd": 10.414419302865385,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D0",
+   "time": 7.0,
+   "order": null,
+   "source_row": 2,
+   "kind": "aggregate_observation",
+   "value": 74.38848842662074,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.542073526659566,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D0",
+   "time": 14.0,
+   "order": null,
+   "source_row": 3,
+   "kind": "aggregate_observation",
+   "value": 75.82489323448684,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 10.778971389631451,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D0",
+   "time": 28.0,
+   "order": null,
+   "source_row": 4,
+   "kind": "aggregate_observation",
+   "value": 75.11974361205223,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 13.579592727795028,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D10",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 5,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10.0
+  },
+  {
+   "subject": "T01-D10",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 6,
+   "kind": "aggregate_observation",
+   "value": 91.18012536514954,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.097882068798441,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D10",
+   "time": 3.0,
+   "order": null,
+   "source_row": 7,
+   "kind": "aggregate_observation",
+   "value": 85.88556859055585,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 13.249450485745113,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D10",
+   "time": 7.0,
+   "order": null,
+   "source_row": 8,
+   "kind": "aggregate_observation",
+   "value": 84.39549830578993,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.40519125665139,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D10",
+   "time": 14.0,
+   "order": null,
+   "source_row": 9,
+   "kind": "aggregate_observation",
+   "value": 91.25883516711902,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.486881288145554,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D10",
+   "time": 28.0,
+   "order": null,
+   "source_row": 10,
+   "kind": "aggregate_observation",
+   "value": 93.60488396837836,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.30122605239397,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D30",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 11,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 30.0
+  },
+  {
+   "subject": "T01-D30",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 12,
+   "kind": "aggregate_observation",
+   "value": 106.52781266301479,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.735829115978223,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D30",
+   "time": 3.0,
+   "order": null,
+   "source_row": 13,
+   "kind": "aggregate_observation",
+   "value": 87.19679814691914,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.592439485271154,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D30",
+   "time": 7.0,
+   "order": null,
+   "source_row": 14,
+   "kind": "aggregate_observation",
+   "value": 86.98172506886682,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.05922521518471,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D30",
+   "time": 14.0,
+   "order": null,
+   "source_row": 15,
+   "kind": "aggregate_observation",
+   "value": 95.09834386642011,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.538972836463323,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D30",
+   "time": 28.0,
+   "order": null,
+   "source_row": 16,
+   "kind": "aggregate_observation",
+   "value": 104.20599382301728,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.01914411667258,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D100",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 17,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "T01-D100",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 18,
+   "kind": "aggregate_observation",
+   "value": 93.67884934330735,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.670521298905166,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D100",
+   "time": 3.0,
+   "order": null,
+   "source_row": 19,
+   "kind": "aggregate_observation",
+   "value": 61.52382546887499,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 9.801206623354435,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D100",
+   "time": 7.0,
+   "order": null,
+   "source_row": 20,
+   "kind": "aggregate_observation",
+   "value": 57.994668259803404,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 4.0,
+    "lloq": 40.0,
+    "sd": 9.783181124731591,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D100",
+   "time": 14.0,
+   "order": null,
+   "source_row": 21,
+   "kind": "aggregate_observation",
+   "value": 72.15310076295044,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 1.0,
+    "lloq": 40.0,
+    "sd": 11.29458026780827,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D100",
+   "time": 28.0,
+   "order": null,
+   "source_row": 22,
+   "kind": "aggregate_observation",
+   "value": 88.6638552052814,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 10.822064790878018,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D300",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 23,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 300.0
+  },
+  {
+   "subject": "T01-D300",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 24,
+   "kind": "aggregate_observation",
+   "value": 93.08528295660363,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.564388239818618,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D300",
+   "time": 3.0,
+   "order": null,
+   "source_row": 25,
+   "kind": "aggregate_observation",
+   "value": 53.032410355986656,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 29.0,
+    "lloq": 40.0,
+    "sd": 10.048862842056542,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D300",
+   "time": 7.0,
+   "order": null,
+   "source_row": 26,
+   "kind": "aggregate_observation",
+   "value": 46.57222896256171,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 64.0,
+    "lloq": 40.0,
+    "sd": 4.524447110773975,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D300",
+   "time": 14.0,
+   "order": null,
+   "source_row": 27,
+   "kind": "aggregate_observation",
+   "value": 52.76769949028189,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 14.0,
+    "lloq": 40.0,
+    "sd": 9.226158162977999,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T01-D300",
+   "time": 28.0,
+   "order": null,
+   "source_row": 28,
+   "kind": "aggregate_observation",
+   "value": 80.50854182102252,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 13.456005580975962,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D0",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 29,
+   "kind": "aggregate_observation",
+   "value": 123.37760622437747,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 115.1342801700106,
+    "q3": 133.82532108945517,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D0",
+   "time": 3.0,
+   "order": null,
+   "source_row": 30,
+   "kind": "aggregate_observation",
+   "value": 125.48531403315252,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 118.74614539696668,
+    "q3": 133.8064349585348,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D0",
+   "time": 7.0,
+   "order": null,
+   "source_row": 31,
+   "kind": "aggregate_observation",
+   "value": 126.19667569719346,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 119.2496769225981,
+    "q3": 135.2509922371705,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D0",
+   "time": 14.0,
+   "order": null,
+   "source_row": 32,
+   "kind": "aggregate_observation",
+   "value": 121.95791456228932,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 116.83736472481971,
+    "q3": 132.45880694062552,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D0",
+   "time": 28.0,
+   "order": null,
+   "source_row": 33,
+   "kind": "aggregate_observation",
+   "value": 127.44601205626711,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 121.91397067064456,
+    "q3": 136.02453461933075,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D10",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 34,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10.0
+  },
+  {
+   "subject": "T02-D10",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 35,
+   "kind": "aggregate_observation",
+   "value": 97.46440122248677,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 89.35908391410538,
+    "q3": 107.24199827622527,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D10",
+   "time": 3.0,
+   "order": null,
+   "source_row": 36,
+   "kind": "aggregate_observation",
+   "value": 90.49986356728479,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 84.09736484283847,
+    "q3": 98.83176055647809,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D10",
+   "time": 7.0,
+   "order": null,
+   "source_row": 37,
+   "kind": "aggregate_observation",
+   "value": 92.20128686190657,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 84.16180294253569,
+    "q3": 98.8562571365892,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D10",
+   "time": 14.0,
+   "order": null,
+   "source_row": 38,
+   "kind": "aggregate_observation",
+   "value": 94.98571446387197,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 88.10524072602121,
+    "q3": 102.55712649587323,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D10",
+   "time": 28.0,
+   "order": null,
+   "source_row": 39,
+   "kind": "aggregate_observation",
+   "value": 98.73463538396447,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 91.38534716839571,
+    "q3": 106.19223880643041,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D30",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 40,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 30.0
+  },
+  {
+   "subject": "T02-D30",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 41,
+   "kind": "aggregate_observation",
+   "value": 136.86913028624895,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 130.25669479559744,
+    "q3": 144.60727449417277,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D30",
+   "time": 3.0,
+   "order": null,
+   "source_row": 42,
+   "kind": "aggregate_observation",
+   "value": 109.01291285330743,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 102.31849212766883,
+    "q3": 115.28222601992867,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D30",
+   "time": 7.0,
+   "order": null,
+   "source_row": 43,
+   "kind": "aggregate_observation",
+   "value": 108.5834609536068,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 101.59555957176883,
+    "q3": 119.01049376196266,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D30",
+   "time": 14.0,
+   "order": null,
+   "source_row": 44,
+   "kind": "aggregate_observation",
+   "value": 125.62511884697763,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 113.03821401607237,
+    "q3": 132.15829568105272,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D30",
+   "time": 28.0,
+   "order": null,
+   "source_row": 45,
+   "kind": "aggregate_observation",
+   "value": 133.59740985445768,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 128.0627268634866,
+    "q3": 137.11667575076183,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D100",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 46,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "T02-D100",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 47,
+   "kind": "aggregate_observation",
+   "value": 108.72568170355301,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 102.2801423859101,
+    "q3": 114.54553238256926,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D100",
+   "time": 3.0,
+   "order": null,
+   "source_row": 48,
+   "kind": "aggregate_observation",
+   "value": 65.549895968441,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 58.464042229486935,
+    "q3": 75.42827704129186,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D100",
+   "time": 7.0,
+   "order": null,
+   "source_row": 49,
+   "kind": "aggregate_observation",
+   "value": 64.40550080582602,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 1.0,
+    "lloq": 22.0,
+    "q1": 54.27594035866907,
+    "q3": 72.85092186672054,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D100",
+   "time": 14.0,
+   "order": null,
+   "source_row": 50,
+   "kind": "aggregate_observation",
+   "value": 79.68629415539745,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 73.03339592169347,
+    "q3": 89.62715345691484,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D100",
+   "time": 28.0,
+   "order": null,
+   "source_row": 51,
+   "kind": "aggregate_observation",
+   "value": 103.02788331670834,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 97.2487087826566,
+    "q3": 112.81319787854902,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D300",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 52,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 300.0
+  },
+  {
+   "subject": "T02-D300",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 53,
+   "kind": "aggregate_observation",
+   "value": 107.6602340119565,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 102.03584614306752,
+    "q3": 114.86272751482934,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D300",
+   "time": 3.0,
+   "order": null,
+   "source_row": 54,
+   "kind": "aggregate_observation",
+   "value": 51.185843884638075,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 41.165179579763155,
+    "q3": 60.09549585904016,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D300",
+   "time": 7.0,
+   "order": null,
+   "source_row": 55,
+   "kind": "aggregate_observation",
+   "value": 36.175114774607295,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 10.0,
+    "lloq": 22.0,
+    "q1": 29.040543871798754,
+    "q3": 44.622386235805195,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D300",
+   "time": 14.0,
+   "order": null,
+   "source_row": 56,
+   "kind": "aggregate_observation",
+   "value": 56.995445741381644,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 1.0,
+    "lloq": 22.0,
+    "q1": 45.62808526511634,
+    "q3": 63.34155157303834,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T02-D300",
+   "time": 28.0,
+   "order": null,
+   "source_row": 57,
+   "kind": "aggregate_observation",
+   "value": 99.42618612011928,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 89.38427728625524,
+    "q3": 107.24369181464763,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D0",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 58,
+   "kind": "aggregate_observation",
+   "value": 85.46705684556149,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.520944663726443,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D0",
+   "time": 3.0,
+   "order": null,
+   "source_row": 59,
+   "kind": "aggregate_observation",
+   "value": 85.51403549806237,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 10.994845579088473,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D0",
+   "time": 7.0,
+   "order": null,
+   "source_row": 60,
+   "kind": "aggregate_observation",
+   "value": 84.28578885546976,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.340222541592391,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D0",
+   "time": 14.0,
+   "order": null,
+   "source_row": 61,
+   "kind": "aggregate_observation",
+   "value": 85.08357303777399,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 10.865131995006914,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D0",
+   "time": 28.0,
+   "order": null,
+   "source_row": 62,
+   "kind": "aggregate_observation",
+   "value": 84.70675213241493,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 10.468530083811228,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D10",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 63,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10.0
+  },
+  {
+   "subject": "T03-D10",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 64,
+   "kind": "aggregate_observation",
+   "value": 120.831530512661,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.104948442793658,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D10",
+   "time": 3.0,
+   "order": null,
+   "source_row": 65,
+   "kind": "aggregate_observation",
+   "value": 111.13656440417422,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 14.176050576334427,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D10",
+   "time": 7.0,
+   "order": null,
+   "source_row": 66,
+   "kind": "aggregate_observation",
+   "value": 112.61501961288113,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.327128054773548,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D10",
+   "time": 14.0,
+   "order": null,
+   "source_row": 67,
+   "kind": "aggregate_observation",
+   "value": 114.86064266383694,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.882988028932177,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D10",
+   "time": 28.0,
+   "order": null,
+   "source_row": 68,
+   "kind": "aggregate_observation",
+   "value": 115.6768344444322,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 10.529659620509541,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D30",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 69,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 30.0
+  },
+  {
+   "subject": "T03-D30",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 70,
+   "kind": "aggregate_observation",
+   "value": 100.77490295166128,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.373370821845267,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D30",
+   "time": 3.0,
+   "order": null,
+   "source_row": 71,
+   "kind": "aggregate_observation",
+   "value": 81.19095569367875,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.880736710190046,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D30",
+   "time": 7.0,
+   "order": null,
+   "source_row": 72,
+   "kind": "aggregate_observation",
+   "value": 81.46361211926059,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.094861256101632,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D30",
+   "time": 14.0,
+   "order": null,
+   "source_row": 73,
+   "kind": "aggregate_observation",
+   "value": 88.49693364743563,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.707011590544687,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D30",
+   "time": 28.0,
+   "order": null,
+   "source_row": 74,
+   "kind": "aggregate_observation",
+   "value": 96.14813795642213,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 11.116452155715042,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D100",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 75,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "T03-D100",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 76,
+   "kind": "aggregate_observation",
+   "value": 99.36497651231397,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.638414129630828,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D100",
+   "time": 3.0,
+   "order": null,
+   "source_row": 77,
+   "kind": "aggregate_observation",
+   "value": 63.86855197764659,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 2.0,
+    "lloq": 40.0,
+    "sd": 11.131138009216937,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D100",
+   "time": 7.0,
+   "order": null,
+   "source_row": 78,
+   "kind": "aggregate_observation",
+   "value": 59.84957823189339,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 4.0,
+    "lloq": 40.0,
+    "sd": 9.93666860398116,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D100",
+   "time": 14.0,
+   "order": null,
+   "source_row": 79,
+   "kind": "aggregate_observation",
+   "value": 75.72522782109439,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 13.030172382706688,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D100",
+   "time": 28.0,
+   "order": null,
+   "source_row": 80,
+   "kind": "aggregate_observation",
+   "value": 95.58647515815709,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.841972478628335,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D300",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 81,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 300.0
+  },
+  {
+   "subject": "T03-D300",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 82,
+   "kind": "aggregate_observation",
+   "value": 115.89875646543837,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 9.969379486966123,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D300",
+   "time": 3.0,
+   "order": null,
+   "source_row": 83,
+   "kind": "aggregate_observation",
+   "value": 55.00363012021604,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 2.0,
+    "lloq": 40.0,
+    "sd": 7.680592295947142,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D300",
+   "time": 7.0,
+   "order": null,
+   "source_row": 84,
+   "kind": "aggregate_observation",
+   "value": 49.67954263198701,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 16.0,
+    "lloq": 40.0,
+    "sd": 7.561043651246947,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D300",
+   "time": 14.0,
+   "order": null,
+   "source_row": 85,
+   "kind": "aggregate_observation",
+   "value": 62.44070521062957,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 2.0,
+    "lloq": 40.0,
+    "sd": 13.678176923180752,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T03-D300",
+   "time": 28.0,
+   "order": null,
+   "source_row": 86,
+   "kind": "aggregate_observation",
+   "value": 105.57989134669756,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 40.0,
+    "sd": 12.03576642008745,
+    "q1": {
+     "missing": "not_reported"
+    },
+    "q3": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D0",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 87,
+   "kind": "aggregate_observation",
+   "value": 86.05240656772735,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 80.14683108161975,
+    "q3": 94.92665097821316,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D0",
+   "time": 3.0,
+   "order": null,
+   "source_row": 88,
+   "kind": "aggregate_observation",
+   "value": 86.16316311776798,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 75.99771216015935,
+    "q3": 91.81258286970338,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D0",
+   "time": 7.0,
+   "order": null,
+   "source_row": 89,
+   "kind": "aggregate_observation",
+   "value": 87.10372205145589,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 80.39609948461596,
+    "q3": 99.11936863690453,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D0",
+   "time": 14.0,
+   "order": null,
+   "source_row": 90,
+   "kind": "aggregate_observation",
+   "value": 87.50602105606656,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 78.3471807270882,
+    "q3": 94.20188238550091,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D0",
+   "time": 28.0,
+   "order": null,
+   "source_row": 91,
+   "kind": "aggregate_observation",
+   "value": 88.50964157360478,
+   "statistics": {
+    "n": 45.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 83.5785407341065,
+    "q3": 98.69221882853742,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D10",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 92,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 10.0
+  },
+  {
+   "subject": "T04-D10",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 93,
+   "kind": "aggregate_observation",
+   "value": 108.09714402989758,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 99.81002058733337,
+    "q3": 113.89396628917865,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D10",
+   "time": 3.0,
+   "order": null,
+   "source_row": 94,
+   "kind": "aggregate_observation",
+   "value": 96.97359915199033,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 88.69286169364733,
+    "q3": 104.8771038914791,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D10",
+   "time": 7.0,
+   "order": null,
+   "source_row": 95,
+   "kind": "aggregate_observation",
+   "value": 98.26334666690934,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 92.3186609049624,
+    "q3": 104.0602775713812,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D10",
+   "time": 14.0,
+   "order": null,
+   "source_row": 96,
+   "kind": "aggregate_observation",
+   "value": 102.92495127408827,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 93.81708016291083,
+    "q3": 110.3847263056993,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D10",
+   "time": 28.0,
+   "order": null,
+   "source_row": 97,
+   "kind": "aggregate_observation",
+   "value": 104.54996798458603,
+   "statistics": {
+    "n": 86.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 95.93208921031737,
+    "q3": 114.50260561988328,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D30",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 98,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 30.0
+  },
+  {
+   "subject": "T04-D30",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 99,
+   "kind": "aggregate_observation",
+   "value": 94.78116881033806,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 86.08414395381244,
+    "q3": 100.49969446728291,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D30",
+   "time": 3.0,
+   "order": null,
+   "source_row": 100,
+   "kind": "aggregate_observation",
+   "value": 78.13641684891215,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 67.60754610779284,
+    "q3": 86.0180845796874,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D30",
+   "time": 7.0,
+   "order": null,
+   "source_row": 101,
+   "kind": "aggregate_observation",
+   "value": 74.05265349803517,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 64.79393816883876,
+    "q3": 82.39188073538475,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D30",
+   "time": 14.0,
+   "order": null,
+   "source_row": 102,
+   "kind": "aggregate_observation",
+   "value": 85.5598906344665,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 75.4395781607937,
+    "q3": 93.52973898203953,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D30",
+   "time": 28.0,
+   "order": null,
+   "source_row": 103,
+   "kind": "aggregate_observation",
+   "value": 88.32251277655163,
+   "statistics": {
+    "n": 64.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 83.08060583971591,
+    "q3": 96.55495264989806,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D100",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 104,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 100.0
+  },
+  {
+   "subject": "T04-D100",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 105,
+   "kind": "aggregate_observation",
+   "value": 87.17496068691324,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 81.37015893040746,
+    "q3": 95.29498161447736,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D100",
+   "time": 3.0,
+   "order": null,
+   "source_row": 106,
+   "kind": "aggregate_observation",
+   "value": 55.69443666671819,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 49.19080668777426,
+    "q3": 65.27959165129845,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D100",
+   "time": 7.0,
+   "order": null,
+   "source_row": 107,
+   "kind": "aggregate_observation",
+   "value": 45.98127106545566,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 37.71391300191519,
+    "q3": 59.935589490160126,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D100",
+   "time": 14.0,
+   "order": null,
+   "source_row": 108,
+   "kind": "aggregate_observation",
+   "value": 68.04454735280697,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 60.78307073776165,
+    "q3": 75.36454093085747,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D100",
+   "time": 28.0,
+   "order": null,
+   "source_row": 109,
+   "kind": "aggregate_observation",
+   "value": 86.02381399366224,
+   "statistics": {
+    "n": 38.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 75.67831515597675,
+    "q3": 92.24191505446576,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D300",
+   "time": 0.0,
+   "order": 1,
+   "source_row": 110,
+   "kind": "dose",
+   "administration": "iv",
+   "amount": 300.0
+  },
+  {
+   "subject": "T04-D300",
+   "time": 0.0,
+   "order": 0,
+   "source_row": 111,
+   "kind": "aggregate_observation",
+   "value": 82.97584010791473,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 76.19849457092658,
+    "q3": 92.32121596260392,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D300",
+   "time": 3.0,
+   "order": null,
+   "source_row": 112,
+   "kind": "aggregate_observation",
+   "value": 40.89895142716911,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 5.0,
+    "lloq": 22.0,
+    "q1": 33.92309766491433,
+    "q3": 46.78668608197265,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D300",
+   "time": 7.0,
+   "order": null,
+   "source_row": 113,
+   "kind": "aggregate_observation",
+   "value": 30.941016051519032,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 29.0,
+    "lloq": 22.0,
+    "q1": 22.1298792188711,
+    "q3": 39.86951858268188,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D300",
+   "time": 14.0,
+   "order": null,
+   "source_row": 114,
+   "kind": "aggregate_observation",
+   "value": 43.62523894963755,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 5.0,
+    "lloq": 22.0,
+    "q1": 35.29148290948438,
+    "q3": 52.66295567604293,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  },
+  {
+   "subject": "T04-D300",
+   "time": 28.0,
+   "order": null,
+   "source_row": 115,
+   "kind": "aggregate_observation",
+   "value": 74.9483816801455,
+   "statistics": {
+    "n": 120.0,
+    "n_blq": 0.0,
+    "lloq": 22.0,
+    "q1": 66.07224099628544,
+    "q3": 82.43657698625609,
+    "sd": {
+     "missing": "not_reported"
+    }
+   }
+  }
+ ]
+}

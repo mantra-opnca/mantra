@@ -120,6 +120,13 @@ validation:
     python3 validation/scripts/generate_mbma_clt_grid.py .
     ./target/release/examples/mbma_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mbma.py .
+    python3 validation/scripts/generate_mbma_biomarker_trials.py .
+    ./target/release/mantra inspect-model validation/mbma/fixtures/biomarker_meta_analysis.model.json --output validation/mbma/reports/biomarker_model.json
+    ./target/release/mantra simulate validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --output validation/mbma/reports/biomarker_predictions.json
+    ./target/release/mantra diagnostics validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --output validation/mbma/reports/biomarker_diagnostics.json
+    ./target/release/mantra fit validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --max-iterations 100 --output validation/mbma/reports/biomarker_fit.json
+    ./target/release/mantra fit validation/mbma/fixtures/biomarker_meta_analysis.naive.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --max-iterations 100 --output validation/mbma/reports/biomarker_naive_fit.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mbma_biomarker.py .
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     ./target/release/mantra information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json

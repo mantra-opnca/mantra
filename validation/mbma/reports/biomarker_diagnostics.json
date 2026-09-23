@@ -1,0 +1,2432 @@
+{
+  "schema_version": "mantra.diagnostics-report/v1alpha1",
+  "model_id": "mbma-biomarker-meta-analysis",
+  "model_hash": "aa0d57c199d3965b2ee99399075ca18d18f715e9f441032a19110a58d433523d",
+  "eta_shrinkage": [
+    {
+      "name": "ETA_R0",
+      "sd_shrinkage_fraction": 0.2578086648989736,
+      "sd_shrinkage_percent": 25.78086648989736,
+      "var_shrinkage_fraction": 0.44915202210095584,
+      "var_shrinkage_percent": 44.915202210095586,
+      "empirical_mean": -0.2152125419402811,
+      "empirical_sd": 0.16328209372222582,
+      "population_sd": 0.22,
+      "mean_individual_shrinkage_percent": 99.48890070473566,
+      "sample_skewness": -0.2516393737278084,
+      "sample_excess_kurtosis": -0.3734029864385815,
+      "shash_epsilon": 0.0,
+      "shash_delta": 1.0,
+      "shash_deviance": 0.0,
+      "shash_p_value": 1.0,
+      "shash_score_statistic": 0.31429128088371255,
+      "shash_score_p_value": 0.8545795884050855,
+      "shash_score_rejects_gaussian": false,
+      "shash_decision_test": "rao_score",
+      "shash_optimization_status": "score_screened_gaussian",
+      "shash_optimizer_iterations": 0,
+      "shash_optimizer_evaluations": 0,
+      "shash_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+    }
+  ],
+  "epsilon_shrinkage": {
+    "sd_shrinkage_fraction": 0.0,
+    "sd_shrinkage_percent": 0.0,
+    "sd_iwres": 1.0,
+    "sd_npde": null,
+    "observation_count": 0
+  },
+  "subjects": [
+    {
+      "subject": "T01-D0",
+      "eta": [
+        -0.5764618338250457
+      ],
+      "eta_standard_errors": [
+        0.01643021732936947
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 75.85418998013292
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.44224784816052
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T01-D10",
+      "eta": [
+        -0.31307417400552456
+      ],
+      "eta_standard_errors": [
+        0.017662344916819322
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 98.71141610412451
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.35545779346964
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T01-D100",
+      "eta": [
+        -0.22873507894292552
+      ],
+      "eta_standard_errors": [
+        0.01964723943191581
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 107.39780019351637
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.20245037748961
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T01-D30",
+      "eta": [
+        -0.12661721481716282
+      ],
+      "eta_standard_errors": [
+        0.00899621881479931
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 118.9445673055251
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.83278522114928
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T01-D300",
+      "eta": [
+        -0.27115661075652187
+      ],
+      "eta_standard_errors": [
+        0.017551912087274912
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 102.93710469441203
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.36349252495987
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T02-D0",
+      "eta": [
+        -0.06958760395250008
+      ],
+      "eta_standard_errors": [
+        0.013638378947524168
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 125.9250859884464
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.61569136298291
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T02-D10",
+      "eta": [
+        -0.25352505674010095
+      ],
+      "eta_standard_errors": [
+        0.010241862271865916
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 104.76814038393991
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.78327325868622
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T02-D100",
+      "eta": [
+        -0.08391726212611635
+      ],
+      "eta_standard_errors": [
+        0.013459627374284033
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 124.13348968898681
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.62569923749055
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T02-D30",
+      "eta": [
+        0.10969979325648588
+      ],
+      "eta_standard_errors": [
+        0.013077742522120123
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 150.65230588441486
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.64663770769656
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T02-D300",
+      "eta": [
+        -0.08171694341545487
+      ],
+      "eta_standard_errors": [
+        0.017970864086217942
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 124.40692363957102
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.33274389255101
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T03-D0",
+      "eta": [
+        -0.4615432750492247
+      ],
+      "eta_standard_errors": [
+        0.01059535839563566
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 85.0918705989364
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.76805450509924
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T03-D10",
+      "eta": [
+        -0.06276906007071242
+      ],
+      "eta_standard_errors": [
+        0.012651937225664517
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 126.78664566630603
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.66927372817736
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T03-D100",
+      "eta": [
+        -0.1678929334452119
+      ],
+      "eta_standard_errors": [
+        0.015430253014961804
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 114.13498706811966
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.5080729171369
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T03-D30",
+      "eta": [
+        -0.1959405510827904
+      ],
+      "eta_standard_errors": [
+        0.011459434505276382
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 110.97824902218906
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.72868049756049
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T03-D300",
+      "eta": [
+        -0.023724749802112807
+      ],
+      "eta_standard_errors": [
+        0.020251518373642835
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 131.83485339318048
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.15263637099588
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T04-D0",
+      "eta": [
+        -0.42985495524129635
+      ],
+      "eta_standard_errors": [
+        0.0178956302068637
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 87.83146635763843
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.33831904855204
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T04-D10",
+      "eta": [
+        -0.18270534674892686
+      ],
+      "eta_standard_errors": [
+        0.011267731995674709
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 112.45683191433432
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.73768226378853
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T04-D100",
+      "eta": [
+        -0.28103364214903986
+      ],
+      "eta_standard_errors": [
+        0.024302464325129135
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 101.9253962427768
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        98.77973187546658
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T04-D30",
+      "eta": [
+        -0.267565209469419
+      ],
+      "eta_standard_errors": [
+        0.01584039704197432
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 103.30745778992133
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.48157401147235
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    },
+    {
+      "subject": "T04-D300",
+      "eta": [
+        -0.3361291304220213
+      ],
+      "eta_standard_errors": [
+        0.016848184724636655
+      ],
+      "individual_parameters": [
+        {
+          "name": "R0_i",
+          "value": 96.46166234573255
+        },
+        {
+          "name": "KOUT_i",
+          "value": 0.7
+        },
+        {
+          "name": "IC50_i",
+          "value": 20.0
+        }
+      ],
+      "individual_shrinkage_percent": [
+        99.41350965182752
+      ],
+      "information_distance": 0.0,
+      "mean_leverage": null
+    }
+  ],
+  "residuals": [
+    {
+      "subject": "T01-D0",
+      "time": 0.0,
+      "source_row": 0,
+      "record_state": "aggregate",
+      "observation": 76.51866341238753,
+      "pred": 135.0,
+      "ipred": 75.85418998013292,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D0",
+      "time": 3.0,
+      "source_row": 1,
+      "record_state": "aggregate",
+      "observation": 76.89754019293258,
+      "pred": 135.0,
+      "ipred": 75.85418998013292,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D0",
+      "time": 7.0,
+      "source_row": 2,
+      "record_state": "aggregate",
+      "observation": 74.38848842662074,
+      "pred": 135.0,
+      "ipred": 75.85418998013292,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D0",
+      "time": 14.0,
+      "source_row": 3,
+      "record_state": "aggregate",
+      "observation": 75.82489323448684,
+      "pred": 135.0,
+      "ipred": 75.85418998013292,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D0",
+      "time": 28.0,
+      "source_row": 4,
+      "record_state": "aggregate",
+      "observation": 75.11974361205223,
+      "pred": 135.0,
+      "ipred": 75.85418998013292,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D10",
+      "time": 0.0,
+      "source_row": 6,
+      "record_state": "aggregate",
+      "observation": 91.18012536514954,
+      "pred": 135.0,
+      "ipred": 98.71141610412451,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D10",
+      "time": 3.0,
+      "source_row": 7,
+      "record_state": "aggregate",
+      "observation": 85.88556859055585,
+      "pred": 102.8717713437244,
+      "ipred": 75.21938880403155,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D10",
+      "time": 7.0,
+      "source_row": 8,
+      "record_state": "aggregate",
+      "observation": 84.39549830578993,
+      "pred": 111.04364917600601,
+      "ipred": 81.1946313110272,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D10",
+      "time": 14.0,
+      "source_row": 9,
+      "record_state": "aggregate",
+      "observation": 91.25883516711902,
+      "pred": 125.29155689628362,
+      "ipred": 91.61264289859942,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D10",
+      "time": 28.0,
+      "source_row": 10,
+      "record_state": "aggregate",
+      "observation": 93.60488396837836,
+      "pred": 133.72486811942824,
+      "ipred": 97.77904536817329,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D100",
+      "time": 0.0,
+      "source_row": 18,
+      "record_state": "aggregate",
+      "observation": 93.67884934330735,
+      "pred": 135.0,
+      "ipred": 107.39780019351637,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D100",
+      "time": 3.0,
+      "source_row": 19,
+      "record_state": "aggregate",
+      "observation": 61.52382546887499,
+      "pred": 41.764174277004,
+      "ipred": 33.2250365215448,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D100",
+      "time": 7.0,
+      "source_row": 20,
+      "record_state": "aggregate",
+      "observation": 57.994668259803404,
+      "pred": 43.742135936722235,
+      "ipred": 34.7985839062253,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D100",
+      "time": 14.0,
+      "source_row": 21,
+      "record_state": "aggregate",
+      "observation": 72.15310076295044,
+      "pred": 76.7206814879823,
+      "ipred": 61.0343130542493,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D100",
+      "time": 28.0,
+      "source_row": 22,
+      "record_state": "aggregate",
+      "observation": 88.6638552052814,
+      "pred": 123.30764979249908,
+      "ipred": 98.09607802290425,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D30",
+      "time": 0.0,
+      "source_row": 12,
+      "record_state": "aggregate",
+      "observation": 106.52781266301479,
+      "pred": 135.0,
+      "ipred": 118.9445673055251,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D30",
+      "time": 3.0,
+      "source_row": 13,
+      "record_state": "aggregate",
+      "observation": 87.19679814691914,
+      "pred": 72.61464597506311,
+      "ipred": 63.97864347165185,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D30",
+      "time": 7.0,
+      "source_row": 14,
+      "record_state": "aggregate",
+      "observation": 86.98172506886682,
+      "pred": 82.34724764389667,
+      "ipred": 72.55375636020311,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D30",
+      "time": 14.0,
+      "source_row": 15,
+      "record_state": "aggregate",
+      "observation": 95.09834386642011,
+      "pred": 109.68676040048315,
+      "ipred": 96.64180723243047,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D30",
+      "time": 28.0,
+      "source_row": 16,
+      "record_state": "aggregate",
+      "observation": 104.20599382301728,
+      "pred": 131.25066561146625,
+      "ipred": 115.64113854613255,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D300",
+      "time": 0.0,
+      "source_row": 24,
+      "record_state": "aggregate",
+      "observation": 93.08528295660363,
+      "pred": 135.0,
+      "ipred": 102.93710469441203,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D300",
+      "time": 3.0,
+      "source_row": 25,
+      "record_state": "aggregate",
+      "observation": 53.032410355986656,
+      "pred": 26.3495256725052,
+      "ipred": 20.091432782804606,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D300",
+      "time": 7.0,
+      "source_row": 26,
+      "record_state": "aggregate",
+      "observation": 46.57222896256171,
+      "pred": 19.189878595716483,
+      "ipred": 14.63222502027211,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D300",
+      "time": 14.0,
+      "source_row": 27,
+      "record_state": "aggregate",
+      "observation": 52.76769949028189,
+      "pred": 41.487348831494,
+      "ipred": 31.633981378539676,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T01-D300",
+      "time": 28.0,
+      "source_row": 28,
+      "record_state": "aggregate",
+      "observation": 80.50854182102252,
+      "pred": 105.29272803364678,
+      "ipred": 80.28539871970382,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D0",
+      "time": 0.0,
+      "source_row": 29,
+      "record_state": "aggregate",
+      "observation": 123.37760622437747,
+      "pred": 135.0,
+      "ipred": 125.9250859884464,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D0",
+      "time": 3.0,
+      "source_row": 30,
+      "record_state": "aggregate",
+      "observation": 125.48531403315252,
+      "pred": 135.0,
+      "ipred": 125.9250859884464,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D0",
+      "time": 7.0,
+      "source_row": 31,
+      "record_state": "aggregate",
+      "observation": 126.19667569719346,
+      "pred": 135.0,
+      "ipred": 125.9250859884464,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D0",
+      "time": 14.0,
+      "source_row": 32,
+      "record_state": "aggregate",
+      "observation": 121.95791456228932,
+      "pred": 135.0,
+      "ipred": 125.9250859884464,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D0",
+      "time": 28.0,
+      "source_row": 33,
+      "record_state": "aggregate",
+      "observation": 127.44601205626711,
+      "pred": 135.0,
+      "ipred": 125.9250859884464,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D10",
+      "time": 0.0,
+      "source_row": 35,
+      "record_state": "aggregate",
+      "observation": 97.46440122248677,
+      "pred": 135.0,
+      "ipred": 104.76814038393991,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D10",
+      "time": 3.0,
+      "source_row": 36,
+      "record_state": "aggregate",
+      "observation": 90.49986356728479,
+      "pred": 102.8717713437244,
+      "ipred": 79.83469183969503,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D10",
+      "time": 7.0,
+      "source_row": 37,
+      "record_state": "aggregate",
+      "observation": 92.20128686190657,
+      "pred": 111.04364917600601,
+      "ipred": 86.1765626225025,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D10",
+      "time": 14.0,
+      "source_row": 38,
+      "record_state": "aggregate",
+      "observation": 94.98571446387197,
+      "pred": 125.29155689628362,
+      "ipred": 97.23380143098515,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D10",
+      "time": 28.0,
+      "source_row": 39,
+      "record_state": "aggregate",
+      "observation": 98.73463538396447,
+      "pred": 133.72486811942824,
+      "ipred": 103.77856134442527,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D100",
+      "time": 0.0,
+      "source_row": 47,
+      "record_state": "aggregate",
+      "observation": 108.72568170355301,
+      "pred": 135.0,
+      "ipred": 124.13348968898681,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D100",
+      "time": 3.0,
+      "source_row": 48,
+      "record_state": "aggregate",
+      "observation": 65.549895968441,
+      "pred": 41.764174277004,
+      "ipred": 38.40246002186392,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D100",
+      "time": 7.0,
+      "source_row": 49,
+      "record_state": "aggregate",
+      "observation": 64.40550080582602,
+      "pred": 43.742135936722235,
+      "ipred": 40.22121168507998,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D100",
+      "time": 14.0,
+      "source_row": 50,
+      "record_state": "aggregate",
+      "observation": 79.68629415539745,
+      "pred": 76.7206814879823,
+      "ipred": 70.54522773438167,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D100",
+      "time": 28.0,
+      "source_row": 51,
+      "record_state": "aggregate",
+      "observation": 103.02788331670834,
+      "pred": 123.30764979249908,
+      "ipred": 113.38228952367555,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D30",
+      "time": 0.0,
+      "source_row": 41,
+      "record_state": "aggregate",
+      "observation": 136.86913028624895,
+      "pred": 135.0,
+      "ipred": 150.65230588441486,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D30",
+      "time": 3.0,
+      "source_row": 42,
+      "record_state": "aggregate",
+      "observation": 109.01291285330743,
+      "pred": 72.61464597506311,
+      "ipred": 81.03379905254236,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D30",
+      "time": 7.0,
+      "source_row": 43,
+      "record_state": "aggregate",
+      "observation": 108.5834609536068,
+      "pred": 82.34724764389667,
+      "ipred": 91.89482919426831,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D30",
+      "time": 14.0,
+      "source_row": 44,
+      "record_state": "aggregate",
+      "observation": 125.62511884697763,
+      "pred": 109.68676040048315,
+      "ipred": 122.4041705801046,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D30",
+      "time": 28.0,
+      "source_row": 45,
+      "record_state": "aggregate",
+      "observation": 133.59740985445768,
+      "pred": 131.25066561146625,
+      "ipred": 146.46826308654298,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D300",
+      "time": 0.0,
+      "source_row": 53,
+      "record_state": "aggregate",
+      "observation": 107.6602340119565,
+      "pred": 135.0,
+      "ipred": 124.40692363957102,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D300",
+      "time": 3.0,
+      "source_row": 54,
+      "record_state": "aggregate",
+      "observation": 51.185843884638075,
+      "pred": 26.3495256725052,
+      "ipred": 24.281947220586947,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D300",
+      "time": 7.0,
+      "source_row": 55,
+      "record_state": "aggregate",
+      "observation": 36.175114774607295,
+      "pred": 19.189878595716483,
+      "ipred": 17.684100458181963,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D300",
+      "time": 14.0,
+      "source_row": 56,
+      "record_state": "aggregate",
+      "observation": 56.995445741381644,
+      "pred": 41.487348831494,
+      "ipred": 38.23195063454735,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T02-D300",
+      "time": 28.0,
+      "source_row": 57,
+      "record_state": "aggregate",
+      "observation": 99.42618612011928,
+      "pred": 105.29272803364678,
+      "ipred": 97.03070137957324,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D0",
+      "time": 0.0,
+      "source_row": 58,
+      "record_state": "aggregate",
+      "observation": 85.46705684556149,
+      "pred": 135.0,
+      "ipred": 85.0918705989364,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D0",
+      "time": 3.0,
+      "source_row": 59,
+      "record_state": "aggregate",
+      "observation": 85.51403549806237,
+      "pred": 135.0,
+      "ipred": 85.0918705989364,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D0",
+      "time": 7.0,
+      "source_row": 60,
+      "record_state": "aggregate",
+      "observation": 84.28578885546976,
+      "pred": 135.0,
+      "ipred": 85.0918705989364,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D0",
+      "time": 14.0,
+      "source_row": 61,
+      "record_state": "aggregate",
+      "observation": 85.08357303777399,
+      "pred": 135.0,
+      "ipred": 85.0918705989364,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D0",
+      "time": 28.0,
+      "source_row": 62,
+      "record_state": "aggregate",
+      "observation": 84.70675213241493,
+      "pred": 135.0,
+      "ipred": 85.0918705989364,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D10",
+      "time": 0.0,
+      "source_row": 64,
+      "record_state": "aggregate",
+      "observation": 120.831530512661,
+      "pred": 135.0,
+      "ipred": 126.78664566630603,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D10",
+      "time": 3.0,
+      "source_row": 65,
+      "record_state": "aggregate",
+      "observation": 111.13656440417422,
+      "pred": 102.8717713437244,
+      "ipred": 96.61308054914552,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D10",
+      "time": 7.0,
+      "source_row": 66,
+      "record_state": "aggregate",
+      "observation": 112.61501961288113,
+      "pred": 111.04364917600601,
+      "ipred": 104.28778510089988,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D10",
+      "time": 14.0,
+      "source_row": 67,
+      "record_state": "aggregate",
+      "observation": 114.86064266383694,
+      "pred": 125.29155689628362,
+      "ipred": 117.66885890692348,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D10",
+      "time": 28.0,
+      "source_row": 68,
+      "record_state": "aggregate",
+      "observation": 115.6768344444322,
+      "pred": 133.72486811942824,
+      "ipred": 125.58909260410594,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D100",
+      "time": 0.0,
+      "source_row": 76,
+      "record_state": "aggregate",
+      "observation": 99.36497651231397,
+      "pred": 135.0,
+      "ipred": 114.13498706811966,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D100",
+      "time": 3.0,
+      "source_row": 77,
+      "record_state": "aggregate",
+      "observation": 63.86855197764659,
+      "pred": 41.764174277004,
+      "ipred": 35.30928107472786,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D100",
+      "time": 7.0,
+      "source_row": 78,
+      "record_state": "aggregate",
+      "observation": 59.84957823189339,
+      "pred": 43.742135936722235,
+      "ipred": 36.98153888780667,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D100",
+      "time": 14.0,
+      "source_row": 79,
+      "record_state": "aggregate",
+      "observation": 75.72522782109439,
+      "pred": 76.7206814879823,
+      "ipred": 64.8630653565448,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D100",
+      "time": 28.0,
+      "source_row": 80,
+      "record_state": "aggregate",
+      "observation": 95.58647515815709,
+      "pred": 123.30764979249908,
+      "ipred": 104.24975717440323,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D30",
+      "time": 0.0,
+      "source_row": 70,
+      "record_state": "aggregate",
+      "observation": 100.77490295166128,
+      "pred": 135.0,
+      "ipred": 110.97824902218906,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D30",
+      "time": 3.0,
+      "source_row": 71,
+      "record_state": "aggregate",
+      "observation": 81.19095569367875,
+      "pred": 72.61464597506311,
+      "ipred": 59.69367064670695,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D30",
+      "time": 7.0,
+      "source_row": 72,
+      "record_state": "aggregate",
+      "observation": 81.46361211926059,
+      "pred": 82.34724764389667,
+      "ipred": 67.6944649385254,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D30",
+      "time": 14.0,
+      "source_row": 73,
+      "record_state": "aggregate",
+      "observation": 88.49693364743563,
+      "pred": 109.68676040048315,
+      "ipred": 90.16921741295526,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D30",
+      "time": 28.0,
+      "source_row": 74,
+      "record_state": "aggregate",
+      "observation": 96.14813795642213,
+      "pred": 131.25066561146625,
+      "ipred": 107.89606756993157,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D300",
+      "time": 0.0,
+      "source_row": 82,
+      "record_state": "aggregate",
+      "observation": 115.89875646543837,
+      "pred": 135.0,
+      "ipred": 131.83485339318048,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D300",
+      "time": 3.0,
+      "source_row": 83,
+      "record_state": "aggregate",
+      "observation": 55.00363012021604,
+      "pred": 26.3495256725052,
+      "ipred": 25.7317427139858,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D300",
+      "time": 7.0,
+      "source_row": 84,
+      "record_state": "aggregate",
+      "observation": 49.67954263198701,
+      "pred": 19.189878595716483,
+      "ipred": 18.73996014568658,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D300",
+      "time": 14.0,
+      "source_row": 85,
+      "record_state": "aggregate",
+      "observation": 62.44070521062957,
+      "pred": 41.487348831494,
+      "ipred": 40.51465513210198,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T03-D300",
+      "time": 28.0,
+      "source_row": 86,
+      "record_state": "aggregate",
+      "observation": 105.57989134669756,
+      "pred": 105.29272803364678,
+      "ipred": 102.82408668022471,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D0",
+      "time": 0.0,
+      "source_row": 87,
+      "record_state": "aggregate",
+      "observation": 86.05240656772735,
+      "pred": 135.0,
+      "ipred": 87.83146635763843,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D0",
+      "time": 3.0,
+      "source_row": 88,
+      "record_state": "aggregate",
+      "observation": 86.16316311776798,
+      "pred": 135.0,
+      "ipred": 87.83146635763843,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D0",
+      "time": 7.0,
+      "source_row": 89,
+      "record_state": "aggregate",
+      "observation": 87.10372205145589,
+      "pred": 135.0,
+      "ipred": 87.83146635763843,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D0",
+      "time": 14.0,
+      "source_row": 90,
+      "record_state": "aggregate",
+      "observation": 87.50602105606656,
+      "pred": 135.0,
+      "ipred": 87.83146635763843,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D0",
+      "time": 28.0,
+      "source_row": 91,
+      "record_state": "aggregate",
+      "observation": 88.50964157360478,
+      "pred": 135.0,
+      "ipred": 87.83146635763843,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D10",
+      "time": 0.0,
+      "source_row": 93,
+      "record_state": "aggregate",
+      "observation": 108.09714402989758,
+      "pred": 135.0,
+      "ipred": 112.45683191433432,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D10",
+      "time": 3.0,
+      "source_row": 94,
+      "record_state": "aggregate",
+      "observation": 96.97359915199033,
+      "pred": 102.8717713437244,
+      "ipred": 85.69357524319516,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D10",
+      "time": 7.0,
+      "source_row": 95,
+      "record_state": "aggregate",
+      "observation": 98.26334666690934,
+      "pred": 111.04364917600601,
+      "ipred": 92.50086125741265,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D10",
+      "time": 14.0,
+      "source_row": 96,
+      "record_state": "aggregate",
+      "observation": 102.92495127408827,
+      "pred": 125.29155689628362,
+      "ipred": 104.36956524998888,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D10",
+      "time": 28.0,
+      "source_row": 97,
+      "record_state": "aggregate",
+      "observation": 104.54996798458603,
+      "pred": 133.72486811942824,
+      "ipred": 111.39462995716454,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D100",
+      "time": 0.0,
+      "source_row": 105,
+      "record_state": "aggregate",
+      "observation": 87.17496068691324,
+      "pred": 135.0,
+      "ipred": 101.9253962427768,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D100",
+      "time": 3.0,
+      "source_row": 106,
+      "record_state": "aggregate",
+      "observation": 55.69443666671819,
+      "pred": 41.764174277004,
+      "ipred": 31.532070551160622,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D100",
+      "time": 7.0,
+      "source_row": 107,
+      "record_state": "aggregate",
+      "observation": 45.98127106545566,
+      "pred": 43.742135936722235,
+      "ipred": 33.02543857548957,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D100",
+      "time": 14.0,
+      "source_row": 108,
+      "record_state": "aggregate",
+      "observation": 68.04454735280697,
+      "pred": 76.7206814879823,
+      "ipred": 57.92433861364802,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D100",
+      "time": 28.0,
+      "source_row": 109,
+      "record_state": "aggregate",
+      "observation": 86.02381399366224,
+      "pred": 123.30764979249908,
+      "ipred": 93.09763881620738,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D30",
+      "time": 0.0,
+      "source_row": 99,
+      "record_state": "aggregate",
+      "observation": 94.78116881033806,
+      "pred": 135.0,
+      "ipred": 103.30745778992133,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D30",
+      "time": 3.0,
+      "source_row": 100,
+      "record_state": "aggregate",
+      "observation": 78.13641684891215,
+      "pred": 72.61464597506311,
+      "ipred": 55.56765776015343,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D30",
+      "time": 7.0,
+      "source_row": 101,
+      "record_state": "aggregate",
+      "observation": 74.05265349803517,
+      "pred": 82.34724764389667,
+      "ipred": 63.01543898136395,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D30",
+      "time": 14.0,
+      "source_row": 102,
+      "record_state": "aggregate",
+      "observation": 85.5598906344665,
+      "pred": 109.68676040048315,
+      "ipred": 83.93674170013446,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D30",
+      "time": 28.0,
+      "source_row": 103,
+      "record_state": "aggregate",
+      "observation": 88.32251277655163,
+      "pred": 131.25066561146625,
+      "ipred": 100.43831600637466,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D300",
+      "time": 0.0,
+      "source_row": 111,
+      "record_state": "aggregate",
+      "observation": 82.97584010791473,
+      "pred": 135.0,
+      "ipred": 96.46166234573255,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D300",
+      "time": 3.0,
+      "source_row": 112,
+      "record_state": "aggregate",
+      "observation": 40.89895142716911,
+      "pred": 26.3495256725052,
+      "ipred": 18.82754533655958,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D300",
+      "time": 7.0,
+      "source_row": 113,
+      "record_state": "aggregate",
+      "observation": 30.941016051519032,
+      "pred": 19.189878595716483,
+      "ipred": 13.711758785533368,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D300",
+      "time": 14.0,
+      "source_row": 114,
+      "record_state": "aggregate",
+      "observation": 43.62523894963755,
+      "pred": 41.487348831494,
+      "ipred": 29.64398930327773,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    },
+    {
+      "subject": "T04-D300",
+      "time": 28.0,
+      "source_row": 115,
+      "record_state": "aggregate",
+      "observation": 74.9483816801455,
+      "pred": 105.29272803364678,
+      "ipred": 75.2349023711541,
+      "res": null,
+      "ires": null,
+      "wres": null,
+      "iwres": null,
+      "cwres": null,
+      "pde": null,
+      "npde": null,
+      "geometric_leverage": null,
+      "geodesic_residual": null
+    }
+  ],
+  "provenance": {
+    "cwres_linearization": "FOCE/Laplace first-order Jacobian around empirical Bayes mode eta_hat",
+    "npde_replicates": null,
+    "npde_seed": null,
+    "shrinkage_definition": "sd_shrinkage = 1 - SD(EBE)/omega; var_shrinkage = 1 - Var(EBE)/omega^2; epsilon_shrinkage = 1 - SD(IWRES)",
+    "geometry_metric": "d_info^2 = eta_hat^T (J^T Sigma^{-1} J) eta_hat; leverage = diag(J (J^T Sigma^{-1} J + Omega^{-1})^{-1} J^T Sigma^{-1})"
+  },
+  "variability": [
+    {
+      "parameter_id": "R0",
+      "eta_id": "ETA_R0",
+      "domain": "positive",
+      "typical_value": 135.0,
+      "omega": 0.22,
+      "intrinsic_riemannian_dispersion": 0.22,
+      "conventional_integration_cv_percent": 22.26890377442155,
+      "conventional_delta_cv_percent": 22.0,
+      "natural_mean": 138.30685151958528,
+      "natural_variance": 948.6042525218108,
+      "natural_standard_deviation": 30.799419678328533,
+      "provenance": {
+        "chart": "log_positive",
+        "quadrature_method": "Gauss-Hermite (Golub-Welsch)",
+        "quadrature_nodes": 32,
+        "literature_reference": "Prybylski (2024) Clin Pharmacokinet, doi:10.1007/s40262-023-01343-2"
+      }
+    }
+  ],
+  "eta_level_diagnostics_computed": true
+}

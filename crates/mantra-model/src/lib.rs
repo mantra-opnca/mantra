@@ -1532,6 +1532,19 @@ pub struct AggregateTerm {
     pub id: SemanticId,
     pub observation: AggregateObservationSource,
     pub likelihood: Box<ObservationLikelihood>,
+    /// An optional **guard**: the term contributes only to records where this expression is
+    /// positive, and contributes exactly zero elsewhere (issue #206). It must read only record
+    /// data — typically `has_summary` — never a parameter or a random effect, so which terms apply
+    /// to a record is a property of the data and not of where the optimizer currently stands.
+    ///
+    /// This is what lets one endpoint score a meta-analysis whose trials **report different
+    /// summaries**: a term guarded on `has_summary("sd")` scores the trials that reported a mean,
+    /// a term guarded on `has_summary("q1")` scores the trials that reported quartiles, and a
+    /// record takes only the terms its own reporting style supplies. Without it such a dataset
+    /// would need two endpoints, which cannot share the residual parameters they both inform
+    /// (issue #46).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<Expression>,
 }
 
 /// Which of an aggregate record's reported quantities a term scores. This rebinding is the whole
@@ -12452,51 +12465,89 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
     /// `AggregateLikelihood` term list, so the composite is demonstrably sugar over the general
     /// kind rather than a parallel scoring rule.
     fn desugar_mbma_composites(&self) -> Result<ScientificModel> {
-        if !self.endpoints.iter().any(|endpoint| {
+        let composite = |likelihood: &ObservationLikelihood| {
             matches!(
-                endpoint.likelihood,
+                likelihood,
                 ObservationLikelihood::MbmaTruncatedSummary { .. }
                     | ObservationLikelihood::MbmaOrderStatisticSummary { .. }
             )
-        }) {
+        };
+        let anywhere = self.endpoints.iter().any(|endpoint| {
+            composite(&endpoint.likelihood)
+                || matches!(&endpoint.likelihood, ObservationLikelihood::AggregateLikelihood { terms }
+                    if terms.iter().any(|term| composite(&term.likelihood)))
+        });
+        if !anywhere {
             return Ok(self.clone());
         }
         let mut model = self.clone();
         for endpoint in &mut model.endpoints {
-            let error = match &endpoint.likelihood {
-                ObservationLikelihood::MbmaTruncatedSummary { error, .. }
-                | ObservationLikelihood::MbmaOrderStatisticSummary { error, .. } => error.clone(),
-                _ => continue,
-            };
-            for shape in tbs_error_shape_parameters(&error) {
-                require_transform_both_sides_shape_parameter(&shape, &endpoint.id, self)?;
+            if composite(&endpoint.likelihood) {
+                let terms = self.mbma_composite_terms(&endpoint.id, &endpoint.likelihood)?;
+                endpoint.likelihood = ObservationLikelihood::AggregateLikelihood { terms };
+                continue;
             }
-            let terms = match &endpoint.likelihood {
-                ObservationLikelihood::MbmaTruncatedSummary {
-                    sample_size,
-                    censoring,
-                    ..
-                } => mbma::truncated_summary_terms(
-                    &endpoint.id,
-                    &error,
-                    sample_size,
-                    censoring.as_ref(),
-                )?,
-                ObservationLikelihood::MbmaOrderStatisticSummary {
-                    sample_size,
-                    quantiles,
-                    ..
-                } => mbma::order_statistic_summary_terms(
-                    &endpoint.id,
-                    &error,
-                    sample_size,
-                    quantiles,
-                )?,
-                _ => unreachable!("matched above"),
+            let ObservationLikelihood::AggregateLikelihood { terms } = &endpoint.likelihood else {
+                continue;
             };
-            endpoint.likelihood = ObservationLikelihood::AggregateLikelihood { terms };
+            // A composite used as a *term* lowers into the outer list rather than nesting: it is
+            // already a term list, so splicing it in is what "a composite is sugar over terms"
+            // means. The outer term's id prefixes the spliced ids so errors still name where a
+            // term came from, and its guard rides along on every one of them — which is what lets
+            // a guarded `mbma_truncated_summary` and a guarded `mbma_order_statistic_summary` sit
+            // on one endpoint and score the trials that reported each.
+            let mut lowered = Vec::with_capacity(terms.len());
+            for term in terms {
+                if !composite(&term.likelihood) {
+                    lowered.push(term.clone());
+                    continue;
+                }
+                if !matches!(term.observation, AggregateObservationSource::Value) {
+                    return Err(MantraError::Validation(format!(
+                        "endpoint {}: aggregate term '{}' is an MBMA composite, which binds every \
+quantity it scores itself, so its observation must be the record's own value",
+                        endpoint.id.0, term.id.0
+                    )));
+                }
+                let inner = self.mbma_composite_terms(&endpoint.id, &term.likelihood)?;
+                for mut spliced in inner {
+                    spliced.id = SemanticId(format!("{}.{}", term.id.0, spliced.id.0));
+                    spliced.when = term.when.clone();
+                    lowered.push(spliced);
+                }
+            }
+            endpoint.likelihood = ObservationLikelihood::AggregateLikelihood { terms: lowered };
         }
         Ok(model)
+    }
+
+    /// The term list one MBMA composite lowers to, with its error model's shape parameters checked.
+    fn mbma_composite_terms(
+        &self,
+        endpoint: &SemanticId,
+        likelihood: &ObservationLikelihood,
+    ) -> Result<Vec<AggregateTerm>> {
+        let error = match likelihood {
+            ObservationLikelihood::MbmaTruncatedSummary { error, .. }
+            | ObservationLikelihood::MbmaOrderStatisticSummary { error, .. } => error,
+            _ => unreachable!("only called for a composite"),
+        };
+        for shape in tbs_error_shape_parameters(error) {
+            require_transform_both_sides_shape_parameter(&shape, endpoint, self)?;
+        }
+        match likelihood {
+            ObservationLikelihood::MbmaTruncatedSummary {
+                sample_size,
+                censoring,
+                ..
+            } => mbma::truncated_summary_terms(endpoint, error, sample_size, censoring.as_ref()),
+            ObservationLikelihood::MbmaOrderStatisticSummary {
+                sample_size,
+                quantiles,
+                ..
+            } => mbma::order_statistic_summary_terms(endpoint, error, sample_size, quantiles),
+            _ => unreachable!("only called for a composite"),
+        }
     }
 
     /// Desugars every endpoint's `aggregate_likelihood` (issue #206) into an equivalent `Custom`
@@ -14245,7 +14296,7 @@ fn require_likelihood_only_operator(name: &str, allowed: bool) -> Result<()> {
 
 /// True when every leaf of `expression` is a constant or one of the record's data leaves
 /// (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`) — the only operands `Expression::Select` may compare.
-fn expression_reads_only_data(expression: &Expression) -> bool {
+pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
     match expression {
         Expression::Constant { .. }
         | Expression::Observation

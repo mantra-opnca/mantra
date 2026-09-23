@@ -13,6 +13,7 @@ landed in stages.
 | 4b | `mbma_order_statistic_summary`: the exact order-statistic likelihood for a reported median and IQR, on the **continuous-rank** convention `r = p(n+1)` (decided by the project owner) | **Complete** |
 | 5 | **Parameter recovery** through the default `Rtr`, from independently generated underlying samples, with the naive alternatives as controls | **Complete** — the primary evidence; see "Recovery" below |
 | 6 | Numerical-approximation evidence: a committed scipy/Monte-Carlo grid bounding 4a's central-limit approximation as a function of `k` and the censored fraction, with generated tables and figures | **Complete** — secondary to recovery; see "The central-limit approximation" below |
+| 7 | `when` guards on aggregate terms and composites usable *as* terms, so one endpoint scores a meta-analysis whose trials reported different summaries; the worked indirect-response biomarker example | **Complete** — see "A biomarker meta-analysis" below |
 
 The kinds themselves are documented, with their formulas and scope, in
 [`docs/likelihood-library.md`](../../docs/likelihood-library.md) ("Aggregate likelihoods" and
@@ -192,6 +193,70 @@ same record do exactly the intended thing, and recover `SIGMA_ADD` to −0.5% (t
 dispersion term reads no `prediction`, so it contributes exactly zero expected information about it
 and the aggregate stays closed-form.
 
+## Stage 7: one endpoint, several reporting styles
+
+A meta-analysis is rarely reported one way. Some trials publish a mean, an SD and a count below the
+assay's limit; others publish a median and an interquartile range. Both describe the same endpoint
+with the same between-patient SD, so they cannot be split across two endpoints — endpoints own
+disjoint residual parameters (issue #46), and that is the same constraint the dispersion note above
+records.
+
+What makes one endpoint score both is a **guard**: `when`, an optional data-only expression on an
+aggregate term. The term contributes where the guard is positive and exactly zero elsewhere, so a
+term guarded on `has_summary("sd")` scores the trials that reported a mean and one guarded on
+`has_summary("q1")` scores the trials that reported quartiles. `select` evaluates only the branch it
+takes, so a guarded term never reads a statistic its record does not carry, and a trial that did not
+publish a summary declares it **missing** rather than omitting the key — absence is still an error.
+
+Two smaller pieces make that usable rather than merely possible. A named composite may be a
+**term**: `mbma_truncated_summary` and `mbma_order_statistic_summary` are already term lists, so
+they lower into the outer list rather than nesting, carrying the outer guard onto each spliced term.
+And because every term may be guarded, a record no guard matches would sum to exactly zero — a
+negative log-likelihood of zero is a probability of one, which would *flatter* a fit whose guards
+missed a reporting style — so the desugaring makes such a record `-ln 0` instead.
+
+### Stage 7 evidence (every commit)
+
+`crates/mantra-engine/tests/aggregate_term_guards.rs`:
+
+| Invariant | Oracle | Negative control |
+|---|---|---|
+| A guarded term contributes its own density where its guard holds, and nothing elsewhere | Two hand-computed Gaussians, one per reporting style, differing by more than a nat | A guard that leaked gives their *sum*, which matches neither |
+| A guarded term never evaluates on a record that cannot supply what it reads | A term dividing by `q1` stays finite on a record that reports no `q1` | — |
+| A record no guard matches is not scored as certain | The contribution must be non-finite, never zero | Zero is the failure this exists to catch |
+| A guard is a property of the data | A guard reading a parameter is rejected by name | — |
+| A composite means the same thing as a term as it does alone | Each record scored by the guarded composite equals the standalone composite's answer to 1e-12 | The two composites disagree by more than a nat, so one running for both records fails |
+| A composite term binds the record's own value | An `observation` naming a statistic is rejected by name | — |
+| The committed worked example stays scorable | The biomarker fixture scores finitely, and widening every reported IQR or halving every below-limit count both move the objective | A reporting style that stopped being scored moves nothing |
+
+<!-- example:start -->
+### A biomarker meta-analysis whose trials reported different summaries
+
+20 published arms across 4 trials of a drug that suppresses production of a biomarker: an indirect-response model `dR/dt = KOUT*(R0*IC50/(IC50 + Drug) - R)` on a drug with known PK. 50 of the 100 published summaries are a **mean and SD**, 50 are a **median and interquartile range**, and every one of them reports how many patients fell below that trial's own assay limit — up to 74% of an arm in the trials reporting means and 24% in those reporting quartiles. The two styles describe the same biomarker with the same between-patient SD, so they cannot be split across two endpoints (issue #46); one `aggregate_likelihood` scores both, each term guarded on the reporting style it describes:
+
+| term | guard | what it scores |
+|---|---|---|
+| `reported_mean` | `has_summary("sd")` | `mbma_truncated_summary`: the reported mean against the truncated moments, jointly with the count below the limit |
+| `reported_quartiles` | `has_summary("q1")` | `mbma_order_statistic_summary`: the exact joint density of the reported median and quartiles |
+| `quartile_trial_blq_count` | `has_summary("q1")` | a hand-written `custom` term: the count below the limit **conditional on the reported first quartile**, exactly `Binomial(0.25(n+1) - 1, F(c)/F(q1))` |
+
+The first two are the named composites used as *terms* — they lower into the outer list rather than nesting. The third is the general mechanism doing what no named kind covers: the unconditional `Binomial(n, F(c))` would double-count what the quartiles already say, and conditioning on `q1` is what makes the factorization exact.
+
+The patient-level data are drawn and summarised by [`generate_mbma_biomarker_trials.py`](../scripts/generate_mbma_biomarker_trials.py) with scipy, never by MANTRA's own simulation, then fitted through the default `Rtr` from a start 2.0x off on $K_{out}$ and 0.33x off on $IC_{50}$.
+
+| parameter | truth | start | fitted | rel. err | control | rel. err |
+|---|--:|--:|--:|--:|--:|--:|
+| `R0` | 100 | 135 | 99.72 | -0.3% | 99.4 | -0.6% |
+| `KOUT` | 0.35 | 0.7 | 0.3515 | +0.4% | 0.3356 | -4.1% |
+| `IC50` | 60 | 20 | 58.85 | -1.9% | 63.22 | +5.4% |
+| `SIGMA_ADD` | 12 | 22 | 11.66 | -2.8% | 19.88 | +65.7% |
+| `OMEGA_R0` | 0.15 | 0.22 | 0.1427 | -4.9% | 0.1418 | -5.5% |
+
+The control is the same structural model and the same data scored the way standard practice scores them: every published value read as a plain mean of `n` patients — the medians included, as the Wan/Luo conversion would — with no correction for the patients below each assay's limit. It recovers the structural parameters passably and the between-patient SD at +65.7%, because that is the parameter both corrections bear on.
+
+![Biomarker meta-analysis](assets/mbma-biomarker-meta-analysis.png)
+<!-- example:end -->
+
 ## Stage 4: the derivation
 
 The motivating composite is the joint likelihood of a reported mean and SD when part of the
@@ -360,6 +425,14 @@ $\operatorname{Cov}(\bar Y, S^2)$ scope note above, unchanged.
   moments both earn their place). RQ2 is answered by stage 6: the approximation costs no
   consistency, and misstates a model-based standard error by under 5% from $k \ge 20$ retained
   observations at any censored fraction. RQ4 and RQ5's magnitudes remain unmeasured.
+- With several guarded `value` terms, **simulation** draws every record from the first one's
+  sampler, so simulating a mixed-reporting dataset puts every record on one style's scale; `E[Y]`
+  for diagnostics does follow the guards. Nothing statically proves a guard set covers the data
+  either — what is enforced is that a record no guard matches contributes `-ln 0` rather than zero.
+- The biomarker example's conditional-binomial term is exact only while fewer than a quarter of an
+  arm is below the assay limit, which is the same condition under which that arm could report a
+  first quartile above the limit at all. Outside it the term's `lgamma` argument goes non-positive
+  and the record is rejected rather than scored; the generator refuses to publish such a summary.
 - Standard errors reported from `mbma_truncated_summary`'s own curvature are optimistic on records
   with few retained observations under heavy censoring (1.37x at $k = 2$, 90% censored). MANTRA has
   no sandwich/robust covariance surface to correct that with; the grid says when it matters.

@@ -268,6 +268,17 @@
         },
         "observation": {
           "$ref": "#/$defs/AggregateObservationSource"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An optional **guard**: the term contributes only to records where this expression is\npositive, and contributes exactly zero elsewhere (issue #206). It must read only record\ndata — typically `has_summary` — never a parameter or a random effect, so which terms apply\nto a record is a property of the data and not of where the optimizer currently stands.\n\nThis is what lets one endpoint score a meta-analysis whose trials **report different\nsummaries**: a term guarded on `has_summary(\"sd\")` scores the trials that reported a mean,\na term guarded on `has_summary(\"q1\")` scores the trials that reported quartiles, and a\nrecord takes only the terms its own reporting style supplies. Without it such a dataset\nwould need two endpoints, which cannot share the residual parameters they both inform\n(issue #46)."
         }
       },
       "required": [

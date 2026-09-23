@@ -296,6 +296,7 @@ fn count_term(
     ));
     AggregateTerm {
         id: id.clone(),
+        when: None,
         observation: AggregateObservationSource::Summary {
             statistic: censoring.count.clone(),
         },
@@ -355,6 +356,7 @@ fn mean_term(
     ]);
     AggregateTerm {
         id: id.clone(),
+        when: None,
         observation: AggregateObservationSource::Value,
         likelihood: Box::new(ObservationLikelihood::Custom {
             parameters,
@@ -383,6 +385,7 @@ fn uncensored_terms(
     let residual = sub(Expression::Observation, Expression::Prediction);
     vec![AggregateTerm {
         id: id.clone(),
+        when: None,
         observation: AggregateObservationSource::Value,
         likelihood: Box::new(ObservationLikelihood::Custom {
             parameters,
@@ -650,6 +653,7 @@ pub(crate) fn order_statistic_summary_terms(
 
     Ok(vec![AggregateTerm {
         id: SemanticId("order_statistics".into()),
+        when: None,
         observation: AggregateObservationSource::Value,
         likelihood: Box::new(ObservationLikelihood::Custom {
             parameters: crate::tbs_error_parameter_ids(error),

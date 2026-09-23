@@ -34,9 +34,54 @@ use std::collections::BTreeMap;
 use mantra_types::{MantraError, Result, SemanticId};
 
 use crate::{
-    distributions, AggregateObservationSource, AggregateTerm, ExpectedInformationSupport,
-    Expression, ObservationLikelihood,
+    distributions, expression_reads_only_data, AggregateObservationSource, AggregateTerm,
+    ExpectedInformationSupport, Expression, ObservationLikelihood, SelectComparison,
 };
+
+/// Wraps `expression` so it contributes only where `guard` is positive, and exactly zero elsewhere.
+///
+/// `select` evaluates only the branch it takes, so a guarded term's expressions never run on a
+/// record that does not carry the statistics they read — which is what makes a term reading
+/// `summary("q1")` safe on a record that reported a mean instead. The guard is required to read
+/// only data, so the branch a record takes cannot move as the optimizer moves.
+fn select_on(guard: &Expression, then: Expression, otherwise: Expression) -> Expression {
+    Expression::Select {
+        cmp: SelectComparison::Gt,
+        lhs: Box::new(guard.clone()),
+        rhs: Box::new(Expression::Constant { value: 0.0 }),
+        then: Box::new(then),
+        otherwise: Box::new(otherwise),
+    }
+}
+
+fn guarded(guard: &Expression, expression: Expression) -> Expression {
+    select_on(guard, expression, Expression::Constant { value: 0.0 })
+}
+
+/// When *every* term is guarded, a record matching no guard would be scored as exactly zero — a
+/// log-likelihood of zero is a probability of one, so an author whose guards miss a reporting style
+/// would get a silently flattering fit rather than an error.
+///
+/// This wraps the combined contribution so such a record is `-ln 0` instead: `select` takes only
+/// the branch it needs, so the coverage count is paid nowhere else, and the branch is a real
+/// expression rather than a folded constant. A record every guard misses then fails loudly wherever
+/// a non-finite contribution is caught.
+fn require_covered(guards: &[Expression], expression: Expression) -> Expression {
+    let coverage = Expression::Add {
+        args: guards.to_vec(),
+    };
+    Expression::Select {
+        cmp: SelectComparison::Gt,
+        lhs: Box::new(coverage.clone()),
+        rhs: Box::new(Expression::Constant { value: 0.0 }),
+        then: Box::new(expression),
+        otherwise: Box::new(Expression::Negate {
+            arg: Box::new(Expression::Log {
+                arg: Box::new(coverage),
+            }),
+        }),
+    }
+}
 
 /// A likelihood reduced to the expression slots a `custom` likelihood declares. Every kind that may
 /// appear as an aggregate term can be put in this form at compile time, before parameter values are
@@ -381,6 +426,16 @@ pub(crate) fn combine(terms: &[AggregateTerm]) -> Result<LikelihoodParts> {
                 term.id.0
             )));
         }
+        if let Some(guard) = &term.when {
+            if !expression_reads_only_data(guard) {
+                return Err(MantraError::Validation(format!(
+                    "aggregate_likelihood term '{}' has a `when` guard reading a parameter, a \
+random effect or the prediction; a guard decides which records a term applies to, so it must \
+read only the record's own data (typically has_summary)",
+                    term.id.0
+                )));
+            }
+        }
     }
 
     let mut parameters: Vec<SemanticId> = Vec::new();
@@ -403,7 +458,13 @@ pub(crate) fn combine(terms: &[AggregateTerm]) -> Result<LikelihoodParts> {
                 parameters.push(id);
             }
         }
-        let rebind = |expression: &Expression| rebind_observation(expression, &term.observation);
+        let rebind = |expression: &Expression| {
+            let rebound = rebind_observation(expression, &term.observation);
+            match &term.when {
+                Some(guard) => guarded(guard, rebound),
+                None => rebound,
+            }
+        };
 
         observed_nll = add_optional(observed_nll, Some(rebind(&parts.observed_nll)));
         // A censoring branch is the record's *own* value being unobserved, which only ever changes
@@ -423,22 +484,53 @@ pub(crate) fn combine(terms: &[AggregateTerm]) -> Result<LikelihoodParts> {
             add_optional(interval_censored_nll, branch(&parts.interval_censored_nll));
 
         match parts.fisher_weight {
-            // Every term's weight is with respect to the same prediction, so the weights add.
-            Some(weight) => fisher_weight = add_optional(fisher_weight, Some(weight)),
+            // Every term's weight is with respect to the same prediction, so the weights add — a
+            // guarded term contributing its weight only where it contributes its density.
+            Some(weight) => {
+                let weight = match &term.when {
+                    Some(guard) => guarded(guard, weight),
+                    None => weight,
+                };
+                fisher_weight = add_optional(fisher_weight, Some(weight));
+            }
             None => every_weight = false,
         }
         if matches!(term.observation, AggregateObservationSource::Value) {
-            value_expected_observation = parts.expected_observation;
+            if let Some(expected) = parts.expected_observation {
+                // Several guarded value terms each describe a different reporting style, so `E[Y]`
+                // is selected the same way the density is. A record no guard matches falls through
+                // to the earliest term's value; its *contribution* already fails loudly below, so
+                // this only decides which diagnostic number a broken guard set reports.
+                value_expected_observation =
+                    Some(match (&term.when, value_expected_observation.take()) {
+                        (None, _) | (Some(_), None) => expected,
+                        (Some(guard), Some(previous)) => select_on(guard, expected, previous),
+                    });
+            }
         }
     }
+
+    // Guards are how one endpoint scores a meta-analysis whose trials reported different summaries.
+    // Nothing statically proves the guards cover the data, so coverage is enforced where it can be:
+    // in the record's own contribution.
+    let guards: Vec<Expression> = terms.iter().filter_map(|term| term.when.clone()).collect();
+    let cover = |slot: Expression| -> Expression {
+        if guards.len() == terms.len() {
+            require_covered(&guards, slot)
+        } else {
+            slot
+        }
+    };
 
     let expected_information = combine_expected_information(&supports);
     Ok(LikelihoodParts {
         parameters,
-        observed_nll: observed_nll.expect("a non-empty term list contributes an observed branch"),
-        censored_nll,
-        right_censored_nll,
-        interval_censored_nll,
+        observed_nll: cover(
+            observed_nll.expect("a non-empty term list contributes an observed branch"),
+        ),
+        censored_nll: censored_nll.map(&cover),
+        right_censored_nll: right_censored_nll.map(&cover),
+        interval_censored_nll: interval_censored_nll.map(&cover),
         fisher_weight: every_weight.then_some(fisher_weight).flatten(),
         // Diagnostics read `E[Y]` of the record's own reported value, so only a `value` term can
         // supply it.

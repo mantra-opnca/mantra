@@ -541,6 +541,26 @@ a list of **terms**, each an ordinary likelihood scored against one of them, sum
   on the truncation the count term scores. **A single `custom` term is therefore the general
   one-expression form**, and is a supported idiom: it is checked to agree exactly with the
   multi-term spelling of the same density.
+- **`when`** is an optional **guard**: the term contributes only where the expression is positive,
+  and exactly zero elsewhere. It must read only record data — typically `has_summary` — never a
+  parameter, a random effect or the prediction, so which terms apply to a record is a property of
+  the data and not of where the optimizer currently stands. This is what lets one endpoint score a
+  meta-analysis whose **trials reported different summaries**: a term guarded on
+  `has_summary("sd")` scores the trials that published a mean, one guarded on `has_summary("q1")`
+  scores the trials that published quartiles, and each record takes only the terms its own
+  reporting style supplies. Two endpoints could not do this, because they own disjoint residual
+  parameters (issue #46) and both styles inform the same between-patient SD. A trial that did not
+  publish a summary declares it **missing** (issue #60's declared-values substrate); an absent key
+  is still an error, so "this trial reported no IQR" is said rather than inferred. `select`
+  evaluates only the branch it takes, so a guarded term never reads a statistic its record does not
+  carry. If *every* term is guarded, a record no guard matches would sum to zero — a probability of
+  one — so the desugaring makes that contribution `-ln 0` instead and the record fails loudly.
+- **An MBMA composite may be a term.** `mbma_truncated_summary` and `mbma_order_statistic_summary`
+  are themselves term lists, so used as a term they *lower into the outer list* rather than nesting:
+  their ids are prefixed with the outer term's and the outer `when` rides along on each. The outer
+  term's `observation` must be `{"kind": "value"}`, since a composite binds every quantity it scores
+  itself. `validation/mbma/`'s biomarker meta-analysis is the worked example — two guarded
+  composites and one hand-written `custom` term on one endpoint.
 - **Censoring** is the record's *own* reported value being unobserved, so it changes only the term
   that scores `value`; a term scoring a statistic contributes its ordinary observed density to every
   branch. Censoring of the underlying sample (`m` of `n` below a threshold) is a different thing and
@@ -554,7 +574,10 @@ a list of **terms**, each an ordinary likelihood scored against one of them, sum
   placeholder, so the default `Rtr` still fits it.
 - **Simulation** draws the record's reported value from the term that scores it, using that term's
   own family sampler; the declared statistics are design data and are carried over, not redrawn. An
-  aggregate likelihood with no `value` term cannot simulate a value and says so.
+  aggregate likelihood with no `value` term cannot simulate a value and says so. With several
+  guarded `value` terms the *first* supplies the sampler for every record, so simulating a
+  mixed-reporting dataset draws every record on one style's scale; `E[Y]` for diagnostics does
+  follow the guards.
 - **Architecture**: compiles by desugaring into an equivalent `custom` likelihood
   (`desugar_aggregate_likelihoods`, `crates/mantra-model/src/aggregate.rs`) before any other
   likelihood-kind dispatch runs — the `transform_both_sides`/`sample_size_scaled` precedent — so the
