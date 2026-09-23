@@ -86,6 +86,18 @@ where
     let p = model.fixed_parameter_ids.len();
     let mut records = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
+        // Bind this subject's declared covariate values, if the model reads any (issue #60,
+        // Stage 1) — a provable no-op (no clone, same `model` reference) for every model that
+        // doesn't.
+        let bound;
+        let model = if model.uses_covariates() {
+            bound = model.with_covariates(
+                &mantra_engine::covariates::resolve_subject_covariates(subject),
+            )?;
+            &bound
+        } else {
+            model
+        };
         let eta = eta_at(subject)?;
         let sensitivities = crate::subject_sensitivities(model, subject, &eta, generic_ode_solver)?;
         let base: Vec<_> = sensitivities

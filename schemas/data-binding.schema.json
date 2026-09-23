@@ -216,6 +216,55 @@
         }
       ]
     },
+    "CovariateColumnBinding": {
+      "additionalProperties": false,
+      "description": "Binds one source column to a declared time-invariant covariate (issue #60, Stage 1). Unlike\n[`SeriesColumnBinding`], this is never read as a per-row change: binding collapses a subject's\nrows to one declared value, and a genuinely differing value across that subject's rows is a\nfatal binding error rather than a lowered change — the same source column can be bound either\nway, and the binding declares which semantics apply. `declaration.value` is always\n[`DeclaredValueType::Numeric`] (`EventDeclarations::validate` rejects any other type), so\n`unit_conversion` is required, not optional, and there are no level codes.",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/CovariateDeclaration"
+        },
+        "missing_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code (including the empty cell, `\"\"`) to declared missing state.",
+          "type": "object"
+        },
+        "unit_conversion": {
+          "$ref": "#/$defs/MultiplicativeUnitConversion"
+        }
+      },
+      "required": [
+        "column",
+        "declaration",
+        "unit_conversion"
+      ],
+      "type": "object"
+    },
+    "CovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` must be [`DeclaredValueType::Numeric`]: the `covariate` expression leaf reads it as a\nnumber in arithmetic, so a marker or categorical declaration would have no legal expression\nuse (categorical covariate coding waits on conditional-expression support, issue #187) and is\nrejected rather than accepted-but-unusable, matching [`SummaryStatisticDeclaration`].",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
     "DeclaredValueType": {
       "description": "The value carried by each record of a declared event series.",
       "oneOf": [
@@ -477,7 +526,7 @@
     },
     "SeriesDeclaration": {
       "additionalProperties": false,
-      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues: in this landing only occasion rules consume series, and model expressions cannot\nreference series values (issue #60).",
+      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues (issue #52): occasion rules consume series, and — for a genuinely time-invariant value\n— see [`CovariateDeclaration`] instead. Model expressions still cannot reference a *series*\nvalue directly (issue #60, Stage 2).",
       "properties": {
         "id": {
           "type": "string"
@@ -528,6 +577,13 @@
       },
       "default": {},
       "type": "object"
+    },
+    "covariate_columns": {
+      "description": "Declared time-invariant covariate columns (`mantra.data-binding/v1alpha2`, issue #60,\nStage 1): each subject's rows collapse to one declared value; a differing value across a\nsubject's rows is a fatal binding error, not a lowered change.",
+      "items": {
+        "$ref": "#/$defs/CovariateColumnBinding"
+      },
+      "type": "array"
     },
     "default_route": {
       "anyOf": [

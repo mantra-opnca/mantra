@@ -811,6 +811,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "A declared per-subject covariate's value (issue #60, Stage 1): data, never a function of\nthe parameters, and — unlike `Lag`/`Summary` — subject-constant rather than record-derived,\nso it is legal everywhere an expression is legal (individual-parameter definitions,\n`generic_ode` `derivatives`, and likelihood expressions alike), not just inside likelihood\nexpressions. `id` is resolved against the bound event document's declared covariates, never\nchecked by `compile()` alone (model and data are separate artifacts, exactly like an\n`Endpoint` id) — an unbound or missing-capable covariate is a binding-time error. Reading a\nseries-backed (time-varying) covariate through this leaf is not yet supported (issue #60,\nStage 2).",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "covariate",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {

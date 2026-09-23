@@ -85,8 +85,47 @@ CSV binding does not yet emit aggregate records: they are authored in the canoni
 document. A summary-statistic column binding is separately scoped.
 
 The executable scope is one structural component with one or more continuous endpoints
-(issue #46). Covariates, ADDL/SS, nominal time derivations, offset conversions, and other
-unsupported semantics are rejected rather than partially interpreted.
+(issue #46). A time-invariant covariate is supported (below); ADDL/SS, nominal time derivations,
+offset conversions, and other unsupported semantics are rejected rather than partially
+interpreted.
+
+## Declared covariates
+
+A `mantra.events/v1alpha5` document may declare **covariates** (`covariates`, issue #60, Stage 1):
+per-subject values that are declared once, never read as "whatever column happens to sit at an
+event time" — the deliberate flip side of a series, which is for a value that genuinely changes.
+Each declaration carries an id, a `numeric` value type with its canonical unit and optional bounds,
+and an explicit missingness policy, exactly as a series or dose-tag declaration does; a
+`categorical` or `marker` covariate declaration is rejected, since the `covariate` model-grammar
+leaf reads a number and has no legal use for one yet (categorical covariate coding needs
+conditional-expression support, issue #187).
+
+Every subject must resolve every declared covariate to exactly **one** `covariate_value` record —
+never zero (absence is never read as missing) and never more than one (that would be a series, not
+a covariate). A `Forbidden`-missingness declaration therefore always resolves to a value; a
+declaration whose policy admits missing states may still resolve to an explicit declared missing
+state instead, but a model cannot yet read such a covariate directly (see below).
+
+A `v1alpha2` binding profile may bind source columns to declared covariates
+(`covariate_columns`), mirroring `series_columns`'s shape (declaration, `missing_codes`, a
+required `unit_conversion`) but with the opposite lowering policy: rather than emitting a change
+event whenever the value differs, binding **collapses a subject's rows to its one declared
+value**, and a value that genuinely differs across a subject's rows is a fatal binding error —
+bind that column as a series instead if it varies. The same source column can be bound either way;
+the binding declares which semantics apply.
+
+In the model grammar, `{"op": "covariate", "id": "..."}` is a data leaf: never a function of the
+parameters, and — because a covariate is subject-constant — legal everywhere `fixed` is legal
+(individual-parameter definitions, `generic_ode` `derivatives`, likelihood expressions), not only
+inside likelihood expressions the way `lag`/`summary` are. `compile()` cannot check a `covariate`
+id against anything (model and data are separate artifacts, exactly like an `Endpoint` id); a
+model reading an undeclared covariate, a series-backed one, or one whose declaration admits
+missing states is rejected once a population is bound
+(`mantra_engine::covariates::validate_plan_against_declarations`), naming which case applies.
+
+Time-varying (series-backed) covariates and a declared-imputation time×value interpolation are
+issue #60's remaining open stages (Stage 2/3); a `covariate` id currently must resolve against a
+`covariates` declaration, never a `series` one.
 
 **Endpoints.** In a `mantra.events/v1alpha5` document an observation-class record (`observation`,
 `censored_observation`, `missing_observation`, `excluded_observation`) may carry an `endpoint` id.
@@ -97,9 +136,11 @@ binding maps a source `DVID`-style column through `columns.endpoint` and `endpoi
 (source code -> model endpoint id, mirroring `compartment` / `compartment_mappings`); once the
 column is bound, every observation row must carry a mapped code and an empty or unmapped code fails
 the whole binding. An unbound `DVID` column is still rejected as an unsupported semantic column.
-Same-time observations of different endpoints are legal (observations never mutate state); two records at one time that carry the same explicit `order` are still a duplicate-order error. Future covariate support must follow the per-subject value
-invariants in `AGENTS.md` (issue #60): time-invariant values declared once, time-varying
-values via an explicit function, event series, or declared-imputation mapping — never an
+Same-time observations of different endpoints are legal (observations never mutate state); two
+records at one time that carry the same explicit `order` are still a duplicate-order error.
+Per-subject values, including covariates, follow the invariants in `AGENTS.md` (issue #60):
+time-invariant values declared once (shipped, above), time-varying values via an explicit
+function, event series, or declared-imputation mapping (open, issue #60 Stages 2/3) — never an
 implicit per-row column read. The model package's retained inline `data_bindings` field is a
 deprecated wire-compatibility placeholder; nonempty values are non-executable and direct the
 caller to this standalone artifact.

@@ -213,6 +213,20 @@ impl SubjectLaplaceHessianVectorOperator {
         precomputed: &OmegaPrecomputedDerivatives,
         cache: Option<&SubjectModeCache>,
     ) -> Result<Self> {
+        // Bind this subject's declared covariate values, if the model reads any (issue #60,
+        // Stage 1) — a provable no-op (no clone, same `model` reference) for every model that
+        // doesn't. Only this function's own local computation needs the bound plan; `self.model`
+        // stays `model_shared` (see this function's doc comment on why), so any later per-subject
+        // use of the stored model must bind again itself.
+        let bound;
+        let model = if model.uses_covariates() {
+            bound = model.with_covariates(
+                &mantra_engine::covariates::resolve_subject_covariates(subject),
+            )?;
+            &bound
+        } else {
+            model
+        };
         let p = model.fixed_parameter_ids.len();
         let r = model.residual_parameter_ids().len();
         let seed = cache.and_then(|c| c.seed_for(&subject.subject));
@@ -335,7 +349,17 @@ impl SubjectLaplaceHessianVectorOperator {
             .collect();
 
         Ok(Self {
-            model: model_shared,
+            // `self.model` must itself carry this subject's resolved covariates, not just the
+            // local `model` used above (issue #60, Stage 1): `apply_action` below reads
+            // `self.model` again for every Hessian-vector product this operator computes, well
+            // after this constructor returns. Reusing `model_shared` as-is when the model reads no
+            // covariate keeps the "no per-subject deep clone" property the doc comment above
+            // describes; only a covariate-reading model pays for a fresh `Arc`.
+            model: if model.uses_covariates() {
+                Arc::new(model.clone())
+            } else {
+                model_shared
+            },
             subject: subject.clone(),
             generic_ode_solver: policy.generic_ode_solver,
             p,

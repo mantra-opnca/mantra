@@ -20,7 +20,9 @@
 
 use std::collections::BTreeMap;
 
-use mantra_data::{EventDeclarations, EventKind, MissingnessDeclaration, SeriesValue, SubjectEvents};
+use mantra_data::{
+    EventDeclarations, EventKind, MissingnessDeclaration, SeriesValue, SubjectEvents,
+};
 use mantra_model::{ExecutableModelPlan, SemanticId};
 use mantra_types::{MantraError, Result};
 

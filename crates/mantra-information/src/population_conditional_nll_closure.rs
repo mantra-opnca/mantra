@@ -856,6 +856,19 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
+    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
+    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
+    // `precomputed` (Omega derivatives) is unaffected by `with_covariates`, so binding here is
+    // safe regardless of how it was built.
+    let bound;
+    let model = if model.uses_covariates() {
+        bound = model.with_covariates(&mantra_engine::covariates::resolve_subject_covariates(
+            subject,
+        ))?;
+        &bound
+    } else {
+        model
+    };
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
@@ -1083,6 +1096,17 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
     model.reject_held_zero_omega(
         "subject_laplace_implicit_adjoint_gradient_with_precomputed_cached",
     )?;
+    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
+    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
+    let bound;
+    let model = if model.uses_covariates() {
+        bound = model.with_covariates(&mantra_engine::covariates::resolve_subject_covariates(
+            subject,
+        ))?;
+        &bound
+    } else {
+        model
+    };
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
@@ -1259,6 +1283,20 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
     model.reject_held_zero_omega(
         "subject_laplace_implicit_function_theorem_closure_with_precomputed_cached",
     )?;
+    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
+    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
+    // `fixed_parameter_ids`/`residual_parameter_ids()`/Omega precomputation below are all
+    // unaffected by `with_covariates` (it only sets `resolved_covariates`), so binding here,
+    // before delegating, is safe regardless of how deep this closure's own call tree goes.
+    let bound;
+    let model = if model.uses_covariates() {
+        bound = model.with_covariates(&mantra_engine::covariates::resolve_subject_covariates(
+            subject,
+        ))?;
+        &bound
+    } else {
+        model
+    };
     let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
         model,
         subject,
@@ -2177,6 +2215,223 @@ mod tests {
             .document;
         let population = compile_events(&document.records).unwrap();
         (model, population)
+    }
+
+    /// A one-compartment IV model whose `CL_i` reads `covariate("WT")` (issue #60, Stage 1),
+    /// with a 3-subject population declaring a different weight per subject. Used to check the
+    /// implicit-function-theorem closure and implicit-adjoint gradient paths agree with each
+    /// other on a covariate-reading model — a wrong implementation that resolved the wrong
+    /// subject's covariate (or none at all) for either path would make them disagree.
+    fn covariate_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        use mantra_data::{
+            CanonicalEventDocument, CovariateDeclaration, DeclaredValueType, EventKind,
+            EventRecord, MissingnessDeclaration, SeriesValue,
+        };
+        use mantra_model::{
+            AdministrationRoute, Expression, IndividualParameter, ObservationLikelihood,
+            ParameterDomain, ParameterRole, PopulationParameter, PredictionSource,
+            RandomEffectBlock, ScientificModel, SemanticId, StructuralComponent, Unit,
+        };
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            id: SemanticId("M-covariate".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 0.2,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into()), SemanticId("ETA_V".into())],
+                covariance: vec![vec![0.09, 0.0], vec![0.0, 0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Pow {
+                                base: Box::new(Expression::Divide {
+                                    numerator: Box::new(Expression::Covariate {
+                                        id: SemanticId("WT".into()),
+                                    }),
+                                    denominator: Box::new(Expression::Constant { value: 70.0 }),
+                                }),
+                                exponent: Box::new(Expression::Constant { value: 0.75 }),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("V".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_V".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![mantra_model::Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        let plan = model.compile().unwrap();
+
+        let mut records = Vec::new();
+        let mut row = 0;
+        for (subject, weight) in [("s1", 50.0), ("s2", 70.0), ("s3", 100.0)] {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId(subject.into()),
+                time: 0.0,
+                order: Some(0),
+                source_row: row,
+                event: EventKind::Dose {
+                    administration: mantra_data::DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: std::collections::BTreeMap::new(),
+                },
+            });
+            row += 1;
+            for time in [0.5, 1.0, 2.0, 4.0] {
+                records.push(EventRecord {
+                    endpoint: None,
+                    subject: SubjectId(subject.into()),
+                    time,
+                    order: None,
+                    source_row: row,
+                    event: EventKind::Observation {
+                        value: 5.0 * (-0.2 * (weight / 70.0f64).powf(0.75) * time).exp(),
+                    },
+                });
+                row += 1;
+            }
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId(subject.into()),
+                time: 0.0,
+                order: None,
+                source_row: row,
+                event: EventKind::CovariateValue {
+                    covariate: "WT".into(),
+                    value: Some(SeriesValue::Number(weight)),
+                    missing: None,
+                },
+            });
+            row += 1;
+        }
+        let document = CanonicalEventDocument {
+            schema_version: mantra_data::EVENTS_SCHEMA.into(),
+            units: None,
+            series: Vec::new(),
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+            covariates: vec![CovariateDeclaration {
+                id: "WT".into(),
+                value: DeclaredValueType::Numeric {
+                    unit: "kg".into(),
+                    lower: Some(1.0),
+                    upper: Some(400.0),
+                },
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            records,
+        };
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (plan, population)
+    }
+
+    #[test]
+    fn population_laplace_ift_closure_and_adjoint_gradient_agree_on_a_covariate_reading_model() {
+        let (model, population) = covariate_fixture();
+        let policy = RuntimePolicy::default();
+        let (closure_gradient, _hessian, unconverged, _damped) =
+            population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+                &model,
+                &population,
+                &policy,
+                None,
+            )
+            .unwrap();
+        assert!(unconverged.is_empty());
+        let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
+            &model,
+            &population,
+            &policy,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            closure_gradient.gradient.values.len(),
+            adjoint.gradient.gradient.values.len()
+        );
+        for (closure_value, adjoint_value) in closure_gradient
+            .gradient
+            .values
+            .iter()
+            .zip(&adjoint.gradient.gradient.values)
+        {
+            assert!(
+                (closure_value - adjoint_value).abs() < 1e-6 * closure_value.abs().max(1.0),
+                "closure={closure_value}, adjoint={adjoint_value}"
+            );
+        }
     }
 
     /// `EtaOptimizerMode::FisherScoring`, not `RuntimePolicy::default()`'s `DampedNewton`: this

@@ -40,6 +40,27 @@
         }
       ]
     },
+    "CovariateDeclaration": {
+      "additionalProperties": false,
+      "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` must be [`DeclaredValueType::Numeric`]: the `covariate` expression leaf reads it as a\nnumber in arithmetic, so a marker or categorical declaration would have no legal expression\nuse (categorical covariate coding waits on conditional-expression support, issue #187) and is\nrejected rather than accepted-but-unusable, matching [`SummaryStatisticDeclaration`].",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "missingness": {
+          "$ref": "#/$defs/MissingnessDeclaration"
+        },
+        "value": {
+          "$ref": "#/$defs/DeclaredValueType"
+        }
+      },
+      "required": [
+        "id",
+        "value",
+        "missingness"
+      ],
+      "type": "object"
+    },
     "DeclaredValueType": {
       "description": "The value carried by each record of a declared event series.",
       "oneOf": [
@@ -253,6 +274,39 @@
           "required": [
             "kind",
             "series"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The value of a declared time-invariant covariate (issue #60, Stage 1): \"declared once\", as\nopposed to a [`Self::SeriesEvent`], which may occur any number of times. Exactly one\n`CovariateValue` record per subject per declared covariate id is legal (checked at\n[`compile_records`] once records are grouped by subject); a second occurrence is an\nexplicit error, never a silent overwrite. Carries no state action and never appears in the\nlowered execution stream, exactly like `SeriesEvent`.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "covariate_value",
+              "type": "string"
+            },
+            "missing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SeriesValue"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "covariate"
           ],
           "type": "object"
         },
@@ -478,7 +532,7 @@
     },
     "SeriesDeclaration": {
       "additionalProperties": false,
-      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues: in this landing only occasion rules consume series, and model expressions cannot\nreference series values (issue #60).",
+      "description": "A declared event series. This is the event-series substrate for time-varying per-subject\nvalues (issue #52): occasion rules consume series, and — for a genuinely time-invariant value\n— see [`CovariateDeclaration`] instead. Model expressions still cannot reference a *series*\nvalue directly (issue #60, Stage 2).",
       "properties": {
         "id": {
           "type": "string"
@@ -555,6 +609,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "covariates": {
+      "description": "Declared time-invariant covariates (issue #60, Stage 1).",
+      "items": {
+        "$ref": "#/$defs/CovariateDeclaration"
+      },
+      "type": "array"
+    },
     "dose_tags": {
       "description": "Declared categorical dose tags (issue #52).",
       "items": {

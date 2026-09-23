@@ -107,8 +107,9 @@ narrower-but-exact implementation, not an approximation.
 branch, so a domain error in the branch that does not apply (for instance the `log` of a
 quantity that is only meaningful when the condition fails) never surfaces. The comparison is
 decided on plain values and is not differentiated. That is exact rather than a subgradient
-convention only because `lhs` and `rhs` may read nothing but constants and the record's data
-(`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`, `has_summary`), which the compiler enforces: a condition that read a parameter, random
+convention only because `lhs` and `rhs` may read nothing but constants, a declared covariate, and
+the record's data (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`,
+`has_summary`), which the compiler enforces: a condition that read a parameter, random
 effect, prediction, or state would make the likelihood a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
 exact floating-point equality, intended for integer-valued data (zero inflation). `select`,
@@ -449,7 +450,33 @@ At most one occasion-level block and exactly one subject-level block are support
 effects are referenced by the ordinary `random_effect` expression leaf. A likelihood expression
 that reaches an occasion effect, directly or through individual parameters, is rejected.
 Series and dose-tag declarations live in `mantra.events/v1alpha5` event documents
-([`data-binding.md`](data-binding.md)); expressions cannot reference series values (issue #60).
+([`data-binding.md`](data-binding.md)); expressions still cannot reference a *series* value
+directly (issue #60, Stage 2, open) — only a declared time-invariant covariate, below.
+
+**Declared covariates (issue #60, Stage 1).** `{"op": "covariate", "id": "..."}` reads a declared,
+time-invariant per-subject value — data, never a function of the parameters, exactly like `lag`/
+`summary` in that sense, but unlike them it is legal *everywhere* an expression is legal
+(individual-parameter definitions, a `generic_ode` component's `derivatives`, and likelihood
+expressions alike), not only inside a likelihood: a time-invariant value carries no derivative to
+get wrong regardless of where it's read, so none of the likelihood-only restrictions apply to it.
+`compile()` cannot check `id` against anything — the model and the bound event document are
+separate artifacts, exactly like an `Endpoint` id — so a `covariate` reference is unconditionally
+legal at compile time; existence, that it names a `covariates` declaration rather than a `series`
+one (Stage 2 is not yet supported), and that its declared missingness is `forbidden` are all
+checked once a population is bound (`mantra_engine::covariates::validate_plan_against_declarations`),
+mirroring `occasions::validate_rule_against_declarations`'s role for occasion rules. A covariate
+whose declaration admits a missing state cannot yet be read directly — there is no way to branch
+on it (`select` is not legal outside a likelihood expression; general conditional support is issue
+#187, which is blocked on this one) — so the declaration itself must be `forbidden`-missingness to
+be read this way. Internally, `covariate` resolves through the exact same runtime lookup as
+`fixed` (both are per-subject-constant values, differing only in where their value comes from —
+the model's own declared parameters versus a bound event document), which is why it needs no new
+evaluator plumbing of its own: `ExecutableModelPlan::with_covariates` binds a subject's resolved
+values onto a plan (mirroring `with_chart_scale`/`with_pi`'s "clone, set one field" shape), called
+once per subject exactly like `eta` is supplied once per subject. A covariate id that collides
+with a declared `PopulationParameter` id is rejected explicitly by `with_covariates`, since both
+would otherwise resolve through the same map. Series-backed (time-varying) covariates and a
+declared-imputation time×value interpolation remain issue #60's open Stages 2 and 3.
 
 **Execution status.** Occasion-level packages load, validate (every reference, uniqueness,
 covariance, and zero-point evaluation check), and hash. `compile()` populates `occasion_block` for

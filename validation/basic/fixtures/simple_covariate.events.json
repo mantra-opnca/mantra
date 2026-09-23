@@ -1,0 +1,24 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+  "covariates": [
+    {"id": "WT", "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0}, "missingness": {"policy": "forbidden"}}
+  ],
+  "records": [
+    {"subject": "light", "time": 0.0, "order": 0, "source_row": 0, "kind": "dose", "administration": "iv", "amount": 100.0},
+    {"subject": "light", "time": 0.5, "order": null, "source_row": 1, "kind": "observation", "value": 2.19},
+    {"subject": "light", "time": 1.0, "order": null, "source_row": 2, "kind": "observation", "value": 1.6},
+    {"subject": "light", "time": 2.0, "order": null, "source_row": 3, "kind": "observation", "value": 0.94},
+    {"subject": "light", "time": 0.0, "order": null, "source_row": 4, "kind": "covariate_value", "covariate": "WT", "value": 50.0},
+    {"subject": "medium", "time": 0.0, "order": 0, "source_row": 5, "kind": "dose", "administration": "iv", "amount": 100.0},
+    {"subject": "medium", "time": 0.5, "order": null, "source_row": 6, "kind": "observation", "value": 3.85},
+    {"subject": "medium", "time": 1.0, "order": null, "source_row": 7, "kind": "observation", "value": 2.9},
+    {"subject": "medium", "time": 2.0, "order": null, "source_row": 8, "kind": "observation", "value": 1.75},
+    {"subject": "medium", "time": 0.0, "order": null, "source_row": 9, "kind": "covariate_value", "covariate": "WT", "value": 70.0},
+    {"subject": "heavy", "time": 0.0, "order": 0, "source_row": 10, "kind": "dose", "administration": "iv", "amount": 100.0},
+    {"subject": "heavy", "time": 0.5, "order": null, "source_row": 11, "kind": "observation", "value": 4.4},
+    {"subject": "heavy", "time": 1.0, "order": null, "source_row": 12, "kind": "observation", "value": 3.05},
+    {"subject": "heavy", "time": 2.0, "order": null, "source_row": 13, "kind": "observation", "value": 1.5},
+    {"subject": "heavy", "time": 0.0, "order": null, "source_row": 14, "kind": "covariate_value", "covariate": "WT", "value": 100.0}
+  ]
+}

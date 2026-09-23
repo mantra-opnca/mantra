@@ -68,6 +68,57 @@
       ],
       "type": "object"
     },
+    "CovariateLoweringEntry": {
+      "additionalProperties": false,
+      "description": "One covariate value emitted by binding (issue #60, Stage 1), with the source rows whose\nrepeated value it covers. Unlike [`SeriesLoweringEntry`], a *differing* value is never lowered\nhere — it is a fatal binding error instead (see [`bind_csv`]).",
+      "properties": {
+        "covariate": {
+          "type": "string"
+        },
+        "missing": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_row": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "time": {
+          "format": "double",
+          "type": "number"
+        },
+        "unchanged_rows": {
+          "description": "Later source rows of this subject repeating the same value, covered by this record.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeriesValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "covariate",
+        "source_row",
+        "time",
+        "unchanged_rows"
+      ],
+      "type": "object"
+    },
     "Diagnostic": {
       "additionalProperties": false,
       "properties": {
@@ -186,6 +237,13 @@
     "conversions": {
       "items": {
         "$ref": "#/$defs/ConversionSummary"
+      },
+      "type": "array"
+    },
+    "covariate_lowering": {
+      "description": "Covariate values emitted from declared covariate columns (issue #60, Stage 1).",
+      "items": {
+        "$ref": "#/$defs/CovariateLoweringEntry"
       },
       "type": "array"
     },

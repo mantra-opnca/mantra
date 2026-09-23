@@ -650,6 +650,19 @@ pub fn compute_population_diagnostics(
         let eta_hat = &subject_eval.eta;
         subject_etas.push(eta_hat.clone());
 
+        // Bind this subject's declared covariate values, if the model reads any (issue #60,
+        // Stage 1) — a provable no-op (no clone, same `model` reference) for every model that
+        // doesn't.
+        let bound;
+        let model = if model.uses_covariates() {
+            bound = model.with_covariates(&crate::covariates::resolve_subject_covariates(
+                subject_events,
+            ))?;
+            &bound
+        } else {
+            model
+        };
+
         // Predictions at eta = 0 (PRED) and eta = eta_hat (IPRED with sensitivities)
         let pred_sim =
             simulate_subject(model, subject_events, &zero_eta, policy.generic_ode_solver)?;

@@ -369,6 +369,18 @@ where
         .subjects
         .par_iter()
         .map(|subject| {
+            // Bind this subject's declared covariate values, if the model reads any (issue #60,
+            // Stage 1) — a provable no-op (no clone, same `model` reference) for every model that
+            // doesn't.
+            let bound;
+            let model = if model.uses_covariates() {
+                bound = model.with_covariates(&mantra_engine::covariates::resolve_subject_covariates(
+                    subject,
+                ))?;
+                &bound
+            } else {
+                model
+            };
             let eta = eta_at(subject)?;
             let sensitivities = subject_sensitivities(model, subject, &eta, generic_ode_solver)?;
             let base: Vec<_> = sensitivities
@@ -1090,6 +1102,17 @@ fn subject_linearization_at_conditional_mode(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectLinearization> {
+    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
+    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
+    let bound;
+    let model = if model.uses_covariates() {
+        bound = model.with_covariates(&mantra_engine::covariates::resolve_subject_covariates(
+            subject,
+        ))?;
+        &bound
+    } else {
+        model
+    };
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let eta_hat = evaluate_subject_seeded(model, subject, policy, seed)?.eta;
     subject_linearization(model, subject, &eta_hat, policy.generic_ode_solver)
