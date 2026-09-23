@@ -2,6 +2,7 @@
 
 pub mod aggregate;
 pub mod distributions;
+pub mod held;
 mod higher_order_dual;
 pub mod mbma;
 mod special_functions;
@@ -3280,6 +3281,29 @@ pub struct ExecutableModelPlan {
     /// `ExecutableModelPlan::evaluate_event_scoped` produces their values. Empty for every model
     /// without one — a provable no-op for every consumer.
     pub event_scoped_parameters: BTreeSet<SemanticId>,
+    /// Structural parameter ids held at their declared value during estimation (issue #199).
+    /// Always a subset of `fixed_parameter_ids`. Empty for every plan `compile()` produces — set
+    /// only by `with_held_parameters`, itself a provable no-op for every existing consumer that
+    /// keeps using `fixed_parameter_ids`/`fixed_coordinates` directly. Consumers assembling the
+    /// *fitting* coordinate vector must use `free_fixed_parameter_ids` instead once this is
+    /// nonempty.
+    pub held_fixed_parameter_ids: BTreeSet<SemanticId>,
+    /// Residual parameter ids held at their declared value during estimation (issue #199). Same
+    /// no-op-when-empty precedent as `held_fixed_parameter_ids`; see `free_residual_parameter_ids`.
+    pub held_residual_parameter_ids: BTreeSet<SemanticId>,
+    /// Subject-level (Omega) random-effect groups held at their declared covariance during
+    /// estimation (issue #199): whole blocks or diagonal sub-blocks, index positions into
+    /// `eta_ids`/`omega`, each tagged zero (the deterministic boundary case) or nonzero. Set only
+    /// by `with_held_parameters`; empty is a provable no-op for `omega_free_indices`/
+    /// `expand_omega_like`, which fall back to their `omega_replicas`-only behavior. Disjoint from
+    /// every `omega_replicas` entry's `replica_indices` (`with_held_parameters` enforces this) —
+    /// holding and `same`-tying are mutually exclusive for one effect.
+    pub omega_held: Vec<held::CompiledHeldGroup>,
+    /// Occasion-level (Pi) random-effect groups held at their declared covariance during
+    /// estimation (issue #199). Same shape and no-op-when-empty precedent as `omega_held`; `same`
+    /// does not reach occasion-level blocks at all, so there is no replica case to be disjoint
+    /// from here.
+    pub pi_held: Vec<held::CompiledHeldGroup>,
 }
 
 /// A `SecondOrderDual` seeded as coordinate `index` of a `dimension`-wide space: `value` at that
@@ -3339,27 +3363,41 @@ impl ExecutableModelPlan {
         self.eta_ids.len()
     }
 
-    /// Indices into `eta_ids`/`omega` that are not any `omega_replicas` entry's target — the
-    /// log-Cholesky chart treats exactly these as free/independently fit (issues #98/#186).
+    /// Every index named by any `omega_held` group (issue #199), regardless of `zero`. Held
+    /// indices are excluded from the fitting chart exactly like replicas, but unlike replicas
+    /// `expand_omega_like` copies their cell verbatim from `self.omega` rather than from another
+    /// index's chart-derived value.
+    fn omega_held_indices(&self) -> BTreeSet<usize> {
+        self.omega_held
+            .iter()
+            .flat_map(|group| group.indices.iter().copied())
+            .collect()
+    }
+
+    /// Indices into `eta_ids`/`omega` that are neither any `omega_replicas` entry's target nor
+    /// any `omega_held` entry's target — the log-Cholesky chart treats exactly these as
+    /// free/independently fit (issues #98/#186/#199).
     pub fn omega_free_indices(&self) -> Vec<usize> {
         let replicated: BTreeSet<usize> = self
             .omega_replicas
             .iter()
             .flat_map(|replica| replica.replica_indices.iter().copied())
             .collect();
+        let held = self.omega_held_indices();
         (0..self.eta_dimension())
-            .filter(|index| !replicated.contains(index))
+            .filter(|index| !replicated.contains(index) && !held.contains(index))
             .collect()
     }
 
     /// The number of free Omega log-Cholesky coordinates' underlying dimension — equals
-    /// `eta_dimension()` exactly when `omega_replicas` is empty (issues #98/#186).
+    /// `eta_dimension()` exactly when `omega_replicas` and `omega_held` are both empty (issues
+    /// #98/#186/#199).
     pub fn omega_free_dimension(&self) -> usize {
         self.omega_free_indices().len()
     }
 
     /// The reduced principal submatrix of `omega` restricted to `omega_free_indices()` — the
-    /// matrix the Omega log-Cholesky chart is actually built on (issues #98/#186).
+    /// matrix the Omega log-Cholesky chart is actually built on (issues #98/#186/#199).
     pub fn free_omega_matrix(&self) -> Vec<Vec<f64>> {
         let indices = self.omega_free_indices();
         indices
@@ -3370,8 +3408,9 @@ impl ExecutableModelPlan {
 
     /// The number of free Omega log-Cholesky coordinates: `omega_free_dimension() *
     /// (omega_free_dimension()+1) / 2`. Exactly equals `eta_dimension()*(eta_dimension()+1)/2`
-    /// when `omega_replicas` is empty — every consumer that switches to this method is a provable
-    /// no-op on every model without replication (issues #98/#186).
+    /// when `omega_replicas` and `omega_held` are both empty — every consumer that switches to
+    /// this method is a provable no-op on every model without replication/holding (issues
+    /// #98/#186/#199).
     pub fn omega_coordinate_dimension(&self) -> usize {
         let n = self.omega_free_dimension();
         n * (n + 1) / 2
@@ -3379,15 +3418,23 @@ impl ExecutableModelPlan {
 
     /// Scatters a `omega_free_dimension()`-square matrix (natural values, or one
     /// coordinate-derivative slice of the same shape) back to the full `eta_dimension()`-square
-    /// shape: free positions copied through unchanged; each replica's own within-block cell copied
-    /// from its source's corresponding cell (same relative position); every other (cross-block)
-    /// cell set to `0.0` (issues #98/#186). Reused, unchanged, for values, first-derivative
-    /// Jacobian columns, and second-derivative Hessian slices — differentiation and this index
-    /// remap commute exactly, because the map is a fixed 0/1/copy selection independent of the
-    /// input's numeric value.
+    /// shape (issues #98/#186/#199): a cell touching a held index is copied verbatim from the
+    /// model's own declared `omega` (never differentiated — there is no fitting coordinate for
+    /// it); otherwise, both free copied through unchanged; otherwise, a cell touching a replica
+    /// target is nonzero only when both indices belong to the same replica sub-block (mirroring
+    /// source's own cell at the matching relative position); every remaining cross-block cell is
+    /// exactly `0.0`. Reused, unchanged, for values, first-derivative Jacobian columns, and
+    /// second-derivative Hessian slices — differentiation and this index remap commute exactly,
+    /// because the map is a fixed 0/1/copy selection independent of the input's numeric value.
+    /// The held branch is checked first: `with_held_parameters` guarantees held indices are
+    /// disjoint from `omega_replicas`, and validation of the held-parameter request already
+    /// requires every held effect's cross-covariance to anything outside its own group to be
+    /// exactly the same `0.0` this branch would otherwise fall through to, so the two rules never
+    /// disagree — copying verbatim is simply the more direct statement for a held cell.
     pub fn expand_omega_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
         let n = self.eta_dimension();
         let free_indices = self.omega_free_indices();
+        let held = self.omega_held_indices();
         // free_position[i] = position of eta index i within `free_indices`, when i is free.
         let mut free_position = vec![None; n];
         for (position, &index) in free_indices.iter().enumerate() {
@@ -3396,29 +3443,34 @@ impl ExecutableModelPlan {
         let mut expanded = vec![vec![0.0; n]; n];
         for i in 0..n {
             for j in 0..n {
-                expanded[i][j] = match (free_position[i], free_position[j]) {
-                    (Some(pi), Some(pj)) => free[pi][pj],
-                    _ => {
-                        // At least one of i, j is a replica target. Non-zero only when both i and j
-                        // belong to the same replica sub-block (mirroring source's own cell at the
-                        // matching relative position); every cross-block cell is exactly zero.
-                        self.omega_replicas
-                            .iter()
-                            .find_map(|replica| {
-                                let oi = replica.replica_indices.iter().position(|&x| x == i);
-                                let oj = replica.replica_indices.iter().position(|&x| x == j);
-                                match (oi, oj) {
-                                    (Some(oi), Some(oj)) => {
-                                        let si = free_position[replica.source_indices[oi]]
-                                            .expect("source index must be free");
-                                        let sj = free_position[replica.source_indices[oj]]
-                                            .expect("source index must be free");
-                                        Some(free[si][sj])
+                expanded[i][j] = if held.contains(&i) || held.contains(&j) {
+                    self.omega[i][j]
+                } else {
+                    match (free_position[i], free_position[j]) {
+                        (Some(pi), Some(pj)) => free[pi][pj],
+                        _ => {
+                            // At least one of i, j is a replica target. Non-zero only when both i
+                            // and j belong to the same replica sub-block (mirroring source's own
+                            // cell at the matching relative position); every cross-block cell is
+                            // exactly zero.
+                            self.omega_replicas
+                                .iter()
+                                .find_map(|replica| {
+                                    let oi = replica.replica_indices.iter().position(|&x| x == i);
+                                    let oj = replica.replica_indices.iter().position(|&x| x == j);
+                                    match (oi, oj) {
+                                        (Some(oi), Some(oj)) => {
+                                            let si = free_position[replica.source_indices[oi]]
+                                                .expect("source index must be free");
+                                            let sj = free_position[replica.source_indices[oj]]
+                                                .expect("source index must be free");
+                                            Some(free[si][sj])
+                                        }
+                                        _ => None,
                                     }
-                                    _ => None,
-                                }
-                            })
-                            .unwrap_or(0.0)
+                                })
+                                .unwrap_or(0.0)
+                        }
                     }
                 };
             }
@@ -3432,6 +3484,82 @@ impl ExecutableModelPlan {
         self.occasion_block
             .as_ref()
             .map_or(0, |occasion_block| occasion_block.kappa_ids.len())
+    }
+
+    /// Every index named by any `pi_held` group (issue #199) — the occasion-level analogue of
+    /// `omega_held_indices`. `same` does not reach occasion-level blocks, so there is no replica
+    /// case here at all.
+    fn pi_held_indices(&self) -> BTreeSet<usize> {
+        self.pi_held
+            .iter()
+            .flat_map(|group| group.indices.iter().copied())
+            .collect()
+    }
+
+    /// Indices into the occasion block's `kappa_ids`/`pi` that are not any `pi_held` entry's
+    /// target — the occasion-level analogue of `omega_free_indices` (issue #199).
+    pub fn pi_free_indices(&self) -> Vec<usize> {
+        let held = self.pi_held_indices();
+        (0..self.kappa_dimension())
+            .filter(|index| !held.contains(index))
+            .collect()
+    }
+
+    /// The occasion-level analogue of `omega_free_dimension` (issue #199).
+    pub fn pi_free_dimension(&self) -> usize {
+        self.pi_free_indices().len()
+    }
+
+    /// The occasion-level analogue of `free_omega_matrix` (issue #199): the reduced principal
+    /// submatrix of the occasion block's `pi` restricted to `pi_free_indices()`. Returns an empty
+    /// matrix when the model has no occasion block.
+    pub fn free_pi_matrix(&self) -> Vec<Vec<f64>> {
+        let indices = self.pi_free_indices();
+        let Some(occasion_block) = self.occasion_block.as_ref() else {
+            return Vec::new();
+        };
+        indices
+            .iter()
+            .map(|&i| indices.iter().map(|&j| occasion_block.pi[i][j]).collect())
+            .collect()
+    }
+
+    /// The occasion-level analogue of `omega_coordinate_dimension` (issue #199).
+    pub fn pi_coordinate_dimension(&self) -> usize {
+        let n = self.pi_free_dimension();
+        n * (n + 1) / 2
+    }
+
+    /// The occasion-level analogue of `expand_omega_like` (issue #199), simpler because there is
+    /// no replica case: a cell touching a held index is copied verbatim from the model's own
+    /// declared `pi`; a free/free cell is copied through unchanged; every remaining cell (free
+    /// paired with something outside its own held group) is exactly `0.0`, matching what
+    /// `resolve_held_parameters`'s cross-covariance-zero validation already requires there.
+    pub fn expand_pi_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let n = self.kappa_dimension();
+        let Some(occasion_block) = self.occasion_block.as_ref() else {
+            return Vec::new();
+        };
+        let free_indices = self.pi_free_indices();
+        let held = self.pi_held_indices();
+        let mut free_position = vec![None; n];
+        for (position, &index) in free_indices.iter().enumerate() {
+            free_position[index] = Some(position);
+        }
+        let mut expanded = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                expanded[i][j] = if held.contains(&i) || held.contains(&j) {
+                    occasion_block.pi[i][j]
+                } else {
+                    match (free_position[i], free_position[j]) {
+                        (Some(pi), Some(pj)) => free[pi][pj],
+                        _ => 0.0,
+                    }
+                };
+            }
+        }
+        expanded
     }
 
     pub fn fixed_coordinates(&self) -> Vec<f64> {
@@ -12353,6 +12481,10 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             chart_scale: None,
             individual_parameter_definitions,
             event_scoped_parameters,
+            held_fixed_parameter_ids: BTreeSet::new(),
+            held_residual_parameter_ids: BTreeSet::new(),
+            omega_held: Vec::new(),
+            pi_held: Vec::new(),
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own

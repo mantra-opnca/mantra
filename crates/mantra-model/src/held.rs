@@ -1,0 +1,651 @@
+//! Held-parameter declarations (issue #199): a sidecar analysis-request document naming which
+//! structural/residual parameters and which whole random-effect blocks or diagonal sub-blocks are
+//! held at their model-declared values while the rest of a population fit proceeds.
+//!
+//! **This is deliberately not part of `ScientificModel`.** The issue is explicit that "fixed
+//! effect" (a population parameter, [`crate::ParameterRole::Structural`]) must stay distinct from
+//! "held fixed during estimation" — holding is an analysis-time choice, not a scientific claim
+//! about the model, so it never touches `semantic_hash()`. The held *value* is always exactly
+//! what the model already declares (`PopulationParameter.value` / `RandomEffectBlock.covariance`)
+//! — this document names *which* ids are held, never a second copy of a number, so the same model
+//! can be fit under different hold sets without ambiguity about which value governs.
+//!
+//! Resolution ([`resolve_held_parameters`]) lives here, next to [`crate::CovarianceReplicationGroup`]
+//! resolution ([`crate::compile`]'s own `resolve_covariance_replication`), because it needs the
+//! same access to `RandomEffectBlock` internals (`effects`, `covariance`, `same`) to validate that
+//! a held group's cross-covariance to everything outside it is already exactly zero — the same
+//! shape of check `same` already makes for its own source/replica sub-blocks. Only whole blocks or
+//! diagonal sub-blocks are supported; an individual interior covariance cell has no representation
+//! here (see `docs/model-ir.md`).
+
+use crate::{
+    ExecutableModelPlan, ParameterRole, RandomEffectBlock, RandomEffectLevel, ScientificModel,
+};
+use mantra_types::{MantraError, Result, SemanticId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const HELD_PARAMETER_REQUEST_SCHEMA: &str = "mantra.held-parameter-request/v1alpha1";
+
+/// One declared hold target. `RandomEffectGroup` is restricted to a whole block or a diagonal
+/// sub-block (the named `effects`' own covariance among themselves) — never a single interior
+/// covariance cell independent of its row/column, which has no chart representation (see
+/// `docs/model-ir.md`, "held-parameter request").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum HeldTarget {
+    /// A structural or residual population parameter, held at `PopulationParameter.value`.
+    Parameter { id: SemanticId },
+    /// A whole random-effect block, or a diagonal sub-block of one (a subset of its own
+    /// `effects`), held at the block's declared `covariance` entries. Covers both subject-level
+    /// (Omega) and occasion-level (Pi) blocks.
+    RandomEffectGroup {
+        block: SemanticId,
+        effects: Vec<SemanticId>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HeldParameterRequest {
+    pub schema_version: String,
+    pub held: Vec<HeldTarget>,
+}
+
+impl HeldParameterRequest {
+    pub fn new(held: Vec<HeldTarget>) -> Self {
+        Self {
+            schema_version: HELD_PARAMETER_REQUEST_SCHEMA.into(),
+            held,
+        }
+    }
+
+    /// Structural self-checks only — schema version and internal well-formedness that don't need
+    /// a model. Cross-referencing against a specific model (unknown ids, cross-covariance,
+    /// conflicts with `same`) happens in [`resolve_held_parameters`], which needs the model.
+    pub fn validate(&self) -> Result<()> {
+        if self.schema_version != HELD_PARAMETER_REQUEST_SCHEMA {
+            return Err(MantraError::Validation(format!(
+                "unsupported held-parameter request schema {}",
+                self.schema_version
+            )));
+        }
+        if self.held.is_empty() {
+            return Err(MantraError::Validation(
+                "held-parameter request declares no held targets".into(),
+            ));
+        }
+        for target in &self.held {
+            if let HeldTarget::RandomEffectGroup { effects, .. } = target {
+                if effects.is_empty() {
+                    return Err(MantraError::Validation(
+                        "held random-effect group cannot be empty".into(),
+                    ));
+                }
+                let mut seen = BTreeSet::new();
+                for id in effects {
+                    if !seen.insert(id) {
+                        return Err(MantraError::Validation(format!(
+                            "held random-effect group repeats effect {}",
+                            id.0
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// One resolved, index-based held group within a subject-level (Omega) or occasion-level (Pi)
+/// random-effect block. `zero` is `true` exactly when every declared diagonal entry named by
+/// `indices` is exactly `0.0` — the deterministic boundary case (issue #199), which needs
+/// different treatment downstream (excluded from `Omega^-1`/logdet, not merely from the fitting
+/// chart) from a genuinely nonzero held variance.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompiledHeldGroup {
+    pub indices: Vec<usize>,
+    pub zero: bool,
+}
+
+/// The fully resolved output of applying a [`HeldParameterRequest`] to a [`ScientificModel`]:
+/// structural/residual ids by [`SemanticId`], and Omega/Pi groups by index into the compiled
+/// plan's `eta_ids`/occasion `kappa_ids`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct HeldParameters {
+    pub structural: BTreeSet<SemanticId>,
+    pub residual: BTreeSet<SemanticId>,
+    pub omega: Vec<CompiledHeldGroup>,
+    pub pi: Vec<CompiledHeldGroup>,
+}
+
+const COVARIANCE_ZERO_TOLERANCE: f64 = 1e-12;
+
+/// Resolves a [`HeldParameterRequest`] against a [`ScientificModel`], validating every target and
+/// rejecting unsupported combinations by name rather than silently ignoring them: unknown ids,
+/// duplicate/conflicting selections (an id named twice, or by both a `Parameter` and a
+/// `RandomEffectGroup`), a group naming effects from more than one block, a group whose
+/// cross-covariance to anything outside it is not already exactly zero in the model, a group
+/// mixing zero and nonzero declared diagonal entries (an ambiguous boundary case), and a group
+/// that touches a `same`-declared source or replica effect (holding and tying are mutually
+/// exclusive for a given effect).
+pub fn resolve_held_parameters(
+    model: &ScientificModel,
+    request: &HeldParameterRequest,
+) -> Result<HeldParameters> {
+    request.validate()?;
+
+    let structural_ids: BTreeSet<&SemanticId> = model
+        .parameters
+        .iter()
+        .filter(|p| p.role == ParameterRole::Structural)
+        .map(|p| &p.id)
+        .collect();
+    let residual_ids: BTreeSet<&SemanticId> = model
+        .parameters
+        .iter()
+        .filter(|p| p.role == ParameterRole::Residual)
+        .map(|p| &p.id)
+        .collect();
+
+    let mut resolved = HeldParameters::default();
+    let mut claimed_scalar: BTreeSet<SemanticId> = BTreeSet::new();
+    let mut claimed_effect: BTreeSet<SemanticId> = BTreeSet::new();
+
+    for target in &request.held {
+        match target {
+            HeldTarget::Parameter { id } => {
+                if !claimed_scalar.insert(id.clone()) {
+                    return Err(MantraError::Validation(format!(
+                        "held-parameter request names {} more than once",
+                        id.0
+                    )));
+                }
+                if structural_ids.contains(id) {
+                    resolved.structural.insert(id.clone());
+                } else if residual_ids.contains(id) {
+                    resolved.residual.insert(id.clone());
+                } else {
+                    return Err(MantraError::Validation(format!(
+                        "held-parameter request names {}, which is not a structural or residual parameter of this model",
+                        id.0
+                    )));
+                }
+            }
+            HeldTarget::RandomEffectGroup { block, effects } => {
+                let random_effect_block = model
+                    .random_effects
+                    .iter()
+                    .find(|b| b.id == *block)
+                    .ok_or_else(|| {
+                        MantraError::Validation(format!(
+                            "held-parameter request names random-effect block {}, which this model does not declare",
+                            block.0
+                        ))
+                    })?;
+                let group = resolve_held_group(random_effect_block, effects, &mut claimed_effect)?;
+                match &random_effect_block.level {
+                    RandomEffectLevel::Subject => resolved.omega.push(group),
+                    RandomEffectLevel::Occasion(_) => resolved.pi.push(group),
+                }
+            }
+        }
+    }
+
+    Ok(resolved)
+}
+
+fn resolve_held_group(
+    block: &RandomEffectBlock,
+    effects: &[SemanticId],
+    claimed_effect: &mut BTreeSet<SemanticId>,
+) -> Result<CompiledHeldGroup> {
+    let index_of: BTreeMap<&SemanticId, usize> = block
+        .effects
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id, index))
+        .collect();
+
+    let mut indices = Vec::with_capacity(effects.len());
+    for id in effects {
+        let index = *index_of.get(id).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "held random-effect group names {}, which is not one of block {}'s own effects",
+                id.0, block.id.0
+            ))
+        })?;
+        if !claimed_effect.insert(id.clone()) {
+            return Err(MantraError::Validation(format!(
+                "held-parameter request names effect {} more than once across all held groups",
+                id.0
+            )));
+        }
+        for same_group in &block.same {
+            let touches = |ids: &[SemanticId]| ids.iter().any(|x| x == id);
+            if touches(&same_group.source) || same_group.replicas.iter().any(|r| touches(r)) {
+                return Err(MantraError::Validation(format!(
+                    "held-parameter request names effect {}, which block {} already ties via `same`; holding and tying are mutually exclusive for one effect",
+                    id.0, block.id.0
+                )));
+            }
+        }
+        indices.push(index);
+    }
+
+    // Cross-covariance to everything outside this group must already be exactly zero.
+    for (position, &i) in indices.iter().enumerate() {
+        for (other_position, other_id) in block.effects.iter().enumerate() {
+            if indices.contains(&other_position) {
+                continue;
+            }
+            if block.covariance[i][other_position].abs() > COVARIANCE_ZERO_TOLERANCE
+                || block.covariance[other_position][i].abs() > COVARIANCE_ZERO_TOLERANCE
+            {
+                return Err(MantraError::Validation(format!(
+                    "held random-effect group effect {} must have exactly zero covariance with effect {}, which is outside the held group",
+                    effects[position].0, other_id.0
+                )));
+            }
+        }
+    }
+
+    let diagonal_zero: Vec<bool> = indices
+        .iter()
+        .map(|&i| block.covariance[i][i].abs() <= COVARIANCE_ZERO_TOLERANCE)
+        .collect();
+    let zero = if diagonal_zero.iter().all(|&z| z) {
+        true
+    } else if diagonal_zero.iter().any(|&z| z) {
+        return Err(MantraError::Validation(format!(
+            "held random-effect group on block {} mixes exactly-zero and nonzero declared variance across its effects; declare separate groups instead",
+            block.id.0
+        )));
+    } else {
+        false
+    };
+
+    Ok(CompiledHeldGroup { indices, zero })
+}
+
+impl ExecutableModelPlan {
+    /// Applies a resolved [`HeldParameters`] to this plan. A lightweight annotation, not a
+    /// recompile — held parameters never change `self.model` or its declared values, only which
+    /// coordinates the fitting chart and the eta-prior machinery treat as free. Rejects index
+    /// bounds/overlap with `omega_replicas` that `resolve_held_parameters` should already have
+    /// prevented, as a defense-in-depth invariant check.
+    pub fn with_held_parameters(&self, held: &HeldParameters) -> Result<Self> {
+        let eta_n = self.eta_dimension();
+        for group in &held.omega {
+            for &index in &group.indices {
+                if index >= eta_n {
+                    return Err(MantraError::Validation(
+                        "held Omega group index out of bounds".into(),
+                    ));
+                }
+            }
+        }
+        let replicated: BTreeSet<usize> = self
+            .omega_replicas
+            .iter()
+            .flat_map(|r| r.replica_indices.iter().copied())
+            .collect();
+        if held
+            .omega
+            .iter()
+            .flat_map(|g| g.indices.iter())
+            .any(|index| replicated.contains(index))
+        {
+            return Err(MantraError::Validation(
+                "held Omega group overlaps a `same`-replicated index".into(),
+            ));
+        }
+        let kappa_n = self.kappa_dimension();
+        for group in &held.pi {
+            for &index in &group.indices {
+                if index >= kappa_n {
+                    return Err(MantraError::Validation(
+                        "held Pi group index out of bounds".into(),
+                    ));
+                }
+            }
+        }
+        let mut plan = self.clone();
+        plan.held_fixed_parameter_ids = held.structural.clone();
+        plan.held_residual_parameter_ids = held.residual.clone();
+        plan.omega_held = held.omega.clone();
+        plan.pi_held = held.pi.clone();
+        Ok(plan)
+    }
+
+    /// `fixed_parameter_ids`, minus every id `with_held_parameters` marked held. Declaration
+    /// order preserved. The fitting-coordinate vector's structural block must be built from this,
+    /// never `fixed_parameter_ids` directly, once any parameter is held.
+    pub fn free_fixed_parameter_ids(&self) -> Vec<SemanticId> {
+        self.fixed_parameter_ids
+            .iter()
+            .filter(|id| !self.held_fixed_parameter_ids.contains(id))
+            .cloned()
+            .collect()
+    }
+
+    /// `residual_parameter_ids()`, minus every id `with_held_parameters` marked held. Declaration
+    /// order preserved.
+    pub fn free_residual_parameter_ids(&self) -> Vec<SemanticId> {
+        self.residual_parameter_ids()
+            .into_iter()
+            .filter(|id| !self.held_residual_parameter_ids.contains(id))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        AdministrationRoute, CovarianceReplicationGroup, Endpoint, Expression, IndividualParameter,
+        ObservationLikelihood, PopulationParameter, PredictionSource, StructuralComponent, Unit,
+    };
+
+    fn fixed(id: &str) -> Expression {
+        Expression::Fixed {
+            id: SemanticId(id.into()),
+        }
+    }
+
+    fn random(id: &str) -> Expression {
+        Expression::RandomEffect {
+            id: SemanticId(id.into()),
+        }
+    }
+
+    /// A minimal two-eta model (CL/V structural, ETA_CL/ETA_V diagonal Omega, SIGMA_PROP
+    /// residual) with a `same`-conflict effect id available for the conflict test.
+    fn base_model() -> ScientificModel {
+        ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: crate::ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: crate::ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_PROP".into()),
+                    value: 0.1,
+                    unit: Unit::new("1").unwrap(),
+                    domain: crate::ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into()), SemanticId("ETA_V".into())],
+                covariance: vec![vec![0.09, 0.0], vec![0.0, 0.16]],
+                level: Default::default(),
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("CL"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_CL")),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("V"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_V")),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::ProportionalNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+            }],
+        }
+    }
+
+    #[test]
+    fn resolves_a_held_structural_parameter() {
+        let model = base_model();
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("CL".into()),
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert!(held.structural.contains(&SemanticId("CL".into())));
+        assert!(held.residual.is_empty());
+        assert!(held.omega.is_empty());
+    }
+
+    #[test]
+    fn resolves_a_held_residual_parameter() {
+        let model = base_model();
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("SIGMA_PROP".into()),
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert!(held.residual.contains(&SemanticId("SIGMA_PROP".into())));
+    }
+
+    #[test]
+    fn rejects_unknown_parameter_id() {
+        let model = base_model();
+        let request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("NOPE".into()),
+        }]);
+        let err = resolve_held_parameters(&model, &request).unwrap_err();
+        assert!(err.to_string().contains("NOPE"));
+    }
+
+    #[test]
+    fn rejects_duplicate_selection() {
+        let model = base_model();
+        let request = HeldParameterRequest::new(vec![
+            HeldTarget::Parameter {
+                id: SemanticId("CL".into()),
+            },
+            HeldTarget::Parameter {
+                id: SemanticId("CL".into()),
+            },
+        ]);
+        let err = resolve_held_parameters(&model, &request).unwrap_err();
+        assert!(err.to_string().contains("more than once"));
+    }
+
+    #[test]
+    fn resolves_a_held_whole_omega_block_as_nonzero() {
+        let model = base_model();
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("OMEGA".into()),
+            effects: vec![SemanticId("ETA_CL".into())],
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.omega.len(), 1);
+        assert_eq!(held.omega[0].indices, vec![0]);
+        assert!(!held.omega[0].zero);
+    }
+
+    #[test]
+    fn resolves_a_held_omega_group_with_zero_declared_variance_as_held_zero() {
+        let mut model = base_model();
+        model.random_effects[0].covariance = vec![vec![0.0, 0.0], vec![0.0, 0.16]];
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("OMEGA".into()),
+            effects: vec![SemanticId("ETA_CL".into())],
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert!(held.omega[0].zero);
+    }
+
+    #[test]
+    fn rejects_nonzero_cross_covariance_to_a_free_effect() {
+        let mut model = base_model();
+        model.random_effects[0].covariance = vec![vec![0.09, 0.02], vec![0.02, 0.16]];
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("OMEGA".into()),
+            effects: vec![SemanticId("ETA_CL".into())],
+        }]);
+        let err = resolve_held_parameters(&model, &request).unwrap_err();
+        assert!(err.to_string().contains("zero covariance"));
+    }
+
+    #[test]
+    fn rejects_a_group_conflicting_with_same() {
+        let mut model = base_model();
+        model.random_effects[0]
+            .effects
+            .push(SemanticId("ETA_CL2".into()));
+        model.random_effects[0].covariance = vec![
+            vec![0.09, 0.0, 0.0],
+            vec![0.0, 0.16, 0.0],
+            vec![0.0, 0.0, 0.09],
+        ];
+        model.random_effects[0].same = vec![CovarianceReplicationGroup {
+            source: vec![SemanticId("ETA_CL".into())],
+            replicas: vec![vec![SemanticId("ETA_CL2".into())]],
+        }];
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("OMEGA".into()),
+            effects: vec![SemanticId("ETA_CL".into())],
+        }]);
+        let err = resolve_held_parameters(&model, &request).unwrap_err();
+        assert!(err.to_string().contains("same"));
+    }
+
+    #[test]
+    fn with_held_parameters_reduces_omega_free_dimension_and_round_trips() {
+        let model = base_model();
+        let plan = model.compile().unwrap();
+        assert_eq!(plan.omega_free_dimension(), 2);
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("OMEGA".into()),
+            effects: vec![SemanticId("ETA_CL".into())],
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+        assert_eq!(held_plan.omega_free_dimension(), 1);
+        assert_eq!(held_plan.omega_free_indices(), vec![1]);
+        let free = held_plan.free_omega_matrix();
+        let expanded = held_plan.expand_omega_like(&free);
+        // The held cell (ETA_CL's own variance) must always read back exactly the model's
+        // declared value, never the perturbed free matrix.
+        assert_eq!(expanded[0][0], 0.09);
+        assert_eq!(expanded[1][1], free[0][0]);
+        assert_eq!(expanded[0][1], 0.0);
+        assert_eq!(expanded[1][0], 0.0);
+    }
+
+    /// An occasion-level (Pi) analogue of `base_model`: the OMEGA block becomes occasion-level
+    /// (its ETA_CL_OCC1/2/3-summed individual-parameter expression already exists in
+    /// `base_model`), plus a trivial subject-level block, mirroring
+    /// `covariance_replication_is_rejected_on_an_occasion_level_block`'s own construction.
+    fn occasion_model() -> ScientificModel {
+        let mut model = base_model();
+        model.random_effects[0].effects = vec![
+            SemanticId("ETA_CL_OCC1".into()),
+            SemanticId("ETA_CL_OCC2".into()),
+            SemanticId("ETA_CL_OCC3".into()),
+        ];
+        model.random_effects[0].covariance = vec![
+            vec![0.02, 0.0, 0.0],
+            vec![0.0, 0.02, 0.0],
+            vec![0.0, 0.0, 0.02],
+        ];
+        model.random_effects[0].level = crate::RandomEffectLevel::Occasion(crate::OccasionRule {
+            trigger: crate::OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: None,
+            },
+            sharing: crate::OccasionSharing::Independent,
+            before_first_boundary: crate::PreBoundaryPolicy::OwnOccasion,
+            missing_value: None,
+        });
+        model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                Expression::Exp {
+                    arg: Box::new(Expression::Add {
+                        args: vec![
+                            random("ETA_CL_OCC1"),
+                            random("ETA_CL_OCC2"),
+                            random("ETA_CL_OCC3"),
+                        ],
+                    }),
+                },
+            ],
+        };
+        // ETA_V no longer exists in this occasion-level variant (OMEGA's effects became the
+        // three occasion etas); V_i becomes a purely fixed-effect parameter.
+        model.individual_parameters[1].expression = fixed("V");
+        model.random_effects.push(RandomEffectBlock {
+            id: SemanticId("IIV".into()),
+            effects: vec![SemanticId("ETA_BASE".into())],
+            covariance: vec![vec![0.01]],
+            level: crate::RandomEffectLevel::Subject,
+            same: Vec::new(),
+        });
+        model
+    }
+
+    #[test]
+    fn resolves_and_reduces_a_held_pi_group() {
+        let model = occasion_model();
+        let plan = model.compile().expect("occasion model compiles");
+        assert_eq!(plan.pi_free_dimension(), 3);
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("OMEGA".into()),
+            effects: vec![SemanticId("ETA_CL_OCC1".into())],
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.pi.len(), 1);
+        assert_eq!(held.pi[0].indices, vec![0]);
+        assert!(!held.pi[0].zero);
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+        assert_eq!(held_plan.pi_free_dimension(), 2);
+        assert_eq!(held_plan.pi_free_indices(), vec![1, 2]);
+        let free = held_plan.free_pi_matrix();
+        let expanded = held_plan.expand_pi_like(&free);
+        assert_eq!(expanded[0][0], 0.02); // held verbatim from the declared model
+        assert_eq!(expanded[0][1], 0.0);
+        assert_eq!(expanded[1][0], 0.0);
+    }
+}
