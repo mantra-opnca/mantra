@@ -335,6 +335,12 @@ impl ExecutableModelPlan {
         recompiled.held_residual_parameter_ids = self.held_residual_parameter_ids.clone();
         recompiled.omega_held = self.omega_held.clone();
         recompiled.pi_held = self.pi_held.clone();
+        // A fresh `model.compile()` always starts with no resolved covariates (issue #60, Stage
+        // 1) — carry the subject's own values across, exactly like the held-parameter fields
+        // above, so a perturbed-coordinate plan built from `with_fixed_coordinates`/
+        // `with_fixed_log_coordinates` (used by every finite-difference/uncertainty caller) still
+        // resolves the same covariate a caller already bound via `with_covariates`.
+        recompiled.resolved_covariates = self.resolved_covariates.clone();
         recompiled
     }
 

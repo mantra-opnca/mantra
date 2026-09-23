@@ -3316,6 +3316,17 @@ pub struct ExecutableModelPlan {
     /// does not reach occasion-level blocks at all, so there is no replica case to be disjoint
     /// from here.
     pub pi_held: Vec<held::CompiledHeldGroup>,
+    /// A subject's resolved declared covariate values (issue #60, Stage 1), keyed by covariate id.
+    /// Empty for every plan `compile()` produces — a provable no-op for every consumer, since
+    /// nothing reads a `covariate` leaf unless the model declares one, and unresolved lookups are
+    /// an explicit error (never a silent default) — set only by `with_covariates`, once per
+    /// subject, exactly like `eta` is supplied once per subject to `individual_values` and its
+    /// siblings. Every "individual values" entry point's own `fixed`-map assembly from
+    /// `model.parameters` chains this in, because `Expression::Covariate` resolves through the
+    /// same runtime map as `Expression::Fixed` (see its doc comment) — so a covariate id must
+    /// never collide with a declared `PopulationParameter` id; `with_covariates` rejects that
+    /// explicitly rather than letting one silently shadow the other.
+    pub resolved_covariates: BTreeMap<SemanticId, f64>,
 }
 
 /// A `SecondOrderDual` seeded as coordinate `index` of a `dimension`-wide space: `value` at that
@@ -3951,6 +3962,32 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         Ok(plan)
     }
 
+    /// Sets a subject's resolved declared covariate values (issue #60, Stage 1), returning a plan
+    /// scoped to that one subject — the same "clone, mutate one field, return" shape as
+    /// `with_chart_scale`/`with_pi`. Called once per subject, exactly like `eta` is supplied once
+    /// per subject to `individual_values` and its siblings; every "individual values" entry point
+    /// reads `self.resolved_covariates` when it builds its own `fixed` map from `model.parameters`.
+    /// Rejects a covariate id that collides with a declared `PopulationParameter` id, since both
+    /// resolve through the same runtime map (see `Expression::Covariate`'s doc comment) — an
+    /// explicit error rather than one silently shadowing the other.
+    pub fn with_covariates(&self, covariates: &BTreeMap<SemanticId, f64>) -> Result<Self> {
+        if let Some(id) = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| &parameter.id)
+            .find(|id| covariates.contains_key(*id))
+        {
+            return Err(MantraError::Validation(format!(
+                "covariate '{}' collides with a declared parameter of the same id",
+                id.0
+            )));
+        }
+        let mut plan = self.clone();
+        plan.resolved_covariates = covariates.clone();
+        Ok(plan)
+    }
+
     pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues> {
         if eta.len() != self.eta_ids.len() {
             return Err(MantraError::Validation(format!(
@@ -4014,12 +4051,17 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         random: &BTreeMap<SemanticId, f64>,
     ) -> Result<IndividualValues> {
         let kernel = self.analytical_kernel()?;
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
+        fixed.extend(
+            self.resolved_covariates
+                .iter()
+                .map(|(id, value)| (id.clone(), *value)),
+        );
         let definitions = &self.individual_parameter_definitions;
         let mut cache = BTreeMap::new();
         let mut visiting = BTreeSet::new();
@@ -4115,12 +4157,17 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 self.eta_ids.len()
             )));
         }
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
+        fixed.extend(
+            self.resolved_covariates
+                .iter()
+                .map(|(id, value)| (id.clone(), *value)),
+        );
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -4165,7 +4212,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         }
         let kernel = self.analytical_kernel()?;
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -4188,6 +4235,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -4442,7 +4490,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         dimension: usize,
     ) -> Result<SecondOrderIndividualValues> {
         let kernel = self.analytical_kernel()?;
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -4453,6 +4501,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let definitions = &self.individual_parameter_definitions;
         let state = BTreeMap::new();
         let mut cache = BTreeMap::new();
@@ -4659,7 +4708,8 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         &self,
         dimension: usize,
     ) -> BTreeMap<SemanticId, SecondOrderDual> {
-        self.model
+        let mut fixed: BTreeMap<_, _> = self
+            .model
             .parameters
             .iter()
             .map(|parameter| {
@@ -4683,7 +4733,9 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                     },
                 )
             })
-            .collect()
+            .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
+        fixed
     }
 
     /// Shared tail of the joint second-order evaluators: runs the generic forward-mode evaluator
@@ -4785,7 +4837,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             }
         }
         let dimension = p + q + usize::from(seeding.fixed_direction.is_some());
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, HigherOrderDual> = self
             .model
             .parameters
             .iter()
@@ -4820,6 +4872,23 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 (parameter.id.clone(), dual)
             })
             .collect();
+        // A covariate is never seeded (constant at every order), but must still match the
+        // surrounding map's grading/max_order (issue #60, Stage 1) — `DualNumber::constant`
+        // always builds `HigherOrderDual`'s dense max_order-4 shape, which would silently mismatch
+        // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
+        // `SecondOrderDual`, which have no grading concept to mismatch.
+        for (id, value) in &self.resolved_covariates {
+            fixed.insert(
+                id.clone(),
+                HigherOrderDual::constant_through_order_graded(
+                    *value,
+                    dimension,
+                    seeding.max_order,
+                    p,
+                    seeding.policy,
+                ),
+            );
+        }
         let random = self
             .eta_ids
             .iter()
@@ -4868,7 +4937,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
             }
         }
         let dimension = p + q + usize::from(seeding.fixed_direction.is_some());
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, HigherOrderDual> = self
             .model
             .parameters
             .iter()
@@ -4903,6 +4972,23 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 (parameter.id.clone(), dual)
             })
             .collect();
+        // A covariate is never seeded (constant at every order), but must still match the
+        // surrounding map's grading/max_order (issue #60, Stage 1) — `DualNumber::constant`
+        // always builds `HigherOrderDual`'s dense max_order-4 shape, which would silently mismatch
+        // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
+        // `SecondOrderDual`, which have no grading concept to mismatch.
+        for (id, value) in &self.resolved_covariates {
+            fixed.insert(
+                id.clone(),
+                HigherOrderDual::constant_through_order_graded(
+                    *value,
+                    dimension,
+                    seeding.max_order,
+                    p,
+                    seeding.policy,
+                ),
+            );
+        }
         let random = self
             .eta_ids
             .iter()
@@ -4987,7 +5073,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         let has_direction = seeding.fixed_direction.is_some() || latent_direction.is_some();
         let dimension = p + q + r + usize::from(has_direction);
         let w = p + q + r;
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, HigherOrderDual> = self
             .model
             .parameters
             .iter()
@@ -5022,6 +5108,23 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 (parameter.id.clone(), dual)
             })
             .collect();
+        // A covariate is never seeded (constant at every order), but must still match the
+        // surrounding map's grading/max_order (issue #60, Stage 1) — `DualNumber::constant`
+        // always builds `HigherOrderDual`'s dense max_order-4 shape, which would silently mismatch
+        // a caller-chosen `seeding.max_order`/`seeding.policy` here, unlike `ForwardValue`/
+        // `SecondOrderDual`, which have no grading concept to mismatch.
+        for (id, value) in &self.resolved_covariates {
+            fixed.insert(
+                id.clone(),
+                HigherOrderDual::constant_through_order_graded(
+                    *value,
+                    dimension,
+                    seeding.max_order,
+                    p,
+                    seeding.policy,
+                ),
+            );
+        }
         let mut random: BTreeMap<SemanticId, HigherOrderDual> = self
             .eta_ids
             .iter()
@@ -5113,7 +5216,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let fixed = self
+        let mut fixed = self
             .model
             .parameters
             .iter()
@@ -5124,6 +5227,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let mut random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -5172,7 +5276,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
         let dimension = self.eta_ids.len() + kappa.len();
-        let fixed = self
+        let mut fixed = self
             .model
             .parameters
             .iter()
@@ -5183,6 +5287,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let mut random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -5292,7 +5397,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let fixed = self
+        let mut fixed = self
             .model
             .parameters
             .iter()
@@ -5303,6 +5408,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random = self
             .eta_ids
             .iter()
@@ -5348,7 +5454,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
         let dimension = self.eta_ids.len();
-        let fixed = self
+        let mut fixed = self
             .model
             .parameters
             .iter()
@@ -5359,6 +5465,7 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random = self
             .eta_ids
             .iter()
@@ -5649,12 +5756,17 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         }
         let kernel = self.mammillary_kernel()?;
         let ids = Self::mammillary_component_ids(kernel);
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
+        fixed.extend(
+            self.resolved_covariates
+                .iter()
+                .map(|(id, value)| (id.clone(), *value)),
+        );
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -5700,7 +5812,7 @@ dose fractions must be positive and finite"
         let kernel = self.mammillary_kernel()?;
         let ids = Self::mammillary_component_ids(kernel);
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -5723,6 +5835,7 @@ dose fractions must be positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -5794,7 +5907,7 @@ dose fractions must be positive and finite"
         let kernel = self.mammillary_kernel()?;
         let ids = Self::mammillary_component_ids(kernel);
         let dimension = self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -5805,6 +5918,7 @@ dose fractions must be positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -5879,7 +5993,7 @@ dose fractions must be positive and finite"
         let ids = Self::mammillary_component_ids(kernel);
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -5905,6 +6019,7 @@ dose fractions must be positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6045,12 +6160,17 @@ dose fractions must be positive and finite"
         }
         let kernel = self.michaelis_menten_kernel()?;
         let ids = Self::michaelis_menten_component_ids(kernel);
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
+        fixed.extend(
+            self.resolved_covariates
+                .iter()
+                .map(|(id, value)| (id.clone(), *value)),
+        );
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6096,7 +6216,7 @@ positive and finite"
         let kernel = self.michaelis_menten_kernel()?;
         let ids = Self::michaelis_menten_component_ids(kernel);
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -6119,6 +6239,7 @@ positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6191,7 +6312,7 @@ positive and finite"
         let kernel = self.michaelis_menten_kernel()?;
         let ids = Self::michaelis_menten_component_ids(kernel);
         let dimension = self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -6202,6 +6323,7 @@ positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6276,7 +6398,7 @@ positive and finite"
         let ids = Self::michaelis_menten_component_ids(kernel);
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -6302,6 +6424,7 @@ positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6438,12 +6561,17 @@ positive and finite"
         }
         let kernel = self.zero_order_elimination_kernel()?;
         let ids = Self::zero_order_elimination_component_ids(kernel);
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
+        fixed.extend(
+            self.resolved_covariates
+                .iter()
+                .map(|(id, value)| (id.clone(), *value)),
+        );
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6489,7 +6617,7 @@ positive and finite"
         let kernel = self.zero_order_elimination_kernel()?;
         let ids = Self::zero_order_elimination_component_ids(kernel);
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -6512,6 +6640,7 @@ positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6584,7 +6713,7 @@ positive and finite"
         let kernel = self.zero_order_elimination_kernel()?;
         let ids = Self::zero_order_elimination_component_ids(kernel);
         let dimension = self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -6595,6 +6724,7 @@ positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6670,7 +6800,7 @@ positive and finite"
         let ids = Self::zero_order_elimination_component_ids(kernel);
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -6696,6 +6826,7 @@ positive and finite"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -6934,12 +7065,17 @@ matrix_exponential_values family instead (see issue #37)"
             )));
         }
         let kernel = self.transit_absorption_kernel()?;
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
             .map(|parameter| (parameter.id.clone(), parameter.value))
             .collect();
+        fixed.extend(
+            self.resolved_covariates
+                .iter()
+                .map(|(id, value)| (id.clone(), *value)),
+        );
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -7070,7 +7206,7 @@ matrix_exponential_values family instead (see issue #37)"
         let kernel = self.transit_absorption_kernel()?;
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -7093,6 +7229,7 @@ matrix_exponential_values family instead (see issue #37)"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -7256,7 +7393,7 @@ matrix_exponential_values family instead (see issue #37)"
         }
         let kernel = self.transit_absorption_kernel()?;
         let dimension = self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -7267,6 +7404,7 @@ matrix_exponential_values family instead (see issue #37)"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -7431,7 +7569,7 @@ matrix_exponential_values family instead (see issue #37)"
         }
         let kernel = self.transit_absorption_kernel()?;
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
@@ -7457,6 +7595,7 @@ matrix_exponential_values family instead (see issue #37)"
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -8077,12 +8216,13 @@ matrix_exponential_values family instead (see issue #37)"
                 self.eta_ids.len()
             )));
         }
-        let fixed: BTreeMap<_, _> = self
+        let mut fixed: BTreeMap<_, _> = self
             .model
             .parameters
             .iter()
             .map(|p| (p.id.clone(), ForwardValue::constant(p.value, 0)))
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -12565,6 +12705,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             held_residual_parameter_ids: BTreeSet::new(),
             omega_held: Vec::new(),
             pi_held: Vec::new(),
+            resolved_covariates: BTreeMap::new(),
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
@@ -12582,6 +12723,20 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         if plan.occasion_block.is_some()
             && matches!(plan.kernel, CompiledComponent::OneCompartmentLinear(_))
         {
+            return Ok(plan);
+        }
+        // A model reading a declared covariate has no resolved value yet — that's a per-subject,
+        // post-compile concern via `with_covariates` — and no single synthetic constant is safe to
+        // seed here (0.0 breaks a multiplicative formula; no constant is right for every formula
+        // shape), so these five analytical-kernel self-checks are skipped entirely for such a model
+        // (issue #60, Stage 1), the same treatment `validate_expression_references` already gives a
+        // covariate-reading individual parameter earlier in `compile()`. A real domain error still
+        // surfaces once a real covariate value is supplied. `GenericOde` below is unaffected: its
+        // tape-vs-tree-walk cross-check is a different, narrower claim (the two evaluators agree
+        // with each other, not that the formula is in-domain at some synthetic point), so it keeps
+        // running with covariate ids seeded at 0.0 — safe there because it only compares two
+        // evaluators against each other, never asserts positivity of the result.
+        if plan.uses_covariates() && !matches!(plan.kernel, CompiledComponent::GenericOde(_)) {
             return Ok(plan);
         }
         match &plan.kernel {
@@ -15045,6 +15200,12 @@ fn validate_expression_references(
         })?;
     }
     let zero_random: BTreeMap<_, _> = random.iter().cloned().map(|id| (id, 0.0)).collect();
+    // No synthetic covariate value is safe to seed here (issue #60, Stage 1): 0.0 breaks a
+    // multiplicative formula, and no single constant is right for every formula shape. Skip the
+    // eager self-check for a covariate-reading definition entirely — exactly the same treatment
+    // `event_scoped` already gets, for the same reason (no value exists yet); a real domain error
+    // still surfaces once `with_covariates` supplies a real value.
+    let covariate_scoped = covariate_scoped_parameter_ids(definitions);
     // `evaluate_individual` takes owned `Expression` values (issue #136 decision-gate profiling:
     // `ExecutableModelPlan::individual_parameter_definitions` caches this shape so hot-path
     // callers stop rebuilding it per call), but this function's own `definitions` is
@@ -15057,7 +15218,7 @@ fn validate_expression_references(
     for id in definitions.keys() {
         // An event-scoped parameter has no value without compartment amounts; its domain errors
         // surface where it is evaluated, with the real pre-event state.
-        if event_scoped.contains(id) {
+        if event_scoped.contains(id) || covariate_scoped.contains(id) {
             continue;
         }
         evaluate_individual(
@@ -15121,6 +15282,52 @@ fn event_scoped_parameter_ids(
         }
     }
     Ok(scoped)
+}
+
+/// The individual parameters that read a declared covariate, directly or through another
+/// individual parameter (issue #60, Stage 1) — the `covariate` analogue of
+/// `event_scoped_parameter_ids`'s `state` closure. No value exists for these at compile time (a
+/// covariate's resolved value is a per-subject, post-compile concern via `with_covariates`, and
+/// seeding it at any single synthetic constant — 0.0, 1.0, or otherwise — would either break a
+/// multiplicative formula or mask an additive one), so `validate_expression_references` skips its
+/// eager domain-error self-check for these, exactly like it already does for an event-scoped one;
+/// a real domain error still surfaces once a real covariate value is supplied.
+fn covariate_scoped_parameter_ids(
+    definitions: &BTreeMap<SemanticId, &Expression>,
+) -> BTreeSet<SemanticId> {
+    let direct: BTreeMap<&SemanticId, (bool, BTreeSet<SemanticId>)> = definitions
+        .iter()
+        .map(|(id, expression)| {
+            (
+                id,
+                (
+                    !expression_leaf_ids(expression, "covariate").is_empty(),
+                    expression_leaf_ids(expression, "individual"),
+                ),
+            )
+        })
+        .collect();
+    let mut scoped: BTreeSet<SemanticId> = direct
+        .iter()
+        .filter(|(_, (reads_covariate, _))| *reads_covariate)
+        .map(|(id, _)| (*id).clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, (_, references)) in &direct {
+            if !scoped.contains(*id)
+                && references
+                    .iter()
+                    .any(|reference| scoped.contains(reference))
+            {
+                scoped.insert((*id).clone());
+            }
+        }
+        if scoped.len() == before {
+            break;
+        }
+    }
+    scoped
 }
 
 /// Rejects any event-scoped parameter reachable from a continuous context: a structural rate/
@@ -15412,6 +15619,27 @@ impl ExecutableModelPlan {
     /// True when the model reads any declared covariate.
     pub fn uses_covariates(&self) -> bool {
         !self.covariate_ids().is_empty()
+    }
+
+    /// Merges `self.resolved_covariates` into a `fixed`-shaped value map, at the same derivative
+    /// width the map already carries (issue #60, Stage 1) — every "individual values" entry
+    /// point's own `fixed` assembly from `model.parameters` calls this, since
+    /// `Expression::Covariate` resolves through that same runtime map (see its doc comment). A
+    /// covariate value carries an all-zero derivative row: it is data, never a function of the
+    /// parameters, exactly like a `Constant` expression node. A no-op when `fixed` is empty (no
+    /// declared parameters to read the width from) or `resolved_covariates` is empty (`eta`-only
+    /// evaluation, e.g. compile()'s own zero-point self-check, or a model that reads no
+    /// covariate) — a provable no-op for every existing caller until `with_covariates` is used.
+    fn extend_fixed_with_covariates<T: DualNumber>(&self, fixed: &mut BTreeMap<SemanticId, T>) {
+        if self.resolved_covariates.is_empty() {
+            return;
+        }
+        let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
+        fixed.extend(
+            self.resolved_covariates
+                .iter()
+                .map(|(id, value)| (id.clone(), T::constant(*value, dimension))),
+        );
     }
 }
 
@@ -18347,6 +18575,11 @@ mod tests {
     fn const_expr(v: f64) -> Expression {
         Expression::Constant { value: v }
     }
+    fn covariate(id: &str) -> Expression {
+        Expression::Covariate {
+            id: SemanticId(id.into()),
+        }
+    }
 
     /// Overwrites `individual_parameters[0]`'s expression, compiles, and checks the resulting
     /// `clearance` component's gradient/Hessian (joint `[fixed_log; eta]` coordinate, `eta =
@@ -18423,6 +18656,223 @@ mod tests {
             package.compile().is_err(),
             "expected a domain error at compile time"
         );
+    }
+
+    /// Issue #60, Stage 1: `Expression::Covariate` is legal in an individual-parameter expression,
+    /// resolves an unbound id as an explicit error (never a silent default), and — once resolved
+    /// via `with_covariates` — behaves as a pure multiplicative constant: it scales the value
+    /// exactly, contributes zero to every fixed/eta derivative order (proven by finite-difference
+    /// agreement over the *unchanged* `[fixed_log; eta]` coordinate — a wrong implementation that
+    /// accidentally gave the covariate a live coordinate slot would shift `p`/`q` and break this),
+    /// and is rejected by declaration when it would collide with a declared parameter id.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn covariate_leaf_is_an_unseeded_multiplicative_constant() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        // CL_i = fixed(CL) * covariate(WT) * exp(eta_CL) — a real allometric-style covariate term.
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                covariate("WT"),
+                Expression::Exp {
+                    arg: Box::new(random("ETA_CL")),
+                },
+            ],
+        };
+        let plan = package.compile().unwrap();
+        assert_eq!(
+            plan.covariate_ids(),
+            BTreeSet::from([SemanticId("WT".into())])
+        );
+        assert!(plan.uses_covariates());
+
+        let eta = [0.11, -0.07, 0.05];
+        // Reading an unbound covariate is an explicit error, never a silent default.
+        assert!(plan
+            .individual_values(&eta)
+            .unwrap_err()
+            .to_string()
+            .contains("unresolved fixed parameter or covariate"));
+
+        // A covariate id colliding with a declared parameter id is rejected explicitly, since both
+        // resolve through the same runtime map.
+        assert!(plan
+            .with_covariates(&BTreeMap::from([(SemanticId("CL".into()), 1.0)]))
+            .is_err());
+
+        let bound = plan
+            .with_covariates(&BTreeMap::from([(SemanticId("WT".into()), 1.4)]))
+            .unwrap();
+
+        // Doubling the covariate exactly doubles the value (it enters by multiplication) — a
+        // simple, index-independent correctness check.
+        let value_1x = bound.individual_values(&eta).unwrap().clearance;
+        let doubled = bound
+            .with_covariates(&BTreeMap::from([(SemanticId("WT".into()), 2.8)]))
+            .unwrap();
+        let value_2x = doubled.individual_values(&eta).unwrap().clearance;
+        assert!(
+            (value_2x - 2.0 * value_1x).abs() < 1e-9 * value_1x.abs().max(1.0),
+            "value_1x={value_1x}, value_2x={value_2x}"
+        );
+
+        // Finite-difference the *unchanged* [fixed_log; eta] coordinate: a covariate that
+        // accidentally gained a live coordinate index would shift p/q and this would fail (either
+        // a dimension mismatch or a spurious nonzero gradient/hessian entry).
+        let p = bound.fixed_parameter_ids.len();
+        let q = eta.len();
+        let n = p + q;
+        let fixed_log0: Vec<f64> = bound.fixed_log_coordinates();
+        let objective = |x: &[f64]| -> f64 {
+            let (fixed_log, eta) = x.split_at(p);
+            let perturbed = bound.with_fixed_log_coordinates(fixed_log).unwrap();
+            perturbed
+                .joint_second_order_individual_values(eta)
+                .unwrap()
+                .clearance
+                .value
+        };
+        let mut x0 = fixed_log0.clone();
+        x0.extend_from_slice(&eta);
+        let (fd_gradient, fd_hessian) = finite_difference_gradient_hessian(&x0, 1e-4, &objective);
+
+        let second_order = bound
+            .joint_second_order_individual_values(&eta)
+            .unwrap()
+            .clearance;
+        assert_eq!(second_order.gradient.len(), n);
+        for i in 0..n {
+            assert!(
+                (second_order.gradient[i] - fd_gradient[i]).abs()
+                    < 1e-4 * fd_gradient[i].abs().max(1.0),
+                "gradient[{i}] = {}, fd = {}",
+                second_order.gradient[i],
+                fd_gradient[i]
+            );
+            for j in 0..n {
+                assert!(
+                    (second_order.hessian[i][j] - fd_hessian[i][j]).abs()
+                        < 5e-3 * fd_hessian[i][j].abs().max(1.0),
+                    "hessian[{i}][{j}] = {}, fd = {}",
+                    second_order.hessian[i][j],
+                    fd_hessian[i][j]
+                );
+            }
+        }
+
+        // The generic_ode tape (issue #136) shares the same `fixed`-map resolution as the
+        // tree-walk evaluator — assert the two agree byte-for-byte for a covariate-scaled
+        // derivative, exactly like `two_compartment_generic_ode_model_sharing_ka`'s own fixture
+        // shape, with `CL_i` additionally scaled by `covariate("WT")`.
+        let generic_model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            id: SemanticId("M2".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 5.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 1.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![IndividualParameter {
+                id: SemanticId("CL_i".into()),
+                unit: Unit::new("L/h").unwrap(),
+                expression: Expression::Multiply {
+                    args: vec![
+                        fixed("CL"),
+                        covariate("WT"),
+                        Expression::Exp {
+                            arg: Box::new(random("ETA_CL")),
+                        },
+                    ],
+                },
+            }],
+            components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Individual {
+                                id: SemanticId("CL_i".into()),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        let generic_plan = generic_model.compile().unwrap();
+        let generic_bound = generic_plan
+            .with_covariates(&BTreeMap::from([(SemanticId("WT".into()), 1.4)]))
+            .unwrap();
+        let mut fixed_values: BTreeMap<_, _> = generic_bound
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| {
+                (
+                    parameter.id.clone(),
+                    ForwardValue::constant(parameter.value, 0),
+                )
+            })
+            .collect();
+        // Every mantra-engine call site that builds its own `fixed` map for `ode_derivative_forward`/
+        // `ode_tape_forward` directly (rather than through a convenience "individual values"
+        // function) must merge `resolved_covariates` in itself, the same way this test does here.
+        generic_bound.extend_fixed_with_covariates(&mut fixed_values);
+        let random_values: BTreeMap<SemanticId, ForwardValue> =
+            BTreeMap::from([(SemanticId("ETA_CL".into()), ForwardValue::constant(0.0, 0))]);
+        let state: BTreeMap<_, _> = [(
+            SemanticId("Central".into()),
+            ForwardValue::constant(10.0, 0),
+        )]
+        .into_iter()
+        .collect();
+        let tree_walk = generic_bound
+            .ode_derivative_forward(0, &fixed_values, &random_values, &state)
+            .unwrap();
+        let mut scratch = Vec::new();
+        generic_bound
+            .ode_tape_forward(&fixed_values, &random_values, &state, &mut scratch)
+            .unwrap();
+        let tape = generic_bound.ode_tape_compartment(&scratch, 0).unwrap();
+        assert_eq!(tree_walk.value, tape.value);
+        assert_eq!(tree_walk.derivatives, tape.derivatives);
+        // dCentral/dt = -CL_i * Central = -(CL * WT) * Central.
+        assert!((tree_walk.value - (-5.0 * 1.4 * 10.0)).abs() < 1e-9);
     }
 
     #[test]

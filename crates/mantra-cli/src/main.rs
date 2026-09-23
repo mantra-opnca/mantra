@@ -778,6 +778,22 @@ fn load(
     Ok((package, population))
 }
 
+/// Compiles `package` and validates every covariate id the resulting plan reads against
+/// `population`'s declarations (issue #60, Stage 1): `compile()` alone cannot make this check —
+/// model and data are separate artifacts, exactly like an `Endpoint` id — so every command that
+/// combines a compiled plan with a loaded population goes through this instead of a bare
+/// `package.compile()`, the same way `apply_held_request` is the shared `--held-request` entry
+/// point every command with that flag funnels through.
+fn compile_checked(
+    package: &model::ModelPackage,
+    population: &data::SegmentedPopulation,
+) -> Result<model::ExecutableModelPlan> {
+    let plan = package.compile().map_err(anyhow::Error::msg)?;
+    engine::covariates::validate_plan_against_declarations(&plan, &population.declarations)
+        .map_err(anyhow::Error::msg)?;
+    Ok(plan)
+}
+
 /// Loads and applies a `--held-request` flag (issue #199), shared by every CLI entry point that
 /// accepts one (`fit`, `simulate`, `evaluate-population`, `diagnostics`): resolves the request
 /// against `package`'s own declared model, then applies it to `plan`. A `None` path is a no-op
@@ -901,7 +917,7 @@ fn run(cli: Cli) -> Result<()> {
                 "--held-request is not yet supported together with --parameter-uncertainty-report"
             );
             let (package, population) = load(&source, &events)?;
-            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let plan = compile_checked(&package, &population)?;
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
@@ -1052,7 +1068,7 @@ fn run(cli: Cli) -> Result<()> {
             output,
         } => {
             let (package, population) = load(&source, &events)?;
-            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let plan = compile_checked(&package, &population)?;
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let policy = model::RuntimePolicy {
@@ -1083,7 +1099,7 @@ fn run(cli: Cli) -> Result<()> {
             capture_failures,
         } => {
             let (package, population) = load(&source, &events)?;
-            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let plan = compile_checked(&package, &population)?;
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let policy = model::RuntimePolicy {
@@ -1246,7 +1262,7 @@ fn run(cli: Cli) -> Result<()> {
                 let fitted: fit::FitResult = read_json(&path)?;
                 package.scientific_model = fitted.model;
             }
-            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let plan = compile_checked(&package, &population)?;
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
                 ..model::RuntimePolicy::default()
@@ -1272,7 +1288,7 @@ fn run(cli: Cli) -> Result<()> {
             output,
         } => {
             let (package, population) = load(&source, &events)?;
-            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let plan = compile_checked(&package, &population)?;
             let kind = parse_information_kind(&kind)?;
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
@@ -1490,7 +1506,7 @@ fn run(cli: Cli) -> Result<()> {
             overwrite,
         } => {
             let (package, population) = load(&source, &events)?;
-            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let plan = compile_checked(&package, &population)?;
             let (plan, held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let config = fit::FitConfig {
@@ -1710,7 +1726,7 @@ fn run(cli: Cli) -> Result<()> {
             overwrite,
         } => {
             let (package, population) = load(&source, &events)?;
-            let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let plan = compile_checked(&package, &population)?;
             anyhow::ensure!(
                 plan.occasion_block.is_some(),
                 "mantra fit-occasion requires an occasion-level random-effect block; use `mantra \

@@ -1,5 +1,6 @@
 pub mod block_elimination;
 pub mod composed_latent_treatment;
+pub mod covariates;
 pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
@@ -604,6 +605,15 @@ pub fn simulate_subject(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     reject_occasion_level_random_effects(model, "simulate_subject")?;
+    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
+    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
+    let bound;
+    let model = if model.uses_covariates() {
+        bound = model.with_covariates(&covariates::resolve_subject_covariates(subject))?;
+        &bound
+    } else {
+        model
+    };
     if !model.iov_lumped.is_empty() {
         return iov_lumped::simulate_subject_with_iov_lumped(model, subject, eta);
     }
@@ -4649,6 +4659,30 @@ fn evaluate_subject_detailed_inner(
             partial_state: None,
         });
     }
+    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
+    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
+    // `with_covariates` re-validates a rare id collision, but declaration existence/missingness
+    // are already checked once per run at `mantra_engine::covariates::validate_plan_against_declarations`.
+    let bound;
+    let model = if model.uses_covariates() {
+        match model.with_covariates(&covariates::resolve_subject_covariates(subject)) {
+            Ok(plan) => {
+                bound = plan;
+                &bound
+            }
+            Err(err) => {
+                return Err(SubjectFailure {
+                    subject: subject.subject.clone(),
+                    stage: EvaluationStage::Predictions,
+                    error_kind: classify_subject_error(&err),
+                    message: err.to_string(),
+                    partial_state: None,
+                })
+            }
+        }
+    } else {
+        model
+    };
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];
 
