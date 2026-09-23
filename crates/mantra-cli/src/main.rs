@@ -282,6 +282,17 @@ enum Command {
         uncertainty_d_ofv: bool,
         #[arg(long)]
         no_uncertainty: bool,
+        /// Issue #199: holds selected structural/residual parameters or whole/diagonal-sub-block
+        /// Omega/Pi covariance groups at their model-declared values while the rest of the
+        /// population fit proceeds — a `mantra.held-parameter-request/v1alpha1` document (see
+        /// `docs/model-ir.md`). Supported for every `optimizer` above except
+        /// `joint-simultaneous`, which rejects any held declaration explicitly (its own exact
+        /// closure has not been extended to the free coordinate space). A held-*zero* (exactly
+        /// deterministic) Omega group is supported for evaluation/diagnostics/simulation but not
+        /// yet for population-level fitting itself; `mantra fit` rejects it explicitly rather
+        /// than silently misfitting.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -359,6 +370,12 @@ fn parameter_uncertainty_request(
         request.draws.get_or_insert_with(Default::default);
         request.d_ofv.get_or_insert_with(Default::default);
     }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn load_held_parameter_request(path: &Path) -> Result<model::held::HeldParameterRequest> {
+    let request: model::held::HeldParameterRequest = read_json(path)?;
     request.validate().map_err(anyhow::Error::msg)?;
     Ok(request)
 }
@@ -530,6 +547,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "held-parameter-request.schema.json",
+            contract_schema::<model::held::HeldParameterRequest>(
+                model::held::HELD_PARAMETER_REQUEST_SCHEMA,
+                "MANTRA held-parameter request for population estimation (issue #199)",
+            )?,
+        ),
+        (
             "occasion-diagnostics-request.schema.json",
             contract_schema::<engine::OccasionDiagnosticsRequest>(
                 engine::OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
@@ -630,7 +654,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 13] = [
+        let cases: [(&str, &[&str]); 14] = [
             (
                 "model-package.schema.json",
                 &[
@@ -709,6 +733,10 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "occasion-parameter-uncertainty-report.schema.json",
                 &["validation/iov_uncertainty/reports/occasion_uncertainty_round_trip.json"],
+            ),
+            (
+                "held-parameter-request.schema.json",
+                &["fixtures/one_compartment_oral.held-request.json"],
             ),
         ];
         for (schema_name, paths) in cases {
@@ -1407,12 +1435,27 @@ fn run(cli: Cli) -> Result<()> {
             uncertainty_draws,
             uncertainty_d_ofv,
             no_uncertainty,
+            held_request,
             output,
             bundle,
             overwrite,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let held_request_document = held_request
+                .as_deref()
+                .map(load_held_parameter_request)
+                .transpose()?;
+            let plan = match &held_request_document {
+                Some(request) => {
+                    let held =
+                        model::held::resolve_held_parameters(&package.scientific_model, request)
+                            .map_err(anyhow::Error::msg)?;
+                    plan.with_held_parameters(&held)
+                        .map_err(anyhow::Error::msg)?
+                }
+                None => plan,
+            };
             let config = fit::FitConfig {
                 max_iterations,
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,
@@ -1577,6 +1620,15 @@ fn run(cli: Cli) -> Result<()> {
                             "parameter_uncertainty_report",
                             serde_json::to_vec_pretty(uncertainty)?,
                         );
+                }
+
+                if let Some(ref held_document) = held_request_document {
+                    builder = builder.with_artifact(
+                        "held-request",
+                        "held-request.json",
+                        "held_parameter_request",
+                        serde_json::to_vec_pretty(held_document)?,
+                    );
                 }
 
                 if !result.population_evaluation.failures.is_empty() {

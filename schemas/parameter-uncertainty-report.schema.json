@@ -604,6 +604,24 @@
             "kind"
           ],
           "type": "object"
+        },
+        {
+          "description": "Held at `declared_value` by a `mantra_model::held::HeldParameterRequest` (issue #199) —\nan *analysis-time choice* not to estimate this parameter this run, distinct from\n`FixedZero`'s *model-declared* structural constant. Reports no standard deviation: a held\nparameter genuinely has unknown uncertainty (we simply didn't estimate it), and the delta\nmethod would otherwise compute an honest-looking but misleading exact `0.0` from its\nall-zero natural-Jacobian row (it depends on no free coordinate) — the issue's own explicit\nrequirement is to report `None`, never a fabricated data-derived zero SE.",
+          "properties": {
+            "declared_value": {
+              "format": "double",
+              "type": "number"
+            },
+            "kind": {
+              "const": "held_fixed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "declared_value"
+          ],
+          "type": "object"
         }
       ]
     },
