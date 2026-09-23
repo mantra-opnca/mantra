@@ -2611,7 +2611,9 @@ fn apply_ode_boundary_effect<'a>(
             state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
             Ok(())
         }
-        EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
+        EventKind::SeriesEvent { .. }
+        | EventKind::CovariateValue { .. }
+        | EventKind::OccasionSwitch { .. } => {
             unreachable!(
                 "unified doses, series events, and occasion switches are lowered before execution"
             )
@@ -2701,7 +2703,9 @@ fn push_forward_value_prediction(
         | EventKind::InfusionStart { .. }
         | EventKind::InfusionStop { .. }
         | EventKind::Reset { .. } => return Ok(()),
-        EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
+        EventKind::SeriesEvent { .. }
+        | EventKind::CovariateValue { .. }
+        | EventKind::OccasionSwitch { .. } => {
             unreachable!("series events and occasion switches are lowered before execution")
         }
     };
@@ -3465,7 +3469,9 @@ fn value_only_prediction(
         | EventKind::InfusionStart { .. }
         | EventKind::InfusionStop { .. }
         | EventKind::Reset { .. } => return None,
-        EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
+        EventKind::SeriesEvent { .. }
+        | EventKind::CovariateValue { .. }
+        | EventKind::OccasionSwitch { .. } => {
             unreachable!("series events and occasion switches are lowered before execution")
         }
     };
@@ -3871,6 +3877,7 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             }
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
@@ -5768,7 +5775,9 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
                 )?;
                 state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
             }
-            EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
+            EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
+            | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
             EventKind::Reset { ref compartments } => {
@@ -6251,7 +6260,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                 )?;
                 state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
             }
-            EventKind::SeriesEvent { .. } => {
+            EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. } => {
                 unreachable!(
                     "unified doses, series events, and occasion switches are lowered before execution"
                 )
@@ -7388,7 +7397,9 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 )?;
                 state.compartments[dose_index] = state.compartments[dose_index].add(&amount);
             }
-            EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
+            EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
+            | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
             EventKind::Reset { ref compartments } => {

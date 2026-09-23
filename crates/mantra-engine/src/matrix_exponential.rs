@@ -614,6 +614,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         match &record.event {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }

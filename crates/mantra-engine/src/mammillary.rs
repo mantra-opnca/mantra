@@ -1384,7 +1384,12 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
             events: subject
                 .events
                 .iter()
-                .filter(|record| !matches!(record.event, EventKind::SeriesEvent { .. }))
+                .filter(|record| {
+                    !matches!(
+                        record.event,
+                        EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+                    )
+                })
                 .cloned()
                 .collect(),
         }
@@ -1593,7 +1598,9 @@ zero-order-dosed depot"
                 )?;
                 dose_histories.push(entry);
             }
-            EventKind::SeriesEvent { .. } | EventKind::OccasionSwitch { .. } => {
+            EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
+            | EventKind::OccasionSwitch { .. } => {
                 unreachable!("series events and occasion switches are removed before execution")
             }
             EventKind::Dose { .. } => {

@@ -160,6 +160,7 @@ one_compartment_zero_order_elimination component"
         match record.event {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
             | EventKind::OccasionSwitch { .. } => {
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }

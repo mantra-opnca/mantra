@@ -9,8 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub mod declared_values;
 pub use declared_values::{
-    DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations, MissingnessDeclaration,
-    SeriesDeclaration, SeriesValue, SummaryStatisticDeclaration, SummaryStatisticValue,
+    CovariateDeclaration, DeclaredValueType, DoseTagDeclaration, DoseTagValue, EventDeclarations,
+    MissingnessDeclaration, SeriesDeclaration, SeriesValue, SummaryStatisticDeclaration,
+    SummaryStatisticValue,
 };
 
 pub const EVENTS_SCHEMA: &str = "mantra.events/v1alpha5";
@@ -63,6 +64,19 @@ pub enum EventKind {
     /// state action; occasion rules consume it, and it is never an implicit column read.
     SeriesEvent {
         series: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<SeriesValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        missing: Option<String>,
+    },
+    /// The value of a declared time-invariant covariate (issue #60, Stage 1): "declared once", as
+    /// opposed to a [`Self::SeriesEvent`], which may occur any number of times. Exactly one
+    /// `CovariateValue` record per subject per declared covariate id is legal (checked at
+    /// [`compile_records`] once records are grouped by subject); a second occurrence is an
+    /// explicit error, never a silent overwrite. Carries no state action and never appears in the
+    /// lowered execution stream, exactly like `SeriesEvent`.
+    CovariateValue {
+        covariate: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<SeriesValue>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -280,6 +294,23 @@ impl EventKind {
                 }
                 Ok(())
             }
+            Self::CovariateValue {
+                covariate,
+                value,
+                missing,
+            } => {
+                if covariate.trim().is_empty() {
+                    return Err(MantraError::Validation(
+                        "covariate value requires a nonempty covariate id".into(),
+                    ));
+                }
+                if value.is_some() && missing.is_some() {
+                    return Err(MantraError::Validation(format!(
+                        "covariate '{covariate}' value cannot carry both a value and a missing state"
+                    )));
+                }
+                Ok(())
+            }
             Self::Reset { compartments } => {
                 let mut seen = BTreeSet::new();
                 for name in compartments {
@@ -385,13 +416,26 @@ censoring limits"
         matches!(self, Self::SeriesEvent { .. })
     }
 
+    /// A declared covariate's value (issue #60, Stage 1) — mechanically like [`Self::is_series_event`]
+    /// (no state action, dropped from the lowered execution stream), but declared once per subject
+    /// rather than any number of times.
+    fn is_covariate_value(&self) -> bool {
+        matches!(self, Self::CovariateValue { .. })
+    }
+
+    /// True for a record that carries no state action and is dropped from the lowered execution
+    /// stream: a series event or a covariate value.
+    fn is_declared_value_only(&self) -> bool {
+        self.is_series_event() || self.is_covariate_value()
+    }
+
     fn is_action(&self) -> bool {
-        !self.is_observation() && !self.is_series_event()
+        !self.is_observation() && !self.is_declared_value_only()
     }
 
     fn has_declared_values(&self) -> bool {
         match self {
-            Self::SeriesEvent { .. } => true,
+            Self::SeriesEvent { .. } | Self::CovariateValue { .. } => true,
             Self::Dose { tags, .. } => !tags.is_empty(),
             Self::AggregateObservation { statistics, .. } => !statistics.is_empty(),
             _ => false,
@@ -474,6 +518,7 @@ impl<'de> Deserialize<'de> for EventRecord {
             "missing_observation" => None,
             "excluded_observation" => None,
             "series_event" => None,
+            "covariate_value" => None,
             "reset" => None,
             _ => {
                 return Err(serde::de::Error::custom(format!(
@@ -508,6 +553,8 @@ impl<'de> Deserialize<'de> for EventRecord {
                     ))
                 || (kind == "series_event"
                     && matches!(key.as_str(), "series" | "value" | "missing"))
+                || (kind == "covariate_value"
+                    && matches!(key.as_str(), "covariate" | "value" | "missing"))
                 || (kind == "reset" && key.as_str() == "compartments")
                 || (kind == "excluded_observation" && matches!(key.as_str(), "value" | "reason"))
                 || (kind == "censored_observation"
@@ -551,6 +598,9 @@ pub struct CanonicalEventDocument {
     /// Declared summary statistics reported by aggregate observations (issue #206).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub summary_statistics: Vec<SummaryStatisticDeclaration>,
+    /// Declared time-invariant covariates (issue #60, Stage 1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariates: Vec<CovariateDeclaration>,
     pub records: Vec<EventRecord>,
 }
 
@@ -606,6 +656,7 @@ impl CanonicalEventDocument {
             series: self.series.clone(),
             dose_tags: self.dose_tags.clone(),
             summary_statistics: self.summary_statistics.clone(),
+            covariates: self.covariates.clone(),
         }
     }
 }
@@ -617,6 +668,11 @@ fn validate_declared_values(declarations: &EventDeclarations, event: &EventKind)
             value,
             missing,
         } => declarations.validate_series_record(series, value.as_ref(), missing.as_deref()),
+        EventKind::CovariateValue {
+            covariate,
+            value,
+            missing,
+        } => declarations.validate_covariate_record(covariate, value.as_ref(), missing.as_deref()),
         EventKind::Dose { tags, .. } => declarations.validate_dose_tags(tags),
         EventKind::AggregateObservation { statistics, .. } => {
             declarations.validate_summary_statistics(statistics)
@@ -754,6 +810,7 @@ pub fn load_event_document(bytes: &[u8]) -> Result<EventLoadResult> {
                 series: Vec::new(),
                 dose_tags: Vec::new(),
                 summary_statistics: Vec::new(),
+                covariates: Vec::new(),
                 records: migrate_legacy_dose_events(records)?,
             };
             document.validate_version()?;
@@ -843,7 +900,8 @@ fn reject_declared_values_in_legacy_records(records: &[EventRecord], version: &s
         .find(|record| record.event.has_declared_values())
     {
         return Err(MantraError::Validation(format!(
-            "{version} documents cannot contain series events, dose tags or aggregate observations (source row {})",
+            "{version} documents cannot contain series events, covariate values, dose tags or \
+aggregate observations (source row {})",
             record.source_row
         )));
     }
@@ -882,12 +940,13 @@ pub fn execution_order(left: &EventRecord, right: &EventRecord) -> std::cmp::Ord
 /// duration, lag and bioavailability of each dose are then resolved at execution time — from
 /// individual parameters and, for event-scoped ones, from the pre-dose compartment amounts — so
 /// the dose cannot be lowered to a bolus or infusion boundary before the state is known.
-/// Series events still carry no state action and are dropped from the execution stream.
+/// Series events and covariate values still carry no state action and are dropped from the
+/// execution stream.
 pub fn nominal_events_for_execution(subject: &SubjectEvents) -> SubjectEvents {
     let mut events: Vec<EventRecord> = subject
         .events
         .iter()
-        .filter(|record| !record.event.is_series_event())
+        .filter(|record| !record.event.is_declared_value_only())
         .cloned()
         .collect();
     events.sort_by(execution_order);
@@ -901,9 +960,9 @@ pub fn nominal_events_for_execution(subject: &SubjectEvents) -> SubjectEvents {
 /// numerical executors. This representation is runtime-private: schemas and serialized event
 /// documents never expose start/stop actions.
 ///
-/// Series events carry no state action, so they do not appear in the lowered stream; they remain
-/// in the compiled population, where occasion rules consume them and [`series_event_counts`]
-/// reports them.
+/// Series events and covariate values carry no state action, so they do not appear in the
+/// lowered stream; they remain in the compiled population, where occasion rules consume series
+/// and [`series_event_counts`]/[`covariate_value_counts`] report them.
 pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvents> {
     let mut events = Vec::with_capacity(subject.events.len());
     for record in &subject.events {
@@ -917,7 +976,7 @@ pub fn lower_doses_for_execution(subject: &SubjectEvents) -> Result<SubjectEvent
             ..
         } = record.event
         else {
-            if !record.event.is_series_event() {
+            if !record.event.is_declared_value_only() {
                 events.push(record.clone());
             }
             continue;
@@ -1003,6 +1062,20 @@ pub fn series_event_counts(subject: &SubjectEvents) -> BTreeMap<String, usize> {
     counts
 }
 
+/// Per-covariate record counts for one subject (issue #60, Stage 1), reporting covariate values
+/// that the lowered execution stream does not carry. A declared covariate must resolve to exactly
+/// one record per subject — see [`EventDeclarations::validate_covariates_resolved_once`], called
+/// on this map at [`compile_records`].
+pub fn covariate_value_counts(subject: &SubjectEvents) -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::new();
+    for record in &subject.events {
+        if let EventKind::CovariateValue { covariate, .. } = &record.event {
+            *counts.entry(covariate.clone()).or_insert(0) += 1;
+        }
+    }
+    counts
+}
+
 impl SegmentedPopulation {
     pub fn filter_subjects<F>(&self, predicate: F) -> Self
     where
@@ -1073,8 +1146,14 @@ fn compile_records(
                 .then_with(|| a.order.unwrap_or(0).cmp(&b.order.unwrap_or(0)))
                 .then_with(|| a.source_row.cmp(&b.source_row))
                 // A series event lowered from a source row takes that row's order and precedes the
-                // row's own record: the value read from a row is in force for that row.
-                .then_with(|| b.event.is_series_event().cmp(&a.event.is_series_event()))
+                // row's own record: the value read from a row is in force for that row. A
+                // covariate value carries no such "in force" semantics, but sorts the same way for
+                // determinism and to share the duplicate-order exemption below.
+                .then_with(|| {
+                    b.event
+                        .is_declared_value_only()
+                        .cmp(&a.event.is_declared_value_only())
+                })
         });
         let mut start = 0;
         while start < events.len() {
@@ -1090,7 +1169,13 @@ fn compile_records(
                 slice.iter().any(|e| e.event.is_series_event()),
             ];
             let mixed = classes.iter().filter(|present| **present).count() > 1;
-            if mixed && slice.iter().any(|e| e.order.is_none()) {
+            // A covariate value carries no "in force" semantics, so its own missing order never
+            // makes an otherwise-unambiguous timestamp ambiguous (issue #60, Stage 1).
+            if mixed
+                && slice
+                    .iter()
+                    .any(|e| e.order.is_none() && !e.event.is_covariate_value())
+            {
                 let message = if classes[2] {
                     "ambiguous series-event ordering relative to actions or observations"
                 } else {
@@ -1127,11 +1212,16 @@ every such record an explicit order",
                 }
             }
             for pair in slice.windows(2) {
-                let same_row_series_event = pair[0].source_row == pair[1].source_row
-                    && pair[0].event.is_series_event() != pair[1].event.is_series_event();
+                // A series event or covariate value lowered from a source row takes that row's
+                // order on purpose (it "sorts immediately before the row's own record" per
+                // `docs/data-binding.md`), so sharing an order with its own row's action/
+                // observation is expected, not a user-authored duplicate.
+                let same_row_declared_value = pair[0].source_row == pair[1].source_row
+                    && pair[0].event.is_declared_value_only()
+                        != pair[1].event.is_declared_value_only();
                 if pair[0].order.is_some()
                     && pair[0].order == pair[1].order
-                    && !same_row_series_event
+                    && !same_row_declared_value
                 {
                     return Err(MantraError::Validation(format!(
                         "subject {} has duplicate explicit event order at time {}",
@@ -1141,6 +1231,16 @@ every such record an explicit order",
             }
             start = end;
         }
+        // A declared covariate is "declared once": exactly one `CovariateValue` record per
+        // subject per declared id, never zero (absence is never read as missing) and never more
+        // than one (that would be a series, not a covariate) — issue #60, Stage 1.
+        let mut covariate_counts: BTreeMap<String, usize> = BTreeMap::new();
+        for record in &events {
+            if let EventKind::CovariateValue { covariate, .. } = &record.event {
+                *covariate_counts.entry(covariate.clone()).or_insert(0) += 1;
+            }
+        }
+        declarations.validate_covariates_resolved_once(&subject.0, &covariate_counts)?;
         subjects.push(SubjectEvents { subject, events });
     }
     Ok(SegmentedPopulation {
@@ -1367,6 +1467,9 @@ impl EventPriorities {
             | EventKind::ExcludedObservation { .. } => self.observation,
             // Series events lowered from a row take that row's resolved order.
             EventKind::SeriesEvent { .. } => None,
+            // Covariate values lowered from a row carry no order at all (issue #60, Stage 1):
+            // ordering has no effect on a subject-constant value.
+            EventKind::CovariateValue { .. } => None,
             // CSV binding never produces a reset (`RESET` is an unsupported semantic column).
             EventKind::Reset { .. } => None,
             // Never produced by CSV binding: OccasionSwitch is inserted by execution-time
@@ -1603,6 +1706,61 @@ impl DoseTagColumnBinding {
     }
 }
 
+/// Binds one source column to a declared time-invariant covariate (issue #60, Stage 1). Unlike
+/// [`SeriesColumnBinding`], this is never read as a per-row change: binding collapses a subject's
+/// rows to one declared value, and a genuinely differing value across that subject's rows is a
+/// fatal binding error rather than a lowered change — the same source column can be bound either
+/// way, and the binding declares which semantics apply. `declaration.value` is always
+/// [`DeclaredValueType::Numeric`] (`EventDeclarations::validate` rejects any other type), so
+/// `unit_conversion` is required, not optional, and there are no level codes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CovariateColumnBinding {
+    pub column: String,
+    pub declaration: CovariateDeclaration,
+    /// Source code (including the empty cell, `""`) to declared missing state.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub missing_codes: BTreeMap<String, String>,
+    pub unit_conversion: MultiplicativeUnitConversion,
+}
+
+impl CovariateColumnBinding {
+    fn validate(&self) -> Result<()> {
+        let context = format!("covariate column '{}'", self.column);
+        let DeclaredValueType::Numeric { unit, .. } = &self.declaration.value else {
+            // `EventDeclarations::validate` rejects a non-numeric covariate declaration outright.
+            return Err(MantraError::Validation(format!(
+                "{context} declares a non-numeric covariate"
+            )));
+        };
+        self.unit_conversion.validate(&context)?;
+        if &self.unit_conversion.canonical_unit != unit {
+            return Err(MantraError::Validation(format!(
+                "{context} conversion canonical unit must equal the declared unit '{unit}'"
+            )));
+        }
+        validate_code_maps(
+            &context,
+            &BTreeMap::new(),
+            &self.missing_codes,
+            &[],
+            &self.declaration.missingness,
+        )
+    }
+
+    /// Parses one cell: the converted numeric value, or an explicit declared missing state.
+    fn parse(&self, raw: &str) -> Result<(Option<SeriesValue>, Option<String>)> {
+        let raw = raw.trim();
+        let context = format!("covariate column '{}'", self.column);
+        if let Some(state) = self.missing_codes.get(raw) {
+            return Ok((None, Some(state.clone())));
+        }
+        let value = parse_number(raw, &context, true)?.expect("required value");
+        let value = self.unit_conversion.apply(value, &context)?;
+        Ok((Some(SeriesValue::Number(value)), None))
+    }
+}
+
 /// One series event emitted by binding, with the source rows whose unchanged values it covers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1618,6 +1776,24 @@ pub struct SeriesLoweringEntry {
     /// `initial`, `change`, or `occurrence`.
     pub reason: String,
     /// Later source rows of this subject carrying the same value, covered by this event.
+    pub unchanged_rows: usize,
+}
+
+/// One covariate value emitted by binding (issue #60, Stage 1), with the source rows whose
+/// repeated value it covers. Unlike [`SeriesLoweringEntry`], a *differing* value is never lowered
+/// here — it is a fatal binding error instead (see [`bind_csv`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CovariateLoweringEntry {
+    pub subject: SubjectId,
+    pub covariate: String,
+    pub source_row: usize,
+    pub time: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<SeriesValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<String>,
+    /// Later source rows of this subject repeating the same value, covered by this record.
     pub unchanged_rows: usize,
 }
 
@@ -1655,6 +1831,11 @@ pub struct DataBindingProfile {
     /// Declared dose-tag columns (`mantra.data-binding/v1alpha2`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dose_tag_columns: Vec<DoseTagColumnBinding>,
+    /// Declared time-invariant covariate columns (`mantra.data-binding/v1alpha2`, issue #60,
+    /// Stage 1): each subject's rows collapse to one declared value; a differing value across a
+    /// subject's rows is a fatal binding error, not a lowered change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariate_columns: Vec<CovariateColumnBinding>,
 }
 
 impl DataBindingProfile {
@@ -1674,6 +1855,11 @@ impl DataBindingProfile {
             // binding is its own piece of work (issue #206 ships the canonical-document path
             // first), so a bound dataset declares none rather than half-declaring them.
             summary_statistics: Vec::new(),
+            covariates: self
+                .covariate_columns
+                .iter()
+                .map(|binding| binding.declaration.clone())
+                .collect(),
         }
     }
 
@@ -1681,9 +1867,13 @@ impl DataBindingProfile {
         match self.schema_version.as_str() {
             DATA_BINDING_SCHEMA => {}
             PREVIOUS_DATA_BINDING_SCHEMA => {
-                if !self.series_columns.is_empty() || !self.dose_tag_columns.is_empty() {
+                if !self.series_columns.is_empty()
+                    || !self.dose_tag_columns.is_empty()
+                    || !self.covariate_columns.is_empty()
+                {
                     return Err(MantraError::Validation(
-                        "series and dose-tag column bindings require mantra.data-binding/v1alpha2"
+                        "series, dose-tag and covariate column bindings require \
+mantra.data-binding/v1alpha2"
                             .into(),
                     ));
                 }
@@ -1702,6 +1892,9 @@ impl DataBindingProfile {
         for binding in &self.dose_tag_columns {
             binding.validate()?;
         }
+        for binding in &self.covariate_columns {
+            binding.validate()?;
+        }
         if self.id.trim().is_empty() || self.event_codes.is_empty() {
             return Err(MantraError::Validation(
                 "binding id and event_codes cannot be empty".into(),
@@ -1715,6 +1908,11 @@ impl DataBindingProfile {
         );
         names.extend(
             self.dose_tag_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
+        );
+        names.extend(
+            self.covariate_columns
                 .iter()
                 .map(|binding| binding.column.as_str()),
         );
@@ -1927,6 +2125,9 @@ pub struct DataBindingReport {
     /// the model's `pooled_by_key` versus `independent` occasion rule, not a binding decision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub series_lowering: Vec<SeriesLoweringEntry>,
+    /// Covariate values emitted from declared covariate columns (issue #60, Stage 1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariate_lowering: Vec<CovariateLoweringEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1973,6 +2174,7 @@ fn failed_outcome(
             conversions: Vec::new(),
             lineage: Vec::new(),
             series_lowering: Vec::new(),
+            covariate_lowering: Vec::new(),
         },
     }
 }
@@ -2097,6 +2299,7 @@ fn event_state(event: &EventKind) -> &'static str {
         EventKind::MissingObservation => "missing",
         EventKind::ExcludedObservation { .. } => "excluded",
         EventKind::SeriesEvent { .. } => "series_event",
+        EventKind::CovariateValue { .. } => "covariate_value",
         EventKind::Reset { .. } => "reset",
         EventKind::OccasionSwitch { .. } => "occasion_switch",
     }
@@ -2218,6 +2421,12 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
                 .dose_tag_columns
                 .iter()
                 .map(|binding| binding.column.as_str()),
+        )
+        .chain(
+            profile
+                .covariate_columns
+                .iter()
+                .map(|binding| binding.column.as_str()),
         );
     for name in bound_columns {
         if !indices.contains_key(name) {
@@ -2243,6 +2452,11 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         Option<SeriesCell>,
     );
     let mut series_cells: Vec<LoweredSeriesCell> = Vec::new();
+    // (subject, time, source_row, covariate index, parsed cell) for every row of a covariate
+    // column — every row parses to a definite value or missing state (unlike a series cell, a
+    // covariate column has no marker-typed "not an occurrence" case).
+    type LoweredCovariateCell = (SubjectId, f64, usize, usize, SeriesCell);
+    let mut covariate_cells: Vec<LoweredCovariateCell> = Vec::new();
     let mut derivations: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     let mut source_count = 0usize;
     let mut conversion_counts = [0usize; 4];
@@ -2260,6 +2474,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             }
         };
         let mut row_series: Vec<(f64, usize, Option<SeriesCell>)> = Vec::new();
+        let mut row_covariates: Vec<(f64, usize, SeriesCell)> = Vec::new();
         let compiled = (|| -> Result<Vec<CompiledRowEvent>> {
             let subject = value_at(&record, &indices, &profile.columns.id)?.trim();
             if subject.is_empty() {
@@ -2279,6 +2494,10 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             for (index, binding) in profile.series_columns.iter().enumerate() {
                 let cell = binding.parse(value_at(&record, &indices, &binding.column)?)?;
                 row_series.push((time, index, cell));
+            }
+            for (index, binding) in profile.covariate_columns.iter().enumerate() {
+                let cell = binding.parse(value_at(&record, &indices, &binding.column)?)?;
+                row_covariates.push((time, index, cell));
             }
             let order = parse_number(
                 optional_value(&record, &indices, &profile.columns.order)?,
@@ -2612,6 +2831,9 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         for (time, index, cell) in row_series {
             series_cells.push((subject.clone(), time, source_row, index, row_order, cell));
         }
+        for (time, index, cell) in row_covariates {
+            covariate_cells.push((subject.clone(), time, source_row, index, cell));
+        }
         for (event, time, order, _) in compiled {
             records.push(EventRecord {
                 endpoint: if event.is_observation() {
@@ -2696,6 +2918,74 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         previous = Some((subject, index, cell));
     }
 
+    // Lower each covariate column to exactly one value per subject: the deliberate flip side of a
+    // series column. A source column bound this way must be genuinely constant per subject — a
+    // differing value across a subject's rows is a fatal binding error, not a lowered change; bind
+    // it as a series column instead if it varies. Sorted by source row (not time) so "first row"
+    // means the first-bound row deterministically, regardless of whether the source is time-sorted.
+    covariate_cells.sort_by(|left, right| {
+        left.0
+            .cmp(&right.0)
+            .then_with(|| left.3.cmp(&right.3))
+            .then_with(|| left.2.cmp(&right.2))
+    });
+    let mut covariate_lowering: Vec<CovariateLoweringEntry> = Vec::new();
+    let mut previous: Option<(SubjectId, usize, SeriesCell)> = None;
+    for (subject, time, source_row, index, cell) in covariate_cells {
+        let binding = &profile.covariate_columns[index];
+        let same_stream = previous
+            .as_ref()
+            .is_some_and(|(prev_subject, prev_index, _)| {
+                *prev_subject == subject && *prev_index == index
+            });
+        if same_stream {
+            let prev_cell = &previous.as_ref().expect("checked").2;
+            if *prev_cell == cell {
+                if let Some(entry) = covariate_lowering.last_mut() {
+                    entry.unchanged_rows += 1;
+                }
+                continue;
+            }
+            return failed_outcome(
+                profile_hash,
+                source_hash,
+                source_count,
+                format!(
+                    "subject {} has differing values for covariate '{}' bound as \
+time-invariant (column '{}'); bind it as a series column instead if it genuinely varies",
+                    subject.0, binding.declaration.id, binding.column
+                ),
+            );
+        }
+        let event = EventKind::CovariateValue {
+            covariate: binding.declaration.id.clone(),
+            value: cell.0.clone(),
+            missing: cell.1.clone(),
+        };
+        derivations.entry(source_row).or_default().push(format!(
+            "covariate '{}' value emitted from column '{}'",
+            binding.declaration.id, binding.column
+        ));
+        records.push(EventRecord {
+            endpoint: None,
+            subject: subject.clone(),
+            time,
+            order: None,
+            source_row,
+            event,
+        });
+        covariate_lowering.push(CovariateLoweringEntry {
+            subject: subject.clone(),
+            covariate: binding.declaration.id.clone(),
+            source_row,
+            time,
+            value: cell.0.clone(),
+            missing: cell.1.clone(),
+            unchanged_rows: 0,
+        });
+        previous = Some((subject, index, cell));
+    }
+
     let declarations = profile.declarations();
     for record in &records {
         if let Err(error) = validate_declared_values(&declarations, &record.event) {
@@ -2727,6 +3017,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
         series: population_declarations.series,
         dose_tags: population_declarations.dose_tags,
         summary_statistics: population_declarations.summary_statistics,
+        covariates: population_declarations.covariates,
         records,
     };
     let mut state_counts = BTreeMap::new();
@@ -2788,6 +3079,7 @@ pub fn bind_csv(profile: &DataBindingProfile, source: &[u8]) -> DataBindingOutco
             conversions,
             lineage,
             series_lowering,
+            covariate_lowering,
         },
     }
 }
@@ -3130,6 +3422,9 @@ s1,3,1,100,,,,0,0,,0\n";
                 {{"id":"n","value":{{"type":"numeric","unit":"1","lower":1.0}},"missingness":{{"policy":"forbidden"}}}},
                 {{"id":"sd","value":{{"type":"numeric","unit":"mg/L","lower":0.0}},"missingness":{{"policy":"explicit_states","states":["not_reported"]}}}}
             ],
+            "covariates":[
+                {{"id":"wt","value":{{"type":"numeric","unit":"kg","lower":1.0,"upper":400.0}},"missingness":{{"policy":"forbidden"}}}}
+            ],
             "records":[{records}]}}"#
         )
         .into_bytes()
@@ -3166,12 +3461,14 @@ s1,3,1,100,,,,0,0,,0\n";
             {{"subject":"s1","time":1.0,"order":null,"source_row":2,"kind":"observation","value":3.0}},
             {{"subject":"s1","time":12.0,"order":null,"source_row":3,"kind":"series_event","series":"period","missing":"not_recorded"}},
             {{"subject":"s1","time":13.0,"order":null,"source_row":4,"kind":"series_event","series":"visit"}},
-            {{"subject":"s1","time":14.0,"order":null,"source_row":5,"kind":"series_event","series":"weight","value":72.5}}"#
+            {{"subject":"s1","time":14.0,"order":null,"source_row":5,"kind":"series_event","series":"weight","value":72.5}},
+            {{"subject":"s1","time":0.0,"order":null,"source_row":6,"kind":"covariate_value","covariate":"wt","value":70.0}}"#
         ));
         let loaded = load_event_document(&bytes).unwrap();
         let population = compile_event_document(&loaded.document).unwrap();
         assert_eq!(population.declarations.series.len(), 3);
-        assert_eq!(population.total_records, 6);
+        assert_eq!(population.declarations.covariates.len(), 1);
+        assert_eq!(population.total_records, 7);
         let subject = &population.subjects[0];
         assert_eq!(
             series_event_counts(subject),
@@ -3181,12 +3478,16 @@ s1,3,1,100,,,,0,0,,0\n";
                 ("weight".to_owned(), 1)
             ])
         );
+        assert_eq!(
+            covariate_value_counts(subject),
+            BTreeMap::from([("wt".to_owned(), 1)])
+        );
         let lowered = lower_doses_for_execution(subject).unwrap();
         assert_eq!(lowered.events.len(), 2);
-        assert!(lowered
-            .events
-            .iter()
-            .all(|record| !matches!(record.event, EventKind::SeriesEvent { .. })));
+        assert!(lowered.events.iter().all(|record| !matches!(
+            record.event,
+            EventKind::SeriesEvent { .. } | EventKind::CovariateValue { .. }
+        )));
         let round_trip = serde_json::to_vec(&loaded.document).unwrap();
         assert_eq!(
             load_event_document(&round_trip).unwrap().document,
@@ -3250,6 +3551,26 @@ s1,3,1,100,,,,0,0,,0\n";
                 r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"dose","administration":"iv","amount":1.0,"tags":{"formulation":"tablet","site":"arm"}}"#,
                 "undeclared tag 'site'",
             ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_value","covariate":"age","value":40.0}"#,
+                "undeclared covariate 'age'",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_value","covariate":"wt","value":900.0}"#,
+                "outside its declared bounds",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_value","covariate":"wt","value":"heavy"}"#,
+                "numeric and requires a number",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_value","covariate":"wt"}"#,
+                "requires a value or an explicit declared missing state",
+            ),
+            (
+                r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_value","covariate":"wt","value":70.0,"missing":"unknown"}"#,
+                "both a value and a missing state",
+            ),
         ];
         for (record, expected) in cases {
             let error = load_event_document(&declared_document(record))
@@ -3266,7 +3587,8 @@ s1,3,1,100,,,,0,0,,0\n";
         let bytes = declared_document(&format!(
             r#"{TAGGED_DOSE},
             {{"subject":"s1","time":1.0,"order":null,"source_row":2,"kind":"observation","value":3.0}},
-            {AGGREGATE_RECORD}"#
+            {AGGREGATE_RECORD},
+            {{"subject":"s1","time":0.0,"order":null,"source_row":7,"kind":"covariate_value","covariate":"wt","value":70.0}}"#
         ));
         let loaded = load_event_document(&bytes).unwrap();
         let population = compile_event_document(&loaded.document).unwrap();
@@ -3469,21 +3791,21 @@ s1,3,1,100,,,,0,0,,0\n";
             .to_string()
             .contains("cannot declare series or dose tags"));
         let record = br#"{"schema_version":"mantra.events/v1alpha4","records":[{"subject":"s1","time":0.0,"order":null,"source_row":3,"kind":"series_event","series":"visit"}]}"#;
-        assert!(load_event_document(record)
-            .unwrap_err()
-            .to_string()
-            .contains(
-                "cannot contain series events, dose tags or aggregate observations (source row 3)"
-            ));
+        assert!(load_event_document(record).unwrap_err().to_string().contains(
+            "cannot contain series events, covariate values, dose tags or aggregate observations (source row 3)"
+        ));
         // An aggregate observation carrying statistics is a v1alpha5 construct for the same
         // reason: its values are meaningless without the declarations that type them.
         let aggregate = br#"{"schema_version":"mantra.events/v1alpha4","records":[{"subject":"s1","time":0.0,"order":null,"source_row":3,"kind":"aggregate_observation","value":1.0,"statistics":{"n":12.0}}]}"#;
-        assert!(load_event_document(aggregate)
-            .unwrap_err()
-            .to_string()
-            .contains(
-                "cannot contain series events, dose tags or aggregate observations (source row 3)"
-            ));
+        assert!(load_event_document(aggregate).unwrap_err().to_string().contains(
+            "cannot contain series events, covariate values, dose tags or aggregate observations (source row 3)"
+        ));
+        // A covariate value (issue #60, Stage 1) is the same case: it is meaningless without the
+        // declaration that types it.
+        let covariate = br#"{"schema_version":"mantra.events/v1alpha4","records":[{"subject":"s1","time":0.0,"order":null,"source_row":3,"kind":"covariate_value","covariate":"wt"}]}"#;
+        assert!(load_event_document(covariate).unwrap_err().to_string().contains(
+            "cannot contain series events, covariate values, dose tags or aggregate observations (source row 3)"
+        ));
     }
 
     #[test]
@@ -3509,14 +3831,18 @@ s1,3,1,100,,,,0,0,,0\n";
             .contains("ambiguous series-event ordering"));
         let ordered = declared_document(
             r#"{"subject":"s1","time":2.0,"order":1,"source_row":0,"kind":"series_event","series":"visit"},
-            {"subject":"s1","time":2.0,"order":0,"source_row":1,"kind":"observation","value":1.0}"#,
+            {"subject":"s1","time":2.0,"order":0,"source_row":1,"kind":"observation","value":1.0},
+            {"subject":"s1","time":0.0,"order":null,"source_row":2,"kind":"covariate_value","covariate":"wt","value":70.0}"#,
         );
         let document = load_event_document(&ordered).unwrap().document;
         let population = compile_event_document(&document).unwrap();
-        assert!(matches!(
-            population.subjects[0].events[0].event,
-            EventKind::Observation { .. }
-        ));
+        let at_time_2: Vec<_> = population.subjects[0]
+            .events
+            .iter()
+            .filter(|record| record.time == 2.0)
+            .collect();
+        assert!(matches!(at_time_2[0].event, EventKind::Observation { .. }));
+        assert!(matches!(at_time_2[1].event, EventKind::SeriesEvent { .. }));
         let duplicate = declared_document(
             r#"{"subject":"s1","time":2.0,"order":0,"source_row":0,"kind":"series_event","series":"period","value":"A"},
             {"subject":"s1","time":2.0,"order":1,"source_row":1,"kind":"series_event","series":"period","value":"B"}"#,
@@ -3526,6 +3852,141 @@ s1,3,1,100,,,,0,0,,0\n";
             .unwrap_err()
             .to_string()
             .contains("simultaneous events of series 'period'"));
+    }
+
+    /// Issue #60, Stage 1: a declared covariate must resolve to exactly one record per subject —
+    /// never zero (absence is never read as missing) and never more than one (that would be a
+    /// series, not a covariate).
+    #[test]
+    fn covariates_must_resolve_exactly_once_per_subject() {
+        let missing = declared_document(
+            r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"observation","value":1.0}"#,
+        );
+        let document = load_event_document(&missing).unwrap().document;
+        assert!(compile_event_document(&document)
+            .unwrap_err()
+            .to_string()
+            .contains("subject s1 has no value for declared covariate 'wt'"));
+
+        let duplicated = declared_document(
+            r#"{"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_value","covariate":"wt","value":70.0},
+            {"subject":"s1","time":0.0,"order":null,"source_row":1,"kind":"covariate_value","covariate":"wt","value":71.0}"#,
+        );
+        let document = load_event_document(&duplicated).unwrap().document;
+        assert!(compile_event_document(&document)
+            .unwrap_err()
+            .to_string()
+            .contains("subject s1 carries 2 values for declared covariate 'wt'"));
+
+        // Exactly one record — value or an explicit declared missing state — is legal. `wt`
+        // declares `Forbidden` missingness, so only a value is legal for it; add a covariate that
+        // permits a missing state to check the other branch resolves too.
+        let with_missing_state = r#"{"schema_version":"mantra.events/v1alpha5",
+            "covariates":[
+                {"id":"wt","value":{"type":"numeric","unit":"kg","lower":1.0,"upper":400.0},"missingness":{"policy":"forbidden"}},
+                {"id":"egfr","value":{"type":"numeric","unit":"mL/min/1.73m2","lower":0.0},"missingness":{"policy":"explicit_states","states":["not_measured"]}}
+            ],
+            "records":[
+                {"subject":"s1","time":0.0,"order":null,"source_row":0,"kind":"covariate_value","covariate":"wt","value":70.0},
+                {"subject":"s1","time":0.0,"order":null,"source_row":1,"kind":"covariate_value","covariate":"egfr","missing":"not_measured"},
+                {"subject":"s1","time":1.0,"order":null,"source_row":2,"kind":"observation","value":1.0}
+            ]}"#;
+        let document = load_event_document(with_missing_state.as_bytes())
+            .unwrap()
+            .document;
+        let population = compile_event_document(&document).unwrap();
+        assert_eq!(
+            covariate_value_counts(&population.subjects[0]),
+            BTreeMap::from([("wt".to_owned(), 1), ("egfr".to_owned(), 1)])
+        );
+    }
+
+    fn covariate_profile(extra: &str) -> Vec<u8> {
+        let mut profile: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.binding.json"
+        ))
+        .unwrap();
+        profile["columns"].as_object_mut().unwrap().remove("order");
+        profile["covariate_columns"] = serde_json::json!([{
+            "column": "WT",
+            "declaration": {
+                "id": "wt",
+                "value": {"type": "numeric", "unit": "kg", "lower": 1.0, "upper": 400.0},
+                "missingness": {"policy": "forbidden"}
+            },
+            "unit_conversion": {"source_unit": "kg", "canonical_unit": "kg", "factor": 1.0}
+        }]);
+        let extra: serde_json::Value = serde_json::from_str(extra).unwrap();
+        for (key, value) in extra.as_object().unwrap() {
+            profile[key] = value.clone();
+        }
+        serde_json::to_vec(&profile).unwrap()
+    }
+
+    /// Issue #60, Stage 1: a covariate column collapses a subject's rows to one declared value —
+    /// the deliberate flip side of a series column. A subject whose rows genuinely repeat the same
+    /// value binds cleanly; a subject whose rows disagree is a fatal binding error, not a lowered
+    /// change.
+    #[test]
+    fn covariate_columns_collapse_repeated_rows_and_reject_differing_ones() {
+        let csv = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,WT
+s1,0,1,100,,1,0,,70.5
+s1,1,0,,2.0,0,0,,70.5
+s1,2,0,,1.5,0,0,,70.5
+s2,0,1,100,,1,0,,55
+s2,1,0,,1.1,0,0,,55
+";
+        let outcome = bind_csv_profile_bytes(&covariate_profile("{}"), csv.as_bytes());
+        assert_eq!(
+            outcome.report.status,
+            BindingReportStatus::Success,
+            "{:?}",
+            outcome.report.diagnostics
+        );
+        let document = outcome.document.unwrap();
+        assert_eq!(document.covariates.len(), 1);
+        type EmittedCovariate = (String, f64, usize, Option<SeriesValue>);
+        let emitted: Vec<EmittedCovariate> = document
+            .records
+            .iter()
+            .filter_map(|record| match &record.event {
+                EventKind::CovariateValue { value, .. } => Some((
+                    record.subject.0.clone(),
+                    record.time,
+                    record.source_row,
+                    value.clone(),
+                )),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            emitted,
+            vec![
+                ("s1".into(), 0.0, 0, Some(SeriesValue::Number(70.5))),
+                ("s2".into(), 0.0, 3, Some(SeriesValue::Number(55.0))),
+            ]
+        );
+        assert_eq!(outcome.report.covariate_lowering.len(), 2);
+        assert_eq!(outcome.report.covariate_lowering[0].unchanged_rows, 2);
+        assert_eq!(outcome.report.covariate_lowering[1].unchanged_rows, 1);
+        // Every subject's rows carry the same events after compiling, and the covariate value is
+        // dropped from the lowered execution stream exactly like a series event.
+        let population = compile_event_document(&document).unwrap();
+        let lowered = lower_doses_for_execution(&population.subjects[0]).unwrap();
+        assert!(lowered
+            .events
+            .iter()
+            .all(|record| !matches!(record.event, EventKind::CovariateValue { .. })));
+
+        let disagreeing = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,WT
+s1,0,1,100,,1,0,,70.5
+s1,1,0,,2.0,0,0,,71.0
+";
+        let outcome = bind_csv_profile_bytes(&covariate_profile("{}"), disagreeing.as_bytes());
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("differing values for covariate 'wt' bound as time-invariant"));
     }
 
     fn oral_profile() -> DataBindingProfile {

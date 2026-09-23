@@ -271,6 +271,7 @@ pub fn cohort(shape: Shape, seed: u64) -> SegmentedPopulation {
         units: None,
         series: Vec::new(),
         dose_tags: Vec::new(),
+        covariates: Vec::new(),
         summary_statistics: declarations,
         records,
     };
@@ -482,6 +483,7 @@ pub fn median_record_population(n: f64, median: f64) -> SegmentedPopulation {
         units: None,
         series: Vec::new(),
         dose_tags: Vec::new(),
+        covariates: Vec::new(),
         summary_statistics: vec![
             declaration("n", Some(1.0)),
             declaration("q1", None),
@@ -513,6 +515,7 @@ pub fn truncated_record_population(
         units: None,
         series: Vec::new(),
         dose_tags: Vec::new(),
+        covariates: Vec::new(),
         summary_statistics: vec![
             declaration("n", Some(1.0)),
             declaration("n_censored", Some(0.0)),

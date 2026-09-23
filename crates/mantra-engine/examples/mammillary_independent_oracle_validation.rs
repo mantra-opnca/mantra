@@ -421,8 +421,11 @@ fn validate_three_compartment() -> FixtureReport {
         match record.event {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
             | EventKind::OccasionSwitch { .. } => {
-                unreachable!("doses, series events, and occasion switches are lowered above")
+                unreachable!(
+                    "doses, series/covariate events, and occasion switches are lowered above"
+                )
             }
             EventKind::Reset { .. } => {
                 unreachable!("this oracle validation declares no initial_state or reset")
@@ -702,8 +705,11 @@ fn oracle_depot_state_trajectory(
         match record.event {
             EventKind::Dose { .. }
             | EventKind::SeriesEvent { .. }
+            | EventKind::CovariateValue { .. }
             | EventKind::OccasionSwitch { .. } => {
-                unreachable!("doses, series events, and occasion switches are lowered above")
+                unreachable!(
+                    "doses, series/covariate events, and occasion switches are lowered above"
+                )
             }
             EventKind::Reset { .. } => {
                 unreachable!("this oracle validation declares no initial_state or reset")

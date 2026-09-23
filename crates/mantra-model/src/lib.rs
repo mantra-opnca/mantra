@@ -609,6 +609,18 @@ pub enum Expression {
     HasSummary {
         id: SemanticId,
     },
+    /// A declared per-subject covariate's value (issue #60, Stage 1): data, never a function of
+    /// the parameters, and — unlike `Lag`/`Summary` — subject-constant rather than record-derived,
+    /// so it is legal everywhere an expression is legal (individual-parameter definitions,
+    /// `generic_ode` `derivatives`, and likelihood expressions alike), not just inside likelihood
+    /// expressions. `id` is resolved against the bound event document's declared covariates, never
+    /// checked by `compile()` alone (model and data are separate artifacts, exactly like an
+    /// `Endpoint` id) — an unbound or missing-capable covariate is a binding-time error. Reading a
+    /// series-backed (time-varying) covariate through this leaf is not yet supported (issue #60,
+    /// Stage 2).
+    Covariate {
+        id: SemanticId,
+    },
     Add {
         args: Vec<Expression>,
     },
@@ -9480,6 +9492,8 @@ pub fn evaluate_random_effect_transform_value(
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum TapeOp {
     Constant(f64),
+    /// Also emitted for `Expression::Covariate` (issue #60, Stage 1): both resolve from the same
+    /// runtime `fixed` map — see `Expression::Covariate`'s doc comment.
     Fixed(SemanticId),
     RandomEffect(SemanticId),
     State(SemanticId),
@@ -9598,7 +9612,9 @@ fn lower_tape_expression(
     }
     let slot = match expression {
         Expression::Constant { value } => push!(TapeOp::Constant(*value)),
-        Expression::Fixed { id } => {
+        // `Covariate` shares `Fixed`'s slot map and opcode: both resolve from the same runtime
+        // `fixed` map (issue #60, Stage 1) — see `Expression::Covariate`'s doc comment.
+        Expression::Fixed { id } | Expression::Covariate { id } => {
             if let Some(&slot) = fixed_slot.get(id) {
                 slot
             } else {
@@ -9881,8 +9897,11 @@ fn execute_tape_op<T: DualNumber>(
 ) -> Result<T> {
     let result = match op {
         TapeOp::Constant(value) => T::constant(*value, dimension),
+        // `Covariate` shares `Fixed`'s opcode and lookup: both are per-subject-constant values
+        // resolved from the same `fixed` map at runtime (issue #60, Stage 1) — see
+        // `Expression::Covariate`'s doc comment for why the distinction is grammar-level only.
         TapeOp::Fixed(id) => fixed.get(id).cloned().ok_or_else(|| {
-            MantraError::Validation(format!("unresolved fixed parameter {}", id.0))
+            MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
         })?,
         TapeOp::RandomEffect(id) => random
             .get(id)
@@ -10062,9 +10081,13 @@ fn evaluate_expression_forward<T: DualNumber>(
     };
     let result = match expression {
         Expression::Constant { value } => T::constant(*value, dimension),
-        Expression::Fixed { id } => fixed.get(id).cloned().ok_or_else(|| {
-            MantraError::Validation(format!("unresolved fixed parameter {}", id.0))
-        })?,
+        // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
+        // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
+        Expression::Fixed { id } | Expression::Covariate { id } => {
+            fixed.get(id).cloned().ok_or_else(|| {
+                MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
+            })?
+        }
         Expression::RandomEffect { id } => random
             .get(id)
             .cloned()
@@ -10451,9 +10474,13 @@ fn evaluate_expression(
     };
     let value = match expression {
         Expression::Constant { value } => *value,
-        Expression::Fixed { id } => *fixed.get(id).ok_or_else(|| {
-            MantraError::Validation(format!("unresolved fixed parameter {}", id.0))
-        })?,
+        // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
+        // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
+        Expression::Fixed { id } | Expression::Covariate { id } => {
+            *fixed.get(id).ok_or_else(|| {
+                MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
+            })?
+        }
         Expression::RandomEffect { id } => *random
             .get(id)
             .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
@@ -12577,6 +12604,10 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 plan.matrix_exponential_values(&vec![0.0; plan.eta_dimension()])?;
             }
             CompiledComponent::GenericOde(ode) => {
+                // Covariate ids share `Fixed`'s runtime map (issue #60, Stage 1), so a
+                // covariate-reading individual parameter needs an entry here too — the actual
+                // value is a data-binding concern `compile()` can't know, so this compile-time
+                // self-check (like the occasion block's kappa ids below) seeds 0.0.
                 let fixed: BTreeMap<_, _> = plan
                     .model
                     .parameters
@@ -12587,6 +12618,11 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                             ForwardValue::constant(parameter.value, 0),
                         )
                     })
+                    .chain(
+                        plan.covariate_ids()
+                            .into_iter()
+                            .map(|id| (id, ForwardValue::constant(0.0, 0))),
+                    )
                     .collect();
                 // Includes the occasion block's kappa ids at 0.0 too (issue #52 Stage 2), so a
                 // generic_ode component whose derivatives reference kappa still gets the tape-
@@ -13189,6 +13225,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Covariate { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -13289,6 +13326,7 @@ fn mask_transformed_random_effects(
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Covariate { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -13501,6 +13539,7 @@ fn substitute_random_effect_transforms(
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
         | Expression::State { .. }
+        | Expression::Covariate { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -14491,7 +14530,10 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::HasLag
         | Expression::Dt
         | Expression::Summary { .. }
-        | Expression::HasSummary { .. } => true,
+        | Expression::HasSummary { .. }
+        // A covariate is data, never a function of the parameters (issue #60, Stage 1) — same
+        // reasoning as the record data leaves above, unlike `Fixed`/`RandomEffect`/`Individual`.
+        | Expression::Covariate { .. } => true,
         Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -14606,6 +14648,14 @@ fn visit_expression_references(
         Expression::Fixed { id } if fixed.contains_key(id) => Ok(()),
         Expression::RandomEffect { id } if random.contains(id) => Ok(()),
         Expression::Individual { id } if definitions.contains_key(id) => Ok(()),
+        // Unlike `Fixed`/`RandomEffect`/`Individual`, a covariate id is never checked here:
+        // `compile()` has no event document to check it against (model and data are separate
+        // artifacts, exactly like an `Endpoint` id) — existence, type and missingness are a
+        // binding-time concern (issue #60, Stage 1). Legal unconditionally, in every context this
+        // function is called from (individual-parameter definitions, `generic_ode` `derivatives`,
+        // and likelihood expressions alike), since a covariate is subject-constant data, never a
+        // function of the parameters.
+        Expression::Covariate { .. } => Ok(()),
         Expression::State { id } => match compartments {
             Some(set) if set.contains(id) => Ok(()),
             Some(_) => Err(MantraError::Validation(format!(
@@ -15328,6 +15378,40 @@ impl ExecutableModelPlan {
         self.endpoints
             .iter()
             .any(|endpoint| endpoint.reads_observed_lag)
+    }
+
+    /// Every declared covariate id the model transitively reads through a `covariate` leaf (issue
+    /// #60, Stage 1): individual-parameter definitions, a `generic_ode` component's `derivatives`,
+    /// and every endpoint's likelihood. Empty for every model that doesn't use the leaf, which is
+    /// what keeps every other model's execution and reports byte-for-byte unchanged. `compile()`
+    /// cannot check these ids against anything — model and data are separate artifacts, exactly
+    /// like an `Endpoint` id — so this is what a binding-time check
+    /// (`mantra_engine::covariates::validate_plan_against_declarations`) walks.
+    pub fn covariate_ids(&self) -> BTreeSet<SemanticId> {
+        let mut ids = BTreeSet::new();
+        for expression in self.individual_parameter_definitions.values() {
+            ids.extend(expression_leaf_ids(expression, "covariate"));
+        }
+        for component in &self.model.components {
+            if let StructuralComponent::GenericOde { derivatives, .. } = component {
+                for expression in derivatives {
+                    ids.extend(expression_leaf_ids(expression, "covariate"));
+                }
+            }
+        }
+        for endpoint in &self.model.endpoints {
+            if let Ok(value) = serde_json::to_value(&endpoint.likelihood) {
+                let mut raw = BTreeSet::new();
+                collect_expression_references(&value, "covariate", &mut raw);
+                ids.extend(raw.into_iter().map(SemanticId));
+            }
+        }
+        ids
+    }
+
+    /// True when the model reads any declared covariate.
+    pub fn uses_covariates(&self) -> bool {
+        !self.covariate_ids().is_empty()
     }
 }
 

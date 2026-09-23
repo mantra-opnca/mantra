@@ -597,6 +597,7 @@ fn compile(scenario: &Scenario, records: &[EventRecord]) -> SegmentedPopulation 
         units: None,
         series: Vec::new(),
         dose_tags: Vec::new(),
+        covariates: Vec::new(),
         summary_statistics: vec![SummaryStatisticDeclaration {
             id: "n".to_owned(),
             value: DeclaredValueType::Numeric {

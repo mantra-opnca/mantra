@@ -191,7 +191,9 @@ crate::simulate_subject_forward for a model without one"
         };
         match &record.event {
             mantra_data::EventKind::OccasionSwitch { .. } => {}
-            mantra_data::EventKind::Dose { .. } | mantra_data::EventKind::SeriesEvent { .. } => {
+            mantra_data::EventKind::Dose { .. }
+            | mantra_data::EventKind::SeriesEvent { .. }
+            | mantra_data::EventKind::CovariateValue { .. } => {
                 unreachable!("unified doses and series events are lowered before this point")
             }
             mantra_data::EventKind::Reset { compartments } => {

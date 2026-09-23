@@ -164,7 +164,9 @@ pub fn simulate_subject_occasion_aware(
                 };
                 match &record.event {
                     EventKind::OccasionSwitch { .. } => {}
-                    EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                    EventKind::Dose { .. }
+                    | EventKind::SeriesEvent { .. }
+                    | EventKind::CovariateValue { .. } => {
                         unreachable!("lowered before this point")
                     }
                     EventKind::Reset { compartments } => {
@@ -685,7 +687,9 @@ derivative scope; truncated passes are latent-only"
                 };
                 match &record.event {
                     EventKind::OccasionSwitch { .. } => {}
-                    EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                    EventKind::Dose { .. }
+                    | EventKind::SeriesEvent { .. }
+                    | EventKind::CovariateValue { .. } => {
                         unreachable!("lowered before this point")
                     }
                     EventKind::Reset { compartments } => {
@@ -1297,7 +1301,9 @@ fn occasion_aware_directed_third_order_pass(
                 };
                 match &record.event {
                     EventKind::OccasionSwitch { .. } => {}
-                    EventKind::Dose { .. } | EventKind::SeriesEvent { .. } => {
+                    EventKind::Dose { .. }
+                    | EventKind::SeriesEvent { .. }
+                    | EventKind::CovariateValue { .. } => {
                         unreachable!("lowered before this point")
                     }
                     EventKind::Reset { compartments } => {

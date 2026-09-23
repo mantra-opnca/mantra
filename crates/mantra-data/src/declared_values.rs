@@ -1,11 +1,12 @@
 //! Declared, typed per-subject values carried by events (issues #52, #60 and #206).
 //!
-//! A value that can change over a subject's record is never an implicit "value of some column at
-//! event time". It is either a declared event series, whose records mark occurrences or value
-//! changes, a declared dose tag attached to dose records, or a declared summary statistic attached
-//! to an aggregate observation. Value types, admissible levels, numeric units and bounds, and
-//! missingness are all declared once in the event document header; records are validated against
-//! those declarations and nothing is inferred from source coding.
+//! A per-subject value is never an implicit "value of some column at event time". A value that
+//! can change over a subject's record is a declared event series, whose records mark occurrences
+//! or value changes; a value that cannot change is a declared covariate, resolved by exactly one
+//! record per subject (issue #60, Stage 1). A dose tag is attached to dose records, and a summary
+//! statistic is attached to an aggregate observation. Value types, admissible levels, numeric
+//! units and bounds, and missingness are all declared once in the event document header; records
+//! are validated against those declarations and nothing is inferred from source coding.
 
 use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
@@ -61,8 +62,9 @@ impl MissingnessDeclaration {
 }
 
 /// A declared event series. This is the event-series substrate for time-varying per-subject
-/// values: in this landing only occasion rules consume series, and model expressions cannot
-/// reference series values (issue #60).
+/// values (issue #52): occasion rules consume series, and — for a genuinely time-invariant value
+/// — see [`CovariateDeclaration`] instead. Model expressions still cannot reference a *series*
+/// value directly (issue #60, Stage 2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SeriesDeclaration {
@@ -78,6 +80,24 @@ pub struct SeriesDeclaration {
 pub struct DoseTagDeclaration {
     pub id: String,
     pub levels: Vec<String>,
+    pub missingness: MissingnessDeclaration,
+}
+
+/// A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,
+/// never read as "whatever column happens to sit at an event time". Exactly one
+/// [`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies
+/// it (or an explicit declared missing state, when `missingness` admits one) — never zero,
+/// never more than one.
+///
+/// `value` must be [`DeclaredValueType::Numeric`]: the `covariate` expression leaf reads it as a
+/// number in arithmetic, so a marker or categorical declaration would have no legal expression
+/// use (categorical covariate coding waits on conditional-expression support, issue #187) and is
+/// rejected rather than accepted-but-unusable, matching [`SummaryStatisticDeclaration`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CovariateDeclaration {
+    pub id: String,
+    pub value: DeclaredValueType,
     pub missingness: MissingnessDeclaration,
 }
 
@@ -128,6 +148,9 @@ pub struct EventDeclarations {
     pub dose_tags: Vec<DoseTagDeclaration>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub summary_statistics: Vec<SummaryStatisticDeclaration>,
+    /// Declared time-invariant covariates (issue #60, Stage 1).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub covariates: Vec<CovariateDeclaration>,
 }
 
 /// A series record's value as written on the wire: a level (string) or a number.
@@ -211,7 +234,10 @@ fn validate_labels(labels: &[String], context: &str) -> Result<()> {
 
 impl EventDeclarations {
     pub fn is_empty(&self) -> bool {
-        self.series.is_empty() && self.dose_tags.is_empty() && self.summary_statistics.is_empty()
+        self.series.is_empty()
+            && self.dose_tags.is_empty()
+            && self.summary_statistics.is_empty()
+            && self.covariates.is_empty()
     }
 
     pub fn series(&self, id: &str) -> Option<&SeriesDeclaration> {
@@ -226,6 +252,12 @@ impl EventDeclarations {
 
     pub fn summary_statistic(&self, id: &str) -> Option<&SummaryStatisticDeclaration> {
         self.summary_statistics
+            .iter()
+            .find(|declaration| declaration.id == id)
+    }
+
+    pub fn covariate(&self, id: &str) -> Option<&CovariateDeclaration> {
+        self.covariates
             .iter()
             .find(|declaration| declaration.id == id)
     }
@@ -311,6 +343,116 @@ likelihood expressions, so a marker or categorical declaration has no meaning he
                 }
             }
             declaration.missingness.validate(&context)?;
+        }
+        let mut covariate_ids = BTreeSet::new();
+        for declaration in &self.covariates {
+            if declaration.id.trim().is_empty() || !covariate_ids.insert(declaration.id.as_str()) {
+                return Err(MantraError::Validation(format!(
+                    "covariate id '{}' must be nonempty and unique",
+                    declaration.id
+                )));
+            }
+            let context = format!("covariate '{}'", declaration.id);
+            match &declaration.value {
+                DeclaredValueType::Numeric { unit, lower, upper } => {
+                    validate_numeric_declaration(unit, *lower, *upper, &context)?;
+                }
+                DeclaredValueType::Marker | DeclaredValueType::Categorical { .. } => {
+                    return Err(MantraError::Validation(format!(
+                        "{context} must be numeric: the covariate expression leaf reads it as a \
+number, so a marker or categorical declaration has no legal expression use yet (issue #187)"
+                    )))
+                }
+            }
+            declaration.missingness.validate(&context)?;
+        }
+        Ok(())
+    }
+
+    /// Validates one covariate record's payload against its declaration: a finite number inside
+    /// its declared bounds, or an explicit declared missing state. Mirrors
+    /// [`Self::validate_series_record`], but a covariate declaration is always numeric (`validate`
+    /// rejects any other declared type), so there is no level/marker branch to cover.
+    pub fn validate_covariate_record(
+        &self,
+        id: &str,
+        value: Option<&SeriesValue>,
+        missing: Option<&str>,
+    ) -> Result<()> {
+        let declaration = self.covariate(id).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "covariate value references undeclared covariate '{id}'"
+            ))
+        })?;
+        let DeclaredValueType::Numeric { lower, upper, .. } = &declaration.value else {
+            // `validate` rejects a non-numeric covariate declaration outright.
+            return Err(MantraError::Validation(format!(
+                "covariate '{id}' is not numeric"
+            )));
+        };
+        let context = format!("covariate '{id}' value");
+        match (value, missing) {
+            (Some(_), Some(_)) => Err(MantraError::Validation(format!(
+                "{context} cannot carry both a value and a missing state"
+            ))),
+            (None, None) => Err(MantraError::Validation(format!(
+                "{context} requires a value or an explicit declared missing state"
+            ))),
+            (None, Some(state)) => {
+                if declaration.missingness.admits(state) {
+                    Ok(())
+                } else {
+                    Err(MantraError::Validation(format!(
+                        "{context} has undeclared missing state '{state}'"
+                    )))
+                }
+            }
+            (Some(SeriesValue::Level(_)), None) => Err(MantraError::Validation(format!(
+                "{context} is numeric and requires a number"
+            ))),
+            (Some(SeriesValue::Number(x)), None) => {
+                if !x.is_finite() {
+                    return Err(MantraError::Validation(format!("{context} must be finite")));
+                }
+                if lower.is_some_and(|lower| *x < lower) || upper.is_some_and(|upper| *x > upper) {
+                    return Err(MantraError::Validation(format!(
+                        "{context} {x} lies outside its declared bounds"
+                    )));
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// Validates that `counts` — each declared covariate id mapped to the number of
+    /// `CovariateValue` records a subject carries for it — resolves every declared covariate to
+    /// exactly one record for that subject (whether it carries a value or an explicit declared
+    /// missing state, checked separately by [`Self::validate_covariate_record`]). Zero or more
+    /// than one is always an error: "declared once" is the whole point of a covariate, as opposed
+    /// to a series, which tolerates any number of occurrences.
+    pub fn validate_covariates_resolved_once(
+        &self,
+        subject: &str,
+        counts: &std::collections::BTreeMap<String, usize>,
+    ) -> Result<()> {
+        for declaration in &self.covariates {
+            match counts.get(&declaration.id).copied().unwrap_or(0) {
+                1 => {}
+                0 => {
+                    return Err(MantraError::Validation(format!(
+                        "subject {subject} has no value for declared covariate '{}'; absence is \
+never read as missing, so supply a value or an explicit missing state",
+                        declaration.id
+                    )))
+                }
+                n => {
+                    return Err(MantraError::Validation(format!(
+                        "subject {subject} carries {n} values for declared covariate '{}', which \
+is declared once per subject, not an event series",
+                        declaration.id
+                    )))
+                }
+            }
         }
         Ok(())
     }
