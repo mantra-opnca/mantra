@@ -1,0 +1,5484 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "series": [
+    {
+      "id": "WT",
+      "value": {
+        "type": "numeric",
+        "unit": "kg",
+        "lower": 1.0,
+        "upper": 400.0
+      },
+      "missingness": {
+        "policy": "forbidden"
+      }
+    }
+  ],
+  "records": [
+    {
+      "subject": "sm-001",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-001",
+      "time": 0.25,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 71.33384346012024
+    },
+    {
+      "subject": "sm-001",
+      "time": 0.5,
+      "order": null,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 78.0876588623864
+    },
+    {
+      "subject": "sm-001",
+      "time": 1.0,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 49.45221708800893
+    },
+    {
+      "subject": "sm-001",
+      "time": 2.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 41.14113168878417
+    },
+    {
+      "subject": "sm-001",
+      "time": 4.0,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 21.52396396039634
+    },
+    {
+      "subject": "sm-001",
+      "time": 8.0,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 3.777924612230616
+    },
+    {
+      "subject": "sm-001",
+      "time": 12.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 0.5990986103005135
+    },
+    {
+      "subject": "sm-001",
+      "time": 24.0,
+      "order": null,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 0.03516365301428694
+    },
+    {
+      "subject": "sm-001",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 9,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 135.411
+    },
+    {
+      "subject": "sm-001",
+      "time": 6.1,
+      "order": null,
+      "source_row": 10,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 154.416
+    },
+    {
+      "subject": "sm-002",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 11,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-002",
+      "time": 0.25,
+      "order": null,
+      "source_row": 12,
+      "kind": "observation",
+      "value": 101.60459260785204
+    },
+    {
+      "subject": "sm-002",
+      "time": 0.5,
+      "order": null,
+      "source_row": 13,
+      "kind": "observation",
+      "value": 84.74954817528501
+    },
+    {
+      "subject": "sm-002",
+      "time": 1.0,
+      "order": null,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 85.37246498936017
+    },
+    {
+      "subject": "sm-002",
+      "time": 2.0,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 59.87230384485435
+    },
+    {
+      "subject": "sm-002",
+      "time": 4.0,
+      "order": null,
+      "source_row": 16,
+      "kind": "observation",
+      "value": 38.62077796172881
+    },
+    {
+      "subject": "sm-002",
+      "time": 8.0,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 11.940057452780701
+    },
+    {
+      "subject": "sm-002",
+      "time": 12.0,
+      "order": null,
+      "source_row": 18,
+      "kind": "observation",
+      "value": 4.018939274575313
+    },
+    {
+      "subject": "sm-002",
+      "time": 24.0,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 0.16735025203512333
+    },
+    {
+      "subject": "sm-002",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 20,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 98.211
+    },
+    {
+      "subject": "sm-002",
+      "time": 6.1,
+      "order": null,
+      "source_row": 21,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 106.768
+    },
+    {
+      "subject": "sm-003",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 22,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-003",
+      "time": 0.25,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 95.4006627513156
+    },
+    {
+      "subject": "sm-003",
+      "time": 0.5,
+      "order": null,
+      "source_row": 24,
+      "kind": "observation",
+      "value": 92.81059065396961
+    },
+    {
+      "subject": "sm-003",
+      "time": 1.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 74.66000330473852
+    },
+    {
+      "subject": "sm-003",
+      "time": 2.0,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 68.14210943295765
+    },
+    {
+      "subject": "sm-003",
+      "time": 4.0,
+      "order": null,
+      "source_row": 27,
+      "kind": "observation",
+      "value": 35.161495529310244
+    },
+    {
+      "subject": "sm-003",
+      "time": 8.0,
+      "order": null,
+      "source_row": 28,
+      "kind": "observation",
+      "value": 11.73084951762604
+    },
+    {
+      "subject": "sm-003",
+      "time": 12.0,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 3.7168136441788118
+    },
+    {
+      "subject": "sm-003",
+      "time": 24.0,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 0.18184249939538913
+    },
+    {
+      "subject": "sm-003",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 31,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 87.416
+    },
+    {
+      "subject": "sm-003",
+      "time": 6.1,
+      "order": null,
+      "source_row": 32,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 103.747
+    },
+    {
+      "subject": "sm-004",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 33,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-004",
+      "time": 0.25,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 98.43170181832875
+    },
+    {
+      "subject": "sm-004",
+      "time": 0.5,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 120.92140693915765
+    },
+    {
+      "subject": "sm-004",
+      "time": 1.0,
+      "order": null,
+      "source_row": 36,
+      "kind": "observation",
+      "value": 96.01062405669224
+    },
+    {
+      "subject": "sm-004",
+      "time": 2.0,
+      "order": null,
+      "source_row": 37,
+      "kind": "observation",
+      "value": 76.24874364647123
+    },
+    {
+      "subject": "sm-004",
+      "time": 4.0,
+      "order": null,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 65.86263922321709
+    },
+    {
+      "subject": "sm-004",
+      "time": 8.0,
+      "order": null,
+      "source_row": 39,
+      "kind": "observation",
+      "value": 48.57038628846865
+    },
+    {
+      "subject": "sm-004",
+      "time": 12.0,
+      "order": null,
+      "source_row": 40,
+      "kind": "observation",
+      "value": 28.745183215020432
+    },
+    {
+      "subject": "sm-004",
+      "time": 24.0,
+      "order": null,
+      "source_row": 41,
+      "kind": "observation",
+      "value": 9.015197401752392
+    },
+    {
+      "subject": "sm-004",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 42,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 69.078
+    },
+    {
+      "subject": "sm-004",
+      "time": 6.1,
+      "order": null,
+      "source_row": 43,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 76.573
+    },
+    {
+      "subject": "sm-005",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 44,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-005",
+      "time": 0.25,
+      "order": null,
+      "source_row": 45,
+      "kind": "observation",
+      "value": 90.81020350331788
+    },
+    {
+      "subject": "sm-005",
+      "time": 0.5,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 80.59590287634668
+    },
+    {
+      "subject": "sm-005",
+      "time": 1.0,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 90.94779574065873
+    },
+    {
+      "subject": "sm-005",
+      "time": 2.0,
+      "order": null,
+      "source_row": 48,
+      "kind": "observation",
+      "value": 59.89819555365712
+    },
+    {
+      "subject": "sm-005",
+      "time": 4.0,
+      "order": null,
+      "source_row": 49,
+      "kind": "observation",
+      "value": 43.53204825902496
+    },
+    {
+      "subject": "sm-005",
+      "time": 8.0,
+      "order": null,
+      "source_row": 50,
+      "kind": "observation",
+      "value": 19.660069779820002
+    },
+    {
+      "subject": "sm-005",
+      "time": 12.0,
+      "order": null,
+      "source_row": 51,
+      "kind": "observation",
+      "value": 7.71939986442289
+    },
+    {
+      "subject": "sm-005",
+      "time": 24.0,
+      "order": null,
+      "source_row": 52,
+      "kind": "observation",
+      "value": 0.8483314526671462
+    },
+    {
+      "subject": "sm-005",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 53,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 55.056
+    },
+    {
+      "subject": "sm-005",
+      "time": 6.1,
+      "order": null,
+      "source_row": 54,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 63.41
+    },
+    {
+      "subject": "sm-006",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 55,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-006",
+      "time": 0.25,
+      "order": null,
+      "source_row": 56,
+      "kind": "observation",
+      "value": 96.89338378696324
+    },
+    {
+      "subject": "sm-006",
+      "time": 0.5,
+      "order": null,
+      "source_row": 57,
+      "kind": "observation",
+      "value": 112.469059501139
+    },
+    {
+      "subject": "sm-006",
+      "time": 1.0,
+      "order": null,
+      "source_row": 58,
+      "kind": "observation",
+      "value": 80.28788008734927
+    },
+    {
+      "subject": "sm-006",
+      "time": 2.0,
+      "order": null,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 79.21024777808904
+    },
+    {
+      "subject": "sm-006",
+      "time": 4.0,
+      "order": null,
+      "source_row": 60,
+      "kind": "observation",
+      "value": 38.826187560500344
+    },
+    {
+      "subject": "sm-006",
+      "time": 8.0,
+      "order": null,
+      "source_row": 61,
+      "kind": "observation",
+      "value": 11.951624400373875
+    },
+    {
+      "subject": "sm-006",
+      "time": 12.0,
+      "order": null,
+      "source_row": 62,
+      "kind": "observation",
+      "value": 5.673466301542196
+    },
+    {
+      "subject": "sm-006",
+      "time": 24.0,
+      "order": null,
+      "source_row": 63,
+      "kind": "observation",
+      "value": 0.28790848413291054
+    },
+    {
+      "subject": "sm-006",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 64,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 53.345
+    },
+    {
+      "subject": "sm-006",
+      "time": 6.1,
+      "order": null,
+      "source_row": 65,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 56.199
+    },
+    {
+      "subject": "sm-007",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 66,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-007",
+      "time": 0.25,
+      "order": null,
+      "source_row": 67,
+      "kind": "observation",
+      "value": 88.41952814069363
+    },
+    {
+      "subject": "sm-007",
+      "time": 0.5,
+      "order": null,
+      "source_row": 68,
+      "kind": "observation",
+      "value": 92.31492955529465
+    },
+    {
+      "subject": "sm-007",
+      "time": 1.0,
+      "order": null,
+      "source_row": 69,
+      "kind": "observation",
+      "value": 78.22980666046634
+    },
+    {
+      "subject": "sm-007",
+      "time": 2.0,
+      "order": null,
+      "source_row": 70,
+      "kind": "observation",
+      "value": 50.56368323862131
+    },
+    {
+      "subject": "sm-007",
+      "time": 4.0,
+      "order": null,
+      "source_row": 71,
+      "kind": "observation",
+      "value": 28.486042567828022
+    },
+    {
+      "subject": "sm-007",
+      "time": 8.0,
+      "order": null,
+      "source_row": 72,
+      "kind": "observation",
+      "value": 7.397440835321539
+    },
+    {
+      "subject": "sm-007",
+      "time": 12.0,
+      "order": null,
+      "source_row": 73,
+      "kind": "observation",
+      "value": 1.6092687833885255
+    },
+    {
+      "subject": "sm-007",
+      "time": 24.0,
+      "order": null,
+      "source_row": 74,
+      "kind": "observation",
+      "value": 0.016250136161311456
+    },
+    {
+      "subject": "sm-007",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 75,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 127.953
+    },
+    {
+      "subject": "sm-007",
+      "time": 6.1,
+      "order": null,
+      "source_row": 76,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 137.342
+    },
+    {
+      "subject": "sm-008",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 77,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-008",
+      "time": 0.25,
+      "order": null,
+      "source_row": 78,
+      "kind": "observation",
+      "value": 80.61357235446512
+    },
+    {
+      "subject": "sm-008",
+      "time": 0.5,
+      "order": null,
+      "source_row": 79,
+      "kind": "observation",
+      "value": 107.572921638895
+    },
+    {
+      "subject": "sm-008",
+      "time": 1.0,
+      "order": null,
+      "source_row": 80,
+      "kind": "observation",
+      "value": 78.93129340147318
+    },
+    {
+      "subject": "sm-008",
+      "time": 2.0,
+      "order": null,
+      "source_row": 81,
+      "kind": "observation",
+      "value": 81.18806139666368
+    },
+    {
+      "subject": "sm-008",
+      "time": 4.0,
+      "order": null,
+      "source_row": 82,
+      "kind": "observation",
+      "value": 61.86332926812069
+    },
+    {
+      "subject": "sm-008",
+      "time": 8.0,
+      "order": null,
+      "source_row": 83,
+      "kind": "observation",
+      "value": 45.69498167312873
+    },
+    {
+      "subject": "sm-008",
+      "time": 12.0,
+      "order": null,
+      "source_row": 84,
+      "kind": "observation",
+      "value": 23.636444656601352
+    },
+    {
+      "subject": "sm-008",
+      "time": 24.0,
+      "order": null,
+      "source_row": 85,
+      "kind": "observation",
+      "value": 7.162680033398233
+    },
+    {
+      "subject": "sm-008",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 86,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 57.567
+    },
+    {
+      "subject": "sm-008",
+      "time": 6.1,
+      "order": null,
+      "source_row": 87,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 65.786
+    },
+    {
+      "subject": "sm-009",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 88,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-009",
+      "time": 0.25,
+      "order": null,
+      "source_row": 89,
+      "kind": "observation",
+      "value": 84.4158841982142
+    },
+    {
+      "subject": "sm-009",
+      "time": 0.5,
+      "order": null,
+      "source_row": 90,
+      "kind": "observation",
+      "value": 84.62700904058978
+    },
+    {
+      "subject": "sm-009",
+      "time": 1.0,
+      "order": null,
+      "source_row": 91,
+      "kind": "observation",
+      "value": 70.93202742119131
+    },
+    {
+      "subject": "sm-009",
+      "time": 2.0,
+      "order": null,
+      "source_row": 92,
+      "kind": "observation",
+      "value": 58.63395493303242
+    },
+    {
+      "subject": "sm-009",
+      "time": 4.0,
+      "order": null,
+      "source_row": 93,
+      "kind": "observation",
+      "value": 41.23554236616153
+    },
+    {
+      "subject": "sm-009",
+      "time": 8.0,
+      "order": null,
+      "source_row": 94,
+      "kind": "observation",
+      "value": 13.852719649369346
+    },
+    {
+      "subject": "sm-009",
+      "time": 12.0,
+      "order": null,
+      "source_row": 95,
+      "kind": "observation",
+      "value": 4.907694441594169
+    },
+    {
+      "subject": "sm-009",
+      "time": 24.0,
+      "order": null,
+      "source_row": 96,
+      "kind": "observation",
+      "value": 0.22615821934930483
+    },
+    {
+      "subject": "sm-009",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 97,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 83.604
+    },
+    {
+      "subject": "sm-009",
+      "time": 6.1,
+      "order": null,
+      "source_row": 98,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 95.418
+    },
+    {
+      "subject": "sm-010",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 99,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-010",
+      "time": 0.25,
+      "order": null,
+      "source_row": 100,
+      "kind": "observation",
+      "value": 95.12528494730832
+    },
+    {
+      "subject": "sm-010",
+      "time": 0.5,
+      "order": null,
+      "source_row": 101,
+      "kind": "observation",
+      "value": 89.32619963566724
+    },
+    {
+      "subject": "sm-010",
+      "time": 1.0,
+      "order": null,
+      "source_row": 102,
+      "kind": "observation",
+      "value": 86.18406680283796
+    },
+    {
+      "subject": "sm-010",
+      "time": 2.0,
+      "order": null,
+      "source_row": 103,
+      "kind": "observation",
+      "value": 74.04629493800493
+    },
+    {
+      "subject": "sm-010",
+      "time": 4.0,
+      "order": null,
+      "source_row": 104,
+      "kind": "observation",
+      "value": 43.62965286814492
+    },
+    {
+      "subject": "sm-010",
+      "time": 8.0,
+      "order": null,
+      "source_row": 105,
+      "kind": "observation",
+      "value": 17.393615977025526
+    },
+    {
+      "subject": "sm-010",
+      "time": 12.0,
+      "order": null,
+      "source_row": 106,
+      "kind": "observation",
+      "value": 9.054515022927575
+    },
+    {
+      "subject": "sm-010",
+      "time": 24.0,
+      "order": null,
+      "source_row": 107,
+      "kind": "observation",
+      "value": 0.6909206901757459
+    },
+    {
+      "subject": "sm-010",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 108,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 74.622
+    },
+    {
+      "subject": "sm-010",
+      "time": 6.1,
+      "order": null,
+      "source_row": 109,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 82.64
+    },
+    {
+      "subject": "sm-011",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 110,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-011",
+      "time": 0.25,
+      "order": null,
+      "source_row": 111,
+      "kind": "observation",
+      "value": 101.78865056290832
+    },
+    {
+      "subject": "sm-011",
+      "time": 0.5,
+      "order": null,
+      "source_row": 112,
+      "kind": "observation",
+      "value": 73.65100745326407
+    },
+    {
+      "subject": "sm-011",
+      "time": 1.0,
+      "order": null,
+      "source_row": 113,
+      "kind": "observation",
+      "value": 85.70429044859429
+    },
+    {
+      "subject": "sm-011",
+      "time": 2.0,
+      "order": null,
+      "source_row": 114,
+      "kind": "observation",
+      "value": 65.89833457670558
+    },
+    {
+      "subject": "sm-011",
+      "time": 4.0,
+      "order": null,
+      "source_row": 115,
+      "kind": "observation",
+      "value": 33.89807800399259
+    },
+    {
+      "subject": "sm-011",
+      "time": 8.0,
+      "order": null,
+      "source_row": 116,
+      "kind": "observation",
+      "value": 14.823780133423448
+    },
+    {
+      "subject": "sm-011",
+      "time": 12.0,
+      "order": null,
+      "source_row": 117,
+      "kind": "observation",
+      "value": 4.441312981381817
+    },
+    {
+      "subject": "sm-011",
+      "time": 24.0,
+      "order": null,
+      "source_row": 118,
+      "kind": "observation",
+      "value": 0.20072515485159945
+    },
+    {
+      "subject": "sm-011",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 119,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 56.433
+    },
+    {
+      "subject": "sm-011",
+      "time": 6.1,
+      "order": null,
+      "source_row": 120,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 66.304
+    },
+    {
+      "subject": "sm-012",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 121,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-012",
+      "time": 0.25,
+      "order": null,
+      "source_row": 122,
+      "kind": "observation",
+      "value": 104.88470157326692
+    },
+    {
+      "subject": "sm-012",
+      "time": 0.5,
+      "order": null,
+      "source_row": 123,
+      "kind": "observation",
+      "value": 90.60644505360365
+    },
+    {
+      "subject": "sm-012",
+      "time": 1.0,
+      "order": null,
+      "source_row": 124,
+      "kind": "observation",
+      "value": 89.60845004777057
+    },
+    {
+      "subject": "sm-012",
+      "time": 2.0,
+      "order": null,
+      "source_row": 125,
+      "kind": "observation",
+      "value": 65.94023489188814
+    },
+    {
+      "subject": "sm-012",
+      "time": 4.0,
+      "order": null,
+      "source_row": 126,
+      "kind": "observation",
+      "value": 66.1146925084096
+    },
+    {
+      "subject": "sm-012",
+      "time": 8.0,
+      "order": null,
+      "source_row": 127,
+      "kind": "observation",
+      "value": 22.715786212445163
+    },
+    {
+      "subject": "sm-012",
+      "time": 12.0,
+      "order": null,
+      "source_row": 128,
+      "kind": "observation",
+      "value": 15.789123478396561
+    },
+    {
+      "subject": "sm-012",
+      "time": 24.0,
+      "order": null,
+      "source_row": 129,
+      "kind": "observation",
+      "value": 2.651050028213234
+    },
+    {
+      "subject": "sm-012",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 130,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 70.328
+    },
+    {
+      "subject": "sm-012",
+      "time": 6.1,
+      "order": null,
+      "source_row": 131,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 77.74
+    },
+    {
+      "subject": "sm-013",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 132,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-013",
+      "time": 0.25,
+      "order": null,
+      "source_row": 133,
+      "kind": "observation",
+      "value": 87.95765040471008
+    },
+    {
+      "subject": "sm-013",
+      "time": 0.5,
+      "order": null,
+      "source_row": 134,
+      "kind": "observation",
+      "value": 99.45290665747501
+    },
+    {
+      "subject": "sm-013",
+      "time": 1.0,
+      "order": null,
+      "source_row": 135,
+      "kind": "observation",
+      "value": 80.21478494603119
+    },
+    {
+      "subject": "sm-013",
+      "time": 2.0,
+      "order": null,
+      "source_row": 136,
+      "kind": "observation",
+      "value": 66.60425806931949
+    },
+    {
+      "subject": "sm-013",
+      "time": 4.0,
+      "order": null,
+      "source_row": 137,
+      "kind": "observation",
+      "value": 48.16918135543107
+    },
+    {
+      "subject": "sm-013",
+      "time": 8.0,
+      "order": null,
+      "source_row": 138,
+      "kind": "observation",
+      "value": 21.871316311850688
+    },
+    {
+      "subject": "sm-013",
+      "time": 12.0,
+      "order": null,
+      "source_row": 139,
+      "kind": "observation",
+      "value": 9.783674718221718
+    },
+    {
+      "subject": "sm-013",
+      "time": 24.0,
+      "order": null,
+      "source_row": 140,
+      "kind": "observation",
+      "value": 0.7236875558266558
+    },
+    {
+      "subject": "sm-013",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 141,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 50.719
+    },
+    {
+      "subject": "sm-013",
+      "time": 6.1,
+      "order": null,
+      "source_row": 142,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 57.953
+    },
+    {
+      "subject": "sm-014",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 143,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-014",
+      "time": 0.25,
+      "order": null,
+      "source_row": 144,
+      "kind": "observation",
+      "value": 108.5152377576502
+    },
+    {
+      "subject": "sm-014",
+      "time": 0.5,
+      "order": null,
+      "source_row": 145,
+      "kind": "observation",
+      "value": 98.98129789242286
+    },
+    {
+      "subject": "sm-014",
+      "time": 1.0,
+      "order": null,
+      "source_row": 146,
+      "kind": "observation",
+      "value": 70.35876614095724
+    },
+    {
+      "subject": "sm-014",
+      "time": 2.0,
+      "order": null,
+      "source_row": 147,
+      "kind": "observation",
+      "value": 74.84546916233668
+    },
+    {
+      "subject": "sm-014",
+      "time": 4.0,
+      "order": null,
+      "source_row": 148,
+      "kind": "observation",
+      "value": 55.77845487563756
+    },
+    {
+      "subject": "sm-014",
+      "time": 8.0,
+      "order": null,
+      "source_row": 149,
+      "kind": "observation",
+      "value": 19.017334102431896
+    },
+    {
+      "subject": "sm-014",
+      "time": 12.0,
+      "order": null,
+      "source_row": 150,
+      "kind": "observation",
+      "value": 10.139455949034847
+    },
+    {
+      "subject": "sm-014",
+      "time": 24.0,
+      "order": null,
+      "source_row": 151,
+      "kind": "observation",
+      "value": 1.1435968377052557
+    },
+    {
+      "subject": "sm-014",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 152,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 51.324
+    },
+    {
+      "subject": "sm-014",
+      "time": 6.1,
+      "order": null,
+      "source_row": 153,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 57.993
+    },
+    {
+      "subject": "sm-015",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 154,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-015",
+      "time": 0.25,
+      "order": null,
+      "source_row": 155,
+      "kind": "observation",
+      "value": 108.90218294135616
+    },
+    {
+      "subject": "sm-015",
+      "time": 0.5,
+      "order": null,
+      "source_row": 156,
+      "kind": "observation",
+      "value": 103.76731658480628
+    },
+    {
+      "subject": "sm-015",
+      "time": 1.0,
+      "order": null,
+      "source_row": 157,
+      "kind": "observation",
+      "value": 88.38993518829473
+    },
+    {
+      "subject": "sm-015",
+      "time": 2.0,
+      "order": null,
+      "source_row": 158,
+      "kind": "observation",
+      "value": 67.17856400812363
+    },
+    {
+      "subject": "sm-015",
+      "time": 4.0,
+      "order": null,
+      "source_row": 159,
+      "kind": "observation",
+      "value": 78.16826591212183
+    },
+    {
+      "subject": "sm-015",
+      "time": 8.0,
+      "order": null,
+      "source_row": 160,
+      "kind": "observation",
+      "value": 48.107334898977754
+    },
+    {
+      "subject": "sm-015",
+      "time": 12.0,
+      "order": null,
+      "source_row": 161,
+      "kind": "observation",
+      "value": 23.852308735758644
+    },
+    {
+      "subject": "sm-015",
+      "time": 24.0,
+      "order": null,
+      "source_row": 162,
+      "kind": "observation",
+      "value": 5.467109093336065
+    },
+    {
+      "subject": "sm-015",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 163,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 35.183
+    },
+    {
+      "subject": "sm-015",
+      "time": 6.1,
+      "order": null,
+      "source_row": 164,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 41.191
+    },
+    {
+      "subject": "sm-016",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 165,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-016",
+      "time": 0.25,
+      "order": null,
+      "source_row": 166,
+      "kind": "observation",
+      "value": 111.48566983046994
+    },
+    {
+      "subject": "sm-016",
+      "time": 0.5,
+      "order": null,
+      "source_row": 167,
+      "kind": "observation",
+      "value": 81.63246388564039
+    },
+    {
+      "subject": "sm-016",
+      "time": 1.0,
+      "order": null,
+      "source_row": 168,
+      "kind": "observation",
+      "value": 77.31723337462005
+    },
+    {
+      "subject": "sm-016",
+      "time": 2.0,
+      "order": null,
+      "source_row": 169,
+      "kind": "observation",
+      "value": 87.67259205626257
+    },
+    {
+      "subject": "sm-016",
+      "time": 4.0,
+      "order": null,
+      "source_row": 170,
+      "kind": "observation",
+      "value": 66.1796695752675
+    },
+    {
+      "subject": "sm-016",
+      "time": 8.0,
+      "order": null,
+      "source_row": 171,
+      "kind": "observation",
+      "value": 59.91523990420729
+    },
+    {
+      "subject": "sm-016",
+      "time": 12.0,
+      "order": null,
+      "source_row": 172,
+      "kind": "observation",
+      "value": 34.723329752160275
+    },
+    {
+      "subject": "sm-016",
+      "time": 24.0,
+      "order": null,
+      "source_row": 173,
+      "kind": "observation",
+      "value": 10.724586643280132
+    },
+    {
+      "subject": "sm-016",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 174,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 30.622
+    },
+    {
+      "subject": "sm-016",
+      "time": 6.1,
+      "order": null,
+      "source_row": 175,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 36.363
+    },
+    {
+      "subject": "sm-017",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 176,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-017",
+      "time": 0.25,
+      "order": null,
+      "source_row": 177,
+      "kind": "observation",
+      "value": 68.76632317646087
+    },
+    {
+      "subject": "sm-017",
+      "time": 0.5,
+      "order": null,
+      "source_row": 178,
+      "kind": "observation",
+      "value": 91.59237486394501
+    },
+    {
+      "subject": "sm-017",
+      "time": 1.0,
+      "order": null,
+      "source_row": 179,
+      "kind": "observation",
+      "value": 86.92247203789499
+    },
+    {
+      "subject": "sm-017",
+      "time": 2.0,
+      "order": null,
+      "source_row": 180,
+      "kind": "observation",
+      "value": 68.84460432833441
+    },
+    {
+      "subject": "sm-017",
+      "time": 4.0,
+      "order": null,
+      "source_row": 181,
+      "kind": "observation",
+      "value": 50.39959654651032
+    },
+    {
+      "subject": "sm-017",
+      "time": 8.0,
+      "order": null,
+      "source_row": 182,
+      "kind": "observation",
+      "value": 17.820042280043065
+    },
+    {
+      "subject": "sm-017",
+      "time": 12.0,
+      "order": null,
+      "source_row": 183,
+      "kind": "observation",
+      "value": 7.558952551836777
+    },
+    {
+      "subject": "sm-017",
+      "time": 24.0,
+      "order": null,
+      "source_row": 184,
+      "kind": "observation",
+      "value": 0.6415034840727725
+    },
+    {
+      "subject": "sm-017",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 185,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 64.159
+    },
+    {
+      "subject": "sm-017",
+      "time": 6.1,
+      "order": null,
+      "source_row": 186,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 79.21
+    },
+    {
+      "subject": "sm-018",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 187,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-018",
+      "time": 0.25,
+      "order": null,
+      "source_row": 188,
+      "kind": "observation",
+      "value": 95.3369229570745
+    },
+    {
+      "subject": "sm-018",
+      "time": 0.5,
+      "order": null,
+      "source_row": 189,
+      "kind": "observation",
+      "value": 82.58646733881508
+    },
+    {
+      "subject": "sm-018",
+      "time": 1.0,
+      "order": null,
+      "source_row": 190,
+      "kind": "observation",
+      "value": 78.11002411434812
+    },
+    {
+      "subject": "sm-018",
+      "time": 2.0,
+      "order": null,
+      "source_row": 191,
+      "kind": "observation",
+      "value": 70.44169852547762
+    },
+    {
+      "subject": "sm-018",
+      "time": 4.0,
+      "order": null,
+      "source_row": 192,
+      "kind": "observation",
+      "value": 67.76424284894287
+    },
+    {
+      "subject": "sm-018",
+      "time": 8.0,
+      "order": null,
+      "source_row": 193,
+      "kind": "observation",
+      "value": 34.46218798102131
+    },
+    {
+      "subject": "sm-018",
+      "time": 12.0,
+      "order": null,
+      "source_row": 194,
+      "kind": "observation",
+      "value": 14.382211987481135
+    },
+    {
+      "subject": "sm-018",
+      "time": 24.0,
+      "order": null,
+      "source_row": 195,
+      "kind": "observation",
+      "value": 4.036073106166995
+    },
+    {
+      "subject": "sm-018",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 196,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 50.32
+    },
+    {
+      "subject": "sm-018",
+      "time": 6.1,
+      "order": null,
+      "source_row": 197,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 55.47
+    },
+    {
+      "subject": "sm-019",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 198,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-019",
+      "time": 0.25,
+      "order": null,
+      "source_row": 199,
+      "kind": "observation",
+      "value": 80.21808934436241
+    },
+    {
+      "subject": "sm-019",
+      "time": 0.5,
+      "order": null,
+      "source_row": 200,
+      "kind": "observation",
+      "value": 89.42880171115809
+    },
+    {
+      "subject": "sm-019",
+      "time": 1.0,
+      "order": null,
+      "source_row": 201,
+      "kind": "observation",
+      "value": 81.25483157863425
+    },
+    {
+      "subject": "sm-019",
+      "time": 2.0,
+      "order": null,
+      "source_row": 202,
+      "kind": "observation",
+      "value": 61.63308209780862
+    },
+    {
+      "subject": "sm-019",
+      "time": 4.0,
+      "order": null,
+      "source_row": 203,
+      "kind": "observation",
+      "value": 52.290416242387714
+    },
+    {
+      "subject": "sm-019",
+      "time": 8.0,
+      "order": null,
+      "source_row": 204,
+      "kind": "observation",
+      "value": 25.100759835651974
+    },
+    {
+      "subject": "sm-019",
+      "time": 12.0,
+      "order": null,
+      "source_row": 205,
+      "kind": "observation",
+      "value": 11.236672951448556
+    },
+    {
+      "subject": "sm-019",
+      "time": 24.0,
+      "order": null,
+      "source_row": 206,
+      "kind": "observation",
+      "value": 1.232643007313898
+    },
+    {
+      "subject": "sm-019",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 207,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 56.576
+    },
+    {
+      "subject": "sm-019",
+      "time": 6.1,
+      "order": null,
+      "source_row": 208,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 60.287
+    },
+    {
+      "subject": "sm-020",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 209,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-020",
+      "time": 0.25,
+      "order": null,
+      "source_row": 210,
+      "kind": "observation",
+      "value": 92.59094225411474
+    },
+    {
+      "subject": "sm-020",
+      "time": 0.5,
+      "order": null,
+      "source_row": 211,
+      "kind": "observation",
+      "value": 82.05394792388242
+    },
+    {
+      "subject": "sm-020",
+      "time": 1.0,
+      "order": null,
+      "source_row": 212,
+      "kind": "observation",
+      "value": 93.06658406437597
+    },
+    {
+      "subject": "sm-020",
+      "time": 2.0,
+      "order": null,
+      "source_row": 213,
+      "kind": "observation",
+      "value": 57.41220118671338
+    },
+    {
+      "subject": "sm-020",
+      "time": 4.0,
+      "order": null,
+      "source_row": 214,
+      "kind": "observation",
+      "value": 28.341528991243077
+    },
+    {
+      "subject": "sm-020",
+      "time": 8.0,
+      "order": null,
+      "source_row": 215,
+      "kind": "observation",
+      "value": 11.507006073124344
+    },
+    {
+      "subject": "sm-020",
+      "time": 12.0,
+      "order": null,
+      "source_row": 216,
+      "kind": "observation",
+      "value": 3.6783788413128136
+    },
+    {
+      "subject": "sm-020",
+      "time": 24.0,
+      "order": null,
+      "source_row": 217,
+      "kind": "observation",
+      "value": 0.12109503440214141
+    },
+    {
+      "subject": "sm-020",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 218,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 82.561
+    },
+    {
+      "subject": "sm-020",
+      "time": 6.1,
+      "order": null,
+      "source_row": 219,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 95.635
+    },
+    {
+      "subject": "sm-021",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 220,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-021",
+      "time": 0.25,
+      "order": null,
+      "source_row": 221,
+      "kind": "observation",
+      "value": 81.32517019429378
+    },
+    {
+      "subject": "sm-021",
+      "time": 0.5,
+      "order": null,
+      "source_row": 222,
+      "kind": "observation",
+      "value": 88.98658599977291
+    },
+    {
+      "subject": "sm-021",
+      "time": 1.0,
+      "order": null,
+      "source_row": 223,
+      "kind": "observation",
+      "value": 75.2348623904604
+    },
+    {
+      "subject": "sm-021",
+      "time": 2.0,
+      "order": null,
+      "source_row": 224,
+      "kind": "observation",
+      "value": 56.24385079365808
+    },
+    {
+      "subject": "sm-021",
+      "time": 4.0,
+      "order": null,
+      "source_row": 225,
+      "kind": "observation",
+      "value": 37.66803875724611
+    },
+    {
+      "subject": "sm-021",
+      "time": 8.0,
+      "order": null,
+      "source_row": 226,
+      "kind": "observation",
+      "value": 15.708848165624067
+    },
+    {
+      "subject": "sm-021",
+      "time": 12.0,
+      "order": null,
+      "source_row": 227,
+      "kind": "observation",
+      "value": 5.383184617218109
+    },
+    {
+      "subject": "sm-021",
+      "time": 24.0,
+      "order": null,
+      "source_row": 228,
+      "kind": "observation",
+      "value": 0.2812952558874417
+    },
+    {
+      "subject": "sm-021",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 229,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 88.766
+    },
+    {
+      "subject": "sm-021",
+      "time": 6.1,
+      "order": null,
+      "source_row": 230,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 108.426
+    },
+    {
+      "subject": "sm-022",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 231,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-022",
+      "time": 0.25,
+      "order": null,
+      "source_row": 232,
+      "kind": "observation",
+      "value": 108.06751426543418
+    },
+    {
+      "subject": "sm-022",
+      "time": 0.5,
+      "order": null,
+      "source_row": 233,
+      "kind": "observation",
+      "value": 84.5574292096358
+    },
+    {
+      "subject": "sm-022",
+      "time": 1.0,
+      "order": null,
+      "source_row": 234,
+      "kind": "observation",
+      "value": 93.20786264724742
+    },
+    {
+      "subject": "sm-022",
+      "time": 2.0,
+      "order": null,
+      "source_row": 235,
+      "kind": "observation",
+      "value": 74.90869125763939
+    },
+    {
+      "subject": "sm-022",
+      "time": 4.0,
+      "order": null,
+      "source_row": 236,
+      "kind": "observation",
+      "value": 63.20051203564328
+    },
+    {
+      "subject": "sm-022",
+      "time": 8.0,
+      "order": null,
+      "source_row": 237,
+      "kind": "observation",
+      "value": 23.10338818505708
+    },
+    {
+      "subject": "sm-022",
+      "time": 12.0,
+      "order": null,
+      "source_row": 238,
+      "kind": "observation",
+      "value": 17.01473760941238
+    },
+    {
+      "subject": "sm-022",
+      "time": 24.0,
+      "order": null,
+      "source_row": 239,
+      "kind": "observation",
+      "value": 2.289624268878818
+    },
+    {
+      "subject": "sm-022",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 240,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 52.063
+    },
+    {
+      "subject": "sm-022",
+      "time": 6.1,
+      "order": null,
+      "source_row": 241,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 57.118
+    },
+    {
+      "subject": "sm-023",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 242,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-023",
+      "time": 0.25,
+      "order": null,
+      "source_row": 243,
+      "kind": "observation",
+      "value": 114.89498874145346
+    },
+    {
+      "subject": "sm-023",
+      "time": 0.5,
+      "order": null,
+      "source_row": 244,
+      "kind": "observation",
+      "value": 77.15461998293884
+    },
+    {
+      "subject": "sm-023",
+      "time": 1.0,
+      "order": null,
+      "source_row": 245,
+      "kind": "observation",
+      "value": 88.06613163985664
+    },
+    {
+      "subject": "sm-023",
+      "time": 2.0,
+      "order": null,
+      "source_row": 246,
+      "kind": "observation",
+      "value": 76.18016852922017
+    },
+    {
+      "subject": "sm-023",
+      "time": 4.0,
+      "order": null,
+      "source_row": 247,
+      "kind": "observation",
+      "value": 43.378209172071635
+    },
+    {
+      "subject": "sm-023",
+      "time": 8.0,
+      "order": null,
+      "source_row": 248,
+      "kind": "observation",
+      "value": 16.722496689046274
+    },
+    {
+      "subject": "sm-023",
+      "time": 12.0,
+      "order": null,
+      "source_row": 249,
+      "kind": "observation",
+      "value": 6.513981837944135
+    },
+    {
+      "subject": "sm-023",
+      "time": 24.0,
+      "order": null,
+      "source_row": 250,
+      "kind": "observation",
+      "value": 0.5233546454937095
+    },
+    {
+      "subject": "sm-023",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 251,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 90.496
+    },
+    {
+      "subject": "sm-023",
+      "time": 6.1,
+      "order": null,
+      "source_row": 252,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 95.384
+    },
+    {
+      "subject": "sm-024",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 253,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-024",
+      "time": 0.25,
+      "order": null,
+      "source_row": 254,
+      "kind": "observation",
+      "value": 92.82149143021537
+    },
+    {
+      "subject": "sm-024",
+      "time": 0.5,
+      "order": null,
+      "source_row": 255,
+      "kind": "observation",
+      "value": 80.80089421394756
+    },
+    {
+      "subject": "sm-024",
+      "time": 1.0,
+      "order": null,
+      "source_row": 256,
+      "kind": "observation",
+      "value": 95.75395534094132
+    },
+    {
+      "subject": "sm-024",
+      "time": 2.0,
+      "order": null,
+      "source_row": 257,
+      "kind": "observation",
+      "value": 84.2870960400702
+    },
+    {
+      "subject": "sm-024",
+      "time": 4.0,
+      "order": null,
+      "source_row": 258,
+      "kind": "observation",
+      "value": 58.35732558723623
+    },
+    {
+      "subject": "sm-024",
+      "time": 8.0,
+      "order": null,
+      "source_row": 259,
+      "kind": "observation",
+      "value": 32.87781109715855
+    },
+    {
+      "subject": "sm-024",
+      "time": 12.0,
+      "order": null,
+      "source_row": 260,
+      "kind": "observation",
+      "value": 19.297665058623735
+    },
+    {
+      "subject": "sm-024",
+      "time": 24.0,
+      "order": null,
+      "source_row": 261,
+      "kind": "observation",
+      "value": 2.9098346037725173
+    },
+    {
+      "subject": "sm-024",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 262,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 42.891
+    },
+    {
+      "subject": "sm-024",
+      "time": 6.1,
+      "order": null,
+      "source_row": 263,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 48.697
+    },
+    {
+      "subject": "sm-025",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 264,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-025",
+      "time": 0.25,
+      "order": null,
+      "source_row": 265,
+      "kind": "observation",
+      "value": 86.49558050075562
+    },
+    {
+      "subject": "sm-025",
+      "time": 0.5,
+      "order": null,
+      "source_row": 266,
+      "kind": "observation",
+      "value": 112.55180350210571
+    },
+    {
+      "subject": "sm-025",
+      "time": 1.0,
+      "order": null,
+      "source_row": 267,
+      "kind": "observation",
+      "value": 77.43546954012277
+    },
+    {
+      "subject": "sm-025",
+      "time": 2.0,
+      "order": null,
+      "source_row": 268,
+      "kind": "observation",
+      "value": 68.34841868340584
+    },
+    {
+      "subject": "sm-025",
+      "time": 4.0,
+      "order": null,
+      "source_row": 269,
+      "kind": "observation",
+      "value": 38.23633584668292
+    },
+    {
+      "subject": "sm-025",
+      "time": 8.0,
+      "order": null,
+      "source_row": 270,
+      "kind": "observation",
+      "value": 11.283093455930079
+    },
+    {
+      "subject": "sm-025",
+      "time": 12.0,
+      "order": null,
+      "source_row": 271,
+      "kind": "observation",
+      "value": 3.514667641993688
+    },
+    {
+      "subject": "sm-025",
+      "time": 24.0,
+      "order": null,
+      "source_row": 272,
+      "kind": "observation",
+      "value": 0.18769075729080067
+    },
+    {
+      "subject": "sm-025",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 273,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 91.588
+    },
+    {
+      "subject": "sm-025",
+      "time": 6.1,
+      "order": null,
+      "source_row": 274,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 101.286
+    },
+    {
+      "subject": "sm-026",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 275,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-026",
+      "time": 0.25,
+      "order": null,
+      "source_row": 276,
+      "kind": "observation",
+      "value": 99.7784039502242
+    },
+    {
+      "subject": "sm-026",
+      "time": 0.5,
+      "order": null,
+      "source_row": 277,
+      "kind": "observation",
+      "value": 90.04919020264526
+    },
+    {
+      "subject": "sm-026",
+      "time": 1.0,
+      "order": null,
+      "source_row": 278,
+      "kind": "observation",
+      "value": 81.53730914784585
+    },
+    {
+      "subject": "sm-026",
+      "time": 2.0,
+      "order": null,
+      "source_row": 279,
+      "kind": "observation",
+      "value": 55.54497436772865
+    },
+    {
+      "subject": "sm-026",
+      "time": 4.0,
+      "order": null,
+      "source_row": 280,
+      "kind": "observation",
+      "value": 41.68637570454475
+    },
+    {
+      "subject": "sm-026",
+      "time": 8.0,
+      "order": null,
+      "source_row": 281,
+      "kind": "observation",
+      "value": 13.018051444037644
+    },
+    {
+      "subject": "sm-026",
+      "time": 12.0,
+      "order": null,
+      "source_row": 282,
+      "kind": "observation",
+      "value": 4.9107957614818
+    },
+    {
+      "subject": "sm-026",
+      "time": 24.0,
+      "order": null,
+      "source_row": 283,
+      "kind": "observation",
+      "value": 0.26455002311093656
+    },
+    {
+      "subject": "sm-026",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 284,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 77.848
+    },
+    {
+      "subject": "sm-026",
+      "time": 6.1,
+      "order": null,
+      "source_row": 285,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 89.509
+    },
+    {
+      "subject": "sm-027",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 286,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-027",
+      "time": 0.25,
+      "order": null,
+      "source_row": 287,
+      "kind": "observation",
+      "value": 81.20142739583693
+    },
+    {
+      "subject": "sm-027",
+      "time": 0.5,
+      "order": null,
+      "source_row": 288,
+      "kind": "observation",
+      "value": 83.82090147200697
+    },
+    {
+      "subject": "sm-027",
+      "time": 1.0,
+      "order": null,
+      "source_row": 289,
+      "kind": "observation",
+      "value": 86.0848399975322
+    },
+    {
+      "subject": "sm-027",
+      "time": 2.0,
+      "order": null,
+      "source_row": 290,
+      "kind": "observation",
+      "value": 55.05821704781945
+    },
+    {
+      "subject": "sm-027",
+      "time": 4.0,
+      "order": null,
+      "source_row": 291,
+      "kind": "observation",
+      "value": 30.26691549732661
+    },
+    {
+      "subject": "sm-027",
+      "time": 8.0,
+      "order": null,
+      "source_row": 292,
+      "kind": "observation",
+      "value": 9.179444262416077
+    },
+    {
+      "subject": "sm-027",
+      "time": 12.0,
+      "order": null,
+      "source_row": 293,
+      "kind": "observation",
+      "value": 2.477821140327386
+    },
+    {
+      "subject": "sm-027",
+      "time": 24.0,
+      "order": null,
+      "source_row": 294,
+      "kind": "observation",
+      "value": 0.06643334039919017
+    },
+    {
+      "subject": "sm-027",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 295,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 93.144
+    },
+    {
+      "subject": "sm-027",
+      "time": 6.1,
+      "order": null,
+      "source_row": 296,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 105.479
+    },
+    {
+      "subject": "sm-028",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 297,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-028",
+      "time": 0.25,
+      "order": null,
+      "source_row": 298,
+      "kind": "observation",
+      "value": 114.64778977859866
+    },
+    {
+      "subject": "sm-028",
+      "time": 0.5,
+      "order": null,
+      "source_row": 299,
+      "kind": "observation",
+      "value": 99.69037772741237
+    },
+    {
+      "subject": "sm-028",
+      "time": 1.0,
+      "order": null,
+      "source_row": 300,
+      "kind": "observation",
+      "value": 73.38744265150427
+    },
+    {
+      "subject": "sm-028",
+      "time": 2.0,
+      "order": null,
+      "source_row": 301,
+      "kind": "observation",
+      "value": 78.16978199246698
+    },
+    {
+      "subject": "sm-028",
+      "time": 4.0,
+      "order": null,
+      "source_row": 302,
+      "kind": "observation",
+      "value": 63.57458725471434
+    },
+    {
+      "subject": "sm-028",
+      "time": 8.0,
+      "order": null,
+      "source_row": 303,
+      "kind": "observation",
+      "value": 31.70661016467882
+    },
+    {
+      "subject": "sm-028",
+      "time": 12.0,
+      "order": null,
+      "source_row": 304,
+      "kind": "observation",
+      "value": 21.075923537528343
+    },
+    {
+      "subject": "sm-028",
+      "time": 24.0,
+      "order": null,
+      "source_row": 305,
+      "kind": "observation",
+      "value": 3.4820927129849877
+    },
+    {
+      "subject": "sm-028",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 306,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 52.641
+    },
+    {
+      "subject": "sm-028",
+      "time": 6.1,
+      "order": null,
+      "source_row": 307,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 62.337
+    },
+    {
+      "subject": "sm-029",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 308,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-029",
+      "time": 0.25,
+      "order": null,
+      "source_row": 309,
+      "kind": "observation",
+      "value": 96.66689347080325
+    },
+    {
+      "subject": "sm-029",
+      "time": 0.5,
+      "order": null,
+      "source_row": 310,
+      "kind": "observation",
+      "value": 109.78717560632111
+    },
+    {
+      "subject": "sm-029",
+      "time": 1.0,
+      "order": null,
+      "source_row": 311,
+      "kind": "observation",
+      "value": 88.1540233481602
+    },
+    {
+      "subject": "sm-029",
+      "time": 2.0,
+      "order": null,
+      "source_row": 312,
+      "kind": "observation",
+      "value": 57.37906836535102
+    },
+    {
+      "subject": "sm-029",
+      "time": 4.0,
+      "order": null,
+      "source_row": 313,
+      "kind": "observation",
+      "value": 39.39547756298104
+    },
+    {
+      "subject": "sm-029",
+      "time": 8.0,
+      "order": null,
+      "source_row": 314,
+      "kind": "observation",
+      "value": 15.192660710612579
+    },
+    {
+      "subject": "sm-029",
+      "time": 12.0,
+      "order": null,
+      "source_row": 315,
+      "kind": "observation",
+      "value": 5.67815158352287
+    },
+    {
+      "subject": "sm-029",
+      "time": 24.0,
+      "order": null,
+      "source_row": 316,
+      "kind": "observation",
+      "value": 0.38448146378160275
+    },
+    {
+      "subject": "sm-029",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 317,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 126.02
+    },
+    {
+      "subject": "sm-029",
+      "time": 6.1,
+      "order": null,
+      "source_row": 318,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 137.694
+    },
+    {
+      "subject": "sm-030",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 319,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-030",
+      "time": 0.25,
+      "order": null,
+      "source_row": 320,
+      "kind": "observation",
+      "value": 102.58768943943748
+    },
+    {
+      "subject": "sm-030",
+      "time": 0.5,
+      "order": null,
+      "source_row": 321,
+      "kind": "observation",
+      "value": 90.7970375210661
+    },
+    {
+      "subject": "sm-030",
+      "time": 1.0,
+      "order": null,
+      "source_row": 322,
+      "kind": "observation",
+      "value": 93.04845175715342
+    },
+    {
+      "subject": "sm-030",
+      "time": 2.0,
+      "order": null,
+      "source_row": 323,
+      "kind": "observation",
+      "value": 99.49871405349825
+    },
+    {
+      "subject": "sm-030",
+      "time": 4.0,
+      "order": null,
+      "source_row": 324,
+      "kind": "observation",
+      "value": 71.34818892565393
+    },
+    {
+      "subject": "sm-030",
+      "time": 8.0,
+      "order": null,
+      "source_row": 325,
+      "kind": "observation",
+      "value": 48.70787251903547
+    },
+    {
+      "subject": "sm-030",
+      "time": 12.0,
+      "order": null,
+      "source_row": 326,
+      "kind": "observation",
+      "value": 34.996046786181346
+    },
+    {
+      "subject": "sm-030",
+      "time": 24.0,
+      "order": null,
+      "source_row": 327,
+      "kind": "observation",
+      "value": 10.650225027553281
+    },
+    {
+      "subject": "sm-030",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 328,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 41.401
+    },
+    {
+      "subject": "sm-030",
+      "time": 6.1,
+      "order": null,
+      "source_row": 329,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 47.088
+    },
+    {
+      "subject": "sm-031",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 330,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-031",
+      "time": 0.25,
+      "order": null,
+      "source_row": 331,
+      "kind": "observation",
+      "value": 88.85039573570181
+    },
+    {
+      "subject": "sm-031",
+      "time": 0.5,
+      "order": null,
+      "source_row": 332,
+      "kind": "observation",
+      "value": 83.4853126887695
+    },
+    {
+      "subject": "sm-031",
+      "time": 1.0,
+      "order": null,
+      "source_row": 333,
+      "kind": "observation",
+      "value": 77.56441313395233
+    },
+    {
+      "subject": "sm-031",
+      "time": 2.0,
+      "order": null,
+      "source_row": 334,
+      "kind": "observation",
+      "value": 63.4460369834922
+    },
+    {
+      "subject": "sm-031",
+      "time": 4.0,
+      "order": null,
+      "source_row": 335,
+      "kind": "observation",
+      "value": 35.60261463877229
+    },
+    {
+      "subject": "sm-031",
+      "time": 8.0,
+      "order": null,
+      "source_row": 336,
+      "kind": "observation",
+      "value": 13.31242409196755
+    },
+    {
+      "subject": "sm-031",
+      "time": 12.0,
+      "order": null,
+      "source_row": 337,
+      "kind": "observation",
+      "value": 4.72513840295136
+    },
+    {
+      "subject": "sm-031",
+      "time": 24.0,
+      "order": null,
+      "source_row": 338,
+      "kind": "observation",
+      "value": 0.3366926457686383
+    },
+    {
+      "subject": "sm-031",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 339,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 76.647
+    },
+    {
+      "subject": "sm-031",
+      "time": 6.1,
+      "order": null,
+      "source_row": 340,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 82.572
+    },
+    {
+      "subject": "sm-032",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 341,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-032",
+      "time": 0.25,
+      "order": null,
+      "source_row": 342,
+      "kind": "observation",
+      "value": 96.8788246058634
+    },
+    {
+      "subject": "sm-032",
+      "time": 0.5,
+      "order": null,
+      "source_row": 343,
+      "kind": "observation",
+      "value": 77.2169933293408
+    },
+    {
+      "subject": "sm-032",
+      "time": 1.0,
+      "order": null,
+      "source_row": 344,
+      "kind": "observation",
+      "value": 71.7670424436334
+    },
+    {
+      "subject": "sm-032",
+      "time": 2.0,
+      "order": null,
+      "source_row": 345,
+      "kind": "observation",
+      "value": 46.553606438006774
+    },
+    {
+      "subject": "sm-032",
+      "time": 4.0,
+      "order": null,
+      "source_row": 346,
+      "kind": "observation",
+      "value": 18.29970123467217
+    },
+    {
+      "subject": "sm-032",
+      "time": 8.0,
+      "order": null,
+      "source_row": 347,
+      "kind": "observation",
+      "value": 3.0646655325148937
+    },
+    {
+      "subject": "sm-032",
+      "time": 12.0,
+      "order": null,
+      "source_row": 348,
+      "kind": "observation",
+      "value": 0.625897453267967
+    },
+    {
+      "subject": "sm-032",
+      "time": 24.0,
+      "order": null,
+      "source_row": 349,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "sm-032",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 350,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 108.855
+    },
+    {
+      "subject": "sm-032",
+      "time": 6.1,
+      "order": null,
+      "source_row": 351,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 119.497
+    },
+    {
+      "subject": "sm-033",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 352,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-033",
+      "time": 0.25,
+      "order": null,
+      "source_row": 353,
+      "kind": "observation",
+      "value": 96.9757954958183
+    },
+    {
+      "subject": "sm-033",
+      "time": 0.5,
+      "order": null,
+      "source_row": 354,
+      "kind": "observation",
+      "value": 98.45271720437106
+    },
+    {
+      "subject": "sm-033",
+      "time": 1.0,
+      "order": null,
+      "source_row": 355,
+      "kind": "observation",
+      "value": 85.86604483623985
+    },
+    {
+      "subject": "sm-033",
+      "time": 2.0,
+      "order": null,
+      "source_row": 356,
+      "kind": "observation",
+      "value": 79.40277478683527
+    },
+    {
+      "subject": "sm-033",
+      "time": 4.0,
+      "order": null,
+      "source_row": 357,
+      "kind": "observation",
+      "value": 55.42748733610861
+    },
+    {
+      "subject": "sm-033",
+      "time": 8.0,
+      "order": null,
+      "source_row": 358,
+      "kind": "observation",
+      "value": 45.142914180108335
+    },
+    {
+      "subject": "sm-033",
+      "time": 12.0,
+      "order": null,
+      "source_row": 359,
+      "kind": "observation",
+      "value": 26.918808623913286
+    },
+    {
+      "subject": "sm-033",
+      "time": 24.0,
+      "order": null,
+      "source_row": 360,
+      "kind": "observation",
+      "value": 5.962813505682252
+    },
+    {
+      "subject": "sm-033",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 361,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 86.443
+    },
+    {
+      "subject": "sm-033",
+      "time": 6.1,
+      "order": null,
+      "source_row": 362,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 94.512
+    },
+    {
+      "subject": "sm-034",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 363,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-034",
+      "time": 0.25,
+      "order": null,
+      "source_row": 364,
+      "kind": "observation",
+      "value": 92.55830008145801
+    },
+    {
+      "subject": "sm-034",
+      "time": 0.5,
+      "order": null,
+      "source_row": 365,
+      "kind": "observation",
+      "value": 91.84077660211221
+    },
+    {
+      "subject": "sm-034",
+      "time": 1.0,
+      "order": null,
+      "source_row": 366,
+      "kind": "observation",
+      "value": 89.53369489352835
+    },
+    {
+      "subject": "sm-034",
+      "time": 2.0,
+      "order": null,
+      "source_row": 367,
+      "kind": "observation",
+      "value": 63.39216910607957
+    },
+    {
+      "subject": "sm-034",
+      "time": 4.0,
+      "order": null,
+      "source_row": 368,
+      "kind": "observation",
+      "value": 51.7924247930201
+    },
+    {
+      "subject": "sm-034",
+      "time": 8.0,
+      "order": null,
+      "source_row": 369,
+      "kind": "observation",
+      "value": 21.996067028502118
+    },
+    {
+      "subject": "sm-034",
+      "time": 12.0,
+      "order": null,
+      "source_row": 370,
+      "kind": "observation",
+      "value": 10.650180723337623
+    },
+    {
+      "subject": "sm-034",
+      "time": 24.0,
+      "order": null,
+      "source_row": 371,
+      "kind": "observation",
+      "value": 1.4415562387028678
+    },
+    {
+      "subject": "sm-034",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 372,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 114.991
+    },
+    {
+      "subject": "sm-034",
+      "time": 6.1,
+      "order": null,
+      "source_row": 373,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 131.152
+    },
+    {
+      "subject": "sm-035",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 374,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-035",
+      "time": 0.25,
+      "order": null,
+      "source_row": 375,
+      "kind": "observation",
+      "value": 113.27053091309942
+    },
+    {
+      "subject": "sm-035",
+      "time": 0.5,
+      "order": null,
+      "source_row": 376,
+      "kind": "observation",
+      "value": 85.78015548107983
+    },
+    {
+      "subject": "sm-035",
+      "time": 1.0,
+      "order": null,
+      "source_row": 377,
+      "kind": "observation",
+      "value": 78.51641793674625
+    },
+    {
+      "subject": "sm-035",
+      "time": 2.0,
+      "order": null,
+      "source_row": 378,
+      "kind": "observation",
+      "value": 77.57467607410963
+    },
+    {
+      "subject": "sm-035",
+      "time": 4.0,
+      "order": null,
+      "source_row": 379,
+      "kind": "observation",
+      "value": 47.8757367016851
+    },
+    {
+      "subject": "sm-035",
+      "time": 8.0,
+      "order": null,
+      "source_row": 380,
+      "kind": "observation",
+      "value": 22.035774944502272
+    },
+    {
+      "subject": "sm-035",
+      "time": 12.0,
+      "order": null,
+      "source_row": 381,
+      "kind": "observation",
+      "value": 16.079606335126194
+    },
+    {
+      "subject": "sm-035",
+      "time": 24.0,
+      "order": null,
+      "source_row": 382,
+      "kind": "observation",
+      "value": 2.671052082389664
+    },
+    {
+      "subject": "sm-035",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 383,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 66.49
+    },
+    {
+      "subject": "sm-035",
+      "time": 6.1,
+      "order": null,
+      "source_row": 384,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 72.271
+    },
+    {
+      "subject": "sm-036",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 385,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-036",
+      "time": 0.25,
+      "order": null,
+      "source_row": 386,
+      "kind": "observation",
+      "value": 90.99688760951416
+    },
+    {
+      "subject": "sm-036",
+      "time": 0.5,
+      "order": null,
+      "source_row": 387,
+      "kind": "observation",
+      "value": 95.68471958009238
+    },
+    {
+      "subject": "sm-036",
+      "time": 1.0,
+      "order": null,
+      "source_row": 388,
+      "kind": "observation",
+      "value": 80.72324328395953
+    },
+    {
+      "subject": "sm-036",
+      "time": 2.0,
+      "order": null,
+      "source_row": 389,
+      "kind": "observation",
+      "value": 48.18644948993761
+    },
+    {
+      "subject": "sm-036",
+      "time": 4.0,
+      "order": null,
+      "source_row": 390,
+      "kind": "observation",
+      "value": 23.834681602716017
+    },
+    {
+      "subject": "sm-036",
+      "time": 8.0,
+      "order": null,
+      "source_row": 391,
+      "kind": "observation",
+      "value": 5.76195665570864
+    },
+    {
+      "subject": "sm-036",
+      "time": 12.0,
+      "order": null,
+      "source_row": 392,
+      "kind": "observation",
+      "value": 1.326002785409517
+    },
+    {
+      "subject": "sm-036",
+      "time": 24.0,
+      "order": null,
+      "source_row": 393,
+      "kind": "observation",
+      "value": 0.029414685682743063
+    },
+    {
+      "subject": "sm-036",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 394,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 58.971
+    },
+    {
+      "subject": "sm-036",
+      "time": 6.1,
+      "order": null,
+      "source_row": 395,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 71.383
+    },
+    {
+      "subject": "sm-037",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 396,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-037",
+      "time": 0.25,
+      "order": null,
+      "source_row": 397,
+      "kind": "observation",
+      "value": 112.0432615573906
+    },
+    {
+      "subject": "sm-037",
+      "time": 0.5,
+      "order": null,
+      "source_row": 398,
+      "kind": "observation",
+      "value": 95.8038613866057
+    },
+    {
+      "subject": "sm-037",
+      "time": 1.0,
+      "order": null,
+      "source_row": 399,
+      "kind": "observation",
+      "value": 82.7297397853317
+    },
+    {
+      "subject": "sm-037",
+      "time": 2.0,
+      "order": null,
+      "source_row": 400,
+      "kind": "observation",
+      "value": 69.56568034162477
+    },
+    {
+      "subject": "sm-037",
+      "time": 4.0,
+      "order": null,
+      "source_row": 401,
+      "kind": "observation",
+      "value": 41.58382616520132
+    },
+    {
+      "subject": "sm-037",
+      "time": 8.0,
+      "order": null,
+      "source_row": 402,
+      "kind": "observation",
+      "value": 14.20692337589695
+    },
+    {
+      "subject": "sm-037",
+      "time": 12.0,
+      "order": null,
+      "source_row": 403,
+      "kind": "observation",
+      "value": 5.907929456020487
+    },
+    {
+      "subject": "sm-037",
+      "time": 24.0,
+      "order": null,
+      "source_row": 404,
+      "kind": "observation",
+      "value": 0.41771413128518525
+    },
+    {
+      "subject": "sm-037",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 405,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 63.263
+    },
+    {
+      "subject": "sm-037",
+      "time": 6.1,
+      "order": null,
+      "source_row": 406,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 68.214
+    },
+    {
+      "subject": "sm-038",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 407,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-038",
+      "time": 0.25,
+      "order": null,
+      "source_row": 408,
+      "kind": "observation",
+      "value": 98.48675903802959
+    },
+    {
+      "subject": "sm-038",
+      "time": 0.5,
+      "order": null,
+      "source_row": 409,
+      "kind": "observation",
+      "value": 75.15278045230004
+    },
+    {
+      "subject": "sm-038",
+      "time": 1.0,
+      "order": null,
+      "source_row": 410,
+      "kind": "observation",
+      "value": 89.67915500696584
+    },
+    {
+      "subject": "sm-038",
+      "time": 2.0,
+      "order": null,
+      "source_row": 411,
+      "kind": "observation",
+      "value": 71.74363069479624
+    },
+    {
+      "subject": "sm-038",
+      "time": 4.0,
+      "order": null,
+      "source_row": 412,
+      "kind": "observation",
+      "value": 41.571207677004644
+    },
+    {
+      "subject": "sm-038",
+      "time": 8.0,
+      "order": null,
+      "source_row": 413,
+      "kind": "observation",
+      "value": 19.58213556809311
+    },
+    {
+      "subject": "sm-038",
+      "time": 12.0,
+      "order": null,
+      "source_row": 414,
+      "kind": "observation",
+      "value": 7.822927068268097
+    },
+    {
+      "subject": "sm-038",
+      "time": 24.0,
+      "order": null,
+      "source_row": 415,
+      "kind": "observation",
+      "value": 0.5739931409872592
+    },
+    {
+      "subject": "sm-038",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 416,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 88.507
+    },
+    {
+      "subject": "sm-038",
+      "time": 6.1,
+      "order": null,
+      "source_row": 417,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 99.794
+    },
+    {
+      "subject": "sm-039",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 418,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-039",
+      "time": 0.25,
+      "order": null,
+      "source_row": 419,
+      "kind": "observation",
+      "value": 96.22706009555412
+    },
+    {
+      "subject": "sm-039",
+      "time": 0.5,
+      "order": null,
+      "source_row": 420,
+      "kind": "observation",
+      "value": 93.64983176113319
+    },
+    {
+      "subject": "sm-039",
+      "time": 1.0,
+      "order": null,
+      "source_row": 421,
+      "kind": "observation",
+      "value": 81.71885469341714
+    },
+    {
+      "subject": "sm-039",
+      "time": 2.0,
+      "order": null,
+      "source_row": 422,
+      "kind": "observation",
+      "value": 47.58585262259476
+    },
+    {
+      "subject": "sm-039",
+      "time": 4.0,
+      "order": null,
+      "source_row": 423,
+      "kind": "observation",
+      "value": 32.94021952879244
+    },
+    {
+      "subject": "sm-039",
+      "time": 8.0,
+      "order": null,
+      "source_row": 424,
+      "kind": "observation",
+      "value": 8.588275314341706
+    },
+    {
+      "subject": "sm-039",
+      "time": 12.0,
+      "order": null,
+      "source_row": 425,
+      "kind": "observation",
+      "value": 2.154745538823147
+    },
+    {
+      "subject": "sm-039",
+      "time": 24.0,
+      "order": null,
+      "source_row": 426,
+      "kind": "observation",
+      "value": 0.02635008686738665
+    },
+    {
+      "subject": "sm-039",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 427,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 84.761
+    },
+    {
+      "subject": "sm-039",
+      "time": 6.1,
+      "order": null,
+      "source_row": 428,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 97.843
+    },
+    {
+      "subject": "sm-040",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 429,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-040",
+      "time": 0.25,
+      "order": null,
+      "source_row": 430,
+      "kind": "observation",
+      "value": 87.57344705304052
+    },
+    {
+      "subject": "sm-040",
+      "time": 0.5,
+      "order": null,
+      "source_row": 431,
+      "kind": "observation",
+      "value": 93.55994368103488
+    },
+    {
+      "subject": "sm-040",
+      "time": 1.0,
+      "order": null,
+      "source_row": 432,
+      "kind": "observation",
+      "value": 84.52819583530605
+    },
+    {
+      "subject": "sm-040",
+      "time": 2.0,
+      "order": null,
+      "source_row": 433,
+      "kind": "observation",
+      "value": 64.0992774621146
+    },
+    {
+      "subject": "sm-040",
+      "time": 4.0,
+      "order": null,
+      "source_row": 434,
+      "kind": "observation",
+      "value": 47.6106788457392
+    },
+    {
+      "subject": "sm-040",
+      "time": 8.0,
+      "order": null,
+      "source_row": 435,
+      "kind": "observation",
+      "value": 17.86714382575901
+    },
+    {
+      "subject": "sm-040",
+      "time": 12.0,
+      "order": null,
+      "source_row": 436,
+      "kind": "observation",
+      "value": 5.055782361475463
+    },
+    {
+      "subject": "sm-040",
+      "time": 24.0,
+      "order": null,
+      "source_row": 437,
+      "kind": "observation",
+      "value": 0.3934367936051225
+    },
+    {
+      "subject": "sm-040",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 438,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 82.06
+    },
+    {
+      "subject": "sm-040",
+      "time": 6.1,
+      "order": null,
+      "source_row": 439,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 103.506
+    },
+    {
+      "subject": "sm-041",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 440,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-041",
+      "time": 0.25,
+      "order": null,
+      "source_row": 441,
+      "kind": "observation",
+      "value": 97.146823659375
+    },
+    {
+      "subject": "sm-041",
+      "time": 0.5,
+      "order": null,
+      "source_row": 442,
+      "kind": "observation",
+      "value": 85.6974473756334
+    },
+    {
+      "subject": "sm-041",
+      "time": 1.0,
+      "order": null,
+      "source_row": 443,
+      "kind": "observation",
+      "value": 81.01973731452141
+    },
+    {
+      "subject": "sm-041",
+      "time": 2.0,
+      "order": null,
+      "source_row": 444,
+      "kind": "observation",
+      "value": 70.36602350089485
+    },
+    {
+      "subject": "sm-041",
+      "time": 4.0,
+      "order": null,
+      "source_row": 445,
+      "kind": "observation",
+      "value": 54.89750238297042
+    },
+    {
+      "subject": "sm-041",
+      "time": 8.0,
+      "order": null,
+      "source_row": 446,
+      "kind": "observation",
+      "value": 26.910396664486832
+    },
+    {
+      "subject": "sm-041",
+      "time": 12.0,
+      "order": null,
+      "source_row": 447,
+      "kind": "observation",
+      "value": 9.738441427445
+    },
+    {
+      "subject": "sm-041",
+      "time": 24.0,
+      "order": null,
+      "source_row": 448,
+      "kind": "observation",
+      "value": 1.3747629449858223
+    },
+    {
+      "subject": "sm-041",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 449,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 64.405
+    },
+    {
+      "subject": "sm-041",
+      "time": 6.1,
+      "order": null,
+      "source_row": 450,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 68.51
+    },
+    {
+      "subject": "sm-042",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 451,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-042",
+      "time": 0.25,
+      "order": null,
+      "source_row": 452,
+      "kind": "observation",
+      "value": 95.43033153783844
+    },
+    {
+      "subject": "sm-042",
+      "time": 0.5,
+      "order": null,
+      "source_row": 453,
+      "kind": "observation",
+      "value": 70.34335869556915
+    },
+    {
+      "subject": "sm-042",
+      "time": 1.0,
+      "order": null,
+      "source_row": 454,
+      "kind": "observation",
+      "value": 94.8335212537727
+    },
+    {
+      "subject": "sm-042",
+      "time": 2.0,
+      "order": null,
+      "source_row": 455,
+      "kind": "observation",
+      "value": 69.83618321017741
+    },
+    {
+      "subject": "sm-042",
+      "time": 4.0,
+      "order": null,
+      "source_row": 456,
+      "kind": "observation",
+      "value": 53.4314922625173
+    },
+    {
+      "subject": "sm-042",
+      "time": 8.0,
+      "order": null,
+      "source_row": 457,
+      "kind": "observation",
+      "value": 20.570261606864783
+    },
+    {
+      "subject": "sm-042",
+      "time": 12.0,
+      "order": null,
+      "source_row": 458,
+      "kind": "observation",
+      "value": 10.681337144501564
+    },
+    {
+      "subject": "sm-042",
+      "time": 24.0,
+      "order": null,
+      "source_row": 459,
+      "kind": "observation",
+      "value": 1.0238692030552237
+    },
+    {
+      "subject": "sm-042",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 460,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 90.527
+    },
+    {
+      "subject": "sm-042",
+      "time": 6.1,
+      "order": null,
+      "source_row": 461,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 107.377
+    },
+    {
+      "subject": "sm-043",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 462,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-043",
+      "time": 0.25,
+      "order": null,
+      "source_row": 463,
+      "kind": "observation",
+      "value": 110.55215193026666
+    },
+    {
+      "subject": "sm-043",
+      "time": 0.5,
+      "order": null,
+      "source_row": 464,
+      "kind": "observation",
+      "value": 89.23865410879935
+    },
+    {
+      "subject": "sm-043",
+      "time": 1.0,
+      "order": null,
+      "source_row": 465,
+      "kind": "observation",
+      "value": 90.82839540696342
+    },
+    {
+      "subject": "sm-043",
+      "time": 2.0,
+      "order": null,
+      "source_row": 466,
+      "kind": "observation",
+      "value": 77.15949866725371
+    },
+    {
+      "subject": "sm-043",
+      "time": 4.0,
+      "order": null,
+      "source_row": 467,
+      "kind": "observation",
+      "value": 65.88679265399587
+    },
+    {
+      "subject": "sm-043",
+      "time": 8.0,
+      "order": null,
+      "source_row": 468,
+      "kind": "observation",
+      "value": 40.76551720991597
+    },
+    {
+      "subject": "sm-043",
+      "time": 12.0,
+      "order": null,
+      "source_row": 469,
+      "kind": "observation",
+      "value": 25.111590855660793
+    },
+    {
+      "subject": "sm-043",
+      "time": 24.0,
+      "order": null,
+      "source_row": 470,
+      "kind": "observation",
+      "value": 8.457077474594906
+    },
+    {
+      "subject": "sm-043",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 471,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 66.931
+    },
+    {
+      "subject": "sm-043",
+      "time": 6.1,
+      "order": null,
+      "source_row": 472,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 74.831
+    },
+    {
+      "subject": "sm-044",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 473,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-044",
+      "time": 0.25,
+      "order": null,
+      "source_row": 474,
+      "kind": "observation",
+      "value": 88.5459759943822
+    },
+    {
+      "subject": "sm-044",
+      "time": 0.5,
+      "order": null,
+      "source_row": 475,
+      "kind": "observation",
+      "value": 96.43609656015208
+    },
+    {
+      "subject": "sm-044",
+      "time": 1.0,
+      "order": null,
+      "source_row": 476,
+      "kind": "observation",
+      "value": 90.57688958518294
+    },
+    {
+      "subject": "sm-044",
+      "time": 2.0,
+      "order": null,
+      "source_row": 477,
+      "kind": "observation",
+      "value": 97.24685138974783
+    },
+    {
+      "subject": "sm-044",
+      "time": 4.0,
+      "order": null,
+      "source_row": 478,
+      "kind": "observation",
+      "value": 63.419135697618906
+    },
+    {
+      "subject": "sm-044",
+      "time": 8.0,
+      "order": null,
+      "source_row": 479,
+      "kind": "observation",
+      "value": 50.58816973891185
+    },
+    {
+      "subject": "sm-044",
+      "time": 12.0,
+      "order": null,
+      "source_row": 480,
+      "kind": "observation",
+      "value": 28.106770152797157
+    },
+    {
+      "subject": "sm-044",
+      "time": 24.0,
+      "order": null,
+      "source_row": 481,
+      "kind": "observation",
+      "value": 9.463510545214247
+    },
+    {
+      "subject": "sm-044",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 482,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 54.031
+    },
+    {
+      "subject": "sm-044",
+      "time": 6.1,
+      "order": null,
+      "source_row": 483,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 56.455
+    },
+    {
+      "subject": "sm-045",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 484,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-045",
+      "time": 0.25,
+      "order": null,
+      "source_row": 485,
+      "kind": "observation",
+      "value": 90.61897123559956
+    },
+    {
+      "subject": "sm-045",
+      "time": 0.5,
+      "order": null,
+      "source_row": 486,
+      "kind": "observation",
+      "value": 89.43458023955041
+    },
+    {
+      "subject": "sm-045",
+      "time": 1.0,
+      "order": null,
+      "source_row": 487,
+      "kind": "observation",
+      "value": 76.84555283516032
+    },
+    {
+      "subject": "sm-045",
+      "time": 2.0,
+      "order": null,
+      "source_row": 488,
+      "kind": "observation",
+      "value": 50.380297341527914
+    },
+    {
+      "subject": "sm-045",
+      "time": 4.0,
+      "order": null,
+      "source_row": 489,
+      "kind": "observation",
+      "value": 32.24409001003134
+    },
+    {
+      "subject": "sm-045",
+      "time": 8.0,
+      "order": null,
+      "source_row": 490,
+      "kind": "observation",
+      "value": 8.477799477750047
+    },
+    {
+      "subject": "sm-045",
+      "time": 12.0,
+      "order": null,
+      "source_row": 491,
+      "kind": "observation",
+      "value": 1.967961072740826
+    },
+    {
+      "subject": "sm-045",
+      "time": 24.0,
+      "order": null,
+      "source_row": 492,
+      "kind": "observation",
+      "value": 0.12253756929786042
+    },
+    {
+      "subject": "sm-045",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 493,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 60.061
+    },
+    {
+      "subject": "sm-045",
+      "time": 6.1,
+      "order": null,
+      "source_row": 494,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 64.27
+    },
+    {
+      "subject": "sm-046",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 495,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-046",
+      "time": 0.25,
+      "order": null,
+      "source_row": 496,
+      "kind": "observation",
+      "value": 87.12988545653533
+    },
+    {
+      "subject": "sm-046",
+      "time": 0.5,
+      "order": null,
+      "source_row": 497,
+      "kind": "observation",
+      "value": 75.31946350327078
+    },
+    {
+      "subject": "sm-046",
+      "time": 1.0,
+      "order": null,
+      "source_row": 498,
+      "kind": "observation",
+      "value": 63.92539341025761
+    },
+    {
+      "subject": "sm-046",
+      "time": 2.0,
+      "order": null,
+      "source_row": 499,
+      "kind": "observation",
+      "value": 62.83427372419558
+    },
+    {
+      "subject": "sm-046",
+      "time": 4.0,
+      "order": null,
+      "source_row": 500,
+      "kind": "observation",
+      "value": 36.167037399426604
+    },
+    {
+      "subject": "sm-046",
+      "time": 8.0,
+      "order": null,
+      "source_row": 501,
+      "kind": "observation",
+      "value": 12.019229172941152
+    },
+    {
+      "subject": "sm-046",
+      "time": 12.0,
+      "order": null,
+      "source_row": 502,
+      "kind": "observation",
+      "value": 4.6090904142604945
+    },
+    {
+      "subject": "sm-046",
+      "time": 24.0,
+      "order": null,
+      "source_row": 503,
+      "kind": "observation",
+      "value": 0.21501737094243178
+    },
+    {
+      "subject": "sm-046",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 504,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 76.244
+    },
+    {
+      "subject": "sm-046",
+      "time": 6.1,
+      "order": null,
+      "source_row": 505,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 92.454
+    },
+    {
+      "subject": "sm-047",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 506,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-047",
+      "time": 0.25,
+      "order": null,
+      "source_row": 507,
+      "kind": "observation",
+      "value": 104.54197772464522
+    },
+    {
+      "subject": "sm-047",
+      "time": 0.5,
+      "order": null,
+      "source_row": 508,
+      "kind": "observation",
+      "value": 94.21735028281343
+    },
+    {
+      "subject": "sm-047",
+      "time": 1.0,
+      "order": null,
+      "source_row": 509,
+      "kind": "observation",
+      "value": 79.97949787977736
+    },
+    {
+      "subject": "sm-047",
+      "time": 2.0,
+      "order": null,
+      "source_row": 510,
+      "kind": "observation",
+      "value": 86.74380008692255
+    },
+    {
+      "subject": "sm-047",
+      "time": 4.0,
+      "order": null,
+      "source_row": 511,
+      "kind": "observation",
+      "value": 59.03691729492227
+    },
+    {
+      "subject": "sm-047",
+      "time": 8.0,
+      "order": null,
+      "source_row": 512,
+      "kind": "observation",
+      "value": 42.98568612624593
+    },
+    {
+      "subject": "sm-047",
+      "time": 12.0,
+      "order": null,
+      "source_row": 513,
+      "kind": "observation",
+      "value": 18.726440408620075
+    },
+    {
+      "subject": "sm-047",
+      "time": 24.0,
+      "order": null,
+      "source_row": 514,
+      "kind": "observation",
+      "value": 5.4966064535450005
+    },
+    {
+      "subject": "sm-047",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 515,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 62.002
+    },
+    {
+      "subject": "sm-047",
+      "time": 6.1,
+      "order": null,
+      "source_row": 516,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 69.295
+    },
+    {
+      "subject": "sm-048",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 517,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-048",
+      "time": 0.25,
+      "order": null,
+      "source_row": 518,
+      "kind": "observation",
+      "value": 100.52230848937943
+    },
+    {
+      "subject": "sm-048",
+      "time": 0.5,
+      "order": null,
+      "source_row": 519,
+      "kind": "observation",
+      "value": 82.41972661970419
+    },
+    {
+      "subject": "sm-048",
+      "time": 1.0,
+      "order": null,
+      "source_row": 520,
+      "kind": "observation",
+      "value": 83.14728474888088
+    },
+    {
+      "subject": "sm-048",
+      "time": 2.0,
+      "order": null,
+      "source_row": 521,
+      "kind": "observation",
+      "value": 72.80620731740932
+    },
+    {
+      "subject": "sm-048",
+      "time": 4.0,
+      "order": null,
+      "source_row": 522,
+      "kind": "observation",
+      "value": 55.096553327380875
+    },
+    {
+      "subject": "sm-048",
+      "time": 8.0,
+      "order": null,
+      "source_row": 523,
+      "kind": "observation",
+      "value": 29.857019943667176
+    },
+    {
+      "subject": "sm-048",
+      "time": 12.0,
+      "order": null,
+      "source_row": 524,
+      "kind": "observation",
+      "value": 19.68528999463233
+    },
+    {
+      "subject": "sm-048",
+      "time": 24.0,
+      "order": null,
+      "source_row": 525,
+      "kind": "observation",
+      "value": 3.7659529044400095
+    },
+    {
+      "subject": "sm-048",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 526,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 72.217
+    },
+    {
+      "subject": "sm-048",
+      "time": 6.1,
+      "order": null,
+      "source_row": 527,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 72.68
+    },
+    {
+      "subject": "sm-049",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 528,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-049",
+      "time": 0.25,
+      "order": null,
+      "source_row": 529,
+      "kind": "observation",
+      "value": 96.78319677274666
+    },
+    {
+      "subject": "sm-049",
+      "time": 0.5,
+      "order": null,
+      "source_row": 530,
+      "kind": "observation",
+      "value": 97.22295791864153
+    },
+    {
+      "subject": "sm-049",
+      "time": 1.0,
+      "order": null,
+      "source_row": 531,
+      "kind": "observation",
+      "value": 79.42867689548854
+    },
+    {
+      "subject": "sm-049",
+      "time": 2.0,
+      "order": null,
+      "source_row": 532,
+      "kind": "observation",
+      "value": 75.5291122117615
+    },
+    {
+      "subject": "sm-049",
+      "time": 4.0,
+      "order": null,
+      "source_row": 533,
+      "kind": "observation",
+      "value": 64.728014645397
+    },
+    {
+      "subject": "sm-049",
+      "time": 8.0,
+      "order": null,
+      "source_row": 534,
+      "kind": "observation",
+      "value": 32.533924237194434
+    },
+    {
+      "subject": "sm-049",
+      "time": 12.0,
+      "order": null,
+      "source_row": 535,
+      "kind": "observation",
+      "value": 19.543314754655693
+    },
+    {
+      "subject": "sm-049",
+      "time": 24.0,
+      "order": null,
+      "source_row": 536,
+      "kind": "observation",
+      "value": 3.529027271850041
+    },
+    {
+      "subject": "sm-049",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 537,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 63.694
+    },
+    {
+      "subject": "sm-049",
+      "time": 6.1,
+      "order": null,
+      "source_row": 538,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 71.603
+    },
+    {
+      "subject": "sm-050",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 539,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-050",
+      "time": 0.25,
+      "order": null,
+      "source_row": 540,
+      "kind": "observation",
+      "value": 97.50930350730957
+    },
+    {
+      "subject": "sm-050",
+      "time": 0.5,
+      "order": null,
+      "source_row": 541,
+      "kind": "observation",
+      "value": 79.75554338903862
+    },
+    {
+      "subject": "sm-050",
+      "time": 1.0,
+      "order": null,
+      "source_row": 542,
+      "kind": "observation",
+      "value": 81.25182645405273
+    },
+    {
+      "subject": "sm-050",
+      "time": 2.0,
+      "order": null,
+      "source_row": 543,
+      "kind": "observation",
+      "value": 65.46459479607321
+    },
+    {
+      "subject": "sm-050",
+      "time": 4.0,
+      "order": null,
+      "source_row": 544,
+      "kind": "observation",
+      "value": 35.663743777148966
+    },
+    {
+      "subject": "sm-050",
+      "time": 8.0,
+      "order": null,
+      "source_row": 545,
+      "kind": "observation",
+      "value": 10.987993165994126
+    },
+    {
+      "subject": "sm-050",
+      "time": 12.0,
+      "order": null,
+      "source_row": 546,
+      "kind": "observation",
+      "value": 3.5745996743802713
+    },
+    {
+      "subject": "sm-050",
+      "time": 24.0,
+      "order": null,
+      "source_row": 547,
+      "kind": "observation",
+      "value": 0.1584306759946127
+    },
+    {
+      "subject": "sm-050",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 548,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 69.297
+    },
+    {
+      "subject": "sm-050",
+      "time": 6.1,
+      "order": null,
+      "source_row": 549,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 78.696
+    },
+    {
+      "subject": "sm-051",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 550,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-051",
+      "time": 0.25,
+      "order": null,
+      "source_row": 551,
+      "kind": "observation",
+      "value": 114.13866777710479
+    },
+    {
+      "subject": "sm-051",
+      "time": 0.5,
+      "order": null,
+      "source_row": 552,
+      "kind": "observation",
+      "value": 91.21344365561664
+    },
+    {
+      "subject": "sm-051",
+      "time": 1.0,
+      "order": null,
+      "source_row": 553,
+      "kind": "observation",
+      "value": 77.8672506974064
+    },
+    {
+      "subject": "sm-051",
+      "time": 2.0,
+      "order": null,
+      "source_row": 554,
+      "kind": "observation",
+      "value": 66.06085631205089
+    },
+    {
+      "subject": "sm-051",
+      "time": 4.0,
+      "order": null,
+      "source_row": 555,
+      "kind": "observation",
+      "value": 38.77864758183124
+    },
+    {
+      "subject": "sm-051",
+      "time": 8.0,
+      "order": null,
+      "source_row": 556,
+      "kind": "observation",
+      "value": 12.290555138078691
+    },
+    {
+      "subject": "sm-051",
+      "time": 12.0,
+      "order": null,
+      "source_row": 557,
+      "kind": "observation",
+      "value": 5.14555594761317
+    },
+    {
+      "subject": "sm-051",
+      "time": 24.0,
+      "order": null,
+      "source_row": 558,
+      "kind": "observation",
+      "value": 0.1581747225127181
+    },
+    {
+      "subject": "sm-051",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 559,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 70.966
+    },
+    {
+      "subject": "sm-051",
+      "time": 6.1,
+      "order": null,
+      "source_row": 560,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 76.202
+    },
+    {
+      "subject": "sm-052",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 561,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-052",
+      "time": 0.25,
+      "order": null,
+      "source_row": 562,
+      "kind": "observation",
+      "value": 93.35067746767473
+    },
+    {
+      "subject": "sm-052",
+      "time": 0.5,
+      "order": null,
+      "source_row": 563,
+      "kind": "observation",
+      "value": 90.86568219366956
+    },
+    {
+      "subject": "sm-052",
+      "time": 1.0,
+      "order": null,
+      "source_row": 564,
+      "kind": "observation",
+      "value": 78.8275119245132
+    },
+    {
+      "subject": "sm-052",
+      "time": 2.0,
+      "order": null,
+      "source_row": 565,
+      "kind": "observation",
+      "value": 75.19064508378717
+    },
+    {
+      "subject": "sm-052",
+      "time": 4.0,
+      "order": null,
+      "source_row": 566,
+      "kind": "observation",
+      "value": 61.623220222776624
+    },
+    {
+      "subject": "sm-052",
+      "time": 8.0,
+      "order": null,
+      "source_row": 567,
+      "kind": "observation",
+      "value": 33.24090280850131
+    },
+    {
+      "subject": "sm-052",
+      "time": 12.0,
+      "order": null,
+      "source_row": 568,
+      "kind": "observation",
+      "value": 19.51758610680152
+    },
+    {
+      "subject": "sm-052",
+      "time": 24.0,
+      "order": null,
+      "source_row": 569,
+      "kind": "observation",
+      "value": 2.8701359597658
+    },
+    {
+      "subject": "sm-052",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 570,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 52.625
+    },
+    {
+      "subject": "sm-052",
+      "time": 6.1,
+      "order": null,
+      "source_row": 571,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 60.28
+    },
+    {
+      "subject": "sm-053",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 572,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-053",
+      "time": 0.25,
+      "order": null,
+      "source_row": 573,
+      "kind": "observation",
+      "value": 83.22013617015975
+    },
+    {
+      "subject": "sm-053",
+      "time": 0.5,
+      "order": null,
+      "source_row": 574,
+      "kind": "observation",
+      "value": 77.3790959807174
+    },
+    {
+      "subject": "sm-053",
+      "time": 1.0,
+      "order": null,
+      "source_row": 575,
+      "kind": "observation",
+      "value": 68.72679393308076
+    },
+    {
+      "subject": "sm-053",
+      "time": 2.0,
+      "order": null,
+      "source_row": 576,
+      "kind": "observation",
+      "value": 52.04403976951659
+    },
+    {
+      "subject": "sm-053",
+      "time": 4.0,
+      "order": null,
+      "source_row": 577,
+      "kind": "observation",
+      "value": 27.161776127072123
+    },
+    {
+      "subject": "sm-053",
+      "time": 8.0,
+      "order": null,
+      "source_row": 578,
+      "kind": "observation",
+      "value": 6.865400560896702
+    },
+    {
+      "subject": "sm-053",
+      "time": 12.0,
+      "order": null,
+      "source_row": 579,
+      "kind": "observation",
+      "value": 1.6067405498218092
+    },
+    {
+      "subject": "sm-053",
+      "time": 24.0,
+      "order": null,
+      "source_row": 580,
+      "kind": "observation",
+      "value": 0.03470235384115337
+    },
+    {
+      "subject": "sm-053",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 581,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 86.539
+    },
+    {
+      "subject": "sm-053",
+      "time": 6.1,
+      "order": null,
+      "source_row": 582,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 94.52
+    },
+    {
+      "subject": "sm-054",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 583,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-054",
+      "time": 0.25,
+      "order": null,
+      "source_row": 584,
+      "kind": "observation",
+      "value": 73.21327528345081
+    },
+    {
+      "subject": "sm-054",
+      "time": 0.5,
+      "order": null,
+      "source_row": 585,
+      "kind": "observation",
+      "value": 74.61012107854104
+    },
+    {
+      "subject": "sm-054",
+      "time": 1.0,
+      "order": null,
+      "source_row": 586,
+      "kind": "observation",
+      "value": 83.49867225277839
+    },
+    {
+      "subject": "sm-054",
+      "time": 2.0,
+      "order": null,
+      "source_row": 587,
+      "kind": "observation",
+      "value": 67.70500107175225
+    },
+    {
+      "subject": "sm-054",
+      "time": 4.0,
+      "order": null,
+      "source_row": 588,
+      "kind": "observation",
+      "value": 45.14573255517153
+    },
+    {
+      "subject": "sm-054",
+      "time": 8.0,
+      "order": null,
+      "source_row": 589,
+      "kind": "observation",
+      "value": 16.062938866491564
+    },
+    {
+      "subject": "sm-054",
+      "time": 12.0,
+      "order": null,
+      "source_row": 590,
+      "kind": "observation",
+      "value": 5.946434493331252
+    },
+    {
+      "subject": "sm-054",
+      "time": 24.0,
+      "order": null,
+      "source_row": 591,
+      "kind": "observation",
+      "value": 0.4611115956996786
+    },
+    {
+      "subject": "sm-054",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 592,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 62.236
+    },
+    {
+      "subject": "sm-054",
+      "time": 6.1,
+      "order": null,
+      "source_row": 593,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 68.676
+    },
+    {
+      "subject": "sm-055",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 594,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-055",
+      "time": 0.25,
+      "order": null,
+      "source_row": 595,
+      "kind": "observation",
+      "value": 114.43438792884508
+    },
+    {
+      "subject": "sm-055",
+      "time": 0.5,
+      "order": null,
+      "source_row": 596,
+      "kind": "observation",
+      "value": 92.0924180712456
+    },
+    {
+      "subject": "sm-055",
+      "time": 1.0,
+      "order": null,
+      "source_row": 597,
+      "kind": "observation",
+      "value": 85.55030489304352
+    },
+    {
+      "subject": "sm-055",
+      "time": 2.0,
+      "order": null,
+      "source_row": 598,
+      "kind": "observation",
+      "value": 58.35052555748516
+    },
+    {
+      "subject": "sm-055",
+      "time": 4.0,
+      "order": null,
+      "source_row": 599,
+      "kind": "observation",
+      "value": 30.177521354214285
+    },
+    {
+      "subject": "sm-055",
+      "time": 8.0,
+      "order": null,
+      "source_row": 600,
+      "kind": "observation",
+      "value": 9.528052338774858
+    },
+    {
+      "subject": "sm-055",
+      "time": 12.0,
+      "order": null,
+      "source_row": 601,
+      "kind": "observation",
+      "value": 2.8753692934521338
+    },
+    {
+      "subject": "sm-055",
+      "time": 24.0,
+      "order": null,
+      "source_row": 602,
+      "kind": "observation",
+      "value": 0.1977696153110658
+    },
+    {
+      "subject": "sm-055",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 603,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 53.797
+    },
+    {
+      "subject": "sm-055",
+      "time": 6.1,
+      "order": null,
+      "source_row": 604,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 61.581
+    },
+    {
+      "subject": "sm-056",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 605,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-056",
+      "time": 0.25,
+      "order": null,
+      "source_row": 606,
+      "kind": "observation",
+      "value": 87.23622150129997
+    },
+    {
+      "subject": "sm-056",
+      "time": 0.5,
+      "order": null,
+      "source_row": 607,
+      "kind": "observation",
+      "value": 76.43487761880861
+    },
+    {
+      "subject": "sm-056",
+      "time": 1.0,
+      "order": null,
+      "source_row": 608,
+      "kind": "observation",
+      "value": 72.79632317838839
+    },
+    {
+      "subject": "sm-056",
+      "time": 2.0,
+      "order": null,
+      "source_row": 609,
+      "kind": "observation",
+      "value": 51.42143753044385
+    },
+    {
+      "subject": "sm-056",
+      "time": 4.0,
+      "order": null,
+      "source_row": 610,
+      "kind": "observation",
+      "value": 27.450484552400287
+    },
+    {
+      "subject": "sm-056",
+      "time": 8.0,
+      "order": null,
+      "source_row": 611,
+      "kind": "observation",
+      "value": 6.605222624500893
+    },
+    {
+      "subject": "sm-056",
+      "time": 12.0,
+      "order": null,
+      "source_row": 612,
+      "kind": "observation",
+      "value": 1.1746641697699316
+    },
+    {
+      "subject": "sm-056",
+      "time": 24.0,
+      "order": null,
+      "source_row": 613,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "sm-056",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 614,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 75.261
+    },
+    {
+      "subject": "sm-056",
+      "time": 6.1,
+      "order": null,
+      "source_row": 615,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 99.414
+    },
+    {
+      "subject": "sm-057",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 616,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-057",
+      "time": 0.25,
+      "order": null,
+      "source_row": 617,
+      "kind": "observation",
+      "value": 107.40138906817998
+    },
+    {
+      "subject": "sm-057",
+      "time": 0.5,
+      "order": null,
+      "source_row": 618,
+      "kind": "observation",
+      "value": 95.67954032723684
+    },
+    {
+      "subject": "sm-057",
+      "time": 1.0,
+      "order": null,
+      "source_row": 619,
+      "kind": "observation",
+      "value": 81.27083201076255
+    },
+    {
+      "subject": "sm-057",
+      "time": 2.0,
+      "order": null,
+      "source_row": 620,
+      "kind": "observation",
+      "value": 77.52718149521469
+    },
+    {
+      "subject": "sm-057",
+      "time": 4.0,
+      "order": null,
+      "source_row": 621,
+      "kind": "observation",
+      "value": 35.56913897379163
+    },
+    {
+      "subject": "sm-057",
+      "time": 8.0,
+      "order": null,
+      "source_row": 622,
+      "kind": "observation",
+      "value": 16.44012630303579
+    },
+    {
+      "subject": "sm-057",
+      "time": 12.0,
+      "order": null,
+      "source_row": 623,
+      "kind": "observation",
+      "value": 7.065823861620569
+    },
+    {
+      "subject": "sm-057",
+      "time": 24.0,
+      "order": null,
+      "source_row": 624,
+      "kind": "observation",
+      "value": 0.4375286311625595
+    },
+    {
+      "subject": "sm-057",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 625,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 64.84
+    },
+    {
+      "subject": "sm-057",
+      "time": 6.1,
+      "order": null,
+      "source_row": 626,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 74.718
+    },
+    {
+      "subject": "sm-058",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 627,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-058",
+      "time": 0.25,
+      "order": null,
+      "source_row": 628,
+      "kind": "observation",
+      "value": 112.38252544067096
+    },
+    {
+      "subject": "sm-058",
+      "time": 0.5,
+      "order": null,
+      "source_row": 629,
+      "kind": "observation",
+      "value": 82.47041653435168
+    },
+    {
+      "subject": "sm-058",
+      "time": 1.0,
+      "order": null,
+      "source_row": 630,
+      "kind": "observation",
+      "value": 81.18700737054982
+    },
+    {
+      "subject": "sm-058",
+      "time": 2.0,
+      "order": null,
+      "source_row": 631,
+      "kind": "observation",
+      "value": 74.18211610347196
+    },
+    {
+      "subject": "sm-058",
+      "time": 4.0,
+      "order": null,
+      "source_row": 632,
+      "kind": "observation",
+      "value": 60.03648195234922
+    },
+    {
+      "subject": "sm-058",
+      "time": 8.0,
+      "order": null,
+      "source_row": 633,
+      "kind": "observation",
+      "value": 33.04091229942921
+    },
+    {
+      "subject": "sm-058",
+      "time": 12.0,
+      "order": null,
+      "source_row": 634,
+      "kind": "observation",
+      "value": 16.384055304130083
+    },
+    {
+      "subject": "sm-058",
+      "time": 24.0,
+      "order": null,
+      "source_row": 635,
+      "kind": "observation",
+      "value": 2.4308988810168315
+    },
+    {
+      "subject": "sm-058",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 636,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 38.46
+    },
+    {
+      "subject": "sm-058",
+      "time": 6.1,
+      "order": null,
+      "source_row": 637,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 44.603
+    },
+    {
+      "subject": "sm-059",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 638,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-059",
+      "time": 0.25,
+      "order": null,
+      "source_row": 639,
+      "kind": "observation",
+      "value": 91.89232961234397
+    },
+    {
+      "subject": "sm-059",
+      "time": 0.5,
+      "order": null,
+      "source_row": 640,
+      "kind": "observation",
+      "value": 109.1768822876374
+    },
+    {
+      "subject": "sm-059",
+      "time": 1.0,
+      "order": null,
+      "source_row": 641,
+      "kind": "observation",
+      "value": 87.04909559744779
+    },
+    {
+      "subject": "sm-059",
+      "time": 2.0,
+      "order": null,
+      "source_row": 642,
+      "kind": "observation",
+      "value": 62.97829636618727
+    },
+    {
+      "subject": "sm-059",
+      "time": 4.0,
+      "order": null,
+      "source_row": 643,
+      "kind": "observation",
+      "value": 38.073913094568184
+    },
+    {
+      "subject": "sm-059",
+      "time": 8.0,
+      "order": null,
+      "source_row": 644,
+      "kind": "observation",
+      "value": 10.890890072931862
+    },
+    {
+      "subject": "sm-059",
+      "time": 12.0,
+      "order": null,
+      "source_row": 645,
+      "kind": "observation",
+      "value": 4.357777518774762
+    },
+    {
+      "subject": "sm-059",
+      "time": 24.0,
+      "order": null,
+      "source_row": 646,
+      "kind": "observation",
+      "value": 0.1369750040852588
+    },
+    {
+      "subject": "sm-059",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 647,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 91.72
+    },
+    {
+      "subject": "sm-059",
+      "time": 6.1,
+      "order": null,
+      "source_row": 648,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 106.793
+    },
+    {
+      "subject": "sm-060",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 649,
+      "kind": "dose",
+      "administration": "iv",
+      "amount": 100.0
+    },
+    {
+      "subject": "sm-060",
+      "time": 0.25,
+      "order": null,
+      "source_row": 650,
+      "kind": "observation",
+      "value": 74.0135405449304
+    },
+    {
+      "subject": "sm-060",
+      "time": 0.5,
+      "order": null,
+      "source_row": 651,
+      "kind": "observation",
+      "value": 84.66736453497732
+    },
+    {
+      "subject": "sm-060",
+      "time": 1.0,
+      "order": null,
+      "source_row": 652,
+      "kind": "observation",
+      "value": 70.39914315393717
+    },
+    {
+      "subject": "sm-060",
+      "time": 2.0,
+      "order": null,
+      "source_row": 653,
+      "kind": "observation",
+      "value": 49.03392676850197
+    },
+    {
+      "subject": "sm-060",
+      "time": 4.0,
+      "order": null,
+      "source_row": 654,
+      "kind": "observation",
+      "value": 23.993087750463737
+    },
+    {
+      "subject": "sm-060",
+      "time": 8.0,
+      "order": null,
+      "source_row": 655,
+      "kind": "observation",
+      "value": 5.546566977857828
+    },
+    {
+      "subject": "sm-060",
+      "time": 12.0,
+      "order": null,
+      "source_row": 656,
+      "kind": "observation",
+      "value": 1.2480792333655382
+    },
+    {
+      "subject": "sm-060",
+      "time": 24.0,
+      "order": null,
+      "source_row": 657,
+      "kind": "observation",
+      "value": 0.015056499989267124
+    },
+    {
+      "subject": "sm-060",
+      "time": 0.0,
+      "order": 1,
+      "source_row": 658,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 101.679
+    },
+    {
+      "subject": "sm-060",
+      "time": 6.1,
+      "order": null,
+      "source_row": 659,
+      "kind": "series_event",
+      "series": "WT",
+      "value": 113.665
+    }
+  ]
+}

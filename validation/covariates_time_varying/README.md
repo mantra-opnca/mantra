@@ -189,19 +189,59 @@ chance under a worse-fitting model (both step methods happen to give it the *sam
 decimals, `0.813`, while differing materially in objective), so it is secondary, corroborating
 evidence at best, not the comparison's own criterion.
 
+**Stage 4 (issue #215): `generic_ode`'s `DampedNewton`/joint-higher-order drivers.** The three
+recoveries above all use `one_compartment_linear`'s closed-form kernel, which never exercises the
+`DampedNewton`/joint-higher-order gap issue #215 closed — `one_compartment_linear` resamples the
+interpolated value at each event time rather than integrating it, so it never needed
+`SecondOrderDual`/`HigherOrderDual` support for `Smooth` at all. A dedicated 60-subject population
+is instead simulated directly from a **`generic_ode`** `smooth`-imputed truth model
+(`truth_generic_ode_smooth.model.json`, same weights/breakpoints, `generic_ode`'s own raw-amount
+prediction convention rather than concentration) and evaluated end to end via
+`mantra evaluate-population` under `RuntimePolicy::default()` — i.e. `DampedNewton`, exactly the
+driver this issue fixes, computing each subject's conditional mode *and* the Laplace
+log-determinant's Hessian. Before issue #215 this failed outright at the first subject
+(`Unsupported`); afterward, all 60 subjects evaluate, 54 clear the strict `1e-5` gradient-norm
+convergence tolerance outright and the remaining 6 plateau at a gradient norm of `1e-5`–`2e-3`
+(iterations 24–37, well under the 200-iteration budget) — the same "eta/objective have already
+stopped moving at floating-point precision but the formal tolerance takes longer to clear" creep
+`RuntimePolicy::default()`'s own doc comment already documents as a known, benign optimizer
+characteristic, not a new defect. This is deliberately an `evaluate-population` *oracle* check, not
+a `mantra fit` *recovery* one — see "What this does and does not cover" below for the distinct,
+separately-filed issue (#217) blocking a full population-level fit demonstration.
+
 ## What this does and does not cover
 
 Stages 1–3 of issue #60 are complete: time-invariant covariates, series-backed (time-varying)
 covariates, and declared `step_forward`/`step_backward`/`smooth` imputation, across
-`one_compartment_linear`, `mammillary_linear`, and `generic_ode`. Remaining, explicitly out of
-scope: `generic_ode`'s occasion-aware/directional/adjoint drivers never support a series-backed
-covariate at all (Stage 2's own boundary); its `DampedNewton` (`mantra fit`'s *default*
-eta-optimizer, needing `SecondOrderDual` sensitivities) and joint-higher-order
-(`HigherOrderDual`) drivers explicitly reject a `smooth`-imputed covariate rather than silently
-treating it as a per-segment constant — only the first-order (`ForwardValue`) driver evaluates it
-continuously, which still covers `simulate`/`evaluate-population`/diagnostics/information and
-`mantra fit --eta-optimizer fisher-scoring`. Categorical covariates (needs #187) remain out of
-scope throughout.
+`one_compartment_linear`, `mammillary_linear`, and `generic_ode`. Issue #215 closed the one
+remaining gap that mattered for the default fit path: `generic_ode`'s `DampedNewton`
+(`mantra fit`'s *default* eta-optimizer, needing `SecondOrderDual` sensitivities) and
+joint-higher-order (`HigherOrderDual`, the Laplace log-determinant's exact `theta`-sensitivity)
+drivers now evaluate a `smooth`-imputed covariate continuously too, the same
+`solve_ode_segment_second_order`/`solve_ode_segment_higher_order` `rhs`/`jac` closures threading
+the interpolator through at `segment_start + t` exactly like the first-order driver's own Stage 3
+fix — verified against an independent RK4 oracle (value *and* a central finite-difference gradient
+check) across a multi-segment subject
+(`generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference` and its
+higher-order sibling, `crates/mantra-engine/src/ode.rs`). Remaining, explicitly out of scope:
+`generic_ode`'s occasion-aware/directional/adjoint drivers never support a series-backed covariate
+at all (Stage 2's own boundary). Categorical covariates (needs #187) remain out of scope throughout.
+
+**A distinct, pre-existing gap issue #215 surfaced but does not fix.** A full population-level
+`mantra fit` (optimizing fixed effects, not just evaluating each subject's own conditional mode at
+fixed, declared parameter values) on a `generic_ode` `smooth` model can hit a
+`ConditionalModeSearch` divergence (`ode solver failure (MinimumStepSizeReached)`) that also
+reproduces under `--eta-optimizer fisher-scoring` and under `mantra diagnostics` — i.e. it is not
+specific to the second-order/higher-order drivers this issue fixes, and does not reproduce through
+a direct, fixed-eta call into those drivers (the RK4-oracle tests above pass at every eta tried,
+including the exact value `mantra evaluate-population` itself converges to for the same data, in
+the "C. Oracle check" below). It shares its exact failure signature with issue #150
+(`damped_newton_eta_search`'s divergent-step fix, `d121881`) but reproduces even through that fix's
+own code path, so either the fix doesn't fully generalize to a continuously time-varying
+covariate's timescale separation, or `mantra fit`'s specific call path diverges from
+`evaluate-population`'s in a way not yet isolated. Filed separately as issue #217 rather than
+folded into #215, since it is a `ConditionalModeSearch`/optimizer-robustness question in the spirit
+of #150, not a defect in the driver work #215 delivers.
 
 **Bugs found and fixed while building this validation:**
 

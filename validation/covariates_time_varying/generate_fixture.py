@@ -184,17 +184,21 @@ def mammillary_package(identifier, values, imputation=None):
     }
 
 
-def generic_ode_package(identifier, values, imputation=None):
+def generic_ode_package(identifier, values, imputation=None, omega=None):
     """Cross-kernel oracle check only: `dCentral/dt = -(CL_i/V_i) * Central`, the same right-hand
     side `one_compartment_package` solves in closed form. Prediction is the raw compartment
     amount (`generic_ode` applies no implicit unit conversion) -- divided by `V` in Python when
-    comparing to the concentration oracle, since `V` carries no random effect here."""
+    comparing to the concentration oracle, since `V` carries no random effect here.
+
+    `omega` defaults to `OMEGA_TRUTH` (every pre-issue-#215 call site's implicit choice, a
+    single-subject oracle check that never fits); issue #215's `DampedNewton`-recovery check is
+    the first caller to pass a perturbed starting `OMEGA_INITIAL` instead."""
     return {
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
             "id": identifier,
             "parameters": base_parameters(values),
-            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": OMEGA_TRUTH}],
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": omega if omega is not None else OMEGA_TRUTH}],
             "individual_parameters": [
                 {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": cl_i_expression()},
                 {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
@@ -828,6 +832,69 @@ def build_stage3_recovery_evidence():
     print(
         "Stage 3 recovery objectives:",
         {k: v.get("objective") for k, v in reports.items()},
+    )
+
+    # Issue #215: an end-to-end oracle check that `generic_ode`'s `smooth` continuous evaluation
+    # now works through `RuntimePolicy::default()`'s `DampedNewton` eta-optimizer -- the same
+    # second-order driver `mantra fit`'s own default uses -- via `mantra evaluate-population`
+    # (per-subject conditional-mode search plus the Laplace log-determinant's Hessian, exactly what
+    # `DampedNewton`/`--eta-optimizer damped-newton` need). Before issue #215 this failed outright
+    # (`DampedNewton`'s second-order generic_ode driver explicitly rejected a `smooth`-imputed
+    # covariate); every subject converging is itself the primary evidence. `generic_ode` predicts a
+    # raw compartment amount, not concentration (`generic_ode_package`'s own docstring) -- unlike
+    # the `one_compartment_linear` fits above, so this needs its own truth simulation in
+    # `generic_ode`'s own amount-scale units, reusing the identical `template` (same weights, same
+    # series-covariate breakpoints) rather than the `one_compartment_linear`-scaled `events_path`.
+    #
+    # This is deliberately `evaluate-population`, not `mantra fit`: a full population-level *fit*
+    # (optimizing fixed effects, not just each subject's own conditional mode at the truth-model's
+    # own declared values) currently hits a distinct, pre-existing `ConditionalModeSearch`
+    # divergence (`MinimumStepSizeReached`) that also reproduces under `--eta-optimizer
+    # fisher-scoring` and under `mantra diagnostics` -- i.e. it is not specific to the
+    # second-order/higher-order drivers this issue fixes, and not reproducible through a direct,
+    # fixed-eta call into those drivers (see `generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference`
+    # and its higher-order sibling in `crates/mantra-engine/src/ode.rs`, which pass at every eta
+    # tried, including the exact value `evaluate-population` itself converges to below). Filed
+    # separately as issue #217, since it is a `ConditionalModeSearch`/optimizer-robustness question
+    # in the spirit of #150, not a defect in the driver work this issue delivers.
+    generic_ode_truth = generic_ode_package(
+        "tv-truth-generic-ode-smooth", TRUTH, imputation="smooth", omega=OMEGA_TRUTH
+    )
+    (FIXTURES / "truth_generic_ode_smooth.model.json").write_text(json.dumps(generic_ode_truth, indent=2) + "\n")
+    generic_ode_template_path = FIXTURES / "_stage3_generic_ode_template.events.json"
+    generic_ode_simulation_path = REPORTS / "_stage3_generic_ode_simulation.json"
+    generic_ode_template_path.write_text(json.dumps(template, indent=2) + "\n")
+    run_cli(
+        "simulate", str(FIXTURES / "truth_generic_ode_smooth.model.json"), str(generic_ode_template_path),
+        "--replicates", "1", "--seed", str(SEED + 1), "--with-variability", "--output", str(generic_ode_simulation_path),
+    )
+    generic_ode_simulation = json.loads(generic_ode_simulation_path.read_text())
+    generic_ode_observed = {
+        (record["subject"], record["time"]): record["simulated_observation"]
+        for record in generic_ode_simulation["records"]
+    }
+    generic_ode_template_path.unlink()
+    generic_ode_simulation_path.unlink()
+
+    generic_ode_events_records = [dict(r) for r in template["records"]]
+    for record in generic_ode_events_records:
+        if record["kind"] == "observation":
+            record["value"] = max(1e-6, generic_ode_observed[(record["subject"], record["time"])])
+    generic_ode_events = plain_series_events(generic_ode_events_records)
+    generic_ode_events_path = FIXTURES / "population_stage3_generic_ode.events.json"
+    generic_ode_events_path.write_text(json.dumps(generic_ode_events, indent=2) + "\n")
+
+    generic_ode_evalpop_path = REPORTS / "evaluate_population_generic_ode_damped_newton.json"
+    run_cli(
+        "evaluate-population", str(FIXTURES / "truth_generic_ode_smooth.model.json"), str(generic_ode_events_path),
+        "--output", str(generic_ode_evalpop_path),
+    )
+    generic_ode_evalpop = json.loads(generic_ode_evalpop_path.read_text())
+    converged = sum(1 for s in generic_ode_evalpop["subjects"] if s["converged"])
+    print(
+        "Stage 3 generic_ode/DampedNewton evaluate-population oracle check:",
+        f"{converged}/{generic_ode_evalpop['total_subjects']} subjects converged,",
+        "objective", generic_ode_evalpop.get("objective"),
     )
 
 

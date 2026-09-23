@@ -4881,6 +4881,7 @@ fn solve_ode_segment_second_order(
     random: &BTreeMap<SemanticId, SecondOrderDual>,
     method: GenericOdeSolverMethod,
     order: telemetry::SolveOrder,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateSecondOrder> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -4929,17 +4930,33 @@ fn solve_ode_segment_second_order(
 
     let compartment_ids = ode.compartments.clone();
     let infusion_rate = state.infusion_rate;
+    let segment_start = state.time;
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
     let rhs_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
-    let rhs = move |x: &V, _p: &V, _t: f64, y: &mut V| {
+    let rhs_smooth = smooth.clone();
+    let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
+        // Issue #215: the `SecondOrderDual` sibling of `solve_ode_segment`'s identical `Smooth`
+        // handling (issue #60, Stage 3) — a `Smooth`-imputed covariate is a genuine function of
+        // diffsol's own segment-local `t`, offset back to the subject's absolute timeline by
+        // `segment_start` (see `solve_ode_segment`'s doc comment on that offset).
+        let fixed_now = if rhs_smooth.is_empty() {
+            None
+        } else {
+            Some(smooth_covariate_fixed_map(
+                &rhs_fixed,
+                &rhs_smooth,
+                segment_start + t,
+                dimension,
+            ))
+        };
         evaluate_augmented_second_order_rhs(
             &rhs_plan,
             &rhs_compartments,
-            &rhs_fixed,
+            fixed_now.as_ref().unwrap_or(&rhs_fixed),
             &rhs_random,
             &mut rhs_scratch.borrow_mut(),
             dose_index,
@@ -4963,12 +4980,17 @@ fn solve_ode_segment_second_order(
     let coupling_random = random.clone();
     let coupling_scratch: RefCell<Vec<SecondOrderDual>> = RefCell::new(Vec::new());
     let coupling_dependencies = second_order_coupling_dependencies(dimension, chunk_len);
+    let coupling_smooth = smooth.clone();
     // Issue #130 Phase 2 cost fix: `rhs(x)` is the same for every slot *and every `jac()` call*
     // within one linearisation point (diffsol calls `jac()` many times with the same `x`, varying
     // `v`, to assemble one matrix) — caching it here, keyed by `x`'s own values, instead of inside
     // the closure body (which recomputed it fresh on every call touching a coupling-bearing slot)
-    // cuts a decision-gate run's coupling-probe RHS evaluations roughly in half.
-    let coupling_baseline_cache: RefCell<Option<(Vec<f64>, V)>> = RefCell::new(None);
+    // cuts a decision-gate run's coupling-probe RHS evaluations roughly in half. Issue #215: a
+    // `Smooth`-imputed covariate makes the baseline `t`-dependent too (not just `x`-dependent), so
+    // the cache key gains `t` alongside `x` — a provable no-op when `smooth` is empty, since `t`
+    // is then irrelevant to the evaluation and every call shares one `x`-only cache exactly as
+    // before.
+    let coupling_baseline_cache: RefCell<Option<(Vec<f64>, f64, V)>> = RefCell::new(None);
 
     let jac_plan = plan.clone();
     let jac_compartments = compartment_ids.clone();
@@ -4982,7 +5004,8 @@ fn solve_ode_segment_second_order(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let jac = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    let jac_smooth = smooth.clone();
+    let jac = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         // Issue #130 Phase 2: a Hessian output slot can now receive contributions from three
         // different `slot` iterations below (value, and its two gradient indices), and those
         // additions must land on a known-zero base regardless of visitation order — so every
@@ -4990,6 +5013,29 @@ fn solve_ode_segment_second_order(
         for k in 0..n * chunk_len {
             y[k] = 0.0;
         }
+        // Issue #215: computed once per `jac` call (not per `slot`), since a `Smooth`-imputed
+        // covariate's value depends only on `t`, which is fixed for the whole call — mirrors
+        // `solve_ode_segment`'s `jac` closure's identical single override per call.
+        let fixed_map_now = if jac_smooth.is_empty() {
+            None
+        } else {
+            Some(smooth_covariate_fixed_map(
+                &fixed_map,
+                &jac_smooth,
+                segment_start + t,
+                1,
+            ))
+        };
+        let coupling_fixed_now = if jac_smooth.is_empty() {
+            None
+        } else {
+            Some(smooth_covariate_fixed_map(
+                &coupling_fixed,
+                &coupling_smooth,
+                segment_start + t,
+                dimension,
+            ))
+        };
         for slot in 0..chunk_len {
             // See the identical optimization (and its correctness argument) in
             // `solve_ode_segment_higher_order`'s `jac` closure: a JVP restricted to one tensor
@@ -5016,7 +5062,12 @@ fn solve_ode_segment_second_order(
             {
                 let mut scratch = jac_scratch.borrow_mut();
                 let ok = jac_plan
-                    .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                    .ode_tape_forward(
+                        fixed_map_now.as_ref().unwrap_or(&fixed_map),
+                        &random_map,
+                        &state_map,
+                        &mut scratch,
+                    )
                     .is_ok();
                 for i in 0..n {
                     let base = i * chunk_len;
@@ -5043,7 +5094,9 @@ fn solve_ode_segment_second_order(
             {
                 let mut cache = coupling_baseline_cache.borrow_mut();
                 let stale = match cache.as_ref() {
-                    Some((cached_x, _)) => (0..n * chunk_len).any(|k| cached_x[k] != x[k]),
+                    Some((cached_x, cached_t, _)) => {
+                        *cached_t != t || (0..n * chunk_len).any(|k| cached_x[k] != x[k])
+                    }
                     None => true,
                 };
                 if stale {
@@ -5051,7 +5104,7 @@ fn solve_ode_segment_second_order(
                     evaluate_augmented_second_order_rhs(
                         &coupling_plan,
                         &coupling_compartments,
-                        &coupling_fixed,
+                        coupling_fixed_now.as_ref().unwrap_or(&coupling_fixed),
                         &coupling_random,
                         &mut coupling_scratch.borrow_mut(),
                         dose_index,
@@ -5063,7 +5116,7 @@ fn solve_ode_segment_second_order(
                         &mut baseline,
                     );
                     let x_snapshot: Vec<f64> = (0..n * chunk_len).map(|k| x[k]).collect();
-                    *cache = Some((x_snapshot, baseline));
+                    *cache = Some((x_snapshot, t, baseline));
                 }
             }
 
@@ -5091,7 +5144,7 @@ fn solve_ode_segment_second_order(
             evaluate_augmented_second_order_rhs(
                 &coupling_plan,
                 &coupling_compartments,
-                &coupling_fixed,
+                coupling_fixed_now.as_ref().unwrap_or(&coupling_fixed),
                 &coupling_random,
                 &mut coupling_scratch.borrow_mut(),
                 dose_index,
@@ -5104,7 +5157,7 @@ fn solve_ode_segment_second_order(
             );
 
             let cache = coupling_baseline_cache.borrow();
-            let baseline = &cache.as_ref().expect("populated just above").1;
+            let baseline = &cache.as_ref().expect("populated just above").2;
             for i in 0..n {
                 let base = i * chunk_len;
                 for &alpha in &affected {
@@ -5867,22 +5920,6 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         .map_or(0, |value| value.gradient.len());
     let n = ode.compartments.len();
     endpoint_compartments(model)?;
-    // Issue #60, Stage 3: `Smooth`-imputed continuous evaluation is implemented for the
-    // first-order (`ForwardValue`) driver only (`simulate_subject_ode_forward`, used by
-    // `simulate`/`evaluate-population`/diagnostics/information and `mantra fit
-    // --eta-optimizer fisher-scoring`) — an explicit rejection here, not a silent fall-back to
-    // treating it as a per-segment constant, for this `SecondOrderDual` driver (`DampedNewton`,
-    // `mantra fit`'s *default* eta-optimizer). `StepForward`/`StepBackward` are unaffected: both
-    // resolve through the unchanged `merged_series_breakpoints` queue below, exactly as before.
-    if crate::covariates::has_smooth_series_covariate(model) {
-        return Err(MantraError::Unsupported(
-            "a `smooth`-imputed series-backed covariate is not yet supported by the \
-DampedNewton eta-optimizer's second-order generic_ode driver (issue #60, Stage 3); use \
-`--eta-optimizer fisher-scoring`, which resolves it via the supported first-order driver, or \
-declare the series `step_forward`/`step_backward` instead"
-                .into(),
-        ));
-    }
 
     let plan = Rc::new(model.clone());
     let initial = model.initial_state_forward(fixed, random, dimension)?;
@@ -5906,6 +5943,13 @@ declare the series `step_forward`/`step_backward` instead"
         }
     };
     apply_due(&mut breakpoints, &mut fixed, state.time);
+    // Issue #60, Stage 3 / issue #215: every `Smooth`-imputed covariate the model reads, resolved
+    // once per subject — a provable no-op unless the model actually declares one. Threaded into
+    // every segment solve below (`solve_ode_segment_second_order`) so its RHS/Jacobian closures
+    // can evaluate it continuously at whatever integration time diffsol lands on, mirroring
+    // `simulate_subject_ode_forward`'s identical precedent — only `solve_ode_segment_second_order`
+    // gets the interpolator threaded in, not the batched `solve_ode_run_second_order`.
+    let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
     let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
@@ -5918,7 +5962,8 @@ declare the series `step_forward`/`step_backward` instead"
     // instead of `solve_ode_segment_second_order` restarting per record; dose/infusion records fall
     // back to a single-record solve since they need a boundary effect applied between solves. A
     // pending series-covariate breakpoint (issue #60, Stage 2) ends a run early, exactly like a
-    // non-observation-like record already does.
+    // non-observation-like record already does. A `Smooth`-imputed covariate (issue #215) disables
+    // batching entirely (`smooth.is_empty()` below), the same first-order precedent.
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
@@ -5928,6 +5973,7 @@ declare the series `step_forward`/`step_backward` instead"
             && breakpoints
                 .first()
                 .is_none_or(|bp| bp.time > events[i].time)
+            && smooth.is_empty()
         {
             i += 1;
         }
@@ -5962,6 +6008,7 @@ declare the series `step_forward`/`step_backward` instead"
                 random,
                 solver.second_order,
                 order,
+                &smooth,
             )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
             continue;
@@ -5977,6 +6024,7 @@ declare the series `step_forward`/`step_backward` instead"
             random,
             solver.second_order,
             order,
+            &smooth,
         )?;
         match record.event {
             EventKind::Dose { .. } => {
@@ -6038,7 +6086,12 @@ dose it with bolus/infusion instead"
             | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
-                unreachable!("observation-like records are consumed by the run loop above")
+                // Issue #215: a `Smooth`-imputed covariate disables the batching loop above
+                // entirely (`smooth.is_empty()` in this function's own preamble), so an
+                // observation-like record can reach this single-record fallback now — push its
+                // prediction directly, the same call the batched branch above makes, rather than
+                // assuming it was already consumed by a run.
+                push_second_order_prediction(&mut predictions, subject, record, &state, model)?;
             }
         }
         i += 1;
@@ -6406,6 +6459,10 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                 &random,
                 solver.second_order,
                 order,
+                // The occasion-aware driver never supports a series-backed covariate at all
+                // (Stage 2's own documented boundary, `validation/covariates_time_varying/README.md`),
+                // so `Smooth` never reaches here either — an empty map, always.
+                &BTreeMap::new(),
             )?;
             carry_over.observe(&state.compartments);
             if let Some(live) = &mut live {
@@ -6456,6 +6513,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
             &random,
             solver.second_order,
             order,
+            &BTreeMap::new(),
         )?;
         match &record.event {
             EventKind::OccasionSwitch { .. } => {}
@@ -6781,6 +6839,7 @@ struct OdeStateHigherOrder {
 /// generic over the dual-number order, matching this file's existing preference for concrete
 /// duplication over premature genericization (`solve_ode_segment`/`solve_ode_segment_second_order`
 /// are likewise hand-written siblings, not one generic function).
+#[allow(clippy::too_many_arguments)]
 fn solve_ode_segment_higher_order(
     ode: &CompiledOdeComponent,
     plan: &Rc<ExecutableModelPlan>,
@@ -6789,6 +6848,7 @@ fn solve_ode_segment_higher_order(
     fixed: &BTreeMap<SemanticId, HigherOrderDual>,
     random: &BTreeMap<SemanticId, HigherOrderDual>,
     method: GenericOdeSolverMethod,
+    smooth: &BTreeMap<SemanticId, crate::covariates::SeriesInterpolator>,
 ) -> Result<OdeStateHigherOrder> {
     let dt = target - state.time;
     if dt < 0.0 {
@@ -6846,6 +6906,7 @@ fn solve_ode_segment_higher_order(
 
     let compartment_ids = ode.compartments.clone();
     let infusion_rate = state.infusion_rate;
+    let segment_start = state.time;
 
     let rhs_plan = plan.clone();
     let rhs_index = index.clone();
@@ -6853,7 +6914,8 @@ fn solve_ode_segment_higher_order(
     let rhs_fixed = fixed.clone();
     let rhs_random = random.clone();
     let rhs_scratch: RefCell<Vec<HigherOrderDual>> = RefCell::new(Vec::new());
-    let rhs = move |x: &HigherOrderV, _p: &HigherOrderV, _t: f64, y: &mut HigherOrderV| {
+    let rhs_smooth = smooth.clone();
+    let rhs = move |x: &HigherOrderV, _p: &HigherOrderV, t: f64, y: &mut HigherOrderV| {
         let state_map: BTreeMap<SemanticId, HigherOrderDual> = rhs_compartments
             .iter()
             .enumerate()
@@ -6864,8 +6926,25 @@ fn solve_ode_segment_higher_order(
             })
             .collect();
         let mut scratch = rhs_scratch.borrow_mut();
+        // Issue #215: the `HigherOrderDual` sibling of `solve_ode_segment`/
+        // `solve_ode_segment_second_order`'s identical `Smooth` handling (issue #60, Stage 3).
+        let fixed_now = if rhs_smooth.is_empty() {
+            None
+        } else {
+            Some(smooth_covariate_fixed_map(
+                &rhs_fixed,
+                &rhs_smooth,
+                segment_start + t,
+                dimension,
+            ))
+        };
         let ok = rhs_plan
-            .ode_tape_forward(&rhs_fixed, &rhs_random, &state_map, &mut scratch)
+            .ode_tape_forward(
+                fixed_now.as_ref().unwrap_or(&rhs_fixed),
+                &rhs_random,
+                &state_map,
+                &mut scratch,
+            )
             .is_ok();
         for i in 0..n {
             let derivative = if ok {
@@ -6898,11 +6977,25 @@ fn solve_ode_segment_higher_order(
         .map(|(id, value)| (id.clone(), ForwardValue::constant(value.value, 1)))
         .collect();
     let jac_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let jac_smooth = smooth.clone();
     let jac = move |x: &HigherOrderV,
                     _p: &HigherOrderV,
-                    _t: f64,
+                    t: f64,
                     v: &HigherOrderV,
                     y: &mut HigherOrderV| {
+        // Issue #215: computed once per `jac` call, since a `Smooth`-imputed covariate's value
+        // depends only on `t`, which is fixed for the whole call — mirrors
+        // `solve_ode_segment_second_order`'s identical single override per call.
+        let fixed_map_now = if jac_smooth.is_empty() {
+            None
+        } else {
+            Some(smooth_covariate_fixed_map(
+                &fixed_map,
+                &jac_smooth,
+                segment_start + t,
+                1,
+            ))
+        };
         for slot in 0..chunk_len {
             // The JVP restricted to one tensor slot is linear in that slot's `v` entries alone
             // (see this closure's structural doc comment on `HigherOrderM`/`HigherOrderV` above):
@@ -6934,7 +7027,12 @@ fn solve_ode_segment_higher_order(
                 .collect();
             let mut scratch = jac_scratch.borrow_mut();
             let ok = jac_plan
-                .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .ode_tape_forward(
+                    fixed_map_now.as_ref().unwrap_or(&fixed_map),
+                    &random_map,
+                    &state_map,
+                    &mut scratch,
+                )
                 .is_ok();
             for i in 0..n {
                 let base = i * chunk_len;
@@ -7530,17 +7628,6 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let n = ode.compartments.len();
     endpoint_compartments(model)?;
-    // Issue #60, Stage 3: same explicit rejection, and for the same reason, as
-    // `simulate_subject_ode_forward_second_order`'s identical preamble — `Smooth`-imputed
-    // continuous evaluation is implemented for the first-order (`ForwardValue`) driver only.
-    if crate::covariates::has_smooth_series_covariate(model) {
-        return Err(MantraError::Unsupported(
-            "a `smooth`-imputed series-backed covariate is not yet supported by the joint \
-higher-order generic_ode driver (issue #60, Stage 3); declare the series `step_forward`/\
-`step_backward` instead"
-                .into(),
-        ));
-    }
 
     let plan = Rc::new(model.clone());
     // Grading (issue #119) must match `fixed`'s: this zero state is combined with `fixed`/`random`
@@ -7580,6 +7667,15 @@ higher-order generic_ode driver (issue #60, Stage 3); declare the series `step_f
         }
     };
     apply_due(&mut breakpoints, &mut fixed, state.time);
+    // Issue #60, Stage 3 / issue #215: every `Smooth`-imputed covariate the model reads, resolved
+    // once per subject — a provable no-op unless the model actually declares one. Threaded into
+    // every segment solve below (`solve_ode_segment_higher_order`) so its RHS/Jacobian closures
+    // can evaluate it continuously at whatever integration time diffsol lands on. Its presence
+    // also disables the observation-run batching optimization just below (`smooth.is_empty()` in
+    // the run-detection loop), mirroring `simulate_subject_ode_forward`'s identical precedent —
+    // only `solve_ode_segment_higher_order` gets the interpolator threaded in, not the batched
+    // `solve_ode_run_higher_order`.
+    let smooth = crate::covariates::resolve_subject_smooth_covariates(model, subject)?;
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
     let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
@@ -7594,6 +7690,7 @@ higher-order generic_ode driver (issue #60, Stage 3); declare the series `step_f
             && breakpoints
                 .first()
                 .is_none_or(|bp| bp.time > events[i].time)
+            && smooth.is_empty()
         {
             i += 1;
         }
@@ -7637,6 +7734,7 @@ higher-order generic_ode driver (issue #60, Stage 3); declare the series `step_f
                 &fixed,
                 random,
                 solver.higher_order,
+                &smooth,
             )?;
             apply_due(&mut breakpoints, &mut fixed, state.time);
             continue;
@@ -7651,6 +7749,7 @@ higher-order generic_ode driver (issue #60, Stage 3); declare the series `step_f
             &fixed,
             random,
             solver.higher_order,
+            &smooth,
         )?;
         match record.event {
             EventKind::Dose { .. } => {
@@ -7714,7 +7813,18 @@ dose it with bolus/infusion instead"
             | EventKind::AggregateObservation { .. }
             | EventKind::MissingObservation
             | EventKind::ExcludedObservation { .. } => {
-                unreachable!("observation-like records are consumed by the run loop above")
+                // Issue #215: a `Smooth`-imputed covariate disables the batching loop above
+                // entirely (`smooth.is_empty()` in this function's own preamble), so an
+                // observation-like record can reach this single-record fallback now — push its
+                // prediction directly, the same call the batched branch above makes, rather than
+                // assuming it was already consumed by a run.
+                push_observation_prediction(
+                    &mut predictions,
+                    subject,
+                    record,
+                    model,
+                    &state.compartments,
+                )?;
             }
         }
         i += 1;
@@ -7816,7 +7926,8 @@ mod tests {
     // unrelated panic while holding the guard doesn't cascade into every later test that took it.
     use super::*;
     use crate::{
-        simulate_subject, simulate_subject_with_joint_second_order_sensitivities,
+        simulate_subject, simulate_subject_with_joint_higher_order_sensitivities,
+        simulate_subject_with_joint_second_order_sensitivities,
         simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
     };
     use mantra_data::{compile_events, DoseAdministration, EventRecord, SeriesValue};
@@ -8316,6 +8427,266 @@ mod tests {
         let mid_index = times.iter().position(|&t| t == 6.0).unwrap();
         let smooth_mid = predictions[mid_index].prediction;
         let step_mid = step_predictions[mid_index].prediction;
+        assert!(
+            (smooth_mid - step_mid).abs() / step_mid.abs() > 0.01,
+            "smooth ({smooth_mid}) and step ({step_mid}) predictions should materially differ mid-gap"
+        );
+    }
+
+    fn smooth_linear_series_covariate_plan(cl: f64, v: f64) -> ExecutableModelPlan {
+        one_compartment_generic_ode_model_series_covariate(cl, v)
+            .with_series_backed_covariates(&BTreeMap::from([(
+                SemanticId("WT".into()),
+                mantra_model::SeriesBackedCovariate {
+                    series: "WT_SERIES".into(),
+                    imputation: mantra_model::SeriesImputation::Smooth {
+                        curve: mantra_model::SmoothCurve::Linear,
+                    },
+                },
+            )]))
+            .unwrap()
+    }
+
+    /// Issue #215: the `SecondOrderDual` sibling of
+    /// `generic_ode_smooth_series_covariate_matches_independent_rk4_reference` — `DampedNewton`
+    /// (`mantra fit`'s *default* eta-optimizer) needs `SecondOrderDual` sensitivities, which
+    /// previously rejected a `Smooth`-imputed covariate outright rather than evaluating it
+    /// continuously. Same independent RK4 oracle and the same multi-segment observation set (an
+    /// observation deep in the *second* segment is exactly the shape that caught the original
+    /// segment-local-vs-absolute-time bug — local and absolute time only diverge from the second
+    /// segment onward), plus a central finite-difference check of the `CL`-direction gradient to
+    /// confirm the *derivative*, not just the value, is evaluated continuously. Fails under: an
+    /// implementation that (wrongly) treats `Smooth` like a per-segment constant at this order.
+    #[test]
+    fn generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 12.0;
+        let plan = smooth_linear_series_covariate_plan(cl, v);
+        let times = [1.0, 3.0, 6.0, 9.0, 11.0];
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        let sensitivities = simulate_subject_with_joint_second_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(sensitivities.len(), times.len());
+
+        // Independent RK4 reference, identical to the first-order sibling test's.
+        let wt_at = |t: f64| -> f64 {
+            if t <= 0.0 {
+                return wt1;
+            }
+            if t >= t_break {
+                return wt2;
+            }
+            wt1 + (wt2 - wt1) * t / t_break
+        };
+        let rhs = |t: f64, y: f64| -> f64 { -(cl * (wt_at(t) / 70.0) / v) * y };
+        let rk4_at = |target: f64| -> f64 {
+            let n_steps = 200_000usize;
+            let h = target / n_steps as f64;
+            let mut y = dose;
+            let mut t = 0.0;
+            for _ in 0..n_steps {
+                let k1 = rhs(t, y);
+                let k2 = rhs(t + h / 2.0, y + h / 2.0 * k1);
+                let k3 = rhs(t + h / 2.0, y + h / 2.0 * k2);
+                let k4 = rhs(t + h, y + h * k3);
+                y += h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+                t += h;
+            }
+            y
+        };
+
+        for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
+            let expected = rk4_at(t);
+            let got = sensitivity.prediction.prediction;
+            let rel = (got - expected).abs() / expected.abs().max(1e-9);
+            assert!(rel < 1e-4, "t={t}: got={got}, expected={expected}");
+        }
+
+        // Central finite-difference check of the CL-direction gradient: confirms the
+        // *derivative*, not just the value, evaluates the smooth covariate continuously rather
+        // than freezing it at the segment start — the same style as
+        // `generic_ode_series_backed_covariate_matches_closed_form_value_and_sensitivity`.
+        let cl_index = plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let h: f64 = 1e-4;
+        let plan_plus = smooth_linear_series_covariate_plan(cl * h.exp(), v);
+        let plan_minus = smooth_linear_series_covariate_plan(cl * (-h).exp(), v);
+        let predictions_plus = simulate_subject(
+            &plan_plus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let predictions_minus = simulate_subject(
+            &plan_minus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        for ((sensitivity, plus), minus) in sensitivities
+            .iter()
+            .zip(predictions_plus.iter())
+            .zip(predictions_minus.iter())
+        {
+            let fd = (plus.prediction - minus.prediction) / (2.0 * h);
+            let exact = sensitivity.gradient[cl_index];
+            let scale = exact.abs().max(1.0);
+            // `5e-4`, not this file's usual `1e-4`: the same "tolerance agreement, not exact
+            // agreement, across a genuinely different numerical path" precedent as
+            // `generic_ode_series_backed_covariate_matches_closed_form_value_and_sensitivity`'s
+            // own loosened value tolerance — central-FD truncation noise on a continuously
+            // re-evaluated covariate inside a multi-segment solve, still 20x tighter than the
+            // step-imputed negative control's 1% "materially differs" bar below.
+            assert!((fd - exact).abs() / scale < 5e-4, "fd={fd} exact={exact}");
+        }
+
+        // A step-imputed control at the same declared points must materially differ mid-gap —
+        // otherwise the "smooth" evaluation above could have silently degenerated to a step.
+        let step_plan = one_compartment_generic_ode_model_series_covariate(cl, v);
+        let step_sensitivities = simulate_subject_with_joint_second_order_sensitivities(
+            &step_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let mid_index = times.iter().position(|&t| t == 6.0).unwrap();
+        let smooth_mid = sensitivities[mid_index].prediction.prediction;
+        let step_mid = step_sensitivities[mid_index].prediction.prediction;
+        assert!(
+            (smooth_mid - step_mid).abs() / step_mid.abs() > 0.01,
+            "smooth ({smooth_mid}) and step ({step_mid}) predictions should materially differ mid-gap"
+        );
+    }
+
+    /// Issue #215: the `HigherOrderDual` sibling of
+    /// `generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference` —
+    /// `conditional_nll_joint_higher_order_derivatives`'s exact Laplace log-determinant
+    /// `theta`-sensitivity needs joint `HigherOrderDual` sensitivities, which previously rejected
+    /// a `Smooth`-imputed covariate outright. Same independent RK4 oracle, same multi-segment
+    /// observation set, and the same central finite-difference check of the `CL`-direction
+    /// gradient (read off `HigherOrderDual::d1`) as the second-order sibling. Fails under: an
+    /// implementation that (wrongly) treats `Smooth` like a per-segment constant at this order.
+    #[test]
+    fn generic_ode_higher_order_smooth_series_covariate_matches_independent_rk4_reference() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 12.0;
+        let plan = smooth_linear_series_covariate_plan(cl, v);
+        let times = [1.0, 3.0, 6.0, 9.0, 11.0];
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        let sensitivities = simulate_subject_with_joint_higher_order_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(sensitivities.len(), times.len());
+
+        let wt_at = |t: f64| -> f64 {
+            if t <= 0.0 {
+                return wt1;
+            }
+            if t >= t_break {
+                return wt2;
+            }
+            wt1 + (wt2 - wt1) * t / t_break
+        };
+        let rhs = |t: f64, y: f64| -> f64 { -(cl * (wt_at(t) / 70.0) / v) * y };
+        let rk4_at = |target: f64| -> f64 {
+            let n_steps = 200_000usize;
+            let h = target / n_steps as f64;
+            let mut y = dose;
+            let mut t = 0.0;
+            for _ in 0..n_steps {
+                let k1 = rhs(t, y);
+                let k2 = rhs(t + h / 2.0, y + h / 2.0 * k1);
+                let k3 = rhs(t + h / 2.0, y + h / 2.0 * k2);
+                let k4 = rhs(t + h, y + h * k3);
+                y += h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4);
+                t += h;
+            }
+            y
+        };
+
+        for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
+            let expected = rk4_at(t);
+            let got = sensitivity.dual.value;
+            let rel = (got - expected).abs() / expected.abs().max(1e-9);
+            assert!(rel < 1e-4, "t={t}: got={got}, expected={expected}");
+        }
+
+        let cl_index = plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .unwrap();
+        let h: f64 = 1e-4;
+        let plan_plus = smooth_linear_series_covariate_plan(cl * h.exp(), v);
+        let plan_minus = smooth_linear_series_covariate_plan(cl * (-h).exp(), v);
+        let predictions_plus = simulate_subject(
+            &plan_plus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let predictions_minus = simulate_subject(
+            &plan_minus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        for ((sensitivity, plus), minus) in sensitivities
+            .iter()
+            .zip(predictions_plus.iter())
+            .zip(predictions_minus.iter())
+        {
+            let fd = (plus.prediction - minus.prediction) / (2.0 * h);
+            let exact = sensitivity.dual.d1[cl_index];
+            let scale = exact.abs().max(1.0);
+            // See the second-order sibling test's identical comment on this loosened tolerance.
+            assert!((fd - exact).abs() / scale < 5e-4, "fd={fd} exact={exact}");
+        }
+
+        let step_plan = one_compartment_generic_ode_model_series_covariate(cl, v);
+        let step_sensitivities = simulate_subject_with_joint_higher_order_sensitivities(
+            &step_plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let mid_index = times.iter().position(|&t| t == 6.0).unwrap();
+        let smooth_mid = sensitivities[mid_index].dual.value;
+        let step_mid = step_sensitivities[mid_index].dual.value;
         assert!(
             (smooth_mid - step_mid).abs() / step_mid.abs() > 0.01,
             "smooth ({smooth_mid}) and step ({step_mid}) predictions should materially differ mid-gap"
@@ -9721,6 +10092,7 @@ mod tests {
             &random2,
             GenericOdeSolverMethod::Rodas4Jet,
             telemetry::SolveOrder::Second,
+            &BTreeMap::new(),
         )
         .expect_err("out-of-order target should be rejected");
         assert!(matches!(err, MantraError::Validation(_)), "got {err:?}");
@@ -9741,6 +10113,7 @@ mod tests {
             &fixed4,
             &random4,
             GenericOdeSolverMethod::Rodas4Jet,
+            &BTreeMap::new(),
         )
         .expect_err("out-of-order target should be rejected");
         assert!(matches!(err, MantraError::Validation(_)), "got {err:?}");
