@@ -530,6 +530,68 @@ impl ExecutableModelPlan {
         )))
     }
 
+    /// Reconstructs the [`HeldParameterRequest`] that, resolved and applied via
+    /// [`Self::with_held_parameters`], produced this plan's own held annotations (issue #199) —
+    /// translating indices back to [`SemanticId`]s. Lets a caller downstream of fitting
+    /// (`FitResult`, `mantra uncertainty`) carry forward *which* parameters were held without
+    /// threading the original request object through every intermediate layer that only has the
+    /// resolved plan, not the request that produced it. `None` when nothing is held.
+    pub fn held_parameter_request(&self) -> Option<HeldParameterRequest> {
+        if !self.has_any_held_parameters() {
+            return None;
+        }
+        let mut held = Vec::new();
+        for id in &self.held_fixed_parameter_ids {
+            held.push(HeldTarget::Parameter { id: id.clone() });
+        }
+        for id in &self.held_residual_parameter_ids {
+            held.push(HeldTarget::Parameter { id: id.clone() });
+        }
+        if !self.omega_held.is_empty() {
+            let block_id = self
+                .model
+                .random_effects
+                .iter()
+                .find(|block| matches!(block.level, RandomEffectLevel::Subject))
+                .map(|block| block.id.clone())
+                .expect("a held Omega group requires a subject-level random-effect block");
+            for group in &self.omega_held {
+                held.push(HeldTarget::RandomEffectGroup {
+                    block: block_id.clone(),
+                    effects: group
+                        .indices
+                        .iter()
+                        .map(|&index| self.eta_ids[index].clone())
+                        .collect(),
+                });
+            }
+        }
+        if !self.pi_held.is_empty() {
+            let block_id = self
+                .model
+                .random_effects
+                .iter()
+                .find(|block| matches!(block.level, RandomEffectLevel::Occasion(_)))
+                .map(|block| block.id.clone())
+                .expect("a held Pi group requires an occasion-level random-effect block");
+            let occasion_block = self
+                .occasion_block
+                .as_ref()
+                .expect("a held Pi group requires occasion_block");
+            for group in &self.pi_held {
+                held.push(HeldTarget::RandomEffectGroup {
+                    block: block_id.clone(),
+                    effects: group
+                        .indices
+                        .iter()
+                        .map(|&index| occasion_block.kappa_ids[index].clone())
+                        .collect(),
+                });
+            }
+        }
+        Some(HeldParameterRequest::new(held))
+    }
+
     /// `true` if `with_held_parameters` has marked anything on this plan held — structural,
     /// residual, or any Omega/Pi group, zero or nonzero.
     pub fn has_any_held_parameters(&self) -> bool {
@@ -997,5 +1059,37 @@ mod tests {
         assert_eq!(expanded[0][0], 0.02); // held verbatim from the declared model
         assert_eq!(expanded[0][1], 0.0);
         assert_eq!(expanded[1][0], 0.0);
+    }
+
+    /// `held_parameter_request()` must reconstruct a request that resolves (against the same
+    /// model) to the identical `HeldParameters` the original request produced — the round trip
+    /// `FitResult`/`mantra uncertainty` need to carry a held declaration forward from a resolved
+    /// plan, since `ScientificModel` itself never carries it.
+    #[test]
+    fn held_parameter_request_round_trips_a_mixed_structural_and_omega_declaration() {
+        let model = base_model();
+        let plan = model.compile().unwrap();
+        let request = HeldParameterRequest::new(vec![
+            HeldTarget::Parameter {
+                id: SemanticId("CL".into()),
+            },
+            HeldTarget::RandomEffectGroup {
+                block: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+            },
+        ]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+
+        let reconstructed = held_plan.held_parameter_request().unwrap();
+        let reconstructed_held = resolve_held_parameters(&model, &reconstructed).unwrap();
+        assert_eq!(reconstructed_held, held);
+    }
+
+    #[test]
+    fn held_parameter_request_is_none_when_nothing_is_held() {
+        let model = base_model();
+        let plan = model.compile().unwrap();
+        assert!(plan.held_parameter_request().is_none());
     }
 }

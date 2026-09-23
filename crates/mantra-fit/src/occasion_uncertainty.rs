@@ -204,7 +204,9 @@ pub fn estimate_occasion_parameter_uncertainty(
 ) -> Result<OccasionParameterUncertaintyReport> {
     request.validate()?;
     package.validate()?;
-    validate_fit_structure(&package.scientific_model, &fit.model)?;
+    // Issue #199: occasion-aware fitting rejects any held declaration explicitly
+    // (`fit_trust_region_occasion_experimental`), so `OccasionFitResult` carries no held field.
+    validate_fit_structure(&package.scientific_model, &fit.model, None)?;
 
     let source_model_hash = package.semantic_hash()?;
     let mut fitted_package = package.clone();

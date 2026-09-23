@@ -397,6 +397,7 @@ pub struct ParameterUncertaintyReport {
 pub(crate) fn validate_fit_structure(
     base: &ScientificModel,
     fitted: &ScientificModel,
+    held: Option<&mantra_model::held::HeldParameterRequest>,
 ) -> Result<()> {
     let mut normalized = fitted.clone();
     if normalized.parameters.len() != base.parameters.len()
@@ -420,6 +421,82 @@ pub(crate) fn validate_fit_structure(
         return Err(MantraError::Validation(
             "fit result differs from the supplied model package beyond fitted parameter values and Omega".into(),
         ));
+    }
+    // Issue #199: the check above only establishes that *some* value/covariance changed where
+    // holding permits it; it says nothing about whether a held entry specifically stayed put.
+    // `random_effects[].effects` (block membership/order) was left untouched by the zeroing
+    // above and is therefore already known identical between `base` and `fitted` at this point,
+    // so the same index into a block's `effects` names the same effect in both.
+    if let Some(held_request) = held {
+        use mantra_model::held::HeldTarget;
+        for target in &held_request.held {
+            match target {
+                HeldTarget::Parameter { id } => {
+                    let base_value = base
+                        .parameters
+                        .iter()
+                        .find(|p| p.id == *id)
+                        .map(|p| p.value);
+                    let fitted_value = fitted
+                        .parameters
+                        .iter()
+                        .find(|p| p.id == *id)
+                        .map(|p| p.value);
+                    if base_value != fitted_value {
+                        return Err(MantraError::Validation(format!(
+                            "held parameter {} drifted from its declared value between the \
+                             source model and the fitted result ({base_value:?} vs {fitted_value:?})",
+                            id.0
+                        )));
+                    }
+                }
+                HeldTarget::RandomEffectGroup { block, effects } => {
+                    let base_block = base
+                        .random_effects
+                        .iter()
+                        .find(|b| b.id == *block)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "held-parameter request names random-effect block {}, which the \
+                                 source model does not declare",
+                                block.0
+                            ))
+                        })?;
+                    let fitted_block = fitted
+                        .random_effects
+                        .iter()
+                        .find(|b| b.id == *block)
+                        .ok_or_else(|| {
+                            MantraError::Validation(format!(
+                                "held-parameter request names random-effect block {}, which the \
+                                 fitted model does not declare",
+                                block.0
+                            ))
+                        })?;
+                    for effect in effects {
+                        let index = base_block
+                            .effects
+                            .iter()
+                            .position(|e| e == effect)
+                            .ok_or_else(|| {
+                                MantraError::Validation(format!(
+                                    "held-parameter request names effect {}, which is not one of \
+                                     block {}'s own effects",
+                                    effect.0, block.0
+                                ))
+                            })?;
+                        if base_block.covariance[index] != fitted_block.covariance[index] {
+                            return Err(MantraError::Validation(format!(
+                                "held random-effect group effect {} (block {}) drifted from its \
+                                 declared covariance row between the source model and the \
+                                 fitted result",
+                                effect.0, block.0
+                            )));
+                        }
+                    }
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -735,13 +812,27 @@ pub fn estimate_parameter_uncertainty(
 ) -> Result<ParameterUncertaintyReport> {
     request.validate()?;
     package.validate()?;
-    validate_fit_structure(&package.scientific_model, &fit.model)?;
+    validate_fit_structure(&package.scientific_model, &fit.model, fit.held.as_ref())?;
 
     let source_model_hash = package.semantic_hash()?;
     let mut fitted_package = package.clone();
     fitted_package.scientific_model = fit.model.clone();
     let fitted_model_hash = fitted_package.semantic_hash()?;
     let model = fitted_package.compile()?;
+    // Issue #199: `compile()` never carries a held annotation (holding lives outside
+    // `ScientificModel` entirely) — re-resolve and re-apply whatever this fit held, so
+    // `natural_parameter_descriptors()`/`coordinates()` below see the identical held set the fit
+    // itself used, rather than treating every parameter as independently estimated.
+    let model = match &fit.held {
+        Some(request) => {
+            let held = mantra_model::held::resolve_held_parameters(
+                &fitted_package.scientific_model,
+                request,
+            )?;
+            model.with_held_parameters(&held)?
+        }
+        None => model,
+    };
     let (field, metric, effective_ridge) =
         regularized_field_and_metric(&model, population, policy, request)?;
     let coordinates = field.coordinates()?;
@@ -880,7 +971,7 @@ pub fn estimate_parameter_uncertainty(
                     None,
                 )
             });
-            let natural = scale_summary(
+            let mut natural = scale_summary(
                 &natural_values,
                 fitted_point.natural_values[index],
                 natural_covariance[index][index],
@@ -888,6 +979,16 @@ pub fn estimate_parameter_uncertainty(
                 descriptor.lower_bound,
                 descriptor.upper_bound,
             );
+            // Issue #199: a held parameter's natural-scale variance/SD would otherwise come out
+            // as an honest-looking but misleading exact `0.0` from the delta method (its
+            // natural-Jacobian row is all-zero: it depends on no free coordinate) — force `None`
+            // instead, per `ParameterDerivation::HeldFixed`'s own contract. `median`/`quantiles`/
+            // boundary distances are left alone: since a held value never moves across draws,
+            // they honestly all equal the declared value, which is not a fabricated claim.
+            if matches!(descriptor.derivation, ParameterDerivation::HeldFixed { .. }) {
+                natural.variance = None;
+                natural.standard_deviation = None;
+            }
             let relative_standard_error_percent = descriptor
                 .percent_rse_meaningful
                 .then(|| {
@@ -1246,6 +1347,7 @@ mod tests {
             boundary_diagnostics: Vec::new(),
             diagnostics: None,
             population_evaluation,
+            held: None,
         };
         let request = ParameterUncertaintyRequest {
             metric_operator: MetricOperator::ExpectedBlockProductInformation,
@@ -1289,5 +1391,113 @@ mod tests {
             report.parameter_summaries.len()
         );
         assert!(report.coordinate_matrix_summary.parameters[0].starts_with("log_"));
+    }
+
+    /// Issue #199: `mantra uncertainty` must report a held parameter's derivation as
+    /// `HeldFixed`, with no coordinate of its own and no fabricated `Some(0.0)` standard
+    /// deviation — `validate_fit_structure` must accept the (legitimately unchanged) held value,
+    /// and `FitResult::held` must be enough on its own to carry the holding forward through a
+    /// fresh recompile from `package`/`fit.model` (neither of which stores a held annotation).
+    #[test]
+    fn estimate_parameter_uncertainty_reports_held_fixed_with_no_fabricated_se() {
+        use mantra_model::held::{resolve_held_parameters, HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+
+        let package = replicated_package();
+        let model = package.compile().unwrap();
+        let held_request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("V".into()),
+        }]);
+        let held = resolve_held_parameters(&package.scientific_model, &held_request).unwrap();
+        let held_model = model.with_held_parameters(&held).unwrap();
+
+        let events = mantra_data::load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = mantra_data::compile_events(&events.document.records).unwrap();
+        let policy = RuntimePolicy::default();
+        let population_evaluation =
+            mantra_engine::evaluate_population(&held_model, &population, &policy).unwrap();
+        let fit = FitResult {
+            optimizer: "test_fixture_not_a_real_fit".into(),
+            metric: "n/a".into(),
+            model: package.scientific_model.clone(),
+            objective: population_evaluation.objective.unwrap(),
+            converged: false,
+            iterations: Vec::new(),
+            uncertainty: None,
+            boundary_diagnostics: Vec::new(),
+            diagnostics: None,
+            population_evaluation,
+            held: held_model.held_parameter_request(),
+        };
+        let request = ParameterUncertaintyRequest {
+            metric_operator: MetricOperator::ExpectedBlockProductInformation,
+            ..ParameterUncertaintyRequest::default()
+        };
+        let report =
+            estimate_parameter_uncertainty(&package, &fit, &population, &policy, &request).unwrap();
+
+        let v = report
+            .parameter_summaries
+            .iter()
+            .find(|summary| summary.descriptor.parameter == "V")
+            .unwrap();
+        assert!(
+            matches!(
+                v.descriptor.derivation,
+                ParameterDerivation::HeldFixed { declared_value } if declared_value == 20.0
+            ),
+            "V must be reported HeldFixed at its declared value: {:?}",
+            v.descriptor.derivation
+        );
+        assert!(
+            v.coordinate.is_none(),
+            "a held parameter has no coordinate of its own"
+        );
+        assert_eq!(v.natural.estimate, 20.0);
+        assert_eq!(
+            v.natural.standard_deviation, None,
+            "a held parameter must report no fabricated standard deviation"
+        );
+        assert_eq!(v.natural.variance, None);
+
+        // The independently-estimated CL must still get a genuine coordinate and SE.
+        let cl = report
+            .parameter_summaries
+            .iter()
+            .find(|summary| summary.descriptor.parameter == "CL")
+            .unwrap();
+        assert!(matches!(
+            cl.descriptor.derivation,
+            ParameterDerivation::Independent
+        ));
+        assert!(cl.coordinate.is_some());
+    }
+
+    /// A tampered held value must be rejected explicitly rather than silently accepted, since a
+    /// drifted held parameter would make every reported quantity for the rest of the model
+    /// unreliable (its "fixed" quantity secretly moved).
+    #[test]
+    fn validate_fit_structure_rejects_a_drifted_held_value() {
+        use mantra_model::held::{HeldParameterRequest, HeldTarget};
+        use mantra_model::SemanticId;
+
+        let package = replicated_package();
+        let mut fitted = package.scientific_model.clone();
+        fitted
+            .parameters
+            .iter_mut()
+            .find(|p| p.id.0 == "V")
+            .unwrap()
+            .value = 99.0;
+        let held_request = HeldParameterRequest::new(vec![HeldTarget::Parameter {
+            id: SemanticId("V".into()),
+        }]);
+        let error = validate_fit_structure(&package.scientific_model, &fitted, Some(&held_request))
+            .unwrap_err();
+        assert!(error.to_string().contains("held parameter"));
+        assert!(error.to_string().contains("drifted"));
     }
 }

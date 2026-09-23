@@ -60,6 +60,14 @@ pub enum ParameterDerivation {
     /// and not "tied" to a single other parameter's value either, since it is a structural
     /// constant rather than a copy.
     FixedZero,
+    /// Held at `declared_value` by a `mantra_model::held::HeldParameterRequest` (issue #199) —
+    /// an *analysis-time choice* not to estimate this parameter this run, distinct from
+    /// `FixedZero`'s *model-declared* structural constant. Reports no standard deviation: a held
+    /// parameter genuinely has unknown uncertainty (we simply didn't estimate it), and the delta
+    /// method would otherwise compute an honest-looking but misleading exact `0.0` from its
+    /// all-zero natural-Jacobian row (it depends on no free coordinate) — the issue's own explicit
+    /// requirement is to report `None`, never a fabricated data-derived zero SE.
+    HeldFixed { declared_value: f64 },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -255,12 +263,14 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     /// Coordinate order is fixed effects, residual parameters, then Omega log-Cholesky entries,
-    /// matching the exact population closure's typed information report.
+    /// matching the exact population closure's typed information report. Issue #199: a held
+    /// fixed/residual parameter has no coordinate here at all, mirroring how a held (or
+    /// `same`-replicated) Omega entry already has none.
     pub fn coordinates(&self) -> Result<Vec<f64>> {
-        let mut values = self.model.fixed_log_coordinates();
-        values.extend(self.model.residual_log_coordinates());
-        // Issues #98/#186: the free (non-replica) sub-matrix only, matching `apply_coordinates`'s
-        // own reduced dimension below.
+        let mut values = self.model.free_fixed_coordinates();
+        values.extend(self.model.free_residual_log_coordinates());
+        // Issues #98/#186/#199: the free (non-replica, non-held) sub-matrix only, matching
+        // `apply_coordinates`'s own reduced dimension below.
         values.extend(SpdPoint::new(self.model.free_omega_matrix())?.coordinates()?);
         Ok(values)
     }
@@ -276,8 +286,8 @@ impl<'a> PopulationMetricField<'a> {
     /// `omega_free_dimension()` count and would agree, but evaluating it here would be pure
     /// overhead.
     pub fn parameter_names(&self) -> Result<Vec<String>> {
-        let mut names = self.model.fixed_coordinate_labels();
-        names.extend(self.model.residual_coordinate_labels());
+        let mut names = self.model.free_fixed_coordinate_labels();
+        names.extend(self.model.free_residual_coordinate_labels());
         let free = self.model.omega_free_dimension();
         for a in 0..free {
             for b in 0..=a {
@@ -314,8 +324,9 @@ impl<'a> PopulationMetricField<'a> {
     }
 
     pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
-        let p = self.model.fixed_log_coordinates().len();
-        let r = self.model.residual_log_coordinates().len();
+        // Issue #199: free (non-held) fixed/residual counts, matching `coordinates()` above.
+        let p = self.model.free_fixed_parameter_ids().len();
+        let r = self.model.free_residual_parameter_ids().len();
         let o = self.model.omega_coordinate_dimension();
         if coordinates.len() != p + r + o {
             return Err(MantraError::Validation(format!(
@@ -324,8 +335,9 @@ impl<'a> PopulationMetricField<'a> {
                 coordinates.len()
             )));
         }
-        let with_fixed = self.model.with_fixed_log_coordinates(&coordinates[..p])?;
-        let with_residual = with_fixed.with_residual_log_coordinates(&coordinates[p..p + r])?;
+        let with_fixed = self.model.with_free_fixed_coordinates(&coordinates[..p])?;
+        let with_residual =
+            with_fixed.with_free_residual_log_coordinates(&coordinates[p..p + r])?;
         let omega_free = SpdPoint::from_coordinates(
             self.model.omega_free_dimension(),
             &coordinates[p + r..p + r + o],
@@ -472,6 +484,16 @@ impl<'a> PopulationMetricField<'a> {
                         false,
                     ),
                 };
+            // Issue #199: a held structural parameter is neither independently estimated nor
+            // tied to another parameter's value — it is pinned at its own declared value by an
+            // analysis-time choice.
+            let derivation = if self.model.held_fixed_parameter_ids.contains(id) {
+                ParameterDerivation::HeldFixed {
+                    declared_value: parameter.value,
+                }
+            } else {
+                ParameterDerivation::Independent
+            };
             descriptors.push(NaturalParameterDescriptor {
                 parameter: id.0.clone(),
                 coordinate_parameter: format!("coordinate_{}", id.0),
@@ -480,7 +502,7 @@ impl<'a> PopulationMetricField<'a> {
                 lower_bound,
                 upper_bound,
                 percent_rse_meaningful,
-                derivation: ParameterDerivation::Independent,
+                derivation,
                 endpoint: None,
             });
         }
@@ -505,6 +527,13 @@ impl<'a> PopulationMetricField<'a> {
                     ("shifted_log_greater_than".into(), Some(lower), None)
                 }
             };
+            let derivation = if self.model.held_residual_parameter_ids.contains(&id) {
+                ParameterDerivation::HeldFixed {
+                    declared_value: parameter.value,
+                }
+            } else {
+                ParameterDerivation::Independent
+            };
             descriptors.push(NaturalParameterDescriptor {
                 parameter: id.0.clone(),
                 coordinate_parameter: format!("coordinate_{}", id.0),
@@ -516,7 +545,7 @@ impl<'a> PopulationMetricField<'a> {
                     parameter.domain,
                     ParameterDomain::Positive | ParameterDomain::Nonnegative
                 ),
-                derivation: ParameterDerivation::Independent,
+                derivation,
                 endpoint: (self.model.endpoints.len() > 1).then(|| {
                     self.model
                         .endpoints
@@ -529,10 +558,29 @@ impl<'a> PopulationMetricField<'a> {
                 }),
             });
         }
-        // Issues #98/#186: classifies each full (i, j) Omega cell against `omega_replicas` — a
-        // cell inside the same replica sub-block mirrors its source's corresponding cell exactly
-        // (`TiedTo`); any other cell touching a replica index is forced to exactly zero
-        // (`FixedZero`); everything else (including a source cell itself) is `Independent`.
+        // Issues #98/#186/#199: classifies each full (i, j) Omega cell against `omega_held` and
+        // `omega_replicas`. Held is checked first, mirroring `expand_omega_like`'s own precedence
+        // (mantra-model/src/lib.rs) — `with_held_parameters` guarantees held indices are disjoint
+        // from replicas, and held-group validation already requires every held effect's
+        // cross-covariance to anything outside its own group to be exactly zero, so the two rules
+        // never disagree. A cell touching a held index (its own variance, or its covariance with
+        // another effect in the *same* held group) is `HeldFixed`; otherwise, a cell inside the
+        // same replica sub-block mirrors its source's corresponding cell exactly (`TiedTo`); any
+        // other cell touching a replica index is forced to exactly zero (`FixedZero`); everything
+        // else (including a source cell itself) is `Independent`.
+        let held_omega_indices: std::collections::BTreeSet<usize> = {
+            let free: std::collections::BTreeSet<usize> =
+                self.model.omega_free_indices().into_iter().collect();
+            let replicated: std::collections::BTreeSet<usize> = self
+                .model
+                .omega_replicas
+                .iter()
+                .flat_map(|replica| replica.replica_indices.iter().copied())
+                .collect();
+            (0..self.model.eta_dimension())
+                .filter(|index| !free.contains(index) && !replicated.contains(index))
+                .collect()
+        };
         let replica_position = |index: usize| -> Option<(usize, usize)> {
             self.model
                 .omega_replicas
@@ -575,19 +623,26 @@ impl<'a> PopulationMetricField<'a> {
                         false,
                     )
                 };
-                let derivation = match (replica_position(i), replica_position(j)) {
-                    (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
-                        let replica = &self.model.omega_replicas[gi];
-                        ParameterDerivation::TiedTo {
-                            source_parameter: omega_natural_label(
-                                replica.source_indices[oi],
-                                replica.source_indices[oj],
-                            ),
+                let derivation =
+                    if held_omega_indices.contains(&i) || held_omega_indices.contains(&j) {
+                        ParameterDerivation::HeldFixed {
+                            declared_value: self.model.omega[i][j],
                         }
-                    }
-                    (None, None) => ParameterDerivation::Independent,
-                    _ => ParameterDerivation::FixedZero,
-                };
+                    } else {
+                        match (replica_position(i), replica_position(j)) {
+                            (Some((gi, oi)), Some((gj, oj))) if gi == gj => {
+                                let replica = &self.model.omega_replicas[gi];
+                                ParameterDerivation::TiedTo {
+                                    source_parameter: omega_natural_label(
+                                        replica.source_indices[oi],
+                                        replica.source_indices[oj],
+                                    ),
+                                }
+                            }
+                            (None, None) => ParameterDerivation::Independent,
+                            _ => ParameterDerivation::FixedZero,
+                        }
+                    };
                 descriptors.push(NaturalParameterDescriptor {
                     parameter,
                     coordinate_parameter: format!("omega_log_cholesky_{i}_{j}"),
@@ -607,8 +662,27 @@ impl<'a> PopulationMetricField<'a> {
     #[allow(clippy::needless_range_loop)] // symmetric lower-triangle reconstruction needs two indices
     pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let p = candidate.fixed_parameter_ids.len();
-        let r = candidate.residual_parameter_ids().len();
+        // Issue #199: `natural_values`/`jacobian` still report *every* declared fixed/residual
+        // parameter (held or not, matching `natural_parameter_descriptors()`'s own full listing),
+        // so these full counts remain — but a held one has no coordinate column of its own
+        // (`fixed_coord_of`/`residual_coord_of` are `None` there), so its `jacobian` row stays
+        // all-zero (it depends on no free coordinate) rather than reading a `coordinates` index
+        // that may not even exist. `free_p`/`free_r` are the coordinate-space (not natural-space)
+        // offsets `square_jacobian`/`jacobian`'s columns use.
+        let p_full = candidate.fixed_parameter_ids.len();
+        let r_full = candidate.residual_parameter_ids().len();
+        let free_fixed_positions = candidate.free_fixed_indices();
+        let free_residual_positions = candidate.free_residual_indices();
+        let free_p = free_fixed_positions.len();
+        let free_r = free_residual_positions.len();
+        let mut fixed_coord_of = vec![None; p_full];
+        for (coord, &full_index) in free_fixed_positions.iter().enumerate() {
+            fixed_coord_of[full_index] = Some(coord);
+        }
+        let mut residual_coord_of = vec![None; r_full];
+        for (coord, &full_index) in free_residual_positions.iter().enumerate() {
+            residual_coord_of[full_index] = Some(coord);
+        }
         // Issues #98/#186: with covariance replication, `natural_values`/`natural_jacobian` are
         // rectangular (`natural_count` >= `coordinates.len()`: every full Omega entry is reported,
         // but only the free ones have their own coordinate) — never omitted, matching
@@ -621,7 +695,9 @@ impl<'a> PopulationMetricField<'a> {
         let free_dim = candidate.omega_free_dimension();
         let omega_coordinate_dim = candidate.omega_coordinate_dimension();
         let full_omega_natural_count = full_q * (full_q + 1) / 2;
-        let natural_count = p + r + full_omega_natural_count;
+        let natural_count = p_full + r_full + full_omega_natural_count;
+        let omega_coord_offset = free_p + free_r;
+        let omega_natural_offset = p_full + r_full;
         let mut natural_values = Vec::with_capacity(natural_count);
         let mut square_jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
         let mut jacobian = vec![vec![0.0; coordinates.len()]; natural_count];
@@ -634,9 +710,11 @@ impl<'a> PopulationMetricField<'a> {
                 .find(|parameter| parameter.id == *id)
                 .expect("compiled fixed parameter");
             natural_values.push(parameter.value);
-            let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
-            square_jacobian[index][index] = derivative;
-            jacobian[index][index] = derivative;
+            if let Some(coord_index) = fixed_coord_of[index] {
+                let derivative = parameter.domain.coordinate_derivatives(parameter.value).0;
+                square_jacobian[coord_index][coord_index] = derivative;
+                jacobian[index][coord_index] = derivative;
+            }
         }
         for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
             let parameter = candidate
@@ -645,14 +723,17 @@ impl<'a> PopulationMetricField<'a> {
                 .iter()
                 .find(|parameter| parameter.id == *id)
                 .expect("compiled residual parameter");
-            let index = p + offset;
+            let natural_index = p_full + offset;
             natural_values.push(parameter.value);
-            let derivative = match parameter.domain {
-                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
-                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
-            };
-            square_jacobian[index][index] = derivative;
-            jacobian[index][index] = derivative;
+            if let Some(coord_offset) = residual_coord_of[offset] {
+                let coord_index = free_p + coord_offset;
+                let derivative = match parameter.domain {
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
+                    _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+                };
+                square_jacobian[coord_index][coord_index] = derivative;
+                jacobian[natural_index][coord_index] = derivative;
+            }
         }
 
         // Full natural values are read directly off the recompiled matrix (already tie-consistent
@@ -668,7 +749,7 @@ impl<'a> PopulationMetricField<'a> {
             free_omega.natural_lower_triangle_and_coordinate_jacobian()?;
         for (i, row) in free_natural_jacobian.iter().enumerate() {
             for (j, value) in row.iter().enumerate() {
-                square_jacobian[p + r + i][p + r + j] = *value;
+                square_jacobian[omega_coord_offset + i][omega_coord_offset + j] = *value;
             }
         }
         for c in 0..omega_coordinate_dim {
@@ -690,7 +771,8 @@ impl<'a> PopulationMetricField<'a> {
             let mut out_row = 0;
             for i in 0..full_q {
                 for j in 0..=i {
-                    jacobian[p + r + out_row][p + r + c] = expanded[i][j];
+                    jacobian[omega_natural_offset + out_row][omega_coord_offset + c] =
+                        expanded[i][j];
                     out_row += 1;
                 }
             }

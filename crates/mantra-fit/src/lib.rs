@@ -449,6 +449,15 @@ pub struct FitResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagnostics: Option<PopulationDiagnostics>,
     pub population_evaluation: PopulationEvaluation,
+    /// Which parameters/random-effect groups this fit held at their declared value (issue #199),
+    /// reconstructed from `initial`'s own held annotations
+    /// (`ExecutableModelPlan::held_parameter_request`) — `None` for an ordinary fit with nothing
+    /// held. Reported explicitly, not folded into `boundary_diagnostics`'s free text, and reused
+    /// as-is by `mantra uncertainty` (via `estimate_parameter_uncertainty`) to re-apply the same
+    /// holding to the fitted model before building its own metric field — `fit.model` itself
+    /// (`ScientificModel`) never carries a held annotation; only the sidecar request does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<mantra_model::held::HeldParameterRequest>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1975,6 +1984,7 @@ pub(crate) fn finalize_result(
         &diag_config,
     )
     .ok();
+    let held = model.held_parameter_request();
     Ok(FitResult {
         optimizer: method.0.into(),
         metric,
@@ -1986,6 +1996,7 @@ pub(crate) fn finalize_result(
         boundary_diagnostics,
         diagnostics,
         population_evaluation,
+        held,
     })
 }
 
