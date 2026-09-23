@@ -2218,6 +2218,23 @@ fn endpoint_compartment(model: &ExecutableModelPlan, endpoint: usize) -> Result<
 /// themselves needn't change shape between the two modes: `solve_ode_segment_value_only` never
 /// reads their `.derivatives`, only `.value`, so passing the same already-seeded maps either way
 /// is correct, not merely convenient.
+/// Applies every series-covariate breakpoint at or before `at_time` to `fixed` (issue #60, Stage
+/// 2), draining them from `breakpoints` — shared by every `generic_ode` subject-level driver's
+/// record loop, each of which calls this whenever it has just advanced the ODE state to a new
+/// time. A no-op when `breakpoints` is empty (the model reads no series-backed covariate, or every
+/// breakpoint later than `at_time` remains queued).
+fn apply_due_series_breakpoints(
+    breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+    fixed: &mut BTreeMap<SemanticId, ForwardValue>,
+    at_time: f64,
+    dimension: usize,
+) {
+    while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
+        let bp = breakpoints.remove(0);
+        fixed.insert(bp.id, ForwardValue::constant(bp.value, dimension));
+    }
+}
+
 pub(crate) fn simulate_subject_ode_forward(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -2245,24 +2262,42 @@ pub(crate) fn simulate_subject_ode_forward(
         infusion_rate: 0.0,
         time: 0.0,
     };
+    // Issue #60, Stage 2: series-backed covariates change value at declared breakpoints partway
+    // through the subject's timeline. `fixed` becomes an owned, per-segment-mutable map (a
+    // provable no-op when `model.series_backed_covariates` is empty, since `breakpoints` is then
+    // empty and `fixed` is never mutated past this initial clone); a breakpoint at or before t=0
+    // seeds it immediately, exactly like a time-invariant covariate. A model that reads the
+    // covariate before its first declared change point hits the ordinary "unresolved fixed
+    // parameter or covariate" error — `ExecutableModelPlan::series_scoped_parameters_for` already
+    // guarantees only a structural kernel parameter can read it, never a context outside this loop.
+    let mut fixed = fixed.clone();
+    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
     let mut predictions = Vec::new();
     // A model with `dose_values` keeps nominal doses and resolves each bolus against the pre-dose
     // amounts (issue #99); every other model is lowered statically as before.
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
-    let dose_context = crate::dose_events::styles::seeded(model, fixed, random);
+    let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
     let mut scheduler =
         crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
 
     // `value_only` batches maximal observation-like runs into one `solve_ode_run_value_only` call,
     // the same run-detection technique the branch below already uses (issue #126, following up on
     // #124's first-/second-order batching once telemetry showed the value-only path — left
-    // unbatched by #124's scoping — had become the dominant `total_bdf_steps` bucket).
+    // unbatched by #124's scoping — had become the dominant `total_bdf_steps` bucket). A pending
+    // series-covariate breakpoint (issue #60, Stage 2) ends a run early, exactly like a non-
+    // observation-like record already does.
     if value_only {
         let events = &lowered.events;
         let mut i = 0usize;
         while i < events.len() {
             let run_start = i;
-            while i < events.len() && is_observation_like(&events[i].event) {
+            while i < events.len()
+                && is_observation_like(&events[i].event)
+                && breakpoints
+                    .first()
+                    .is_none_or(|bp| bp.time > events[i].time)
+            {
                 i += 1;
             }
             if i > run_start {
@@ -2272,7 +2307,7 @@ pub(crate) fn simulate_subject_ode_forward(
                     &plan,
                     &state,
                     &targets,
-                    fixed,
+                    &fixed,
                     random,
                     solver.value_only,
                 )?;
@@ -2289,13 +2324,29 @@ pub(crate) fn simulate_subject_ode_forward(
                 continue;
             }
 
+            let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
+            if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
+                let breakpoint_time = breakpoints[0].time;
+                state = solve_ode_segment_value_only(
+                    ode,
+                    &plan,
+                    &state,
+                    breakpoint_time,
+                    &fixed,
+                    random,
+                    solver.value_only,
+                )?;
+                apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
+                continue;
+            }
+
             let record = &events[i];
             state = solve_ode_segment_value_only(
                 ode,
                 &plan,
                 &state,
                 record.time,
-                fixed,
+                &fixed,
                 random,
                 solver.value_only,
             )?;
@@ -2323,11 +2374,18 @@ pub(crate) fn simulate_subject_ode_forward(
     // be integrated as one continuous `bdf_sens` solve instead of `solve_ode_segment` restarting a
     // fresh solver at every record (issue #124; the first-order sibling of
     // `simulate_subject_ode_forward_higher_order`'s already-proven run-batching loop, issue #112).
+    // A pending series-covariate breakpoint (issue #60, Stage 2) ends a run early, exactly like a
+    // non-observation-like record already does.
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
         let run_start = i;
-        while i < events.len() && is_observation_like(&events[i].event) {
+        while i < events.len()
+            && is_observation_like(&events[i].event)
+            && breakpoints
+                .first()
+                .is_none_or(|bp| bp.time > events[i].time)
+        {
             i += 1;
         }
         if i > run_start {
@@ -2337,7 +2395,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 &plan,
                 &state,
                 &targets,
-                fixed,
+                &fixed,
                 random,
                 &coordinate_of,
                 solver.first_order,
@@ -2349,13 +2407,30 @@ pub(crate) fn simulate_subject_ode_forward(
             continue;
         }
 
+        let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
+        if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
+            let breakpoint_time = breakpoints[0].time;
+            state = solve_ode_segment(
+                ode,
+                &plan,
+                &state,
+                breakpoint_time,
+                &fixed,
+                random,
+                &coordinate_of,
+                solver.first_order,
+            )?;
+            apply_due_series_breakpoints(&mut breakpoints, &mut fixed, state.time, dimension);
+            continue;
+        }
+
         let record = &events[i];
         state = solve_ode_segment(
             ode,
             &plan,
             &state,
             record.time,
-            fixed,
+            &fixed,
             random,
             &coordinate_of,
             solver.first_order,
@@ -5710,9 +5785,22 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         infusion_rate: 0.0,
         time: 0.0,
     };
+    // Issue #60, Stage 2: see `simulate_subject_ode_forward`'s identical preamble for the
+    // reasoning — a provable no-op when `model.series_backed_covariates` is empty.
+    let mut fixed = fixed.clone();
+    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    let apply_due = |breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+                     fixed: &mut BTreeMap<SemanticId, SecondOrderDual>,
+                     at_time: f64| {
+        while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
+            let bp = breakpoints.remove(0);
+            fixed.insert(bp.id, SecondOrderDual::constant(bp.value, dimension));
+        }
+    };
+    apply_due(&mut breakpoints, &mut fixed, state.time);
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
-    let dose_context = crate::dose_events::styles::seeded(model, fixed, random);
+    let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
     let mut scheduler =
         crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
 
@@ -5720,12 +5808,19 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
     // and `simulate_subject_ode_forward_higher_order` (issue #124/#112) — a maximal run of
     // `is_observation_like` records is one continuous `solve_ode_run_second_order` integration
     // instead of `solve_ode_segment_second_order` restarting per record; dose/infusion records fall
-    // back to a single-record solve since they need a boundary effect applied between solves.
+    // back to a single-record solve since they need a boundary effect applied between solves. A
+    // pending series-covariate breakpoint (issue #60, Stage 2) ends a run early, exactly like a
+    // non-observation-like record already does.
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
         let run_start = i;
-        while i < events.len() && is_observation_like(&events[i].event) {
+        while i < events.len()
+            && is_observation_like(&events[i].event)
+            && breakpoints
+                .first()
+                .is_none_or(|bp| bp.time > events[i].time)
+        {
             i += 1;
         }
         if i > run_start {
@@ -5735,7 +5830,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
                 &plan,
                 &state,
                 &targets,
-                fixed,
+                &fixed,
                 random,
                 solver.second_order,
                 order,
@@ -5747,13 +5842,30 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             continue;
         }
 
+        let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
+        if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
+            let breakpoint_time = breakpoints[0].time;
+            state = solve_ode_segment_second_order(
+                ode,
+                &plan,
+                &state,
+                breakpoint_time,
+                &fixed,
+                random,
+                solver.second_order,
+                order,
+            )?;
+            apply_due(&mut breakpoints, &mut fixed, state.time);
+            continue;
+        }
+
         let record = &events[i];
         state = solve_ode_segment_second_order(
             ode,
             &plan,
             &state,
             record.time,
-            fixed,
+            &fixed,
             random,
             solver.second_order,
             order,
@@ -7331,29 +7443,54 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         infusion_rate: 0.0,
         time: 0.0,
     };
+    // Issue #60, Stage 2: see `simulate_subject_ode_forward`'s identical preamble for the
+    // reasoning — a provable no-op when `model.series_backed_covariates` is empty. Grading (issue
+    // #119): `HigherOrderDual::constant` always builds a Dense-graded zero (matching
+    // `mantra_model::ExecutableModelPlan::extend_fixed_with_covariates`'s existing Stage 1
+    // precedent for every dual type, covariates included), so a series-backed covariate under a
+    // non-Dense grading shares that pre-existing gap rather than introducing a new one; every
+    // production caller of this function uses Dense grading.
+    let mut fixed = fixed.clone();
+    let mut breakpoints = crate::covariates::merged_series_breakpoints(model, subject)?;
+    let apply_due = |breakpoints: &mut Vec<crate::covariates::SeriesCovariateBreakpoint>,
+                     fixed: &mut BTreeMap<SemanticId, HigherOrderDual>,
+                     at_time: f64| {
+        while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
+            let bp = breakpoints.remove(0);
+            fixed.insert(bp.id, HigherOrderDual::constant(bp.value, dimension));
+        }
+    };
+    apply_due(&mut breakpoints, &mut fixed, state.time);
     let mut predictions = Vec::new();
     let lowered = crate::dose_events::events_for_execution(model, subject)?;
-    let dose_context = crate::dose_events::styles::seeded(model, fixed, random);
+    let dose_context = crate::dose_events::styles::seeded(model, &fixed, random);
     let mut scheduler =
         crate::dose_events::EventScheduler::new(model, &lowered, dose_context.as_ref())?;
     let events = &lowered.events;
     let mut i = 0usize;
     while i < events.len() {
         let run_start = i;
-        while i < events.len() && is_observation_like(&events[i].event) {
+        while i < events.len()
+            && is_observation_like(&events[i].event)
+            && breakpoints
+                .first()
+                .is_none_or(|bp| bp.time > events[i].time)
+        {
             i += 1;
         }
         if i > run_start {
             // A maximal run of records that never mutate compartmental state: one continuous
             // diffsol integration instead of `i - run_start` independent cold restarts (see
-            // `solve_ode_run_higher_order`'s doc comment, issue #112).
+            // `solve_ode_run_higher_order`'s doc comment, issue #112). A pending series-covariate
+            // breakpoint (issue #60, Stage 2) ends a run early, exactly like a non-observation-
+            // like record already does.
             let targets: Vec<f64> = events[run_start..i].iter().map(|r| r.time).collect();
             let run_states = solve_ode_run_higher_order(
                 ode,
                 &plan,
                 &state,
                 &targets,
-                fixed,
+                &fixed,
                 random,
                 solver.higher_order,
             )?;
@@ -7370,13 +7507,29 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             continue;
         }
 
+        let next_time = events.get(i).map(|r| r.time).unwrap_or(f64::INFINITY);
+        if breakpoints.first().is_some_and(|bp| bp.time <= next_time) {
+            let breakpoint_time = breakpoints[0].time;
+            state = solve_ode_segment_higher_order(
+                ode,
+                &plan,
+                &state,
+                breakpoint_time,
+                &fixed,
+                random,
+                solver.higher_order,
+            )?;
+            apply_due(&mut breakpoints, &mut fixed, state.time);
+            continue;
+        }
+
         let record = &events[i];
         state = solve_ode_segment_higher_order(
             ode,
             &plan,
             &state,
             record.time,
-            fixed,
+            &fixed,
             random,
             solver.higher_order,
         )?;
@@ -7547,7 +7700,7 @@ mod tests {
         simulate_subject, simulate_subject_with_joint_second_order_sensitivities,
         simulate_subject_with_second_order_sensitivities, simulate_subject_with_sensitivities,
     };
-    use mantra_data::{compile_events, DoseAdministration, EventRecord};
+    use mantra_data::{compile_events, DoseAdministration, EventRecord, SeriesValue};
     use mantra_model::{
         AdministrationRoute, Endpoint, EtaOptimizerMode, Expression, IndividualParameter,
         ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter,
@@ -7662,6 +7815,290 @@ mod tests {
             }],
         };
         model.compile().unwrap()
+    }
+
+    /// `one_compartment_generic_ode_model`'s sibling with `CL_i = CL * covariate(WT) *
+    /// exp(eta_CL)` (issue #60, Stage 2): `WT` is declared series-backed in the returned plan
+    /// (`series_backed_covariates = {"WT": "WT_SERIES"}`), so a subject whose `WT_SERIES` changes
+    /// mid-timeline exercises `simulate_subject_ode_forward`'s new breakpoint handling through the
+    /// real diffsol solver, not just `covariate_series_breakpoint_spike`'s closed-form stand-in.
+    fn one_compartment_generic_ode_model_series_covariate(cl: f64, v: f64) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            id: SemanticId("M_series_covariate".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Covariate {
+                                    id: SemanticId("WT".into()),
+                                }),
+                                denominator: Box::new(Expression::Constant { value: 70.0 }),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                }),
+                                denominator: Box::new(Expression::Individual {
+                                    id: SemanticId("V_i".into()),
+                                }),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        let plan = model.compile().unwrap();
+        plan.with_series_backed_covariates(&BTreeMap::from([(
+            SemanticId("WT".into()),
+            "WT_SERIES".into(),
+        )]))
+        .unwrap()
+    }
+
+    /// A bolus at `t=0`, `WT_SERIES` declared `wt1` at `t=0` and changing to `wt2` at `t_break`,
+    /// and an observation at every entry of `times` (straddling `t_break`).
+    fn bolus_with_series_covariate_and_observations(
+        dose: f64,
+        wt1: f64,
+        wt2: f64,
+        t_break: f64,
+        times: &[f64],
+    ) -> SubjectEvents {
+        let mut records = vec![
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(0),
+                source_row: 0,
+                event: EventKind::BolusDose { amount: dose },
+            },
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(1),
+                source_row: 1,
+                event: EventKind::SeriesEvent {
+                    series: "WT_SERIES".into(),
+                    value: Some(SeriesValue::Number(wt1)),
+                    missing: None,
+                },
+            },
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: t_break,
+                order: None,
+                source_row: 2,
+                event: EventKind::SeriesEvent {
+                    series: "WT_SERIES".into(),
+                    value: Some(SeriesValue::Number(wt2)),
+                    missing: None,
+                },
+            },
+        ];
+        for (index, &t) in times.iter().enumerate() {
+            let wt = if t < t_break { wt1 } else { wt2 };
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: t,
+                order: None,
+                source_row: index + 3,
+                event: EventKind::Observation {
+                    // Placeholder DV; the test below reads `prediction`, not `observation`.
+                    value: wt,
+                },
+            });
+        }
+        // Built directly rather than through `compile_events` (which rejects any record with
+        // declared values, `SeriesEvent` included, without a full `EventDeclarations`) — the
+        // records above are already in compiled (time, order, source_row) order.
+        SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: records,
+        }
+    }
+
+    /// Closed-form piecewise value for `bolus_with_series_covariate_and_observations`'s system:
+    /// `dCentral/dt = -(CL*(WT_i/70)/V) * Central`, `WT_i` the covariate value in force at `t`.
+    fn series_covariate_closed_form(
+        dose: f64,
+        cl: f64,
+        v: f64,
+        wt1: f64,
+        wt2: f64,
+        t_break: f64,
+        t: f64,
+    ) -> f64 {
+        let k1 = cl * (wt1 / 70.0) / v;
+        if t <= t_break {
+            return dose * (-k1 * t).exp();
+        }
+        let k2 = cl * (wt2 / 70.0) / v;
+        let y_break = dose * (-k1 * t_break).exp();
+        y_break * (-k2 * (t - t_break)).exp()
+    }
+
+    /// Fails under: the plausible wrong implementation that silently drops the `WT_SERIES` change
+    /// (today's pre-Stage-2 behavior — `SeriesEvent` records are dropped before execution) and so
+    /// integrates the whole trajectory at `wt1`; also fails under an implementation that jumps the
+    /// *state* at the breakpoint instead of leaving it continuous (issue #60, Stage 2).
+    #[test]
+    fn generic_ode_series_backed_covariate_matches_closed_form_value_and_sensitivity() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let dose = 100.0;
+        let wt1 = 50.0;
+        let wt2 = 100.0;
+        let t_break = 1.3;
+        let times = [0.5, 1.0, 1.3, 2.0, 4.0, 8.0];
+        let plan = one_compartment_generic_ode_model_series_covariate(cl, v);
+        let subject = bolus_with_series_covariate_and_observations(dose, wt1, wt2, t_break, &times);
+        let eta = vec![0.0];
+
+        // Value-only path. `1e-5`, not this file's usual unbroken-segment `1e-6`: the breakpoint
+        // restarts the solver mid-run (a genuinely different, if still tolerance-accurate,
+        // integration path than one continuous solve — the same "tolerance agreement, not exact
+        // agreement, is the right bar across a different solver path" precedent as
+        // `generic_ode_value_only_path_matches_sensitivity_path_value_within_solver_tolerance`).
+        let value_only =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
+        assert_eq!(value_only.len(), times.len());
+        for (prediction, &t) in value_only.iter().zip(times.iter()) {
+            let expected = series_covariate_closed_form(dose, cl, v, wt1, wt2, t_break, t);
+            let rel = (prediction.prediction - expected).abs() / expected.abs().max(1e-9);
+            assert!(
+                rel < 1e-5,
+                "t={t}: got={}, expected={expected}",
+                prediction.prediction
+            );
+        }
+
+        // First-order (sensitivity) path: value must agree with the same closed form, and the
+        // fixed-log(CL) sensitivity must agree with an independent central finite difference
+        // across the *entire* perturbed re-simulation (both segments), the same style as
+        // `generic_ode_bolus_matches_closed_form_and_finite_difference_sensitivities`.
+        let sensitivities = simulate_subject_with_sensitivities(
+            &plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(sensitivities.len(), times.len());
+        for (sensitivity, &t) in sensitivities.iter().zip(times.iter()) {
+            let expected = series_covariate_closed_form(dose, cl, v, wt1, wt2, t_break, t);
+            let got = sensitivity.prediction.prediction;
+            let rel = (got - expected).abs() / expected.abs().max(1e-9);
+            assert!(rel < 1e-5, "t={t}: got={got} expected={expected}");
+        }
+
+        let h: f64 = 1e-4;
+        let plan_plus = one_compartment_generic_ode_model_series_covariate(cl * h.exp(), v);
+        let plan_minus = one_compartment_generic_ode_model_series_covariate(cl * (-h).exp(), v);
+        let predictions_plus = simulate_subject(
+            &plan_plus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let predictions_minus = simulate_subject(
+            &plan_minus,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        for ((sensitivity, plus), minus) in sensitivities
+            .iter()
+            .zip(predictions_plus.iter())
+            .zip(predictions_minus.iter())
+        {
+            let fd = (plus.prediction - minus.prediction) / (2.0 * h);
+            let exact = sensitivity.fixed_log_derivatives[0];
+            let scale = exact.abs().max(1.0);
+            assert!((fd - exact).abs() / scale < 1e-4, "fd={fd} exact={exact}");
+        }
     }
 
     /// Two-compartment linear transfer system (`A -> B`, elimination from `B` only), rates

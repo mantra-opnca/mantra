@@ -105,6 +105,48 @@ a series-backed covariate needs at least one declared occurrence to resolve from
     Ok(changes)
 }
 
+/// One resolved series-covariate breakpoint in a subject's compiled record order (issue #60,
+/// Stage 2): at `(time, order, source_row)`, covariate `id` changes to `value`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeriesCovariateBreakpoint {
+    pub time: f64,
+    pub order: Option<i32>,
+    pub source_row: usize,
+    pub id: SemanticId,
+    pub value: f64,
+}
+
+/// Merges every series-backed covariate `plan` reads (`plan.series_backed_covariates`) into one
+/// time-ordered breakpoint queue for `subject` (issue #60, Stage 2) — the per-segment kernel
+/// evaluators' single source of "where does a solver segment need to stop and re-read a
+/// covariate". Empty when the plan reads no series-backed covariate — a provable no-op for every
+/// existing caller, matching every other Stage 1/2 field's empty-is-inert precedent.
+pub fn merged_series_breakpoints(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Vec<SeriesCovariateBreakpoint>> {
+    let mut breakpoints = Vec::new();
+    for (id, series) in &plan.series_backed_covariates {
+        for change in resolve_subject_series_covariate(subject, series)? {
+            breakpoints.push(SeriesCovariateBreakpoint {
+                time: change.time,
+                order: change.order,
+                source_row: change.source_row,
+                id: id.clone(),
+                value: change.value,
+            });
+        }
+    }
+    breakpoints.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .expect("record times are finite")
+            .then(a.order.cmp(&b.order))
+            .then(a.source_row.cmp(&b.source_row))
+    });
+    Ok(breakpoints)
+}
+
 /// How a covariate id the plan reads resolves against the event document's declarations (issue
 /// #60): a declared time-invariant covariate (Stage 1), or a declared numeric event series (Stage
 /// 2), naming which series.
@@ -604,5 +646,67 @@ mod tests {
             light_predictions[0].prediction,
             heavy_predictions[0].prediction
         );
+    }
+
+    /// Fails under: an implementation that only reads `plan.series_backed_covariates` for one id,
+    /// or that fails to merge two different series-backed covariates' breakpoints into a single
+    /// time-ordered queue.
+    #[test]
+    fn merges_two_series_backed_covariates_breakpoints_in_time_order() {
+        let mut plan = covariate_reading_plan();
+        plan.series_backed_covariates = BTreeMap::from([
+            (SemanticId("WT".into()), "WT_SERIES".into()),
+            (SemanticId("EGFR".into()), "EGFR_SERIES".into()),
+        ]);
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                record(
+                    0,
+                    EventKind::SeriesEvent {
+                        series: "WT_SERIES".into(),
+                        value: Some(SeriesValue::Number(50.0)),
+                        missing: None,
+                    },
+                ),
+                record(
+                    1,
+                    EventKind::SeriesEvent {
+                        series: "EGFR_SERIES".into(),
+                        value: Some(SeriesValue::Number(90.0)),
+                        missing: None,
+                    },
+                ),
+                EventRecord {
+                    time: 1.0,
+                    source_row: 2,
+                    ..record(
+                        2,
+                        EventKind::SeriesEvent {
+                            series: "WT_SERIES".into(),
+                            value: Some(SeriesValue::Number(70.0)),
+                            missing: None,
+                        },
+                    )
+                },
+                EventRecord {
+                    time: 0.5,
+                    source_row: 3,
+                    ..record(
+                        3,
+                        EventKind::SeriesEvent {
+                            series: "EGFR_SERIES".into(),
+                            value: Some(SeriesValue::Number(60.0)),
+                            missing: None,
+                        },
+                    )
+                },
+            ],
+        };
+        let breakpoints = merged_series_breakpoints(&plan, &subject).unwrap();
+        let times: Vec<f64> = breakpoints.iter().map(|bp| bp.time).collect();
+        assert_eq!(times, vec![0.0, 0.0, 0.5, 1.0]);
+        let ids: Vec<&str> = breakpoints.iter().map(|bp| bp.id.0.as_str()).collect();
+        assert_eq!(ids, vec!["WT", "EGFR", "EGFR", "WT"]);
     }
 }

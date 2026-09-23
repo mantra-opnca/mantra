@@ -779,17 +779,33 @@ fn load(
 }
 
 /// Compiles `package` and validates every covariate id the resulting plan reads against
-/// `population`'s declarations (issue #60, Stage 1): `compile()` alone cannot make this check —
+/// `population`'s declarations (issue #60, Stages 1-2): `compile()` alone cannot make this check —
 /// model and data are separate artifacts, exactly like an `Endpoint` id — so every command that
 /// combines a compiled plan with a loaded population goes through this instead of a bare
 /// `package.compile()`, the same way `apply_held_request` is the shared `--held-request` entry
-/// point every command with that flag funnels through.
+/// point every command with that flag funnels through. Also sets `series_backed_covariates` (the
+/// population-level, subject-independent id -> series mapping) on the returned plan, once, so
+/// every per-subject evaluator downstream (`simulate_subject`, diagnostics, every `information`
+/// kind) sees it without recomputing the classification itself.
 fn compile_checked(
     package: &model::ModelPackage,
     population: &data::SegmentedPopulation,
 ) -> Result<model::ExecutableModelPlan> {
     let plan = package.compile().map_err(anyhow::Error::msg)?;
-    engine::covariates::validate_plan_against_declarations(&plan, &population.declarations)
+    let classification =
+        engine::covariates::classify_plan_covariates(&plan, &population.declarations)
+            .map_err(anyhow::Error::msg)?;
+    let series_backed: std::collections::BTreeMap<model::SemanticId, String> = classification
+        .into_iter()
+        .filter_map(|(id, binding)| match binding {
+            engine::covariates::CovariateBinding::SeriesBacked { series } => Some((id, series)),
+            engine::covariates::CovariateBinding::TimeInvariant => None,
+        })
+        .collect();
+    plan.series_scoped_parameters_for(&series_backed.keys().cloned().collect())
+        .map_err(anyhow::Error::msg)?;
+    let plan = plan
+        .with_series_backed_covariates(&series_backed)
         .map_err(anyhow::Error::msg)?;
     Ok(plan)
 }
