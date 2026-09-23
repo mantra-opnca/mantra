@@ -374,7 +374,7 @@ pub fn occasion_expected_information_blocks_cached(
                 row += 1;
             }
         }
-        omega_derivatives_natural.push(model.expand_omega_like(&derivative));
+        omega_derivatives_natural.push(model.expand_omega_derivative_like(&derivative));
     }
 
     let pi_point = SpdPoint::new(block.pi.clone())?;

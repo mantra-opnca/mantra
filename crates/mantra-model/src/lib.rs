@@ -3424,22 +3424,45 @@ impl ExecutableModelPlan {
         n * (n + 1) / 2
     }
 
-    /// Scatters a `omega_free_dimension()`-square matrix (natural values, or one
-    /// coordinate-derivative slice of the same shape) back to the full `eta_dimension()`-square
-    /// shape (issues #98/#186/#199): a cell touching a held index is copied verbatim from the
-    /// model's own declared `omega` (never differentiated — there is no fitting coordinate for
-    /// it); otherwise, both free copied through unchanged; otherwise, a cell touching a replica
-    /// target is nonzero only when both indices belong to the same replica sub-block (mirroring
-    /// source's own cell at the matching relative position); every remaining cross-block cell is
-    /// exactly `0.0`. Reused, unchanged, for values, first-derivative Jacobian columns, and
-    /// second-derivative Hessian slices — differentiation and this index remap commute exactly,
-    /// because the map is a fixed 0/1/copy selection independent of the input's numeric value.
-    /// The held branch is checked first: `with_held_parameters` guarantees held indices are
-    /// disjoint from `omega_replicas`, and validation of the held-parameter request already
-    /// requires every held effect's cross-covariance to anything outside its own group to be
-    /// exactly the same `0.0` this branch would otherwise fall through to, so the two rules never
-    /// disagree — copying verbatim is simply the more direct statement for a held cell.
+    /// Scatters a `omega_free_dimension()`-square matrix of **natural values** back to the full
+    /// `eta_dimension()`-square shape (issues #98/#186/#199): a cell touching a held index is
+    /// copied verbatim from the model's own declared `omega` (never differentiated — there is no
+    /// fitting coordinate for it); otherwise, both free copied through unchanged; otherwise, a
+    /// cell touching a replica target is nonzero only when both indices belong to the same
+    /// replica sub-block (mirroring source's own cell at the matching relative position); every
+    /// remaining cross-block cell is exactly `0.0`.
+    ///
+    /// **Values only** — use [`Self::expand_omega_derivative_like`] to expand a *derivative*
+    /// slice (a Jacobian column or Hessian slice with respect to a free fitting coordinate)
+    /// instead. The two rules genuinely differ at a held cell: a replica cell's derivative w.r.t.
+    /// its source's own chart coordinate is nonzero (it moves exactly as its source does, so
+    /// copying the value-rule's cell commutes with differentiation there), but a *held* cell is a
+    /// constant independent of every free coordinate — its derivative is always exactly `0.0`,
+    /// never its raw declared value. An earlier version of this function used the value rule
+    /// unconditionally for both cases; every derivative call site has been moved to the dedicated
+    /// method below.
     pub fn expand_omega_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        self.expand_omega_like_with(free, |i, j| self.omega[i][j])
+    }
+
+    /// Scatters a `omega_free_dimension()`-square **derivative** slice (one Jacobian column or
+    /// Hessian slice, with respect to a single free fitting coordinate) back to the full
+    /// `eta_dimension()`-square shape (issue #199): a held cell's derivative is always exactly
+    /// `0.0` (it is a constant, independent of every free coordinate); a replica cell's derivative
+    /// is a copy of its source's own cell at the matching relative position, exactly as
+    /// [`Self::expand_omega_like`] copies its *value* (differentiation commutes with the replica
+    /// map, since a replica cell is genuinely defined as equal to its source's); every other rule
+    /// is identical to `expand_omega_like`'s. See that method's doc comment for why the held rule
+    /// must differ between the two.
+    pub fn expand_omega_derivative_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        self.expand_omega_like_with(free, |_, _| 0.0)
+    }
+
+    fn expand_omega_like_with(
+        &self,
+        free: &[Vec<f64>],
+        held_cell: impl Fn(usize, usize) -> f64,
+    ) -> Vec<Vec<f64>> {
         let n = self.eta_dimension();
         let free_indices = self.omega_free_indices();
         let held = self.omega_held_indices();
@@ -3452,7 +3475,7 @@ impl ExecutableModelPlan {
         for i in 0..n {
             for j in 0..n {
                 expanded[i][j] = if held.contains(&i) || held.contains(&j) {
-                    self.omega[i][j]
+                    held_cell(i, j)
                 } else {
                     match (free_position[i], free_position[j]) {
                         (Some(pi), Some(pj)) => free[pi][pj],
@@ -3544,11 +3567,32 @@ impl ExecutableModelPlan {
     /// declared `pi`; a free/free cell is copied through unchanged; every remaining cell (free
     /// paired with something outside its own held group) is exactly `0.0`, matching what
     /// `resolve_held_parameters`'s cross-covariance-zero validation already requires there.
+    ///
+    /// **Values only** — see [`Self::expand_pi_derivative_like`] for the derivative-slice
+    /// analogue, and `expand_omega_like`'s doc comment for why the held-cell rule must differ
+    /// between the two.
     pub fn expand_pi_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
-        let n = self.kappa_dimension();
         let Some(occasion_block) = self.occasion_block.as_ref() else {
             return Vec::new();
         };
+        self.expand_pi_like_with(free, |i, j| occasion_block.pi[i][j])
+    }
+
+    /// The occasion-level analogue of `expand_omega_derivative_like` (issue #199): a held cell's
+    /// derivative is always exactly `0.0`.
+    pub fn expand_pi_derivative_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        if self.occasion_block.is_none() {
+            return Vec::new();
+        }
+        self.expand_pi_like_with(free, |_, _| 0.0)
+    }
+
+    fn expand_pi_like_with(
+        &self,
+        free: &[Vec<f64>],
+        held_cell: impl Fn(usize, usize) -> f64,
+    ) -> Vec<Vec<f64>> {
+        let n = self.kappa_dimension();
         let free_indices = self.pi_free_indices();
         let held = self.pi_held_indices();
         let mut free_position = vec![None; n];
@@ -3559,7 +3603,7 @@ impl ExecutableModelPlan {
         for i in 0..n {
             for j in 0..n {
                 expanded[i][j] = if held.contains(&i) || held.contains(&j) {
-                    occasion_block.pi[i][j]
+                    held_cell(i, j)
                 } else {
                     match (free_position[i], free_position[j]) {
                         (Some(pi), Some(pj)) => free[pi][pj],

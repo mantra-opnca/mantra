@@ -686,7 +686,7 @@ impl<'a> PopulationMetricField<'a> {
                     row += 1;
                 }
             }
-            let expanded = candidate.expand_omega_like(&column_matrix);
+            let expanded = candidate.expand_omega_derivative_like(&column_matrix);
             let mut out_row = 0;
             for i in 0..full_q {
                 for j in 0..=i {

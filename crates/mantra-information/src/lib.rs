@@ -352,7 +352,14 @@ where
 {
     model.require_expected_information("weighted-Jacobian expected information")?;
     validate_step(step)?;
-    let p = model.fixed_parameter_ids.len();
+    // Issue #199: a held-nonzero structural parameter has no fitting coordinate, so this Fisher-
+    // type metric block must be sized and indexed by the *free* fixed-effect positions only, not
+    // `fixed_parameter_ids.len()` — `subject_sensitivities`' `fixed_log_derivatives` still spans
+    // every fixed parameter (mantra-engine has no concept of "held"; AD always differentiates the
+    // whole declared coordinate vector), so this selects which of its entries survive into the
+    // reduced output rather than changing what gets differentiated.
+    let free_indices = model.free_fixed_indices();
+    let p = free_indices.len();
     let mut values = zero_matrix(p);
     let mut subject_contributions = Vec::with_capacity(population.subjects.len());
     let mut record_contributions = Vec::with_capacity(population.total_records);
@@ -403,15 +410,10 @@ where
                         base[row].lag,
                         base[row].summary.as_ref(),
                     );
-                    for (values_row, left) in record_values
-                        .iter_mut()
-                        .zip(&sensitivities[row].fixed_log_derivatives)
-                    {
-                        for (cell, right) in values_row
-                            .iter_mut()
-                            .zip(&sensitivities[row].fixed_log_derivatives)
-                        {
-                            *cell = weight * left * right;
+                    let derivatives = &sensitivities[row].fixed_log_derivatives;
+                    for (values_row, &fi) in record_values.iter_mut().zip(&free_indices) {
+                        for (cell, &fj) in values_row.iter_mut().zip(&free_indices) {
+                            *cell = weight * derivatives[fi] * derivatives[fj];
                         }
                     }
                     add_matrix(&mut subject_values, &record_values);
@@ -454,7 +456,12 @@ where
     Ok(InformationDecomposition {
         information: InformationMatrix {
             kind: labels.kind,
-            parameters: parameter_names(model),
+            // Issue #199: this operator's own `p`/Jacobian selection above is already free-only
+            // (`free_fixed_indices`); its own local free-label list, not the shared
+            // `parameter_names` helper `PopulationObservedHessian`/`SubjectScoreOuterProduct`
+            // below still use at their own (still full) `p` — those two are deliberately left
+            // untouched here, matching this module's own "not yet extended" scope note.
+            parameters: model.free_fixed_coordinate_labels(),
             chart: model.fixed_chart_description(),
             expectation: labels.expectation.into(),
             random_effect_treatment: labels.random_effect_treatment.into(),
@@ -673,6 +680,12 @@ pub fn population_observed_hessian_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
+    // Issue #199: unlike `weighted_jacobian_decomposition` above (already free-coordinate-aware),
+    // this finite-difference observed-Hessian operator has not been extended to the free
+    // coordinate space — see this module's own doc comment ("deliberately not wired into
+    // PopulationObservedHessian/SubjectScoreOuterProduct"). Reject explicitly rather than silently
+    // sizing/indexing by the full fixed-effect count.
+    model.reject_any_held("population_observed_hessian_decomposition")?;
     let _ = step;
     let p = fixed_log_coordinates(model).len();
     let mut values = zero_matrix(p);
@@ -827,6 +840,9 @@ pub fn subject_score_outer_product_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
+    // Issue #199: see `population_observed_hessian_decomposition`'s identical note — this operator
+    // is also deliberately not yet extended to the free coordinate space.
+    model.reject_any_held("subject_score_outer_product_decomposition")?;
     let _ = step;
     let p = fixed_log_coordinates(model).len();
     let mut values = zero_matrix(p);
@@ -1184,7 +1200,7 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
                 row += 1;
             }
         }
-        omega_derivatives.push(model.expand_omega_like(&derivative));
+        omega_derivatives.push(model.expand_omega_derivative_like(&derivative));
     }
     let mut values = zero_matrix(dimension);
     let mut failed_subjects: Vec<SubjectId> = Vec::new();
@@ -1427,7 +1443,11 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
 ) -> Result<InformationDecomposition> {
     model.require_expected_information("residual expected information")?;
     validate_step(step)?;
-    let coordinates = model.residual_log_coordinates();
+    // Issue #199: a held-nonzero residual parameter has no fitting coordinate — perturb and size
+    // by the free residual coordinates only, using `with_free_residual_log_coordinates` (which
+    // leaves every held parameter's declared value completely untouched) rather than
+    // `residual_log_coordinates`/`with_residual_log_coordinates`.
+    let coordinates = model.free_residual_log_coordinates();
     let dimension = coordinates.len();
     let mut values = zero_matrix(dimension);
     let mut failed_subjects: Vec<SubjectId> = Vec::new();
@@ -1448,8 +1468,8 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                             let mut minus = coordinates.clone();
                             plus[b] += step;
                             minus[b] -= step;
-                            let model_plus = model.with_residual_log_coordinates(&plus)?;
-                            let model_minus = model.with_residual_log_coordinates(&minus)?;
+                            let model_plus = model.with_free_residual_log_coordinates(&plus)?;
+                            let model_minus = model.with_free_residual_log_coordinates(&minus)?;
                             let mut derivative = vec![vec![0.0; m]; m];
                             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                                 // Only the endpoint that owns coordinate `b` changes; every other
@@ -1514,8 +1534,8 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
                             let mut minus = coordinates.clone();
                             plus[b] += step;
                             minus[b] -= step;
-                            let model_plus = model.with_residual_log_coordinates(&plus)?;
-                            let model_minus = model.with_residual_log_coordinates(&minus)?;
+                            let model_plus = model.with_free_residual_log_coordinates(&plus)?;
+                            let model_minus = model.with_free_residual_log_coordinates(&minus)?;
                             let mut derivative = vec![vec![0.0; m]; m];
                             for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
                                 // Only the endpoint that owns coordinate `b` changes; every other
@@ -1593,7 +1613,7 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
         information: InformationMatrix {
             kind: InformationKind::ResidualExpectedInformationLogPositive,
             parameters: model
-                .residual_parameter_ids()
+                .free_residual_parameter_ids()
                 .into_iter()
                 .map(|id| id.0)
                 .collect(),

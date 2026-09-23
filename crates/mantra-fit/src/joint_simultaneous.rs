@@ -928,6 +928,13 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         "fit_joint_simultaneous_experimental",
     )?;
+    // Issue #199: this optimizer's own theta assembly (`subject_joint_blocks_at`,
+    // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) has not been extended
+    // to the free coordinate space — `subject_joint_blocks_at` itself now accepts held-nonzero,
+    // but `logdet_first_order`'s own `p`/`r`/`eta_pos` (used by the two `subject_half_logdet_*`
+    // functions this file calls) still assume every fixed/residual coordinate is free. Reject
+    // explicitly rather than silently misalign.
+    initial.reject_any_held("fit_joint_simultaneous_experimental")?;
     crate::validate_fixed_effect_metric("fit_joint_simultaneous_experimental", &config.fit)?;
     if population.subjects.is_empty() {
         return Err(MantraError::Validation(

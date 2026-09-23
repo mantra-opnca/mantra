@@ -661,6 +661,13 @@ impl PopulationLaplaceHessianVectorOperator {
         cache: Option<&SubjectModeCache>,
         scope: HessianVectorScope,
     ) -> Result<Self> {
+        // Issue #199: this matrix-free Hessian-vector operator (the `ImplicitAdjoint` +
+        // matrix-free Hessian backend combination) has not been extended to the free coordinate
+        // space the way `population_conditional_nll_closure.rs`'s dense closure has — it still
+        // assumes every fixed/residual coordinate `OmegaPrecomputedDerivatives::for_omega` (now
+        // held-nonzero-tolerant) hands it is a genuine fitting coordinate. Reject explicitly
+        // rather than silently misalign.
+        model.reject_any_held("PopulationLaplaceHessianVectorOperator")?;
         let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
         // Built once and `Arc::clone`d per subject below, rather than each of the (up to hundreds
         // of) per-subject operators deep-cloning the full model plan independently (issue #159) —

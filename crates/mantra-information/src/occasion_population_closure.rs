@@ -282,6 +282,14 @@ pub fn subject_occasion_laplace_closure(
     pi_precomputed: &OmegaPrecomputedDerivatives,
     seed: Option<&[f64]>,
 ) -> Result<SubjectOccasionLaplaceClosure> {
+    // Issue #199: occasion-aware fitting is explicitly out of scope for this closure extension
+    // — unlike the eta-only closure (`population_conditional_nll_closure.rs`), this function's
+    // own `p`/`s`/`theta_dim` have not been made free-coordinate-aware, so a held-nonzero
+    // parameter reaching here (now that `OmegaPrecomputedDerivatives::for_omega` itself accepts
+    // held-nonzero) would silently misalign rather than error. `fit_trust_region_occasion_experimental`
+    // already rejects any held model before reaching this function; this guard is defense in depth
+    // for any other caller.
+    model.reject_any_held("subject_occasion_laplace_closure")?;
     let block = model.occasion_block.as_ref().ok_or_else(|| {
         MantraError::Validation(
             "subject_occasion_laplace_closure needs an occasion-level block".into(),

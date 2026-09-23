@@ -54,8 +54,8 @@ use mantra_engine::{
 use mantra_information::{
     conditional_gauss_newton_at_modes_decomposition, expected_fim_eta_zero,
     expected_information_omega_log_cholesky_cached,
-    expected_information_residual_log_positive_cached, fixed_log_coordinates,
-    monte_carlo_score_information, population_laplace_nll_implicit_adjoint_gradient_cached,
+    expected_information_residual_log_positive_cached, monte_carlo_score_information,
+    population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     population_observed_hessian_decomposition, MonteCarloMetricBlocks, SubjectSensitivityMap,
@@ -322,7 +322,12 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    initial.reject_any_held("fit_with_optimizer")?;
+    // Issue #199: held-nonzero structural/residual/Omega/Pi parameters are supported end to end
+    // for every `OptimizerKind` below (routing through the free-coordinate-aware exact closure in
+    // `mantra-information`); a held-zero Omega group, and the narrower combinations the closure
+    // extension didn't reach (`JointSimultaneous`, the `ImplicitAdjoint` + matrix-free Hessian
+    // backend, and a plan whose likelihood needs the Monte Carlo information metric), each reject
+    // explicitly at their own entry point instead of a single blanket check here.
     validate_eta_predictor_policy(optimizer, policy)?;
     let run = || match optimizer {
         OptimizerKind::NaturalGradient => fit_natural_gradient(initial, population, policy, config),
@@ -734,13 +739,14 @@ fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
         .sum()
 }
 
-/// `(p, r)`: the fixed-effect and residual-parameter block sizes, needed to slice
-/// `theta = [fixed_log; residual_log; omega_log_cholesky]`-ordered exact closure output into this
-/// module's `[fixed; omega; residual]`-ordered `JointCoordinates` blocks.
+/// `(p, r)`: the *free* (non-held) fixed-effect and residual-parameter block sizes (issue #199),
+/// needed to slice `theta = [fixed_log; residual_log; omega_log_cholesky]`-ordered exact closure
+/// output — which `theta_parameter_names`/`subject_joint_blocks_at` size identically, by the same
+/// free counts — into this module's `[fixed; omega; residual]`-ordered `JointCoordinates` blocks.
 fn block_offsets(model: &ExecutableModelPlan) -> (usize, usize) {
     (
-        fixed_log_coordinates(model).len(),
-        model.residual_parameter_ids().len(),
+        model.free_fixed_parameter_ids().len(),
+        model.free_residual_parameter_ids().len(),
     )
 }
 
@@ -854,6 +860,11 @@ pub(crate) fn monte_carlo_metric(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
 ) -> Result<MonteCarloMetricBlocks> {
+    // Issue #199: `mantra_information::monte_carlo_metric_blocks` sizes/indexes its fixed and
+    // residual blocks by the full parameter counts, not the free ones — unlike the Fisher-type
+    // metric blocks this function's callers fall back to otherwise, this path has not been
+    // extended. Reject explicitly rather than silently misalign.
+    model.reject_any_held("the Monte Carlo score-outer-product metric")?;
     let mut key: Vec<u64> = model
         .fixed_log_coordinates()
         .into_iter()
@@ -1156,7 +1167,9 @@ fn empirical_score_residual_metric(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
-    let coordinates = model.residual_log_coordinates();
+    // Issue #199: perturb and size by the free residual coordinates only, matching
+    // `residual_expected_information_metric`'s own primary block.
+    let coordinates = model.free_residual_log_coordinates();
     let dimension = coordinates.len();
     let mut scores: Vec<std::collections::BTreeMap<SubjectId, f64>> = Vec::with_capacity(dimension);
     for b in 0..dimension {
@@ -1165,13 +1178,13 @@ fn empirical_score_residual_metric(
         plus[b] += step;
         minus[b] -= step;
         let nll_plus = evaluate_population_with_cache(
-            &model.with_residual_log_coordinates(&plus)?,
+            &model.with_free_residual_log_coordinates(&plus)?,
             population,
             policy,
             cache,
         )?;
         let nll_minus = evaluate_population_with_cache(
-            &model.with_residual_log_coordinates(&minus)?,
+            &model.with_free_residual_log_coordinates(&minus)?,
             population,
             policy,
             cache,
@@ -2488,15 +2501,11 @@ mod tests {
         ));
     }
 
-    /// Issue #199: a model with any held parameter is rejected clearly by `fit_with_optimizer`,
-    /// not silently misfitted. The population-level exact Laplace closure has not yet been
-    /// restricted to the free coordinate space (`ExecutableModelPlan::reject_any_held`'s own doc
-    /// comment explains why that gap is explicit scope, not a missing check) — this is the
-    /// regression test proving the rejection actually fires rather than the closure silently
-    /// differentiating over the wrong-length coordinate vector.
-    #[test]
-    fn fitting_rejects_any_held_parameter() {
-        let initial = iv_model(TRUTH_CL, TRUTH_V, TRUTH_OMEGA, 0.5);
+    /// Builds `perturbed_initial_model()` with ETA_CL's own variance held at its declared
+    /// (already-correct, `0.02`) value — a genuine held-nonzero declaration, since
+    /// `perturbed_initial_model`'s Omega already has zero CL/V cross-covariance.
+    fn perturbed_initial_model_with_held_eta_cl() -> ExecutableModelPlan {
+        let initial = perturbed_initial_model();
         let block_id = initial.model.random_effects[0].id.clone();
         let eta_cl_id = initial.model.random_effects[0].effects[0].clone();
         let request = mantra_model::held::HeldParameterRequest::new(vec![
@@ -2505,23 +2514,44 @@ mod tests {
                 effects: vec![eta_cl_id],
             },
         ]);
-        // TRUTH_OMEGA has a nonzero CL/V cross-covariance, so resolving this request directly
-        // would fail the cross-covariance-zero check rather than exercising the rejection under
-        // test; zero it out first (a genuine, valid held declaration).
-        let mut held_model = initial.model.clone();
-        held_model.random_effects[0].covariance[0][1] = 0.0;
-        held_model.random_effects[0].covariance[1][0] = 0.0;
-        let held = mantra_model::held::resolve_held_parameters(&held_model, &request).unwrap();
-        let initial = held_model
-            .compile()
-            .unwrap()
-            .with_held_parameters(&held)
-            .unwrap();
+        let held = mantra_model::held::resolve_held_parameters(&initial.model, &request).unwrap();
+        initial.with_held_parameters(&held).unwrap()
+    }
 
-        let population = synthetic_population(TRUTH_CL, TRUTH_V, &ETAS, 0.5, &NOISE_UNITS);
+    /// Issue #199: every `OptimizerKind` except `JointSimultaneous` (explicitly out of scope for
+    /// this closure extension — see `fit_joint_simultaneous_experimental`'s own doc comment) must
+    /// reach a held-nonzero Omega declaration end to end through the exact population closure: the
+    /// held cell stays byte-identical to its declared value at the fitted result, and the free
+    /// parameters (CL, V, which start perturbed) still converge materially closer to the
+    /// generative truth. A plausible wrong implementation that silently misaligned the closure's
+    /// reduced theta-space output (rather than genuinely restricting to it) would either panic on
+    /// a dimension mismatch or move the held cell away from its declared value; neither happens
+    /// here.
+    #[test]
+    fn holding_a_nonzero_omega_group_converges_free_parameters_on_every_supported_optimizer() {
+        let initial = perturbed_initial_model_with_held_eta_cl();
+        let held_variance = initial.model.random_effects[0].covariance[0][0];
+        let population = truth_population();
         let policy = RuntimePolicy::default();
-        let config = FitConfig::default();
-        let is_rejection = |error: MantraError| matches!(&error, MantraError::Unsupported(message) if message.contains("issue #199"));
+        let config = FitConfig {
+            max_iterations: 40,
+            ..FitConfig::default()
+        };
+        let perturbed_cl = initial
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .value;
+        let perturbed_v = initial
+            .model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "V")
+            .unwrap()
+            .value;
+
         for optimizer in [
             OptimizerKind::NaturalGradient,
             OptimizerKind::Fisher,
@@ -2530,15 +2560,71 @@ mod tests {
             OptimizerKind::Lbfgs,
             OptimizerKind::Rbfgs,
             OptimizerKind::Rtr,
-            OptimizerKind::JointSimultaneous,
         ] {
-            let error =
-                fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
+            let result = fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
+                .unwrap_or_else(|error| {
+                    panic!(
+                        "optimizer {optimizer:?} must accept a held-nonzero declaration: {error}"
+                    )
+                });
+
+            let omega = &result.model.random_effects[0].covariance;
+            assert_eq!(
+                omega[0][0], held_variance,
+                "optimizer {optimizer:?} must leave the held ETA_CL variance byte-identical"
+            );
+            assert_eq!(
+                omega[0][1], 0.0,
+                "optimizer {optimizer:?} must leave the held cross-covariance byte-identical"
+            );
+            assert_eq!(
+                omega[1][0], 0.0,
+                "optimizer {optimizer:?} must leave the held cross-covariance byte-identical"
+            );
+
+            let fitted_cl = result
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == "CL")
+                .unwrap()
+                .value;
+            let fitted_v = result
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == "V")
+                .unwrap()
+                .value;
             assert!(
-                is_rejection(error),
-                "optimizer {optimizer:?} did not reject cleanly"
+                (fitted_cl - TRUTH_CL).abs() < (perturbed_cl - TRUTH_CL).abs(),
+                "optimizer {optimizer:?}: fitted CL {fitted_cl} must move closer to truth {TRUTH_CL} than the perturbed start {perturbed_cl}"
+            );
+            assert!(
+                (fitted_v - TRUTH_V).abs() < (perturbed_v - TRUTH_V).abs(),
+                "optimizer {optimizer:?}: fitted V {fitted_v} must move closer to truth {TRUTH_V} than the perturbed start {perturbed_v}"
             );
         }
+    }
+
+    #[test]
+    fn joint_simultaneous_still_rejects_any_held_parameter() {
+        let initial = perturbed_initial_model_with_held_eta_cl();
+        let population = truth_population();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig::default();
+        let error = fit_with_optimizer(
+            OptimizerKind::JointSimultaneous,
+            &initial,
+            &population,
+            &policy,
+            &config,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(message) if message.contains("issue #199")),
+            "JointSimultaneous must still reject a held-parameter declaration cleanly: {error}"
+        );
     }
 
     /// A two-eta (ETA_CL, ETA_V) IV-bolus one-compartment model, built the same way

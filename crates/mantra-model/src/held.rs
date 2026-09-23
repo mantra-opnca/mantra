@@ -358,6 +358,34 @@ impl ExecutableModelPlan {
             .collect()
     }
 
+    /// Positions into `fixed_parameter_ids` (the *full*, declaration-order list every AD-jet
+    /// consumer — `conditional_nll_joint_gradient_hessian` and its higher-order siblings in
+    /// `mantra-engine` — still differentiates every one of, held or not) that are free (issue
+    /// #199). The exact population-level closure (`mantra-information`) needs this, not just
+    /// `free_fixed_parameter_ids()`'s ids: it must select which columns of a full-`p`-wide raw
+    /// joint gradient/Hessian/higher-order tensor survive into its own reduced theta-space output,
+    /// while still indexing the tensor itself at each held coordinate's original full-space
+    /// position (mantra-engine has no concept of "held" — it always differentiates the whole
+    /// declared coordinate vector).
+    pub fn free_fixed_indices(&self) -> Vec<usize> {
+        (0..self.fixed_parameter_ids.len())
+            .filter(|&i| {
+                !self
+                    .held_fixed_parameter_ids
+                    .contains(&self.fixed_parameter_ids[i])
+            })
+            .collect()
+    }
+
+    /// The residual analogue of `free_fixed_indices` (issue #199): positions into
+    /// `residual_parameter_ids()` that are free.
+    pub fn free_residual_indices(&self) -> Vec<usize> {
+        let ids = self.residual_parameter_ids();
+        (0..ids.len())
+            .filter(|&i| !self.held_residual_parameter_ids.contains(&ids[i]))
+            .collect()
+    }
+
     /// `fixed_coordinates()`, restricted to `free_fixed_parameter_ids()` — the structural block
     /// the *fitting* coordinate vector must be built from once any parameter is held (issue #199).
     /// Held parameters have no coordinate here at all, not merely a zeroed one: excluding a held

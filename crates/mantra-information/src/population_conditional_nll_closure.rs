@@ -132,8 +132,13 @@ pub struct PopulationGradientDecomposition {
 /// own (issues #98/#186) — this count must match `OmegaPrecomputedDerivatives::for_omega`'s own
 /// `m` exactly, since callers size `theta_dim` from this function independently of `for_omega`.
 pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
-    let mut names = model.fixed_coordinate_labels();
-    names.extend(model.residual_coordinate_labels());
+    // Issue #199: a held-nonzero structural/residual parameter has no fitting coordinate — name
+    // only the free ones. `subject_joint_blocks_at`'s own theta assembly (via
+    // `free_theta_prefix_positions`) selects the identical set, in the identical order, from the
+    // raw joint AD tensors, so this list and that function's `theta_gradient`/`theta_hessian`
+    // output always agree on both length and position.
+    let mut names = model.free_fixed_coordinate_labels();
+    names.extend(model.free_residual_coordinate_labels());
     let d = model.omega_free_dimension();
     for a in 0..d {
         for b in 0..=a {
@@ -231,11 +236,18 @@ impl OmegaPrecomputedDerivatives {
     /// `expand_omega_like` are both provable no-ops, so this is unconditional: no separate
     /// replicated/unreplicated branch.
     pub fn for_omega(model: &ExecutableModelPlan) -> Result<Self> {
-        model.reject_any_held(
+        // Issue #199: a held-*nonzero* Omega group is fully supported here — `free_omega_matrix`/
+        // `expand_omega_derivative_like` already exclude it from the chart and zero-fill its
+        // Jacobian/Hessian contribution, exactly as a replica already does for its own reason. A
+        // held-*zero* group is different: it makes `cholesky(&model.omega)` below fail outright
+        // (this constructor still inverts the literal full matrix, not a held-zero-reduced
+        // submatrix — only the per-subject conditional-mode search in mantra-engine supports that
+        // boundary case), so it stays rejected explicitly.
+        model.reject_held_zero_omega(
             "the exact Laplace closure's Omega chart derivatives (OmegaPrecomputedDerivatives)",
         )?;
         Self::new_with_free_chart(&model.omega, &model.free_omega_matrix(), |free| {
-            model.expand_omega_like(free)
+            model.expand_omega_derivative_like(free)
         })
     }
 
@@ -461,6 +473,28 @@ pub struct SubjectJointBlocks {
     pub joint_hessian: Vec<Vec<f64>>,
 }
 
+/// Positions into the *full* `[fixed_log; residual_log]` prefix of the raw joint AD tensors
+/// (`joint_gradient`/`joint_hessian` from `conditional_nll_joint_gradient_hessian` and its
+/// higher-order siblings) that survive into the closure's own reduced theta-space output, in that
+/// output's own order — free fixed positions (in `fixed_parameter_ids` order) first, then free
+/// residual positions (in `residual_parameter_ids()` order) — issue #199. mantra-engine's AD has
+/// no concept of "held": it always differentiates every declared fixed/residual coordinate, so a
+/// held one is still present in `joint_gradient`/`joint_hessian` at its original full-space
+/// position; this selects which of those positions this closure keeps. Matches
+/// `theta_parameter_names`'s own free-label order exactly, so a `theta_gradient`/`theta_hessian`
+/// entry and its name always agree.
+fn free_theta_prefix_positions(model: &ExecutableModelPlan) -> Vec<usize> {
+    let p_full = model.fixed_parameter_ids.len();
+    let mut positions = model.free_fixed_indices();
+    positions.extend(
+        model
+            .free_residual_indices()
+            .into_iter()
+            .map(|i| p_full + i),
+    );
+    positions
+}
+
 /// Computes [`SubjectJointBlocks`] at `eta`. The implicit-function-theorem closures call this at
 /// `eta_hat`; issue #21's simultaneous optimizer calls it at whatever `eta` it currently carries.
 #[allow(clippy::needless_range_loop)]
@@ -471,9 +505,13 @@ pub fn subject_joint_blocks_at(
     precomputed: &OmegaPrecomputedDerivatives,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectJointBlocks> {
-    model.reject_any_held("subject_joint_blocks_at")?;
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    // Issue #199: held-nonzero fixed/residual/Omega parameters are fully supported here (a held-
+    // zero Omega group already can't reach this point — `precomputed` itself would have rejected
+    // it in `OmegaPrecomputedDerivatives::for_omega`).
+    let p_full = model.fixed_parameter_ids.len();
+    let r_full = model.residual_parameter_ids().len();
+    let free_positions = free_theta_prefix_positions(model);
+    let free_len = free_positions.len();
     let q = eta.len();
 
     let (conditional_nll, joint_gradient, joint_hessian) =
@@ -487,20 +525,20 @@ pub fn subject_joint_blocks_at(
     let (omega_gradient, omega_eta_cross) = eta_prior_omega_natural_derivatives(eta, &model.omega)?;
     let omega_hessian = eta_prior_omega_natural_hessian(eta, &model.omega)?;
 
-    let theta_dim = p + r + m;
+    let theta_dim = free_len + m;
     let mut gradient = vec![0.0; theta_dim];
     let mut hessian = vec![vec![0.0; theta_dim]; theta_dim];
     // `cross[c][k] = d^2(nll)/d(theta_c)/d(eta_k)`, needed both for the implicit function
     // theorem (`d(eta_hat)/d(theta) = -H_i^-1 * cross`) and the Hessian chain rule.
     let mut cross = vec![vec![0.0; q]; theta_dim];
 
-    for i in 0..(p + r) {
-        gradient[i] = joint_gradient[i];
-        for j in 0..(p + r) {
-            hessian[i][j] = joint_hessian[i][j];
+    for (out_i, &full_i) in free_positions.iter().enumerate() {
+        gradient[out_i] = joint_gradient[full_i];
+        for (out_j, &full_j) in free_positions.iter().enumerate() {
+            hessian[out_i][out_j] = joint_hessian[full_i][full_j];
         }
         for k in 0..q {
-            cross[i][k] = joint_hessian[i][p + r + k];
+            cross[out_i][k] = joint_hessian[full_i][p_full + r_full + k];
         }
     }
     for c in 0..m {
@@ -508,13 +546,13 @@ pub fn subject_joint_blocks_at(
         for row in 0..omega_rows {
             g += omega_gradient[row] * omega_jacobian[row][c];
         }
-        gradient[p + r + c] = g;
+        gradient[free_len + c] = g;
         for k in 0..q {
             let mut value = 0.0;
             for row in 0..omega_rows {
                 value += omega_eta_cross[row][k] * omega_jacobian[row][c];
             }
-            cross[p + r + c][k] = value;
+            cross[free_len + c][k] = value;
         }
         for e in 0..m {
             let mut value = 0.0;
@@ -526,16 +564,16 @@ pub fn subject_joint_blocks_at(
                 }
                 value += omega_gradient[row_a] * omega_second[row_a][c][e];
             }
-            hessian[p + r + c][p + r + e] = value;
+            hessian[free_len + c][free_len + e] = value;
         }
     }
     // Fixed/residual <-> Omega cross blocks are exactly zero: Omega only enters `Q_i` through the
     // eta prior, which doesn't touch fixed effects or residual parameters at all.
 
     let eta_eta: Vec<Vec<f64>> = (0..q)
-        .map(|i| joint_hessian[p + r + i][p + r..p + r + q].to_vec())
+        .map(|i| joint_hessian[p_full + r_full + i][p_full + r_full..p_full + r_full + q].to_vec())
         .collect();
-    let eta_gradient = joint_gradient[p + r..p + r + q].to_vec();
+    let eta_gradient = joint_gradient[p_full + r_full..p_full + r_full + q].to_vec();
     Ok(SubjectJointBlocks {
         conditional_nll,
         theta_gradient: gradient,
@@ -1037,16 +1075,26 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectLaplaceAdjointGradient> {
+    // Issue #199: a held-zero Omega group makes `cholesky(&model.omega)` below fail outright —
+    // reject explicitly rather than let it crash (defense in depth: every caller reaching this
+    // function today builds `precomputed` via `for_omega`, which already rejects held-zero, but
+    // this matches the "reject at every independent entry point" discipline used throughout).
+    // Held-nonzero fixed/residual/Omega is fully supported.
+    model.reject_held_zero_omega(
+        "subject_laplace_implicit_adjoint_gradient_with_precomputed_cached",
+    )?;
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
     let converged = evaluation.converged;
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let p_full = model.fixed_parameter_ids.len();
+    let r_full = model.residual_parameter_ids().len();
+    let free_positions = free_theta_prefix_positions(model);
+    let free_len = free_positions.len();
     let q = eta_hat.len();
     let m = precomputed.m;
-    let theta_dim = p + r + m;
-    let eta_pos = |k: usize| p + r + k;
+    let theta_dim = free_len + m;
+    let eta_pos = |k: usize| p_full + r_full + k;
 
     let higher = conditional_nll_joint_third_order_derivatives(
         model,
@@ -1059,7 +1107,7 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
     let omega_inv_eta = solve_cholesky(&omega_lower, &eta_hat)?;
     let mut joint_gradient = higher.d1.clone();
     for (k, o) in omega_inv_eta.iter().enumerate() {
-        joint_gradient[p + r + k] += o;
+        joint_gradient[p_full + r_full + k] += o;
     }
     let mut joint_hessian = higher.d2.clone();
     for a in 0..q {
@@ -1067,7 +1115,7 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
         basis[a] = 1.0;
         let column = solve_cholesky(&omega_lower, &basis)?;
         for (b, value) in column.into_iter().enumerate() {
-            joint_hessian[p + r + b][p + r + a] += value;
+            joint_hessian[p_full + r_full + b][p_full + r_full + a] += value;
         }
     }
     let h: Vec<Vec<f64>> = (0..q)
@@ -1091,17 +1139,18 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
         eta_prior_omega_natural_derivatives(&eta_hat, &model.omega)?;
     let mut q_theta_gradient = vec![0.0; theta_dim];
     let mut q_eta_theta = vec![vec![0.0; q]; theta_dim];
-    for c in 0..p + r {
-        q_theta_gradient[c] = joint_gradient[c];
+    for (out_c, &full_c) in free_positions.iter().enumerate() {
+        q_theta_gradient[out_c] = joint_gradient[full_c];
         for k in 0..q {
-            q_eta_theta[c][k] = joint_hessian[c][eta_pos(k)];
+            q_eta_theta[out_c][k] = joint_hessian[full_c][eta_pos(k)];
         }
     }
     for c in 0..m {
         for row in 0..precomputed.omega_rows {
-            q_theta_gradient[p + r + c] += omega_gradient[row] * precomputed.omega_jacobian[row][c];
+            q_theta_gradient[free_len + c] +=
+                omega_gradient[row] * precomputed.omega_jacobian[row][c];
             for k in 0..q {
-                q_eta_theta[p + r + c][k] +=
+                q_eta_theta[free_len + c][k] +=
                     omega_eta_cross[row][k] * precomputed.omega_jacobian[row][c];
             }
         }
@@ -1126,10 +1175,10 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
 
     let mut stop_gradient = q_theta_gradient;
     for c in 0..theta_dim {
-        let trace = if c < p + r {
-            trace_derivative(Some(c), None)
+        let trace = if c < free_len {
+            trace_derivative(Some(free_positions[c]), None)
         } else {
-            trace_derivative(None, Some(c - (p + r)))
+            trace_derivative(None, Some(c - free_len))
         };
         stop_gradient[c] += 0.5 * trace;
     }
@@ -1203,6 +1252,13 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectLaplaceImplicitFunctionTheoremClosure> {
+    // Issue #199: defense in depth, matching the adjoint gradient's identical guard — every
+    // caller reaching this function today builds `precomputed` via `for_omega`, which already
+    // rejects held-zero Omega, but `conditional_nll_joint_higher_order_derivatives` below has no
+    // way to know that on its own.
+    model.reject_held_zero_omega(
+        "subject_laplace_implicit_function_theorem_closure_with_precomputed_cached",
+    )?;
     let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
         model,
         subject,
@@ -1211,12 +1267,22 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         cache,
     )?;
     let eta_hat = base.eta_hat.clone();
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
+    let p_full = model.fixed_parameter_ids.len();
+    let r_full = model.residual_parameter_ids().len();
+    // Issue #199: `free_positions[c]` maps an *output* theta position `c < free_len` (this
+    // closure's own, already-reduced fixed/residual block — matching `base`'s own theta_dim
+    // exactly, since `base` was itself assembled by `subject_joint_blocks_at`) back to its raw
+    // position in `higher`'s full-space `[fixed_full; residual_full; eta]` tensor, wherever a
+    // fixed/residual output index is used to index into `higher.d3`/`higher.d4` directly. Once
+    // `c >= free_len` (`is_omega`), no such mapping is needed: the Omega block's own output
+    // position `c - free_len` already matches `precomputed.d1_omega_inv`/`d2_omega_inv`'s own
+    // (already-reduced) indexing.
+    let free_positions = free_theta_prefix_positions(model);
+    let free_len = free_positions.len();
     let q = eta_hat.len();
     let m = precomputed.m;
-    let theta_dim = p + r + m;
-    let eta_pos = |k: usize| p + r + k;
+    let theta_dim = free_len + m;
+    let eta_pos = |k: usize| p_full + r_full + k;
 
     let h_lower = &base.h_lower;
     let mut h_inverse = vec![vec![0.0; q]; q];
@@ -1236,7 +1302,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         GradingPolicy::Hessian,
         policy.generic_ode_solver,
     )?;
-    let is_omega = |c: usize| c >= p + r;
+    let is_omega = |c: usize| c >= free_len;
 
     // `dH_i/d(theta_c)`, a `q x q` matrix per `theta_c`.
     let mut d_h_dtheta: Vec<Vec<Vec<f64>>> = Vec::with_capacity(theta_dim);
@@ -1245,9 +1311,9 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
         for k in 0..q {
             for l in 0..=k {
                 let direct = if !is_omega(c) {
-                    higher.d3[[eta_pos(k), eta_pos(l), c]]
+                    higher.d3[[eta_pos(k), eta_pos(l), free_positions[c]]]
                 } else {
-                    let co = c - (p + r);
+                    let co = c - free_len;
                     precomputed.d1_omega_inv[co][k][l]
                 };
                 let chain: f64 = (0..q)
@@ -1291,10 +1357,10 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
             for k in 0..q {
                 // T1: direct 1-eta + 2-theta term.
                 let t1 = if !is_omega(a) && !is_omega(b) {
-                    higher.d3[[eta_pos(k), a, b]]
+                    higher.d3[[eta_pos(k), free_positions[a], free_positions[b]]]
                 } else if is_omega(a) && is_omega(b) {
-                    let co_a = a - (p + r);
-                    let co_b = b - (p + r);
+                    let co_a = a - free_len;
+                    let co_b = b - free_len;
                     let mut value = 0.0;
                     for l in 0..q {
                         value += precomputed.d2_omega_inv[co_a][co_b][k][l] * eta_hat[l];
@@ -1307,9 +1373,9 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
                 let t2: f64 = (0..q)
                     .map(|nn| {
                         let raw = if !is_omega(a) {
-                            higher.d3[[eta_pos(k), eta_pos(nn), a]]
+                            higher.d3[[eta_pos(k), eta_pos(nn), free_positions[a]]]
                         } else {
-                            let co_a = a - (p + r);
+                            let co_a = a - free_len;
                             precomputed.d1_omega_inv[co_a][k][nn]
                         };
                         raw * base.eta_theta_sensitivity[nn][b]
@@ -1319,9 +1385,9 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
                 let t3: f64 = (0..q)
                     .map(|mm| {
                         let raw = if !is_omega(b) {
-                            higher.d3[[eta_pos(k), eta_pos(mm), b]]
+                            higher.d3[[eta_pos(k), eta_pos(mm), free_positions[b]]]
                         } else {
-                            let co_b = b - (p + r);
+                            let co_b = b - free_len;
                             precomputed.d1_omega_inv[co_b][k][mm]
                         };
                         raw * base.eta_theta_sensitivity[mm][a]
@@ -1371,10 +1437,10 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
             for k in 0..q {
                 for l in 0..q {
                     let direct2 = if !is_omega(a) && !is_omega(b) {
-                        higher.d4[[eta_pos(k), eta_pos(l), a, b]]
+                        higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], free_positions[b]]]
                     } else if is_omega(a) && is_omega(b) {
-                        let co_a = a - (p + r);
-                        let co_b = b - (p + r);
+                        let co_a = a - free_len;
+                        let co_b = b - free_len;
                         precomputed.d2_omega_inv[co_a][co_b][k][l]
                     } else {
                         0.0
@@ -1382,7 +1448,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
                     let term2: f64 = if !is_omega(a) {
                         (0..q)
                             .map(|nn| {
-                                higher.d4[[eta_pos(k), eta_pos(l), a, eta_pos(nn)]]
+                                higher.d4[[eta_pos(k), eta_pos(l), free_positions[a], eta_pos(nn)]]
                                     * base.eta_theta_sensitivity[nn][b]
                             })
                             .sum()
@@ -1392,7 +1458,7 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
                     let term3: f64 = if !is_omega(b) {
                         (0..q)
                             .map(|mm| {
-                                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), b]]
+                                higher.d4[[eta_pos(k), eta_pos(l), eta_pos(mm), free_positions[b]]]
                                     * base.eta_theta_sensitivity[mm][a]
                             })
                             .sum()
