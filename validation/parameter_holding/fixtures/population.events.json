@@ -1,0 +1,4390 @@
+{
+  "schema_version": "mantra.events/v1alpha5",
+  "units": {
+    "time": "h",
+    "amount": "mg",
+    "concentration": "mg/L"
+  },
+  "records": [
+    {
+      "subject": "paramhold-001",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 0,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-001",
+      "time": 0.25,
+      "order": null,
+      "source_row": 1,
+      "kind": "observation",
+      "value": 2.0439777244755213
+    },
+    {
+      "subject": "paramhold-001",
+      "time": 0.5,
+      "order": null,
+      "source_row": 2,
+      "kind": "observation",
+      "value": 3.53077465032648
+    },
+    {
+      "subject": "paramhold-001",
+      "time": 1.0,
+      "order": null,
+      "source_row": 3,
+      "kind": "observation",
+      "value": 4.749170646830057
+    },
+    {
+      "subject": "paramhold-001",
+      "time": 2.0,
+      "order": null,
+      "source_row": 4,
+      "kind": "observation",
+      "value": 4.81907688844003
+    },
+    {
+      "subject": "paramhold-001",
+      "time": 4.0,
+      "order": null,
+      "source_row": 5,
+      "kind": "observation",
+      "value": 2.96103255993765
+    },
+    {
+      "subject": "paramhold-001",
+      "time": 8.0,
+      "order": null,
+      "source_row": 6,
+      "kind": "observation",
+      "value": 0.849529530259114
+    },
+    {
+      "subject": "paramhold-001",
+      "time": 12.0,
+      "order": null,
+      "source_row": 7,
+      "kind": "observation",
+      "value": 0.22408083406788612
+    },
+    {
+      "subject": "paramhold-001",
+      "time": 24.0,
+      "order": null,
+      "source_row": 8,
+      "kind": "observation",
+      "value": 0.013088779683437234
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 9,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 0.25,
+      "order": null,
+      "source_row": 10,
+      "kind": "observation",
+      "value": 1.9866536505257404
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 0.5,
+      "order": null,
+      "source_row": 11,
+      "kind": "observation",
+      "value": 2.297514180288628
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 1.0,
+      "order": null,
+      "source_row": 12,
+      "kind": "observation",
+      "value": 5.338195153146666
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 2.0,
+      "order": null,
+      "source_row": 13,
+      "kind": "observation",
+      "value": 5.184640139126297
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 4.0,
+      "order": null,
+      "source_row": 14,
+      "kind": "observation",
+      "value": 3.1481055430816824
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 8.0,
+      "order": null,
+      "source_row": 15,
+      "kind": "observation",
+      "value": 1.5098493368207342
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 12.0,
+      "order": null,
+      "source_row": 16,
+      "kind": "observation",
+      "value": 0.4483153285179266
+    },
+    {
+      "subject": "paramhold-002",
+      "time": 24.0,
+      "order": null,
+      "source_row": 17,
+      "kind": "observation",
+      "value": 0.030353565006872862
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 18,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 0.25,
+      "order": null,
+      "source_row": 19,
+      "kind": "observation",
+      "value": 0.5309422296136295
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 0.5,
+      "order": null,
+      "source_row": 20,
+      "kind": "observation",
+      "value": 0.9878828957138371
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 1.0,
+      "order": null,
+      "source_row": 21,
+      "kind": "observation",
+      "value": 1.6587993785778867
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 2.0,
+      "order": null,
+      "source_row": 22,
+      "kind": "observation",
+      "value": 1.9432528709636483
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 4.0,
+      "order": null,
+      "source_row": 23,
+      "kind": "observation",
+      "value": 1.7531470208351794
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 8.0,
+      "order": null,
+      "source_row": 24,
+      "kind": "observation",
+      "value": 1.3456149035809963
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 12.0,
+      "order": null,
+      "source_row": 25,
+      "kind": "observation",
+      "value": 0.7593497167789258
+    },
+    {
+      "subject": "paramhold-003",
+      "time": 24.0,
+      "order": null,
+      "source_row": 26,
+      "kind": "observation",
+      "value": 0.4484208055771679
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 27,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 0.25,
+      "order": null,
+      "source_row": 28,
+      "kind": "observation",
+      "value": 2.0900481921306775
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 0.5,
+      "order": null,
+      "source_row": 29,
+      "kind": "observation",
+      "value": 3.0577303483696308
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 1.0,
+      "order": null,
+      "source_row": 30,
+      "kind": "observation",
+      "value": 5.458286055853805
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 2.0,
+      "order": null,
+      "source_row": 31,
+      "kind": "observation",
+      "value": 6.132438087966833
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 4.0,
+      "order": null,
+      "source_row": 32,
+      "kind": "observation",
+      "value": 3.541461129608338
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 8.0,
+      "order": null,
+      "source_row": 33,
+      "kind": "observation",
+      "value": 1.1506622503343937
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 12.0,
+      "order": null,
+      "source_row": 34,
+      "kind": "observation",
+      "value": 0.4018113048666938
+    },
+    {
+      "subject": "paramhold-004",
+      "time": 24.0,
+      "order": null,
+      "source_row": 35,
+      "kind": "observation",
+      "value": 0.041563703502685775
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 36,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 0.25,
+      "order": null,
+      "source_row": 37,
+      "kind": "observation",
+      "value": 1.9135990118785702
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 0.5,
+      "order": null,
+      "source_row": 38,
+      "kind": "observation",
+      "value": 2.975257320055754
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 1.0,
+      "order": null,
+      "source_row": 39,
+      "kind": "observation",
+      "value": 5.652785076610156
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 2.0,
+      "order": null,
+      "source_row": 40,
+      "kind": "observation",
+      "value": 4.871901916753874
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 4.0,
+      "order": null,
+      "source_row": 41,
+      "kind": "observation",
+      "value": 3.4746654303475832
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 8.0,
+      "order": null,
+      "source_row": 42,
+      "kind": "observation",
+      "value": 1.1069123243679428
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 12.0,
+      "order": null,
+      "source_row": 43,
+      "kind": "observation",
+      "value": 0.40400293208869353
+    },
+    {
+      "subject": "paramhold-005",
+      "time": 24.0,
+      "order": null,
+      "source_row": 44,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 45,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 0.25,
+      "order": null,
+      "source_row": 46,
+      "kind": "observation",
+      "value": 1.2392992702502663
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 0.5,
+      "order": null,
+      "source_row": 47,
+      "kind": "observation",
+      "value": 1.8731118807958675
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 1.0,
+      "order": null,
+      "source_row": 48,
+      "kind": "observation",
+      "value": 3.2003575046206807
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 2.0,
+      "order": null,
+      "source_row": 49,
+      "kind": "observation",
+      "value": 3.243694206277944
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 4.0,
+      "order": null,
+      "source_row": 50,
+      "kind": "observation",
+      "value": 3.232560720167057
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 8.0,
+      "order": null,
+      "source_row": 51,
+      "kind": "observation",
+      "value": 1.8022499421547604
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 12.0,
+      "order": null,
+      "source_row": 52,
+      "kind": "observation",
+      "value": 1.1940658605305172
+    },
+    {
+      "subject": "paramhold-006",
+      "time": 24.0,
+      "order": null,
+      "source_row": 53,
+      "kind": "observation",
+      "value": 0.23800328305674293
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 54,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 0.25,
+      "order": null,
+      "source_row": 55,
+      "kind": "observation",
+      "value": 1.867532670003804
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 0.5,
+      "order": null,
+      "source_row": 56,
+      "kind": "observation",
+      "value": 2.80665388891154
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 1.0,
+      "order": null,
+      "source_row": 57,
+      "kind": "observation",
+      "value": 4.030735230671555
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 2.0,
+      "order": null,
+      "source_row": 58,
+      "kind": "observation",
+      "value": 4.522436313125786
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 4.0,
+      "order": null,
+      "source_row": 59,
+      "kind": "observation",
+      "value": 2.9136756136643447
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 8.0,
+      "order": null,
+      "source_row": 60,
+      "kind": "observation",
+      "value": 1.2780713238677652
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 12.0,
+      "order": null,
+      "source_row": 61,
+      "kind": "observation",
+      "value": 0.39973772044325323
+    },
+    {
+      "subject": "paramhold-007",
+      "time": 24.0,
+      "order": null,
+      "source_row": 62,
+      "kind": "observation",
+      "value": 0.013343201300606934
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 63,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 0.25,
+      "order": null,
+      "source_row": 64,
+      "kind": "observation",
+      "value": 0.8348504275332475
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 0.5,
+      "order": null,
+      "source_row": 65,
+      "kind": "observation",
+      "value": 1.5398090000031759
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 1.0,
+      "order": null,
+      "source_row": 66,
+      "kind": "observation",
+      "value": 2.0526119159464478
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 2.0,
+      "order": null,
+      "source_row": 67,
+      "kind": "observation",
+      "value": 2.377481763557031
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 4.0,
+      "order": null,
+      "source_row": 68,
+      "kind": "observation",
+      "value": 1.678718590055605
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 8.0,
+      "order": null,
+      "source_row": 69,
+      "kind": "observation",
+      "value": 0.6247020223912056
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 12.0,
+      "order": null,
+      "source_row": 70,
+      "kind": "observation",
+      "value": 0.2634472611479294
+    },
+    {
+      "subject": "paramhold-008",
+      "time": 24.0,
+      "order": null,
+      "source_row": 71,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 72,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 0.25,
+      "order": null,
+      "source_row": 73,
+      "kind": "observation",
+      "value": 0.7993038983289841
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 0.5,
+      "order": null,
+      "source_row": 74,
+      "kind": "observation",
+      "value": 1.8141368202122412
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 1.0,
+      "order": null,
+      "source_row": 75,
+      "kind": "observation",
+      "value": 2.3641210880399353
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 2.0,
+      "order": null,
+      "source_row": 76,
+      "kind": "observation",
+      "value": 2.455736231317135
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 4.0,
+      "order": null,
+      "source_row": 77,
+      "kind": "observation",
+      "value": 2.2140318366722904
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 8.0,
+      "order": null,
+      "source_row": 78,
+      "kind": "observation",
+      "value": 1.7625057624349718
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 12.0,
+      "order": null,
+      "source_row": 79,
+      "kind": "observation",
+      "value": 0.9029068442082238
+    },
+    {
+      "subject": "paramhold-009",
+      "time": 24.0,
+      "order": null,
+      "source_row": 80,
+      "kind": "observation",
+      "value": 0.2266081607333679
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 81,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 0.25,
+      "order": null,
+      "source_row": 82,
+      "kind": "observation",
+      "value": 0.8159976211598085
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 0.5,
+      "order": null,
+      "source_row": 83,
+      "kind": "observation",
+      "value": 1.5747515322555667
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 1.0,
+      "order": null,
+      "source_row": 84,
+      "kind": "observation",
+      "value": 2.342169361378949
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 2.0,
+      "order": null,
+      "source_row": 85,
+      "kind": "observation",
+      "value": 2.953621758079242
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 4.0,
+      "order": null,
+      "source_row": 86,
+      "kind": "observation",
+      "value": 2.771284849030779
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 8.0,
+      "order": null,
+      "source_row": 87,
+      "kind": "observation",
+      "value": 2.159629577294793
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 12.0,
+      "order": null,
+      "source_row": 88,
+      "kind": "observation",
+      "value": 1.511335248431193
+    },
+    {
+      "subject": "paramhold-010",
+      "time": 24.0,
+      "order": null,
+      "source_row": 89,
+      "kind": "observation",
+      "value": 0.6810472388186838
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 90,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 0.25,
+      "order": null,
+      "source_row": 91,
+      "kind": "observation",
+      "value": 0.7440989257368311
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 0.5,
+      "order": null,
+      "source_row": 92,
+      "kind": "observation",
+      "value": 1.7097617200186424
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 1.0,
+      "order": null,
+      "source_row": 93,
+      "kind": "observation",
+      "value": 2.153489682190416
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 2.0,
+      "order": null,
+      "source_row": 94,
+      "kind": "observation",
+      "value": 2.1357565616877223
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 4.0,
+      "order": null,
+      "source_row": 95,
+      "kind": "observation",
+      "value": 2.0874168493603973
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 8.0,
+      "order": null,
+      "source_row": 96,
+      "kind": "observation",
+      "value": 1.1777080369743762
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 12.0,
+      "order": null,
+      "source_row": 97,
+      "kind": "observation",
+      "value": 0.6726798399223531
+    },
+    {
+      "subject": "paramhold-011",
+      "time": 24.0,
+      "order": null,
+      "source_row": 98,
+      "kind": "observation",
+      "value": 0.09895219547364267
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 99,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 0.25,
+      "order": null,
+      "source_row": 100,
+      "kind": "observation",
+      "value": 1.103177767154207
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 0.5,
+      "order": null,
+      "source_row": 101,
+      "kind": "observation",
+      "value": 2.355974891586574
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 1.0,
+      "order": null,
+      "source_row": 102,
+      "kind": "observation",
+      "value": 2.7623109686138996
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 2.0,
+      "order": null,
+      "source_row": 103,
+      "kind": "observation",
+      "value": 3.6902836643123327
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 4.0,
+      "order": null,
+      "source_row": 104,
+      "kind": "observation",
+      "value": 3.0500826984922
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 8.0,
+      "order": null,
+      "source_row": 105,
+      "kind": "observation",
+      "value": 1.4504363472498307
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 12.0,
+      "order": null,
+      "source_row": 106,
+      "kind": "observation",
+      "value": 0.6100753832223011
+    },
+    {
+      "subject": "paramhold-012",
+      "time": 24.0,
+      "order": null,
+      "source_row": 107,
+      "kind": "observation",
+      "value": 0.08730707116593417
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 108,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 0.25,
+      "order": null,
+      "source_row": 109,
+      "kind": "observation",
+      "value": 1.908267089786119
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 0.5,
+      "order": null,
+      "source_row": 110,
+      "kind": "observation",
+      "value": 3.1774600269306257
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 1.0,
+      "order": null,
+      "source_row": 111,
+      "kind": "observation",
+      "value": 4.393397551143618
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 2.0,
+      "order": null,
+      "source_row": 112,
+      "kind": "observation",
+      "value": 3.9411270717218763
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 4.0,
+      "order": null,
+      "source_row": 113,
+      "kind": "observation",
+      "value": 3.1334939795795713
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 8.0,
+      "order": null,
+      "source_row": 114,
+      "kind": "observation",
+      "value": 0.980992374825456
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 12.0,
+      "order": null,
+      "source_row": 115,
+      "kind": "observation",
+      "value": 0.15070685507254483
+    },
+    {
+      "subject": "paramhold-013",
+      "time": 24.0,
+      "order": null,
+      "source_row": 116,
+      "kind": "observation",
+      "value": 0.11156907341041035
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 117,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 0.25,
+      "order": null,
+      "source_row": 118,
+      "kind": "observation",
+      "value": 1.6812518206017957
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 0.5,
+      "order": null,
+      "source_row": 119,
+      "kind": "observation",
+      "value": 3.176423411381818
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 1.0,
+      "order": null,
+      "source_row": 120,
+      "kind": "observation",
+      "value": 4.397195101232878
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 2.0,
+      "order": null,
+      "source_row": 121,
+      "kind": "observation",
+      "value": 3.941825153086054
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 4.0,
+      "order": null,
+      "source_row": 122,
+      "kind": "observation",
+      "value": 4.108222036025502
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 8.0,
+      "order": null,
+      "source_row": 123,
+      "kind": "observation",
+      "value": 2.418345246169669
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 12.0,
+      "order": null,
+      "source_row": 124,
+      "kind": "observation",
+      "value": 1.2479388365491402
+    },
+    {
+      "subject": "paramhold-014",
+      "time": 24.0,
+      "order": null,
+      "source_row": 125,
+      "kind": "observation",
+      "value": 0.30537943920993404
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 126,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 0.25,
+      "order": null,
+      "source_row": 127,
+      "kind": "observation",
+      "value": 1.7922036985348746
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 0.5,
+      "order": null,
+      "source_row": 128,
+      "kind": "observation",
+      "value": 3.5765248826370444
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 1.0,
+      "order": null,
+      "source_row": 129,
+      "kind": "observation",
+      "value": 6.087144090825999
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 2.0,
+      "order": null,
+      "source_row": 130,
+      "kind": "observation",
+      "value": 5.1282214116016
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 4.0,
+      "order": null,
+      "source_row": 131,
+      "kind": "observation",
+      "value": 2.931944591408945
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 8.0,
+      "order": null,
+      "source_row": 132,
+      "kind": "observation",
+      "value": 0.8396571513712252
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 12.0,
+      "order": null,
+      "source_row": 133,
+      "kind": "observation",
+      "value": 0.23979904273822428
+    },
+    {
+      "subject": "paramhold-015",
+      "time": 24.0,
+      "order": null,
+      "source_row": 134,
+      "kind": "observation",
+      "value": 0.018136513301810077
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 135,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 0.25,
+      "order": null,
+      "source_row": 136,
+      "kind": "observation",
+      "value": 1.471661838722768
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 0.5,
+      "order": null,
+      "source_row": 137,
+      "kind": "observation",
+      "value": 2.3350895579102136
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 1.0,
+      "order": null,
+      "source_row": 138,
+      "kind": "observation",
+      "value": 3.3099052272038767
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 2.0,
+      "order": null,
+      "source_row": 139,
+      "kind": "observation",
+      "value": 4.062539205706984
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 4.0,
+      "order": null,
+      "source_row": 140,
+      "kind": "observation",
+      "value": 3.5668701069761934
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 8.0,
+      "order": null,
+      "source_row": 141,
+      "kind": "observation",
+      "value": 1.3810663952062743
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 12.0,
+      "order": null,
+      "source_row": 142,
+      "kind": "observation",
+      "value": 1.0272205818883218
+    },
+    {
+      "subject": "paramhold-016",
+      "time": 24.0,
+      "order": null,
+      "source_row": 143,
+      "kind": "observation",
+      "value": 0.20154949462786742
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 144,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 0.25,
+      "order": null,
+      "source_row": 145,
+      "kind": "observation",
+      "value": 0.9113513746383644
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 0.5,
+      "order": null,
+      "source_row": 146,
+      "kind": "observation",
+      "value": 1.60732243285434
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 1.0,
+      "order": null,
+      "source_row": 147,
+      "kind": "observation",
+      "value": 2.4797238580301206
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 2.0,
+      "order": null,
+      "source_row": 148,
+      "kind": "observation",
+      "value": 3.1891266281980606
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 4.0,
+      "order": null,
+      "source_row": 149,
+      "kind": "observation",
+      "value": 2.6052286072560684
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 8.0,
+      "order": null,
+      "source_row": 150,
+      "kind": "observation",
+      "value": 1.905442043860589
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 12.0,
+      "order": null,
+      "source_row": 151,
+      "kind": "observation",
+      "value": 0.9357753152521634
+    },
+    {
+      "subject": "paramhold-017",
+      "time": 24.0,
+      "order": null,
+      "source_row": 152,
+      "kind": "observation",
+      "value": 0.14661313095588557
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 153,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 0.25,
+      "order": null,
+      "source_row": 154,
+      "kind": "observation",
+      "value": 1.129863816698335
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 0.5,
+      "order": null,
+      "source_row": 155,
+      "kind": "observation",
+      "value": 1.9833517812711967
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 1.0,
+      "order": null,
+      "source_row": 156,
+      "kind": "observation",
+      "value": 2.646752784934129
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 2.0,
+      "order": null,
+      "source_row": 157,
+      "kind": "observation",
+      "value": 3.273522165644796
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 4.0,
+      "order": null,
+      "source_row": 158,
+      "kind": "observation",
+      "value": 2.251390566771449
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 8.0,
+      "order": null,
+      "source_row": 159,
+      "kind": "observation",
+      "value": 1.652728506054655
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 12.0,
+      "order": null,
+      "source_row": 160,
+      "kind": "observation",
+      "value": 1.0189346893873845
+    },
+    {
+      "subject": "paramhold-018",
+      "time": 24.0,
+      "order": null,
+      "source_row": 161,
+      "kind": "observation",
+      "value": 0.20505454902488632
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 162,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 0.25,
+      "order": null,
+      "source_row": 163,
+      "kind": "observation",
+      "value": 0.3663030014814431
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 0.5,
+      "order": null,
+      "source_row": 164,
+      "kind": "observation",
+      "value": 0.958476744039455
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 1.0,
+      "order": null,
+      "source_row": 165,
+      "kind": "observation",
+      "value": 1.4969239728385364
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 2.0,
+      "order": null,
+      "source_row": 166,
+      "kind": "observation",
+      "value": 1.6374025584624474
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 4.0,
+      "order": null,
+      "source_row": 167,
+      "kind": "observation",
+      "value": 1.7939435379292241
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 8.0,
+      "order": null,
+      "source_row": 168,
+      "kind": "observation",
+      "value": 1.0583024692922065
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 12.0,
+      "order": null,
+      "source_row": 169,
+      "kind": "observation",
+      "value": 1.0125965150423177
+    },
+    {
+      "subject": "paramhold-019",
+      "time": 24.0,
+      "order": null,
+      "source_row": 170,
+      "kind": "observation",
+      "value": 0.5514295895309764
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 171,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 0.25,
+      "order": null,
+      "source_row": 172,
+      "kind": "observation",
+      "value": 1.6726940901198237
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 0.5,
+      "order": null,
+      "source_row": 173,
+      "kind": "observation",
+      "value": 2.543426822059078
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 1.0,
+      "order": null,
+      "source_row": 174,
+      "kind": "observation",
+      "value": 4.0062621906133
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 2.0,
+      "order": null,
+      "source_row": 175,
+      "kind": "observation",
+      "value": 3.749859079040064
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 4.0,
+      "order": null,
+      "source_row": 176,
+      "kind": "observation",
+      "value": 2.949562617380199
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 8.0,
+      "order": null,
+      "source_row": 177,
+      "kind": "observation",
+      "value": 1.3096580774345352
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 12.0,
+      "order": null,
+      "source_row": 178,
+      "kind": "observation",
+      "value": 0.3918868276910241
+    },
+    {
+      "subject": "paramhold-020",
+      "time": 24.0,
+      "order": null,
+      "source_row": 179,
+      "kind": "observation",
+      "value": 0.09170352480974685
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 180,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 0.25,
+      "order": null,
+      "source_row": 181,
+      "kind": "observation",
+      "value": 0.7256181527774804
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 0.5,
+      "order": null,
+      "source_row": 182,
+      "kind": "observation",
+      "value": 1.5963418780438074
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 1.0,
+      "order": null,
+      "source_row": 183,
+      "kind": "observation",
+      "value": 2.174428649917343
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 2.0,
+      "order": null,
+      "source_row": 184,
+      "kind": "observation",
+      "value": 2.590171302048966
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 4.0,
+      "order": null,
+      "source_row": 185,
+      "kind": "observation",
+      "value": 2.2622636704205368
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 8.0,
+      "order": null,
+      "source_row": 186,
+      "kind": "observation",
+      "value": 1.2878041173730514
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 12.0,
+      "order": null,
+      "source_row": 187,
+      "kind": "observation",
+      "value": 0.5573223799175575
+    },
+    {
+      "subject": "paramhold-021",
+      "time": 24.0,
+      "order": null,
+      "source_row": 188,
+      "kind": "observation",
+      "value": 0.09882335283629062
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 189,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 0.25,
+      "order": null,
+      "source_row": 190,
+      "kind": "observation",
+      "value": 0.8117291226007173
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 0.5,
+      "order": null,
+      "source_row": 191,
+      "kind": "observation",
+      "value": 1.3157094038737893
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 1.0,
+      "order": null,
+      "source_row": 192,
+      "kind": "observation",
+      "value": 1.982072113093493
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 2.0,
+      "order": null,
+      "source_row": 193,
+      "kind": "observation",
+      "value": 2.202427634917966
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 4.0,
+      "order": null,
+      "source_row": 194,
+      "kind": "observation",
+      "value": 2.0960757611763015
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 8.0,
+      "order": null,
+      "source_row": 195,
+      "kind": "observation",
+      "value": 1.5879429793087552
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 12.0,
+      "order": null,
+      "source_row": 196,
+      "kind": "observation",
+      "value": 1.1754573569285032
+    },
+    {
+      "subject": "paramhold-022",
+      "time": 24.0,
+      "order": null,
+      "source_row": 197,
+      "kind": "observation",
+      "value": 0.5146637870462795
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 198,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 0.25,
+      "order": null,
+      "source_row": 199,
+      "kind": "observation",
+      "value": 2.2047691324910255
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 0.5,
+      "order": null,
+      "source_row": 200,
+      "kind": "observation",
+      "value": 2.630024692311236
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 1.0,
+      "order": null,
+      "source_row": 201,
+      "kind": "observation",
+      "value": 3.6609398018156507
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 2.0,
+      "order": null,
+      "source_row": 202,
+      "kind": "observation",
+      "value": 4.721567355412982
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 4.0,
+      "order": null,
+      "source_row": 203,
+      "kind": "observation",
+      "value": 2.1974595558020855
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 8.0,
+      "order": null,
+      "source_row": 204,
+      "kind": "observation",
+      "value": 0.6214949841502133
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 12.0,
+      "order": null,
+      "source_row": 205,
+      "kind": "observation",
+      "value": 0.16096898498005469
+    },
+    {
+      "subject": "paramhold-023",
+      "time": 24.0,
+      "order": null,
+      "source_row": 206,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 207,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 0.25,
+      "order": null,
+      "source_row": 208,
+      "kind": "observation",
+      "value": 0.716704984554189
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 0.5,
+      "order": null,
+      "source_row": 209,
+      "kind": "observation",
+      "value": 1.3922582480461496
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 1.0,
+      "order": null,
+      "source_row": 210,
+      "kind": "observation",
+      "value": 2.0594814605771963
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 2.0,
+      "order": null,
+      "source_row": 211,
+      "kind": "observation",
+      "value": 3.025613855014149
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 4.0,
+      "order": null,
+      "source_row": 212,
+      "kind": "observation",
+      "value": 1.6676236242152505
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 8.0,
+      "order": null,
+      "source_row": 213,
+      "kind": "observation",
+      "value": 1.4138120260344045
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 12.0,
+      "order": null,
+      "source_row": 214,
+      "kind": "observation",
+      "value": 0.83012105448938
+    },
+    {
+      "subject": "paramhold-024",
+      "time": 24.0,
+      "order": null,
+      "source_row": 215,
+      "kind": "observation",
+      "value": 0.16064575520888444
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 216,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 0.25,
+      "order": null,
+      "source_row": 217,
+      "kind": "observation",
+      "value": 1.43901507468407
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 0.5,
+      "order": null,
+      "source_row": 218,
+      "kind": "observation",
+      "value": 2.3028955432331024
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 1.0,
+      "order": null,
+      "source_row": 219,
+      "kind": "observation",
+      "value": 3.419435363199488
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 2.0,
+      "order": null,
+      "source_row": 220,
+      "kind": "observation",
+      "value": 3.8667443776820747
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 4.0,
+      "order": null,
+      "source_row": 221,
+      "kind": "observation",
+      "value": 2.917676541435539
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 8.0,
+      "order": null,
+      "source_row": 222,
+      "kind": "observation",
+      "value": 1.202434477907451
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 12.0,
+      "order": null,
+      "source_row": 223,
+      "kind": "observation",
+      "value": 0.4417024668924616
+    },
+    {
+      "subject": "paramhold-025",
+      "time": 24.0,
+      "order": null,
+      "source_row": 224,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 225,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 0.25,
+      "order": null,
+      "source_row": 226,
+      "kind": "observation",
+      "value": 0.6454490589320565
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 0.5,
+      "order": null,
+      "source_row": 227,
+      "kind": "observation",
+      "value": 1.2666019719911898
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 1.0,
+      "order": null,
+      "source_row": 228,
+      "kind": "observation",
+      "value": 1.9340518261105757
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 2.0,
+      "order": null,
+      "source_row": 229,
+      "kind": "observation",
+      "value": 2.0925216097178385
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 4.0,
+      "order": null,
+      "source_row": 230,
+      "kind": "observation",
+      "value": 1.859593653341313
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 8.0,
+      "order": null,
+      "source_row": 231,
+      "kind": "observation",
+      "value": 0.9577440856359052
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 12.0,
+      "order": null,
+      "source_row": 232,
+      "kind": "observation",
+      "value": 0.6973928721614167
+    },
+    {
+      "subject": "paramhold-026",
+      "time": 24.0,
+      "order": null,
+      "source_row": 233,
+      "kind": "observation",
+      "value": 0.05763552737135032
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 234,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 0.25,
+      "order": null,
+      "source_row": 235,
+      "kind": "observation",
+      "value": 0.8037789795667907
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 0.5,
+      "order": null,
+      "source_row": 236,
+      "kind": "observation",
+      "value": 1.677376819529365
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 1.0,
+      "order": null,
+      "source_row": 237,
+      "kind": "observation",
+      "value": 1.8364777353328623
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 2.0,
+      "order": null,
+      "source_row": 238,
+      "kind": "observation",
+      "value": 2.8865752623432566
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 4.0,
+      "order": null,
+      "source_row": 239,
+      "kind": "observation",
+      "value": 1.893511097956625
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 8.0,
+      "order": null,
+      "source_row": 240,
+      "kind": "observation",
+      "value": 1.2679076903645974
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 12.0,
+      "order": null,
+      "source_row": 241,
+      "kind": "observation",
+      "value": 0.7143823120508083
+    },
+    {
+      "subject": "paramhold-027",
+      "time": 24.0,
+      "order": null,
+      "source_row": 242,
+      "kind": "observation",
+      "value": 0.11103945459365111
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 243,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 0.25,
+      "order": null,
+      "source_row": 244,
+      "kind": "observation",
+      "value": 1.267295074624245
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 0.5,
+      "order": null,
+      "source_row": 245,
+      "kind": "observation",
+      "value": 1.781271743928156
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 1.0,
+      "order": null,
+      "source_row": 246,
+      "kind": "observation",
+      "value": 2.989005341374589
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 2.0,
+      "order": null,
+      "source_row": 247,
+      "kind": "observation",
+      "value": 3.5023170415111022
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 4.0,
+      "order": null,
+      "source_row": 248,
+      "kind": "observation",
+      "value": 2.305352828061363
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 8.0,
+      "order": null,
+      "source_row": 249,
+      "kind": "observation",
+      "value": 1.037570820799315
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 12.0,
+      "order": null,
+      "source_row": 250,
+      "kind": "observation",
+      "value": 0.8461333583481252
+    },
+    {
+      "subject": "paramhold-028",
+      "time": 24.0,
+      "order": null,
+      "source_row": 251,
+      "kind": "observation",
+      "value": 0.13765089625605048
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 252,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 0.25,
+      "order": null,
+      "source_row": 253,
+      "kind": "observation",
+      "value": 1.1258796409525165
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 0.5,
+      "order": null,
+      "source_row": 254,
+      "kind": "observation",
+      "value": 2.062000927829428
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 1.0,
+      "order": null,
+      "source_row": 255,
+      "kind": "observation",
+      "value": 2.8880124954222435
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 2.0,
+      "order": null,
+      "source_row": 256,
+      "kind": "observation",
+      "value": 3.535157520822771
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 4.0,
+      "order": null,
+      "source_row": 257,
+      "kind": "observation",
+      "value": 2.9571369548969177
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 8.0,
+      "order": null,
+      "source_row": 258,
+      "kind": "observation",
+      "value": 1.3206984597616638
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 12.0,
+      "order": null,
+      "source_row": 259,
+      "kind": "observation",
+      "value": 0.5553934363797353
+    },
+    {
+      "subject": "paramhold-029",
+      "time": 24.0,
+      "order": null,
+      "source_row": 260,
+      "kind": "observation",
+      "value": 0.14446993167445626
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 261,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 0.25,
+      "order": null,
+      "source_row": 262,
+      "kind": "observation",
+      "value": 0.8216737005876773
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 0.5,
+      "order": null,
+      "source_row": 263,
+      "kind": "observation",
+      "value": 1.8144789459567963
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 1.0,
+      "order": null,
+      "source_row": 264,
+      "kind": "observation",
+      "value": 2.1224819132333677
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 2.0,
+      "order": null,
+      "source_row": 265,
+      "kind": "observation",
+      "value": 2.097876680218609
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 4.0,
+      "order": null,
+      "source_row": 266,
+      "kind": "observation",
+      "value": 1.8005889729245406
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 8.0,
+      "order": null,
+      "source_row": 267,
+      "kind": "observation",
+      "value": 0.9688344301463766
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 12.0,
+      "order": null,
+      "source_row": 268,
+      "kind": "observation",
+      "value": 0.4378557643265776
+    },
+    {
+      "subject": "paramhold-030",
+      "time": 24.0,
+      "order": null,
+      "source_row": 269,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 270,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 0.25,
+      "order": null,
+      "source_row": 271,
+      "kind": "observation",
+      "value": 0.3746640495414754
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 0.5,
+      "order": null,
+      "source_row": 272,
+      "kind": "observation",
+      "value": 0.7630772006946284
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 1.0,
+      "order": null,
+      "source_row": 273,
+      "kind": "observation",
+      "value": 1.2540614989941457
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 2.0,
+      "order": null,
+      "source_row": 274,
+      "kind": "observation",
+      "value": 1.3917868135216447
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 4.0,
+      "order": null,
+      "source_row": 275,
+      "kind": "observation",
+      "value": 1.2479741896001915
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 8.0,
+      "order": null,
+      "source_row": 276,
+      "kind": "observation",
+      "value": 1.1508387905451176
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 12.0,
+      "order": null,
+      "source_row": 277,
+      "kind": "observation",
+      "value": 0.8716813155384587
+    },
+    {
+      "subject": "paramhold-031",
+      "time": 24.0,
+      "order": null,
+      "source_row": 278,
+      "kind": "observation",
+      "value": 0.531110611063387
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 279,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 0.25,
+      "order": null,
+      "source_row": 280,
+      "kind": "observation",
+      "value": 1.9051305484692618
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 0.5,
+      "order": null,
+      "source_row": 281,
+      "kind": "observation",
+      "value": 2.7856926713226957
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 1.0,
+      "order": null,
+      "source_row": 282,
+      "kind": "observation",
+      "value": 3.9000421060706967
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 2.0,
+      "order": null,
+      "source_row": 283,
+      "kind": "observation",
+      "value": 4.52338679399283
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 4.0,
+      "order": null,
+      "source_row": 284,
+      "kind": "observation",
+      "value": 3.3382421911222098
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 8.0,
+      "order": null,
+      "source_row": 285,
+      "kind": "observation",
+      "value": 1.2020472263425572
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 12.0,
+      "order": null,
+      "source_row": 286,
+      "kind": "observation",
+      "value": 0.41854718470242064
+    },
+    {
+      "subject": "paramhold-032",
+      "time": 24.0,
+      "order": null,
+      "source_row": 287,
+      "kind": "observation",
+      "value": 0.08949530417056425
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 288,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 0.25,
+      "order": null,
+      "source_row": 289,
+      "kind": "observation",
+      "value": 0.9365865122950786
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 0.5,
+      "order": null,
+      "source_row": 290,
+      "kind": "observation",
+      "value": 1.2865796756549357
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 1.0,
+      "order": null,
+      "source_row": 291,
+      "kind": "observation",
+      "value": 2.104439102163957
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 2.0,
+      "order": null,
+      "source_row": 292,
+      "kind": "observation",
+      "value": 2.075878816516923
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 4.0,
+      "order": null,
+      "source_row": 293,
+      "kind": "observation",
+      "value": 1.9092548829394291
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 8.0,
+      "order": null,
+      "source_row": 294,
+      "kind": "observation",
+      "value": 0.6283434056139265
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 12.0,
+      "order": null,
+      "source_row": 295,
+      "kind": "observation",
+      "value": 0.15723360277626988
+    },
+    {
+      "subject": "paramhold-033",
+      "time": 24.0,
+      "order": null,
+      "source_row": 296,
+      "kind": "observation",
+      "value": 0.09384654177381022
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 297,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 0.25,
+      "order": null,
+      "source_row": 298,
+      "kind": "observation",
+      "value": 1.8818032405905383
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 0.5,
+      "order": null,
+      "source_row": 299,
+      "kind": "observation",
+      "value": 3.5295677852826275
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 1.0,
+      "order": null,
+      "source_row": 300,
+      "kind": "observation",
+      "value": 4.543682156561267
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 2.0,
+      "order": null,
+      "source_row": 301,
+      "kind": "observation",
+      "value": 4.7211701663062895
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 4.0,
+      "order": null,
+      "source_row": 302,
+      "kind": "observation",
+      "value": 3.1226205474970974
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 8.0,
+      "order": null,
+      "source_row": 303,
+      "kind": "observation",
+      "value": 1.2690910536090296
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 12.0,
+      "order": null,
+      "source_row": 304,
+      "kind": "observation",
+      "value": 0.5352966518252733
+    },
+    {
+      "subject": "paramhold-034",
+      "time": 24.0,
+      "order": null,
+      "source_row": 305,
+      "kind": "observation",
+      "value": 0.06224221993631021
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 306,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 0.25,
+      "order": null,
+      "source_row": 307,
+      "kind": "observation",
+      "value": 1.1970920738003628
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 0.5,
+      "order": null,
+      "source_row": 308,
+      "kind": "observation",
+      "value": 1.7905523968034083
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 1.0,
+      "order": null,
+      "source_row": 309,
+      "kind": "observation",
+      "value": 2.4303870864282353
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 2.0,
+      "order": null,
+      "source_row": 310,
+      "kind": "observation",
+      "value": 2.684827787532151
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 4.0,
+      "order": null,
+      "source_row": 311,
+      "kind": "observation",
+      "value": 1.944585234897123
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 8.0,
+      "order": null,
+      "source_row": 312,
+      "kind": "observation",
+      "value": 1.229955351170713
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 12.0,
+      "order": null,
+      "source_row": 313,
+      "kind": "observation",
+      "value": 0.6022008935772636
+    },
+    {
+      "subject": "paramhold-035",
+      "time": 24.0,
+      "order": null,
+      "source_row": 314,
+      "kind": "observation",
+      "value": 0.024281531236247787
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 315,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 0.25,
+      "order": null,
+      "source_row": 316,
+      "kind": "observation",
+      "value": 0.8232136996293427
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 0.5,
+      "order": null,
+      "source_row": 317,
+      "kind": "observation",
+      "value": 1.4335790077221326
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 1.0,
+      "order": null,
+      "source_row": 318,
+      "kind": "observation",
+      "value": 1.7430064415198812
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 2.0,
+      "order": null,
+      "source_row": 319,
+      "kind": "observation",
+      "value": 2.529623458499649
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 4.0,
+      "order": null,
+      "source_row": 320,
+      "kind": "observation",
+      "value": 1.9395228449928121
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 8.0,
+      "order": null,
+      "source_row": 321,
+      "kind": "observation",
+      "value": 1.4181105170961539
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 12.0,
+      "order": null,
+      "source_row": 322,
+      "kind": "observation",
+      "value": 0.7365605925626354
+    },
+    {
+      "subject": "paramhold-036",
+      "time": 24.0,
+      "order": null,
+      "source_row": 323,
+      "kind": "observation",
+      "value": 0.2677723075399649
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 324,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 0.25,
+      "order": null,
+      "source_row": 325,
+      "kind": "observation",
+      "value": 0.9477974280760549
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 0.5,
+      "order": null,
+      "source_row": 326,
+      "kind": "observation",
+      "value": 1.341879022659947
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 1.0,
+      "order": null,
+      "source_row": 327,
+      "kind": "observation",
+      "value": 2.257782454413379
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 2.0,
+      "order": null,
+      "source_row": 328,
+      "kind": "observation",
+      "value": 2.2944731052762455
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 4.0,
+      "order": null,
+      "source_row": 329,
+      "kind": "observation",
+      "value": 1.773438546872979
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 8.0,
+      "order": null,
+      "source_row": 330,
+      "kind": "observation",
+      "value": 1.1947259620315749
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 12.0,
+      "order": null,
+      "source_row": 331,
+      "kind": "observation",
+      "value": 0.6221023733009304
+    },
+    {
+      "subject": "paramhold-037",
+      "time": 24.0,
+      "order": null,
+      "source_row": 332,
+      "kind": "observation",
+      "value": 0.09366599531454892
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 333,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 0.25,
+      "order": null,
+      "source_row": 334,
+      "kind": "observation",
+      "value": 1.5667106270482163
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 0.5,
+      "order": null,
+      "source_row": 335,
+      "kind": "observation",
+      "value": 3.551346045570156
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 1.0,
+      "order": null,
+      "source_row": 336,
+      "kind": "observation",
+      "value": 4.379853325662535
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 2.0,
+      "order": null,
+      "source_row": 337,
+      "kind": "observation",
+      "value": 5.111732113613118
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 4.0,
+      "order": null,
+      "source_row": 338,
+      "kind": "observation",
+      "value": 3.155650374093415
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 8.0,
+      "order": null,
+      "source_row": 339,
+      "kind": "observation",
+      "value": 1.2271865242766766
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 12.0,
+      "order": null,
+      "source_row": 340,
+      "kind": "observation",
+      "value": 0.3522670082333227
+    },
+    {
+      "subject": "paramhold-038",
+      "time": 24.0,
+      "order": null,
+      "source_row": 341,
+      "kind": "observation",
+      "value": 0.06304070154252117
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 342,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 0.25,
+      "order": null,
+      "source_row": 343,
+      "kind": "observation",
+      "value": 1.6073290525930843
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 0.5,
+      "order": null,
+      "source_row": 344,
+      "kind": "observation",
+      "value": 2.42538679907478
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 1.0,
+      "order": null,
+      "source_row": 345,
+      "kind": "observation",
+      "value": 4.039599417920113
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 2.0,
+      "order": null,
+      "source_row": 346,
+      "kind": "observation",
+      "value": 3.9528288072688764
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 4.0,
+      "order": null,
+      "source_row": 347,
+      "kind": "observation",
+      "value": 2.7674023890121267
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 8.0,
+      "order": null,
+      "source_row": 348,
+      "kind": "observation",
+      "value": 0.8773225278968294
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 12.0,
+      "order": null,
+      "source_row": 349,
+      "kind": "observation",
+      "value": 0.27939163815777296
+    },
+    {
+      "subject": "paramhold-039",
+      "time": 24.0,
+      "order": null,
+      "source_row": 350,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 351,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 0.25,
+      "order": null,
+      "source_row": 352,
+      "kind": "observation",
+      "value": 1.1410602349755006
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 0.5,
+      "order": null,
+      "source_row": 353,
+      "kind": "observation",
+      "value": 1.8000583714677738
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 1.0,
+      "order": null,
+      "source_row": 354,
+      "kind": "observation",
+      "value": 2.5592724848900787
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 2.0,
+      "order": null,
+      "source_row": 355,
+      "kind": "observation",
+      "value": 3.056262645439852
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 4.0,
+      "order": null,
+      "source_row": 356,
+      "kind": "observation",
+      "value": 2.2829484389910273
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 8.0,
+      "order": null,
+      "source_row": 357,
+      "kind": "observation",
+      "value": 1.0304824993830446
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 12.0,
+      "order": null,
+      "source_row": 358,
+      "kind": "observation",
+      "value": 0.5527072735016313
+    },
+    {
+      "subject": "paramhold-040",
+      "time": 24.0,
+      "order": null,
+      "source_row": 359,
+      "kind": "observation",
+      "value": 0.10377205770453939
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 360,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 0.25,
+      "order": null,
+      "source_row": 361,
+      "kind": "observation",
+      "value": 0.9911452092660312
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 0.5,
+      "order": null,
+      "source_row": 362,
+      "kind": "observation",
+      "value": 1.8200930125454
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 1.0,
+      "order": null,
+      "source_row": 363,
+      "kind": "observation",
+      "value": 2.1155683643100396
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 2.0,
+      "order": null,
+      "source_row": 364,
+      "kind": "observation",
+      "value": 2.8000378056536044
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 4.0,
+      "order": null,
+      "source_row": 365,
+      "kind": "observation",
+      "value": 1.9979059807086372
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 8.0,
+      "order": null,
+      "source_row": 366,
+      "kind": "observation",
+      "value": 1.2027033230250814
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 12.0,
+      "order": null,
+      "source_row": 367,
+      "kind": "observation",
+      "value": 0.5105095745831475
+    },
+    {
+      "subject": "paramhold-041",
+      "time": 24.0,
+      "order": null,
+      "source_row": 368,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 369,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 0.25,
+      "order": null,
+      "source_row": 370,
+      "kind": "observation",
+      "value": 1.7804605778545675
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 0.5,
+      "order": null,
+      "source_row": 371,
+      "kind": "observation",
+      "value": 2.9347057877162697
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 1.0,
+      "order": null,
+      "source_row": 372,
+      "kind": "observation",
+      "value": 3.7222375936815153
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 2.0,
+      "order": null,
+      "source_row": 373,
+      "kind": "observation",
+      "value": 3.7685752827544245
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 4.0,
+      "order": null,
+      "source_row": 374,
+      "kind": "observation",
+      "value": 2.0342511705885102
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 8.0,
+      "order": null,
+      "source_row": 375,
+      "kind": "observation",
+      "value": 0.3530764017316286
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 12.0,
+      "order": null,
+      "source_row": 376,
+      "kind": "observation",
+      "value": 0.11795936637800779
+    },
+    {
+      "subject": "paramhold-042",
+      "time": 24.0,
+      "order": null,
+      "source_row": 377,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 378,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 0.25,
+      "order": null,
+      "source_row": 379,
+      "kind": "observation",
+      "value": 1.2834271912176594
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 0.5,
+      "order": null,
+      "source_row": 380,
+      "kind": "observation",
+      "value": 1.8039445979572082
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 1.0,
+      "order": null,
+      "source_row": 381,
+      "kind": "observation",
+      "value": 3.818903101339211
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 2.0,
+      "order": null,
+      "source_row": 382,
+      "kind": "observation",
+      "value": 3.4157433674831954
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 4.0,
+      "order": null,
+      "source_row": 383,
+      "kind": "observation",
+      "value": 2.8450752399714316
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 8.0,
+      "order": null,
+      "source_row": 384,
+      "kind": "observation",
+      "value": 1.4720287767224873
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 12.0,
+      "order": null,
+      "source_row": 385,
+      "kind": "observation",
+      "value": 0.824804105457339
+    },
+    {
+      "subject": "paramhold-043",
+      "time": 24.0,
+      "order": null,
+      "source_row": 386,
+      "kind": "observation",
+      "value": 0.14535202331082075
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 387,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 0.25,
+      "order": null,
+      "source_row": 388,
+      "kind": "observation",
+      "value": 0.47461249462390653
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 0.5,
+      "order": null,
+      "source_row": 389,
+      "kind": "observation",
+      "value": 0.9568283024493207
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 1.0,
+      "order": null,
+      "source_row": 390,
+      "kind": "observation",
+      "value": 1.1927448332949782
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 2.0,
+      "order": null,
+      "source_row": 391,
+      "kind": "observation",
+      "value": 1.6072771280120042
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 4.0,
+      "order": null,
+      "source_row": 392,
+      "kind": "observation",
+      "value": 1.8054484315811725
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 8.0,
+      "order": null,
+      "source_row": 393,
+      "kind": "observation",
+      "value": 1.015770063407953
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 12.0,
+      "order": null,
+      "source_row": 394,
+      "kind": "observation",
+      "value": 0.7205455952947807
+    },
+    {
+      "subject": "paramhold-044",
+      "time": 24.0,
+      "order": null,
+      "source_row": 395,
+      "kind": "observation",
+      "value": 0.2565862327956038
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 396,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 0.25,
+      "order": null,
+      "source_row": 397,
+      "kind": "observation",
+      "value": 0.8133295512122973
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 0.5,
+      "order": null,
+      "source_row": 398,
+      "kind": "observation",
+      "value": 1.8111828029504276
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 1.0,
+      "order": null,
+      "source_row": 399,
+      "kind": "observation",
+      "value": 2.62152045192138
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 2.0,
+      "order": null,
+      "source_row": 400,
+      "kind": "observation",
+      "value": 3.9921419777573086
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 4.0,
+      "order": null,
+      "source_row": 401,
+      "kind": "observation",
+      "value": 3.467924471088301
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 8.0,
+      "order": null,
+      "source_row": 402,
+      "kind": "observation",
+      "value": 2.253497652600179
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 12.0,
+      "order": null,
+      "source_row": 403,
+      "kind": "observation",
+      "value": 1.5847548490491394
+    },
+    {
+      "subject": "paramhold-045",
+      "time": 24.0,
+      "order": null,
+      "source_row": 404,
+      "kind": "observation",
+      "value": 0.5040567275882369
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 405,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 0.25,
+      "order": null,
+      "source_row": 406,
+      "kind": "observation",
+      "value": 0.6959577444435153
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 0.5,
+      "order": null,
+      "source_row": 407,
+      "kind": "observation",
+      "value": 1.1729574860074279
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 1.0,
+      "order": null,
+      "source_row": 408,
+      "kind": "observation",
+      "value": 1.6407816224578728
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 2.0,
+      "order": null,
+      "source_row": 409,
+      "kind": "observation",
+      "value": 1.8389711580364856
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 4.0,
+      "order": null,
+      "source_row": 410,
+      "kind": "observation",
+      "value": 1.935728124511321
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 8.0,
+      "order": null,
+      "source_row": 411,
+      "kind": "observation",
+      "value": 1.2301171579015258
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 12.0,
+      "order": null,
+      "source_row": 412,
+      "kind": "observation",
+      "value": 0.9312445849104338
+    },
+    {
+      "subject": "paramhold-046",
+      "time": 24.0,
+      "order": null,
+      "source_row": 413,
+      "kind": "observation",
+      "value": 0.42591815904306296
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 414,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 0.25,
+      "order": null,
+      "source_row": 415,
+      "kind": "observation",
+      "value": 1.4196227256096106
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 0.5,
+      "order": null,
+      "source_row": 416,
+      "kind": "observation",
+      "value": 2.3726916580692685
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 1.0,
+      "order": null,
+      "source_row": 417,
+      "kind": "observation",
+      "value": 2.867677376327618
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 2.0,
+      "order": null,
+      "source_row": 418,
+      "kind": "observation",
+      "value": 3.0339909175441533
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 4.0,
+      "order": null,
+      "source_row": 419,
+      "kind": "observation",
+      "value": 2.0252733903293496
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 8.0,
+      "order": null,
+      "source_row": 420,
+      "kind": "observation",
+      "value": 0.3324316083729909
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 12.0,
+      "order": null,
+      "source_row": 421,
+      "kind": "observation",
+      "value": 0.14978821167996717
+    },
+    {
+      "subject": "paramhold-047",
+      "time": 24.0,
+      "order": null,
+      "source_row": 422,
+      "kind": "observation",
+      "value": 0.04316150887340059
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 423,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 0.25,
+      "order": null,
+      "source_row": 424,
+      "kind": "observation",
+      "value": 0.632813451062118
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 0.5,
+      "order": null,
+      "source_row": 425,
+      "kind": "observation",
+      "value": 1.5121091879437811
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 1.0,
+      "order": null,
+      "source_row": 426,
+      "kind": "observation",
+      "value": 1.6861005675415406
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 2.0,
+      "order": null,
+      "source_row": 427,
+      "kind": "observation",
+      "value": 2.1003468384754873
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 4.0,
+      "order": null,
+      "source_row": 428,
+      "kind": "observation",
+      "value": 1.9029780288086797
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 8.0,
+      "order": null,
+      "source_row": 429,
+      "kind": "observation",
+      "value": 0.8730401266865253
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 12.0,
+      "order": null,
+      "source_row": 430,
+      "kind": "observation",
+      "value": 0.527503720049547
+    },
+    {
+      "subject": "paramhold-048",
+      "time": 24.0,
+      "order": null,
+      "source_row": 431,
+      "kind": "observation",
+      "value": 0.04700229693018566
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 432,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 0.25,
+      "order": null,
+      "source_row": 433,
+      "kind": "observation",
+      "value": 0.8129626237655115
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 0.5,
+      "order": null,
+      "source_row": 434,
+      "kind": "observation",
+      "value": 1.3326483639444713
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 1.0,
+      "order": null,
+      "source_row": 435,
+      "kind": "observation",
+      "value": 1.8987928009711927
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 2.0,
+      "order": null,
+      "source_row": 436,
+      "kind": "observation",
+      "value": 2.1924228829984393
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 4.0,
+      "order": null,
+      "source_row": 437,
+      "kind": "observation",
+      "value": 2.6216119352357676
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 8.0,
+      "order": null,
+      "source_row": 438,
+      "kind": "observation",
+      "value": 1.6762209620350053
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 12.0,
+      "order": null,
+      "source_row": 439,
+      "kind": "observation",
+      "value": 1.065782161710724
+    },
+    {
+      "subject": "paramhold-049",
+      "time": 24.0,
+      "order": null,
+      "source_row": 440,
+      "kind": "observation",
+      "value": 0.2643417264099851
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 441,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 0.25,
+      "order": null,
+      "source_row": 442,
+      "kind": "observation",
+      "value": 1.341722574482526
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 0.5,
+      "order": null,
+      "source_row": 443,
+      "kind": "observation",
+      "value": 2.184063954511472
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 1.0,
+      "order": null,
+      "source_row": 444,
+      "kind": "observation",
+      "value": 3.1965199816697547
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 2.0,
+      "order": null,
+      "source_row": 445,
+      "kind": "observation",
+      "value": 4.3026017016957425
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 4.0,
+      "order": null,
+      "source_row": 446,
+      "kind": "observation",
+      "value": 2.696463709167173
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 8.0,
+      "order": null,
+      "source_row": 447,
+      "kind": "observation",
+      "value": 0.7229337134633395
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 12.0,
+      "order": null,
+      "source_row": 448,
+      "kind": "observation",
+      "value": 0.37023302380989587
+    },
+    {
+      "subject": "paramhold-050",
+      "time": 24.0,
+      "order": null,
+      "source_row": 449,
+      "kind": "observation",
+      "value": 0.07343486790413055
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 450,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 0.25,
+      "order": null,
+      "source_row": 451,
+      "kind": "observation",
+      "value": 1.0268472363454009
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 0.5,
+      "order": null,
+      "source_row": 452,
+      "kind": "observation",
+      "value": 1.6753644919370616
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 1.0,
+      "order": null,
+      "source_row": 453,
+      "kind": "observation",
+      "value": 3.0790619259462324
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 2.0,
+      "order": null,
+      "source_row": 454,
+      "kind": "observation",
+      "value": 3.208917578788064
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 4.0,
+      "order": null,
+      "source_row": 455,
+      "kind": "observation",
+      "value": 2.507456769073716
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 8.0,
+      "order": null,
+      "source_row": 456,
+      "kind": "observation",
+      "value": 1.5165405836296018
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 12.0,
+      "order": null,
+      "source_row": 457,
+      "kind": "observation",
+      "value": 1.0742489931916186
+    },
+    {
+      "subject": "paramhold-051",
+      "time": 24.0,
+      "order": null,
+      "source_row": 458,
+      "kind": "observation",
+      "value": 0.16853730640471268
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 459,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 0.25,
+      "order": null,
+      "source_row": 460,
+      "kind": "observation",
+      "value": 0.6524663330230721
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 0.5,
+      "order": null,
+      "source_row": 461,
+      "kind": "observation",
+      "value": 0.9519418775324077
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 1.0,
+      "order": null,
+      "source_row": 462,
+      "kind": "observation",
+      "value": 1.7936722950631354
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 2.0,
+      "order": null,
+      "source_row": 463,
+      "kind": "observation",
+      "value": 1.9514824014802035
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 4.0,
+      "order": null,
+      "source_row": 464,
+      "kind": "observation",
+      "value": 2.0458777960715673
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 8.0,
+      "order": null,
+      "source_row": 465,
+      "kind": "observation",
+      "value": 1.1654136480353918
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 12.0,
+      "order": null,
+      "source_row": 466,
+      "kind": "observation",
+      "value": 0.7561853573418182
+    },
+    {
+      "subject": "paramhold-052",
+      "time": 24.0,
+      "order": null,
+      "source_row": 467,
+      "kind": "observation",
+      "value": 0.10691631289472626
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 468,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 0.25,
+      "order": null,
+      "source_row": 469,
+      "kind": "observation",
+      "value": 0.7680517963353926
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 0.5,
+      "order": null,
+      "source_row": 470,
+      "kind": "observation",
+      "value": 1.1887416196337544
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 1.0,
+      "order": null,
+      "source_row": 471,
+      "kind": "observation",
+      "value": 1.9311211850230514
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 2.0,
+      "order": null,
+      "source_row": 472,
+      "kind": "observation",
+      "value": 2.2578511213629398
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 4.0,
+      "order": null,
+      "source_row": 473,
+      "kind": "observation",
+      "value": 2.9035785180210163
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 8.0,
+      "order": null,
+      "source_row": 474,
+      "kind": "observation",
+      "value": 2.1628549142843183
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 12.0,
+      "order": null,
+      "source_row": 475,
+      "kind": "observation",
+      "value": 1.2998626090398986
+    },
+    {
+      "subject": "paramhold-053",
+      "time": 24.0,
+      "order": null,
+      "source_row": 476,
+      "kind": "observation",
+      "value": 0.6525007731004314
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 477,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 0.25,
+      "order": null,
+      "source_row": 478,
+      "kind": "observation",
+      "value": 1.5020822231665931
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 0.5,
+      "order": null,
+      "source_row": 479,
+      "kind": "observation",
+      "value": 2.5131030686450164
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 1.0,
+      "order": null,
+      "source_row": 480,
+      "kind": "observation",
+      "value": 3.9947632102233612
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 2.0,
+      "order": null,
+      "source_row": 481,
+      "kind": "observation",
+      "value": 4.365318237692841
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 4.0,
+      "order": null,
+      "source_row": 482,
+      "kind": "observation",
+      "value": 3.189617641132669
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 8.0,
+      "order": null,
+      "source_row": 483,
+      "kind": "observation",
+      "value": 1.0552467989846355
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 12.0,
+      "order": null,
+      "source_row": 484,
+      "kind": "observation",
+      "value": 0.5995855858000159
+    },
+    {
+      "subject": "paramhold-054",
+      "time": 24.0,
+      "order": null,
+      "source_row": 485,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 486,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 0.25,
+      "order": null,
+      "source_row": 487,
+      "kind": "observation",
+      "value": 1.3219613797761762
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 0.5,
+      "order": null,
+      "source_row": 488,
+      "kind": "observation",
+      "value": 2.862366553016822
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 1.0,
+      "order": null,
+      "source_row": 489,
+      "kind": "observation",
+      "value": 3.911354346582847
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 2.0,
+      "order": null,
+      "source_row": 490,
+      "kind": "observation",
+      "value": 4.382346038029319
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 4.0,
+      "order": null,
+      "source_row": 491,
+      "kind": "observation",
+      "value": 3.1818206771127335
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 8.0,
+      "order": null,
+      "source_row": 492,
+      "kind": "observation",
+      "value": 1.9648162134356362
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 12.0,
+      "order": null,
+      "source_row": 493,
+      "kind": "observation",
+      "value": 1.1914044198472393
+    },
+    {
+      "subject": "paramhold-055",
+      "time": 24.0,
+      "order": null,
+      "source_row": 494,
+      "kind": "observation",
+      "value": 0.23302019447500516
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 495,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 0.25,
+      "order": null,
+      "source_row": 496,
+      "kind": "observation",
+      "value": 1.1315555120761667
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 0.5,
+      "order": null,
+      "source_row": 497,
+      "kind": "observation",
+      "value": 2.4610088789866853
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 1.0,
+      "order": null,
+      "source_row": 498,
+      "kind": "observation",
+      "value": 3.054905222647291
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 2.0,
+      "order": null,
+      "source_row": 499,
+      "kind": "observation",
+      "value": 3.6088093504448713
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 4.0,
+      "order": null,
+      "source_row": 500,
+      "kind": "observation",
+      "value": 1.934283380233387
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 8.0,
+      "order": null,
+      "source_row": 501,
+      "kind": "observation",
+      "value": 0.686962855723789
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 12.0,
+      "order": null,
+      "source_row": 502,
+      "kind": "observation",
+      "value": 0.1530688856860462
+    },
+    {
+      "subject": "paramhold-056",
+      "time": 24.0,
+      "order": null,
+      "source_row": 503,
+      "kind": "observation",
+      "value": 0.059075972585688766
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 504,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 0.25,
+      "order": null,
+      "source_row": 505,
+      "kind": "observation",
+      "value": 1.0030295842773755
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 0.5,
+      "order": null,
+      "source_row": 506,
+      "kind": "observation",
+      "value": 2.027587722572979
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 1.0,
+      "order": null,
+      "source_row": 507,
+      "kind": "observation",
+      "value": 2.633566076524636
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 2.0,
+      "order": null,
+      "source_row": 508,
+      "kind": "observation",
+      "value": 2.846649959316091
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 4.0,
+      "order": null,
+      "source_row": 509,
+      "kind": "observation",
+      "value": 1.9140192954364683
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 8.0,
+      "order": null,
+      "source_row": 510,
+      "kind": "observation",
+      "value": 0.7044856687792527
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 12.0,
+      "order": null,
+      "source_row": 511,
+      "kind": "observation",
+      "value": 0.360716749401368
+    },
+    {
+      "subject": "paramhold-057",
+      "time": 24.0,
+      "order": null,
+      "source_row": 512,
+      "kind": "observation",
+      "value": 1e-06
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 513,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 0.25,
+      "order": null,
+      "source_row": 514,
+      "kind": "observation",
+      "value": 0.5037933212975414
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 0.5,
+      "order": null,
+      "source_row": 515,
+      "kind": "observation",
+      "value": 0.8507460283154706
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 1.0,
+      "order": null,
+      "source_row": 516,
+      "kind": "observation",
+      "value": 1.8337477356016474
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 2.0,
+      "order": null,
+      "source_row": 517,
+      "kind": "observation",
+      "value": 1.7735131754647862
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 4.0,
+      "order": null,
+      "source_row": 518,
+      "kind": "observation",
+      "value": 1.868089102536129
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 8.0,
+      "order": null,
+      "source_row": 519,
+      "kind": "observation",
+      "value": 0.8195223869180033
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 12.0,
+      "order": null,
+      "source_row": 520,
+      "kind": "observation",
+      "value": 0.6372060534474311
+    },
+    {
+      "subject": "paramhold-058",
+      "time": 24.0,
+      "order": null,
+      "source_row": 521,
+      "kind": "observation",
+      "value": 0.15097062062449884
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 522,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 0.25,
+      "order": null,
+      "source_row": 523,
+      "kind": "observation",
+      "value": 0.8549110675817693
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 0.5,
+      "order": null,
+      "source_row": 524,
+      "kind": "observation",
+      "value": 1.6965115956592003
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 1.0,
+      "order": null,
+      "source_row": 525,
+      "kind": "observation",
+      "value": 2.387567206888827
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 2.0,
+      "order": null,
+      "source_row": 526,
+      "kind": "observation",
+      "value": 2.841309610170592
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 4.0,
+      "order": null,
+      "source_row": 527,
+      "kind": "observation",
+      "value": 2.1151268974435076
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 8.0,
+      "order": null,
+      "source_row": 528,
+      "kind": "observation",
+      "value": 1.1347429487258975
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 12.0,
+      "order": null,
+      "source_row": 529,
+      "kind": "observation",
+      "value": 0.5666342656499977
+    },
+    {
+      "subject": "paramhold-059",
+      "time": 24.0,
+      "order": null,
+      "source_row": 530,
+      "kind": "observation",
+      "value": 0.011073264571256049
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 0.0,
+      "order": 0,
+      "source_row": 531,
+      "kind": "dose",
+      "administration": "extravascular",
+      "amount": 100.0
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 0.25,
+      "order": null,
+      "source_row": 532,
+      "kind": "observation",
+      "value": 0.7864875159884053
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 0.5,
+      "order": null,
+      "source_row": 533,
+      "kind": "observation",
+      "value": 2.2249767360312918
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 1.0,
+      "order": null,
+      "source_row": 534,
+      "kind": "observation",
+      "value": 2.3860889058110657
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 2.0,
+      "order": null,
+      "source_row": 535,
+      "kind": "observation",
+      "value": 3.2757148096933117
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 4.0,
+      "order": null,
+      "source_row": 536,
+      "kind": "observation",
+      "value": 2.1562183654942157
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 8.0,
+      "order": null,
+      "source_row": 537,
+      "kind": "observation",
+      "value": 1.387406681126155
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 12.0,
+      "order": null,
+      "source_row": 538,
+      "kind": "observation",
+      "value": 0.673820580560754
+    },
+    {
+      "subject": "paramhold-060",
+      "time": 24.0,
+      "order": null,
+      "source_row": 539,
+      "kind": "observation",
+      "value": 0.16340886011743241
+    }
+  ]
+}

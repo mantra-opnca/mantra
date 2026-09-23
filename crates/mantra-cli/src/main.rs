@@ -127,6 +127,12 @@ enum Command {
         threads: Option<usize>,
         #[arg(long)]
         capture_failures: bool,
+        /// Issue #199: see `Command::Fit`'s own doc comment. `simulate`/`evaluate-population`/
+        /// `diagnostics` are the entry points a held-*zero* (deterministic) Omega group actually
+        /// reaches — unlike `fit`, which rejects it — so this is where that boundary case is
+        /// exercised from the CLI.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -143,6 +149,9 @@ enum Command {
         unidentifiable_eta_policy: String,
         #[arg(long, default_value_t = 0.01)]
         identifiability_threshold: f64,
+        /// Issue #199: see `Command::Simulate`'s own doc comment.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -163,6 +172,9 @@ enum Command {
         /// expensive `geometry_first`) with no per-subject detail when omitted.
         #[arg(long)]
         occasion_diagnostics_request: Option<PathBuf>,
+        /// Issue #199: see `Command::Simulate`'s own doc comment.
+        #[arg(long)]
+        held_request: Option<PathBuf>,
         #[arg(long)]
         output: Option<PathBuf>,
         #[arg(long)]
@@ -766,6 +778,30 @@ fn load(
     Ok((package, population))
 }
 
+/// Loads and applies a `--held-request` flag (issue #199), shared by every CLI entry point that
+/// accepts one (`fit`, `simulate`, `evaluate-population`, `diagnostics`): resolves the request
+/// against `package`'s own declared model, then applies it to `plan`. A `None` path is a no-op
+/// (`plan` returned unchanged), so every existing caller without the flag is unaffected.
+fn apply_held_request(
+    plan: model::ExecutableModelPlan,
+    package: &model::ModelPackage,
+    held_request: Option<&Path>,
+) -> Result<(
+    model::ExecutableModelPlan,
+    Option<model::held::HeldParameterRequest>,
+)> {
+    let Some(path) = held_request else {
+        return Ok((plan, None));
+    };
+    let request = load_held_parameter_request(path)?;
+    let held = model::held::resolve_held_parameters(&package.scientific_model, &request)
+        .map_err(anyhow::Error::msg)?;
+    let plan = plan
+        .with_held_parameters(&held)
+        .map_err(anyhow::Error::msg)?;
+    Ok((plan, Some(request)))
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let solver_telemetry = cli.solver_telemetry.clone();
@@ -855,12 +891,19 @@ fn run(cli: Cli) -> Result<()> {
             allow_unqualified_parameter_uncertainty,
             threads,
             capture_failures,
+            held_request,
             output,
             bundle,
             overwrite,
         } => {
+            anyhow::ensure!(
+                held_request.is_none() || parameter_uncertainty_report.is_none(),
+                "--held-request is not yet supported together with --parameter-uncertainty-report"
+            );
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
             if let Some(uncertainty_path) = parameter_uncertainty_report {
                 let uncertainty: fit::ParameterUncertaintyReport = read_json(&uncertainty_path)?;
@@ -1005,10 +1048,13 @@ fn run(cli: Cli) -> Result<()> {
             capture_failures,
             unidentifiable_eta_policy,
             identifiability_threshold,
+            held_request,
             output,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
             let policy = model::RuntimePolicy {
                 capture_subject_failures: capture_failures,
                 unidentifiable_eta_policy: parse_unidentifiable_eta_policy(
@@ -1030,6 +1076,7 @@ fn run(cli: Cli) -> Result<()> {
             enable_shash,
             disable_shash,
             occasion_diagnostics_request,
+            held_request,
             output,
             bundle,
             overwrite,
@@ -1037,6 +1084,8 @@ fn run(cli: Cli) -> Result<()> {
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
+            let (plan, _held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
             let policy = model::RuntimePolicy {
                 generic_ode_solver,
                 capture_subject_failures: capture_failures,
@@ -1442,20 +1491,8 @@ fn run(cli: Cli) -> Result<()> {
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = package.compile().map_err(anyhow::Error::msg)?;
-            let held_request_document = held_request
-                .as_deref()
-                .map(load_held_parameter_request)
-                .transpose()?;
-            let plan = match &held_request_document {
-                Some(request) => {
-                    let held =
-                        model::held::resolve_held_parameters(&package.scientific_model, request)
-                            .map_err(anyhow::Error::msg)?;
-                    plan.with_held_parameters(&held)
-                        .map_err(anyhow::Error::msg)?
-                }
-                None => plan,
-            };
+            let (plan, held_request_document) =
+                apply_held_request(plan, &package, held_request.as_deref())?;
             let config = fit::FitConfig {
                 max_iterations,
                 fixed_effect_metric: fixed_effect_metric.parse().map_err(anyhow::Error::msg)?,

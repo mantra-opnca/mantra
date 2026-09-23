@@ -1,0 +1,5710 @@
+{
+  "objective_name": "LaplaceContinuous",
+  "status": "converged",
+  "objective": 869.4339781510945,
+  "total_subjects": 60,
+  "evaluated_subjects": 60,
+  "failed_subjects": 0,
+  "subjects": [
+    {
+      "subject": "paramhold-001",
+      "eta": [
+        0.0,
+        -0.4852961954825326
+      ],
+      "conditional_nll": -5.29165767729194,
+      "laplace_nll": -3.082551901873253,
+      "hessian_log_determinant": 6.256088617246719,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 3.5309639656588843e-9,
+      "predictions": [
+        {
+          "subject": "paramhold-001",
+          "time": 0.25,
+          "source_row": 1,
+          "prediction": 2.018063187871898,
+          "record_state": "observed",
+          "observation": 2.0439777244755213,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-001",
+          "time": 0.5,
+          "source_row": 2,
+          "prediction": 3.3556299057016874,
+          "record_state": "observed",
+          "observation": 3.53077465032648,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-001",
+          "time": 1.0,
+          "source_row": 3,
+          "prediction": 4.694046229769939,
+          "record_state": "observed",
+          "observation": 4.749170646830057,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-001",
+          "time": 2.0,
+          "source_row": 4,
+          "prediction": 4.805629599576074,
+          "record_state": "observed",
+          "observation": 4.81907688844003,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-001",
+          "time": 4.0,
+          "source_row": 5,
+          "prediction": 2.9450605936604632,
+          "record_state": "observed",
+          "observation": 2.96103255993765,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-001",
+          "time": 8.0,
+          "source_row": 6,
+          "prediction": 0.8270805615383481,
+          "record_state": "observed",
+          "observation": 0.849529530259114,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-001",
+          "time": 12.0,
+          "source_row": 7,
+          "prediction": 0.22566722618185484,
+          "record_state": "observed",
+          "observation": 0.22408083406788612,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-001",
+          "time": 24.0,
+          "source_row": 8,
+          "prediction": 0.004571832955423197,
+          "record_state": "observed",
+          "observation": 0.013088779683437234,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-002",
+      "eta": [
+        0.0,
+        -0.2795562454797967
+      ],
+      "conditional_nll": 16.2759141771987,
+      "laplace_nll": 18.717070852284788,
+      "hessian_log_determinant": 6.720190416581521,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 4.3422443418705825e-10,
+      "predictions": [
+        {
+          "subject": "paramhold-002",
+          "time": 0.25,
+          "source_row": 10,
+          "prediction": 1.6557196815412807,
+          "record_state": "observed",
+          "observation": 1.9866536505257404,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-002",
+          "time": 0.5,
+          "source_row": 11,
+          "prediction": 2.7763605544100662,
+          "record_state": "observed",
+          "observation": 2.297514180288628,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-002",
+          "time": 1.0,
+          "source_row": 12,
+          "prediction": 3.9561189553526868,
+          "record_state": "observed",
+          "observation": 5.338195153146666,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-002",
+          "time": 2.0,
+          "source_row": 13,
+          "prediction": 4.228210098333042,
+          "record_state": "observed",
+          "observation": 5.184640139126297,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-002",
+          "time": 4.0,
+          "source_row": 14,
+          "prediction": 2.8747673858345606,
+          "record_state": "observed",
+          "observation": 3.1481055430816824,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-002",
+          "time": 8.0,
+          "source_row": 15,
+          "prediction": 1.0215982573486542,
+          "record_state": "observed",
+          "observation": 1.5098493368207342,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-002",
+          "time": 12.0,
+          "source_row": 16,
+          "prediction": 0.35482979982063545,
+          "record_state": "observed",
+          "observation": 0.4483153285179266,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-002",
+          "time": 24.0,
+          "source_row": 17,
+          "prediction": 0.01484330389353662,
+          "record_state": "observed",
+          "observation": 0.030353565006872862,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-003",
+      "eta": [
+        0.0,
+        0.7898998458806046
+      ],
+      "conditional_nll": -1.543188475144194,
+      "laplace_nll": 0.5911114052227195,
+      "hessian_log_determinant": 6.106476827143172,
+      "iterations": 6,
+      "converged": true,
+      "gradient_norm": 8.505196547048399e-11,
+      "predictions": [
+        {
+          "subject": "paramhold-003",
+          "time": 0.25,
+          "source_row": 19,
+          "prediction": 0.5812467301791429,
+          "record_state": "observed",
+          "observation": 0.5309422296136295,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-003",
+          "time": 0.5,
+          "source_row": 20,
+          "prediction": 0.9988023443547258,
+          "record_state": "observed",
+          "observation": 0.9878828957138371,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-003",
+          "time": 1.0,
+          "source_row": 21,
+          "prediction": 1.5026354853431567,
+          "record_state": "observed",
+          "observation": 1.6587993785778867,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-003",
+          "time": 2.0,
+          "source_row": 22,
+          "prediction": 1.8248224556805,
+          "record_state": "observed",
+          "observation": 1.9432528709636483,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-003",
+          "time": 4.0,
+          "source_row": 23,
+          "prediction": 1.6873940013938051,
+          "record_state": "observed",
+          "observation": 1.7531470208351794,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-003",
+          "time": 8.0,
+          "source_row": 24,
+          "prediction": 1.1874835143415656,
+          "record_state": "observed",
+          "observation": 1.3456149035809963,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-003",
+          "time": 12.0,
+          "source_row": 25,
+          "prediction": 0.8260190346204783,
+          "record_state": "observed",
+          "observation": 0.7593497167789258,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-003",
+          "time": 24.0,
+          "source_row": 26,
+          "prediction": 0.2779059840323015,
+          "record_state": "observed",
+          "observation": 0.4484208055771679,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-004",
+      "eta": [
+        0.0,
+        -0.41246106781783537
+      ],
+      "conditional_nll": 11.019043407747263,
+      "laplace_nll": 13.42939243583132,
+      "hessian_log_determinant": 6.6585751225774565,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 1.4617684840345646e-10,
+      "predictions": [
+        {
+          "subject": "paramhold-004",
+          "time": 0.25,
+          "source_row": 28,
+          "prediction": 1.8818616772223093,
+          "record_state": "observed",
+          "observation": 2.0900481921306775,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-004",
+          "time": 0.5,
+          "source_row": 29,
+          "prediction": 3.139083302090879,
+          "record_state": "observed",
+          "observation": 3.0577303483696308,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-004",
+          "time": 1.0,
+          "source_row": 30,
+          "prediction": 4.421755747960444,
+          "record_state": "observed",
+          "observation": 5.458286055853805,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-004",
+          "time": 2.0,
+          "source_row": 31,
+          "prediction": 4.6006325828362815,
+          "record_state": "observed",
+          "observation": 6.132438087966833,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-004",
+          "time": 4.0,
+          "source_row": 32,
+          "prediction": 2.9316274975019616,
+          "record_state": "observed",
+          "observation": 3.541461129608338,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-004",
+          "time": 8.0,
+          "source_row": 33,
+          "prediction": 0.8997082141319074,
+          "record_state": "observed",
+          "observation": 1.1506622503343937,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-004",
+          "time": 12.0,
+          "source_row": 34,
+          "prediction": 0.26891209886351086,
+          "record_state": "observed",
+          "observation": 0.4018113048666938,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-004",
+          "time": 24.0,
+          "source_row": 35,
+          "prediction": 0.007164453025800448,
+          "record_state": "observed",
+          "observation": 0.041563703502685775,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-005",
+      "eta": [
+        0.0,
+        -0.37840709850652626
+      ],
+      "conditional_nll": 4.447235476710856,
+      "laplace_nll": 6.804194994476541,
+      "hessian_log_determinant": 6.551796101940716,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 7.245137823019832e-11,
+      "predictions": [
+        {
+          "subject": "paramhold-005",
+          "time": 0.25,
+          "source_row": 37,
+          "prediction": 1.8212433703334114,
+          "record_state": "observed",
+          "observation": 1.9135990118785702,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-005",
+          "time": 0.5,
+          "source_row": 38,
+          "prediction": 3.0422432475501413,
+          "record_state": "observed",
+          "observation": 2.975257320055754,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-005",
+          "time": 1.0,
+          "source_row": 39,
+          "prediction": 4.298607691800448,
+          "record_state": "observed",
+          "observation": 5.652785076610156,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-005",
+          "time": 2.0,
+          "source_row": 40,
+          "prediction": 4.504808227409362,
+          "record_state": "observed",
+          "observation": 4.871901916753874,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-005",
+          "time": 4.0,
+          "source_row": 41,
+          "prediction": 2.920876003005399,
+          "record_state": "observed",
+          "observation": 3.4746654303475832,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-005",
+          "time": 8.0,
+          "source_row": 42,
+          "prediction": 0.9324274482910915,
+          "record_state": "observed",
+          "observation": 1.1069123243679428,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-005",
+          "time": 12.0,
+          "source_row": 43,
+          "prediction": 0.2901817870401463,
+          "record_state": "observed",
+          "observation": 0.40400293208869353,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-005",
+          "time": 24.0,
+          "source_row": 44,
+          "prediction": 0.0087288087403433,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-006",
+      "eta": [
+        0.0,
+        0.21241213257634928
+      ],
+      "conditional_nll": 33.79281355654723,
+      "laplace_nll": 36.2277558443612,
+      "hessian_log_determinant": 6.70776164203729,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 1.4974532724920664e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-006",
+          "time": 0.25,
+          "source_row": 46,
+          "prediction": 1.025974549252643,
+          "record_state": "observed",
+          "observation": 1.2392992702502663,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-006",
+          "time": 0.5,
+          "source_row": 47,
+          "prediction": 1.7453808270952054,
+          "record_state": "observed",
+          "observation": 1.8731118807958675,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-006",
+          "time": 1.0,
+          "source_row": 48,
+          "prediction": 2.56768480286842,
+          "record_state": "observed",
+          "observation": 3.2003575046206807,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-006",
+          "time": 2.0,
+          "source_row": 49,
+          "prediction": 2.957634566899831,
+          "record_state": "observed",
+          "observation": 3.243694206277944,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-006",
+          "time": 4.0,
+          "source_row": 50,
+          "prediction": 2.408591856284693,
+          "record_state": "observed",
+          "observation": 3.232560720167057,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-006",
+          "time": 8.0,
+          "source_row": 51,
+          "prediction": 1.2811148583293255,
+          "record_state": "observed",
+          "observation": 1.8022499421547604,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-006",
+          "time": 12.0,
+          "source_row": 52,
+          "prediction": 0.6710368145988581,
+          "record_state": "observed",
+          "observation": 1.1940658605305172,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-006",
+          "time": 24.0,
+          "source_row": 53,
+          "prediction": 0.09636206474434161,
+          "record_state": "observed",
+          "observation": 0.23800328305674293,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-007",
+      "eta": [
+        0.0,
+        -0.2597232619194415
+      ],
+      "conditional_nll": -2.6768905509524252,
+      "laplace_nll": -0.38463237563747743,
+      "hessian_log_determinant": 6.422393417039241,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 8.872855672414914e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-007",
+          "time": 0.25,
+          "source_row": 55,
+          "prediction": 1.6243007711143678,
+          "record_state": "observed",
+          "observation": 1.867532670003804,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-007",
+          "time": 0.5,
+          "source_row": 56,
+          "prediction": 2.72565197611341,
+          "record_state": "observed",
+          "observation": 2.80665388891154,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-007",
+          "time": 1.0,
+          "source_row": 57,
+          "prediction": 3.890072844337158,
+          "record_state": "observed",
+          "observation": 4.030735230671555,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-007",
+          "time": 2.0,
+          "source_row": 58,
+          "prediction": 4.173171850405825,
+          "record_state": "observed",
+          "observation": 4.522436313125786,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-007",
+          "time": 4.0,
+          "source_row": 59,
+          "prediction": 2.8630231236840897,
+          "record_state": "observed",
+          "observation": 2.9136756136643447,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-007",
+          "time": 8.0,
+          "source_row": 60,
+          "prediction": 1.0382904892681442,
+          "record_state": "observed",
+          "observation": 1.2780713238677652,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-007",
+          "time": 12.0,
+          "source_row": 61,
+          "prediction": 0.3681905822656873,
+          "record_state": "observed",
+          "observation": 0.39973772044325323,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-007",
+          "time": 24.0,
+          "source_row": 62,
+          "prediction": 0.016392800863858623,
+          "record_state": "observed",
+          "observation": 0.013343201300606934,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-008",
+      "eta": [
+        0.0,
+        0.3597306298527783
+      ],
+      "conditional_nll": 25.247116568737983,
+      "laplace_nll": 27.076029464100927,
+      "hessian_log_determinant": 5.495702857135236,
+      "iterations": 6,
+      "converged": true,
+      "gradient_norm": 3.381783741929212e-11,
+      "predictions": [
+        {
+          "subject": "paramhold-008",
+          "time": 0.25,
+          "source_row": 64,
+          "prediction": 0.8879983077081187,
+          "record_state": "observed",
+          "observation": 0.8348504275332475,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-008",
+          "time": 0.5,
+          "source_row": 65,
+          "prediction": 1.5153928708225786,
+          "record_state": "observed",
+          "observation": 1.5398090000031759,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-008",
+          "time": 1.0,
+          "source_row": 66,
+          "prediction": 2.2449099848792184,
+          "record_state": "observed",
+          "observation": 2.0526119159464478,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-008",
+          "time": 2.0,
+          "source_row": 67,
+          "prediction": 2.628618680542206,
+          "record_state": "observed",
+          "observation": 2.377481763557031,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-008",
+          "time": 4.0,
+          "source_row": 68,
+          "prediction": 2.226828075441684,
+          "record_state": "observed",
+          "observation": 1.678718590055605,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-008",
+          "time": 8.0,
+          "source_row": 69,
+          "prediction": 1.2924857471111062,
+          "record_state": "observed",
+          "observation": 0.6247020223912056,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-008",
+          "time": 12.0,
+          "source_row": 70,
+          "prediction": 0.7396928761789581,
+          "record_state": "observed",
+          "observation": 0.2634472611479294,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-008",
+          "time": 24.0,
+          "source_row": 71,
+          "prediction": 0.13856835756978075,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-009",
+      "eta": [
+        0.0,
+        0.37446925719192814
+      ],
+      "conditional_nll": 3.3061917310128583,
+      "laplace_nll": 5.503056190251936,
+      "hessian_log_determinant": 6.231605984887499,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 4.435598115914985e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-009",
+          "time": 0.25,
+          "source_row": 73,
+          "prediction": 0.875239654016192,
+          "record_state": "observed",
+          "observation": 0.7993038983289841,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-009",
+          "time": 0.5,
+          "source_row": 74,
+          "prediction": 1.4940514908828901,
+          "record_state": "observed",
+          "observation": 1.8141368202122412,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-009",
+          "time": 1.0,
+          "source_row": 75,
+          "prediction": 2.214718113685353,
+          "record_state": "observed",
+          "observation": 2.3641210880399353,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-009",
+          "time": 2.0,
+          "source_row": 76,
+          "prediction": 2.5972036814705275,
+          "record_state": "observed",
+          "observation": 2.455736231317135,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-009",
+          "time": 4.0,
+          "source_row": 77,
+          "prediction": 2.20825488062643,
+          "record_state": "observed",
+          "observation": 2.2140318366722904,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-009",
+          "time": 8.0,
+          "source_row": 78,
+          "prediction": 1.2920685078624035,
+          "record_state": "observed",
+          "observation": 1.7625057624349718,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-009",
+          "time": 12.0,
+          "source_row": 79,
+          "prediction": 0.7455163189541076,
+          "record_state": "observed",
+          "observation": 0.9029068442082238,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-009",
+          "time": 24.0,
+          "source_row": 80,
+          "prediction": 0.1431237969408118,
+          "record_state": "observed",
+          "observation": 0.2266081607333679,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-010",
+      "eta": [
+        0.0,
+        0.5056241556838427
+      ],
+      "conditional_nll": 98.83106387701626,
+      "laplace_nll": 101.30006005348378,
+      "hessian_log_determinant": 6.775869419344366,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 3.9685971398029096e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-010",
+          "time": 0.25,
+          "source_row": 82,
+          "prediction": 0.7693531894346524,
+          "record_state": "observed",
+          "observation": 0.8159976211598085,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-010",
+          "time": 0.5,
+          "source_row": 83,
+          "prediction": 1.3164494280136594,
+          "record_state": "observed",
+          "observation": 1.5747515322555667,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-010",
+          "time": 1.0,
+          "source_row": 84,
+          "prediction": 1.9618802763950474,
+          "record_state": "observed",
+          "observation": 2.342169361378949,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-010",
+          "time": 2.0,
+          "source_row": 85,
+          "prediction": 2.3298501200393464,
+          "record_state": "observed",
+          "observation": 2.953621758079242,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-010",
+          "time": 4.0,
+          "source_row": 86,
+          "prediction": 2.041791838712446,
+          "record_state": "observed",
+          "observation": 2.771284849030779,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-010",
+          "time": 8.0,
+          "source_row": 87,
+          "prediction": 1.277071642921723,
+          "record_state": "observed",
+          "observation": 2.159629577294793,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-010",
+          "time": 12.0,
+          "source_row": 88,
+          "prediction": 0.7883933716896352,
+          "record_state": "observed",
+          "observation": 1.511335248431193,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-010",
+          "time": 24.0,
+          "source_row": 89,
+          "prediction": 0.18539522739679265,
+          "record_state": "observed",
+          "observation": 0.6810472388186838,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-011",
+      "eta": [
+        0.0,
+        0.3901922183772351
+      ],
+      "conditional_nll": -3.519826328016381,
+      "laplace_nll": -1.507544443009595,
+      "hessian_log_determinant": 5.862440836422917,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 2.7658164647448302e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-011",
+          "time": 0.25,
+          "source_row": 91,
+          "prediction": 0.8618272405209814,
+          "record_state": "observed",
+          "observation": 0.7440989257368311,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-011",
+          "time": 0.5,
+          "source_row": 92,
+          "prediction": 1.4716029891162632,
+          "record_state": "observed",
+          "observation": 1.7097617200186424,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-011",
+          "time": 1.0,
+          "source_row": 93,
+          "prediction": 2.1829159443988586,
+          "record_state": "observed",
+          "observation": 2.153489682190416,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-011",
+          "time": 2.0,
+          "source_row": 94,
+          "prediction": 2.5639952276631663,
+          "record_state": "observed",
+          "observation": 2.1357565616877223,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-011",
+          "time": 4.0,
+          "source_row": 95,
+          "prediction": 2.1883938731600785,
+          "record_state": "observed",
+          "observation": 2.0874168493603973,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-011",
+          "time": 8.0,
+          "source_row": 96,
+          "prediction": 1.2913284324270238,
+          "record_state": "observed",
+          "observation": 1.1777080369743762,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-011",
+          "time": 12.0,
+          "source_row": 97,
+          "prediction": 0.7515085679750327,
+          "record_state": "observed",
+          "observation": 0.6726798399223531,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-011",
+          "time": 24.0,
+          "source_row": 98,
+          "prediction": 0.1480368536228025,
+          "record_state": "observed",
+          "observation": 0.09895219547364267,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-012",
+      "eta": [
+        0.0,
+        0.037642335337488356
+      ],
+      "conditional_nll": -2.206760898939769,
+      "laplace_nll": -0.026370185295693016,
+      "hessian_log_determinant": 6.198658493697497,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 9.542922008165533e-13,
+      "predictions": [
+        {
+          "subject": "paramhold-012",
+          "time": 0.25,
+          "source_row": 100,
+          "prediction": 1.2169986866212728,
+          "record_state": "observed",
+          "observation": 1.103177767154207,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-012",
+          "time": 0.5,
+          "source_row": 101,
+          "prediction": 2.061360062726372,
+          "record_state": "observed",
+          "observation": 2.355974891586574,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-012",
+          "time": 1.0,
+          "source_row": 102,
+          "prediction": 3.003397379643197,
+          "record_state": "observed",
+          "observation": 2.7623109686138996,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-012",
+          "time": 2.0,
+          "source_row": 103,
+          "prediction": 3.381815200161746,
+          "record_state": "observed",
+          "observation": 3.6902836643123327,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-012",
+          "time": 4.0,
+          "source_row": 104,
+          "prediction": 2.6074367123880404,
+          "record_state": "observed",
+          "observation": 3.0500826984922,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-012",
+          "time": 8.0,
+          "source_row": 105,
+          "prediction": 1.2281976548834392,
+          "record_state": "observed",
+          "observation": 1.4504363472498307,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-012",
+          "time": 12.0,
+          "source_row": 106,
+          "prediction": 0.5685946690140277,
+          "record_state": "observed",
+          "observation": 0.6100753832223011,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-012",
+          "time": 24.0,
+          "source_row": 107,
+          "prediction": 0.056364292839561486,
+          "record_state": "observed",
+          "observation": 0.08730707116593417,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-013",
+      "eta": [
+        0.0,
+        -0.41485708159376206
+      ],
+      "conditional_nll": 0.0944768762329482,
+      "laplace_nll": 2.2567256682983565,
+      "hessian_log_determinant": 6.162374650540162,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 2.8940531304755268e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-013",
+          "time": 0.25,
+          "source_row": 109,
+          "prediction": 1.8861987864165843,
+          "record_state": "observed",
+          "observation": 1.908267089786119,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-013",
+          "time": 0.5,
+          "source_row": 110,
+          "prediction": 3.1460010661989037,
+          "record_state": "observed",
+          "observation": 3.1774600269306257,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-013",
+          "time": 1.0,
+          "source_row": 111,
+          "prediction": 4.43052022363417,
+          "record_state": "observed",
+          "observation": 4.393397551143618,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-013",
+          "time": 2.0,
+          "source_row": 112,
+          "prediction": 4.607378801440338,
+          "record_state": "observed",
+          "observation": 3.9411270717218763,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-013",
+          "time": 4.0,
+          "source_row": 113,
+          "prediction": 2.9322793692571825,
+          "record_state": "observed",
+          "observation": 3.1334939795795713,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-013",
+          "time": 8.0,
+          "source_row": 114,
+          "prediction": 0.8973731831493215,
+          "record_state": "observed",
+          "observation": 0.980992374825456,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-013",
+          "time": 12.0,
+          "source_row": 115,
+          "prediction": 0.26743892546152825,
+          "record_state": "observed",
+          "observation": 0.15070685507254483,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-013",
+          "time": 24.0,
+          "source_row": 116,
+          "prediction": 0.007063508968814452,
+          "record_state": "observed",
+          "observation": 0.11156907341041035,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-014",
+      "eta": [
+        0.0,
+        0.023821085518600817
+      ],
+      "conditional_nll": 133.06960422348664,
+      "laplace_nll": 135.8021897161324,
+      "hessian_log_determinant": 7.303048051700872,
+      "iterations": 3,
+      "converged": true,
+      "gradient_norm": 2.2448564951371708e-9,
+      "predictions": [
+        {
+          "subject": "paramhold-014",
+          "time": 0.25,
+          "source_row": 118,
+          "prediction": 1.233505205141006,
+          "record_state": "observed",
+          "observation": 1.6812518206017957,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-014",
+          "time": 0.5,
+          "source_row": 119,
+          "prediction": 2.08853139618045,
+          "record_state": "observed",
+          "observation": 3.176423411381818,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-014",
+          "time": 1.0,
+          "source_row": 120,
+          "prediction": 3.040445398731305,
+          "record_state": "observed",
+          "observation": 4.397195101232878,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-014",
+          "time": 2.0,
+          "source_row": 121,
+          "prediction": 3.416817792895877,
+          "record_state": "observed",
+          "observation": 3.941825153086054,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-014",
+          "time": 4.0,
+          "source_row": 122,
+          "prediction": 2.621995705852221,
+          "record_state": "observed",
+          "observation": 4.108222036025502,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-014",
+          "time": 8.0,
+          "source_row": 123,
+          "prediction": 1.2221135285381701,
+          "record_state": "observed",
+          "observation": 2.418345246169669,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-014",
+          "time": 12.0,
+          "source_row": 124,
+          "prediction": 0.5597476348353569,
+          "record_state": "observed",
+          "observation": 1.2479388365491402,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-014",
+          "time": 24.0,
+          "source_row": 125,
+          "prediction": 0.053730826328050464,
+          "record_state": "observed",
+          "observation": 0.30537943920993404,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-015",
+      "eta": [
+        0.0,
+        -0.5259175141779472
+      ],
+      "conditional_nll": -0.49170231860217006,
+      "laplace_nll": 1.7559789666581325,
+      "hessian_log_determinant": 6.33323963692995,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 9.507098663874558e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-015",
+          "time": 0.25,
+          "source_row": 127,
+          "prediction": 2.0980635838057946,
+          "record_state": "observed",
+          "observation": 1.7922036985348746,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-015",
+          "time": 0.5,
+          "source_row": 128,
+          "prediction": 3.482150879419977,
+          "record_state": "observed",
+          "observation": 3.5765248826370444,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-015",
+          "time": 1.0,
+          "source_row": 129,
+          "prediction": 4.85116114851686,
+          "record_state": "observed",
+          "observation": 6.087144090825999,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-015",
+          "time": 2.0,
+          "source_row": 130,
+          "prediction": 4.919575959461359,
+          "record_state": "observed",
+          "observation": 5.1282214116016,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-015",
+          "time": 4.0,
+          "source_row": 131,
+          "prediction": 2.9466123218129208,
+          "record_state": "observed",
+          "observation": 2.931944591408945,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-015",
+          "time": 8.0,
+          "source_row": 132,
+          "prediction": 0.7853789521498545,
+          "record_state": "observed",
+          "observation": 0.8396571513712252,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-015",
+          "time": 12.0,
+          "source_row": 133,
+          "prediction": 0.20306804860733785,
+          "record_state": "observed",
+          "observation": 0.23979904273822428,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-015",
+          "time": 24.0,
+          "source_row": 134,
+          "prediction": 0.0034999479114086397,
+          "record_state": "observed",
+          "observation": 0.018136513301810077,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-016",
+      "eta": [
+        0.0,
+        0.05150023835041313
+      ],
+      "conditional_nll": 27.417952382440504,
+      "laplace_nll": 29.856932506058982,
+      "hessian_log_determinant": 6.715837313646306,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 2.4175106361212784e-13,
+      "predictions": [
+        {
+          "subject": "paramhold-016",
+          "time": 0.25,
+          "source_row": 136,
+          "prediction": 1.2006644251631904,
+          "record_state": "observed",
+          "observation": 1.471661838722768,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-016",
+          "time": 0.5,
+          "source_row": 137,
+          "prediction": 2.034451507361683,
+          "record_state": "observed",
+          "observation": 2.3350895579102136,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-016",
+          "time": 1.0,
+          "source_row": 138,
+          "prediction": 2.966642166064829,
+          "record_state": "observed",
+          "observation": 3.3099052272038767,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-016",
+          "time": 2.0,
+          "source_row": 139,
+          "prediction": 3.346923739365455,
+          "record_state": "observed",
+          "observation": 4.062539205706984,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-016",
+          "time": 4.0,
+          "source_row": 140,
+          "prediction": 2.5926380356181418,
+          "record_state": "observed",
+          "observation": 3.5668701069761934,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-016",
+          "time": 8.0,
+          "source_row": 141,
+          "prediction": 1.2340172143860408,
+          "record_state": "observed",
+          "observation": 1.3810663952062743,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-016",
+          "time": 12.0,
+          "source_row": 142,
+          "prediction": 0.577374781483347,
+          "record_state": "observed",
+          "observation": 1.0272205818883218,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-016",
+          "time": 24.0,
+          "source_row": 143,
+          "prediction": 0.05908451169129318,
+          "record_state": "observed",
+          "observation": 0.20154949462786742,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-017",
+      "eta": [
+        0.0,
+        0.29883254713606494
+      ],
+      "conditional_nll": 7.437685733499578,
+      "laplace_nll": 9.687475567760222,
+      "hessian_log_determinant": 6.337456734930631,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 3.437215703172569e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-017",
+          "time": 0.25,
+          "source_row": 145,
+          "prediction": 0.9426775558834107,
+          "record_state": "observed",
+          "observation": 0.9113513746383644,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-017",
+          "time": 0.5,
+          "source_row": 146,
+          "prediction": 1.606712104825821,
+          "record_state": "observed",
+          "observation": 1.60732243285434,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-017",
+          "time": 1.0,
+          "source_row": 147,
+          "prediction": 2.373639161304504,
+          "record_state": "observed",
+          "observation": 2.4797238580301206,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-017",
+          "time": 2.0,
+          "source_row": 148,
+          "prediction": 2.7613374629467593,
+          "record_state": "observed",
+          "observation": 3.1891266281980606,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-017",
+          "time": 4.0,
+          "source_row": 149,
+          "prediction": 2.302968297829845,
+          "record_state": "observed",
+          "observation": 2.6052286072560684,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-017",
+          "time": 8.0,
+          "source_row": 150,
+          "prediction": 1.29128553505307,
+          "record_state": "observed",
+          "observation": 1.905442043860589,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-017",
+          "time": 12.0,
+          "source_row": 151,
+          "prediction": 0.7135591090751247,
+          "record_state": "observed",
+          "observation": 0.9357753152521634,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-017",
+          "time": 24.0,
+          "source_row": 152,
+          "prediction": 0.1203287947389045,
+          "record_state": "observed",
+          "observation": 0.14661313095588557,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-018",
+      "eta": [
+        0.0,
+        0.2469128017192229
+      ],
+      "conditional_nll": 8.506968723679014,
+      "laplace_nll": 10.809639144574572,
+      "hessian_log_determinant": 6.44321790820046,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 1.781366609776569e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-018",
+          "time": 0.25,
+          "source_row": 154,
+          "prediction": 0.9918905986965232,
+          "record_state": "observed",
+          "observation": 1.129863816698335,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-018",
+          "time": 0.5,
+          "source_row": 155,
+          "prediction": 1.6887044595369392,
+          "record_state": "observed",
+          "observation": 1.9833517812711967,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-018",
+          "time": 1.0,
+          "source_row": 156,
+          "prediction": 2.4885834055477907,
+          "record_state": "observed",
+          "observation": 2.646752784934129,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-018",
+          "time": 2.0,
+          "source_row": 157,
+          "prediction": 2.878162640359142,
+          "record_state": "observed",
+          "observation": 3.273522165644796,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-018",
+          "time": 4.0,
+          "source_row": 158,
+          "prediction": 2.366844487720153,
+          "record_state": "observed",
+          "observation": 2.251390566771449,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-018",
+          "time": 8.0,
+          "source_row": 159,
+          "prediction": 1.2864008393185897,
+          "record_state": "observed",
+          "observation": 1.652728506054655,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-018",
+          "time": 12.0,
+          "source_row": 160,
+          "prediction": 0.6887437437707904,
+          "record_state": "observed",
+          "observation": 1.0189346893873845,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-018",
+          "time": 24.0,
+          "source_row": 161,
+          "prediction": 0.10563309964250274,
+          "record_state": "observed",
+          "observation": 0.20505454902488632,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-019",
+      "eta": [
+        0.0,
+        0.9183759181297043
+      ],
+      "conditional_nll": 6.7769199580946875,
+      "laplace_nll": 8.948633075678979,
+      "hessian_log_determinant": 6.181303301577925,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 8.284415642378917e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-019",
+          "time": 0.25,
+          "source_row": 163,
+          "prediction": 0.5119007737929714,
+          "record_state": "observed",
+          "observation": 0.3663030014814431,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-019",
+          "time": 0.5,
+          "source_row": 164,
+          "prediction": 0.8810107838244188,
+          "record_state": "observed",
+          "observation": 0.958476744039455,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-019",
+          "time": 1.0,
+          "source_row": 165,
+          "prediction": 1.3300453575045277,
+          "record_state": "observed",
+          "observation": 1.4969239728385364,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-019",
+          "time": 2.0,
+          "source_row": 166,
+          "prediction": 1.6285931909703373,
+          "record_state": "observed",
+          "observation": 1.6374025584624474,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-019",
+          "time": 4.0,
+          "source_row": 167,
+          "prediction": 1.5360008181134603,
+          "record_state": "observed",
+          "observation": 1.7939435379292241,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-019",
+          "time": 8.0,
+          "source_row": 168,
+          "prediction": 1.128750124006326,
+          "record_state": "observed",
+          "observation": 1.0583024692922065,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-019",
+          "time": 12.0,
+          "source_row": 169,
+          "prediction": 0.8202913725580769,
+          "record_state": "observed",
+          "observation": 1.0125965150423177,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-019",
+          "time": 24.0,
+          "source_row": 170,
+          "prediction": 0.31471288770090067,
+          "record_state": "observed",
+          "observation": 0.5514295895309764,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-020",
+      "eta": [
+        0.0,
+        -0.18978121208174362
+      ],
+      "conditional_nll": -2.9165625874802985,
+      "laplace_nll": -0.7048032050461943,
+      "hessian_log_determinant": 6.261395831277554,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 1.022292228647359e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-020",
+          "time": 0.25,
+          "source_row": 172,
+          "prediction": 1.5180271660303282,
+          "record_state": "observed",
+          "observation": 1.6726940901198237,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-020",
+          "time": 0.5,
+          "source_row": 173,
+          "prediction": 2.553564211567191,
+          "record_state": "observed",
+          "observation": 2.543426822059078,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-020",
+          "time": 1.0,
+          "source_row": 174,
+          "prediction": 3.6642000092165254,
+          "record_state": "observed",
+          "observation": 4.0062621906133,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-020",
+          "time": 2.0,
+          "source_row": 175,
+          "prediction": 3.980822663712303,
+          "record_state": "observed",
+          "observation": 3.749859079040064,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-020",
+          "time": 4.0,
+          "source_row": 176,
+          "prediction": 2.8155618864892173,
+          "record_state": "observed",
+          "observation": 2.949562617380199,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-020",
+          "time": 8.0,
+          "source_row": 177,
+          "prediction": 1.0935086276091313,
+          "record_state": "observed",
+          "observation": 1.3096580774345352,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-020",
+          "time": 12.0,
+          "source_row": 178,
+          "prediction": 0.41588854853392626,
+          "record_state": "observed",
+          "observation": 0.3918868276910241,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-020",
+          "time": 24.0,
+          "source_row": 179,
+          "prediction": 0.022847993926587554,
+          "record_state": "observed",
+          "observation": 0.09170352480974685,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-021",
+      "eta": [
+        0.0,
+        0.35612557669159833
+      ],
+      "conditional_nll": -4.131477035394572,
+      "laplace_nll": -2.138875067031781,
+      "hessian_log_determinant": 5.823081003134927,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 5.543315539924265e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-021",
+          "time": 0.25,
+          "source_row": 181,
+          "prediction": 0.8911467360528437,
+          "record_state": "observed",
+          "observation": 0.7256181527774804,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-021",
+          "time": 0.5,
+          "source_row": 182,
+          "prediction": 1.5206573045020455,
+          "record_state": "observed",
+          "observation": 1.5963418780438074,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-021",
+          "time": 1.0,
+          "source_row": 183,
+          "prediction": 2.2523513577226346,
+          "record_state": "observed",
+          "observation": 2.174428649917343,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-021",
+          "time": 2.0,
+          "source_row": 184,
+          "prediction": 2.6363447581495247,
+          "record_state": "observed",
+          "observation": 2.590171302048966,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-021",
+          "time": 4.0,
+          "source_row": 185,
+          "prediction": 2.2313637520987584,
+          "record_state": "observed",
+          "observation": 2.2622636704205368,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-021",
+          "time": 8.0,
+          "source_row": 186,
+          "prediction": 1.2925465942856698,
+          "record_state": "observed",
+          "observation": 1.2878041173730514,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-021",
+          "time": 12.0,
+          "source_row": 187,
+          "prediction": 0.7382382909042496,
+          "record_state": "observed",
+          "observation": 0.5573223799175575,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-021",
+          "time": 24.0,
+          "source_row": 188,
+          "prediction": 0.13746185532717897,
+          "record_state": "observed",
+          "observation": 0.09882335283629062,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-022",
+      "eta": [
+        0.0,
+        0.6100159451844344
+      ],
+      "conditional_nll": 19.398885304865903,
+      "laplace_nll": 21.668570064059484,
+      "hessian_log_determinant": 6.377246584796507,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 2.9718520977439766e-9,
+      "predictions": [
+        {
+          "subject": "paramhold-022",
+          "time": 0.25,
+          "source_row": 190,
+          "prediction": 0.6941725352615035,
+          "record_state": "observed",
+          "observation": 0.8117291226007173,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-022",
+          "time": 0.5,
+          "source_row": 191,
+          "prediction": 1.1898233994353307,
+          "record_state": "observed",
+          "observation": 1.3157094038737893,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-022",
+          "time": 1.0,
+          "source_row": 192,
+          "prediction": 1.7798891200714224,
+          "record_state": "observed",
+          "observation": 1.982072113093493,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-022",
+          "time": 2.0,
+          "source_row": 193,
+          "prediction": 2.132702297117775,
+          "record_state": "observed",
+          "observation": 2.202427634917966,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-022",
+          "time": 4.0,
+          "source_row": 194,
+          "prediction": 1.9095721618694965,
+          "record_state": "observed",
+          "observation": 2.0960757611763015,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-022",
+          "time": 8.0,
+          "source_row": 195,
+          "prediction": 1.2521171781842941,
+          "record_state": "observed",
+          "observation": 1.5879429793087552,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-022",
+          "time": 12.0,
+          "source_row": 196,
+          "prediction": 0.8108449826796873,
+          "record_state": "observed",
+          "observation": 1.1754573569285032,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-022",
+          "time": 24.0,
+          "source_row": 197,
+          "prediction": 0.22009464384386368,
+          "record_state": "observed",
+          "observation": 0.5146637870462795,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-023",
+      "eta": [
+        0.0,
+        -0.4962672263250918
+      ],
+      "conditional_nll": 5.691400077914722,
+      "laplace_nll": 7.660692664631879,
+      "hessian_log_determinant": 5.776462239843661,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 1.1614608697030349e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-023",
+          "time": 0.25,
+          "source_row": 199,
+          "prediction": 2.039378117371773,
+          "record_state": "observed",
+          "observation": 2.2047691324910255,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-023",
+          "time": 0.5,
+          "source_row": 200,
+          "prediction": 3.3893881351204804,
+          "record_state": "observed",
+          "observation": 2.630024692311236,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-023",
+          "time": 1.0,
+          "source_row": 201,
+          "prediction": 4.736110138334443,
+          "record_state": "observed",
+          "observation": 3.6609398018156507,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-023",
+          "time": 2.0,
+          "source_row": 202,
+          "prediction": 4.83644863320459,
+          "record_state": "observed",
+          "observation": 4.721567355412982,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-023",
+          "time": 4.0,
+          "source_row": 203,
+          "prediction": 2.9459094211195684,
+          "record_state": "observed",
+          "observation": 2.1974595558020855,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-023",
+          "time": 8.0,
+          "source_row": 204,
+          "prediction": 0.8158867458215118,
+          "record_state": "observed",
+          "observation": 0.6214949841502133,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-023",
+          "time": 12.0,
+          "source_row": 205,
+          "prediction": 0.2194495601474206,
+          "record_state": "observed",
+          "observation": 0.16096898498005469,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-023",
+          "time": 24.0,
+          "source_row": 206,
+          "prediction": 0.004258695445343759,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-024",
+      "eta": [
+        0.0,
+        0.4383123551212299
+      ],
+      "conditional_nll": -2.0797218717202774,
+      "laplace_nll": 0.01654141049767155,
+      "hessian_log_determinant": 6.030403630845243,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 1.5201425682676017e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-024",
+          "time": 0.25,
+          "source_row": 208,
+          "prediction": 0.8220203002077913,
+          "record_state": "observed",
+          "observation": 0.716704984554189,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-024",
+          "time": 0.5,
+          "source_row": 209,
+          "prediction": 1.4048957349163838,
+          "record_state": "observed",
+          "observation": 1.3922582480461496,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-024",
+          "time": 1.0,
+          "source_row": 210,
+          "prediction": 2.088147250562187,
+          "record_state": "observed",
+          "observation": 2.0594814605771963,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-024",
+          "time": 2.0,
+          "source_row": 211,
+          "prediction": 2.464319327541513,
+          "record_state": "observed",
+          "observation": 3.025613855014149,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-024",
+          "time": 4.0,
+          "source_row": 212,
+          "prediction": 2.1273847508866988,
+          "record_state": "observed",
+          "observation": 1.6676236242152505,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-024",
+          "time": 8.0,
+          "source_row": 213,
+          "prediction": 1.2872248041455907,
+          "record_state": "observed",
+          "observation": 1.4138120260344045,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-024",
+          "time": 12.0,
+          "source_row": 214,
+          "prediction": 0.7684165717116599,
+          "record_state": "observed",
+          "observation": 0.83012105448938,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-024",
+          "time": 24.0,
+          "source_row": 215,
+          "prediction": 0.16337308238765347,
+          "record_state": "observed",
+          "observation": 0.16064575520888444,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-025",
+      "eta": [
+        0.0,
+        -0.11873608093104283
+      ],
+      "conditional_nll": -6.335705661215518,
+      "laplace_nll": -4.203564277820179,
+      "hessian_log_determinant": 6.102159833200023,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 1.357701839843628e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-025",
+          "time": 0.25,
+          "source_row": 217,
+          "prediction": 1.4169726299052523,
+          "record_state": "observed",
+          "observation": 1.43901507468407,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-025",
+          "time": 0.5,
+          "source_row": 218,
+          "prediction": 2.3891154700196275,
+          "record_state": "observed",
+          "observation": 2.3028955432331024,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-025",
+          "time": 1.0,
+          "source_row": 219,
+          "prediction": 3.44585261941922,
+          "record_state": "observed",
+          "observation": 3.419435363199488,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-025",
+          "time": 2.0,
+          "source_row": 220,
+          "prediction": 3.7888498169402354,
+          "record_state": "observed",
+          "observation": 3.8667443776820747,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-025",
+          "time": 4.0,
+          "source_row": 221,
+          "prediction": 2.758557636534123,
+          "record_state": "observed",
+          "observation": 2.917676541435539,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-025",
+          "time": 8.0,
+          "source_row": 222,
+          "prediction": 1.1432860299511902,
+          "record_state": "observed",
+          "observation": 1.202434477907451,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-025",
+          "time": 12.0,
+          "source_row": 223,
+          "prediction": 0.46461352716512555,
+          "record_state": "observed",
+          "observation": 0.4417024668924616,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-025",
+          "time": 24.0,
+          "source_row": 224,
+          "prediction": 0.03114456656627536,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-026",
+      "eta": [
+        0.0,
+        0.5486553332149082
+      ],
+      "conditional_nll": -0.4493816406083646,
+      "laplace_nll": 1.50927215261868,
+      "hessian_log_determinant": 5.755184652863434,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 4.361516829032297e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-026",
+          "time": 0.25,
+          "source_row": 226,
+          "prediction": 0.7374384569169848,
+          "record_state": "observed",
+          "observation": 0.6454490589320565,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-026",
+          "time": 0.5,
+          "source_row": 227,
+          "prediction": 1.2627491539179234,
+          "record_state": "observed",
+          "observation": 1.2666019719911898,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-026",
+          "time": 1.0,
+          "source_row": 228,
+          "prediction": 1.884875584573998,
+          "record_state": "observed",
+          "observation": 1.9340518261105757,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-026",
+          "time": 2.0,
+          "source_row": 229,
+          "prediction": 2.246912102998832,
+          "record_state": "observed",
+          "observation": 2.0925216097178385,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-026",
+          "time": 4.0,
+          "source_row": 230,
+          "prediction": 1.987136764262917,
+          "record_state": "observed",
+          "observation": 1.859593653341313,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-026",
+          "time": 8.0,
+          "source_row": 231,
+          "prediction": 1.2680677188866165,
+          "record_state": "observed",
+          "observation": 0.9577440856359052,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-026",
+          "time": 12.0,
+          "source_row": 232,
+          "prediction": 0.7989010598303645,
+          "record_state": "observed",
+          "observation": 0.6973928721614167,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-026",
+          "time": 24.0,
+          "source_row": 233,
+          "prediction": 0.1996761108954654,
+          "record_state": "observed",
+          "observation": 0.05763552737135032,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-027",
+      "eta": [
+        0.0,
+        0.37260271411368395
+      ],
+      "conditional_nll": -3.84604856725229,
+      "laplace_nll": -1.8050983761796155,
+      "hessian_log_determinant": 5.919777448554695,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 3.298170625498642e-10,
+      "predictions": [
+        {
+          "subject": "paramhold-027",
+          "time": 0.25,
+          "source_row": 235,
+          "prediction": 0.8768454436627638,
+          "record_state": "observed",
+          "observation": 0.8037789795667907,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-027",
+          "time": 0.5,
+          "source_row": 236,
+          "prediction": 1.4967381855089201,
+          "record_state": "observed",
+          "observation": 1.677376819529365,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-027",
+          "time": 1.0,
+          "source_row": 237,
+          "prediction": 2.218521254002429,
+          "record_state": "observed",
+          "observation": 1.8364777353328623,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-027",
+          "time": 2.0,
+          "source_row": 238,
+          "prediction": 2.6011668982853675,
+          "record_state": "observed",
+          "observation": 2.8865752623432566,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-027",
+          "time": 4.0,
+          "source_row": 239,
+          "prediction": 2.2106095642566803,
+          "record_state": "observed",
+          "observation": 1.893511097956625,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-027",
+          "time": 8.0,
+          "source_row": 240,
+          "prediction": 1.2921362364280178,
+          "record_state": "observed",
+          "observation": 1.2679076903645974,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-027",
+          "time": 12.0,
+          "source_row": 241,
+          "prediction": 0.7447898241657371,
+          "record_state": "observed",
+          "observation": 0.7143823120508083,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-027",
+          "time": 24.0,
+          "source_row": 242,
+          "prediction": 0.1425441325257343,
+          "record_state": "observed",
+          "observation": 0.11103945459365111,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-028",
+      "eta": [
+        0.0,
+        0.14545406455463825
+      ],
+      "conditional_nll": 0.42307040579704747,
+      "laplace_nll": 2.624513326775625,
+      "hessian_log_determinant": 6.2407629083665,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 4.943813203261982e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-028",
+          "time": 0.25,
+          "source_row": 244,
+          "prediction": 1.0954233198592438,
+          "record_state": "observed",
+          "observation": 1.267295074624245,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-028",
+          "time": 0.5,
+          "source_row": 245,
+          "prediction": 1.8605851612887676,
+          "record_state": "observed",
+          "observation": 1.781271743928156,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-028",
+          "time": 1.0,
+          "source_row": 246,
+          "prediction": 2.727582784894272,
+          "record_state": "observed",
+          "observation": 2.989005341374589,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-028",
+          "time": 2.0,
+          "source_row": 247,
+          "prediction": 3.1159745884048,
+          "record_state": "observed",
+          "observation": 3.5023170415111022,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-028",
+          "time": 4.0,
+          "source_row": 248,
+          "prediction": 2.4875924187919902,
+          "record_state": "observed",
+          "observation": 2.305352828061363,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-028",
+          "time": 8.0,
+          "source_row": 249,
+          "prediction": 1.2660651764718887,
+          "record_state": "observed",
+          "observation": 1.037570820799315,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-028",
+          "time": 12.0,
+          "source_row": 250,
+          "prediction": 0.6341155092644258,
+          "record_state": "observed",
+          "observation": 0.8461333583481252,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-028",
+          "time": 24.0,
+          "source_row": 251,
+          "prediction": 0.07960878999425278,
+          "record_state": "observed",
+          "observation": 0.13765089625605048,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-029",
+      "eta": [
+        0.0,
+        0.06177024490331209
+      ],
+      "conditional_nll": -4.448717986610281,
+      "laplace_nll": -2.350260122921212,
+      "hessian_log_determinant": 6.034792793787483,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 8.197684198130162e-10,
+      "predictions": [
+        {
+          "subject": "paramhold-029",
+          "time": 0.25,
+          "source_row": 253,
+          "prediction": 1.1886971890004279,
+          "record_state": "observed",
+          "observation": 1.1258796409525165,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-029",
+          "time": 0.5,
+          "source_row": 254,
+          "prediction": 2.014723938427596,
+          "record_state": "observed",
+          "observation": 2.062000927829428,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-029",
+          "time": 1.0,
+          "source_row": 255,
+          "prediction": 2.9396542832397228,
+          "record_state": "observed",
+          "observation": 2.8880124954222435,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-029",
+          "time": 2.0,
+          "source_row": 256,
+          "prediction": 3.3211994701264533,
+          "record_state": "observed",
+          "observation": 3.535157520822771,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-029",
+          "time": 4.0,
+          "source_row": 257,
+          "prediction": 2.5815455560022835,
+          "record_state": "observed",
+          "observation": 2.9571369548969177,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-029",
+          "time": 8.0,
+          "source_row": 258,
+          "prediction": 1.2381485667830694,
+          "record_state": "observed",
+          "observation": 1.3206984597616638,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-029",
+          "time": 12.0,
+          "source_row": 259,
+          "prediction": 0.5838201055054132,
+          "record_state": "observed",
+          "observation": 0.5553934363797353,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-029",
+          "time": 24.0,
+          "source_row": 260,
+          "prediction": 0.06115190212536167,
+          "record_state": "observed",
+          "observation": 0.14446993167445626,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-030",
+      "eta": [
+        0.0,
+        0.31208796987751497
+      ],
+      "conditional_nll": 9.535595624216617,
+      "laplace_nll": 11.41276747773495,
+      "hessian_log_determinant": 5.592220773446013,
+      "iterations": 6,
+      "converged": true,
+      "gradient_norm": 7.405187574249794e-13,
+      "predictions": [
+        {
+          "subject": "paramhold-030",
+          "time": 0.25,
+          "source_row": 262,
+          "prediction": 0.9305015343715868,
+          "record_state": "observed",
+          "observation": 0.8216737005876773,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-030",
+          "time": 0.5,
+          "source_row": 263,
+          "prediction": 1.5863970827967475,
+          "record_state": "observed",
+          "observation": 1.8144789459567963,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-030",
+          "time": 1.0,
+          "source_row": 264,
+          "prediction": 2.345066526996801,
+          "record_state": "observed",
+          "observation": 2.1224819132333677,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-030",
+          "time": 2.0,
+          "source_row": 265,
+          "prediction": 2.732050898081712,
+          "record_state": "observed",
+          "observation": 2.097876680218609,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-030",
+          "time": 4.0,
+          "source_row": 266,
+          "prediction": 2.2864917688800337,
+          "record_state": "observed",
+          "observation": 1.8005889729245406,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-030",
+          "time": 8.0,
+          "source_row": 267,
+          "prediction": 1.291955547059439,
+          "record_state": "observed",
+          "observation": 0.9688344301463766,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-030",
+          "time": 12.0,
+          "source_row": 268,
+          "prediction": 0.7195268304676774,
+          "record_state": "observed",
+          "observation": 0.4378557643265776,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-030",
+          "time": 24.0,
+          "source_row": 269,
+          "prediction": 0.12421276126181381,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-031",
+      "eta": [
+        0.0,
+        1.089423696555297
+      ],
+      "conditional_nll": -1.2294895564099813,
+      "laplace_nll": 0.8630175847852652,
+      "hessian_log_determinant": 6.022891348799838,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 2.0546483359140666e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-031",
+          "time": 0.25,
+          "source_row": 271,
+          "prediction": 0.43212957205723146,
+          "record_state": "observed",
+          "observation": 0.3746640495414754,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-031",
+          "time": 0.5,
+          "source_row": 272,
+          "prediction": 0.7450511803575844,
+          "record_state": "observed",
+          "observation": 0.7630772006946284,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-031",
+          "time": 1.0,
+          "source_row": 273,
+          "prediction": 1.129296553753061,
+          "record_state": "observed",
+          "observation": 1.2540614989941457,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-031",
+          "time": 2.0,
+          "source_row": 274,
+          "prediction": 1.3959524557408731,
+          "record_state": "observed",
+          "observation": 1.3917868135216447,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-031",
+          "time": 4.0,
+          "source_row": 275,
+          "prediction": 1.3468355600645971,
+          "record_state": "observed",
+          "observation": 1.2479741896001915,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-031",
+          "time": 8.0,
+          "source_row": 276,
+          "prediction": 1.040127442582665,
+          "record_state": "observed",
+          "observation": 1.1508387905451176,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-031",
+          "time": 12.0,
+          "source_row": 277,
+          "prediction": 0.7947956624978183,
+          "record_state": "observed",
+          "observation": 0.8716813155384587,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-031",
+          "time": 24.0,
+          "source_row": 278,
+          "prediction": 0.3544975920922414,
+          "record_state": "observed",
+          "observation": 0.531110611063387,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-032",
+      "eta": [
+        0.0,
+        -0.2644845645909364
+      ],
+      "conditional_nll": -0.9918356332999622,
+      "laplace_nll": 1.288468467065052,
+      "hessian_log_determinant": 6.398485267139374,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 1.179759220315546e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-032",
+          "time": 0.25,
+          "source_row": 280,
+          "prediction": 1.6317906578206034,
+          "record_state": "observed",
+          "observation": 1.9051305484692618,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-032",
+          "time": 0.5,
+          "source_row": 281,
+          "prediction": 2.7377472355924932,
+          "record_state": "observed",
+          "observation": 2.7856926713226957,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-032",
+          "time": 1.0,
+          "source_row": 282,
+          "prediction": 3.9058476295699935,
+          "record_state": "observed",
+          "observation": 3.9000421060706967,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-032",
+          "time": 2.0,
+          "source_row": 283,
+          "prediction": 4.186367170055753,
+          "record_state": "observed",
+          "observation": 4.52338679399283,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-032",
+          "time": 4.0,
+          "source_row": 284,
+          "prediction": 2.8659144383418216,
+          "record_state": "observed",
+          "observation": 3.3382421911222098,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-032",
+          "time": 8.0,
+          "source_row": 285,
+          "prediction": 1.0343230093134406,
+          "record_state": "observed",
+          "observation": 1.2020472263425572,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-032",
+          "time": 12.0,
+          "source_row": 286,
+          "prediction": 0.3649742910700158,
+          "record_state": "observed",
+          "observation": 0.41854718470242064,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-032",
+          "time": 24.0,
+          "source_row": 287,
+          "prediction": 0.016010059889335553,
+          "record_state": "observed",
+          "observation": 0.08949530417056425,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-033",
+      "eta": [
+        0.0,
+        0.4212336998399858
+      ],
+      "conditional_nll": 29.113517683818564,
+      "laplace_nll": 30.98636727281118,
+      "hessian_log_determinant": 5.583576244394582,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 1.923502186862436e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-033",
+          "time": 0.25,
+          "source_row": 289,
+          "prediction": 0.8359372619414104,
+          "record_state": "observed",
+          "observation": 0.9365865122950786,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-033",
+          "time": 0.5,
+          "source_row": 290,
+          "prediction": 1.4282312909261592,
+          "record_state": "observed",
+          "observation": 1.2865796756549357,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-033",
+          "time": 1.0,
+          "source_row": 291,
+          "prediction": 2.1213445936446287,
+          "record_state": "observed",
+          "observation": 2.104439102163957,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-033",
+          "time": 2.0,
+          "source_row": 292,
+          "prediction": 2.4993576749554514,
+          "record_state": "observed",
+          "observation": 2.075878816516923,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-033",
+          "time": 4.0,
+          "source_row": 293,
+          "prediction": 2.149068705182988,
+          "record_state": "observed",
+          "observation": 1.9092548829394291,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-033",
+          "time": 8.0,
+          "source_row": 294,
+          "prediction": 1.288992917979393,
+          "record_state": "observed",
+          "observation": 0.6283434056139265,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-033",
+          "time": 12.0,
+          "source_row": 295,
+          "prediction": 0.7626643292728923,
+          "record_state": "observed",
+          "observation": 0.15723360277626988,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-033",
+          "time": 24.0,
+          "source_row": 296,
+          "prediction": 0.15788273296078564,
+          "record_state": "observed",
+          "observation": 0.09384654177381022,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-034",
+      "eta": [
+        0.0,
+        -0.2876190017208111
+      ],
+      "conditional_nll": 7.270502224739374,
+      "laplace_nll": 9.682340493848786,
+      "hessian_log_determinant": 6.661553604628167,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 2.19824158875781e-13,
+      "predictions": [
+        {
+          "subject": "paramhold-034",
+          "time": 0.25,
+          "source_row": 298,
+          "prediction": 1.6686592349421712,
+          "record_state": "observed",
+          "observation": 1.8818032405905383,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-034",
+          "time": 0.5,
+          "source_row": 299,
+          "prediction": 2.797222098825595,
+          "record_state": "observed",
+          "observation": 3.5295677852826275,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-034",
+          "time": 1.0,
+          "source_row": 300,
+          "prediction": 3.983222771083621,
+          "record_state": "observed",
+          "observation": 4.543682156561267,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-034",
+          "time": 2.0,
+          "source_row": 301,
+          "prediction": 4.2506381526588175,
+          "record_state": "observed",
+          "observation": 4.7211701663062895,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-034",
+          "time": 4.0,
+          "source_row": 302,
+          "prediction": 2.8793138746373526,
+          "record_state": "observed",
+          "observation": 3.1226205474970974,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-034",
+          "time": 8.0,
+          "source_row": 303,
+          "prediction": 1.014689463574681,
+          "record_state": "observed",
+          "observation": 1.2690910536090296,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-034",
+          "time": 12.0,
+          "source_row": 304,
+          "prediction": 0.349427726927969,
+          "record_state": "observed",
+          "observation": 0.5352966518252733,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-034",
+          "time": 24.0,
+          "source_row": 305,
+          "prediction": 0.014246513950043515,
+          "record_state": "observed",
+          "observation": 0.06224221993631021,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-035",
+      "eta": [
+        0.0,
+        0.1860159850531034
+      ],
+      "conditional_nll": -3.002806218316641,
+      "laplace_nll": -0.9819881687264669,
+      "hessian_log_determinant": 5.879513165589693,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 2.382324873595465e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-035",
+          "time": 0.25,
+          "source_row": 307,
+          "prediction": 1.0528229143941263,
+          "record_state": "observed",
+          "observation": 1.1970920738003628,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-035",
+          "time": 0.5,
+          "source_row": 308,
+          "prediction": 1.7899622147337235,
+          "record_state": "observed",
+          "observation": 1.7905523968034083,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-035",
+          "time": 1.0,
+          "source_row": 309,
+          "prediction": 2.629702984514665,
+          "record_state": "observed",
+          "observation": 2.4303870864282353,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-035",
+          "time": 2.0,
+          "source_row": 310,
+          "prediction": 3.0194153581634073,
+          "record_state": "observed",
+          "observation": 2.684827787532151,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-035",
+          "time": 4.0,
+          "source_row": 311,
+          "prediction": 2.4400818502865764,
+          "record_state": "observed",
+          "observation": 1.944585234897123,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-035",
+          "time": 8.0,
+          "source_row": 312,
+          "prediction": 1.2759446831263248,
+          "record_state": "observed",
+          "observation": 1.229955351170713,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-035",
+          "time": 12.0,
+          "source_row": 313,
+          "prediction": 0.6568695712917426,
+          "record_state": "observed",
+          "observation": 0.6022008935772636,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-035",
+          "time": 24.0,
+          "source_row": 314,
+          "prediction": 0.08955605928973988,
+          "record_state": "observed",
+          "observation": 0.024281531236247787,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-036",
+      "eta": [
+        0.0,
+        0.5013685188837759
+      ],
+      "conditional_nll": -4.631601510704177,
+      "laplace_nll": -2.543553840279329,
+      "hessian_log_determinant": 6.013972407259041,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 1.7403219176870266e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-036",
+          "time": 0.25,
+          "source_row": 316,
+          "prediction": 0.7725823406387727,
+          "record_state": "observed",
+          "observation": 0.8232136996293427,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-036",
+          "time": 0.5,
+          "source_row": 317,
+          "prediction": 1.3218784644753185,
+          "record_state": "observed",
+          "observation": 1.4335790077221326,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-036",
+          "time": 1.0,
+          "source_row": 318,
+          "prediction": 1.9696510018873536,
+          "record_state": "observed",
+          "observation": 1.7430064415198812,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-036",
+          "time": 2.0,
+          "source_row": 319,
+          "prediction": 2.3381804383293576,
+          "record_state": "observed",
+          "observation": 2.529623458499649,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-036",
+          "time": 4.0,
+          "source_row": 320,
+          "prediction": 2.047203178985277,
+          "record_state": "observed",
+          "observation": 1.9395228449928121,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-036",
+          "time": 8.0,
+          "source_row": 321,
+          "prediction": 1.2778587569083781,
+          "record_state": "observed",
+          "observation": 1.4181105170961539,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-036",
+          "time": 12.0,
+          "source_row": 322,
+          "prediction": 0.7872582234677695,
+          "record_state": "observed",
+          "observation": 0.7365605925626354,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-036",
+          "time": 24.0,
+          "source_row": 323,
+          "prediction": 0.18398897948258514,
+          "record_state": "observed",
+          "observation": 0.2677723075399649,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-037",
+      "eta": [
+        0.0,
+        0.39585892526964817
+      ],
+      "conditional_nll": -3.17988594010457,
+      "laplace_nll": -1.1962804061937815,
+      "hessian_log_determinant": 5.805088134230922,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 1.1604595329117728e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-037",
+          "time": 0.25,
+          "source_row": 325,
+          "prediction": 0.8570429144437872,
+          "record_state": "observed",
+          "observation": 0.9477974280760549,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-037",
+          "time": 0.5,
+          "source_row": 326,
+          "prediction": 1.4635920430224079,
+          "record_state": "observed",
+          "observation": 1.341879022659947,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-037",
+          "time": 1.0,
+          "source_row": 327,
+          "prediction": 2.1715561287518734,
+          "record_state": "observed",
+          "observation": 2.257782454413379,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-037",
+          "time": 2.0,
+          "source_row": 328,
+          "prediction": 2.5521037742676125,
+          "record_state": "observed",
+          "observation": 2.2944731052762455,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-037",
+          "time": 4.0,
+          "source_row": 329,
+          "prediction": 2.1812252481062018,
+          "record_state": "observed",
+          "observation": 1.773438546872979,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-037",
+          "time": 8.0,
+          "source_row": 330,
+          "prediction": 1.2909880052224478,
+          "record_state": "observed",
+          "observation": 1.1947259620315749,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-037",
+          "time": 12.0,
+          "source_row": 331,
+          "prediction": 0.7536121402680528,
+          "record_state": "observed",
+          "observation": 0.6221023733009304,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-037",
+          "time": 24.0,
+          "source_row": 332,
+          "prediction": 0.14982031620321534,
+          "record_state": "observed",
+          "observation": 0.09366599531454892,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-038",
+      "eta": [
+        0.0,
+        -0.3325004938070412
+      ],
+      "conditional_nll": 1.8719315184182852,
+      "laplace_nll": 4.198925062599109,
+      "hessian_log_determinant": 6.491864154770993,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 7.071688825632805e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-038",
+          "time": 0.25,
+          "source_row": 334,
+          "prediction": 1.742486035805768,
+          "record_state": "observed",
+          "observation": 1.5667106270482163,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-038",
+          "time": 0.5,
+          "source_row": 335,
+          "prediction": 2.9159994800577183,
+          "record_state": "observed",
+          "observation": 3.551346045570156,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-038",
+          "time": 1.0,
+          "source_row": 336,
+          "prediction": 4.136789801051777,
+          "record_state": "observed",
+          "observation": 4.379853325662535,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-038",
+          "time": 2.0,
+          "source_row": 337,
+          "prediction": 4.375967611793524,
+          "record_state": "observed",
+          "observation": 5.111732113613118,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-038",
+          "time": 4.0,
+          "source_row": 338,
+          "prediction": 2.9021258584853666,
+          "record_state": "observed",
+          "observation": 3.155650374093415,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-038",
+          "time": 8.0,
+          "source_row": 339,
+          "prediction": 0.9750019491736793,
+          "record_state": "observed",
+          "observation": 1.2271865242766766,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-038",
+          "time": 12.0,
+          "source_row": 340,
+          "prediction": 0.31973545117725577,
+          "record_state": "observed",
+          "observation": 0.3522670082333227,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-038",
+          "time": 24.0,
+          "source_row": 341,
+          "prediction": 0.011255178822849602,
+          "record_state": "observed",
+          "observation": 0.06304070154252117,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-039",
+      "eta": [
+        0.0,
+        -0.285420165617844
+      ],
+      "conditional_nll": -3.67663401569855,
+      "laplace_nll": -1.6470040133390484,
+      "hessian_log_determinant": 5.897137071128348,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 8.362199821476679e-13,
+      "predictions": [
+        {
+          "subject": "paramhold-039",
+          "time": 0.25,
+          "source_row": 343,
+          "prediction": 1.6651207932997951,
+          "record_state": "observed",
+          "observation": 1.6073290525930843,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-039",
+          "time": 0.5,
+          "source_row": 344,
+          "prediction": 2.7915186049110225,
+          "record_state": "observed",
+          "observation": 2.42538679907478,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-039",
+          "time": 1.0,
+          "source_row": 345,
+          "prediction": 3.9758165709202045,
+          "record_state": "observed",
+          "observation": 4.039599417920113,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-039",
+          "time": 2.0,
+          "source_row": 346,
+          "prediction": 4.2445187789551975,
+          "record_state": "observed",
+          "observation": 3.9528288072688764,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-039",
+          "time": 4.0,
+          "source_row": 347,
+          "prediction": 2.878087215011687,
+          "record_state": "observed",
+          "observation": 2.7674023890121267,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-039",
+          "time": 8.0,
+          "source_row": 348,
+          "prediction": 1.0165805128580878,
+          "record_state": "observed",
+          "observation": 0.8773225278968294,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-039",
+          "time": 12.0,
+          "source_row": 349,
+          "prediction": 0.35089913276305695,
+          "record_state": "observed",
+          "observation": 0.27939163815777296,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-039",
+          "time": 24.0,
+          "source_row": 350,
+          "prediction": 0.01440740497522766,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-040",
+      "eta": [
+        0.0,
+        0.15716815440083343
+      ],
+      "conditional_nll": -4.8996020052611975,
+      "laplace_nll": -2.903957357091099,
+      "hessian_log_determinant": 5.829166362749542,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 8.743006318923108e-13,
+      "predictions": [
+        {
+          "subject": "paramhold-040",
+          "time": 0.25,
+          "source_row": 352,
+          "prediction": 1.0829505373877648,
+          "record_state": "observed",
+          "observation": 1.1410602349755006,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-040",
+          "time": 0.5,
+          "source_row": 353,
+          "prediction": 1.8399223299438432,
+          "record_state": "observed",
+          "observation": 1.8000583714677738,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-040",
+          "time": 1.0,
+          "source_row": 354,
+          "prediction": 2.6989915273480403,
+          "record_state": "observed",
+          "observation": 2.5592724848900787,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-040",
+          "time": 2.0,
+          "source_row": 355,
+          "prediction": 3.0878889416862685,
+          "record_state": "observed",
+          "observation": 3.056262645439852,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-040",
+          "time": 4.0,
+          "source_row": 356,
+          "prediction": 2.4739891107002547,
+          "record_state": "observed",
+          "observation": 2.2829484389910273,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-040",
+          "time": 8.0,
+          "source_row": 357,
+          "prediction": 1.2691609331349818,
+          "record_state": "observed",
+          "observation": 1.0304824993830446,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-040",
+          "time": 12.0,
+          "source_row": 358,
+          "prediction": 0.6408045638432324,
+          "record_state": "observed",
+          "observation": 0.5527072735016313,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-040",
+          "time": 24.0,
+          "source_row": 359,
+          "prediction": 0.08241636445096813,
+          "record_state": "observed",
+          "observation": 0.10377205770453939,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-041",
+      "eta": [
+        0.0,
+        0.22390291903029533
+      ],
+      "conditional_nll": -0.8420248796895904,
+      "laplace_nll": 1.1077624806128452,
+      "hessian_log_determinant": 5.7374517870142165,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 6.365818983056215e-11,
+      "predictions": [
+        {
+          "subject": "paramhold-041",
+          "time": 0.25,
+          "source_row": 361,
+          "prediction": 1.014497189022771,
+          "record_state": "observed",
+          "observation": 0.9911452092660312,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-041",
+          "time": 0.5,
+          "source_row": 362,
+          "prediction": 1.7263057837130773,
+          "record_state": "observed",
+          "observation": 1.8200930125454,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-041",
+          "time": 1.0,
+          "source_row": 363,
+          "prediction": 2.5410945646787892,
+          "record_state": "observed",
+          "observation": 2.1155683643100396,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-041",
+          "time": 2.0,
+          "source_row": 364,
+          "prediction": 2.9310039322720773,
+          "record_state": "observed",
+          "observation": 2.8000378056536044,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-041",
+          "time": 4.0,
+          "source_row": 365,
+          "prediction": 2.39475741041581,
+          "record_state": "observed",
+          "observation": 1.9979059807086372,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-041",
+          "time": 8.0,
+          "source_row": 366,
+          "prediction": 1.2830592882617071,
+          "record_state": "observed",
+          "observation": 1.2027033230250814,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-041",
+          "time": 12.0,
+          "source_row": 367,
+          "prediction": 0.6770383901367764,
+          "record_state": "observed",
+          "observation": 0.5105095745831475,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-041",
+          "time": 24.0,
+          "source_row": 368,
+          "prediction": 0.09940368710002974,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-042",
+      "eta": [
+        0.0,
+        -0.48985099222340783
+      ],
+      "conditional_nll": 18.967112114644305,
+      "laplace_nll": 20.67616797308376,
+      "hessian_log_determinant": 5.255988783288261,
+      "iterations": 6,
+      "converged": true,
+      "gradient_norm": 1.766764512467489e-11,
+      "predictions": [
+        {
+          "subject": "paramhold-042",
+          "time": 0.25,
+          "source_row": 370,
+          "prediction": 2.0268864746248476,
+          "record_state": "observed",
+          "observation": 1.7804605778545675,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-042",
+          "time": 0.5,
+          "source_row": 371,
+          "prediction": 3.3696083596941295,
+          "record_state": "observed",
+          "observation": 2.9347057877162697,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-042",
+          "time": 1.0,
+          "source_row": 372,
+          "prediction": 4.7114764499754616,
+          "record_state": "observed",
+          "observation": 3.7222375936815153,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-042",
+          "time": 2.0,
+          "source_row": 373,
+          "prediction": 4.818427905141154,
+          "record_state": "observed",
+          "observation": 3.7685752827544245,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-042",
+          "time": 4.0,
+          "source_row": 374,
+          "prediction": 2.945451220931786,
+          "record_state": "observed",
+          "observation": 2.0342511705885102,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-042",
+          "time": 8.0,
+          "source_row": 375,
+          "prediction": 0.8224400786013613,
+          "record_state": "observed",
+          "observation": 0.3530764017316286,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-042",
+          "time": 12.0,
+          "source_row": 376,
+          "prediction": 0.22307586077609792,
+          "record_state": "observed",
+          "observation": 0.11795936637800779,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-042",
+          "time": 24.0,
+          "source_row": 377,
+          "prediction": 0.00443960176259128,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-043",
+      "eta": [
+        0.0,
+        0.07492945690418752
+      ],
+      "conditional_nll": 6.0074024723850465,
+      "laplace_nll": 8.304471310256883,
+      "hessian_log_determinant": 6.432014742153018,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 1.652106229599326e-11,
+      "predictions": [
+        {
+          "subject": "paramhold-043",
+          "time": 0.25,
+          "source_row": 379,
+          "prediction": 1.1735330523010543,
+          "record_state": "observed",
+          "observation": 1.2834271912176594,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-043",
+          "time": 0.5,
+          "source_row": 380,
+          "prediction": 1.989710459831286,
+          "record_state": "observed",
+          "observation": 1.8039445979572082,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-043",
+          "time": 1.0,
+          "source_row": 381,
+          "prediction": 2.905384777436621,
+          "record_state": "observed",
+          "observation": 3.818903101339211,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-043",
+          "time": 2.0,
+          "source_row": 382,
+          "prediction": 3.288406659742494,
+          "record_state": "observed",
+          "observation": 3.4157433674831954,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-043",
+          "time": 4.0,
+          "source_row": 383,
+          "prediction": 2.5671822251034384,
+          "record_state": "observed",
+          "observation": 2.8450752399714316,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-043",
+          "time": 8.0,
+          "source_row": 384,
+          "prediction": 1.2432163211952192,
+          "record_state": "observed",
+          "observation": 1.4720287767224873,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-043",
+          "time": 12.0,
+          "source_row": 385,
+          "prediction": 0.5919982666894532,
+          "record_state": "observed",
+          "observation": 0.824804105457339,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-043",
+          "time": 24.0,
+          "source_row": 386,
+          "prediction": 0.06386474137225259,
+          "record_state": "observed",
+          "observation": 0.14535202331082075,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-044",
+      "eta": [
+        0.0,
+        0.8898416743079295
+      ],
+      "conditional_nll": -4.162824919788445,
+      "laplace_nll": -2.164504686004394,
+      "hessian_log_determinant": 5.834517533977447,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 2.4933985036668105e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-044",
+          "time": 0.25,
+          "source_row": 388,
+          "prediction": 0.5265586646295954,
+          "record_state": "observed",
+          "observation": 0.47461249462390653,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-044",
+          "time": 0.5,
+          "source_row": 389,
+          "prediction": 0.9059397648276386,
+          "record_state": "observed",
+          "observation": 0.9568283024493207,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-044",
+          "time": 1.0,
+          "source_row": 390,
+          "prediction": 1.3666749882327305,
+          "record_state": "observed",
+          "observation": 1.1927448332949782,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-044",
+          "time": 2.0,
+          "source_row": 391,
+          "prediction": 1.6705324497658272,
+          "record_state": "observed",
+          "observation": 1.6072771280120042,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-044",
+          "time": 4.0,
+          "source_row": 392,
+          "prediction": 1.5689896519066286,
+          "record_state": "observed",
+          "observation": 1.8054484315811725,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-044",
+          "time": 8.0,
+          "source_row": 393,
+          "prediction": 1.142502978908433,
+          "record_state": "observed",
+          "observation": 1.015770063407953,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-044",
+          "time": 12.0,
+          "source_row": 394,
+          "prediction": 0.8226487302210125,
+          "record_state": "observed",
+          "observation": 0.7205455952947807,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-044",
+          "time": 24.0,
+          "source_row": 395,
+          "prediction": 0.30698562622280307,
+          "record_state": "observed",
+          "observation": 0.2565862327956038,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-045",
+      "eta": [
+        0.0,
+        0.3472473107018002
+      ],
+      "conditional_nll": 116.68619234168524,
+      "laplace_nll": 119.24255436788792,
+      "hessian_log_determinant": 6.950601118814677,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 1.043165553937797e-12,
+      "predictions": [
+        {
+          "subject": "paramhold-045",
+          "time": 0.25,
+          "source_row": 397,
+          "prediction": 0.8989472314162315,
+          "record_state": "observed",
+          "observation": 0.8133295512122973,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-045",
+          "time": 0.5,
+          "source_row": 398,
+          "prediction": 1.533697076518061,
+          "record_state": "observed",
+          "observation": 1.8111828029504276,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-045",
+          "time": 1.0,
+          "source_row": 399,
+          "prediction": 2.2707726168938507,
+          "record_state": "observed",
+          "observation": 2.62152045192138,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-045",
+          "time": 2.0,
+          "source_row": 400,
+          "prediction": 2.6554422858116737,
+          "record_state": "observed",
+          "observation": 3.9921419777573086,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-045",
+          "time": 4.0,
+          "source_row": 401,
+          "prediction": 2.2425206015145878,
+          "record_state": "observed",
+          "observation": 3.467924471088301,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-045",
+          "time": 8.0,
+          "source_row": 402,
+          "prediction": 1.2926267483642206,
+          "record_state": "observed",
+          "observation": 2.253497652600179,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-045",
+          "time": 12.0,
+          "source_row": 403,
+          "prediction": 0.7346057806883994,
+          "record_state": "observed",
+          "observation": 1.5847548490491394,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-045",
+          "time": 24.0,
+          "source_row": 404,
+          "prediction": 0.13475033862306446,
+          "record_state": "observed",
+          "observation": 0.5040567275882369,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-046",
+      "eta": [
+        0.0,
+        0.7177874448382228
+      ],
+      "conditional_nll": -1.4717646852229112,
+      "laplace_nll": 0.6708870660077917,
+      "hessian_log_determinant": 6.123180568870751,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 3.537190220725961e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-046",
+          "time": 0.25,
+          "source_row": 406,
+          "prediction": 0.6241559033439572,
+          "record_state": "observed",
+          "observation": 0.6959577444435153,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-046",
+          "time": 0.5,
+          "source_row": 407,
+          "prediction": 1.0715020266257034,
+          "record_state": "observed",
+          "observation": 1.1729574860074279,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-046",
+          "time": 1.0,
+          "source_row": 408,
+          "prediction": 1.6085381695137768,
+          "record_state": "observed",
+          "observation": 1.6407816224578728,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-046",
+          "time": 2.0,
+          "source_row": 409,
+          "prediction": 1.943494707400207,
+          "record_state": "observed",
+          "observation": 1.8389711580364856,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-046",
+          "time": 4.0,
+          "source_row": 410,
+          "prediction": 1.7752733228440465,
+          "record_state": "observed",
+          "observation": 1.935728124511321,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-046",
+          "time": 8.0,
+          "source_row": 411,
+          "prediction": 1.2162533834659859,
+          "record_state": "observed",
+          "observation": 1.2301171579015258,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-046",
+          "time": 12.0,
+          "source_row": 412,
+          "prediction": 0.8233753103459225,
+          "record_state": "observed",
+          "observation": 0.9312445849104338,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-046",
+          "time": 24.0,
+          "source_row": 413,
+          "prediction": 0.2553463672551525,
+          "record_state": "observed",
+          "observation": 0.42591815904306296,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-047",
+      "eta": [
+        0.0,
+        -0.19673109266537378
+      ],
+      "conditional_nll": 31.117010736852418,
+      "laplace_nll": 32.67238198511984,
+      "hessian_log_determinant": 4.948619562944191,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 3.1620375207097595e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-047",
+          "time": 0.25,
+          "source_row": 415,
+          "prediction": 1.5282790001456745,
+          "record_state": "observed",
+          "observation": 1.4196227256096106,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-047",
+          "time": 0.5,
+          "source_row": 416,
+          "prediction": 2.5702030658757034,
+          "record_state": "observed",
+          "observation": 2.3726916580692685,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-047",
+          "time": 1.0,
+          "source_row": 417,
+          "prediction": 3.686156196877021,
+          "record_state": "observed",
+          "observation": 2.867677376327618,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-047",
+          "time": 2.0,
+          "source_row": 418,
+          "prediction": 3.999799282067186,
+          "record_state": "observed",
+          "observation": 3.0339909175441533,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-047",
+          "time": 4.0,
+          "source_row": 419,
+          "prediction": 2.8206803693836253,
+          "record_state": "observed",
+          "observation": 2.0252733903293496,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-047",
+          "time": 8.0,
+          "source_row": 420,
+          "prediction": 1.0882880629316696,
+          "record_state": "observed",
+          "observation": 0.3324316083729909,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-047",
+          "time": 12.0,
+          "source_row": 421,
+          "prediction": 0.41112308462248864,
+          "record_state": "observed",
+          "observation": 0.14978821167996717,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-047",
+          "time": 24.0,
+          "source_row": 422,
+          "prediction": 0.02213373909621999,
+          "record_state": "observed",
+          "observation": 0.04316150887340059,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-048",
+      "eta": [
+        0.0,
+        0.5078313834959105
+      ],
+      "conditional_nll": 7.216657863417037,
+      "laplace_nll": 9.126852016465719,
+      "hessian_log_determinant": 5.658265372506707,
+      "iterations": 6,
+      "converged": true,
+      "gradient_norm": 6.337061333461236e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-048",
+          "time": 0.25,
+          "source_row": 424,
+          "prediction": 0.7676835916237578,
+          "record_state": "observed",
+          "observation": 0.632813451062118,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-048",
+          "time": 0.5,
+          "source_row": 425,
+          "prediction": 1.3136420869579806,
+          "record_state": "observed",
+          "observation": 1.5121091879437811,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-048",
+          "time": 1.0,
+          "source_row": 426,
+          "prediction": 1.9578610193114498,
+          "record_state": "observed",
+          "observation": 1.6861005675415406,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-048",
+          "time": 2.0,
+          "source_row": 427,
+          "prediction": 2.3255386064980157,
+          "record_state": "observed",
+          "observation": 2.1003468384754873,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-048",
+          "time": 4.0,
+          "source_row": 428,
+          "prediction": 2.038985474775615,
+          "record_state": "observed",
+          "observation": 1.9029780288086797,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-048",
+          "time": 8.0,
+          "source_row": 429,
+          "prediction": 1.2766559255518788,
+          "record_state": "observed",
+          "observation": 0.8730401266865253,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-048",
+          "time": 12.0,
+          "source_row": 430,
+          "prediction": 0.788975320354514,
+          "record_state": "observed",
+          "observation": 0.527503720049547,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-048",
+          "time": 24.0,
+          "source_row": 431,
+          "prediction": 0.1861251386399585,
+          "record_state": "observed",
+          "observation": 0.04700229693018566,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-049",
+      "eta": [
+        0.0,
+        0.49841889894325725
+      ],
+      "conditional_nll": 5.7942105588731865,
+      "laplace_nll": 7.9861405806066745,
+      "hessian_log_determinant": 6.221737109876321,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 2.586054925757253e-9,
+      "predictions": [
+        {
+          "subject": "paramhold-049",
+          "time": 0.25,
+          "source_row": 433,
+          "prediction": 0.7748283137946552,
+          "record_state": "observed",
+          "observation": 0.8129626237655115,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-049",
+          "time": 0.5,
+          "source_row": 434,
+          "prediction": 1.325654049379014,
+          "record_state": "observed",
+          "observation": 1.3326483639444713,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-049",
+          "time": 1.0,
+          "source_row": 435,
+          "prediction": 1.9750535428617912,
+          "record_state": "observed",
+          "observation": 1.8987928009711927,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-049",
+          "time": 2.0,
+          "source_row": 436,
+          "prediction": 2.343967799449138,
+          "record_state": "observed",
+          "observation": 2.1924228829984393,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-049",
+          "time": 4.0,
+          "source_row": 437,
+          "prediction": 2.0509541914474543,
+          "record_state": "observed",
+          "observation": 2.6216119352357676,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-049",
+          "time": 8.0,
+          "source_row": 438,
+          "prediction": 1.2783931288421317,
+          "record_state": "observed",
+          "observation": 1.6762209620350053,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-049",
+          "time": 12.0,
+          "source_row": 439,
+          "prediction": 0.7864613007793773,
+          "record_state": "observed",
+          "observation": 1.065782161710724,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-049",
+          "time": 24.0,
+          "source_row": 440,
+          "prediction": 0.1830151509278831,
+          "record_state": "observed",
+          "observation": 0.2643417264099851,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-050",
+      "eta": [
+        0.0,
+        -0.15778198582324268
+      ],
+      "conditional_nll": 1.4574637000295294,
+      "laplace_nll": 3.399029553359943,
+      "hessian_log_determinant": 5.721008773070172,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 7.889295261853668e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-050",
+          "time": 0.25,
+          "source_row": 442,
+          "prediction": 1.4716766363784555,
+          "record_state": "observed",
+          "observation": 1.341722574482526,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-050",
+          "time": 0.5,
+          "source_row": 443,
+          "prediction": 2.478235030641585,
+          "record_state": "observed",
+          "observation": 2.184063954511472,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-050",
+          "time": 1.0,
+          "source_row": 444,
+          "prediction": 3.564484604081857,
+          "record_state": "observed",
+          "observation": 3.1965199816697547,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-050",
+          "time": 2.0,
+          "source_row": 445,
+          "prediction": 3.893885298905233,
+          "record_state": "observed",
+          "observation": 4.3026017016957425,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-050",
+          "time": 4.0,
+          "source_row": 446,
+          "prediction": 2.7909163502573238,
+          "record_state": "observed",
+          "observation": 2.696463709167173,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-050",
+          "time": 8.0,
+          "source_row": 447,
+          "prediction": 1.1167503760065507,
+          "record_state": "observed",
+          "observation": 0.7229337134633395,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-050",
+          "time": 12.0,
+          "source_row": 448,
+          "prediction": 0.43785218967980527,
+          "record_state": "observed",
+          "observation": 0.37023302380989587,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-050",
+          "time": 24.0,
+          "source_row": 449,
+          "prediction": 0.026356225441846102,
+          "record_state": "observed",
+          "observation": 0.07343486790413055,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-051",
+      "eta": [
+        0.0,
+        0.2563692860010635
+      ],
+      "conditional_nll": 8.117359237873988,
+      "laplace_nll": 10.425458081282933,
+      "hessian_log_determinant": 6.4540747532272364,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 2.4204139359440546e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-051",
+          "time": 0.25,
+          "source_row": 451,
+          "prediction": 0.9827434907761528,
+          "record_state": "observed",
+          "observation": 1.0268472363454009,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-051",
+          "time": 0.5,
+          "source_row": 452,
+          "prediction": 1.673478922671918,
+          "record_state": "observed",
+          "observation": 1.6753644919370616,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-051",
+          "time": 1.0,
+          "source_row": 453,
+          "prediction": 2.4672844827857183,
+          "record_state": "observed",
+          "observation": 3.0790619259462324,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-051",
+          "time": 2.0,
+          "source_row": 454,
+          "prediction": 2.856635137913098,
+          "record_state": "observed",
+          "observation": 3.208917578788064,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-051",
+          "time": 4.0,
+          "source_row": 455,
+          "prediction": 2.3552972995756845,
+          "record_state": "observed",
+          "observation": 2.507456769073716,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-051",
+          "time": 8.0,
+          "source_row": 456,
+          "prediction": 1.287562544994691,
+          "record_state": "observed",
+          "observation": 1.5165405836296018,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-051",
+          "time": 12.0,
+          "source_row": 457,
+          "prediction": 0.6934307434560618,
+          "record_state": "observed",
+          "observation": 1.0742489931916186,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-051",
+          "time": 24.0,
+          "source_row": 458,
+          "prediction": 0.10824532728188918,
+          "record_state": "observed",
+          "observation": 0.16853730640471268,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-052",
+      "eta": [
+        0.0,
+        0.6316904063648834
+      ],
+      "conditional_nll": -3.237782792934751,
+      "laplace_nll": -1.2611599205878337,
+      "hessian_log_determinant": 5.79112281110318,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 7.229941978437182e-9,
+      "predictions": [
+        {
+          "subject": "paramhold-052",
+          "time": 0.25,
+          "source_row": 460,
+          "prediction": 0.679495470883991,
+          "record_state": "observed",
+          "observation": 0.6524663330230721,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-052",
+          "time": 0.5,
+          "source_row": 461,
+          "prediction": 1.1650519724564796,
+          "record_state": "observed",
+          "observation": 0.9519418775324077,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-052",
+          "time": 1.0,
+          "source_row": 462,
+          "prediction": 1.7441191187545246,
+          "record_state": "observed",
+          "observation": 1.7936722950631354,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-052",
+          "time": 2.0,
+          "source_row": 463,
+          "prediction": 2.093491465416901,
+          "record_state": "observed",
+          "observation": 1.9514824014802035,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-052",
+          "time": 4.0,
+          "source_row": 464,
+          "prediction": 1.8823319577062285,
+          "record_state": "observed",
+          "observation": 2.0458777960715673,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-052",
+          "time": 8.0,
+          "source_row": 465,
+          "prediction": 1.2456675472732386,
+          "record_state": "observed",
+          "observation": 1.1654136480353918,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-052",
+          "time": 12.0,
+          "source_row": 466,
+          "prediction": 0.8142192063470227,
+          "record_state": "observed",
+          "observation": 0.7561853573418182,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-052",
+          "time": 24.0,
+          "source_row": 467,
+          "prediction": 0.22727714730393397,
+          "record_state": "observed",
+          "observation": 0.10691631289472626,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-053",
+      "eta": [
+        0.0,
+        0.5889000324085638
+      ],
+      "conditional_nll": 72.62234530313134,
+      "laplace_nll": 74.99458069304043,
+      "hessian_log_determinant": 6.582347846227521,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 6.452514700328038e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-053",
+          "time": 0.25,
+          "source_row": 469,
+          "prediction": 0.7087716648098632,
+          "record_state": "observed",
+          "observation": 0.7680517963353926,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-053",
+          "time": 0.5,
+          "source_row": 470,
+          "prediction": 1.2144467660871965,
+          "record_state": "observed",
+          "observation": 1.1887416196337544,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-053",
+          "time": 1.0,
+          "source_row": 471,
+          "prediction": 1.8153909558272627,
+          "record_state": "observed",
+          "observation": 1.9311211850230514,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-053",
+          "time": 2.0,
+          "source_row": 472,
+          "prediction": 2.171469312260118,
+          "record_state": "observed",
+          "observation": 2.2578511213629398,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-053",
+          "time": 4.0,
+          "source_row": 473,
+          "prediction": 1.9361979624587309,
+          "record_state": "observed",
+          "observation": 2.9035785180210163,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-053",
+          "time": 8.0,
+          "source_row": 474,
+          "prediction": 1.2580006988877437,
+          "record_state": "observed",
+          "observation": 2.1628549142843183,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-053",
+          "time": 12.0,
+          "source_row": 475,
+          "prediction": 0.8071355220900853,
+          "record_state": "observed",
+          "observation": 1.2998626090398986,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-053",
+          "time": 24.0,
+          "source_row": 476,
+          "prediction": 0.2130749601478778,
+          "record_state": "observed",
+          "observation": 0.6525007731004314,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-054",
+      "eta": [
+        0.0,
+        -0.15741642011902882
+      ],
+      "conditional_nll": -1.149629177691104,
+      "laplace_nll": 1.1195091361276286,
+      "hessian_log_determinant": 6.376153694046811,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 3.5048224333866784e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-054",
+          "time": 0.25,
+          "source_row": 478,
+          "prediction": 1.4711551130723823,
+          "record_state": "observed",
+          "observation": 1.5020822231665931,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-054",
+          "time": 0.5,
+          "source_row": 479,
+          "prediction": 2.477386500108686,
+          "record_state": "observed",
+          "observation": 2.5131030686450164,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-054",
+          "time": 1.0,
+          "source_row": 480,
+          "prediction": 3.563358459906195,
+          "record_state": "observed",
+          "observation": 3.9947632102233612,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-054",
+          "time": 2.0,
+          "source_row": 481,
+          "prediction": 3.8928964171198204,
+          "record_state": "observed",
+          "observation": 4.365318237692841,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-054",
+          "time": 4.0,
+          "source_row": 482,
+          "prediction": 2.7906248023096336,
+          "record_state": "observed",
+          "observation": 3.189617641132669,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-054",
+          "time": 8.0,
+          "source_row": 483,
+          "prediction": 1.1170082234250132,
+          "record_state": "observed",
+          "observation": 1.0552467989846355,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-054",
+          "time": 12.0,
+          "source_row": 484,
+          "prediction": 0.438103126787062,
+          "record_state": "observed",
+          "observation": 0.5995855858000159,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-054",
+          "time": 24.0,
+          "source_row": 485,
+          "prediction": 0.02639843061975,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-055",
+      "eta": [
+        0.0,
+        0.06258749871796591
+      ],
+      "conditional_nll": 66.18634403950216,
+      "laplace_nll": 68.78587100038823,
+      "hessian_log_determinant": 7.036930988181471,
+      "iterations": 3,
+      "converged": true,
+      "gradient_norm": 8.750434560278464e-7,
+      "predictions": [
+        {
+          "subject": "paramhold-055",
+          "time": 0.25,
+          "source_row": 487,
+          "prediction": 1.1877498832915483,
+          "record_state": "observed",
+          "observation": 1.3219613797761762,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-055",
+          "time": 0.5,
+          "source_row": 488,
+          "prediction": 2.013161864466502,
+          "record_state": "observed",
+          "observation": 2.862366553016822,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-055",
+          "time": 1.0,
+          "source_row": 489,
+          "prediction": 2.937515824862304,
+          "record_state": "observed",
+          "observation": 3.911354346582847,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-055",
+          "time": 2.0,
+          "source_row": 490,
+          "prediction": 3.319157343050345,
+          "record_state": "observed",
+          "observation": 4.382346038029319,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-055",
+          "time": 4.0,
+          "source_row": 491,
+          "prediction": 2.5806583820180427,
+          "record_state": "observed",
+          "observation": 3.1818206771127335,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-055",
+          "time": 8.0,
+          "source_row": 492,
+          "prediction": 1.238470688493384,
+          "record_state": "observed",
+          "observation": 1.9648162134356362,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-055",
+          "time": 12.0,
+          "source_row": 493,
+          "prediction": 0.5843306772974899,
+          "record_state": "observed",
+          "observation": 1.1914044198472393,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-055",
+          "time": 24.0,
+          "source_row": 494,
+          "prediction": 0.06131829673459496,
+          "record_state": "observed",
+          "observation": 0.23302019447500516,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-056",
+      "eta": [
+        0.0,
+        -0.17633483941307876
+      ],
+      "conditional_nll": 16.932535356538136,
+      "laplace_nll": 18.562930252744447,
+      "hessian_log_determinant": 5.09866685882197,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 6.198304092208673e-10,
+      "predictions": [
+        {
+          "subject": "paramhold-056",
+          "time": 0.25,
+          "source_row": 496,
+          "prediction": 1.498380746384567,
+          "record_state": "observed",
+          "observation": 1.1315555120761667,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-056",
+          "time": 0.5,
+          "source_row": 497,
+          "prediction": 2.5216550587071493,
+          "record_state": "observed",
+          "observation": 2.4610088789866853,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-056",
+          "time": 1.0,
+          "source_row": 498,
+          "prediction": 3.6220235388088025,
+          "record_state": "observed",
+          "observation": 3.054905222647291,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-056",
+          "time": 2.0,
+          "source_row": 499,
+          "prediction": 3.944201592715127,
+          "record_state": "observed",
+          "observation": 3.6088093504448713,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-056",
+          "time": 4.0,
+          "source_row": 500,
+          "prediction": 2.80541879606063,
+          "record_state": "observed",
+          "observation": 1.934283380233387,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-056",
+          "time": 8.0,
+          "source_row": 501,
+          "prediction": 1.1034355620582124,
+          "record_state": "observed",
+          "observation": 0.686962855723789,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-056",
+          "time": 12.0,
+          "source_row": 502,
+          "prediction": 0.42511552862819585,
+          "record_state": "observed",
+          "observation": 0.1530688856860462,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-056",
+          "time": 24.0,
+          "source_row": 503,
+          "prediction": 0.024277766251713052,
+          "record_state": "observed",
+          "observation": 0.059075972585688766,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-057",
+      "eta": [
+        0.0,
+        0.09377847504763002
+      ],
+      "conditional_nll": 11.142215909991169,
+      "laplace_nll": 12.965949031680422,
+      "hessian_log_determinant": 5.485343309787852,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 9.012462686586176e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-057",
+          "time": 0.25,
+          "source_row": 505,
+          "prediction": 1.1521402668886005,
+          "record_state": "observed",
+          "observation": 1.0030295842773755,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-057",
+          "time": 0.5,
+          "source_row": 506,
+          "prediction": 1.9543924471983039,
+          "record_state": "observed",
+          "observation": 2.027587722572979,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-057",
+          "time": 1.0,
+          "source_row": 507,
+          "prediction": 2.856901794628737,
+          "record_state": "observed",
+          "observation": 2.633566076524636,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-057",
+          "time": 2.0,
+          "source_row": 508,
+          "prediction": 3.2417687231427323,
+          "record_state": "observed",
+          "observation": 2.846649959316091,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-057",
+          "time": 4.0,
+          "source_row": 509,
+          "prediction": 2.5463266969204827,
+          "record_state": "observed",
+          "observation": 1.9140192954364683,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-057",
+          "time": 8.0,
+          "source_row": 510,
+          "prediction": 1.2500335839176637,
+          "record_state": "observed",
+          "observation": 0.7044856687792527,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-057",
+          "time": 12.0,
+          "source_row": 511,
+          "prediction": 0.6035470100663555,
+          "record_state": "observed",
+          "observation": 0.360716749401368,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-057",
+          "time": 24.0,
+          "source_row": 512,
+          "prediction": 0.06787489598221987,
+          "record_state": "observed",
+          "observation": 1e-6,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-058",
+      "eta": [
+        0.0,
+        0.7430750816322207
+      ],
+      "conditional_nll": 4.277134490639399,
+      "laplace_nll": 6.2440927959566075,
+      "hessian_log_determinant": 5.771793677043763,
+      "iterations": 6,
+      "converged": true,
+      "gradient_norm": 2.103483520699001e-8,
+      "predictions": [
+        {
+          "subject": "paramhold-058",
+          "time": 0.25,
+          "source_row": 514,
+          "prediction": 0.608764240525515,
+          "record_state": "observed",
+          "observation": 0.5037933212975414,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-058",
+          "time": 0.5,
+          "source_row": 515,
+          "prediction": 1.0454407800591803,
+          "record_state": "observed",
+          "observation": 0.8507460283154706,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-058",
+          "time": 1.0,
+          "source_row": 516,
+          "prediction": 1.570628641850686,
+          "record_state": "observed",
+          "observation": 1.8337477356016474,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-058",
+          "time": 2.0,
+          "source_row": 517,
+          "prediction": 1.901166051974169,
+          "record_state": "observed",
+          "observation": 1.7735131754647862,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-058",
+          "time": 4.0,
+          "source_row": 518,
+          "prediction": 1.7442484352276728,
+          "record_state": "observed",
+          "observation": 1.868089102536129,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-058",
+          "time": 8.0,
+          "source_row": 519,
+          "prediction": 1.2065597581934984,
+          "record_state": "observed",
+          "observation": 0.8195223869180033,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-058",
+          "time": 12.0,
+          "source_row": 520,
+          "prediction": 0.8248094981829867,
+          "record_state": "observed",
+          "observation": 0.6372060534474311,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-058",
+          "time": 24.0,
+          "source_row": 521,
+          "prediction": 0.26337966448763733,
+          "record_state": "observed",
+          "observation": 0.15097062062449884,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-059",
+      "eta": [
+        0.0,
+        0.2528927642190487
+      ],
+      "conditional_nll": -3.0994565085153476,
+      "laplace_nll": -1.127144135139163,
+      "hessian_log_determinant": 5.782501813161715,
+      "iterations": 5,
+      "converged": true,
+      "gradient_norm": 4.369373751700323e-10,
+      "predictions": [
+        {
+          "subject": "paramhold-059",
+          "time": 0.25,
+          "source_row": 523,
+          "prediction": 0.9860966352540738,
+          "record_state": "observed",
+          "observation": 0.8549110675817693,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-059",
+          "time": 0.5,
+          "source_row": 524,
+          "prediction": 1.6790610478949286,
+          "record_state": "observed",
+          "observation": 1.6965115956592003,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-059",
+          "time": 1.0,
+          "source_row": 525,
+          "prediction": 2.475095703395825,
+          "record_state": "observed",
+          "observation": 2.387567206888827,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-059",
+          "time": 2.0,
+          "source_row": 526,
+          "prediction": 2.8645365298054095,
+          "record_state": "observed",
+          "observation": 2.841309610170592,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-059",
+          "time": 4.0,
+          "source_row": 527,
+          "prediction": 2.359547315486965,
+          "record_state": "observed",
+          "observation": 2.1151268974435076,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-059",
+          "time": 8.0,
+          "source_row": 528,
+          "prediction": 1.2871497002029613,
+          "record_state": "observed",
+          "observation": 1.1347429487258975,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-059",
+          "time": 12.0,
+          "source_row": 529,
+          "prediction": 0.6917161311939648,
+          "record_state": "observed",
+          "observation": 0.5666342656499977,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-059",
+          "time": 24.0,
+          "source_row": 530,
+          "prediction": 0.10728152852504977,
+          "record_state": "observed",
+          "observation": 0.011073264571256049,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    },
+    {
+      "subject": "paramhold-060",
+      "eta": [
+        0.0,
+        0.2023714305703468
+      ],
+      "conditional_nll": 0.3932384549623027,
+      "laplace_nll": 2.50091044604593,
+      "hessian_log_determinant": 6.0532210485766,
+      "iterations": 4,
+      "converged": true,
+      "gradient_norm": 6.369143501938623e-6,
+      "predictions": [
+        {
+          "subject": "paramhold-060",
+          "time": 0.25,
+          "source_row": 532,
+          "prediction": 1.0361074253438223,
+          "record_state": "observed",
+          "observation": 0.7864875159884053,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-060",
+          "time": 0.5,
+          "source_row": 533,
+          "prediction": 1.7622129015913381,
+          "record_state": "observed",
+          "observation": 2.2249767360312918,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-060",
+          "time": 1.0,
+          "source_row": 534,
+          "prediction": 2.5911212550135145,
+          "record_state": "observed",
+          "observation": 2.3860889058110657,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-060",
+          "time": 2.0,
+          "source_row": 535,
+          "prediction": 2.9810358969268833,
+          "record_state": "observed",
+          "observation": 3.2757148096933117,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-060",
+          "time": 4.0,
+          "source_row": 536,
+          "prediction": 2.4206192825950907,
+          "record_state": "observed",
+          "observation": 2.1562183654942157,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-060",
+          "time": 8.0,
+          "source_row": 537,
+          "prediction": 1.2792641608630069,
+          "record_state": "observed",
+          "observation": 1.387406681126155,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-060",
+          "time": 12.0,
+          "source_row": 538,
+          "prediction": 0.6657095253033698,
+          "record_state": "observed",
+          "observation": 0.673820580560754,
+          "lloq": null,
+          "exclusion_reason": null
+        },
+        {
+          "subject": "paramhold-060",
+          "time": 24.0,
+          "source_row": 539,
+          "prediction": 0.0937430762555022,
+          "record_state": "observed",
+          "observation": 0.16340886011743241,
+          "lloq": null,
+          "exclusion_reason": null
+        }
+      ]
+    }
+  ]
+}
