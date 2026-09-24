@@ -50,6 +50,9 @@ pub use mixture_information::{
     SubjectMixtureWeightGradientContribution,
 };
 
+mod mixture_hessian_vector;
+pub use mixture_hessian_vector::PopulationMixtureLaplaceHessianVectorOperator;
+
 pub mod matrix_free;
 pub use matrix_free::{
     directional_laplace_hessian_vector_product, matrix_free_conditional_gauss_newton,

@@ -294,16 +294,18 @@ impl MatrixFreeOperator for DenseHessianAction<'_> {
 }
 
 /// The second [`MatrixFreeOperator`] implementation (issue #152): either the historical dense
-/// action, or the matrix-free joint Hessian-vector operator (issue #153's
-/// `HessianVectorScope::JointRtrOrder`), selected once per outer iterate by
-/// [`full_gradient_and_hessian_action`] from `policy.laplace_gradient_backend`. Owned rather than
-/// borrowed — `PopulationLaplaceHessianVectorOperator` is already fully owned (its subject entries
-/// clone `model`/`subject`), so there is no lifetime parameter to thread through
+/// action, the matrix-free joint Hessian-vector operator (issue #153's
+/// `HessianVectorScope::JointRtrOrder`), or (issue #175) its `population_mixture`-aware analogue,
+/// selected once per outer iterate by [`full_gradient_and_hessian_action`] from
+/// `policy.laplace_gradient_backend`/`model.population_mixture`. Owned rather than borrowed —
+/// every operator variant here is already fully owned (subject entries clone `model`/`subject`),
+/// so there is no lifetime parameter to thread through
 /// `steihaug_toint_tcg`/`curvature_disagreement_ratio`; the `Dense` variant's `Vec<Vec<f64>>` move
 /// costs nothing extra over today's borrow, and is dwarfed by the ODE solves that built it.
 enum RtrHessianAction {
     Dense(Vec<Vec<f64>>),
     MatrixFree(mantra_information::PopulationLaplaceHessianVectorOperator),
+    MixtureMatrixFree(mantra_information::PopulationMixtureLaplaceHessianVectorOperator),
 }
 
 impl MatrixFreeOperator for RtrHessianAction {
@@ -311,6 +313,7 @@ impl MatrixFreeOperator for RtrHessianAction {
         match self {
             RtrHessianAction::Dense(h_euc) => h_euc.len(),
             RtrHessianAction::MatrixFree(op) => op.dimension(),
+            RtrHessianAction::MixtureMatrixFree(op) => op.dimension(),
         }
     }
 
@@ -318,6 +321,7 @@ impl MatrixFreeOperator for RtrHessianAction {
         match self {
             RtrHessianAction::Dense(h_euc) => DenseHessianAction { h_euc }.apply(v),
             RtrHessianAction::MatrixFree(op) => op.apply(v),
+            RtrHessianAction::MixtureMatrixFree(op) => op.apply(v),
         }
     }
 }
@@ -328,16 +332,23 @@ impl MatrixFreeOperator for RtrHessianAction {
 /// (the default) is byte-for-byte today's behavior: [`full_gradient_and_hessian`]'s dense closure
 /// call, wrapped in `RtrHessianAction::Dense`. `ImplicitAdjoint` instead computes the gradient via
 /// [`crate::full_gradient`] (one per-subject adjoint solve, no population Hessian — the same
-/// gradient backend every other optimizer's `ImplicitAdjoint` path already uses) and builds
+/// gradient backend every other optimizer's `ImplicitAdjoint` path already uses); for a
+/// non-mixture plan it builds
 /// `PopulationLaplaceHessianVectorOperator::new_with_scope(.., HessianVectorScope::JointRtrOrder)`
 /// as the matrix-free Hessian-vector action, in the same `[fixed; omega; residual]` order
-/// `full_gradient_and_hessian`'s own `coord_to_closure` permutation produces.
+/// `full_gradient_and_hessian`'s own `coord_to_closure` permutation produces; for a
+/// `population_mixture`-bearing plan (issue #175) it instead builds
+/// `PopulationMixtureLaplaceHessianVectorOperator` (the Louis'-identity rank-K matrix-free
+/// analogue — see that module's own doc for the derivation), in the identical order.
 ///
 /// Known, deliberate scope boundary: the `ImplicitAdjoint` branch pays for two independent
 /// per-subject third-order-jet sweeps per call (one inside `full_gradient`'s adjoint path, one
-/// inside `PopulationLaplaceHessianVectorOperator::new_with_scope`) where every other optimizer's
+/// inside the matrix-free operator's own construction) where every other optimizer's
 /// `ImplicitAdjoint` path pays for only one — see issue #152's PR description/validation notes for
-/// why this was not eliminated in this pass.
+/// why this was not eliminated in this pass. The mixture branch pays this per class as well
+/// (`full_gradient`'s own adjoint sweep, per class, plus the matrix-free operator's own per-class
+/// sweep), matching `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`'s already-
+/// accepted cost shape for `Bfgs`/`Lbfgs`.
 fn full_gradient_and_hessian_action(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -353,18 +364,29 @@ fn full_gradient_and_hessian_action(
         mantra_model::LaplaceGradientBackend::ImplicitAdjoint => {
             let candidate = apply_coordinates(model, base)?;
             let grad = crate::full_gradient(model, population, policy, base, cache)?.to_vec();
-            let operator =
-                mantra_information::PopulationLaplaceHessianVectorOperator::new_with_scope(
-                    &candidate,
-                    population,
-                    policy,
-                    cache,
-                    mantra_information::HessianVectorScope::JointRtrOrder,
-                )?;
-            record_unconverged_closure_subjects(&operator.unconverged_subjects());
-            record_damped_closure_subjects(&operator.damped_subjects());
-            record_failed_closure_subjects(&operator.failed_subjects());
-            Ok((grad, RtrHessianAction::MatrixFree(operator)))
+            if candidate.population_mixture.is_some() {
+                let operator =
+                    mantra_information::PopulationMixtureLaplaceHessianVectorOperator::new(
+                        &candidate, population, policy,
+                    )?;
+                record_unconverged_closure_subjects(&operator.unconverged_subjects());
+                record_damped_closure_subjects(&operator.damped_subjects());
+                record_failed_closure_subjects(&operator.failed_subjects());
+                Ok((grad, RtrHessianAction::MixtureMatrixFree(operator)))
+            } else {
+                let operator =
+                    mantra_information::PopulationLaplaceHessianVectorOperator::new_with_scope(
+                        &candidate,
+                        population,
+                        policy,
+                        cache,
+                        mantra_information::HessianVectorScope::JointRtrOrder,
+                    )?;
+                record_unconverged_closure_subjects(&operator.unconverged_subjects());
+                record_damped_closure_subjects(&operator.damped_subjects());
+                record_failed_closure_subjects(&operator.failed_subjects());
+                Ok((grad, RtrHessianAction::MatrixFree(operator)))
+            }
         }
     }
 }
@@ -664,21 +686,19 @@ pub fn fit_rtr(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr")?;
-    // Issue #175: `population_mixture_laplace_nll_implicit_function_theorem_closure_cached` (the
-    // class-marginalized closure `full_gradient_and_hessian` dispatches to below) only covers the
-    // dense `FullImplicitClosure` backend with no eta-predictor warm start — the matrix-free
-    // `ImplicitAdjoint` backend and the eta-predictor's sensitivity closure are both separate,
-    // unextended code paths. Reject explicitly for either rather than let a mixture plan silently
-    // fall through to a non-mixture-aware closure.
-    if initial.population_mixture.is_some()
-        && (policy.eta_predictor != EtaPredictorMode::Off
-            || policy.laplace_gradient_backend
-                != mantra_model::LaplaceGradientBackend::FullImplicitClosure)
-    {
+    // Issue #175: both `population_mixture_laplace_nll_implicit_function_theorem_closure_cached`
+    // (`FullImplicitClosure`) and `PopulationMixtureLaplaceHessianVectorOperator`
+    // (`ImplicitAdjoint`) are now mixture-aware closures `full_gradient_and_hessian_action`
+    // dispatches to below — but neither has an eta-predictor warm-start sensitivity design (the
+    // posterior class weights `P_ik(theta)` shift across outer iterations in a way that predictor
+    // path has never been extended to track). Reject explicitly for a non-`Off` eta_predictor
+    // rather than let a mixture plan silently fall through to a non-mixture-aware sensitivity
+    // closure.
+    if initial.population_mixture.is_some() && policy.eta_predictor != EtaPredictorMode::Off {
         return Err(MantraError::Unsupported(
             "fit_rtr does not yet support fitting a population_mixture model (issue #175) with a \
-non-default eta_predictor or laplace_gradient_backend policy — only the default \
-FullImplicitClosure backend with eta_predictor::Off is supported"
+non-default eta_predictor policy — only eta_predictor::Off is supported (both \
+FullImplicitClosure and ImplicitAdjoint laplace_gradient_backend policies are supported)"
                 .into(),
         ));
     }
@@ -737,10 +757,12 @@ fn mask_cross_blocks(
             }
             Ok(RtrHessianAction::Dense(h))
         }
-        RtrHessianAction::MatrixFree(_) => Err(MantraError::Validation(
-            "the cross-block-masked RTR comparator needs the dense FullImplicitClosure backend"
-                .into(),
-        )),
+        RtrHessianAction::MatrixFree(_) | RtrHessianAction::MixtureMatrixFree(_) => {
+            Err(MantraError::Validation(
+                "the cross-block-masked RTR comparator needs the dense FullImplicitClosure backend"
+                    .into(),
+            ))
+        }
     }
 }
 
@@ -1914,6 +1936,173 @@ near the degenerate shared starting point {midpoint}"
             "w_slow ({w_slow}) should move materially away from the misspecified starting point \
 0.5"
         );
+    }
+
+    /// Issue #175: `PopulationMixtureLaplaceHessianVectorOperator` (the `ImplicitAdjoint` backend's
+    /// new mixture-aware matrix-free Hessian-vector operator) must agree with the dense
+    /// `FullImplicitClosure` mixture closure's own Hessian — two independently coded exact paths
+    /// (a rank-K Louis'-identity correction on per-class matrix-free Hv vs. a dense per-subject
+    /// `(g_ik - g_bar)(g_ik - g_bar)^T` outer product) computing the same objective's curvature, so
+    /// they must match to tight tolerance. Mirrors `matrix_free_hessian_action_matches_dense_hessian_action`'s
+    /// own non-mixture cross-check, over both basis directions and a mixed direction.
+    #[test]
+    fn mixture_matrix_free_hessian_action_matches_dense_hessian_action_fixed_weights() {
+        let initial = mixture_recovery_fixture(
+            MIXTURE_TRUTH_CL_SLOW,
+            MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        );
+        let population = mixture_truth_population();
+        let coordinates = read_coordinates(&initial).unwrap();
+
+        let dense_policy = RuntimePolicy::default();
+        let adjoint_policy = RuntimePolicy {
+            laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+
+        let (dense_grad, dense_action) = full_gradient_and_hessian_action(
+            &initial,
+            &population,
+            &dense_policy,
+            &coordinates,
+            None,
+        )
+        .unwrap();
+        let (adjoint_grad, matrix_free_action) = full_gradient_and_hessian_action(
+            &initial,
+            &population,
+            &adjoint_policy,
+            &coordinates,
+            None,
+        )
+        .unwrap();
+
+        assert!(matches!(dense_action, RtrHessianAction::Dense(_)));
+        assert!(matches!(
+            matrix_free_action,
+            RtrHessianAction::MixtureMatrixFree(_)
+        ));
+
+        let d = dense_grad.len();
+        assert_eq!(adjoint_grad.len(), d);
+        for i in 0..d {
+            let relative_diff =
+                (dense_grad[i] - adjoint_grad[i]).abs() / dense_grad[i].abs().max(1.0);
+            assert!(
+                relative_diff < 1e-4,
+                "gradient[{i}] disagreement: dense {}, adjoint {} (relative diff {relative_diff})",
+                dense_grad[i],
+                adjoint_grad[i]
+            );
+        }
+
+        let mut basis_and_mixed: Vec<Vec<f64>> = (0..d)
+            .map(|i| {
+                let mut v = vec![0.0; d];
+                v[i] = 1.0;
+                v
+            })
+            .collect();
+        basis_and_mixed.push((0..d).map(|i| 0.3 + 0.1 * i as f64).collect());
+
+        for v in &basis_and_mixed {
+            let dense_hv = dense_action.apply(v).unwrap();
+            let matrix_free_hv = matrix_free_action.apply(v).unwrap();
+            for i in 0..d {
+                let relative_diff =
+                    (dense_hv[i] - matrix_free_hv[i]).abs() / dense_hv[i].abs().max(1.0);
+                assert!(
+                    relative_diff < 1e-4,
+                    "Hv[{i}] disagreement for direction {v:?}: dense {}, matrix-free {} \
+                     (relative diff {relative_diff})",
+                    dense_hv[i],
+                    matrix_free_hv[i]
+                );
+            }
+        }
+    }
+
+    /// Same cross-check as
+    /// [`mixture_matrix_free_hessian_action_matches_dense_hessian_action_fixed_weights`], but with
+    /// `MixtureWeights::Fit` — exercises the weight block's Hessian/theta-cross terms, which
+    /// (unlike the theta-theta block) are computed identically by both backends (small, dense,
+    /// direction-independent; see `mixture_hessian_vector.rs`'s module doc), so this specifically
+    /// checks the splice into the joint Hessian-vector product, not new math.
+    #[test]
+    fn mixture_matrix_free_hessian_action_matches_dense_hessian_action_fit_weights() {
+        let initial = mixture_recovery_fixture(
+            MIXTURE_TRUTH_CL_SLOW,
+            MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fit {
+                initial: vec![0.35, 0.65],
+            },
+        );
+        let population = mixture_truth_population();
+        let coordinates = read_coordinates(&initial).unwrap();
+
+        let dense_policy = RuntimePolicy::default();
+        let adjoint_policy = RuntimePolicy {
+            laplace_gradient_backend: mantra_model::LaplaceGradientBackend::ImplicitAdjoint,
+            ..RuntimePolicy::default()
+        };
+
+        let (dense_grad, dense_action) = full_gradient_and_hessian_action(
+            &initial,
+            &population,
+            &dense_policy,
+            &coordinates,
+            None,
+        )
+        .unwrap();
+        let (adjoint_grad, matrix_free_action) = full_gradient_and_hessian_action(
+            &initial,
+            &population,
+            &adjoint_policy,
+            &coordinates,
+            None,
+        )
+        .unwrap();
+
+        let d = dense_grad.len();
+        assert_eq!(adjoint_grad.len(), d);
+        for i in 0..d {
+            let relative_diff =
+                (dense_grad[i] - adjoint_grad[i]).abs() / dense_grad[i].abs().max(1.0);
+            assert!(
+                relative_diff < 1e-4,
+                "gradient[{i}] disagreement: dense {}, adjoint {} (relative diff {relative_diff})",
+                dense_grad[i],
+                adjoint_grad[i]
+            );
+        }
+
+        let mut basis_and_mixed: Vec<Vec<f64>> = (0..d)
+            .map(|i| {
+                let mut v = vec![0.0; d];
+                v[i] = 1.0;
+                v
+            })
+            .collect();
+        basis_and_mixed.push((0..d).map(|i| 0.3 + 0.1 * i as f64).collect());
+
+        for v in &basis_and_mixed {
+            let dense_hv = dense_action.apply(v).unwrap();
+            let matrix_free_hv = matrix_free_action.apply(v).unwrap();
+            for i in 0..d {
+                let relative_diff =
+                    (dense_hv[i] - matrix_free_hv[i]).abs() / dense_hv[i].abs().max(1.0);
+                assert!(
+                    relative_diff < 1e-4,
+                    "Hv[{i}] disagreement for direction {v:?}: dense {}, matrix-free {} \
+                     (relative diff {relative_diff})",
+                    dense_hv[i],
+                    matrix_free_hv[i]
+                );
+            }
+        }
     }
 
     /// Issue #175: `fit_lbfgs` is the second `OptimizerKind` (after `Rtr`) wired for

@@ -64,7 +64,7 @@ use crate::{
     SubjectInformationContribution,
 };
 
-fn logsumexp(terms: &[f64]) -> f64 {
+pub(crate) fn logsumexp(terms: &[f64]) -> f64 {
     let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
     if !max.is_finite() {
         return max;

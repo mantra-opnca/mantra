@@ -1,0 +1,718 @@
+// Every tensor-shaped loop below indexes several parallel matrices/vectors at once (class,
+// coordinate, and weight-block indices) — matching `laplace_hessian_vector.rs`/`rtr.rs`'s own
+// crate-local convention of allowing this lint for the same reason.
+#![allow(clippy::needless_range_loop)]
+
+//! Matrix-free Hessian-vector operator for `population_mixture` under `Rtr`'s `ImplicitAdjoint`
+//! gradient backend (issue #175).
+//!
+//! `Bfgs`/`Lbfgs` already support `ImplicitAdjoint` for a mixture plan via
+//! [`crate::population_mixture_laplace_nll_implicit_adjoint_gradient_cached`] — gradient only,
+//! since quasi-Newton needs no curvature. `Rtr`'s trust-region subproblem additionally needs a
+//! Hessian action; forming the dense mixture Hessian
+//! ([`crate::population_mixture_laplace_nll_implicit_function_theorem_closure_cached`]) would
+//! defeat the point of choosing `ImplicitAdjoint` (avoiding the `O(theta_dim^2)` dense assembly
+//! `FullImplicitClosure` pays for). This module instead applies `mixture_information.rs`'s own
+//! Louis'-identity combination matrix-free. Per subject `i`, with posterior class probability
+//! `P_ik`, class-`k` gradient `g_ik`, and `g_bar = sum_k P_ik * g_ik` (identical to
+//! `mixture_information.rs`'s own notation):
+//!
+//! `H_bar . v = sum_k P_ik * (H_ik . v) - sum_k P_ik * (g_ik - g_bar) * [(g_ik - g_bar) . v]`
+//!
+//! — `K` per-class *exact* matrix-free Hessian-vector applications
+//! ([`crate::SubjectLaplaceHessianVectorOperator::apply_joint`], one per
+//! `mantra_engine::bind_mixture_class` result, never forming any per-class `H_ik`) plus a cheap
+//! rank-`K` outer-product correction built only from the already-available per-class adjoint
+//! gradients `g_ik` (`subject_laplace_implicit_adjoint_gradient_with_precomputed_cached`, the same
+//! call `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`'s own per-class loop
+//! already uses).
+//!
+//! The `MixtureWeights::Fit` weight block (`K - 1` additive-log-ratio coordinates) needs no
+//! matrix-free treatment at all: `mixture_information.rs`'s own module doc derives its
+//! gradient/Hessian/theta-cross terms from the per-class gradients alone, never from any `H_ik` —
+//! and `K` (the number of mixture classes) is always small (2-5 in practice), so the whole weight
+//! block (its own small `(K-1) x (K-1)` Hessian, and its `(K-1) x theta_dim` cross-block with
+//! theta, chart-chained through `mantra_manifolds::ProbabilitySimplexPoint`) is cheap dense
+//! computation. Because none of it depends on the eventual direction `v`, it is computed once at
+//! construction time rather than inside every `apply()` call.
+//!
+//! Each class's per-subject conditional-mode search is run *twice* here, exactly like
+//! `mixture_information.rs`'s own per-class loops: once via `evaluate_subject_detailed_seeded` to
+//! get `nll_ik` (needed for the posterior weight), and once — warm-started from the first call's
+//! `eta_hat` — to build that class's own matrix-free operator and adjoint gradient together. As
+//! with the non-mixture `ImplicitAdjoint` backend
+//! ([`crate::PopulationLaplaceHessianVectorOperator::new_with_scope`]'s own doc comment), this pays
+//! for two independent per-subject-per-class third-order-jet sweeps (one for the adjoint gradient,
+//! one for the Hessian-vector operator's own construction) — a known, documented cost, not an
+//! oversight.
+
+use std::sync::Arc;
+
+use rayon::prelude::*;
+
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::{bind_mixture_class, evaluate_subject_detailed_seeded, SubjectModeCache};
+use mantra_manifolds::MatrixFreeOperator;
+use mantra_model::{ExecutableModelPlan, MixtureWeights, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+
+use crate::mixture_information::logsumexp;
+use crate::population_conditional_nll_closure::{
+    subject_laplace_implicit_adjoint_gradient_with_precomputed_cached, theta_parameter_names,
+    OmegaPrecomputedDerivatives,
+};
+use crate::SubjectLaplaceHessianVectorOperator;
+
+/// One mixture class's direction-independent construction inputs, built once per class (not once
+/// per subject-per-class, unlike `mixture_information.rs`'s own per-subject loops) and shared via
+/// `Arc` across every subject's per-class operator — the same efficiency convention
+/// [`crate::PopulationLaplaceHessianVectorOperator::new_with_scope`] already uses for its single
+/// (non-mixture) model.
+struct MixtureClassOperatorTemplate {
+    class_label: String,
+    model: Arc<ExecutableModelPlan>,
+    precomputed: OmegaPrecomputedDerivatives,
+}
+
+/// One subject's own per-class matrix-free operators, gradients, and posterior — everything
+/// [`PopulationMixtureLaplaceHessianVectorOperator::apply`] needs to combine via the Louis'-identity
+/// rank-`K` correction, plus this subject's own natural (pre-simplex-chart) weight-block
+/// contribution (always computed — cheap reuse of quantities already in hand — regardless of
+/// whether `mixture.weights` is `Fixed` or `Fit`; the population constructor decides whether to
+/// fold it into [`MixtureWeightHessianBlock`]).
+struct SubjectMixtureHessianVectorOperator {
+    class_operators: Vec<SubjectLaplaceHessianVectorOperator>,
+    /// Each class's own adjoint theta-gradient, closure order `[fixed; residual; omega]`.
+    class_gradients: Vec<Vec<f64>>,
+    posterior: Vec<f64>,
+    g_bar: Vec<f64>,
+    converged: bool,
+    damping: f64,
+    /// `-P_ik/w_k`, `K`-length — `mixture_information.rs`'s own `weight_gradient` field.
+    weight_gradient: Vec<f64>,
+    /// `(P_ik/w_k)*(P_il/w_l)`, `K x K`.
+    weight_hessian: Vec<Vec<f64>>,
+    /// `(P_ik/w_k)*(g_ik[c] - g_bar[c])`, `K x theta_dim` (closure order).
+    weight_theta_cross: Vec<Vec<f64>>,
+}
+
+fn build_subject_operator(
+    templates: &[MixtureClassOperatorTemplate],
+    weights: &[f64],
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    theta_dim: usize,
+) -> Result<SubjectMixtureHessianVectorOperator> {
+    let mut nll = Vec::with_capacity(templates.len());
+    let mut gradients: Vec<Vec<f64>> = Vec::with_capacity(templates.len());
+    let mut class_operators = Vec::with_capacity(templates.len());
+    let mut converged = true;
+    let mut damping = 0.0_f64;
+
+    for template in templates {
+        let evaluation = evaluate_subject_detailed_seeded(&template.model, subject, policy, None)
+            .map_err(|failure| {
+            MantraError::Numerical(format!(
+                "subject {} failed evaluating mixture class {} during \
+PopulationMixtureLaplaceHessianVectorOperator construction ({:?}): {}",
+                failure.subject.0, template.class_label, failure.stage, failure.message
+            ))
+        })?;
+        let mut warm_start = SubjectModeCache::new();
+        warm_start.record(subject.subject.clone(), evaluation.eta.clone());
+
+        let adjoint = subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
+            &template.model,
+            subject,
+            policy,
+            &template.precomputed,
+            Some(&warm_start),
+        )?;
+        if adjoint.gradient.len() != theta_dim {
+            return Err(MantraError::Numerical(format!(
+                "mixture class {} produced an adjoint theta gradient of dimension {}, expected \
+{theta_dim}",
+                template.class_label,
+                adjoint.gradient.len()
+            )));
+        }
+        let operator = SubjectLaplaceHessianVectorOperator::new_with_precomputed_and_shared_model(
+            &template.model,
+            Arc::clone(&template.model),
+            subject,
+            policy,
+            &template.precomputed,
+            Some(&warm_start),
+        )?;
+
+        converged = converged && evaluation.converged && adjoint.converged && operator.converged();
+        damping = damping
+            .max(adjoint.eta_hessian_damping)
+            .max(operator.eta_hessian_damping());
+        nll.push(evaluation.laplace_nll);
+        gradients.push(adjoint.gradient);
+        class_operators.push(operator);
+    }
+
+    let ln_terms: Vec<f64> = weights
+        .iter()
+        .zip(&nll)
+        .map(|(weight, subject_nll)| weight.ln() - subject_nll)
+        .collect();
+    let log_marginal = logsumexp(&ln_terms);
+    let posterior: Vec<f64> = ln_terms
+        .iter()
+        .map(|term| (term - log_marginal).exp())
+        .collect();
+
+    let mut g_bar = vec![0.0; theta_dim];
+    for (probability, gradient) in posterior.iter().zip(&gradients) {
+        for (total, value) in g_bar.iter_mut().zip(gradient) {
+            *total += probability * value;
+        }
+    }
+
+    let posterior_over_weight: Vec<f64> =
+        posterior.iter().zip(weights).map(|(p, w)| p / w).collect();
+    let weight_gradient: Vec<f64> = posterior_over_weight.iter().map(|pw| -pw).collect();
+    let k = weights.len();
+    let mut weight_hessian = vec![vec![0.0; k]; k];
+    for a in 0..k {
+        for b in 0..k {
+            weight_hessian[a][b] = posterior_over_weight[a] * posterior_over_weight[b];
+        }
+    }
+    let mut weight_theta_cross = vec![vec![0.0; theta_dim]; k];
+    for (class_index, class_gradient) in gradients.iter().enumerate() {
+        for c in 0..theta_dim {
+            weight_theta_cross[class_index][c] =
+                posterior_over_weight[class_index] * (class_gradient[c] - g_bar[c]);
+        }
+    }
+
+    Ok(SubjectMixtureHessianVectorOperator {
+        class_operators,
+        class_gradients: gradients,
+        posterior,
+        g_bar,
+        converged,
+        damping,
+        weight_gradient,
+        weight_hessian,
+        weight_theta_cross,
+    })
+}
+
+impl SubjectMixtureHessianVectorOperator {
+    /// This subject's contribution to the Louis'-identity Hessian-vector product, `w` in closure
+    /// order `[fixed; residual; omega]`, length `theta_dim`.
+    fn apply_joint(&self, w: &[f64]) -> Result<Vec<f64>> {
+        let theta_dim = w.len();
+        let mut total = vec![0.0; theta_dim];
+        let mut deviations: Vec<Vec<f64>> = Vec::with_capacity(self.class_operators.len());
+        for (class_index, operator) in self.class_operators.iter().enumerate() {
+            let hv = operator.apply_joint(w)?;
+            let probability = self.posterior[class_index];
+            for (total_value, value) in total.iter_mut().zip(&hv) {
+                *total_value += probability * value;
+            }
+            let deviation: Vec<f64> = self.class_gradients[class_index]
+                .iter()
+                .zip(&self.g_bar)
+                .map(|(g, g_bar)| g - g_bar)
+                .collect();
+            deviations.push(deviation);
+        }
+        for (class_index, deviation) in deviations.iter().enumerate() {
+            let probability = self.posterior[class_index];
+            let dot: f64 = deviation.iter().zip(w).map(|(d, wi)| d * wi).sum();
+            for (total_value, d) in total.iter_mut().zip(deviation) {
+                *total_value -= probability * dot * d;
+            }
+        }
+        Ok(total)
+    }
+}
+
+/// The `MixtureWeights::Fit` weight block's own direction-independent Hessian/cross-block,
+/// precomputed once at construction — see the module doc for why this needs no matrix-free
+/// treatment. `None` for `MixtureWeights::Fixed`.
+struct MixtureWeightHessianBlock {
+    /// `(K-1) x (K-1)`, additive-log-ratio chart coordinates.
+    hessian: Vec<Vec<f64>>,
+    /// `(K-1) x theta_dim`, columns in closure order `[fixed; residual; omega]`.
+    theta_cross: Vec<Vec<f64>>,
+}
+
+/// Population-level matrix-free Hessian-vector operator for a `population_mixture`-bearing plan's
+/// class-marginalized `laplace_nll` objective, for `Rtr`'s `ImplicitAdjoint` gradient backend
+/// (issue #175). See the module doc for the Louis'-identity combination this applies.
+///
+/// `H * v = sum_i (subject operator_i) * v`, summed in subject order for bitwise thread-count
+/// invariance — the same convention [`crate::PopulationLaplaceHessianVectorOperator`] uses.
+pub struct PopulationMixtureLaplaceHessianVectorOperator {
+    p: usize,
+    r: usize,
+    m: usize,
+    /// `K - 1` when `MixtureWeights::Fit`, else `0`.
+    weight_free_dim: usize,
+    subjects: Vec<(SubjectId, SubjectMixtureHessianVectorOperator)>,
+    weight_block: Option<MixtureWeightHessianBlock>,
+    num_threads: Option<usize>,
+}
+
+impl PopulationMixtureLaplaceHessianVectorOperator {
+    /// Builds this operator for `model`'s `population_mixture` at the coordinates `model` is
+    /// already resolved to. Returns an error if `model.population_mixture` is `None`, or if
+    /// `model` carries any held (non-free) fixed/residual coordinate — the same scope boundary
+    /// [`crate::PopulationLaplaceHessianVectorOperator::new_with_scope`] already documents (issue
+    /// #199): this operator assumes every fixed/residual coordinate it is handed is a genuine
+    /// fitting coordinate.
+    pub fn new(
+        model: &ExecutableModelPlan,
+        population: &SegmentedPopulation,
+        policy: &RuntimePolicy,
+    ) -> Result<Self> {
+        let mixture = model.population_mixture.as_ref().ok_or_else(|| {
+            MantraError::Unsupported(
+                "PopulationMixtureLaplaceHessianVectorOperator needs a population_mixture-bearing \
+plan"
+                    .into(),
+            )
+        })?;
+        model.reject_any_held("PopulationMixtureLaplaceHessianVectorOperator")?;
+
+        let names = theta_parameter_names(model);
+        let theta_dim = names.len();
+        let p = model.free_fixed_coordinate_labels().len();
+        let r = model.free_residual_coordinate_labels().len();
+        let m = theta_dim - p - r;
+
+        let templates: Vec<MixtureClassOperatorTemplate> = mixture
+            .classes
+            .iter()
+            .map(|class| {
+                let class_model = bind_mixture_class(model, class)?;
+                let precomputed = OmegaPrecomputedDerivatives::for_omega(&class_model)?;
+                Ok(MixtureClassOperatorTemplate {
+                    class_label: class.id.0.clone(),
+                    model: Arc::new(class_model),
+                    precomputed,
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+
+        let weight_values = mixture.weights.values().to_vec();
+        let num_classes = mixture.classes.len();
+
+        let build_all = || -> Result<Vec<(SubjectId, SubjectMixtureHessianVectorOperator)>> {
+            population
+                .subjects
+                .par_iter()
+                .map(|subject| {
+                    let operator = build_subject_operator(
+                        &templates,
+                        &weight_values,
+                        subject,
+                        policy,
+                        theta_dim,
+                    )?;
+                    Ok((subject.subject.clone(), operator))
+                })
+                .collect()
+        };
+        let subjects = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|error| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
+                })?;
+            pool.install(build_all)?
+        } else {
+            build_all()?
+        };
+
+        let (weight_block, weight_free_dim) =
+            if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
+                let mut weight_gradient_natural = vec![0.0; num_classes];
+                let mut weight_hessian_natural = vec![vec![0.0; num_classes]; num_classes];
+                let mut weight_theta_cross_natural = vec![vec![0.0; theta_dim]; num_classes];
+                for (_, operator) in &subjects {
+                    for (total, value) in weight_gradient_natural
+                        .iter_mut()
+                        .zip(&operator.weight_gradient)
+                    {
+                        *total += value;
+                    }
+                    for a in 0..num_classes {
+                        for b in 0..num_classes {
+                            weight_hessian_natural[a][b] += operator.weight_hessian[a][b];
+                        }
+                        for c in 0..theta_dim {
+                            weight_theta_cross_natural[a][c] += operator.weight_theta_cross[a][c];
+                        }
+                    }
+                }
+
+                let simplex =
+                    mantra_manifolds::ProbabilitySimplexPoint::new(weight_values.clone())?;
+                let jacobian = simplex.coordinate_jacobian()?;
+                let second_derivatives = simplex.second_coordinate_derivatives()?;
+                let free_dim = num_classes - 1;
+
+                let mut hessian = vec![vec![0.0; free_dim]; free_dim];
+                for a in 0..free_dim {
+                    for b in 0..free_dim {
+                        let mut value = 0.0;
+                        for k_index in 0..num_classes {
+                            for l_index in 0..num_classes {
+                                value += weight_hessian_natural[k_index][l_index]
+                                    * jacobian[k_index][a]
+                                    * jacobian[l_index][b];
+                            }
+                            value += weight_gradient_natural[k_index]
+                                * second_derivatives[k_index][a][b];
+                        }
+                        hessian[a][b] = value;
+                    }
+                }
+
+                let mut theta_cross = vec![vec![0.0; theta_dim]; free_dim];
+                for a in 0..free_dim {
+                    for c in 0..theta_dim {
+                        let mut value = 0.0;
+                        for k_index in 0..num_classes {
+                            value += weight_theta_cross_natural[k_index][c] * jacobian[k_index][a];
+                        }
+                        theta_cross[a][c] = value;
+                    }
+                }
+
+                (
+                    Some(MixtureWeightHessianBlock {
+                        hessian,
+                        theta_cross,
+                    }),
+                    free_dim,
+                )
+            } else {
+                (None, 0)
+            };
+
+        Ok(Self {
+            p,
+            r,
+            m,
+            weight_free_dim,
+            subjects,
+            weight_block,
+            num_threads: policy.num_threads,
+        })
+    }
+
+    /// Subjects whose conditional-mode search (any class) did not converge — see
+    /// [`crate::PopulationLaplaceHessianVectorOperator::unconverged_subjects`]'s own doc.
+    pub fn unconverged_subjects(&self) -> Vec<SubjectId> {
+        self.subjects
+            .iter()
+            .filter(|(_, operator)| !operator.converged)
+            .map(|(subject, _)| subject.clone())
+            .collect()
+    }
+
+    /// Subjects whose eta-eta Hessian block needed damping (any class) — see
+    /// [`crate::PopulationLaplaceHessianVectorOperator::damped_subjects`]'s own doc.
+    pub fn damped_subjects(&self) -> Vec<SubjectId> {
+        self.subjects
+            .iter()
+            .filter(|(_, operator)| operator.damping > 0.0)
+            .map(|(subject, _)| subject.clone())
+            .collect()
+    }
+
+    /// Always empty: like `mixture_information.rs`'s own closures, this operator has no
+    /// partial-subject-failure capture support (`RuntimePolicy.capture_subject_failures` is not
+    /// consulted) — any class evaluation failure for any subject fails construction outright.
+    pub fn failed_subjects(&self) -> Vec<SubjectId> {
+        Vec::new()
+    }
+
+    /// RTR-order (`[fixed; omega; residual]`) index `i` -> closure-order (`[fixed; residual;
+    /// omega]`) index — the identical permutation
+    /// [`crate::PopulationLaplaceHessianVectorOperator`]'s own `HessianVectorScope::JointRtrOrder`
+    /// applies, and `rtr.rs`'s `full_gradient_and_hessian`'s `coord_to_closure` closure.
+    fn to_closure_index(&self, i: usize) -> usize {
+        let (p, r, m) = (self.p, self.r, self.m);
+        if i < p {
+            i
+        } else if i < p + m {
+            p + r + (i - p)
+        } else {
+            p + (i - p - m)
+        }
+    }
+}
+
+impl MatrixFreeOperator for PopulationMixtureLaplaceHessianVectorOperator {
+    fn dimension(&self) -> usize {
+        self.p + self.r + self.m + self.weight_free_dim
+    }
+
+    fn apply(&self, vector: &[f64]) -> Result<Vec<f64>> {
+        let dimension = self.dimension();
+        if vector.len() != dimension {
+            return Err(MantraError::Validation(format!(
+                "vector dimension mismatch: expected {dimension}, got {}",
+                vector.len()
+            )));
+        }
+        let theta_dim = self.p + self.r + self.m;
+        let (v_theta_rtr, v_phi) = vector.split_at(theta_dim);
+
+        let mut w_closure = vec![0.0; theta_dim];
+        for (i, &value) in v_theta_rtr.iter().enumerate() {
+            w_closure[self.to_closure_index(i)] = value;
+        }
+
+        // Issue #160-style convention (see `PopulationLaplaceHessianVectorOperator::apply_with_
+        // logdet_directional_trace`): parallelize the per-subject map, reduce serially in subject
+        // order for bitwise thread-count invariance.
+        let run = || -> Result<Vec<Vec<f64>>> {
+            self.subjects
+                .par_iter()
+                .map(|(_, operator)| operator.apply_joint(&w_closure))
+                .collect()
+        };
+        let contributions: Vec<Vec<f64>> = if let Some(threads) = self.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|error| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
+                })?;
+            pool.install(run)?
+        } else {
+            run()?
+        };
+
+        let mut total_closure = vec![0.0; theta_dim];
+        for contribution in &contributions {
+            for (total, value) in total_closure.iter_mut().zip(contribution) {
+                *total += value;
+            }
+        }
+
+        let mut y_theta_rtr = vec![0.0; theta_dim];
+        for i in 0..theta_dim {
+            y_theta_rtr[i] = total_closure[self.to_closure_index(i)];
+        }
+
+        let Some(block) = &self.weight_block else {
+            return Ok(y_theta_rtr);
+        };
+        let free_dim = self.weight_free_dim;
+
+        let mut cross_contribution_closure = vec![0.0; theta_dim];
+        for a in 0..free_dim {
+            for c in 0..theta_dim {
+                cross_contribution_closure[c] += block.theta_cross[a][c] * v_phi[a];
+            }
+        }
+        for i in 0..theta_dim {
+            y_theta_rtr[i] += cross_contribution_closure[self.to_closure_index(i)];
+        }
+
+        let mut y_phi = vec![0.0; free_dim];
+        for a in 0..free_dim {
+            let mut value = 0.0;
+            for b in 0..free_dim {
+                value += block.hessian[a][b] * v_phi[b];
+            }
+            for c in 0..theta_dim {
+                value += block.theta_cross[a][c] * w_closure[c];
+            }
+            y_phi[a] = value;
+        }
+
+        let mut output = Vec::with_capacity(dimension);
+        output.extend_from_slice(&y_theta_rtr);
+        output.extend_from_slice(&y_phi);
+        Ok(output)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{compile_events, EventKind, EventRecord};
+    use mantra_model::{load_model_package, Expression, MixtureConditionTarget, PopulationMixture};
+    use mantra_types::SemanticId;
+
+    /// Same fixture shape as `mixture_information.rs`'s own `mixture_fixture()`/
+    /// `mixture_population()` test helpers, duplicated here per this crate's own convention of not
+    /// sharing test-only fixtures across modules (see `mixture_information.rs`'s `apply_theta` doc
+    /// comment).
+    fn mixture_fixture(weights: MixtureWeights) -> ExecutableModelPlan {
+        use mantra_model::MixtureClass;
+        let mut package = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package;
+        package.scientific_model.population_mixture = Some(PopulationMixture {
+            id: SemanticId("COHORT".into()),
+            classes: vec![
+                MixtureClass {
+                    id: SemanticId("SLOW".into()),
+                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                },
+                MixtureClass {
+                    id: SemanticId("FAST".into()),
+                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                },
+            ],
+            weights,
+        });
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                Expression::MixtureCondition {
+                    target: Box::new(MixtureConditionTarget {
+                        mixture: SemanticId("COHORT".into()),
+                        equal_to: Some(SemanticId("SLOW".into())),
+                        not_equal_to: None,
+                    }),
+                    then: Box::new(Expression::Constant { value: 2.0 }),
+                    otherwise: Box::new(Expression::Constant { value: 8.0 }),
+                },
+                Expression::Exp {
+                    arg: Box::new(Expression::RandomEffect {
+                        id: SemanticId("ETA_CL".into()),
+                    }),
+                },
+            ],
+        };
+        package.compile().expect("mixture fixture compiles")
+    }
+
+    fn mixture_population() -> SegmentedPopulation {
+        let mut records = vec![EventRecord {
+            endpoint: None,
+            subject: SubjectId("s1".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::ExtravascularDose { amount: 100.0 },
+        }];
+        for (i, (time, value)) in [
+            (0.5, 3.0_f64),
+            (1.0, 4.2),
+            (2.0, 3.6),
+            (4.0, 1.9),
+            (8.0, 0.5),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time,
+                order: None,
+                source_row: i + 1,
+                event: EventKind::Observation { value },
+            });
+        }
+        records.push(EventRecord {
+            endpoint: None,
+            subject: SubjectId("s2".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::ExtravascularDose { amount: 150.0 },
+        });
+        for (i, (time, value)) in [
+            (0.5, 4.0_f64),
+            (1.5, 5.5),
+            (3.0, 4.0),
+            (6.0, 1.6),
+            (10.0, 0.4),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s2".into()),
+                time,
+                order: None,
+                source_row: i + 1,
+                event: EventKind::Observation { value },
+            });
+        }
+        compile_events(&records).unwrap()
+    }
+
+    /// Construction sanity + a Hessian must be symmetric, an independent-of-any-oracle property:
+    /// the Louis'-identity rank-K correction is a sum of `probability * outer_product`, and each
+    /// per-class `H_ik . v` is itself symmetric, so the combination must be too — a real bug in the
+    /// combination (e.g. the wrong sign, or a transposed cross term) would very likely break this.
+    /// The stronger cross-check against the dense `FullImplicitClosure` closure's own Hessian lives
+    /// in `mantra-fit`'s `rtr.rs`, alongside `matrix_free_hessian_action_matches_dense_hessian_action`
+    /// (both backends' dense RTR-order assembly, including the weight-block splice, already lives
+    /// there — duplicating it here would just be a second copy of the same permutation logic).
+    #[test]
+    fn population_mixture_hessian_vector_operator_is_symmetric_fixed_weights() {
+        let model = mixture_fixture(MixtureWeights::Fixed {
+            values: vec![0.5, 0.5],
+        });
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+        let operator =
+            PopulationMixtureLaplaceHessianVectorOperator::new(&model, &population, &policy)
+                .unwrap();
+        assert!(operator.unconverged_subjects().is_empty());
+
+        let dense = operator.to_explicit_matrix().unwrap();
+        let n = dense.len();
+        assert_eq!(n, operator.dimension());
+        for i in 0..n {
+            for j in 0..n {
+                assert!(
+                    (dense[i][j] - dense[j][i]).abs() < 1e-6 * dense[i][j].abs().max(1.0),
+                    "not symmetric at [{i}][{j}]: {} vs {}",
+                    dense[i][j],
+                    dense[j][i]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn population_mixture_hessian_vector_operator_is_symmetric_fit_weights() {
+        let model = mixture_fixture(MixtureWeights::Fit {
+            initial: vec![0.35, 0.65],
+        });
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+        let operator =
+            PopulationMixtureLaplaceHessianVectorOperator::new(&model, &population, &policy)
+                .unwrap();
+        assert!(operator.unconverged_subjects().is_empty());
+        assert_eq!(operator.weight_free_dim, 1);
+
+        let dense = operator.to_explicit_matrix().unwrap();
+        let n = dense.len();
+        assert_eq!(n, operator.dimension());
+        for i in 0..n {
+            for j in 0..n {
+                assert!(
+                    (dense[i][j] - dense[j][i]).abs() < 1e-6 * dense[i][j].abs().max(1.0),
+                    "not symmetric at [{i}][{j}]: {} vs {}",
+                    dense[i][j],
+                    dense[j][i]
+                );
+            }
+        }
+    }
+}

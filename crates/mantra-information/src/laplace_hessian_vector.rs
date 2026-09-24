@@ -204,8 +204,11 @@ impl SubjectLaplaceHessianVectorOperator {
     /// that already hold both (e.g. [`PopulationLaplaceHessianVectorOperator::new_with_scope`],
     /// which builds one `Arc<ExecutableModelPlan>` and cheaply `Arc::clone`s it per subject instead
     /// of deep-cloning the model 300 times, issue #159) can pass the existing `&ExecutableModelPlan`
-    /// through without an extra deref.
-    fn new_with_precomputed_and_shared_model(
+    /// through without an extra deref. `pub(crate)` (rather than private) since issue #175's
+    /// `PopulationMixtureLaplaceHessianVectorOperator` builds one `Arc<ExecutableModelPlan>` per
+    /// mixture class (not per subject) and shares each across every subject's per-class operator
+    /// the same way.
+    pub(crate) fn new_with_precomputed_and_shared_model(
         model: &ExecutableModelPlan,
         model_shared: Arc<ExecutableModelPlan>,
         subject: &SubjectEvents,
