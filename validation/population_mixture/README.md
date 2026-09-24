@@ -74,7 +74,7 @@ subtler numerical discrepancy a finite/no-panic assertion would miss.
 ![Two-class recovery](assets/population-mixture-recovery.png)
 <!-- evidence:end -->
 
-## Study I reproduction: N-cohort vs. continuous-Omega, dense vs. sparse
+## Study I reproduction: N-cohort vs. continuous-Omega, dense vs. sparse vs. mixed
 
 This section reproduces the **qualitative** finding of the cited paper's Study I — that N-cohort
 discretization is more robust than continuous random-effect estimation under sparse
@@ -88,8 +88,15 @@ because it is expected to numerically match FOCE/IMP/SAEM.
 **Model** (paper's Study I, Section "Study I: Proof of concept"): one-compartment IV bolus, dose
 100 mg, 20 subjects, true `CL = 0.3 L/h` (lognormal, `omega_CL = 0.2`), true `V = 3 L` (lognormal,
 `omega_V = 0.3`), proportional residual error `CV = 0.1`, observation times `t = {1, 2, 4, 8, 16} h`.
-**Dense**: all 5 times per subject. **Sparse**: exactly 1 observation per subject, each of the 5
-times shared by 4 of the 20 subjects — the paper's own sparse design, and its stress case.
+**Dense**: all 5 times per subject (100 total observations). **Sparse**: exactly 1 observation per
+subject, each of the 5 times shared by 4 of the 20 subjects — the paper's own sparse design, and
+its stress case (20 total observations). **Mixed** (issue #175): a single population combining both
+sampling densities — the first 10 subjects (by the same seeded per-subject `CL_i`/`V_i` draw as
+`dense`/`sparse`, so a given replicate's mixed population shares its per-subject truths with that
+same replicate's dense/sparse populations) keep the full dense grid, the remaining 10 keep exactly
+1 observation each, round-robin across the 5 times (60 total observations) — demonstrating N-cohort
+robustness on a single, realistically heterogeneous sampling design, rather than only on two
+separately-sampled all-dense/all-sparse extremes.
 
 **Mechanism**: `gauss_hermite_cohort` applied jointly to `log(CL)`/`log(V)` (same quadrature order
 `N` for both) is the direct, already-implemented match for the paper's `N x N`-cohort construction
@@ -106,10 +113,11 @@ unnecessary for this suite's purpose — confirming that MANTRA's N-cohort mecha
 paper's qualitative finding, not re-deriving its Monte Carlo error bars — and would cost minutes per
 `just validation` run. This directory therefore uses a two-tier reduction:
 
-- **Smoke tier** (part of the default `just validation`, dense only): 3 replicate datasets, cohort
-  configurations `N = 1` (naive pooled), `2x2`, `3x3`, plus the continuous-Omega reference.
+- **Smoke tier** (part of the default `just validation`, dense and mixed only): 3 replicate
+  datasets, cohort configurations `N = 1` (naive pooled), `2x2`, `3x3`, plus the continuous-Omega
+  reference.
 - **Full tier** (`just validation-population-mixture-full`, on demand): 10 replicate datasets, the
-  same four configurations, both dense and sparse.
+  same four configurations, across dense, sparse, and mixed.
 
 Both tiers drop `N = 4, 5` — the paper reports diminishing returns at higher `N` (its own text: a
 4x4-cohort already sufficed to estimate `CL`, `V`, `omega_CL`, `omega_V` to within 13% accuracy and
@@ -129,12 +137,18 @@ Truth: `CL = 0.3`, `V = 3.0`, `omega_CL = 0.2`, `omega_V = 0.3`, `CV = 0.1`. `fu
 | 2x2-cohort | dense | +16.9% | -11.8% | +68.0% | +14.3% | +123.6% | 10/10 |
 | 3x3-cohort | dense | +8.1% | -17.6% | +86.3% | -1.6% | +71.4% | 10/10 |
 | Continuous-Omega (Rtr) | dense | -2.1% | +2.6% | +45.4% | -8.6% | +2.2% | 10/10 |
+| 1-cohort (naive pooled) | mixed | -3.0% | +4.8% | -100.0% | -100.0% | +206.3% | 10/10 |
+| 2x2-cohort | mixed | +5.5% | -5.0% | +105.9% | -16.1% | +112.4% | 10/10 |
+| 3x3-cohort | mixed | +3.4% | -16.3% | +130.9% | -6.4% | +55.3% | 10/10 |
+| Continuous-Omega (Rtr) | mixed | +40.0% | -11.3% | +87.1% | +1.2% | -0.5% | 5/10 |
 | 1-cohort (naive pooled) | sparse | +7.1% | -5.1% | -100.0% | -100.0% | +151.4% | 10/10 |
 | 2x2-cohort | sparse | +20.2% | -11.9% | +50.3% | -22.8% | +33.4% | 10/10 |
 | 3x3-cohort | sparse | +27.1% | -9.9% | +34.1% | +16.4% | -23.7% | 10/10 |
 | Continuous-Omega (Rtr) | sparse | +45.0% | -21.0% | +122.0% | -1.3% | -99.6% | 2/10 |
 
-The qualitative finding the paper reports — continuous-Omega estimation struggling under sparse, one-observation-per-subject data while cohort discretization stays robust — reproduces here: the continuous-Omega reference converges only 2/10 sparse replicates, against 10/10 for every cohort configuration on the same data.
+On the mixed design, the qualitative finding the paper reports — continuous-Omega estimation struggling under sparser data while cohort discretization stays robust — reproduces here: the continuous-Omega reference converges only 5/10 replicates, against every cohort configuration converging on all replicates on the same data.
+
+On the sparse design, the qualitative finding the paper reports — continuous-Omega estimation struggling under sparser data while cohort discretization stays robust — reproduces here: the continuous-Omega reference converges only 2/10 replicates, against every cohort configuration converging on all replicates on the same data.
 
 ![Study I recovery](assets/population-mixture-study1.png)
 <!-- study1-evidence:end -->

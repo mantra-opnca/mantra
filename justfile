@@ -220,9 +220,9 @@ likelihood-library-evidence-full:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py . --mode full
 
 # Issue #175's Study I reproduction (Krzyzanski 2026 N-cohort paper) at full scale: 10 replicate
-# datasets, dense and sparse designs, vs. `just validation`'s inline --mode smoke slice (3
-# replicates, dense only). Not part of the default `validation` recipe because the sparse design's
-# repeated `mantra fit` calls dominate runtime (~2 minutes) — see
+# datasets, dense, sparse, and mixed designs, vs. `just validation`'s inline --mode smoke slice (3
+# replicates, dense and mixed only). Not part of the default `validation` recipe because the
+# sparse/mixed designs' repeated `mantra fit` calls dominate runtime (~3 minutes) — see
 # validation/population_mixture/README.md.
 validation-population-mixture-full:
     ./target/release/examples/population_mixture_evidence --mode full

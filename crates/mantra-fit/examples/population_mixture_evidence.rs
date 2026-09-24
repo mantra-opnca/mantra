@@ -9,14 +9,17 @@
 //!   the same data failing to separate anything.
 //! - **study1** — a scaled-down reproduction of Krzyzanski (2026, JPKPD, `refs/Krzyzanski-2026-Mixture.pdf`)
 //!   Study I: `gauss_hermite_cohort` N-cohort mixtures (`N = 2, 3`) and the paper's own "1-cohort =
-//!   naive pooled" baseline, fit to dense and (`--mode full` only) sparse one-observation-per-subject
-//!   synthetic data, compared against MANTRA's own default continuous-Omega `Rtr` fit. **MANTRA has
-//!   no NONMEM and does not reproduce the paper's FOCE/IMP/SAEM methods** — see
-//!   `validation/population_mixture/README.md` for the exact substitution this makes and why; this
-//!   is a qualitative echo of the paper's comparison, not a literal parity claim.
+//!   naive pooled" baseline, fit to dense, mixed (issue #175: half the subjects dense, half
+//!   one-observation-per-subject, within a single population), and (`--mode full` only) all-sparse
+//!   one-observation-per-subject synthetic data, compared against MANTRA's own default
+//!   continuous-Omega `Rtr` fit. **MANTRA has no NONMEM and does not reproduce the paper's
+//!   FOCE/IMP/SAEM methods** — see `validation/population_mixture/README.md` for the exact
+//!   substitution this makes and why; this is a qualitative echo of the paper's comparison, not a
+//!   literal parity claim.
 //!
-//! `--mode smoke` (default, what `just validation` runs): 3 replicate seeds, dense data only.
-//! `--mode full` (`just validation-population-mixture-full`): 10 replicate seeds, dense and sparse.
+//! `--mode smoke` (default, what `just validation` runs): 3 replicate seeds, dense and mixed data.
+//! `--mode full` (`just validation-population-mixture-full`): 10 replicate seeds, dense, sparse,
+//! and mixed.
 //! `validation/scripts/plot_population_mixture.py` renders the figures and README tables from this
 //! file; nothing in the README's evidence block is typed by hand. The generator and model builders
 //! are shared with `tests/population_mixture_recovery.rs` via `tests/support/population_mixture.rs`.
@@ -153,10 +156,11 @@ fn study1_evidence(seeds: &[u64], designs: &[&'static str]) -> Value {
     let mut cells = Vec::new();
     for &design in designs {
         let population_of = |index: usize| -> &mantra_data::SegmentedPopulation {
-            if design == "dense" {
-                &replicates[index].dense
-            } else {
-                &replicates[index].sparse
+            match design {
+                "dense" => &replicates[index].dense,
+                "sparse" => &replicates[index].sparse,
+                "mixed" => &replicates[index].mixed,
+                other => panic!("study1_evidence: unknown design '{other}'"),
             }
         };
 
@@ -246,9 +250,9 @@ fn main() {
     }
 
     let (seeds, designs): (Vec<u64>, &[&str]) = if mode == "full" {
-        ((1..=10).collect(), &["dense", "sparse"])
+        ((1..=10).collect(), &["dense", "sparse", "mixed"])
     } else {
-        (vec![1, 2, 3], &["dense"])
+        (vec![1, 2, 3], &["dense", "mixed"])
     };
 
     let evidence = json!({

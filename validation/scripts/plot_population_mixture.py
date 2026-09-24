@@ -159,7 +159,7 @@ for ax, design in zip(axes, designs):
     ax.set_ylabel("% difference from truth")
     ax.grid(axis="y", alpha=0.3)
 axes[0].legend(loc="upper left", fontsize=7, ncol=1)
-fig.suptitle("Study I: N-cohort vs. continuous-Omega recovery, dense vs. sparse")
+fig.suptitle(f"Study I: N-cohort vs. continuous-Omega recovery, {', '.join(designs)}")
 fig.tight_layout()
 fig.savefig(ASSETS / "population-mixture-study1.png", dpi=150)
 fig.savefig(ASSETS / "population-mixture-study1.svg")
@@ -195,14 +195,28 @@ for design in designs:
             )
         )
 study1_lines.append("")
-sparse_continuous = by_key.get(("continuous_reference", "sparse"))
-if sparse_continuous is not None:
+for sparser_design in ["mixed", "sparse"]:
+    continuous_cell = by_key.get(("continuous_reference", sparser_design))
+    if continuous_cell is None:
+        continue
+    cohort_convergence = [
+        by_key[(config, sparser_design)]
+        for config in ("cohort_2x2", "cohort_3x3")
+        if (config, sparser_design) in by_key
+    ]
+    cohort_fully_converged = all(
+        cell["converged"] == cell["replicates"] for cell in cohort_convergence
+    )
     study1_lines.append(
-        f"The qualitative finding the paper reports — continuous-Omega estimation struggling under "
-        f"sparse, one-observation-per-subject data while cohort discretization stays robust — "
-        f"reproduces here: the continuous-Omega reference converges only "
-        f"{sparse_continuous['converged']}/{sparse_continuous['replicates']} sparse replicates, "
-        f"against 10/10 for every cohort configuration on the same data."
+        f"On the {sparser_design} design, the qualitative finding the paper reports — "
+        f"continuous-Omega estimation struggling under sparser data while cohort discretization "
+        f"stays robust — reproduces here: the continuous-Omega reference converges only "
+        f"{continuous_cell['converged']}/{continuous_cell['replicates']} replicates, "
+        + (
+            "against every cohort configuration converging on all replicates on the same data."
+            if cohort_fully_converged and cohort_convergence
+            else "compared against the cohort configurations on the same data."
+        )
     )
     study1_lines.append("")
 study1_lines.append("![Study I recovery](assets/population-mixture-study1.png)")

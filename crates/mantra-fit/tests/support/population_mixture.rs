@@ -252,26 +252,47 @@ fn iv_dose(subject: &str, row: usize, amount: f64) -> EventRecord {
 pub struct Study1Replicate {
     pub dense: SegmentedPopulation,
     pub sparse: SegmentedPopulation,
+    /// A single population mixing both sampling densities within one dataset (issue #175): the
+    /// first half of `STUDY1_SUBJECTS` (by the same seeded per-subject `cl_i`/`v_i` draw as
+    /// `dense`/`sparse`) at the full dense grid, the second half at exactly 1 observation each —
+    /// between `dense`'s 100 total observations and `sparse`'s 20, at 60. Complements the existing
+    /// all-dense-vs-all-sparse comparison with a single, realistically heterogeneous design, rather
+    /// than two separately-sampled populations run side by side.
+    pub mixed: SegmentedPopulation,
 }
 
 /// Draws one replicate: `STUDY1_SUBJECTS` subjects, `CL_i`/`V_i` lognormal around the true typical
 /// values with the true `omega`s, IV bolus of `STUDY1_DOSE`, observed at `STUDY1_TIMES` with
 /// proportional `STUDY1_TRUE_CV` noise. The sparse dataset keeps exactly one observation per
 /// subject, with each of the 5 times shared by 4 of the 20 subjects (`subject_index / 4` selects
-/// the kept time index) — the paper's exact sparse design.
+/// the kept time index) — the paper's exact sparse design. `mixed` is a third filtered view of the
+/// identical per-subject draws (no separate RNG pull): subjects `0..STUDY1_SUBJECTS/2` keep every
+/// dense observation, subjects `STUDY1_SUBJECTS/2..STUDY1_SUBJECTS` keep exactly one each, round-
+/// robin across the 5 times (`(subject_index - STUDY1_SUBJECTS/2) / 2` selects the kept time
+/// index — 2 subjects per time among the 10 sparse-side subjects, the same round-robin
+/// construction as the all-sparse design's own `subject_index / 4` among its 20).
 pub fn generate_study1_replicate(seed: u64) -> Study1Replicate {
     let mut rng = Rng(seed);
     let mut dense_records = Vec::new();
     let mut sparse_records = Vec::new();
+    let mut mixed_records = Vec::new();
     let mut row = 0;
+    let mixed_dense_cutoff = STUDY1_SUBJECTS / 2;
     for subject_index in 0..STUDY1_SUBJECTS {
         let subject = format!("study1-{subject_index:02}");
         let cl_i = STUDY1_TRUE_CL * (STUDY1_TRUE_OMEGA_CL * rng.normal()).exp();
         let v_i = STUDY1_TRUE_V * (STUDY1_TRUE_OMEGA_V * rng.normal()).exp();
         dense_records.push(iv_dose(&subject, row, STUDY1_DOSE));
         sparse_records.push(iv_dose(&subject, row, STUDY1_DOSE));
+        mixed_records.push(iv_dose(&subject, row, STUDY1_DOSE));
         row += 1;
         let sparse_time_index = subject_index / 4;
+        let mixed_is_dense = subject_index < mixed_dense_cutoff;
+        // Only meaningful (and only evaluated below) when `!mixed_is_dense`; `checked_sub` avoids
+        // an underflow panic from computing it unconditionally for a dense-side subject.
+        let mixed_time_index = subject_index
+            .checked_sub(mixed_dense_cutoff)
+            .map(|offset| offset / 2);
         for (time_index, &time) in STUDY1_TIMES.iter().enumerate() {
             let prediction = (STUDY1_DOSE / v_i) * (-cl_i / v_i * time).exp();
             let observed = (prediction * (1.0 + STUDY1_TRUE_CV * rng.normal())).max(1e-4);
@@ -279,12 +300,16 @@ pub fn generate_study1_replicate(seed: u64) -> Study1Replicate {
             if time_index == sparse_time_index {
                 sparse_records.push(observation(&subject, row, time, observed));
             }
+            if mixed_is_dense || mixed_time_index == Some(time_index) {
+                mixed_records.push(observation(&subject, row, time, observed));
+            }
             row += 1;
         }
     }
     Study1Replicate {
         dense: compile_events(&dense_records).unwrap(),
         sparse: compile_events(&sparse_records).unwrap(),
+        mixed: compile_events(&mixed_records).unwrap(),
     }
 }
 
