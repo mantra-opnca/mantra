@@ -19,12 +19,14 @@ does and does not claim.
 |---|---|---|
 | Grammar/compiler (`population_mixture`, `mixture_select`/`mixture_condition`, `gauss_hermite_cohort` desugaring) | Complete |
 | Point evaluation/reporting (class-marginalized `evaluate_subject_seeded`, `mantra classify`, simulation) | Complete |
-| Fitting: `Rtr` (`FullImplicitClosure` backend, `eta_predictor::Off` only) | Complete |
-| Fitting: `Bfgs`/`Lbfgs` (same restriction) | Complete — this session |
-| Fisher/expected-information for `MixtureWeights::Fit`'s weight block | Not done — explicit rejection stands |
-| `ImplicitAdjoint` backend / `eta_predictor` combined with mixture fitting | Not done — explicit rejection stands |
-| Uncertainty-aware simulation for a fitted mixture | Not done |
-| Validation evidence | Complete — this directory |
+| Fitting: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, `Rbfgs`, `NaturalGradient`, `Fisher` (`FullImplicitClosure` backend, `eta_predictor::Off` only) | Complete |
+| Fitting: `Bfgs`/`Lbfgs` under the `ImplicitAdjoint` gradient backend | Complete — this session |
+| Fitting: `JointSimultaneous`, or any optimizer with a non-default `eta_predictor` | Not done — explicit rejection stands (deferred; see issue #175) |
+| Fitting: `Rtr` under the `ImplicitAdjoint` backend | Not done — needs a new mixture-aware matrix-free Hessian-vector operator; explicit rejection stands (deferred; see issue #175) |
+| Fisher/expected-information for `MixtureWeights::Fit`'s weight block | Complete — this session (BHHH/empirical-score metric, `mixture_weight_bhhh_metric`) |
+| Uncertainty-aware simulation for a fitted mixture (`ObservedLaplaceHessian` metric) | Complete — this session |
+| `ExpectedBlockProduct` uncertainty metric for a mixture plan | Not done — explicit rejection stands (deliberate scope boundary; no expected-info derivation for this variant) |
+| Validation evidence, incl. checked-in `fixtures/` and a combined dense+sparse (`mixed`) Study I scenario | Complete — this session |
 
 ## Freestanding 2-class recovery (every commit) — the primary evidence
 
@@ -155,9 +157,24 @@ On the sparse design, the qualitative finding the paper reports — continuous-O
 
 ## Known limitations
 
-The stage table above lists what this session left as explicit, deliberate rejections rather than
-silent gaps: Fisher/expected-information for `MixtureWeights::Fit`'s weight block (the identity
-metric placeholder in `crates/mantra-fit/src/rbfgs.rs`'s `assemble_metric`), the `ImplicitAdjoint`
-backend and `eta_predictor` combined with mixture fitting (every entry point rejects this
-combination explicitly, mirroring `fit_rtr`'s own restriction), and uncertainty-aware simulation for
-a fitted mixture. See [issue #175](https://github.com/jprybylski/mantra/issues/175) for status.
+The stage table above lists what remains an explicit, deliberate rejection rather than a silent
+gap, each with reasoning recorded on [issue #175](https://github.com/jprybylski/mantra/issues/175):
+
+- **`JointSimultaneous` + `population_mixture`.** Structurally different from every other
+  optimizer here: it takes joint `(theta, eta)` Newton steps and never touches the
+  profiled/marginalized closure the rest of this suite's fitting support is built on, so there is
+  no existing derivation to extend — it would need its own from-scratch mixture treatment. Already
+  `#[doc(hidden)]`/opt-in/experimental with known convergence gaps even without mixtures.
+- **`eta_predictor` combined with mixture fitting, for any optimizer.** Needs a new
+  cross-outer-iteration `d(eta_hat)/d(theta)` sensitivity design while the posterior class weights
+  `P_ik(theta)` also shift across iterations — no existing derivation to extend.
+- **`Rtr` under the `ImplicitAdjoint` gradient backend + `population_mixture`.** `Bfgs`/`Lbfgs`
+  gained `ImplicitAdjoint` support this session (gradient-only, reusing the same posterior-weighted
+  identity `FullImplicitClosure`'s mixture support already uses). `Rtr` additionally needs a
+  matrix-free Hessian-vector operator for the mixture case (Louis'-identity rank-K correction on
+  top of K per-class matrix-free actions) that doesn't exist yet — a materially larger, separate
+  derivation, not a small extension of the gradient work.
+- **`ExpectedBlockProduct` uncertainty metric + `population_mixture`.** No expected-information
+  derivation exists for a K-way class marginal in general (the same reason `population_mixture` is
+  already declared `ExpectedInformationSupport::MonteCarloScore`); `ObservedLaplaceHessian` covers
+  uncertainty-aware mixture simulation instead (this session).
