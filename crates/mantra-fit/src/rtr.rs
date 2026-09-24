@@ -2036,12 +2036,13 @@ near the {:.1} starting gap",
         );
     }
 
-    /// Every `OptimizerKind` other than `Rtr`/`Bfgs`/`Lbfgs` must still reject a
-    /// `population_mixture` model explicitly (issue #175's fitting support covers only those three
-    /// so far — see `fit_lbfgs_recovers_separated_mixture_class_typical_clearances` below for
-    /// `Lbfgs`'s own positive coverage).
+    /// Every `OptimizerKind` other than `Rtr`/`Bfgs`/`Lbfgs`/`Euclidean` must still reject a
+    /// `population_mixture` model explicitly (issue #175's fitting support covers only those four
+    /// so far — see `fit_lbfgs_recovers_separated_mixture_class_typical_clearances` below and
+    /// `crates/mantra-fit/tests/population_mixture_euclidean.rs` for `Lbfgs`/`Euclidean`'s own
+    /// positive coverage).
     #[test]
-    fn every_optimizer_except_rtr_bfgs_lbfgs_still_rejects_population_mixture_fitting() {
+    fn every_optimizer_except_rtr_bfgs_lbfgs_euclidean_still_rejects_population_mixture_fitting() {
         let initial = mixture_recovery_fixture(
             4.0,
             4.0,
@@ -2055,7 +2056,6 @@ near the {:.1} starting gap",
         for optimizer in [
             OptimizerKind::NaturalGradient,
             OptimizerKind::Fisher,
-            OptimizerKind::Euclidean,
             OptimizerKind::Rbfgs,
             OptimizerKind::JointSimultaneous,
         ] {

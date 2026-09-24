@@ -329,13 +329,13 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    // Issue #175: `Rtr`, `Bfgs`, and `Lbfgs` are the optimizers wired for `population_mixture`
-    // fitting so far (and even then, only the default `FullImplicitClosure`/`eta_predictor::Off`
-    // policy combination — each of their own entry points rejects the rest); every other
-    // `OptimizerKind` still needs the blanket reject here.
+    // Issue #175: `Rtr`, `Bfgs`, `Lbfgs`, and `Euclidean` are the optimizers wired for
+    // `population_mixture` fitting so far (and even then, only the default
+    // `FullImplicitClosure`/`eta_predictor::Off` policy combination — each of their own entry
+    // points rejects the rest); every other `OptimizerKind` still needs the blanket reject here.
     if !matches!(
         optimizer,
-        OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs
+        OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Euclidean
     ) {
         mantra_engine::reject_population_mixture_for_fitting(initial, "fit_with_optimizer")?;
     }
@@ -804,27 +804,33 @@ fn joint_norm(coordinates: &JointCoordinates) -> f64 {
         .chain(&coordinates.omega)
         .chain(&coordinates.pi)
         .chain(&coordinates.residual)
+        .chain(&coordinates.weights)
         .map(|value| value * value)
         .sum::<f64>()
         .sqrt()
 }
 
-/// Euclidean inner product of two `JointCoordinates` in the identical `[fixed; omega; residual]`
-/// chart — used by `run_descent`'s Armijo check to evaluate the raw-gradient directional
+/// Euclidean inner product of two `JointCoordinates` in the identical `[fixed; omega; residual;
+/// weights]` chart — used by `run_descent`'s Armijo check to evaluate the raw-gradient directional
 /// derivative `g^T p` along a (possibly metric-preconditioned) direction `p`, the same role
 /// `bfgs.rs`/`rbfgs.rs` compute inline for their own (flat-vector) coordinate representation.
+/// `weights` (issue #175's `population_mixture` simplex block) is included on the same footing as
+/// `pi` (occasion blocks): both are empty for every non-mixture/non-occasion plan, so this is a
+/// no-op there.
 fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
     a.fixed
         .iter()
         .chain(&a.omega)
         .chain(&a.pi)
         .chain(&a.residual)
+        .chain(&a.weights)
         .zip(
             b.fixed
                 .iter()
                 .chain(&b.omega)
                 .chain(&b.pi)
-                .chain(&b.residual),
+                .chain(&b.residual)
+                .chain(&b.weights),
         )
         .map(|(x, y)| x * y)
         .sum()
@@ -2485,7 +2491,6 @@ pub fn fit_euclidean(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_euclidean")?;
-    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_euclidean")?;
     validate_fixed_effect_metric("fit_euclidean", config)?;
     run_descent(
         initial,
@@ -2494,7 +2499,7 @@ pub fn fit_euclidean(
         config,
         (
             "euclidean_steepest_descent_product_manifold",
-            "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
+            "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
         ),
         |_model, _coordinates, gradient, _active_population, _cache, _evaluation| {
             let scale = joint_norm(gradient).max(1.0);
@@ -2507,7 +2512,14 @@ pub fn fit_euclidean(
                     .iter()
                     .map(|value| value / scale)
                     .collect(),
-                weights: Vec::new(),
+                // Issue #175: `full_gradient` already populates `gradient.weights` from the
+                // class-marginalized closure's weight block for a `population_mixture` plan (empty
+                // otherwise); normalized identically to the other three blocks.
+                weights: gradient
+                    .weights
+                    .iter()
+                    .map(|value| value / scale)
+                    .collect(),
             })
         },
     )
