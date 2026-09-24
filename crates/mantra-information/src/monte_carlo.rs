@@ -348,6 +348,7 @@ pub fn monte_carlo_score_information(
                 model,
                 &replicate_population,
                 &capturing,
+                None,
             ) {
                 Ok(closure) => closure.gradient,
                 Err(_) => {

@@ -48,15 +48,18 @@
 use rayon::prelude::*;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_engine::{bind_mixture_class, evaluate_subject_detailed_seeded, SubjectModeCache};
+use mantra_engine::{
+    bind_mixture_class, evaluate_subject_detailed_seeded, MixtureModeCache, SubjectModeCache,
+};
 use mantra_model::{ExecutableModelPlan, MixtureWeights, PopulationMixture, RuntimePolicy};
-use mantra_types::{MantraError, Result, SubjectId};
+use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 
 use crate::population_conditional_nll_closure::{
     subject_laplace_implicit_adjoint_gradient_with_precomputed_cached,
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
     theta_parameter_names, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
     PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
+    SubjectSensitivityMap,
 };
 use crate::{
     add_matrix, factorization_status, observation_model_label, subject_only_record_contributions,
@@ -91,27 +94,47 @@ struct SubjectMixtureClosure {
     weight_hessian: Vec<Vec<f64>>,
     /// `d²(marginal_nll)/d(w_k)/d(theta_c) = (P_ik/w_k)*(g_ik[c] - g_bar[c])`, `K x theta_dim`.
     weight_theta_cross: Vec<Vec<f64>>,
+    /// This subject's own accepted `eta_hat` for each class, in `mixture.classes` order — issue
+    /// #175's `eta_predictor` extension: always captured (cheap — it's `evaluation.eta`, already in
+    /// hand), regardless of whether the predictor is in use, mirroring `weight_gradient`'s own
+    /// "always compute, let the caller decide whether to expose" pattern.
+    per_class_eta_hat: Vec<Vec<f64>>,
+    /// This subject's own `d(eta_hat)/d(theta)` for each class, in `mixture.classes` order — from
+    /// the same per-class closure call `gradients`/`hessians` already come from
+    /// (`SubjectLaplaceImplicitFunctionTheoremClosure::eta_theta_sensitivity`), previously discarded
+    /// here.
+    per_class_sensitivity: Vec<Vec<Vec<f64>>>,
 }
 
 /// Combines every class's own exact `theta`-gradient/Hessian for one subject via the
-/// posterior-weighted finite-mixture identity (this module's own doc comment).
+/// posterior-weighted finite-mixture identity (this module's own doc comment). `cache`, when
+/// present, warm-starts each class's *first* conditional-mode search (`evaluate_subject_detailed_seeded`
+/// below) from that class's own last-accepted `eta_hat` instead of cold-starting every outer
+/// iteration (issue #175's `eta_predictor` extension also closes this pre-existing, predictor-
+/// independent inefficiency: this closure previously had no cross-iteration warm start at all).
 fn subject_mixture_closure(
     model: &ExecutableModelPlan,
     mixture: &PopulationMixture,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
     theta_dim: usize,
+    cache: Option<&MixtureModeCache>,
 ) -> Result<SubjectMixtureClosure> {
     let weights = mixture.weights.values();
     let mut nll = Vec::with_capacity(mixture.classes.len());
     let mut gradients: Vec<Vec<f64>> = Vec::with_capacity(mixture.classes.len());
     let mut hessians: Vec<Vec<Vec<f64>>> = Vec::with_capacity(mixture.classes.len());
+    let mut per_class_eta_hat: Vec<Vec<f64>> = Vec::with_capacity(mixture.classes.len());
+    let mut per_class_sensitivity: Vec<Vec<Vec<f64>>> = Vec::with_capacity(mixture.classes.len());
     let mut converged = true;
     let mut damping = 0.0_f64;
 
     for class in &mixture.classes {
         let class_model = bind_mixture_class(model, class)?;
-        let evaluation = evaluate_subject_detailed_seeded(&class_model, subject, policy, None)
+        let seed = cache
+            .and_then(|c| c.class(&class.id))
+            .and_then(|c| c.seed_for(&subject.subject));
+        let evaluation = evaluate_subject_detailed_seeded(&class_model, subject, policy, seed)
             .map_err(|failure| {
                 MantraError::Numerical(format!(
                     "subject {} failed evaluating mixture class {} during {:?}: {}",
@@ -138,6 +161,8 @@ fn subject_mixture_closure(
         converged = converged && evaluation.converged && closure.converged;
         damping = damping.max(closure.eta_hessian_damping);
         nll.push(evaluation.laplace_nll);
+        per_class_eta_hat.push(evaluation.eta.clone());
+        per_class_sensitivity.push(closure.eta_theta_sensitivity.clone());
         gradients.push(closure.gradient);
         hessians.push(closure.hessian);
     }
@@ -200,6 +225,8 @@ fn subject_mixture_closure(
         weight_gradient,
         weight_hessian,
         weight_theta_cross,
+        per_class_eta_hat,
+        per_class_sensitivity,
     })
 }
 
@@ -244,24 +271,27 @@ pub struct PopulationMixtureClosure {
     pub weight: Option<PopulationMixtureWeightBlock>,
 }
 
-/// Exact population-level gradient and curvature of the class-marginalized `laplace_nll`
-/// objective for a `population_mixture`-bearing plan, summed additively across subjects — the
-/// mixture analogue of `population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged`.
-/// Returns an error if `model.population_mixture` is `None`. For `MixtureWeights::Fit`, also
-/// returns the weight-block gradient/Hessian/cross-block, chained through the simplex chart from
-/// the natural-`w`-space quantities `subject_mixture_closure` already computes (this module's own
-/// doc comment derives `d(marginal_nll)/d(w_k)` and its second derivatives).
-pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+/// Shared body of [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`] and
+/// [`population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached`]:
+/// returns both the aggregated closure and the raw per-subject [`SubjectMixtureClosure`] results
+/// (which already carry each class's `per_class_eta_hat`/`per_class_sensitivity`, computed
+/// unconditionally by `subject_mixture_closure` — negligible extra cost, same pattern as the
+/// always-computed weight-block quantities above), so the sensitivities variant needs no separate
+/// per-subject evaluation pass. `cache`, when present, warm-starts each class's conditional-mode
+/// search from that class's own last-accepted `eta_hat` (issue #175's `eta_predictor` extension;
+/// see `subject_mixture_closure`'s own doc comment).
+fn population_mixture_closure_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-) -> Result<PopulationMixtureClosure> {
+    cache: Option<&MixtureModeCache>,
+    caller: &str,
+) -> Result<(
+    PopulationMixtureClosure,
+    Vec<(SubjectId, SubjectMixtureClosure)>,
+)> {
     let mixture = model.population_mixture.as_ref().ok_or_else(|| {
-        MantraError::Unsupported(
-            "population_mixture_laplace_nll_implicit_function_theorem_closure_cached needs a \
-population_mixture-bearing plan"
-                .into(),
-        )
+        MantraError::Unsupported(format!("{caller} needs a population_mixture-bearing plan"))
     })?;
 
     let names = theta_parameter_names(model);
@@ -272,7 +302,8 @@ population_mixture-bearing plan"
             .subjects
             .par_iter()
             .map(|subject| {
-                let closure = subject_mixture_closure(model, mixture, subject, policy, theta_dim)?;
+                let closure =
+                    subject_mixture_closure(model, mixture, subject, policy, theta_dim, cache)?;
                 Ok((subject.subject.clone(), closure))
             })
             .collect()
@@ -484,13 +515,110 @@ theta"
         None
     };
 
-    Ok(PopulationMixtureClosure {
-        gradient,
-        hessian,
-        unconverged_subjects,
-        damped_subjects,
-        weight,
-    })
+    Ok((
+        PopulationMixtureClosure {
+            gradient,
+            hessian,
+            unconverged_subjects,
+            damped_subjects,
+            weight,
+        },
+        results,
+    ))
+}
+
+/// Exact population-level gradient and curvature of the class-marginalized `laplace_nll`
+/// objective for a `population_mixture`-bearing plan, summed additively across subjects — the
+/// mixture analogue of `population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged`.
+/// Returns an error if `model.population_mixture` is `None`. For `MixtureWeights::Fit`, also
+/// returns the weight-block gradient/Hessian/cross-block, chained through the simplex chart from
+/// the natural-`w`-space quantities `subject_mixture_closure` already computes (this module's own
+/// doc comment derives `d(marginal_nll)/d(w_k)` and its second derivatives). `cache`, when present,
+/// warm-starts each class's conditional-mode search from its own last-accepted `eta_hat` (issue
+/// #175's `eta_predictor` extension; `None` reproduces this function's pre-extension behavior
+/// exactly — always cold-starting every class every call).
+pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&MixtureModeCache>,
+) -> Result<PopulationMixtureClosure> {
+    let (closure, _results) = population_mixture_closure_cached(
+        model,
+        population,
+        policy,
+        cache,
+        "population_mixture_laplace_nll_implicit_function_theorem_closure_cached",
+    )?;
+    Ok(closure)
+}
+
+/// Same as [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`], but also
+/// returns each class's own `d(eta_hat)/d(theta)` mode sensitivity and accepted `eta_hat`, keyed by
+/// `MixtureClass::id` — the mixture analogue of
+/// `population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached`, for issue
+/// #175's `eta_predictor` extension (`Rtr`/`FullImplicitClosure` only; see that non-mixture
+/// function's own doc comment for why there is no `target_theta` parameter — the gradient/Hessian
+/// closure is only ever evaluated at the current accepted `theta`, never at a trial candidate).
+#[allow(clippy::type_complexity)]
+pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&MixtureModeCache>,
+) -> Result<(
+    PopulationMixtureClosure,
+    std::collections::BTreeMap<SemanticId, SubjectSensitivityMap>,
+    std::collections::BTreeMap<SemanticId, std::collections::BTreeMap<SubjectId, Vec<f64>>>,
+)> {
+    let mixture = model.population_mixture.as_ref().ok_or_else(|| {
+        MantraError::Unsupported(
+            "population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached \
+needs a population_mixture-bearing plan"
+                .into(),
+        )
+    })?;
+    let (closure, results) = population_mixture_closure_cached(
+        model,
+        population,
+        policy,
+        cache,
+        "population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached",
+    )?;
+
+    let mut sensitivities: std::collections::BTreeMap<SemanticId, SubjectSensitivityMap> = mixture
+        .classes
+        .iter()
+        .map(|class| (class.id.clone(), SubjectSensitivityMap::new()))
+        .collect();
+    let mut eta_hats: std::collections::BTreeMap<
+        SemanticId,
+        std::collections::BTreeMap<SubjectId, Vec<f64>>,
+    > = mixture
+        .classes
+        .iter()
+        .map(|class| (class.id.clone(), std::collections::BTreeMap::new()))
+        .collect();
+
+    for (subject_id, subject_closure) in &results {
+        for (class, (eta_hat, sensitivity)) in mixture.classes.iter().zip(
+            subject_closure
+                .per_class_eta_hat
+                .iter()
+                .zip(&subject_closure.per_class_sensitivity),
+        ) {
+            eta_hats
+                .get_mut(&class.id)
+                .expect("populated above from mixture.classes")
+                .insert(subject_id.clone(), eta_hat.clone());
+            sensitivities
+                .get_mut(&class.id)
+                .expect("populated above from mixture.classes")
+                .insert(subject_id.clone(), sensitivity.clone());
+        }
+    }
+
+    Ok((closure, sensitivities, eta_hats))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -980,6 +1108,7 @@ mod tests {
             &model,
             &population,
             &policy,
+            None,
         )
         .unwrap();
         assert!(
@@ -1019,6 +1148,7 @@ mod tests {
             &model,
             &population,
             &policy,
+            None,
         )
         .unwrap();
         assert!(
@@ -1093,6 +1223,136 @@ mod tests {
         }
     }
 
+    /// Issue #175's `eta_predictor` extension: a `MixtureModeCache` only changes which seed each
+    /// class's conditional-mode search starts from, never the analytic answer at convergence — the
+    /// gradient/Hessian from a call seeded with every class's own already-converged `eta_hat` must
+    /// match the from-cold-start baseline to tight tolerance (this is a warm-start optimization, not
+    /// a different derivation).
+    #[test]
+    fn population_mixture_cache_only_changes_warm_start_not_the_answer() {
+        let model = mixture_fixture();
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+
+        let baseline = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+            None,
+        )
+        .unwrap();
+
+        let (_, _, eta_hat) =
+            population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+                &model, &population, &policy, None,
+            )
+            .unwrap();
+        let mut cache = MixtureModeCache::new();
+        for (class_id, class_eta_hat) in eta_hat {
+            let class_cache = cache.class_mut(&class_id);
+            for (subject, eta) in class_eta_hat {
+                class_cache.record(subject, eta);
+            }
+        }
+
+        let warm = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+            Some(&cache),
+        )
+        .unwrap();
+
+        for (c, (a, b)) in baseline
+            .gradient
+            .gradient
+            .values
+            .iter()
+            .zip(&warm.gradient.gradient.values)
+            .enumerate()
+        {
+            assert!(
+                (a - b).abs() < 1e-9 * a.abs().max(1.0),
+                "gradient c={c} changed by warm start: cold={a}, warm={b}"
+            );
+        }
+        for (i, (row_a, row_b)) in baseline
+            .hessian
+            .information
+            .values
+            .iter()
+            .zip(&warm.hessian.information.values)
+            .enumerate()
+        {
+            for (j, (a, b)) in row_a.iter().zip(row_b).enumerate() {
+                assert!(
+                    (a - b).abs() < 1e-9 * a.abs().max(1.0),
+                    "hessian [{i}][{j}] changed by warm start: cold={a}, warm={b}"
+                );
+            }
+        }
+    }
+
+    /// Per-class `eta_hat`/`eta_theta_sensitivity` returned by the sensitivities-cached function
+    /// must match a direct, independently-constructed call to the same non-mixture closure on that
+    /// one bound class — confirming the population-level plumbing (issue #175) only re-keys
+    /// quantities `subject_mixture_closure` already computes, without transforming them.
+    #[test]
+    fn population_mixture_sensitivities_match_direct_per_class_closure() {
+        let model = mixture_fixture();
+        let mixture = model.population_mixture.as_ref().unwrap();
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+
+        let (_, sensitivities, eta_hat) =
+            population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+                &model, &population, &policy, None,
+            )
+            .unwrap();
+
+        for class in &mixture.classes {
+            let class_model = bind_mixture_class(&model, class).unwrap();
+            let class_precomputed = OmegaPrecomputedDerivatives::for_omega(&class_model).unwrap();
+            for subject in &population.subjects {
+                let direct =
+                    subject_laplace_implicit_function_theorem_closure_with_precomputed_cached(
+                        &class_model,
+                        subject,
+                        &policy,
+                        &class_precomputed,
+                        None,
+                    )
+                    .unwrap();
+
+                let expected_eta = &eta_hat[&class.id][&subject.subject];
+                for (a, b) in direct.eta_hat.iter().zip(expected_eta) {
+                    assert!(
+                        (a - b).abs() < 1e-6,
+                        "class {}, subject {}: eta_hat mismatch: direct={a}, plumbed={b}",
+                        class.id.0,
+                        subject.subject.0
+                    );
+                }
+
+                let expected_sensitivity = &sensitivities[&class.id][&subject.subject];
+                for (row_a, row_b) in direct
+                    .eta_theta_sensitivity
+                    .iter()
+                    .zip(expected_sensitivity)
+                {
+                    for (a, b) in row_a.iter().zip(row_b) {
+                        assert!(
+                            (a - b).abs() < 1e-6 * a.abs().max(1.0),
+                            "class {}, subject {}: sensitivity mismatch: direct={a}, plumbed={b}",
+                            class.id.0,
+                            subject.subject.0
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     /// Rebuilds `model` at both `theta` (as [`apply_theta`]) and mixture weights `phi` (the
     /// additive-log-ratio chart coordinates `ProbabilitySimplexPoint::from_coordinates` decodes).
     fn apply_theta_and_weights(
@@ -1132,6 +1392,7 @@ mod tests {
             &model,
             &population,
             &policy,
+            None,
         )
         .unwrap();
         let weight = closure
@@ -1223,6 +1484,7 @@ mod tests {
             &model,
             &population,
             &policy,
+            None,
         )
         .unwrap();
         let weight = closure
@@ -1269,6 +1531,7 @@ gradient={expected}"
             &model,
             &population,
             &policy,
+            None,
         )
         .unwrap();
         let weight = closure
@@ -1338,6 +1601,7 @@ subject={subject_value}, population={population_value}"
             &model,
             &population,
             &policy,
+            None,
         )
         .unwrap();
         let adjoint = population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
@@ -1381,6 +1645,7 @@ subject={subject_value}, population={population_value}"
             &model,
             &population,
             &policy,
+            None,
         )
         .unwrap();
         let adjoint = population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
@@ -1441,6 +1706,7 @@ subject={subject_value}, population={population_value}"
             &model,
             &population,
             &policy,
+            None,
         ) {
             Err(MantraError::Unsupported(_)) => {}
             other => panic!("expected an explicit rejection, got {other:?}"),

@@ -6234,6 +6234,32 @@ enum PredictOutcome {
     NonFinite,
 }
 
+/// Per-class cross-outer-iteration mode cache for `population_mixture` fitting (issue #175's
+/// `eta_predictor` extension). One [`SubjectModeCache`] per mixture class, keyed by
+/// `MixtureClass::id`. Each class, once bound via `bind_mixture_class`, is an ordinary non-mixture
+/// plan with its own independent conditional mode and IFT sensitivity, so a plain per-class slot of
+/// the existing single-subject cache is exactly the right shape — no changes to `SubjectModeCache`
+/// itself are needed.
+#[derive(Debug, Clone, Default)]
+pub struct MixtureModeCache(std::collections::BTreeMap<SemanticId, SubjectModeCache>);
+
+impl MixtureModeCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// This class's mode cache, if any subject has been recorded into it yet.
+    pub fn class(&self, class_id: &SemanticId) -> Option<&SubjectModeCache> {
+        self.0.get(class_id)
+    }
+
+    /// This class's mode cache, creating an empty one on first use. Call only from an
+    /// accept-commit point (see [`SubjectModeCache`]'s own discipline, which this delegates to).
+    pub fn class_mut(&mut self, class_id: &SemanticId) -> &mut SubjectModeCache {
+        self.0.entry(class_id.clone()).or_default()
+    }
+}
+
 pub fn evaluate_population(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,

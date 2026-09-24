@@ -293,6 +293,7 @@ pub fn fit_rtr_intrinsic_experimental(
         policy,
         &coordinates,
         Some(&cache),
+        None,
     )?;
     let (mut g_k, mut lower_k) = assemble_metric(
         &model,
@@ -447,6 +448,7 @@ pub fn fit_rtr_intrinsic_experimental(
                             policy,
                             &coordinates,
                             Some(&cache),
+                            None,
                         )?;
                         let (next_g, next_lower) = assemble_metric(
                             &model,

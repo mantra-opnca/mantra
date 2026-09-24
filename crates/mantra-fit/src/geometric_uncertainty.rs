@@ -407,6 +407,7 @@ impl<'a> PopulationMetricField<'a> {
                     &candidate,
                     self.population,
                     self.policy,
+                    None,
                 )?;
                 let theta_dim = closure.hessian.information.values.len();
                 let w = closure

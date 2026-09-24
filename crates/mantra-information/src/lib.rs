@@ -45,6 +45,7 @@ mod mixture_information;
 pub use mixture_information::{
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     PopulationMixtureAdjointGradient, PopulationMixtureAdjointWeightBlock,
     PopulationMixtureClosure, PopulationMixtureWeightBlock,
     SubjectMixtureWeightGradientContribution,
@@ -1799,7 +1800,7 @@ pub fn information_decomposition(
             // dispatcher's uniform signature for `mantra-geometry`/`mantra-cli` callers.
             Ok(
                 population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                    model, population, policy,
+                    model, population, policy, None,
                 )?
                 .hessian,
             )

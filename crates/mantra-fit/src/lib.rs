@@ -1347,7 +1347,7 @@ fn mixture_weight_bhhh_metric(
         ));
     }
     let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-        model, population, policy,
+        model, population, policy, None,
     )?;
     let weight = closure.weight.ok_or_else(|| {
         MantraError::Numerical(
@@ -1433,7 +1433,7 @@ pub(crate) fn full_gradient(
             LaplaceGradientBackend::FullImplicitClosure => {
                 let closure =
                     population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                        &candidate, population, policy,
+                        &candidate, population, policy, None,
                     )?;
                 record_unconverged_closure_subjects(&closure.unconverged_subjects);
                 record_damped_closure_subjects(&closure.damped_subjects);
@@ -1647,7 +1647,7 @@ fn omega_and_residual_diagonal_curvature(
     // non-mixture closure only), so this always recomputes for a mixture plan.
     let hessian_values = if candidate.population_mixture.is_some() {
         population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-            &candidate, population, policy,
+            &candidate, population, policy, None,
         )?
         .hessian
         .information

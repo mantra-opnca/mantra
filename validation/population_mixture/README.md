@@ -21,7 +21,8 @@ does and does not claim.
 | Point evaluation/reporting (class-marginalized `evaluate_subject_seeded`, `mantra classify`, simulation) | Complete |
 | Fitting: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, `Rbfgs`, `NaturalGradient`, `Fisher` (`FullImplicitClosure` backend, `eta_predictor::Off` only) | Complete |
 | Fitting: `Bfgs`/`Lbfgs`/`Rtr` under the `ImplicitAdjoint` gradient backend | Complete (`Bfgs`/`Lbfgs` gradient-only; `Rtr` additionally via `PopulationMixtureLaplaceHessianVectorOperator`, a Louis'-identity rank-K matrix-free Hessian-vector operator — complete this session) |
-| Fitting: `JointSimultaneous`, or any optimizer with a non-default `eta_predictor` | Not done — explicit rejection stands (deferred; see issue #175) |
+| Fitting: `eta_predictor` (`AcceptedStep`/`AcceptedStepAndLineSearch`) + `Rtr`/`FullImplicitClosure`, `MixtureWeights::Fixed` | Complete — this session (each class's own already-computed `d(eta_hat)/d(theta)` is reused independently per class, plus a new cross-outer-iteration per-class mode cache — see `mixture_information.rs`'s own doc comment) |
+| Fitting: `eta_predictor` + any optimizer other than `Rtr`, `eta_predictor` + `MixtureWeights::Fit` (any optimizer), or `JointSimultaneous` | Not done — explicit rejection stands (deferred; see issue #175) |
 | Fisher/expected-information for `MixtureWeights::Fit`'s weight block | Complete — this session (BHHH/empirical-score metric, `mixture_weight_bhhh_metric`) |
 | Uncertainty-aware simulation for a fitted mixture (`ObservedLaplaceHessian` metric) | Complete — this session |
 | `ExpectedBlockProduct` uncertainty metric for a mixture plan | Not done — explicit rejection stands (deliberate scope boundary; no expected-info derivation for this variant) |
@@ -164,9 +165,21 @@ gap, each with reasoning recorded on [issue #175](https://github.com/jprybylski/
   profiled/marginalized closure the rest of this suite's fitting support is built on, so there is
   no existing derivation to extend — it would need its own from-scratch mixture treatment. Already
   `#[doc(hidden)]`/opt-in/experimental with known convergence gaps even without mixtures.
-- **`eta_predictor` combined with mixture fitting, for any optimizer.** Needs a new
-  cross-outer-iteration `d(eta_hat)/d(theta)` sensitivity design while the posterior class weights
-  `P_ik(theta)` also shift across iterations — no existing derivation to extend.
+- **`eta_predictor` + `MixtureWeights::Fit` (any optimizer), or `eta_predictor` + any optimizer
+  other than `Rtr`.** This session's `Rtr`/`FullImplicitClosure` extension (stage table above)
+  covers only the `theta` block's per-class sensitivity, reusing each class's own
+  already-computed `d(eta_hat)/d(theta)` independently (no coupling to the posterior class weight
+  `P_ik(theta)` is needed there — it is a pure downstream aggregation weight, never a Newton
+  corrector input, by the envelope theorem). `MixtureWeights::Fit`'s weight block has no such
+  sensitivity/prediction design, and no other optimizer has been wired to the new per-class
+  `MixtureModeCache` yet — both are plumbing extensions of the same shape, not new derivations,
+  deferred for scope rather than difficulty.
+- **The rho-test's trial-candidate objective evaluation still uses one blended, MAP-class-derived
+  seed for every class**, rather than per-class predicted seeds from the new `MixtureModeCache`
+  (`mantra_engine::evaluate_subject_seeded_mixture`, unchanged this session). This is a
+  Newton-reconvergence-cost/consistency question, not a correctness gap: Newton reconverges to the
+  same per-class stationary point regardless of seed quality, so the accepted fit is unaffected —
+  only outer-iteration efficiency at the margin.
 - **`ExpectedBlockProduct` uncertainty metric + `population_mixture`.** No expected-information
   derivation exists for a K-way class marginal in general (the same reason `population_mixture` is
   already declared `ExpectedInformationSupport::MonteCarloScore`); `ObservedLaplaceHessian` covers

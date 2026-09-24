@@ -192,20 +192,66 @@ fn population_mixture_recovery_weights_rtr_implicit_adjoint() {
     );
 }
 
-/// `Rtr` still rejects `population_mixture` combined with a non-default `eta_predictor`, even
-/// under the default `FullImplicitClosure` backend (where `eta_predictor` is otherwise supported
-/// for a non-mixture plan) — neither the dense mixture closure nor the new `ImplicitAdjoint`
-/// matrix-free operator has a warm-start sensitivity design that tracks the posterior class
-/// weights `P_ik(theta)` shifting across outer iterations (see `fit_rtr`'s own guard comment).
-/// `ImplicitAdjoint` + a non-default `eta_predictor` is rejected even more fundamentally, by
-/// `validate_eta_predictor_backend` (issue #138), regardless of mixture — this test isolates the
-/// mixture-specific guard by using the backend that check doesn't otherwise touch.
+/// `Rtr` + `FullImplicitClosure` + a non-default `eta_predictor` **now separates**
+/// `population_mixture` classes (issue #175's `eta_predictor` extension): each class, once bound,
+/// is an ordinary non-mixture plan whose own `d(eta_hat)/d(theta)` the existing per-class closure
+/// already computes, so the Taylor-predictor warm start applies independently per class — see
+/// `mixture_information.rs`'s own doc comment for the derivation. Same degenerate exact-midpoint
+/// start as `population_mixture_recovery_rtr` (the primary, predictor-`Off` evidence in
+/// `population_mixture_recovery.rs`): `Rtr`'s trust-region step still escapes the saddle via
+/// negative curvature regardless of whether the predictor is on.
 #[test]
-fn rtr_still_rejects_population_mixture_with_nondefault_eta_predictor() {
+fn rtr_recovers_population_mixture_with_nondefault_eta_predictor() {
+    let midpoint = 0.5 * (CL_SLOW + CL_FAST);
+    let initial = two_class_mixture_model(
+        midpoint,
+        midpoint,
+        json!({"kind": "fixed", "values": [0.5, 0.5]}),
+    );
+    let population = support::balanced_truth_population();
+    let policy = RuntimePolicy {
+        laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
+        eta_predictor: EtaPredictorMode::AcceptedStep,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 60,
+        ..FitConfig::default()
+    };
+
+    let result = fit_with_optimizer(OptimizerKind::Rtr, &initial, &population, &policy, &config)
+        .expect("the fit runs");
+    let cl_slow = fixed_value(&result, "CL_SLOW");
+    let cl_fast = fixed_value(&result, "CL_FAST");
+    let (low, high) = (cl_slow.min(cl_fast), cl_slow.max(cl_fast));
+
+    let initial_error = (midpoint - CL_SLOW).abs();
+    assert!(
+        (low - CL_SLOW).abs() < 0.5 * initial_error,
+        "the lower class-typical clearance should move materially closer to {CL_SLOW}: started at \
+{midpoint}, fitted to {low}"
+    );
+    assert!(
+        (high - CL_FAST).abs() < 0.5 * initial_error,
+        "the higher class-typical clearance should move materially closer to {CL_FAST}: started \
+at {midpoint}, fitted to {high}"
+    );
+    assert!(
+        (cl_slow - cl_fast).abs() > 2.0,
+        "CL_SLOW ({cl_slow}) and CL_FAST ({cl_fast}) should separate materially"
+    );
+}
+
+/// `MixtureWeights::Fit` combined with a non-default `eta_predictor` is still explicitly rejected
+/// (issue #175): the predictor extension only covers the theta block's per-class sensitivity, not a
+/// weight-block sensitivity/prediction design — `fit_rtr`'s own guard catches this before ever
+/// reaching the closure.
+#[test]
+fn rtr_still_rejects_population_mixture_fit_weights_with_nondefault_eta_predictor() {
     let initial = two_class_mixture_model(
         CL_SLOW,
         CL_FAST,
-        json!({"kind": "fixed", "values": [0.5, 0.5]}),
+        json!({"kind": "fit", "initial": [0.5, 0.5]}),
     );
     let population = support::balanced_truth_population();
     let policy = RuntimePolicy {
