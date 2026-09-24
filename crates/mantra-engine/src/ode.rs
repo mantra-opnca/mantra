@@ -7643,9 +7643,10 @@ mod tests {
     };
     use mantra_data::{compile_events, DoseAdministration, EventRecord, SeriesValue};
     use mantra_model::{
-        AdministrationRoute, Endpoint, EtaOptimizerMode, Expression, IndividualParameter,
-        ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter,
-        PredictionSource, RandomEffectBlock, RuntimePolicy, ScientificModel, StructuralComponent,
+        AdministrationRoute, CategoricalConditionTarget, Endpoint, EtaOptimizerMode, Expression,
+        IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
+        PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy, ScientificModel,
+        StructuralComponent,
     };
     use mantra_types::{SubjectId, Unit};
 
@@ -8044,6 +8045,415 @@ mod tests {
             let exact = sensitivity.fixed_log_derivatives[0];
             let scale = exact.abs().max(1.0);
             assert!((fd - exact).abs() / scale < 1e-4, "fd={fd} exact={exact}");
+        }
+    }
+
+    /// `one_compartment_generic_ode_model_series_covariate`'s exact structure, but with `WT` left
+    /// **time-invariant** (no `with_series_backed_covariates` call) — the caller resolves it via
+    /// `with_covariates` instead, exactly like a subject with a `covariate_value` record would.
+    fn one_compartment_generic_ode_model_time_invariant_covariate(
+        cl: f64,
+        v: f64,
+    ) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            covariates: Vec::new(),
+            id: SemanticId("M_time_invariant_covariate".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Covariate {
+                                    id: SemanticId("WT".into()),
+                                }),
+                                denominator: Box::new(Expression::Constant { value: 70.0 }),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                }),
+                                denominator: Box::new(Expression::Individual {
+                                    id: SemanticId("V_i".into()),
+                                }),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// Issue #187, Stage 3's remaining item: a **time-invariant** covariate reaching `generic_ode`
+    /// directly through `mantra-engine::ode`'s own seeding (`ExecutableModelPlan::
+    /// seed_fixed_and_random`), not via a series breakpoint, must actually solve — checked against
+    /// the exact analytical one-compartment IV bolus decay. Fails under the plausible wrong
+    /// implementation that builds `fixed`/`random` from declared population parameters alone
+    /// (`seed_fixed_and_random`'s shape before this fix): every RHS/Jacobian evaluation then fails
+    /// to resolve `WT`, which `ode.rs`'s `rhs`/`jac` closures silently map to `f64::NAN` rather
+    /// than propagating (a domain error mid-solve is otherwise expected and handled by diffsol's
+    /// own step rejection), so the solver sees a NaN right-hand side from the very first step and
+    /// diverges (`NonlinearSolverDiverged`) instead of surfacing a validation error or a wrong
+    /// value — a single-instant `ode_tape_forward`/`ode_derivative_forward` check (as in
+    /// `mantra-model`'s own `select_on_a_covariate_is_legal_and_correct_inside_generic_ode_
+    /// derivatives`) never exercises this path at all, since it calls the tape directly with a
+    /// hand-built `fixed_map` rather than going through the real per-subject solver driver.
+    #[test]
+    fn generic_ode_time_invariant_covariate_actually_solves() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let wt = 55.0;
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let plan = one_compartment_generic_ode_model_time_invariant_covariate(cl, v);
+        // `simulate_subject` (the real driver under test) calls `bind_subject_covariates`, which
+        // resolves a time-invariant covariate from the *subject's own records*
+        // (`resolve_subject_covariates`) and REPLACES `resolved_covariates` wholesale
+        // (`with_covariates` is not a merge) — so a `CovariateValue` record is required here, not
+        // just `plan.with_covariates(...)` called directly on a plan this driver never sees.
+        let mut records = vec![
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(0),
+                source_row: 0,
+                event: EventKind::BolusDose { amount: dose },
+            },
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(1),
+                source_row: 1,
+                event: EventKind::CovariateValue {
+                    covariate: "WT".into(),
+                    value: Some(SeriesValue::Number(wt)),
+                    missing: None,
+                },
+            },
+        ];
+        for (index, &t) in times.iter().enumerate() {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: t,
+                order: None,
+                source_row: index + 2,
+                event: EventKind::Observation { value: 0.0 },
+            });
+        }
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: records,
+        };
+        let eta = vec![0.0];
+        let k = cl * (wt / 70.0) / v;
+        let predictions =
+            simulate_subject(&plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
+        assert_eq!(predictions.len(), times.len());
+        for (prediction, &t) in predictions.iter().zip(times.iter()) {
+            let expected = dose * (-k * t).exp();
+            let rel = (prediction.prediction - expected).abs() / expected.abs().max(1e-9);
+            assert!(
+                rel < 1e-6,
+                "t={t}: got={}, expected={expected}",
+                prediction.prediction
+            );
+        }
+    }
+
+    /// `one_compartment_generic_ode_model_time_invariant_covariate`'s categorical sibling: the
+    /// elimination rate is wrapped in `select` comparing a `categorical_covariate_equals` leaf
+    /// against `1.0` (`categorical_condition("SEX", equal_to: "F", ...)` desugared,
+    /// `desugar_categorical_selects_outside_individual_parameters` — issue #187, Stage 3's
+    /// remaining item) — `then: 1.0`, `otherwise: SEX_MALE_FACTOR`.
+    fn one_compartment_generic_ode_model_categorical_covariate(
+        cl: f64,
+        v: f64,
+        sex_male_factor: f64,
+    ) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            covariates: Vec::new(),
+            id: SemanticId("M_categorical_generic_ode".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SEX_MALE_FACTOR".into()),
+                    value: sex_male_factor,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                }),
+                                denominator: Box::new(Expression::Individual {
+                                    id: SemanticId("V_i".into()),
+                                }),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                            Expression::CategoricalCondition {
+                                target: Box::new(CategoricalConditionTarget {
+                                    covariate: SemanticId("SEX".into()),
+                                    equal_to: Some("F".into()),
+                                    not_equal_to: None,
+                                }),
+                                then: Box::new(Expression::Constant { value: 1.0 }),
+                                otherwise: Box::new(Expression::Fixed {
+                                    id: SemanticId("SEX_MALE_FACTOR".into()),
+                                }),
+                            },
+                        ],
+                    }),
+                }],
+                dose_compartment: SemanticId("Central".into()),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// Issue #187, Stage 3's remaining item: a `select`/`categorical_covariate_equals`-conditioned
+    /// `generic_ode` derivative must actually solve through `crate::evaluate_subject` — the real
+    /// `ConditionalModeSearch` entry point (needing joint/second-order sensitivities via
+    /// `SecondOrderDual`, not just the single-instant tape/tree-walk value check
+    /// `categorical_condition_desugars_and_is_correct_inside_generic_ode_derivatives` in
+    /// `mantra-model` already covers). Checked for both branches (`SEX` = "F" and "M") against the
+    /// exact analytical one-compartment IV-bolus decay with the matching elimination-rate scale.
+    /// Fails under the plausible wrong implementation this caught building issue #187's own
+    /// validation evidence: `mantra-engine::ode`'s `GenericOdeDispatch` methods for every
+    /// derivative order beyond first (`seed_eta_second_order`, `seed_joint_second_order`, the
+    /// theta-directional cross term, and joint higher-order) called their `mantra-model` seeding
+    /// function bare, with no `extend_fixed_with_covariates` merge — so `SEX`'s resolved value
+    /// never reached `fixed` for any of them, and `evaluate_augmented_second_order_rhs`'s own
+    /// `ode_tape_forward` call silently mapped the resulting "unresolved covariate" error to
+    /// `SecondOrderDual::constant(f64::NAN, ..)` rather than propagating it, NaN-poisoning the
+    /// solver's own Newton iteration into `NonlinearSolverDiverged` instead of surfacing a
+    /// validation error or a correct value — a plain `simulate` (value-only, no sensitivities)
+    /// never exercised this path at all, which is exactly why it kept passing throughout.
+    #[test]
+    fn generic_ode_categorical_covariate_actually_solves_through_conditional_mode_search() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let sex_male_factor = 1.6;
+        let dose = 100.0;
+        let times = [0.5, 1.0, 2.0, 4.0, 8.0];
+        let plan = one_compartment_generic_ode_model_categorical_covariate(cl, v, sex_male_factor);
+        for (sex, scale) in [("F", 1.0), ("M", sex_male_factor)] {
+            let k = cl * scale / v;
+            // Observations set to the *exact* analytical value at eta=0 (not a placeholder 0.0):
+            // `evaluate_subject` runs a real `ConditionalModeSearch`, which would otherwise shift
+            // `eta_hat` away from 0 to best-fit a placeholder observation, defeating the point of
+            // checking against the eta=0 analytical curve at all.
+            let mut records = vec![
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: 0.0,
+                    order: Some(0),
+                    source_row: 0,
+                    event: EventKind::BolusDose { amount: dose },
+                },
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: 0.0,
+                    order: Some(1),
+                    source_row: 1,
+                    event: EventKind::CovariateValue {
+                        covariate: "SEX".into(),
+                        value: Some(SeriesValue::Level(sex.into())),
+                        missing: None,
+                    },
+                },
+            ];
+            for (index, &t) in times.iter().enumerate() {
+                records.push(EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: t,
+                    order: None,
+                    source_row: index + 2,
+                    event: EventKind::Observation {
+                        value: dose * (-k * t).exp(),
+                    },
+                });
+            }
+            let subject = SubjectEvents {
+                subject: SubjectId("s1".into()),
+                events: records,
+            };
+            let policy = RuntimePolicy::default();
+            let evaluation = crate::evaluate_subject(&plan, &subject, &policy)
+                .unwrap_or_else(|error| panic!("sex={sex}: {error}"));
+            assert!(evaluation.converged, "sex={sex}");
+            assert!(
+                evaluation.eta[0].abs() < 1e-3,
+                "sex={sex}: eta_hat={:?} should be ~0 (observations were generated at eta=0)",
+                evaluation.eta
+            );
+            for (prediction, &t) in evaluation.predictions.iter().zip(times.iter()) {
+                let expected = dose * (-k * t).exp();
+                let rel = (prediction.prediction - expected).abs() / expected.abs().max(1e-9);
+                assert!(
+                    rel < 1e-4,
+                    "sex={sex} t={t}: got={}, expected={expected}",
+                    prediction.prediction
+                );
+            }
         }
     }
 

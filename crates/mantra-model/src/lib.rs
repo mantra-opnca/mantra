@@ -694,6 +694,35 @@ pub enum Expression {
     HasCovariateOccurred {
         id: SemanticId,
     },
+    /// 1.0 when declared categorical covariate `id`'s currently-resolved label equals `value`,
+    /// 0.0 otherwise (issue #187, Stage 3's remaining item) — a genuine numeric leaf, unlike
+    /// `categorical_select`: it resolves through the exact same runtime `fixed` map as
+    /// `covariate`/`has_covariate_occurred`, keyed by a synthetic id deterministic in `(id,
+    /// value)` (`categorical_covariate_equality_synthetic_id`), so it needs no new evaluator or
+    /// tape-lowering machinery of its own and is legal everywhere `covariate` is legal. This is
+    /// what makes a categorical condition tape-lowerable at all: `categorical_select`'s own
+    /// substitution can never reach a `generic_ode` component's `derivatives` (built once, not
+    /// re-substituted per subject) or an endpoint's likelihood, so `compile()`'s
+    /// `desugar_categorical_selects_outside_individual_parameters` pass rewrites a
+    /// `categorical_select`/`categorical_condition` found in either context into `select`
+    /// comparing this leaf against `1.0` instead — `individual_parameter_definitions` keep using
+    /// `categorical_select`'s own substitution-based resolution unchanged. May also be authored
+    /// directly, exactly like `has_covariate_occurred`. `id`/`value` are never checked by
+    /// `compile()` alone (model and data are separate artifacts): existence, declared type, and
+    /// the literal's membership in the covariate's declared `levels` are a binding-time concern
+    /// (`mantra_engine::covariates::classify_plan_categorical_covariates`/
+    /// `validate_plan_categorical_covariates`), exactly like `categorical_select`'s own `covariate`/
+    /// `value`. A series-backed (time-varying) categorical covariate resolves through this leaf
+    /// via the ordinary numeric series-covariate breakpoint queue (`merged_series_breakpoints`),
+    /// legal for `generic_ode`/`one_compartment_linear`/`mammillary_linear` alike, matching a
+    /// series-backed numeric covariate's own three-kernel scope — except inside a likelihood
+    /// expression, resolved once per record rather than once per solver segment, where a
+    /// series-backed id is rejected by name (`validate_plan_categorical_covariates`), mirroring
+    /// the existing restriction on a series-backed numeric covariate reaching a likelihood.
+    CategoricalCovariateEquals {
+        id: SemanticId,
+        value: String,
+    },
     Add {
         args: Vec<Expression>,
     },
@@ -882,13 +911,18 @@ pub enum Expression {
     /// nested expression (issue #187, Stage 3) — structurally, a label can never occupy an
     /// `Expression` slot reachable by arithmetic, unlike a hypothetical freestanding categorical
     /// leaf, which would need defensive rejection from every arithmetic operator instead.
-    /// `covariate`/`value` are data — never a function of the parameters — resolved once per
-    /// subject (`ExecutableModelPlan::with_categorical_covariates`), which eliminates this node
-    /// entirely by substituting whichever branch its comparison picks (`resolve_categorical_
-    /// selects`) before any evaluator runs — so, unlike numeric `select`, it carries no
-    /// derivative/tape-lowering code of its own and never appears in a per-subject-bound plan.
-    /// Legal in individual-parameter expressions; not yet legal inside a likelihood expression or
-    /// a `generic_ode` component's `derivatives` (issue #187, Stage 3 scope).
+    /// `covariate`/`value` are data — never a function of the parameters. Inside an individual-
+    /// parameter expression this node is resolved once per subject
+    /// (`ExecutableModelPlan::with_categorical_covariates`), which eliminates it entirely by
+    /// substituting whichever branch its comparison picks (`resolve_categorical_selects`) before
+    /// any evaluator runs — so, unlike numeric `select`, it carries no derivative/tape-lowering
+    /// code of its own there and never appears in a per-subject-bound plan's individual-parameter
+    /// definitions. Inside a `generic_ode` component's `derivatives` or an endpoint's likelihood —
+    /// contexts substitution can never reach, since neither is resolved once per subject the same
+    /// way — `compile()` instead rewrites this node into `select` comparing a numeric
+    /// `categorical_covariate_equals` leaf against `1.0` (issue #187, Stage 3's remaining item;
+    /// `desugar_categorical_selects_outside_individual_parameters`), so a plan built from either
+    /// context contains that leaf/`select` pair instead, never a surviving `CategoricalSelect`.
     CategoricalSelect {
         // Boxed and flattened, same reasoning as `Condition`'s own `threshold` field: keeps this
         // variant pointer-sized (a `SemanticId`+`String` pair inline would otherwise bloat
@@ -8003,6 +8037,19 @@ fn lower_tape_expression(
                 slot
             }
         }
+        // Keyed by a *synthetic* id, unlike the combined arm above — the same slot-memoization
+        // pattern, just against `categorical_covariate_equality_synthetic_id(id, value)` rather
+        // than `id` directly (issue #187, Stage 3's remaining item).
+        Expression::CategoricalCovariateEquals { id, value } => {
+            let synthetic = categorical_covariate_equality_synthetic_id(id, value);
+            if let Some(&slot) = fixed_slot.get(&synthetic) {
+                slot
+            } else {
+                let slot = push!(TapeOp::Fixed(synthetic.clone()));
+                fixed_slot.insert(synthetic, slot);
+                slot
+            }
+        }
         Expression::RandomEffect { id } => {
             if let Some(&slot) = random_slot.get(id) {
                 slot
@@ -8659,6 +8706,15 @@ fn evaluate_expression_forward<T: DualNumber>(
         | Expression::HasCovariateOccurred { id } => fixed.get(id).cloned().ok_or_else(|| {
             MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
         })?,
+        Expression::CategoricalCovariateEquals { id, value } => {
+            let synthetic = categorical_covariate_equality_synthetic_id(id, value);
+            fixed.get(&synthetic).cloned().ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "unresolved fixed parameter or covariate {}",
+                    synthetic.0
+                ))
+            })?
+        }
         Expression::RandomEffect { id } => random
             .get(id)
             .cloned()
@@ -9067,6 +9123,15 @@ fn evaluate_expression(
         | Expression::HasCovariateOccurred { id } => *fixed.get(id).ok_or_else(|| {
             MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
         })?,
+        Expression::CategoricalCovariateEquals { id, value } => {
+            let synthetic = categorical_covariate_equality_synthetic_id(id, value);
+            *fixed.get(&synthetic).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "unresolved fixed parameter or covariate {}",
+                    synthetic.0
+                ))
+            })?
+        }
         Expression::RandomEffect { id } => *random
             .get(id)
             .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
@@ -9708,10 +9773,11 @@ fn collect_select_condition_covariate_ids(
     }
 }
 
-/// Every categorical covariate id a `categorical_select` node anywhere in `expression` compares
-/// against, paired with the literal value(s) it is compared to (issue #187 Stage 3, issue #219) —
-/// see [`ScientificModel::categorical_covariate_value_references`], which walks every
-/// individual-parameter definition with this.
+/// Every categorical covariate id a `categorical_select` or `categorical_covariate_equals` node
+/// anywhere in `expression` compares against, paired with the literal value(s) it is compared to
+/// (issue #187 Stage 3, issue #219, and Stage 3's remaining item) — see
+/// [`ScientificModel::categorical_covariate_value_references`], which walks every
+/// individual-parameter definition, `generic_ode` derivative, and endpoint likelihood with this.
 fn categorical_covariate_value_references(
     expression: &Expression,
 ) -> BTreeMap<SemanticId, BTreeSet<String>> {
@@ -9728,12 +9794,18 @@ fn collect_categorical_covariate_value_references(
 ) {
     match value {
         serde_json::Value::Object(object) => {
-            if object.get("op").and_then(serde_json::Value::as_str) == Some("categorical_select") {
-                if let (Some(covariate), Some(literal)) = (
-                    object.get("covariate").and_then(serde_json::Value::as_str),
+            let op = object.get("op").and_then(serde_json::Value::as_str);
+            let id_field = match op {
+                Some("categorical_select") => Some("covariate"),
+                Some("categorical_covariate_equals") => Some("id"),
+                _ => None,
+            };
+            if let Some(id_field) = id_field {
+                if let (Some(id), Some(literal)) = (
+                    object.get(id_field).and_then(serde_json::Value::as_str),
                     object.get("value").and_then(serde_json::Value::as_str),
                 ) {
-                    out.entry(SemanticId(covariate.to_owned()))
+                    out.entry(SemanticId(id.to_owned()))
                         .or_default()
                         .insert(literal.to_owned());
                 }
@@ -9749,6 +9821,20 @@ fn collect_categorical_covariate_value_references(
         }
         _ => {}
     }
+}
+
+/// Deterministic synthetic covariate id representing "does categorical covariate `id` currently
+/// equal `value`" (issue #187, Stage 3's remaining item) — the key `Expression::
+/// CategoricalCovariateEquals` resolves through in the runtime `fixed`/`resolved_covariates` map,
+/// computed identically at evaluation time (this function) and at binding time
+/// (`mantra_engine::covariates`, which seeds it), so no separate bookkeeping table is needed to
+/// keep the two in sync. Not guarded against a pathological declared covariate/series id that
+/// itself contains this exact `__categorical_eq::` prefix and separator — no existing declared id
+/// in this codebase's fixtures or validation suite does, and the collision would only ever affect
+/// the internal runtime map this function's own two callers populate and read, never a value
+/// surfaced to a user.
+pub fn categorical_covariate_equality_synthetic_id(id: &SemanticId, value: &str) -> SemanticId {
+    SemanticId(format!("__categorical_eq::{}::{value}", id.0))
 }
 
 /// Rejects a `generic_ode` derivative whose `select` condition reads a covariate declared with
@@ -9804,42 +9890,104 @@ fn contains_op_tag(value: &serde_json::Value, op: &str) -> bool {
     }
 }
 
-/// Issue #187, Stage 3: `categorical_select` (and its `categorical_condition` sugar, already
-/// eliminated into it by the time this runs) is legal only inside individual-parameter
-/// expressions for now — rejected inside a `generic_ode` component's `derivatives` and inside any
-/// endpoint's likelihood, since `ExecutableModelPlan::with_categorical_covariates` only rewrites
-/// `individual_parameter_definitions`. `visit_expression_references` can't enforce this itself:
-/// its `compartments`/`allow_likelihood_leaves` don't reliably distinguish a `generic_ode`
-/// derivative from an individual-parameter expression (both pass `Some` for `compartments` —
-/// the latter for issue #99's event-scoped `State` reads) — so this runs as its own pass instead,
-/// on the fully condition-desugared model, before any other compiler pass sees it.
-fn reject_categorical_selects_outside_individual_parameters(model: &ScientificModel) -> Result<()> {
-    for component in &model.components {
+/// Issue #187, Stage 3's remaining item: rewrites every `categorical_select` node (and its
+/// `categorical_condition` sugar, already eliminated into it by the time this runs) found inside a
+/// `generic_ode` component's `derivatives` or an endpoint's likelihood into the tape/likelihood-
+/// legal `select` + `categorical_covariate_equals` form — the two contexts
+/// `ExecutableModelPlan::with_categorical_covariates`'s substitution can never reach (it only ever
+/// rewrites `individual_parameter_definitions`, once per subject, long after `generic_ode`'s tape
+/// is built once for every subject and long after a likelihood's own per-record evaluation would
+/// need a value). `categorical_covariate_equals` is a genuine numeric leaf, unlike
+/// `categorical_select`: it needs no new evaluator or tape-lowering machinery, reusing `select`'s
+/// own tape lowering (issue #187, Stage 2) and tree-walk support unchanged. A `categorical_select`
+/// left inside `individual_parameter_definitions` is untouched here — that context keeps using the
+/// existing substitution-based resolution unchanged (`visit_expression_references` can't
+/// distinguish the contexts itself: its `compartments`/`allow_likelihood_leaves` don't reliably
+/// tell a `generic_ode` derivative from an individual-parameter expression, both passing `Some` for
+/// `compartments` — the latter for issue #99's event-scoped `State` reads — so this runs as its own
+/// pass instead, on the fully condition-desugared model, before any other compiler pass sees it).
+/// Operates on the model's serialized JSON tree (like `expression_contains_op`/
+/// `categorical_covariate_value_references` above) rather than a typed recursive match, since an
+/// endpoint's likelihood has no single `Expression`-typed field to recurse through — only a
+/// uniform `"op"`-tagged JSON shape every `Expression` variant already serializes to.
+fn desugar_categorical_selects_outside_individual_parameters(
+    model: &ScientificModel,
+) -> Result<ScientificModel> {
+    let mut desugared = model.clone();
+    for component in &mut desugared.components {
         if let StructuralComponent::GenericOde { derivatives, .. } = component {
-            if derivatives
-                .iter()
-                .any(|derivative| expression_contains_op(derivative, "categorical_select"))
-            {
-                return Err(MantraError::Validation(
-                    "categorical_select/categorical_condition are only valid inside \
-individual-parameter expressions for now (issue #187, Stage 3), not a generic_ode component's \
-derivatives"
-                        .into(),
-                ));
+            for derivative in derivatives.iter_mut() {
+                let mut value = serde_json::to_value(&*derivative)
+                    .map_err(|error| MantraError::Serialization(error.to_string()))?;
+                rewrite_categorical_select_to_equality_json(&mut value);
+                *derivative = serde_json::from_value(value)
+                    .map_err(|error| MantraError::Serialization(error.to_string()))?;
             }
         }
     }
-    for endpoint in &model.endpoints {
-        let likelihood_json = serde_json::to_value(&endpoint.likelihood).unwrap_or_default();
-        if contains_op_tag(&likelihood_json, "categorical_select") {
-            return Err(MantraError::Validation(format!(
-                "endpoint {}'s likelihood uses categorical_select/categorical_condition, which is \
-only valid inside individual-parameter expressions for now (issue #187, Stage 3)",
-                endpoint.id.0
-            )));
-        }
+    for endpoint in &mut desugared.endpoints {
+        let mut value = serde_json::to_value(&endpoint.likelihood)
+            .map_err(|error| MantraError::Serialization(error.to_string()))?;
+        rewrite_categorical_select_to_equality_json(&mut value);
+        endpoint.likelihood = serde_json::from_value(value)
+            .map_err(|error| MantraError::Serialization(error.to_string()))?;
     }
-    Ok(())
+    Ok(desugared)
+}
+
+/// The JSON-level rewrite `desugar_categorical_selects_outside_individual_parameters` applies:
+/// recurses into every child first (so a nested `categorical_select` inside `then`/`otherwise` is
+/// rewritten before the outer node wraps around it), then replaces a `categorical_select` node in
+/// place with `{"op": "select", "cmp": "eq", "lhs": {"op": "categorical_covariate_equals", "id":
+/// ..., "value": ...}, "rhs": {"op": "constant", "value": 1.0}, "then": ..., "otherwise": ...}` —
+/// branches swapped when the original comparison was `ne`, matching `Expression::Condition`'s own
+/// `not_equal_to` desugaring convention (same comparison, branches swapped) rather than adding a
+/// third `SelectComparison` variant.
+fn rewrite_categorical_select_to_equality_json(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(object) => {
+            for child in object.values_mut() {
+                rewrite_categorical_select_to_equality_json(child);
+            }
+            if object.get("op").and_then(serde_json::Value::as_str) == Some("categorical_select") {
+                let covariate = object.get("covariate").cloned();
+                let cmp = object
+                    .get("cmp")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned);
+                let literal = object.get("value").cloned();
+                let then = object.get("then").cloned();
+                let otherwise = object.get("otherwise").cloned();
+                if let (Some(covariate), Some(cmp), Some(literal), Some(then), Some(otherwise)) =
+                    (covariate, cmp, literal, then, otherwise)
+                {
+                    let (then, otherwise) = if cmp == "ne" {
+                        (otherwise, then)
+                    } else {
+                        (then, otherwise)
+                    };
+                    *value = serde_json::json!({
+                        "op": "select",
+                        "cmp": "eq",
+                        "lhs": {
+                            "op": "categorical_covariate_equals",
+                            "id": covariate,
+                            "value": literal,
+                        },
+                        "rhs": { "op": "constant", "value": 1.0 },
+                        "then": then,
+                        "otherwise": otherwise,
+                    });
+                }
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                rewrite_categorical_select_to_equality_json(item);
+            }
+        }
+        _ => {}
+    }
 }
 
 impl ScientificModel {
@@ -10100,10 +10248,11 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // parameters, `generic_ode` derivatives, or likelihood expressions), unlike the
         // likelihood-kind sugars below, so it is eliminated first, before any of them see it.
         let desugared_condition = self.desugar_condition_sugar()?;
-        reject_categorical_selects_outside_individual_parameters(&desugared_condition)?;
+        let desugared_categorical =
+            desugar_categorical_selects_outside_individual_parameters(&desugared_condition)?;
         // `mbma_truncated_summary` lowers to a term list, which the aggregate pass then rewrites;
         // aggregate terms may in turn be `sample_size_scaled`, which the pass after that handles.
-        let desugared_mbma = desugared_condition.desugar_mbma_composites()?;
+        let desugared_mbma = desugared_categorical.desugar_mbma_composites()?;
         let desugared_aggregate = desugared_mbma.desugar_aggregate_likelihoods()?;
         let desugared_sss = desugared_aggregate.desugar_sample_size_scaled_likelihoods()?;
         let desugared_tbs = desugared_sss.desugar_transform_both_sides_likelihoods()?;
@@ -11418,18 +11567,17 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         // running with covariate ids seeded at 0.0 — safe there because it only compares two
         // evaluators against each other, never asserts positivity of the result.
         // Issue #187, Stage 3: same reasoning as the covariate case immediately above — a
-        // `categorical_select` node has no resolved value (and no evaluator support at all) until
-        // `with_categorical_covariates` runs, which happens only after this self-check would run.
-        let uses_categorical = plan
-            .individual_parameter_definitions
-            .values()
-            .any(|expression| expression_contains_op(expression, "categorical_select"));
+        // `categorical_select`/`categorical_covariate_equals` node has no resolved value (and, for
+        // `categorical_select`, no evaluator support at all) until a per-subject bind runs, which
+        // happens only after this self-check would run.
         // Issue #187 Stage 3's marker item: `has_covariate_occurred` shares `covariate`'s exact
         // "no safe synthetic value" reasoning (0.0 is a legitimate real value here — "not yet
         // occurred" — so it isn't even a domain-error risk in the way an allometric ratio's
         // covariate is, but it's still not necessarily the *real* per-subject value, and skipping
         // is simplest and matches every other covariate-shaped leaf's treatment here).
-        if (plan.uses_covariates() || uses_categorical || plan.uses_has_covariate_occurred())
+        if (plan.uses_covariates()
+            || plan.uses_categorical_covariates()
+            || plan.uses_has_covariate_occurred())
             && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
         {
             return Ok(plan);
@@ -11470,8 +11618,14 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 // deferred for a covariate-reading component (issue #60, Stage 2). A
                 // `has_covariate_occurred` id shares the same "no seed value yet" gap even though
                 // 0.0 ("not yet occurred") would actually be a safe seed for it specifically — kept
-                // consistent with the covariate case rather than special-cased.
-                if plan.covariate_ids().is_empty() && plan.has_covariate_occurred_ids().is_empty() {
+                // consistent with the covariate case rather than special-cased. A
+                // `categorical_covariate_equals` id (issue #187, Stage 3's remaining item) shares
+                // it too, whether hand-authored or desugared from a `categorical_select` this
+                // derivatives tape now legally contains.
+                if plan.covariate_ids().is_empty()
+                    && plan.has_covariate_occurred_ids().is_empty()
+                    && plan.categorical_covariate_ids().is_empty()
+                {
                     let fixed: BTreeMap<_, _> = plan
                         .model
                         .parameters
@@ -12112,6 +12266,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::CategoricalCovariateEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -12308,6 +12463,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::CategoricalCovariateEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -12669,6 +12825,7 @@ fn resolve_categorical_selects(
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::CategoricalCovariateEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -12948,6 +13105,7 @@ fn mask_transformed_random_effects(
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::CategoricalCovariateEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -13191,6 +13349,7 @@ fn substitute_random_effect_transforms(
         | Expression::State { .. }
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
+        | Expression::CategoricalCovariateEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -14205,9 +14364,13 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         // A covariate is data, never a function of the parameters (issue #60, Stage 1) — same
         // reasoning as the record data leaves above, unlike `Fixed`/`RandomEffect`/`Individual`.
         // This is what makes a covariate-conditioned `select` legal outside likelihood expressions
-        // too (issue #187, Stage 1). `HasCovariateOccurred` is the same kind of data leaf.
+        // too (issue #187, Stage 1). `HasCovariateOccurred` is the same kind of data leaf, and so
+        // is `CategoricalCovariateEquals` — this is what lets a `categorical_select`/
+        // `categorical_condition` desugar into a `select` legal inside a `generic_ode` derivative
+        // (issue #187, Stage 3's remaining item).
         | Expression::Covariate { .. }
-        | Expression::HasCovariateOccurred { .. } => true,
+        | Expression::HasCovariateOccurred { .. }
+        | Expression::CategoricalCovariateEquals { .. } => true,
         Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -14342,6 +14505,10 @@ fn visit_expression_references(
         // Same reasoning as `Covariate` immediately above: a marker series' occurrence state is
         // data, resolved against the bound event document at binding time, never checked here.
         Expression::HasCovariateOccurred { .. } => Ok(()),
+        // Same reasoning again: a categorical covariate's resolved-label-equals-literal state is
+        // data, its declared type/levels checked at binding time, never here (issue #187, Stage
+        // 3's remaining item).
+        Expression::CategoricalCovariateEquals { .. } => Ok(()),
         Expression::State { id } => match compartments {
             Some(set) if set.contains(id) => Ok(()),
             Some(_) => Err(MantraError::Validation(format!(
@@ -14623,13 +14790,13 @@ fn visit_expression_references(
             // `select` itself is legal everywhere an expression is legal (issue #187, Stage 1
             // removed the prior blanket likelihood-only gate): what actually restricts a
             // condition's operands is `expression_reads_only_data` below, which — outside a
-            // likelihood expression (`allow_likelihood_leaves == false`) — only accepts `Constant`
-            // and `Covariate`, since every record-data leaf (`observation`/`lloq`/`uloq`/`lag`/
-            // `has_lag`/`dt`/`summary`/`has_summary`) is separately gated by
-            // `allow_likelihood_leaves` in its own arm above and still correctly fails there. A
-            // `generic_ode` derivative's `derivatives` is not yet able to lower a `select` to the
-            // tape (issue #187, Stage 2): it passes this check but is rejected later, defensively,
-            // by `lower_tape_expression`.
+            // likelihood expression (`allow_likelihood_leaves == false`) — only accepts `Constant`,
+            // `Covariate`, `HasCovariateOccurred` and `CategoricalCovariateEquals`, since every
+            // record-data leaf (`observation`/`lloq`/`uloq`/`lag`/`has_lag`/`dt`/`summary`/
+            // `has_summary`) is separately gated by `allow_likelihood_leaves` in its own arm above
+            // and still correctly fails there. A `generic_ode` component's `derivatives` fully
+            // lowers a `select` to the tape (issue #187, Stage 2), including one comparing a
+            // `categorical_covariate_equals` leaf (issue #187, Stage 3's remaining item).
             for condition_operand in [lhs, rhs] {
                 if !expression_reads_only_data(condition_operand) {
                     return Err(MantraError::Validation(
@@ -14667,9 +14834,12 @@ means a condition node survived desugaring, which is an internal error"
         // unconditional, matching `Covariate`'s own precedent — this function's `compartments`/
         // `allow_likelihood_leaves` don't reliably distinguish a `generic_ode` derivative from an
         // individual-parameter expression (both pass `Some` for `compartments`: the latter for
-        // issue #99's event-scoped `State` reads), so the Stage-3 scope restriction (individual
-        // parameters only, not yet likelihoods or `generic_ode`) is enforced separately, by
-        // `reject_categorical_selects_outside_individual_parameters` in `compile()`.
+        // issue #99's event-scoped `State` reads), so a `generic_ode` derivative or a likelihood
+        // never actually reaches this arm holding a `CategoricalSelect` at all: `compile()`'s
+        // `desugar_categorical_selects_outside_individual_parameters` (issue #187, Stage 3's
+        // remaining item) rewrites it into `select` + `categorical_covariate_equals` in those two
+        // contexts before this function ever runs, leaving `CategoricalSelect` reachable here only
+        // from an individual-parameter expression, where it is always legal.
         Expression::CategoricalSelect {
             then, otherwise, ..
         } => {
@@ -14895,11 +15065,15 @@ fn covariate_scoped_parameter_ids(
             (
                 id,
                 (
-                    // `has_covariate_occurred` (issue #187 Stage 3's marker item) shares `covariate`'s
-                    // "no synthetic value is safe to seed at compile time" reasoning exactly, so it
-                    // shares this scan too, rather than getting its own parallel "scoped" set.
+                    // `has_covariate_occurred` (issue #187 Stage 3's marker item) and
+                    // `categorical_covariate_equals` (issue #187 Stage 3's remaining item) share
+                    // `covariate`'s "no synthetic value is safe to seed at compile time" reasoning
+                    // exactly, so they share this scan too, rather than getting their own parallel
+                    // "scoped" sets.
                     !expression_leaf_ids(expression, "covariate").is_empty()
-                        || !expression_leaf_ids(expression, "has_covariate_occurred").is_empty(),
+                        || !expression_leaf_ids(expression, "has_covariate_occurred").is_empty()
+                        || !expression_leaf_ids(expression, "categorical_covariate_equals")
+                            .is_empty(),
                     expression_leaf_ids(expression, "individual"),
                 ),
             )
@@ -15390,15 +15564,27 @@ impl ExecutableModelPlan {
         !self.has_covariate_occurred_ids().is_empty()
     }
 
-    /// Every declared categorical covariate id any `categorical_select` node compares against,
-    /// paired with the literal value(s) it is compared to (issue #187 Stage 3, issue #219). Scoped
-    /// to `individual_parameter_definitions` only — `categorical_select` is legal nowhere else in
-    /// a compiled plan (`reject_categorical_selects_outside_individual_parameters` runs at
-    /// `compile()` time) — so unlike [`Self::covariate_ids`] this does not also walk
-    /// `generic_ode` derivatives or endpoint likelihoods. `mantra_engine::covariates` binding-time
-    /// validation needs the literal set to check each one against the covariate's declared
-    /// levels, since the model package itself never sees what levels a covariate declares (model
-    /// and data stay separate artifacts).
+    /// Every declared categorical covariate id any `categorical_select` or
+    /// `categorical_covariate_equals` node compares against, paired with the literal value(s) it
+    /// is compared to (issue #187 Stage 3, issue #219, and Stage 3's remaining item). Unlike
+    /// [`Self::covariate_ids`], this cannot walk `self.model.components`/`self.model.endpoints` for
+    /// the `generic_ode`/likelihood contexts: `categorical_covariate_equals` is a *compiler-
+    /// produced* leaf that only ever exists in the **desugared** form
+    /// (`desugar_categorical_selects_outside_individual_parameters`), and `self.model` is restored
+    /// to the original, undesugared source model after `compile()` (matching every other
+    /// declarative sugar's precedent) — it never contains `categorical_covariate_equals` at all,
+    /// even when the compiled plan does. So this walks the plan's own cached compiled
+    /// representations instead: `self.individual_parameter_definitions` (where only
+    /// `categorical_select` ever appears — individual parameters are the one context this sugar is
+    /// never rewritten away from), `self.kernel`'s `generic_ode` `derivatives` if present (the
+    /// desugared tape source `build_generic_ode_tape` itself lowers), and every endpoint's compiled
+    /// `Custom`-kind residual's expression fields (the desugared form
+    /// `resolve_likelihood`/`compile_desugared` actually evaluates — covers `custom` and every
+    /// likelihood kind that lowers into it: `transform_both_sides`, `sample_size_scaled`,
+    /// `aggregate_likelihood` terms, and so on). `mantra_engine::covariates` binding-time
+    /// validation needs the literal set to check each one against the covariate's declared levels,
+    /// since the model package itself never sees what levels a covariate declares (model and data
+    /// stay separate artifacts).
     pub fn categorical_covariate_value_references(&self) -> BTreeMap<SemanticId, BTreeSet<String>> {
         let mut out: BTreeMap<SemanticId, BTreeSet<String>> = BTreeMap::new();
         for expression in self.individual_parameter_definitions.values() {
@@ -15406,11 +15592,36 @@ impl ExecutableModelPlan {
                 out.entry(id).or_default().extend(values);
             }
         }
+        if let CompiledComponent::GenericOde(ode) = &self.kernel {
+            for expression in &ode.derivatives {
+                for (id, values) in categorical_covariate_value_references(expression) {
+                    out.entry(id).or_default().extend(values);
+                }
+            }
+        }
+        for endpoint in &self.endpoints {
+            let ResidualError::Custom(custom) = &endpoint.residual else {
+                continue;
+            };
+            let expressions: Vec<&Expression> = std::iter::once(&custom.observed_nll)
+                .chain(custom.censored_nll.as_ref())
+                .chain(custom.right_censored_nll.as_ref())
+                .chain(custom.interval_censored_nll.as_ref())
+                .chain(custom.fisher_weight.as_ref())
+                .chain(custom.expected_observation.as_ref())
+                .collect();
+            for expression in expressions {
+                for (id, values) in categorical_covariate_value_references(expression) {
+                    out.entry(id).or_default().extend(values);
+                }
+            }
+        }
         out
     }
 
     /// Every declared categorical covariate id the model transitively reads through a
-    /// `categorical_select` node — the categorical analogue of [`Self::covariate_ids`].
+    /// `categorical_select` or `categorical_covariate_equals` node — the categorical analogue of
+    /// [`Self::covariate_ids`].
     pub fn categorical_covariate_ids(&self) -> BTreeSet<SemanticId> {
         self.categorical_covariate_value_references()
             .into_keys()
@@ -15420,6 +15631,43 @@ impl ExecutableModelPlan {
     /// True when the model reads any declared categorical covariate.
     pub fn uses_categorical_covariates(&self) -> bool {
         !self.categorical_covariate_ids().is_empty()
+    }
+
+    /// Every declared categorical covariate id a `categorical_covariate_equals` leaf inside an
+    /// endpoint's likelihood reads (issue #187, Stage 3's remaining item) — used to reject a
+    /// series-backed one there specifically (`mantra_engine::covariates::
+    /// validate_plan_categorical_covariates`): unlike a `generic_ode` component's own
+    /// `derivatives` (re-evaluated every solver segment through the same breakpoint queue a
+    /// series-backed numeric covariate already uses), a likelihood is resolved once per
+    /// observation record — this landing does not re-derive a categorical breakpoint's in-force
+    /// value against arbitrary record times, only against solver-segment boundaries. Mirrors the
+    /// existing restriction on a series-backed *numeric* covariate reaching a likelihood through
+    /// an individual parameter ([`Self::series_scoped_parameters_for`]).
+    pub fn categorical_covariate_equals_ids_in_likelihoods(&self) -> BTreeSet<SemanticId> {
+        // See `categorical_covariate_value_references`'s own doc comment for why this must read
+        // the plan's compiled `self.endpoints`/`ResidualError::Custom` rather than
+        // `self.model.endpoints`: `categorical_covariate_equals` only ever exists in the desugared
+        // form, never the restored original `self.model` holds.
+        let mut ids = BTreeSet::new();
+        for endpoint in &self.endpoints {
+            let ResidualError::Custom(custom) = &endpoint.residual else {
+                continue;
+            };
+            let expressions: Vec<&Expression> = std::iter::once(&custom.observed_nll)
+                .chain(custom.censored_nll.as_ref())
+                .chain(custom.right_censored_nll.as_ref())
+                .chain(custom.interval_censored_nll.as_ref())
+                .chain(custom.fisher_weight.as_ref())
+                .chain(custom.expected_observation.as_ref())
+                .collect();
+            for expression in expressions {
+                ids.extend(expression_leaf_ids(
+                    expression,
+                    "categorical_covariate_equals",
+                ));
+            }
+        }
+        ids
     }
 
     /// Validates that every series-backed covariate id in `series_backed_ids` (issue #60, Stage 2,
@@ -15504,33 +15752,28 @@ a series-backed covariate is not yet supported inside a likelihood expression",
     }
 
     /// The categorical sibling of [`Self::series_scoped_parameters_for`] (issue #187 Stage 3
-    /// follow-up): validates that every series-backed categorical covariate id in
-    /// `series_backed_categorical_ids` (classified at binding time by `mantra_engine::covariates`)
-    /// is only read from a context the closed-form kernels' own per-segment breakpoint machinery
-    /// re-evaluates. Tighter than the numeric check in one respect: `generic_ode` is rejected
-    /// too, not just `dose_values`/`initial_state`/a likelihood — `categorical_select` can never
-    /// be tape-lowered (it is eliminated by substitution, not evaluated as a tape leaf), so it can
-    /// never legally reach a `generic_ode` component's `derivatives` at all, unlike a series-backed
-    /// *numeric* covariate's `Covariate` leaf. Returns the full transitive set of individual
-    /// parameters depending on a series-backed categorical covariate.
+    /// follow-up, narrowed by Stage 3's remaining item): validates that every series-backed
+    /// categorical covariate id in `series_backed_categorical_ids` (classified at binding time by
+    /// `mantra_engine::covariates`) reached through an *individual-parameter* expression
+    /// (`categorical_select`, eliminated by substitution) is only read from a context the
+    /// closed-form kernels' own per-segment breakpoint machinery re-evaluates — `generic_ode` is
+    /// rejected for this specific path, since `categorical_select` can never be tape-lowered and
+    /// `generic_ode`'s tape is built once per subject, never re-substituted per solver segment the
+    /// way the closed-form kernels' own dispatch loop re-runs `with_categorical_covariates`. This
+    /// no longer applies to a series-backed categorical id read only through
+    /// `categorical_covariate_equals` (never `categorical_select`): that leaf is a genuine tape/
+    /// likelihood leaf resolved through the ordinary numeric breakpoint queue, exactly like a
+    /// series-backed numeric covariate, so it is legal for `generic_ode` too — `compile()`'s own
+    /// scoping of `categorical_covariate_equals` to `generic_ode` derivatives and (non-series-
+    /// backed) likelihoods handles that case separately. Returns the full transitive set of
+    /// individual parameters depending on a series-backed categorical covariate through
+    /// `categorical_select`.
     pub fn series_scoped_categorical_parameters_for(
         &self,
         series_backed_categorical_ids: &BTreeSet<SemanticId>,
     ) -> Result<BTreeSet<SemanticId>> {
         if series_backed_categorical_ids.is_empty() {
             return Ok(BTreeSet::new());
-        }
-        if !matches!(
-            self.kernel,
-            CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_)
-        ) {
-            return Err(MantraError::Unsupported(
-                "a series-backed (time-varying) categorical covariate is only supported for a \
-one_compartment_linear or mammillary_linear component; categorical_select can never be \
-tape-lowered (issue #187), so it can never reach a generic_ode component's derivatives, unlike a \
-series-backed numeric covariate"
-                    .into(),
-            ));
         }
         let definitions: BTreeMap<SemanticId, &Expression> = self
             .individual_parameter_definitions
@@ -15539,6 +15782,22 @@ series-backed numeric covariate"
             .collect();
         let scoped =
             series_scoped_categorical_parameter_ids(&definitions, series_backed_categorical_ids);
+        if !scoped.is_empty()
+            && !matches!(
+                self.kernel,
+                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_)
+            )
+        {
+            return Err(MantraError::Unsupported(
+                "a series-backed (time-varying) categorical covariate read from an individual-\
+parameter expression (categorical_select/categorical_condition) is only supported for a \
+one_compartment_linear or mammillary_linear component; categorical_select can never be \
+tape-lowered (issue #187), so it can never reach a generic_ode component's derivatives this way — \
+read it with categorical_covariate_equals directly inside generic_ode's derivatives instead, which \
+has no such restriction"
+                    .into(),
+            ));
+        }
 
         if let Some(dose_values) = &self.model.dose_values {
             for (name, source) in dose_values.declared() {
@@ -18535,6 +18794,28 @@ mod tests {
             id: SemanticId(id.into()),
         }
     }
+    fn categorical_covariate_equals(id: &str, value: &str) -> Expression {
+        Expression::CategoricalCovariateEquals {
+            id: SemanticId(id.into()),
+            value: value.into(),
+        }
+    }
+    fn categorical_select(
+        covariate: &str,
+        value: &str,
+        then: Expression,
+        otherwise: Expression,
+    ) -> Expression {
+        Expression::CategoricalSelect {
+            target: Box::new(CategoricalTarget {
+                covariate: SemanticId(covariate.into()),
+                cmp: CategoricalComparison::Eq,
+                value: value.into(),
+            }),
+            then: Box::new(then),
+            otherwise: Box::new(otherwise),
+        }
+    }
 
     /// Overwrites `individual_parameters[0]`'s expression, compiles, and checks the resulting
     /// `clearance` component's gradient/Hessian (joint `[fixed_log; eta]` coordinate, `eta =
@@ -18887,6 +19168,50 @@ mod tests {
         assert_eq!(occurred, 8.0); // fixed("CL") * (1 + 1)
     }
 
+    /// Issue #187, Stage 3's remaining item: `categorical_covariate_equals` may be authored
+    /// directly (not only reached via `categorical_select`'s desugaring), exactly like
+    /// `has_covariate_occurred`, legal in an individual-parameter expression too — resolved through
+    /// the same `resolved_covariates` map, keyed by its synthetic id.
+    #[test]
+    fn categorical_covariate_equals_leaf_resolves_through_the_synthetic_covariate_id() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                Expression::Add {
+                    args: vec![
+                        Expression::Constant { value: 1.0 },
+                        categorical_covariate_equals("SEX", "F"),
+                    ],
+                },
+            ],
+        };
+        let plan = package.compile().unwrap();
+        assert_eq!(
+            plan.categorical_covariate_ids(),
+            BTreeSet::from([SemanticId("SEX".into())])
+        );
+
+        let eta = [0.0, 0.0, 0.0];
+        let synthetic = categorical_covariate_equality_synthetic_id(&SemanticId("SEX".into()), "F");
+        let male = plan
+            .with_covariates(&BTreeMap::from([(synthetic.clone(), 0.0)]))
+            .unwrap()
+            .individual_values(&eta)
+            .unwrap()
+            .clearance
+            .value;
+        let female = plan
+            .with_covariates(&BTreeMap::from([(synthetic, 1.0)]))
+            .unwrap()
+            .individual_values(&eta)
+            .unwrap()
+            .clearance
+            .value;
+        assert_eq!(male, 4.0); // fixed("CL") * (1 + 0)
+        assert_eq!(female, 8.0); // fixed("CL") * (1 + 1)
+    }
+
     /// A minimal `generic_ode` model whose sole individual parameter `CL_i` reads
     /// `covariate("WT")` and feeds `dCentral/dt = -CL_i * Central` — the shared fixture shape for
     /// `series_scoped_parameters_for`'s tests (issue #60, Stage 2).
@@ -19099,7 +19424,17 @@ mod tests {
     /// landing's engine like the other four closed-form kernels, but structurally impossible.
     #[test]
     fn series_scoped_categorical_parameters_for_rejects_a_generic_ode_kernel() {
-        let plan = generic_ode_reading_covariate_plan();
+        // Issue #187, Stage 3's remaining item narrowed this check to fire only when the
+        // series-backed categorical id is actually reached through an individual-parameter
+        // `categorical_select` (`categorical_covariate_equals`, read directly inside
+        // `generic_ode`'s own derivatives, is unaffected — see the function's own doc comment) —
+        // so this fixture needs a `categorical_select`-reading individual parameter for "FORM" to
+        // still exercise the rejection.
+        let mut plan = generic_ode_reading_covariate_plan();
+        plan.individual_parameter_definitions.insert(
+            SemanticId("FORM_FACTOR".into()),
+            categorical_select("FORM", "IV", const_expr(1.0), const_expr(2.0)),
+        );
         let series_backed_categorical = BTreeSet::from([SemanticId("FORM".into())]);
         let error = plan
             .series_scoped_categorical_parameters_for(&series_backed_categorical)
@@ -19109,6 +19444,81 @@ mod tests {
             error.contains("one_compartment_linear or mammillary_linear"),
             "{error}"
         );
+    }
+
+    /// Issue #187, Stage 3's remaining item: a series-backed categorical covariate reached *only*
+    /// through `categorical_covariate_equals` (never `categorical_select`) is no longer rejected
+    /// for a `generic_ode` kernel — the old blanket rejection fired merely because
+    /// `series_backed_categorical_ids` was nonempty, regardless of whether any individual
+    /// parameter actually read it; this fixture's plan reads "FORM" through no individual
+    /// parameter at all, so `scoped` is empty and the kernel check must not fire.
+    #[test]
+    fn series_scoped_categorical_parameters_for_allows_a_generic_ode_kernel_when_unscoped() {
+        let plan = generic_ode_reading_covariate_plan();
+        let series_backed_categorical = BTreeSet::from([SemanticId("FORM".into())]);
+        let scoped = plan
+            .series_scoped_categorical_parameters_for(&series_backed_categorical)
+            .expect("no individual parameter reads FORM, so generic_ode is not rejected");
+        assert!(scoped.is_empty());
+    }
+
+    /// Issue #187, Stage 3's remaining item: `categorical_select`/`categorical_condition` inside
+    /// an endpoint's likelihood compiles (previously rejected outright with "only valid inside
+    /// individual-parameter expressions") by desugaring into `select` + `categorical_covariate_
+    /// equals` — checked against `plan.endpoint_residual`'s `observed_nll`, the actually-evaluated
+    /// compiled form (`plan.model` is restored to the original, undesugared model after `compile()`
+    /// for reporting, so asserting against it would not prove the desugaring reached the form the
+    /// engine actually evaluates).
+    #[test]
+    fn categorical_condition_desugars_inside_a_likelihood() {
+        let mut plan_model = generic_ode_reading_covariate_plan().model;
+        plan_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            parameters: vec![SemanticId("SIGMA_ADD".into())],
+            observed_nll: Expression::Multiply {
+                args: vec![
+                    const_expr(0.5),
+                    Expression::Pow {
+                        base: Box::new(Expression::Subtract {
+                            left: Box::new(Expression::Observation),
+                            right: Box::new(Expression::Prediction),
+                        }),
+                        exponent: Box::new(const_expr(2.0)),
+                    },
+                    Expression::CategoricalCondition {
+                        target: Box::new(CategoricalConditionTarget {
+                            covariate: SemanticId("SEX".into()),
+                            equal_to: Some("F".into()),
+                            not_equal_to: None,
+                        }),
+                        then: Box::new(const_expr(1.0)),
+                        otherwise: Box::new(const_expr(2.0)),
+                    },
+                ],
+            },
+            censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        let plan = plan_model
+            .compile()
+            .expect("categorical_condition desugars and compiles inside a likelihood");
+        assert_eq!(
+            plan.categorical_covariate_ids(),
+            BTreeSet::from([SemanticId("SEX".into())])
+        );
+        let ResidualError::Custom(custom) = plan.endpoint_residual(0) else {
+            panic!("expected a custom likelihood");
+        };
+        assert!(expression_contains_op(
+            &custom.observed_nll,
+            "categorical_covariate_equals"
+        ));
+        assert!(!expression_contains_op(
+            &custom.observed_nll,
+            "categorical_select"
+        ));
     }
 
     #[test]
@@ -23248,6 +23658,97 @@ but the order-{} entry is {}",
             .expect("a covariate-conditioned individual parameter compiles");
     }
 
+    /// Issue #187, Stage 3's remaining item: `categorical_select`/`categorical_condition` inside a
+    /// `generic_ode` component's `derivatives` compiles (previously rejected outright) by
+    /// desugaring into `select` comparing a `categorical_covariate_equals` leaf against `1.0` —
+    /// this test drives the DESUGARED plan's tape/tree-walk agreement directly (mirroring
+    /// `select_on_a_covariate_is_legal_and_correct_inside_generic_ode_derivatives` immediately
+    /// below), which would catch a branch-swap bug on `ne`/`Ne` or an off-by-one in the
+    /// desugared `Select`'s tape lowering that a "does it compile" test would miss.
+    #[test]
+    fn categorical_condition_desugars_and_is_correct_inside_generic_ode_derivatives() {
+        let mut plan_model = {
+            let plan = generic_ode_reading_covariate_plan();
+            plan.model.clone()
+        };
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut plan_model.components[0]
+        else {
+            panic!("expected a generic_ode component");
+        };
+        // then: CL_i (unscaled) when SEX == "F"; otherwise (including "M"): 2 * CL_i.
+        derivatives[0] = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    Expression::CategoricalCondition {
+                        target: Box::new(CategoricalConditionTarget {
+                            covariate: SemanticId("SEX".into()),
+                            equal_to: Some("F".into()),
+                            not_equal_to: None,
+                        }),
+                        then: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        otherwise: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                },
+                                const_expr(2.0),
+                            ],
+                        }),
+                    },
+                    Expression::State {
+                        id: SemanticId("Central".into()),
+                    },
+                ],
+            }),
+        };
+        let plan = plan_model
+            .compile()
+            .expect("categorical_condition desugars and compiles inside generic_ode");
+
+        for sex in ["F", "M"] {
+            let synthetic =
+                categorical_covariate_equality_synthetic_id(&SemanticId("SEX".into()), "F");
+            let fixed_map: BTreeMap<SemanticId, ForwardValue> = [
+                (SemanticId("CL".into()), ForwardValue::constant(5.0, 0)),
+                (SemanticId("WT".into()), ForwardValue::constant(70.0, 0)),
+                (
+                    synthetic,
+                    ForwardValue::constant(if sex == "F" { 1.0 } else { 0.0 }, 0),
+                ),
+            ]
+            .into_iter()
+            .collect();
+            let random_map: BTreeMap<SemanticId, ForwardValue> =
+                [(SemanticId("ETA_CL".into()), ForwardValue::constant(0.0, 0))]
+                    .into_iter()
+                    .collect();
+            let state_map: BTreeMap<SemanticId, ForwardValue> =
+                [(SemanticId("Central".into()), ForwardValue::constant(5.0, 0))]
+                    .into_iter()
+                    .collect();
+
+            let tree_walk = plan
+                .ode_derivative_forward(0, &fixed_map, &random_map, &state_map)
+                .unwrap();
+            let mut scratch = Vec::new();
+            plan.ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .unwrap();
+            let tape = plan.ode_tape_compartment(&scratch, 0).unwrap();
+            assert_eq!(tree_walk.value, tape.value, "sex={sex}");
+
+            let cl_i = 5.0 * 70.0; // fixed(CL) * covariate(WT) * exp(eta_CL=0)
+            let scale = if sex == "F" { 1.0 } else { 2.0 };
+            let expected = -(cl_i * scale) * 5.0; // * State(Central) = 5.0
+            assert!(
+                (tree_walk.value - expected).abs() < 1e-9 * expected.abs().max(1.0),
+                "sex={sex} tree_walk={:?} expected={expected}",
+                tree_walk.value
+            );
+        }
+    }
+
     /// Issue #187, Stage 2: `select` on a time-invariant (or step-imputed) covariate is legal
     /// inside a `generic_ode` component's `derivatives` — the tape's lazy-range executor
     /// (`execute_tape_ops_in_range`) must agree exactly with the tree-walk reference evaluator
@@ -23904,11 +24405,13 @@ but the order-{} entry is {}",
         assert!(plan.uses_categorical_covariates());
     }
 
-    /// Issue #187, Stage 3: `categorical_select`/`categorical_condition` are scoped to
-    /// individual-parameter expressions only for now — rejected inside a likelihood expression and
-    /// inside a `generic_ode` component's `derivatives`.
+    /// Issue #187, Stage 3's remaining item: `categorical_select`/`categorical_condition` is now
+    /// legal in every context an ordinary `select`/`condition` is — individual-parameter
+    /// expressions (its original Stage 3 scope, resolved by substitution, unchanged), a
+    /// `generic_ode` component's `derivatives`, and a likelihood expression (both of the latter two
+    /// now desugared into `select` + `categorical_covariate_equals` rather than rejected).
     #[test]
-    fn categorical_select_is_scoped_to_individual_parameters_only() {
+    fn categorical_select_compiles_in_every_expression_context() {
         let base = load_model_package(legacy_fixture()).unwrap().package;
         let categorical_select = |then, otherwise| Expression::CategoricalSelect {
             target: Box::new(CategoricalTarget {
@@ -23930,7 +24433,9 @@ but the order-{} entry is {}",
             fisher_weight: None,
             expected_observation: None,
         };
-        assert!(on_likelihood.compile().is_err());
+        on_likelihood
+            .compile()
+            .expect("categorical_select compiles inside a likelihood expression");
 
         let mut plan_model = {
             let plan = generic_ode_reading_covariate_plan();
@@ -23941,7 +24446,9 @@ but the order-{} entry is {}",
             panic!("expected a generic_ode component");
         };
         derivatives[0] = categorical_select(derivatives[0].clone(), derivatives[0].clone());
-        assert!(plan_model.compile().is_err());
+        plan_model
+            .compile()
+            .expect("categorical_select compiles inside a generic_ode component's derivatives");
 
         let mut on_individual_parameter = base;
         on_individual_parameter

@@ -872,6 +872,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "1.0 when declared categorical covariate `id`'s currently-resolved label equals `value`,\n0.0 otherwise (issue #187, Stage 3's remaining item) — a genuine numeric leaf, unlike\n`categorical_select`: it resolves through the exact same runtime `fixed` map as\n`covariate`/`has_covariate_occurred`, keyed by a synthetic id deterministic in `(id,\nvalue)` (`categorical_covariate_equality_synthetic_id`), so it needs no new evaluator or\ntape-lowering machinery of its own and is legal everywhere `covariate` is legal. This is\nwhat makes a categorical condition tape-lowerable at all: `categorical_select`'s own\nsubstitution can never reach a `generic_ode` component's `derivatives` (built once, not\nre-substituted per subject) or an endpoint's likelihood, so `compile()`'s\n`desugar_categorical_selects_outside_individual_parameters` pass rewrites a\n`categorical_select`/`categorical_condition` found in either context into `select`\ncomparing this leaf against `1.0` instead — `individual_parameter_definitions` keep using\n`categorical_select`'s own substitution-based resolution unchanged. May also be authored\ndirectly, exactly like `has_covariate_occurred`. `id`/`value` are never checked by\n`compile()` alone (model and data are separate artifacts): existence, declared type, and\nthe literal's membership in the covariate's declared `levels` are a binding-time concern\n(`mantra_engine::covariates::classify_plan_categorical_covariates`/\n`validate_plan_categorical_covariates`), exactly like `categorical_select`'s own `covariate`/\n`value`. A series-backed (time-varying) categorical covariate resolves through this leaf\nvia the ordinary numeric series-covariate breakpoint queue (`merged_series_breakpoints`),\nlegal for `generic_ode`/`one_compartment_linear`/`mammillary_linear` alike, matching a\nseries-backed numeric covariate's own three-kernel scope — except inside a likelihood\nexpression, resolved once per record rather than once per solver segment, where a\nseries-backed id is rejected by name (`validate_plan_categorical_covariates`), mirroring\nthe existing restriction on a series-backed numeric covariate reaching a likelihood.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "categorical_covariate_equals",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {
@@ -1635,7 +1657,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Compares a declared categorical covariate's resolved label against a literal, never a\nnested expression (issue #187, Stage 3) — structurally, a label can never occupy an\n`Expression` slot reachable by arithmetic, unlike a hypothetical freestanding categorical\nleaf, which would need defensive rejection from every arithmetic operator instead.\n`covariate`/`value` are data — never a function of the parameters — resolved once per\nsubject (`ExecutableModelPlan::with_categorical_covariates`), which eliminates this node\nentirely by substituting whichever branch its comparison picks (`resolve_categorical_\nselects`) before any evaluator runs — so, unlike numeric `select`, it carries no\nderivative/tape-lowering code of its own and never appears in a per-subject-bound plan.\nLegal in individual-parameter expressions; not yet legal inside a likelihood expression or\na `generic_ode` component's `derivatives` (issue #187, Stage 3 scope).",
+          "description": "Compares a declared categorical covariate's resolved label against a literal, never a\nnested expression (issue #187, Stage 3) — structurally, a label can never occupy an\n`Expression` slot reachable by arithmetic, unlike a hypothetical freestanding categorical\nleaf, which would need defensive rejection from every arithmetic operator instead.\n`covariate`/`value` are data — never a function of the parameters. Inside an individual-\nparameter expression this node is resolved once per subject\n(`ExecutableModelPlan::with_categorical_covariates`), which eliminates it entirely by\nsubstituting whichever branch its comparison picks (`resolve_categorical_selects`) before\nany evaluator runs — so, unlike numeric `select`, it carries no derivative/tape-lowering\ncode of its own there and never appears in a per-subject-bound plan's individual-parameter\ndefinitions. Inside a `generic_ode` component's `derivatives` or an endpoint's likelihood —\ncontexts substitution can never reach, since neither is resolved once per subject the same\nway — `compile()` instead rewrites this node into `select` comparing a numeric\n`categorical_covariate_equals` leaf against `1.0` (issue #187, Stage 3's remaining item;\n`desugar_categorical_selects_outside_individual_parameters`), so a plan built from either\ncontext contains that leaf/`select` pair instead, never a surviving `CategoricalSelect`.",
           "properties": {
             "cmp": {
               "$ref": "#/$defs/CategoricalComparison"

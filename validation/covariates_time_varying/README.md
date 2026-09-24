@@ -236,7 +236,11 @@ check) across a multi-segment subject
 (`generic_ode_second_order_smooth_series_covariate_matches_independent_rk4_reference` and its
 higher-order sibling, `crates/mantra-engine/src/ode.rs`). Remaining, explicitly out of scope:
 `generic_ode`'s occasion-aware/directional/adjoint drivers never support a series-backed covariate
-at all (Stage 2's own boundary). Categorical covariates (needs #187) remain out of scope throughout.
+at all (Stage 2's own boundary). Categorical covariates now have their own capability and
+validation evidence (issue #187 Stage 3 follow-up and remaining item; `validation/
+categorical_covariates/`) rather than being out of scope — a series-backed categorical covariate's
+own fit-recovery evidence specifically is the one piece not yet built there (see that directory's
+"what this does and does not cover").
 
 **Issue #217 (closed): a full population-level `mantra fit` now works.** A full population-level
 `mantra fit` (optimizing fixed effects, not just evaluating each subject's own conditional mode at

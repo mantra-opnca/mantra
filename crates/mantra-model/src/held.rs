@@ -345,6 +345,20 @@ impl ExecutableModelPlan {
         // *id -> series* mapping, not a value, but equally dropped by a fresh `compile()` and
         // equally needed by every finite-difference/uncertainty caller downstream.
         recompiled.series_backed_covariates = self.series_backed_covariates.clone();
+        // Same reasoning again for the categorical sibling (issue #187 Stage 3 follow-up) and the
+        // marker item (issue #187 Stage 3's marker item): both are binding-time classifications a
+        // fresh `compile()` equally drops, and both are equally needed by every subsequent
+        // per-subject bind (`bind_subject_covariates`'s has_covariate_occurred_series default-0.0
+        // seeding, and `merged_series_breakpoints`'s per-segment resolution for either kind) —
+        // without this, a `mantra fit` optimizer step (which recompiles through exactly this path
+        // via `with_free_fixed_coordinates`) silently loses every series-backed categorical or
+        // marker covariate's binding on its very first iteration, surfacing as "unresolved fixed
+        // parameter or covariate" for a subject with no other value to fall back on (issue #187,
+        // Stage 3's remaining item — caught building this capability's validation evidence, not by
+        // any test at the time #220/#221 shipped).
+        recompiled.series_backed_categorical_covariates =
+            self.series_backed_categorical_covariates.clone();
+        recompiled.has_covariate_occurred_series = self.has_covariate_occurred_series.clone();
         recompiled
     }
 

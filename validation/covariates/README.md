@@ -66,15 +66,14 @@ above.
 
 ## What this does and does not cover
 
-This is Stage 1 of issue #60 only: a **time-invariant** covariate, declared once per subject.
-Time-varying (series-backed) covariates and a declared-imputation time×value interpolation are
-Stages 2 and 3, still open (`docs/data-binding.md`, `docs/model-ir.md`). A categorical covariate
-(e.g. sex-coded) is declared and validated but cannot yet be read directly by an individual-
-parameter expression — there is no way to branch on it (`select` is not legal outside a likelihood
-expression; general conditional support is issue #187, explicitly motivated by this case) — so
-Stage 1 covers numeric covariates only; a binary categorical effect is still expressible today as a
-0/1-coded numeric covariate (e.g. `SEXF`), which is how most real covariate models encode it
-anyway.
+This is Stage 1 of issue #60: a **time-invariant** covariate, declared once per subject. Time-
+varying (series-backed) covariates and a declared-imputation time×value interpolation are Stages 2
+and 3 (`docs/data-binding.md`, `docs/model-ir.md`), validated in `validation/covariates_time_
+varying/`. A categorical covariate (e.g. sex-coded) is now also directly readable by an
+individual-parameter expression via `categorical_select`/`categorical_condition` (issue #187 Stage
+3, issue #219) — and, as of issue #187's remaining item, inside a `generic_ode` component's
+`derivatives` or a likelihood expression too — validated in `validation/categorical_covariates/`,
+not this directory.
 
 ## Reproducing
 

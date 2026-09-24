@@ -155,14 +155,20 @@ declared categorical covariate's resolved label against a string literal, never 
 expression, since a label can never occupy an `Expression` slot reachable by arithmetic (unlike a
 hypothetical freestanding categorical leaf, which would need defensive rejection from every
 arithmetic operator instead). Unlike numeric `select`, a categorical comparison has no evaluator
-support of its own: `ExecutableModelPlan::with_categorical_covariates` resolves it,
-*before* any evaluator runs, by substituting whichever branch its comparison picks
-(`resolve_categorical_selects`) — the bind-time analogue of `desugar_condition_sugar`'s
-compile-time `select` rewrite. `categorical_condition` desugars into `categorical_select` at
-compile time, same as `condition` into `select`. Legal only inside individual-parameter
-expressions for now — rejected inside a likelihood expression and inside a `generic_ode`
-component's `derivatives` (`reject_categorical_selects_outside_individual_parameters`), since
-`with_categorical_covariates` only rewrites `individual_parameter_definitions`. Wired into the
+support of its own inside an individual-parameter expression — `ExecutableModelPlan::
+with_categorical_covariates` resolves it there, *before* any evaluator runs, by substituting
+whichever branch its comparison picks (`resolve_categorical_selects`) — the bind-time analogue of
+`desugar_condition_sugar`'s compile-time `select` rewrite. `categorical_condition` desugars into
+`categorical_select` at compile time, same as `condition` into `select`.
+
+Inside a `generic_ode` component's `derivatives` or an endpoint's likelihood, by contrast — where
+substitution can never apply, since neither is resolved once per subject the way an individual
+parameter is — `compile()` instead rewrites `categorical_select`/`categorical_condition` into
+`select` comparing the new `categorical_covariate_equals` leaf (below) against `1.0` (issue #187,
+Stage 3's remaining item; `desugar_categorical_selects_outside_individual_parameters`), reusing
+`select`'s own tape lowering (Stage 2) and tree-walk support completely unchanged — a compiled
+plan's `generic_ode` derivatives or likelihoods therefore never contain a surviving
+`categorical_select` node, only `individual_parameter_definitions` can. Wired into the
 data-binding/CLI pipeline (issue #219): `mantra_data::CovariateDeclaration` accepts a `categorical`
 value type (a declared `levels` list), a `v1alpha2` binding profile's `covariate_columns` may bind
 a source column to one via `level_codes`, and `mantra_engine::covariates::bind_subject_covariates`
@@ -174,21 +180,43 @@ subject. Binding-time validation
 literal the model compares a categorical covariate against is one of its declaration's own
 `levels`.
 
+`categorical_covariate_equals` — `{"op": "categorical_covariate_equals", "id": "...", "value":
+"..."}` (issue #187, Stage 3's remaining item): 1.0 when declared categorical covariate `id`'s
+currently-resolved label equals `value`, 0.0 otherwise — a genuine numeric *leaf*, not a
+comparison, unlike `categorical_select`. It resolves through the exact same runtime `fixed` map as
+`covariate`/`has_covariate_occurred`, keyed by a synthetic id deterministic in `(id, value)`
+(`mantra_model::categorical_covariate_equality_synthetic_id`), so it carries zero new tape-lowering
+or evaluator machinery of its own — this is the leaf that makes a categorical condition tape-
+lowerable at all, and `categorical_select`/`categorical_condition` desugar into `select` comparing
+this leaf against `1.0` outside individual-parameter expressions (above). May also be authored
+directly, exactly like `has_covariate_occurred`, and is legal everywhere `covariate` is legal. A
+series-backed (time-varying) categorical covariate resolves through this leaf via the ordinary
+numeric series-covariate breakpoint queue (`mantra_engine::covariates::merged_series_breakpoints`),
+legal for `generic_ode`/`one_compartment_linear`/`mammillary_linear` alike — matching a
+series-backed numeric covariate's own three-kernel scope — except inside a likelihood expression,
+where it is rejected by name (`mantra_engine::covariates::validate_plan_categorical_covariates`): a
+likelihood is resolved once per record, not once per solver segment, and this landing does not
+re-derive a categorical breakpoint's in-force value against arbitrary record times.
+
 **Series-backed (time-varying) categorical covariates**, issue #187 Stage 3's own follow-up: a
-`categorical_select`'s `covariate` id may resolve against a declared **categorical event series**
-instead of a time-invariant declaration, exactly like a plain numeric `covariate` leaf's own
-Stage 2 (below) — `resolve_categorical_selects` is called again at each solver segment boundary
-with that segment's currently-in-force level, substituting whichever branch the comparison newly
-picks; a call that lacks a series-backed id's value defers that one node rather than rejecting it
+`categorical_select`'s `covariate` id (inside an individual-parameter expression) or a
+`categorical_covariate_equals`'s `id` (inside a `generic_ode` derivative) may resolve against a
+declared **categorical event series** instead of a time-invariant declaration, exactly like a
+plain numeric `covariate` leaf's own Stage 2 (below). Inside an individual-parameter expression,
+`resolve_categorical_selects` is called again at each solver segment boundary with that segment's
+currently-in-force level, substituting whichever branch the comparison newly picks; a call that
+lacks a series-backed id's value defers that one node rather than rejecting it
 (`ExecutableModelPlan::series_backed_categorical_covariates`), so a per-subject bind can resolve
 every time-invariant node immediately while leaving series-backed ones for the per-segment
-evaluator to finish. Two restrictions narrower than numeric series-backed covariates:
-`step_forward`/`step_backward` imputation only (`smooth` is rejected at binding time by name — a
-label has no interpolation between two declared occurrences, unlike a continuous numeric value),
-and legal only for a `one_compartment_linear`/`mammillary_linear` kernel, *not* `generic_ode`:
-`categorical_select` is eliminated by substitution and never tape-lowered, so it can never reach a
-`generic_ode` component's `derivatives` regardless of whether the covariate it names turns out
-time-invariant or series-backed (`ExecutableModelPlan::series_scoped_categorical_parameters_for`,
+evaluator to finish — legal only for a `one_compartment_linear`/`mammillary_linear` kernel this
+way, *not* `generic_ode`: `categorical_select` is eliminated by substitution and never
+tape-lowered, and `generic_ode`'s tape is built once per subject, never re-substituted per solver
+segment (`ExecutableModelPlan::series_scoped_categorical_parameters_for`). Inside a `generic_ode`
+derivative directly, by contrast, `categorical_covariate_equals` resolves through the ordinary
+numeric breakpoint queue (issue #187, Stage 3's remaining item) — legal for `generic_ode` too,
+matching a series-backed numeric covariate's own three-kernel scope. Either way, only
+`step_forward`/`step_backward` imputation is legal (`smooth` is rejected at binding time by name —
+a label has no interpolation between two declared occurrences, unlike a continuous numeric value;
 `mantra_engine::covariates::classify_plan_categorical_covariates`/
 `merged_categorical_series_breakpoints`).
 
@@ -226,7 +254,13 @@ on one), and `mantra_engine::covariates::merged_series_breakpoints` folds a subj
 occurrence breakpoint into the same numeric breakpoint queue a series-backed covariate uses, so
 `one_compartment_linear`/`mammillary_linear`'s existing per-segment recompute and `generic_ode`'s
 existing `apply_due_series_breakpoints` both pick it up with no kernel-specific code of their own.
-Example — a marker-conditioned clearance step:
+Example — a marker-conditioned clearance step, e.g. anti-drug antibody (ADA) seroconversion
+increasing clearance via immune-complex formation. The magnitude is a **fitted** structural
+parameter (`ADA_CL_FACTOR`), never a literal: the whole point of reading `has_covariate_occurred`
+through a declared parameter rather than baking a constant into the expression is that a model
+should estimate how large a marker's effect is, not assert it (see `validation/
+categorical_covariates/README.md`'s own worked recovery example, which learned this the hard way —
+an earlier draft hardcoded a fixed, un-estimated effect):
 ```json
 {
   "op": "multiply",
@@ -235,7 +269,7 @@ Example — a marker-conditioned clearance step:
     {"op": "add", "args": [
       {"op": "constant", "value": 1.0},
       {"op": "multiply", "args": [
-        {"op": "constant", "value": -0.4},
+        {"op": "fixed", "id": "ADA_CL_FACTOR"},
         {"op": "has_covariate_occurred", "id": "ADA"}
       ]}
     ]}
@@ -662,6 +696,22 @@ An `id` resolves one of two ways:
   (`mantra_engine::ode`'s `apply_due_series_breakpoints`, chaining state continuously across the
   boundary exactly like a `reset` chunk boundary already does); the two analytical kernels chain
   per-segment closed-form coefficients the same way.
+
+  Example — declaring `WT` as NOCB (`step_backward`) rather than the `step_forward` (LOCF) default,
+  on `ScientificModel` itself (never the event document, which only ever declares the raw
+  occurrences — see the model/data-binding separation above):
+  ```json
+  {
+    "covariates": [
+      {"id": "WT", "imputation": "step_backward"}
+    ]
+  }
+  ```
+  An id the model doesn't list here still resolves — as `step_forward`, the struct's `#[default]`
+  variant — so this array only ever needs an entry for an id that deliberately overrides that
+  default (`step_backward`) or that needs `smooth`'s own `{"smooth": {"curve": ...}}` shape (the
+  bare-string wire form above is exactly `step_forward`/`step_backward`'s own; `smooth` is the one
+  variant that isn't a bare string, since its `curve` toggle needs somewhere to live).
 
 See `validation/covariates/README.md` (Stage 1) and `validation/covariates_time_varying/README.md`
 (Stage 2) for worked recovery examples and naive-control comparisons.

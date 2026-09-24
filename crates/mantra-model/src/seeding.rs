@@ -55,7 +55,7 @@ impl ExecutableModelPlan {
         BTreeMap<SemanticId, ForwardValue>,
         BTreeMap<SemanticId, ForwardValue>,
     ) {
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, ForwardValue> = self
             .model
             .parameters
             .iter()
@@ -66,6 +66,7 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let mut random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -95,6 +96,39 @@ impl ExecutableModelPlan {
     /// Seeds every declared population parameter and every eta as a `ForwardValue` in the joint
     /// `[fixed_log_coordinates(); eta_ids]` coordinate (dimension `p + q`) — the standard forward-
     /// mode seeding for first-order sensitivities.
+    ///
+    /// Every kernel-generic `seed_*` function in this file merges `resolved_covariates` into
+    /// `fixed` directly before returning (see [`ExecutableModelPlan::extend_fixed_with_covariates`]'s
+    /// own doc comment) — not merely a convenience: a closed-form kernel's own `*_values`-family
+    /// method happens to extend a second time right after seeding, which is harmless (`extend`
+    /// with identical keys/values is idempotent), but `generic_ode`'s own dispatch
+    /// (`mantra-engine::ode`, sharing this crate's seeding across the dependency boundary) calls
+    /// these functions directly and passes the result straight to the ODE solver with **no**
+    /// separate extend step of its own, for every derivative order — first-order (this function
+    /// and [`Self::seed_fixed_and_random_directional`]), value-only ([`Self::seed_value`]),
+    /// eta-only and joint second-order ([`Self::seed_eta_second_order`]/
+    /// [`Self::seed_joint_second_order`]), the theta-directional cross term
+    /// ([`Self::seed_eta_second_order_theta_directional`]), and joint higher-order
+    /// ([`Self::seed_joint_higher_order_through_directed`]). An earlier version of this comment
+    /// claimed only this function and its directional sibling needed the merge, based on an
+    /// incomplete survey of `generic_ode`'s own callers — every other order turned out to have the
+    /// exact same gap, caught one order at a time while building issue #187 Stage 3's remaining
+    /// item's validation evidence (categorical/marker legality inside `generic_ode` derivatives):
+    /// without it, a covariate reaching `generic_ode` only ever worked when a series breakpoint
+    /// happened to insert it into `fixed` directly (`crate::covariates`'s breakpoint queue, applied
+    /// by `mantra-engine::ode` itself, independent of this seeding) — a **time-invariant**
+    /// covariate, or a marker/categorical-equality leaf whose id never gets a breakpoint for a
+    /// given subject (e.g. a marker that never occurs, or a series-backed id used only via
+    /// `categorical_covariate_equals` evaluated before its first declared occurrence), had no other
+    /// way into `fixed` at all, surfacing as either an "unresolved fixed parameter or covariate"
+    /// validation error or, worse, silently as `f64::NAN` inside the RHS closure the solver
+    /// evaluates (`ode.rs`'s `rhs`/`jac` closures, and `evaluate_augmented_second_order_rhs`'s own
+    /// `ode_tape_forward` call, all map an evaluation error to `NAN` — or, for the second-order
+    /// path, treat *any* tape error identically, covariate-missing or not — rather than propagating
+    /// it, since a domain error mid-solve is otherwise expected and handled by diffsol's own
+    /// step-rejection) — so a missing covariate was previously indistinguishable from a genuine
+    /// domain error, and NaN-poisoned every subsequent Newton iteration into
+    /// `NonlinearSolverDiverged` instead of surfacing as a clear validation error or a wrong value.
     pub fn seed_fixed_and_random(
         &self,
         eta: &[f64],
@@ -103,7 +137,7 @@ impl ExecutableModelPlan {
         BTreeMap<SemanticId, ForwardValue>,
     ) {
         let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, ForwardValue> = self
             .model
             .parameters
             .iter()
@@ -126,6 +160,7 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random = self
             .eta_ids
             .iter()
@@ -165,7 +200,7 @@ impl ExecutableModelPlan {
     ) {
         let k = directions.len();
         let coordinate_of = self.coordinate_index();
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, ForwardValue> = self
             .model
             .parameters
             .iter()
@@ -185,6 +220,9 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
+        // See `seed_fixed_and_random`'s own doc comment for why this function merges covariates
+        // in directly, unlike every other `seed_*` sibling in this file.
+        self.extend_fixed_with_covariates(&mut fixed);
         let random = self
             .eta_ids
             .iter()
@@ -227,7 +265,7 @@ impl ExecutableModelPlan {
         BTreeMap<SemanticId, SecondOrderDual>,
     ) {
         let dimension = self.eta_ids.len() + kappa.map_or(0, <[f64]>::len);
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = self
             .model
             .parameters
             .iter()
@@ -238,6 +276,7 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let mut random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -282,7 +321,7 @@ impl ExecutableModelPlan {
     ) {
         let p = self.fixed_parameter_ids.len();
         let dimension = p + self.eta_ids.len() + kappa.map_or(0, <[f64]>::len);
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = self
             .model
             .parameters
             .iter()
@@ -308,6 +347,7 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let mut random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
@@ -354,7 +394,7 @@ impl ExecutableModelPlan {
     ) {
         let q = self.eta_ids.len();
         let dimension = q + 1;
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = self
             .model
             .parameters
             .iter()
@@ -381,6 +421,7 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random = self
             .eta_ids
             .iter()
@@ -421,7 +462,7 @@ impl ExecutableModelPlan {
         let p = self.fixed_parameter_ids.len();
         let q = self.eta_ids.len();
         let dimension = p + q + usize::from(fixed_direction.is_some());
-        let fixed = self
+        let mut fixed: BTreeMap<SemanticId, HigherOrderDual> = self
             .model
             .parameters
             .iter()
@@ -461,6 +502,7 @@ impl ExecutableModelPlan {
                 (parameter.id.clone(), dual)
             })
             .collect();
+        self.extend_fixed_with_covariates(&mut fixed);
         let random: BTreeMap<_, _> = self
             .eta_ids
             .iter()

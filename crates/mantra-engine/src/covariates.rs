@@ -1,6 +1,8 @@
 //! Declared covariates: time-invariant numeric (issue #60, Stage 1), series-backed / time-varying
-//! numeric (issue #60, Stage 2), time-invariant categorical (issue #187 Stage 3, issue #219), and
-//! series-backed / time-varying categorical (issue #187 Stage 3's own follow-up).
+//! numeric (issue #60, Stage 2), time-invariant categorical (issue #187 Stage 3, issue #219),
+//! series-backed / time-varying categorical (issue #187 Stage 3's own follow-up), and categorical
+//! legality inside a `generic_ode` component's `derivatives` and an endpoint's likelihood (issue
+//! #187, Stage 3's remaining item).
 //!
 //! A covariate is data: it is resolved from a subject's own declared records, never from a
 //! prediction or a random effect, and — at any single evaluation point — carries no derivative of
@@ -19,35 +21,45 @@
 //!   [`resolve_subject_categorical_series_covariate`]/[`merged_categorical_series_breakpoints`] are
 //!   its categorical sibling. Unlike a numeric `Covariate` leaf (a genuine runtime map lookup, so a
 //!   per-segment kernel evaluator just mutates the map between segments), a `CategoricalSelect`
-//!   node is *eliminated* by `ExecutableModelPlan::with_categorical_covariates`'s substitution — so
-//!   a series-backed one is left **deferred** by a call that lacks its current value
+//!   node used inside an **individual-parameter expression** is *eliminated* by
+//!   `ExecutableModelPlan::with_categorical_covariates`'s substitution — so a series-backed one
+//!   used this way is left **deferred** by a call that lacks its current value
 //!   (`ExecutableModelPlan::series_backed_categorical_covariates` names which ids to defer) and
-//!   finished by a second call, once per solver segment, with that segment's in-force level. No
-//!   `smooth` imputation exists for a categorical covariate (a label has no interpolation between
-//!   declared occurrences), and it is legal only for a `one_compartment_linear`/`mammillary_linear`
-//!   kernel, not `generic_ode`: `categorical_select` can never be tape-lowered, so it can never
-//!   reach a `generic_ode` component's `derivatives`, series-backed or not.
+//!   finished by a second call, once per solver segment, with that segment's in-force level; this
+//!   path is legal only for a `one_compartment_linear`/`mammillary_linear` kernel, not
+//!   `generic_ode`, since `categorical_select` can never be tape-lowered. A `categorical_select`
+//!   used inside a `generic_ode` component's `derivatives` or an endpoint's likelihood instead
+//!   desugars, at `compile()` time, into `select` comparing a genuine numeric
+//!   `categorical_covariate_equals` leaf against `1.0` (issue #187, Stage 3's remaining item) —
+//!   resolved through the exact same per-subject/per-segment machinery as a numeric covariate
+//!   (this module's own [`resolve_subject_categorical_equality_covariates`]/[`merged_series_
+//!   breakpoints`]'s categorical-equality loop), so it needs no substitution, no deferral, and is
+//!   legal for `generic_ode` too — only a series-backed categorical covariate reaching a
+//!   likelihood this way is still rejected (`validate_plan_categorical_covariates`), since a
+//!   likelihood is resolved once per record, not once per solver segment. No `smooth` imputation
+//!   exists for a categorical covariate either way (a label has no interpolation between declared
+//!   occurrences).
 //! - [`classify_plan_covariates`]/[`validate_plan_against_declarations`] and
 //!   [`classify_plan_categorical_covariates`]/[`validate_plan_categorical_covariates`] are the
 //!   binding-time chokepoints a compiled plan and a loaded event document's declarations both need:
 //!   model and data are separate artifacts, so `compile()` cannot check a `covariate`/
-//!   `categorical_select` leaf's id, or a `categorical_select` literal, against anything (mirrors
-//!   `occasions::validate_rule_against_declarations`). Every numeric covariate the plan reads must
-//!   resolve to either a declared time-invariant covariate or a declared **numeric** event series,
-//!   each with `Forbidden` missingness — a covariate whose declaration admits missing states, or a
-//!   series declared `Marker`/`Categorical`, has no way to be branched on inside an
-//!   individual-parameter expression yet (`select` isn't legal there; that's issue #187), so
-//!   reading one directly is rejected by name rather than left to fail confusingly deep inside
-//!   evaluation. Every categorical covariate the plan reads must resolve to a declared **numeric**
-//!   time-invariant declaration or a declared **categorical** event series, each with `Forbidden`
-//!   missingness and (for a series) `step_forward`/`step_backward` imputation, and every literal it
-//!   is compared against must be one of the resolved declaration's own levels. A series-backed
-//!   classification of either kind additionally routes through
+//!   `categorical_select`/`categorical_covariate_equals` leaf's id, or a compared literal, against
+//!   anything (mirrors `occasions::validate_rule_against_declarations`). Every numeric covariate
+//!   the plan reads must resolve to either a declared time-invariant covariate or a declared
+//!   **numeric** event series, each with `Forbidden` missingness — a covariate whose declaration
+//!   admits missing states, or a series declared `Marker`/`Categorical`, has no way to be branched
+//!   on inside an individual-parameter expression yet (`select` isn't legal there; that's issue
+//!   #187), so reading one directly is rejected by name rather than left to fail confusingly deep
+//!   inside evaluation. Every categorical covariate the plan reads must resolve to a declared
+//!   **numeric** time-invariant declaration or a declared **categorical** event series, each with
+//!   `Forbidden` missingness and (for a series) `step_forward`/`step_backward` imputation, and
+//!   every literal it is compared against must be one of the resolved declaration's own levels. A
+//!   series-backed classification of either kind additionally routes through
 //!   `ExecutableModelPlan::series_scoped_parameters_for`/`series_scoped_categorical_parameters_for`,
 //!   which rejects a series-backed covariate read from a context this landing's engine does not
-//!   re-evaluate per solver segment (a likelihood expression, a `dose_values` source, an
-//!   `initial_state` source, or an unsupported kernel kind — for the categorical case, that
-//!   includes `generic_ode`, unlike the numeric one).
+//!   re-evaluate per solver segment (a likelihood expression reached through an individual
+//!   parameter, a `dose_values` source, an `initial_state` source, or — for a series-backed
+//!   categorical covariate reached through an individual parameter specifically — `generic_ode`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,7 +68,8 @@ use mantra_data::{
     SubjectEvents,
 };
 use mantra_model::{
-    ExecutableModelPlan, SemanticId, SeriesBackedCovariate, SeriesImputation, SmoothCurve,
+    categorical_covariate_equality_synthetic_id, ExecutableModelPlan, SemanticId,
+    SeriesBackedCovariate, SeriesImputation, SmoothCurve,
 };
 use mantra_types::{MantraError, Result};
 
@@ -127,11 +140,17 @@ pub fn bind_subject_covariates(
         return Ok(None);
     }
     let mut bound = model.clone();
-    if model.uses_covariates() || model.uses_has_covariate_occurred() {
+    if model.uses_covariates()
+        || model.uses_has_covariate_occurred()
+        || model.uses_categorical_covariates()
+    {
         let mut numeric = resolve_subject_covariates(subject);
         for id in model.has_covariate_occurred_series.keys() {
             numeric.entry(id.clone()).or_insert(0.0);
         }
+        numeric.extend(resolve_subject_categorical_equality_covariates(
+            model, subject,
+        )?);
         bound = bound.with_covariates(&numeric)?;
     }
     if model.uses_categorical_covariates() {
@@ -139,6 +158,46 @@ pub fn bind_subject_covariates(
             bound.with_categorical_covariates(&resolve_subject_categorical_covariates(subject))?;
     }
     Ok(Some(bound))
+}
+
+/// Every `(covariate id, compared literal)` pair a `categorical_covariate_equals` leaf reads
+/// (`plan.categorical_covariate_value_references()`) synthesizes one 0.0/1.0-valued numeric
+/// covariate id (issue #187, Stage 3's remaining item): the desugared tape/likelihood-legal form
+/// of `categorical_select` compares against this synthetic id through the ordinary numeric
+/// `covariate`/`fixed` machinery, never a fresh runtime map of its own — see
+/// `categorical_covariate_equality_synthetic_id`'s own doc comment. Resolves only the
+/// **time-invariant** case here, for `bind_subject_covariates`'s one-shot numeric map: a
+/// series-backed categorical id is left out (its equality breakpoints are derived per-segment
+/// instead, by `merged_series_breakpoints`).
+fn resolve_subject_categorical_equality_covariates(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<BTreeMap<SemanticId, f64>> {
+    let references = plan.categorical_covariate_value_references();
+    if references.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let time_invariant = resolve_subject_categorical_covariates(subject);
+    let mut resolved = BTreeMap::new();
+    for (id, literals) in references {
+        if plan.series_backed_categorical_covariates.contains_key(&id) {
+            continue;
+        }
+        // A missing entry here is a data-binding error surfaced elsewhere
+        // (`validate_plan_against_declarations`/`classify_plan_categorical_covariates`), not
+        // silently treated as "never equal" — leaving it unresolved lets the ordinary "unresolved
+        // fixed parameter or covariate" evaluator error surface instead of a wrong 0.0.
+        let Some(actual) = time_invariant.get(&id) else {
+            continue;
+        };
+        for literal in literals {
+            resolved.insert(
+                categorical_covariate_equality_synthetic_id(&id, &literal),
+                if actual == &literal { 1.0 } else { 0.0 },
+            );
+        }
+    }
+    Ok(resolved)
 }
 
 /// One resolved change point for a series-backed covariate (issue #60, Stage 2): the compiled
@@ -532,21 +591,25 @@ fn resolve_subject_marker_occurrence(
 }
 
 /// Merges every `StepForward`/`StepBackward`-imputed series-backed covariate `plan` reads
-/// (`plan.series_backed_covariates`) and every declared marker series a `has_covariate_occurred`
-/// leaf reads (`plan.has_covariate_occurred_series`, issue #187 Stage 3's marker item) into one
-/// time-ordered breakpoint queue for `subject` (issue #60, Stage 2/3) — the per-segment kernel
-/// evaluators' single source of "where does a solver segment need to stop and re-read a
-/// covariate". Both kinds share this one queue and its consumers' runtime representation
-/// unchanged (a marker occurrence is just another `f64`-valued breakpoint, 0.0 or 1.0), which is
-/// exactly why `has_covariate_occurred_series` is a value in the same `SeriesCovariateBreakpoint`
-/// currency despite being a separate plan field (see that field's own doc comment for why it isn't
-/// simply folded into `series_backed_covariates` itself). A `Smooth`-imputed covariate contributes
-/// no entry here: `generic_ode` evaluates it continuously instead
+/// (`plan.series_backed_covariates`), every declared marker series a `has_covariate_occurred`
+/// leaf reads (`plan.has_covariate_occurred_series`, issue #187 Stage 3's marker item), and every
+/// series-backed categorical covariate a `categorical_covariate_equals` leaf reads (issue #187,
+/// Stage 3's remaining item) into one time-ordered breakpoint queue for `subject` (issue #60,
+/// Stage 2/3) — the per-segment kernel evaluators' single source of "where does a solver segment
+/// need to stop and re-read a covariate". All three kinds share this one queue and its consumers'
+/// runtime representation unchanged (a marker occurrence or a categorical equality check is just
+/// another `f64`-valued breakpoint, 0.0 or 1.0), which is exactly why `has_covariate_occurred_
+/// series` is a value in the same `SeriesCovariateBreakpoint` currency despite being a separate
+/// plan field (see that field's own doc comment for why it isn't simply folded into
+/// `series_backed_covariates` itself) — and why a series-backed categorical covariate needs no
+/// driver change at all to reach `generic_ode` (this is the very queue `ode.rs`'s solver already
+/// re-evaluates every segment for a series-backed *numeric* covariate). A `Smooth`-imputed
+/// (numeric) covariate contributes no entry here: `generic_ode` evaluates it continuously instead
 /// (`resolve_subject_smooth_covariates`), and a closed-form kernel needs the denser
 /// event-resampled queue [`merged_series_breakpoints_with_smooth_resampling`] builds on top of
-/// this one — no `Smooth` case exists for a marker at all (there is nothing to interpolate).
-/// Empty when the plan reads neither kind — a provable no-op for every existing caller, matching
-/// every other Stage 1/2 field's empty-is-inert precedent.
+/// this one — no `Smooth` case exists for a marker or a categorical covariate at all (there is
+/// nothing to interpolate). Empty when the plan reads none of the three — a provable no-op for
+/// every existing caller, matching every other Stage 1/2 field's empty-is-inert precedent.
 pub fn merged_series_breakpoints(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -581,6 +644,29 @@ pub fn merged_series_breakpoints(
                 id: id.clone(),
                 value: change.value,
             });
+        }
+    }
+    if !plan.series_backed_categorical_covariates.is_empty() {
+        let categorical_breakpoints = merged_categorical_series_breakpoints(plan, subject)?;
+        for (id, literals) in plan.categorical_covariate_value_references() {
+            if !plan.series_backed_categorical_covariates.contains_key(&id) {
+                continue;
+            }
+            for literal in literals {
+                let synthetic = categorical_covariate_equality_synthetic_id(&id, &literal);
+                for change in categorical_breakpoints
+                    .iter()
+                    .filter(|change| change.id == id)
+                {
+                    breakpoints.push(SeriesCovariateBreakpoint {
+                        time: change.time,
+                        order: change.order,
+                        source_row: change.source_row,
+                        id: synthetic.clone(),
+                        value: if change.value == literal { 1.0 } else { 0.0 },
+                    });
+                }
+            }
         }
     }
     sort_breakpoints(&mut breakpoints);
@@ -915,6 +1001,28 @@ of its declared levels {levels:?}"
             )));
         }
     }
+    // Issue #187, Stage 3's remaining item: a series-backed categorical covariate read directly by
+    // a `categorical_covariate_equals` leaf inside an endpoint's likelihood is rejected here —
+    // unlike a `generic_ode` component's own `derivatives` (re-evaluated every solver segment
+    // through `merged_series_breakpoints`, the same queue a series-backed numeric covariate
+    // already uses there), a likelihood is resolved once per observation record, and this landing
+    // does not re-derive a categorical breakpoint's in-force value against arbitrary record times
+    // — only against solver-segment boundaries. Mirrors the existing restriction on a
+    // series-backed *numeric* covariate reaching a likelihood through an individual parameter
+    // (`ExecutableModelPlan::series_scoped_parameters_for`).
+    for id in plan.categorical_covariate_equals_ids_in_likelihoods() {
+        if let CovariateBinding::SeriesBacked { .. } = &classification[&id] {
+            return Err(MantraError::Validation(format!(
+                "categorical covariate '{}' is read by an endpoint's likelihood via \
+categorical_covariate_equals (or categorical_select/categorical_condition desugared into it), but \
+is declared as a series-backed (time-varying) covariate; a likelihood is resolved once per \
+observation record, which this landing does not re-derive a categorical breakpoint's in-force \
+value against — declare a time-invariant categorical covariate instead, or read it only from a \
+generic_ode component's derivatives",
+                id.0
+            )));
+        }
+    }
     Ok(())
 }
 
@@ -963,9 +1071,12 @@ pub fn bind_series_backed_covariates(
     // Issue #187 Stage 3 follow-up: the categorical sibling, populating
     // `series_backed_categorical_covariates` so a later per-subject `with_categorical_covariates`
     // call knows which ids to leave deferred for the closed-form kernels' own per-segment
-    // recompute (`one_compartment_linear`/`mammillary_linear` only —
-    // `series_scoped_categorical_parameters_for` rejects every other kernel, including
-    // `generic_ode`, since `categorical_select` can never be tape-lowered).
+    // recompute, AND so `merged_series_breakpoints` (issue #187, Stage 3's remaining item) knows
+    // which ids to derive `categorical_covariate_equals`'s synthetic breakpoints for.
+    // `series_scoped_categorical_parameters_for` only rejects a kernel other than
+    // `one_compartment_linear`/`mammillary_linear` when the id is reached through an
+    // individual-parameter `categorical_select` — a `categorical_covariate_equals` reference
+    // (`generic_ode`'s own derivatives, or a time-invariant one in a likelihood) is unaffected.
     let categorical_classification = classify_plan_categorical_covariates(&plan, declarations)?;
     let categorical_series_backed: BTreeMap<SemanticId, SeriesBackedCovariate> =
         categorical_classification

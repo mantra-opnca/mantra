@@ -138,22 +138,29 @@ Stage 2/3 resolution rules. *How* to interpolate between a series' declared occu
 whether a covariate is time-varying at all and what its raw occurrences are.
 
 `{"op": "categorical_select", "covariate": "...", "value": "...", ...}` (issue #187 Stage 3 / issue
-#219) is a comparison, not a leaf: it never appears outside an individual-parameter expression
-(scoped there at compile time — not yet legal in `generic_ode` `derivatives` or a likelihood).
-Its `covariate` id may resolve either way a plain numeric `covariate` leaf can: against a declared
+#219) is a comparison, not a leaf: inside an individual-parameter expression it is resolved by
+substitution at bind time; inside a `generic_ode` component's `derivatives` or a likelihood
+expression, where substitution cannot apply, `compile()` instead desugars it into `select`
+comparing a genuine numeric `categorical_covariate_equals` leaf against `1.0` (issue #187, Stage
+3's remaining item) — legal in every context `select` already is.
+Its `covariate`/`id` may resolve either way a plain numeric `covariate` leaf can: against a declared
 time-invariant `categorical` covariate (above), or — issue #187 Stage 3's own follow-up — against a
 declared **categorical event series**, exactly mirroring "Declared series and dose-tag columns"
 above except the declared value type is `categorical` rather than `numeric`. A series-backed
 categorical covariate only supports `step_forward`/`step_backward` imputation (declared the same
 way as a numeric series-backed covariate's, `ScientificModel.covariates`): `smooth` has no meaning
 for a label — there is nothing to interpolate between two declared occurrences — so it is rejected
-at binding time by name, not silently treated as a step. A series-backed categorical covariate is
-also legal only for a `one_compartment_linear`/`mammillary_linear` kernel, tighter than a
-series-backed numeric covariate's own three-kernel scope (which also allows `generic_ode`):
-`categorical_select` is eliminated by substitution, never tape-lowered, so it can never legally
-reach a `generic_ode` component's `derivatives` at all, time-invariant or not. Binding-time
+at binding time by name, not silently treated as a step. Reached through an individual-parameter
+`categorical_select`, a series-backed categorical covariate is legal only for a
+`one_compartment_linear`/`mammillary_linear` kernel, tighter than a series-backed numeric
+covariate's own three-kernel scope: `categorical_select` is eliminated by substitution, never
+tape-lowered, and `generic_ode`'s tape is never re-substituted per solver segment the way the
+closed-form kernels' own per-segment recompute is. Reached directly through
+`categorical_covariate_equals` inside a `generic_ode` derivative, it is legal there too, matching
+the numeric case — except inside a likelihood expression, resolved once per record rather than
+once per solver segment, where it is rejected by name regardless of how it is reached. Binding-time
 validation (`mantra_engine::covariates::validate_plan_categorical_covariates`) checks that its
-`covariate` id names a declared `categorical` covariate or series with `Forbidden` missingness, and
+`covariate`/`id` names a declared `categorical` covariate or series with `Forbidden` missingness, and
 that every literal the model compares against is one of that declaration's own `levels`; the model
 package itself never sees the declared levels, since model and data stay separate artifacts.
 
