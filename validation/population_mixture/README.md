@@ -121,14 +121,20 @@ bars can raise the evidence binary's replicate count directly
 rerun the plot script.
 
 <!-- study1-evidence:start -->
-Truth: `CL = 0.3`, `V = 3.0`, `omega_CL = 0.2`, `omega_V = 0.3`, `CV = 0.1`. `smoke` mode, 3 replicate seed(s): `[1, 2, 3]`.
+Truth: `CL = 0.3`, `V = 3.0`, `omega_CL = 0.2`, `omega_V = 0.3`, `CV = 0.1`. `full` mode, 10 replicate seed(s): `[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]`.
 
 | Config | Design | CL %diff | V %diff | omega_CL %diff | omega_V %diff | CV %diff | Converged |
 |---|---|---|---|---|---|---|---|
-| 1-cohort (naive pooled) | dense | +4.3% | -1.0% | -100.0% | -100.0% | +196.3% | 3/3 |
-| 2x2-cohort | dense | +52.4% | -3.3% | +68.0% | -27.7% | +123.6% | 3/3 |
-| 3x3-cohort | dense | +19.7% | -22.1% | +66.6% | -21.4% | +72.8% | 3/3 |
-| Continuous-Omega (Rtr) | dense | +3.8% | -5.1% | +50.2% | -12.4% | +6.0% | 3/3 |
+| 1-cohort (naive pooled) | dense | -3.0% | +3.6% | -100.0% | -100.0% | +205.7% | 10/10 |
+| 2x2-cohort | dense | +16.9% | -11.8% | +68.0% | +14.3% | +123.6% | 10/10 |
+| 3x3-cohort | dense | +8.1% | -17.6% | +86.3% | -1.6% | +71.4% | 10/10 |
+| Continuous-Omega (Rtr) | dense | -2.1% | +2.6% | +45.4% | -8.6% | +2.2% | 10/10 |
+| 1-cohort (naive pooled) | sparse | +7.1% | -5.1% | -100.0% | -100.0% | +151.4% | 10/10 |
+| 2x2-cohort | sparse | +20.2% | -11.9% | +50.3% | -22.8% | +33.4% | 10/10 |
+| 3x3-cohort | sparse | +27.1% | -9.9% | +34.1% | +16.4% | -23.7% | 10/10 |
+| Continuous-Omega (Rtr) | sparse | +45.0% | -21.0% | +122.0% | -1.3% | -99.6% | 2/10 |
+
+The qualitative finding the paper reports — continuous-Omega estimation struggling under sparse, one-observation-per-subject data while cohort discretization stays robust — reproduces here: the continuous-Omega reference converges only 2/10 sparse replicates, against 10/10 for every cohort configuration on the same data.
 
 ![Study I recovery](assets/population-mixture-study1.png)
 <!-- study1-evidence:end -->
