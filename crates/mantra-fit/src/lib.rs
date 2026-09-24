@@ -16,6 +16,7 @@ pub mod occasion_fit;
 pub mod occasion_uncertainty;
 mod rbfgs;
 mod rtr;
+mod simulate_occasion_uncertainty;
 mod simulate_uncertainty;
 pub mod uncertainty;
 
@@ -31,6 +32,11 @@ pub use rbfgs::fit_rbfgs;
 pub use rtr::fit_rtr;
 #[doc(hidden)]
 pub use rtr::fit_rtr_block_diagonal_masked_experimental;
+pub use simulate_occasion_uncertainty::{
+    simulate_occasion_population_with_uncertainty_report, OccasionUncertaintySimulationConfig,
+    OccasionUncertaintySimulationReport, OccasionUncertaintySimulationSource,
+    OCCASION_PARAMETER_UNCERTAINTY_SIMULATION_REPORT_SCHEMA,
+};
 pub use simulate_uncertainty::{
     simulate_population_with_uncertainty_report, ConsumedUncertaintyDraw,
     UncertaintySimulationConfig, UncertaintySimulationReport, UncertaintySimulationSource,

@@ -57,10 +57,12 @@ pub use occasion_diagnostics::{
 };
 pub use rng::{derive_stream_seed, KeyedRng};
 pub use simulate::{
-    sample_eta, sample_observation_noise, simulate_population_stochastic,
-    simulate_population_stochastic_with_replicate_models, simulate_subject_stochastic,
-    SimulatedRecord, SimulationConfig, SimulationErrorKind, SimulationFailure,
-    SimulationProvenance, SimulationReport, SIMULATION_REPORT_SCHEMA,
+    sample_eta, sample_observation_noise, simulate_population_occasion_aware_stochastic,
+    simulate_population_occasion_aware_stochastic_with_replicate_models,
+    simulate_population_stochastic, simulate_population_stochastic_with_replicate_models,
+    simulate_subject_occasion_aware_stochastic, simulate_subject_stochastic,
+    OccasionAwareSimulatedSubject, SimulatedRecord, SimulationConfig, SimulationErrorKind,
+    SimulationFailure, SimulationProvenance, SimulationReport, SIMULATION_REPORT_SCHEMA,
 };
 pub use variability::{
     compute_iov_variance_decomposition, compute_parameter_variability, evaluate_shash_diagnostics,

@@ -422,6 +422,16 @@ fn parse_unidentifiable_eta_policy(value: &str) -> Result<model::UnidentifiableE
     }
 }
 
+/// One bundle artifact `simulate`'s `--parameter-uncertainty-report` branch attaches, deferred
+/// until after the eta-only/occasion-aware split so both sides share one bundle-writing block
+/// (issue #184).
+struct SimulateBundleArtifact {
+    name: &'static str,
+    path: &'static str,
+    kind: &'static str,
+    bytes: Vec<u8>,
+}
+
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     serde_json::from_slice(&bytes).with_context(|| format!("parse {}", path.display()))
@@ -952,84 +962,167 @@ fn run(cli: Cli) -> Result<()> {
             let (plan, _held_request_document) =
                 apply_held_request(plan, &package, held_request.as_deref())?;
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            // Issue #184: an occasion-block model runs through the occasion-aware sibling of
+            // every branch below instead of being rejected outright; every other CLI arg is
+            // unchanged either way.
+            let occasion_aware = plan.occasion_block.is_some();
             if let Some(uncertainty_path) = parameter_uncertainty_report {
-                let uncertainty: fit::ParameterUncertaintyReport = read_json(&uncertainty_path)?;
-                let config = fit::UncertaintySimulationConfig {
-                    simulation: engine::SimulationConfig {
-                        seed: seed.unwrap_or(20260901),
-                        replicates,
-                        with_random_effects: !no_random_effects,
-                        with_residual_noise: !no_residual_noise,
-                        run_id: None,
-                        capture_failures,
-                        generic_ode_solver,
-                    },
-                    allow_unqualified_parameter_uncertainty,
-                };
                 let policy = model::RuntimePolicy {
                     num_threads: threads,
                     capture_subject_failures: capture_failures,
                     generic_ode_solver,
                     ..model::RuntimePolicy::default()
                 };
-                let report = fit::simulate_population_with_uncertainty_report(
-                    &package,
-                    &population,
-                    &policy,
-                    &config,
-                    &uncertainty,
-                )
-                .map_err(anyhow::Error::msg)?;
+                struct SimulateUncertaintyOutcome {
+                    report_kind: &'static str,
+                    qualified: bool,
+                    failures: usize,
+                    artifacts: Vec<SimulateBundleArtifact>,
+                }
+                let outcome = if occasion_aware {
+                    let uncertainty: fit::OccasionParameterUncertaintyReport =
+                        read_json(&uncertainty_path)?;
+                    let config = fit::OccasionUncertaintySimulationConfig {
+                        simulation: engine::SimulationConfig {
+                            seed: seed.unwrap_or(20260901),
+                            replicates,
+                            with_random_effects: !no_random_effects,
+                            with_residual_noise: !no_residual_noise,
+                            run_id: None,
+                            capture_failures,
+                            generic_ode_solver,
+                        },
+                        allow_unqualified_parameter_uncertainty,
+                    };
+                    let report = fit::simulate_occasion_population_with_uncertainty_report(
+                        &package,
+                        &population,
+                        &policy,
+                        &config,
+                        &uncertainty,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    let artifacts = vec![
+                        SimulateBundleArtifact {
+                            name: "configuration",
+                            path: "configuration.json",
+                            kind: "occasion_uncertainty_simulation_configuration",
+                            bytes: serde_json::to_vec_pretty(&config)?,
+                        },
+                        SimulateBundleArtifact {
+                            name: "parameter-uncertainty",
+                            path: "parameter-uncertainty.json",
+                            kind: "occasion_parameter_uncertainty_report",
+                            bytes: serde_json::to_vec_pretty(&uncertainty)?,
+                        },
+                        SimulateBundleArtifact {
+                            name: "simulation",
+                            path: "simulation.json",
+                            kind: "occasion_parameter_uncertainty_simulation_report",
+                            bytes: serde_json::to_vec_pretty(&report)?,
+                        },
+                    ];
+                    let qualified = report.source.qualified;
+                    let failures = report.simulation.failures.len();
+                    if output.is_some() || bundle.is_none() {
+                        write_json(&report, output.as_deref())?;
+                    }
+                    SimulateUncertaintyOutcome {
+                        report_kind: "simulate-occasion-with-parameter-uncertainty",
+                        qualified,
+                        failures,
+                        artifacts,
+                    }
+                } else {
+                    let uncertainty: fit::ParameterUncertaintyReport =
+                        read_json(&uncertainty_path)?;
+                    let config = fit::UncertaintySimulationConfig {
+                        simulation: engine::SimulationConfig {
+                            seed: seed.unwrap_or(20260901),
+                            replicates,
+                            with_random_effects: !no_random_effects,
+                            with_residual_noise: !no_residual_noise,
+                            run_id: None,
+                            capture_failures,
+                            generic_ode_solver,
+                        },
+                        allow_unqualified_parameter_uncertainty,
+                    };
+                    let report = fit::simulate_population_with_uncertainty_report(
+                        &package,
+                        &population,
+                        &policy,
+                        &config,
+                        &uncertainty,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    let artifacts = vec![
+                        SimulateBundleArtifact {
+                            name: "configuration",
+                            path: "configuration.json",
+                            kind: "uncertainty_simulation_configuration",
+                            bytes: serde_json::to_vec_pretty(&config)?,
+                        },
+                        SimulateBundleArtifact {
+                            name: "parameter-uncertainty",
+                            path: "parameter-uncertainty.json",
+                            kind: "parameter_uncertainty_report",
+                            bytes: serde_json::to_vec_pretty(&uncertainty)?,
+                        },
+                        SimulateBundleArtifact {
+                            name: "simulation",
+                            path: "simulation.json",
+                            kind: "parameter_uncertainty_simulation_report",
+                            bytes: serde_json::to_vec_pretty(&report)?,
+                        },
+                    ];
+                    let qualified = report.source.qualified;
+                    let failures = report.simulation.failures.len();
+                    if output.is_some() || bundle.is_none() {
+                        write_json(&report, output.as_deref())?;
+                    }
+                    SimulateUncertaintyOutcome {
+                        report_kind: "simulate-with-parameter-uncertainty",
+                        qualified,
+                        failures,
+                        artifacts,
+                    }
+                };
                 if let Some(ref bundle_dir) = bundle {
-                    let status = if report.source.qualified {
+                    let status = if outcome.qualified {
                         bundle::RunBundleStatus::Success
                     } else {
                         bundle::RunBundleStatus::Partial
                     };
-                    let builder = bundle::RunBundleBuilder::new(
+                    let mut builder = bundle::RunBundleBuilder::new(
                         format!(
                             "run-{}",
                             bundle::format_utc_rfc3339(std::time::SystemTime::now())
                                 .replace(['-', ':', 'T', 'Z'], "")
                         ),
-                        "simulate-with-parameter-uncertainty",
+                        outcome.report_kind,
                         status,
                         bundle::BundleEnvironment::capture(std::env::args().collect()),
                         fs::read(&source)?,
                         fs::read(&events)?,
                         serde_json::to_vec_pretty(&policy)?,
-                    )
-                    .with_artifact(
-                        "configuration",
-                        "configuration.json",
-                        "uncertainty_simulation_configuration",
-                        serde_json::to_vec_pretty(&config)?,
-                    )
-                    .with_artifact(
-                        "parameter-uncertainty",
-                        "parameter-uncertainty.json",
-                        "parameter_uncertainty_report",
-                        serde_json::to_vec_pretty(&uncertainty)?,
-                    )
-                    .with_artifact(
-                        "simulation",
-                        "simulation.json",
-                        "parameter_uncertainty_simulation_report",
-                        serde_json::to_vec_pretty(&report)?,
-                    )
-                    .with_counts(
-                        usize::from(!report.source.qualified),
-                        report.simulation.failures.len(),
                     );
+                    for artifact in outcome.artifacts {
+                        builder = builder.with_artifact(
+                            artifact.name,
+                            artifact.path,
+                            artifact.kind,
+                            artifact.bytes,
+                        );
+                    }
+                    let builder =
+                        builder.with_counts(usize::from(!outcome.qualified), outcome.failures);
                     let manifest = builder
                         .write_atomically(bundle_dir, overwrite)
                         .map_err(anyhow::Error::msg)?;
                     if output.is_none() {
                         println!("{}", serde_json::to_string_pretty(&manifest)?);
                     }
-                }
-                if output.is_some() || bundle.is_none() {
-                    write_json(&report, output.as_deref())?;
                 }
             } else if with_variability || seed.is_some() || replicates > 1 {
                 anyhow::ensure!(
@@ -1051,14 +1144,25 @@ fn run(cli: Cli) -> Result<()> {
                     generic_ode_solver,
                     ..model::RuntimePolicy::default()
                 };
-                let report = engine::simulate_population_stochastic(
-                    &plan,
-                    &population,
-                    &config,
-                    &policy,
-                    &model_hash,
-                )
-                .map_err(anyhow::Error::msg)?;
+                let report = if occasion_aware {
+                    engine::simulate_population_occasion_aware_stochastic(
+                        &plan,
+                        &population,
+                        &config,
+                        &policy,
+                        &model_hash,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                } else {
+                    engine::simulate_population_stochastic(
+                        &plan,
+                        &population,
+                        &config,
+                        &policy,
+                        &model_hash,
+                    )
+                    .map_err(anyhow::Error::msg)?
+                };
                 write_json(&report, output.as_deref())?;
             } else {
                 anyhow::ensure!(
@@ -1066,16 +1170,39 @@ fn run(cli: Cli) -> Result<()> {
                     "--bundle for simulate currently requires --parameter-uncertainty-report"
                 );
                 let mut rows: Vec<engine::Prediction> = Vec::new();
-                for subject in &population.subjects {
-                    rows.extend(
-                        engine::simulate_subject(
-                            &plan,
-                            subject,
-                            &vec![0.0; plan.eta_dimension()],
-                            generic_ode_solver,
-                        )
-                        .map_err(anyhow::Error::msg)?,
-                    );
+                if occasion_aware {
+                    let rule = &plan.occasion_block.as_ref().unwrap().rule;
+                    for subject in &population.subjects {
+                        let schedule = engine::occasions::build_subject_schedule(rule, subject)
+                            .map_err(anyhow::Error::msg)?;
+                        let latent = vec![
+                            0.0;
+                            plan.eta_dimension()
+                                + plan.kappa_dimension() * schedule.group_count()
+                        ];
+                        rows.extend(
+                            engine::occasion_execution::simulate_subject_occasion_aware(
+                                &plan,
+                                subject,
+                                &schedule,
+                                &latent,
+                                generic_ode_solver,
+                            )
+                            .map_err(anyhow::Error::msg)?,
+                        );
+                    }
+                } else {
+                    for subject in &population.subjects {
+                        rows.extend(
+                            engine::simulate_subject(
+                                &plan,
+                                subject,
+                                &vec![0.0; plan.eta_dimension()],
+                                generic_ode_solver,
+                            )
+                            .map_err(anyhow::Error::msg)?,
+                        );
+                    }
                 }
                 // A multi-endpoint plan labels each row with its endpoint id (issue #46); the
                 // numeric index is internal, and a single-endpoint plan's rows are unchanged.

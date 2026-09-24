@@ -539,6 +539,25 @@ pub fn simulate_subject_occasion_aware_stochastic(
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }
 
+fn classify_simulation_error(err: &MantraError) -> SimulationErrorKind {
+    match err {
+        MantraError::Numerical(msg) => {
+            if msg.contains("residual error") || msg.contains("strictly positive prediction") {
+                SimulationErrorKind::ObservationNoiseFailed
+            } else if msg.contains("diverg") || msg.contains("step size") || msg.contains("NaN") {
+                SimulationErrorKind::NumericalDivergence
+            } else if msg.contains("prediction") {
+                SimulationErrorKind::PredictionFailed
+            } else if msg.contains("Cholesky") || msg.contains("positive definite") {
+                SimulationErrorKind::EtaSamplingFailed
+            } else {
+                SimulationErrorKind::Other
+            }
+        }
+        _ => SimulationErrorKind::Other,
+    }
+}
+
 /// Executes stochastic population simulation across all replicates and subjects with
 /// deterministic parallel Rayon scheduling and canonical reduction ordering, using the same
 /// compiled `model` for every replicate. A thin wrapper around
@@ -601,26 +620,6 @@ pub fn simulate_population_stochastic_with_replicate_models(
     for replicate in 0..num_replicates {
         for (subj_idx, subject) in ordered_subjects.iter().enumerate() {
             tasks.push((replicate, subj_idx, *subject));
-        }
-    }
-
-    fn classify_simulation_error(err: &MantraError) -> SimulationErrorKind {
-        match err {
-            MantraError::Numerical(msg) => {
-                if msg.contains("residual error") || msg.contains("strictly positive prediction") {
-                    SimulationErrorKind::ObservationNoiseFailed
-                } else if msg.contains("diverg") || msg.contains("step size") || msg.contains("NaN")
-                {
-                    SimulationErrorKind::NumericalDivergence
-                } else if msg.contains("prediction") {
-                    SimulationErrorKind::PredictionFailed
-                } else if msg.contains("Cholesky") || msg.contains("positive definite") {
-                    SimulationErrorKind::EtaSamplingFailed
-                } else {
-                    SimulationErrorKind::Other
-                }
-            }
-            _ => SimulationErrorKind::Other,
         }
     }
 
@@ -737,6 +736,204 @@ pub fn simulate_population_stochastic_with_replicate_models(
         failures,
         simulation_failure,
     })
+}
+
+/// Occasion-aware counterpart of [`simulate_population_stochastic_with_replicate_models`] (issue
+/// #184): every replicate model must declare an occasion-level random-effect block, and each
+/// subject's latent draw is `[eta; kappa_group_0; ...; kappa_group_{K-1}]` via
+/// [`simulate_subject_occasion_aware_stochastic`] instead of `simulate_subject_stochastic`.
+/// `replicate_models` follows the same broadcast-or-one-per-replicate contract. Every subject's
+/// `SubjectOccasionSchedule` is built once, from `replicate_models[0]`'s occasion rule — the rule
+/// itself never varies across an uncertainty draw's replicate models, only `Pi`/fixed/omega/
+/// residual do (`apply_coordinates` only ever retracts the `Pi` matrix, never the rule).
+pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
+    replicate_models: &[ExecutableModelPlan],
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<SimulationReport> {
+    for model in replicate_models {
+        if model.occasion_block.is_none() {
+            return Err(MantraError::Validation(
+                "simulate_population_occasion_aware_stochastic needs an occasion-level \
+                 random-effect block on every replicate model; use simulate_population_stochastic \
+                 for an eta-only model"
+                    .into(),
+            ));
+        }
+    }
+    let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
+    ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
+
+    let num_replicates = config.replicates.max(1);
+    if replicate_models.len() != 1 && replicate_models.len() != num_replicates {
+        return Err(MantraError::Validation(format!(
+            "expected 1 (broadcast) or {num_replicates} (one per replicate) replicate models, got {}",
+            replicate_models.len()
+        )));
+    }
+    let model_for = |replicate: usize| -> &ExecutableModelPlan {
+        if replicate_models.len() == 1 {
+            &replicate_models[0]
+        } else {
+            &replicate_models[replicate]
+        }
+    };
+
+    let rule = &replicate_models[0]
+        .occasion_block
+        .as_ref()
+        .expect("checked above")
+        .rule;
+    let mut schedules = Vec::with_capacity(ordered_subjects.len());
+    for subject in ordered_subjects.iter().copied() {
+        schedules.push(crate::occasions::build_subject_schedule(rule, subject)?);
+    }
+
+    let mut tasks = Vec::with_capacity(num_replicates * ordered_subjects.len());
+    for replicate in 0..num_replicates {
+        for (subj_idx, subject) in ordered_subjects.iter().enumerate() {
+            tasks.push((replicate, subj_idx, *subject));
+        }
+    }
+
+    let (all_records, failures, simulation_failure) = if policy.capture_subject_failures
+        || config.capture_failures
+    {
+        let execute_simulation =
+            || -> Vec<std::result::Result<Vec<SimulatedRecord>, SimulationFailure>> {
+                tasks
+                    .par_iter()
+                    .map(|(replicate, subj_idx, subject)| {
+                        simulate_subject_occasion_aware_stochastic(
+                            model_for(*replicate),
+                            subject,
+                            &schedules[*subj_idx],
+                            *replicate,
+                            config,
+                        )
+                        .map(|occasion| occasion.records)
+                        .map_err(|err| SimulationFailure {
+                            replicate: *replicate,
+                            subject: subject.subject.clone(),
+                            error_kind: classify_simulation_error(&err),
+                            message: err.to_string(),
+                            eta: None,
+                        })
+                    })
+                    .collect()
+            };
+
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(execute_simulation)
+        } else {
+            execute_simulation()
+        };
+
+        let mut records = Vec::new();
+        let mut failures = Vec::new();
+        for res in results {
+            match res {
+                Ok(rec) => records.extend(rec),
+                Err(fail) => failures.push(fail),
+            }
+        }
+        let sim_fail = if records.is_empty() && !failures.is_empty() {
+            Some(format!("all {} simulation tasks failed", tasks.len()))
+        } else {
+            None
+        };
+        (records, failures, sim_fail)
+    } else {
+        let execute_simulation = || -> Result<Vec<Vec<SimulatedRecord>>> {
+            tasks
+                .par_iter()
+                .map(|(replicate, subj_idx, subject)| {
+                    simulate_subject_occasion_aware_stochastic(
+                        model_for(*replicate),
+                        subject,
+                        &schedules[*subj_idx],
+                        *replicate,
+                        config,
+                    )
+                    .map(|occasion| occasion.records)
+                    .map_err(|err| {
+                        MantraError::Numerical(format!(
+                            "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
+                            replicate, subject.subject.0, err
+                        ))
+                    })
+                })
+                .collect()
+        };
+
+        let results = if let Some(threads) = policy.num_threads {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| {
+                    MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+                })?;
+            pool.install(execute_simulation)?
+        } else {
+            execute_simulation()?
+        };
+
+        let mut records = Vec::with_capacity(results.iter().map(|r| r.len()).sum());
+        for record_group in results {
+            records.extend(record_group);
+        }
+        (records, Vec::new(), None)
+    };
+
+    let threads = policy
+        .num_threads
+        .unwrap_or_else(rayon::current_num_threads);
+
+    Ok(SimulationReport {
+        schema_version: SIMULATION_REPORT_SCHEMA.into(),
+        model_id: model_for(0).model.id.clone(),
+        model_hash: model_hash.into(),
+        provenance: SimulationProvenance {
+            rng_algorithm: "ChaCha8".into(),
+            seed: config.seed,
+            replicates: num_replicates,
+            with_random_effects: config.with_random_effects,
+            with_residual_noise: config.with_residual_noise,
+            deterministic: policy.deterministic,
+            scheduler: "rayon_canonical_reduction".into(),
+            threads,
+        },
+        records: all_records,
+        failures,
+        simulation_failure,
+    })
+}
+
+/// Occasion-aware counterpart of [`simulate_population_stochastic`]: broadcasts `model` (which
+/// must declare an occasion-level random-effect block) to every replicate via
+/// [`simulate_population_occasion_aware_stochastic_with_replicate_models`].
+pub fn simulate_population_occasion_aware_stochastic(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    config: &SimulationConfig,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<SimulationReport> {
+    simulate_population_occasion_aware_stochastic_with_replicate_models(
+        std::slice::from_ref(model),
+        population,
+        config,
+        policy,
+        model_hash,
+    )
 }
 
 #[cfg(test)]
@@ -1482,6 +1679,99 @@ mod tests {
             for (record, prediction) in at_zero.records.iter().zip(&typical) {
                 assert_eq!(record.prediction, prediction.prediction);
             }
+        }
+
+        fn population_design() -> (ExecutableModelPlan, SegmentedPopulation) {
+            let plan = oral_ka_iov_plan(PI);
+            let mut records = Vec::new();
+            for (i, scale) in [1.0, 1.4, 0.7].into_iter().enumerate() {
+                let subject = oral_qd_subject(4, &[(0, 2.0), (1, 4.0), (2, 1.0), (3, 6.0)], scale);
+                for (row, mut event) in subject.events.into_iter().enumerate() {
+                    event.subject = SubjectId(format!("s{i}"));
+                    event.source_row = i * 100 + row;
+                    records.push(event);
+                }
+            }
+            (plan, compile_events(&records).unwrap())
+        }
+
+        /// The population loop's records match calling `simulate_subject_occasion_aware_stochastic`
+        /// directly per subject (issue #184) — this is what would catch a subject/schedule
+        /// misalignment bug (e.g. indexing `schedules` by task order instead of by subject) that a
+        /// mere "doesn't panic" check would miss — and are thread-count invariant, mirroring
+        /// `parallel_simulation_is_bitwise_identical_across_thread_counts` for the eta-only loop.
+        #[test]
+        fn population_records_match_direct_per_subject_calls_and_are_thread_count_invariant() {
+            let (plan, population) = population_design();
+            let config = SimulationConfig {
+                replicates: 3,
+                seed: 20260924,
+                ..SimulationConfig::default()
+            };
+            let policy_1 = RuntimePolicy {
+                num_threads: Some(1),
+                ..RuntimePolicy::default()
+            };
+            let policy_4 = RuntimePolicy {
+                num_threads: Some(4),
+                ..RuntimePolicy::default()
+            };
+
+            let report_1 = simulate_population_occasion_aware_stochastic(
+                &plan,
+                &population,
+                &config,
+                &policy_1,
+                "hash",
+            )
+            .unwrap();
+            let report_4 = simulate_population_occasion_aware_stochastic(
+                &plan,
+                &population,
+                &config,
+                &policy_4,
+                "hash",
+            )
+            .unwrap();
+            assert_eq!(report_1.records, report_4.records);
+            assert!(!report_1.records.is_empty());
+
+            let rule = &plan.occasion_block.as_ref().unwrap().rule;
+            let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
+            ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
+            for subject in &ordered_subjects {
+                let schedule = build_subject_schedule(rule, subject).unwrap();
+                for replicate in 0..config.replicates {
+                    let direct = simulate_subject_occasion_aware_stochastic(
+                        &plan, subject, &schedule, replicate, &config,
+                    )
+                    .unwrap();
+                    let from_report: Vec<_> = report_1
+                        .records
+                        .iter()
+                        .filter(|r| r.replicate == replicate && r.subject == subject.subject)
+                        .cloned()
+                        .collect();
+                    assert_eq!(direct.records, from_report);
+                }
+            }
+        }
+
+        /// The occasion-aware population loop requires an occasion block on every replicate model
+        /// (the mirror image of `reject_occasion_level_random_effects`'s eta-only guard).
+        #[test]
+        fn occasion_aware_population_loop_rejects_a_model_without_an_occasion_block() {
+            let plan = test_model();
+            let population = test_population();
+            let error = simulate_population_occasion_aware_stochastic(
+                &plan,
+                &population,
+                &SimulationConfig::default(),
+                &RuntimePolicy::default(),
+                "hash",
+            )
+            .unwrap_err();
+            assert!(matches!(error, MantraError::Validation(_)));
         }
     }
 }
