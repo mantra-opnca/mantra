@@ -209,6 +209,8 @@ validation:
     PYTHONPYCACHEPREFIX=/tmp/mantra-pycache python3 -m unittest validation/scripts/test_verify_parallel_scaling.py
     python3 validation/scripts/verify_large_scale_fit.py .
     UV_CACHE_DIR=/tmp/mantra-uv-cache uv run --project adapters/pharmpy python validation/scripts/verify_pharmpy_commutability.py
+    ./target/release/examples/population_mixture_evidence --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py .
 
 
 # Full distribution likelihood library evidence study. `just validation` runs
@@ -216,6 +218,15 @@ validation:
 likelihood-library-evidence-full:
     ./target/release/examples/likelihood_library_evidence --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_likelihood_library.py . --mode full
+
+# Issue #175's Study I reproduction (Krzyzanski 2026 N-cohort paper) at full scale: 10 replicate
+# datasets, dense and sparse designs, vs. `just validation`'s inline --mode smoke slice (3
+# replicates, dense only). Not part of the default `validation` recipe because the sparse design's
+# repeated `mantra fit` calls dominate runtime (~2 minutes) — see
+# validation/population_mixture/README.md.
+validation-population-mixture-full:
+    ./target/release/examples/population_mixture_evidence --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py .
 
 # Full population Laplace and conditional closure step-size grids. `just validation`
 # runs a 3-point smoke slice inline instead.

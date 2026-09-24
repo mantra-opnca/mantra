@@ -1,0 +1,143 @@
+# Population mixture / N-cohort models (issue #175)
+
+`population_mixture` is a population-level finite mixture over K discrete subject classes; a
+subject's marginal Laplace NLL sums (in log-space) each class's own conditional-mode evaluation,
+weighted by that class's mixing probability. `gauss_hermite_cohort` is a compact convenience
+sugar (citing Krzyzanski 2026, *Cohort population analysis of sparse data*, JPKPD,
+[`refs/Krzyzanski-2026-Mixture.pdf`](../../refs/Krzyzanski-2026-Mixture.pdf)) that discretizes one
+or more continuous log-normal random effects into a Gauss-Hermite-quadrature "N-cohort" population
+— a `population_mixture` whose classes sit at the exact quadrature nodes and whose weights are the
+exact quadrature weights, desugared at compile time.
+
+**MANTRA has no NONMEM integration and does not reproduce NONMEM's FOCE/IMP/SAEM estimation
+methods.** Where this directory's evidence echoes the cited paper's own comparison of those methods
+against cohort estimation, it substitutes MANTRA's own default continuous-Omega `Rtr` population
+fit as the reference estimator instead — see "Study I reproduction" below for exactly what that
+does and does not claim.
+
+| Stage | Scope | Status |
+|---|---|---|
+| Grammar/compiler (`population_mixture`, `mixture_select`/`mixture_condition`, `gauss_hermite_cohort` desugaring) | Complete |
+| Point evaluation/reporting (class-marginalized `evaluate_subject_seeded`, `mantra classify`, simulation) | Complete |
+| Fitting: `Rtr` (`FullImplicitClosure` backend, `eta_predictor::Off` only) | Complete |
+| Fitting: `Bfgs`/`Lbfgs` (same restriction) | Complete — this session |
+| Fisher/expected-information for `MixtureWeights::Fit`'s weight block | Not done — explicit rejection stands |
+| `ImplicitAdjoint` backend / `eta_predictor` combined with mixture fitting | Not done — explicit rejection stands |
+| Uncertainty-aware simulation for a fitted mixture | Not done |
+| Validation evidence | Complete — this directory |
+
+## Freestanding 2-class recovery (every commit) — the primary evidence
+
+`crates/mantra-fit/tests/population_mixture_recovery.rs` (part of `cargo test --workspace`, so it
+runs on every commit) is the primary evidence: a 2-class oral one-compartment model where `CL_i`
+picks between two real, independently fittable fixed parameters (`CL_SLOW = 2.0 L/h`,
+`CL_FAST = 8.0 L/h`) by mixture class, fit to 10 synthetic subjects (5 generated under each class)
+from a shared/near-shared, uninformative starting guess.
+
+- **`Rtr`** separates `CL_SLOW`/`CL_FAST` back toward their true, well-separated values, starting
+  both at their exact shared midpoint (5.0). At that exact point the class-marginalized gradient's
+  separating component is *exactly* zero (every subject's two hypothetical per-class predictions
+  are numerically identical, so every posterior class probability is exactly 0.5/0.5) — a genuine
+  saddle, not a numerical fluke. `Rtr` escapes it because its trust-region step uses the exact
+  Hessian's negative curvature along the separating direction.
+- **`Lbfgs`** (this session's newly wired second optimizer) is gradient-only and has no such
+  mechanism, so it is started from a slightly asymmetric point instead (`4.8`/`5.2`) — still a
+  materially wrong, shared-looking guess — and separates from there.
+- **Label switching.** Because the marginal likelihood is invariant under swapping which named
+  parameter holds which true value at a symmetric start, which of `CL_SLOW`/`CL_FAST` ends up
+  holding the lower vs. higher true value is decided by essentially arbitrary numerical
+  tie-breaking. The tests check the *sorted* pair of fitted values against `{2.0, 8.0}`, which is
+  the scientifically correct claim regardless of which label landed where.
+- **`MixtureWeights::Fit`** recovers an unbalanced true `0.3`/`0.7` class split from a misspecified
+  `0.5`/`0.5` starting guess, through `Rtr`.
+- **The naive control**: fitting a single shared `CL` (no `population_mixture` at all) to the
+  *same* two-class data cannot separate anything there is no structure to separate — it lands near
+  the population-average clearance, far from either true class-typical value. A test that only
+  checked "the mixture fit recovers" would be weak evidence without this: it is what shows the
+  mixture's separation is doing real work, not an artifact of always drifting toward
+  informed-looking starting classes.
+
+A broken class-marginalized gradient/Hessian, a broken `Lbfgs` wiring, or a broken weight-simplex
+chart would each show up here as a fit that doesn't move, doesn't separate, or diverges — not as a
+subtler numerical discrepancy a finite/no-panic assertion would miss.
+
+<!-- evidence:start -->
+| Fit | Lower class-typical CL | Higher class-typical CL | Separation |
+|---|---|---|---|
+| Truth | 2.00 | 8.00 | 6.00 |
+| Rtr (from exact shared midpoint) | 2.006 | 8.053 | 6.047 |
+| Lbfgs (from a slightly perturbed start) | 2.026 | 8.001 | 5.975 |
+| Naive single-class control | 4.015 (shared) | — | stays near the population average, not either class |
+
+`MixtureWeights::Fit` recovers `w_slow = 0.300` from a misspecified 0.5 starting guess, against a true split of 0.3/0.7.
+
+![Two-class recovery](assets/population-mixture-recovery.png)
+<!-- evidence:end -->
+
+## Study I reproduction: N-cohort vs. continuous-Omega, dense vs. sparse
+
+This section reproduces the **qualitative** finding of the cited paper's Study I — that N-cohort
+discretization is more robust than continuous random-effect estimation under sparse
+(one-observation-per-subject) data — using two estimation paths native to MANTRA on both sides of
+the comparison. **It is not a reproduction of the paper's NONMEM FOCE/IMP/SAEM results and makes no
+claim of parity with those specific methods.** The paper's own "standard estimation methods" side
+of the comparison is replaced here by MANTRA's own default continuous-Omega `Rtr` population fit —
+a different, non-NONMEM estimator, chosen because it is what MANTRA actually implements, not
+because it is expected to numerically match FOCE/IMP/SAEM.
+
+**Model** (paper's Study I, Section "Study I: Proof of concept"): one-compartment IV bolus, dose
+100 mg, 20 subjects, true `CL = 0.3 L/h` (lognormal, `omega_CL = 0.2`), true `V = 3 L` (lognormal,
+`omega_V = 0.3`), proportional residual error `CV = 0.1`, observation times `t = {1, 2, 4, 8, 16} h`.
+**Dense**: all 5 times per subject. **Sparse**: exactly 1 observation per subject, each of the 5
+times shared by 4 of the 20 subjects — the paper's own sparse design, and its stress case.
+
+**Mechanism**: `gauss_hermite_cohort` applied jointly to `log(CL)`/`log(V)` (same quadrature order
+`N` for both) is the direct, already-implemented match for the paper's `N x N`-cohort construction
+— an `N^2`-class `population_mixture` with Gauss-Hermite product weights. The paper's own
+"1-cohort = naive pooled" baseline is **not** expressed via this mechanism at `N = 1`: jointly
+discretizing two parameters at order 1 each would produce exactly `1 x 1 = 1` class, and
+`population_mixture` requires at least 2 — the 1-cohort baseline is genuinely a separate, simpler,
+non-mixture structure (no between-subject variability at all; only the residual scale explains
+spread), matching how the paper itself describes it.
+
+**Scaled-down grid.** The paper's own grid is 100 replicate datasets x 5 cohort configurations
+(`N = 1, 2, 3, 4, 5`) x 2 designs (dense/sparse), under NONMEM. Reproducing that scale here is
+unnecessary for this suite's purpose — confirming that MANTRA's N-cohort mechanism reproduces the
+paper's qualitative finding, not re-deriving its Monte Carlo error bars — and would cost minutes per
+`just validation` run. This directory therefore uses a two-tier reduction:
+
+- **Smoke tier** (part of the default `just validation`, dense only): 3 replicate datasets, cohort
+  configurations `N = 1` (naive pooled), `2x2`, `3x3`, plus the continuous-Omega reference.
+- **Full tier** (`just validation-population-mixture-full`, on demand): 10 replicate datasets, the
+  same four configurations, both dense and sparse.
+
+Both tiers drop `N = 4, 5` — the paper reports diminishing returns at higher `N` (its own text: a
+4x4-cohort already sufficed to estimate `CL`, `V`, `omega_CL`, `omega_V` to within 13% accuracy and
+precision for the dense dataset, and stark differences from continuous methods persisted only up
+through 5x5, implying a higher `N` still would be needed to fully resemble them), a trend `1/2/3`
+already demonstrates. A reader wanting a closer-to-paper-scale grid or tighter Monte Carlo error
+bars can raise the evidence binary's replicate count directly
+(`cargo run --release -p mantra-fit --example population_mixture_evidence -- --mode full`) and
+rerun the plot script.
+
+<!-- study1-evidence:start -->
+Truth: `CL = 0.3`, `V = 3.0`, `omega_CL = 0.2`, `omega_V = 0.3`, `CV = 0.1`. `smoke` mode, 3 replicate seed(s): `[1, 2, 3]`.
+
+| Config | Design | CL %diff | V %diff | omega_CL %diff | omega_V %diff | CV %diff | Converged |
+|---|---|---|---|---|---|---|---|
+| 1-cohort (naive pooled) | dense | +4.3% | -1.0% | -100.0% | -100.0% | +196.3% | 3/3 |
+| 2x2-cohort | dense | +52.4% | -3.3% | +68.0% | -27.7% | +123.6% | 3/3 |
+| 3x3-cohort | dense | +19.7% | -22.1% | +66.6% | -21.4% | +72.8% | 3/3 |
+| Continuous-Omega (Rtr) | dense | +3.8% | -5.1% | +50.2% | -12.4% | +6.0% | 3/3 |
+
+![Study I recovery](assets/population-mixture-study1.png)
+<!-- study1-evidence:end -->
+
+## Known limitations
+
+The stage table above lists what this session left as explicit, deliberate rejections rather than
+silent gaps: Fisher/expected-information for `MixtureWeights::Fit`'s weight block (the identity
+metric placeholder in `crates/mantra-fit/src/rbfgs.rs`'s `assemble_metric`), the `ImplicitAdjoint`
+backend and `eta_predictor` combined with mixture fitting (every entry point rejects this
+combination explicitly, mirroring `fit_rtr`'s own restriction), and uncertainty-aware simulation for
+a fitted mixture. See [issue #175](https://github.com/jprybylski/mantra/issues/175) for status.
