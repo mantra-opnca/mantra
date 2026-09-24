@@ -612,6 +612,55 @@ Series and dose-tag declarations live in `mantra.events/v1alpha5` event document
 ([`data-binding.md`](data-binding.md)); `{"op": "covariate", "id": "..."}` reads a per-subject
 value that may resolve against either kind of declaration — see below.
 
+**Population mixtures (issue #175).** `population_mixture` is a second population-level
+declaration, structurally independent of the occasion block above (a `population_mixture` and an
+occasion-level random-effect block are mutually exclusive at compile time): `{"id", "classes":
+[{"id", "random_effect_covariance_overrides"?}, ...], "weights"}`, at least two classes
+(`check_structure`). A subject's marginal Laplace NLL is `-logsumexp_k(ln w_k -
+laplace_nll_ik)` — each class's own conditional-mode evaluation, weighted by that class's mixing
+probability and combined in log-space, not a continuous random effect and not treated as one.
+`weights` is `{"kind": "fixed", "values": [...]}` (deterministic, e.g. quadrature weights, never
+touched by the fitter) or `{"kind": "fit", "initial": [...]}` (K probabilities on the open
+simplex, fit jointly on the additive-log-ratio chart, `initial` read as the starting iterate the
+way `PopulationParameter.value` is for an ordinary fixed effect); both must sum to 1 within
+tolerance and have one entry per class. A `MixtureClass` carries only what genuinely cannot ride
+an ordinary expression leaf: an optional per-class override of a `RandomEffectBlock`'s covariance
+matrix. What actually differs between classes — a typical value, a structural branch, anything
+expression-valued — is authored directly in `individual_parameters`/`generic_ode`/likelihood
+expressions via `mixture_select`/`mixture_condition`, reusing issue #187's `categorical_select`
+shape rather than a parallel per-class override table:
+
+- `mixture_select` — `{"op": "mixture_select", "mixture": M, "class": C, "then", "otherwise"}`,
+  `CategoricalSelect`'s direct structural sibling, except the "label" being compared is decided by
+  the engine's own per-class evaluation sweep rather than resolved from a bound data covariate.
+- `mixture_condition` — `{"op": "mixture_condition", "mixture": M, "equal_to"|"not_equal_to": C,
+  "then", "otherwise"}`, exactly one of `equal_to`/`not_equal_to` present, the mixture analogue of
+  `categorical_condition`, desugared by the same sugar pass.
+
+Unlike `categorical_select` (which needs two separate desugar passes for its two legal contexts),
+`compile()` desugars every `mixture_select`/`mixture_condition` into `select` compared against a
+new numeric leaf, `MixtureClassEquals { mixture, class }`, **unconditionally, everywhere** —
+`individual_parameters`, `generic_ode` derivatives, and likelihood expressions alike, one desugar
+path rather than two — since "which class is this evaluation pass" is always an engine-driven
+sweep variable (exactly one class's synthetic id seeded at `1.0`, every sibling's at `0.0`, each
+pass), never a per-subject data binding the way a categorical covariate is. Neither `mixture_select`
+nor `mixture_condition` (nor `MixtureClassEquals`'s own construction) survives to appear in a
+compiled `ExecutableModelPlan`.
+
+`gauss_hermite_cohort` is compact sugar for the paper's (Krzyzanski 2026, cited in issue #175) "N-cohort"
+convenience: `{"id", "parameters": [{"typical_value", "spread", "order"}, ...]}`, at least one
+entry, desugars at compile time into a `population_mixture` whose classes sit at the exact
+Gauss-Hermite quadrature nodes (`theta + sqrt(2)*omega*xi_i`) and whose `weights` are the exact
+quadrature weights (`Fixed`, closed-form via the Golub-Welsch algorithm for arbitrary order — never
+fit). `typical_value` names an existing structural parameter (theta) already referenced by
+`Expression::Fixed` somewhere in `individual_parameters`; `spread` is a new or existing
+`ParameterDomain::Positive` structural parameter (omega) — an ordinary fit parameter, not part of
+any `RandomEffectBlock`. Multiple `parameters` entries produce the tensor-product `N1×N2×...`-cohort
+(paper Eq. 19) as one mixture with product weights, not interacting mixtures — v1 requires the
+underlying random effects to stay independent (no off-diagonal covariance among the cohorted
+parameters' own blocks); `compile()` rejects a correlated pair explicitly rather than silently
+ignoring the correlation.
+
 **Declared covariates (issue #60, all three stages shipped).** `{"op": "covariate", "id": "..."}`
 reads a declared per-subject value — data, never a function of the parameters, exactly like `lag`/
 `summary` in that sense, but unlike them it is legal *everywhere* an expression is legal
