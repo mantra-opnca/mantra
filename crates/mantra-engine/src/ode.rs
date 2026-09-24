@@ -7659,6 +7659,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
@@ -7770,6 +7772,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M_series_covariate".into()),
             parameters: vec![
@@ -8059,6 +8063,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M_time_invariant_covariate".into()),
             parameters: vec![
@@ -8253,6 +8259,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M_categorical_generic_ode".into()),
             parameters: vec![
@@ -9007,6 +9015,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("stiff_linear".into()),
             parameters: vec![
@@ -9131,6 +9141,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
@@ -9236,6 +9248,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
@@ -9735,6 +9749,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("mm_stiff".into()),
             parameters: vec![
@@ -9990,6 +10006,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("exchangeable_decoys".into()),
             parameters: vec![

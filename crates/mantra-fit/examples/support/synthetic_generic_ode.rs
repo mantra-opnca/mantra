@@ -347,6 +347,8 @@ pub fn synthetic_chain_model_with_residual(
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        population_mixture: None,
+        gauss_hermite_cohort: None,
         covariates: Vec::new(),
         id: sid("synthetic_chain"),
         parameters,

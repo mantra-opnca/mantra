@@ -2,6 +2,7 @@
 
 pub mod aggregate;
 pub mod distributions;
+pub mod gauss_hermite;
 pub mod held;
 mod higher_order_dual;
 pub mod mbma;
@@ -723,6 +724,20 @@ pub enum Expression {
         id: SemanticId,
         value: String,
     },
+    /// Numeric leaf, `CategoricalCovariateEquals`'s sibling (issue #175): resolves to 1.0/0.0
+    /// through the same per-evaluation `fixed`-like map the engine threads through
+    /// `evaluate_subject_seeded`, keyed by `mixture_class_equality_synthetic_id(mixture, class)`
+    /// — computed identically at evaluation time and by the engine's per-class evaluation sweep,
+    /// which seeds exactly one class's synthetic id at 1.0 and every sibling class's at 0.0 for
+    /// each pass. Unlike `CategoricalCovariateEquals`, "which class is this pass" is always an
+    /// engine-driven sweep variable, never a per-subject data binding, so `compile()` desugars
+    /// every `MixtureSelect`/`MixtureCondition` into `select` compared against this leaf
+    /// unconditionally, everywhere (`individual_parameters`, `generic_ode` derivatives,
+    /// likelihoods) — one desugar path, not the two contexts `categorical_select` needs.
+    MixtureClassEquals {
+        mixture: SemanticId,
+        class: SemanticId,
+    },
     Add {
         args: Vec<Expression>,
     },
@@ -941,6 +956,28 @@ pub enum Expression {
     CategoricalCondition {
         #[serde(flatten)]
         target: Box<CategoricalConditionTarget>,
+        then: Box<Expression>,
+        otherwise: Box<Expression>,
+    },
+    /// Compares which class of a declared `population_mixture` the current evaluation pass
+    /// belongs to (issue #175) — structurally `CategoricalSelect`'s sibling, except the "label"
+    /// is decided by the engine's per-class evaluation sweep rather than resolved from a data
+    /// covariate binding. Always eliminated by `compile()` into `select` compared against
+    /// `MixtureClassEquals` (see that leaf's doc comment) — never survives to appear in a
+    /// compiled `ExecutableModelPlan`, in any context, unlike `CategoricalSelect`.
+    MixtureSelect {
+        #[serde(flatten)]
+        target: Box<MixtureClassTarget>,
+        then: Box<Expression>,
+        otherwise: Box<Expression>,
+    },
+    /// Structural, non-DSL sugar for [`Expression::MixtureSelect`] (issue #175), exactly one of
+    /// `equal_to`/`not_equal_to` present — the mixture analogue of `Expression::CategoricalCondition`,
+    /// desugared by the same `desugar_condition_sugar` pass and never surviving to appear in a
+    /// compiled `ExecutableModelPlan`.
+    MixtureCondition {
+        #[serde(flatten)]
+        target: Box<MixtureConditionTarget>,
         then: Box<Expression>,
         otherwise: Box<Expression>,
     },
@@ -1871,6 +1908,119 @@ pub struct ScientificModel {
     /// semantic hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dose_values: Option<DoseValueSources>,
+    /// A population-level finite mixture over K subject classes (issue #175): distinct from
+    /// `mixed_likelihood`'s residual/observation-level mixture (docs reserve the bare `mixture`
+    /// name for exactly this). At most one per model, like #46's single-structural-component
+    /// restriction — combining a mixture with continuous IOV/occasion structure on the same
+    /// random effect, or declaring more than one mixture, is an explicit `compile()` rejection
+    /// rather than a silently wrong combination. `None` for every model that doesn't use it, so
+    /// every existing package keeps its canonical form and semantic hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub population_mixture: Option<PopulationMixture>,
+    /// Compact sugar for a Gauss-Hermite quadrature "N-cohort" population (issue #175, citing
+    /// Krzyzanski 2026): desugars into `population_mixture` at compile time before anything else
+    /// sees it (`ScientificModel::desugar_gauss_hermite_cohort`). Mutually exclusive with
+    /// authoring `population_mixture` directly — `compile()` rejects both being present.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gauss_hermite_cohort: Option<GaussHermiteCohort>,
+}
+
+/// A population-level finite mixture (issue #175): each subject belongs to exactly one of
+/// `classes`, weighted by `weights`, and the subject's marginal Laplace NLL is
+/// `-logsumexp_k(ln w_k - laplace_nll_ik)`. What differs between classes is authored directly in
+/// ordinary `individual_parameters`/`generic_ode`/likelihood expressions via
+/// `Expression::MixtureSelect`/`MixtureCondition` (issue #187's `categorical_select` shape,
+/// reused rather than a parallel per-class override table) — `MixtureClass` itself carries only
+/// what genuinely cannot ride an expression leaf: an optional per-class random-effect covariance
+/// override.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PopulationMixture {
+    pub id: SemanticId,
+    /// At least 2 classes (`check_structure`).
+    pub classes: Vec<MixtureClass>,
+    pub weights: MixtureWeights,
+}
+
+/// A mixture's mixing-weight declaration (issue #175).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MixtureWeights {
+    /// Deterministic weights, e.g. Gauss-Hermite quadrature weights (the N-cohort desugar's own
+    /// output). Must sum to 1 within tolerance and have one entry per class
+    /// (`check_structure`); never touched by the fitter.
+    Fixed { values: Vec<f64> },
+    /// K probabilities on the open simplex, fit jointly on the additive-log-ratio chart via
+    /// `mantra_manifolds::probability_simplex`.
+    Fit,
+}
+
+/// One class of a `PopulationMixture` (issue #175).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MixtureClass {
+    pub id: SemanticId,
+    /// Replaces a `RandomEffectBlock`'s `covariance` matrix for subjects evaluated under this
+    /// class. Optional — most models (including every N-cohort use) won't need it, since a
+    /// covariance matrix isn't expression-valued and so can't ride `MixtureSelect` the way a
+    /// typical value or a structural expression branch can.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub random_effect_covariance_overrides: BTreeMap<SemanticId, Vec<Vec<f64>>>,
+}
+
+/// The fields of [`Expression::MixtureSelect`] boxed as one unit, same reasoning as
+/// [`CategoricalTarget`] (issue #175).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct MixtureClassTarget {
+    pub mixture: SemanticId,
+    pub class: SemanticId,
+}
+
+/// The fields of [`Expression::MixtureCondition`] sugar, boxed as one unit for the same reason as
+/// [`CategoricalConditionTarget`] (issue #175). Exactly one of `equal_to`/`not_equal_to` must be
+/// present (validated by `desugar_condition_sugar`, not by this type itself).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct MixtureConditionTarget {
+    pub mixture: SemanticId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equal_to: Option<SemanticId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_equal_to: Option<SemanticId>,
+}
+
+/// Compact sugar for a Gauss-Hermite-quadrature "N-cohort" population (issue #175): desugars into
+/// a `PopulationMixture` at compile time (`ScientificModel::desugar_gauss_hermite_cohort`).
+/// Support-point locations and weights come from the closed-form Gauss-Hermite quadrature rule
+/// (`gauss_hermite::nodes_and_weights`, Golub-Welsch), never fit; only each `typical_value`
+/// (theta) and `spread` (omega, an ordinary structural `PopulationParameter`) are estimated,
+/// exactly like a standard continuous IIV block's mean/SD. Multiple `parameters` entries produce
+/// the tensor-product `N₁×N₂×...`-cohort (paper Eq. 19) as one mixture with product weights, not
+/// interacting mixtures — v1 requires the underlying random effects to be independent (no
+/// off-diagonal covariance among the cohorted parameters' blocks); `compile()` rejects a
+/// correlated pair explicitly rather than silently ignoring the correlation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GaussHermiteCohort {
+    pub id: SemanticId,
+    /// At least 1 entry (`check_structure`); `order` may differ per parameter.
+    pub parameters: Vec<GaussHermiteCohortParameter>,
+}
+
+/// One structural parameter discretized by a `GaussHermiteCohort` (issue #175).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GaussHermiteCohortParameter {
+    /// An existing structural `PopulationParameter` (theta) referenced by
+    /// `Expression::Fixed { id: typical_value }` somewhere in `individual_parameters`.
+    pub typical_value: SemanticId,
+    /// A new or existing structural `PopulationParameter` (omega, `ParameterDomain::Positive`)
+    /// giving the discretized distribution's spread. Ordinary fit parameter — not part of any
+    /// `RandomEffectBlock`.
+    pub spread: SemanticId,
+    /// The quadrature order N (at least 1).
+    pub order: usize,
 }
 
 /// A declared reparametrization of one random effect's raw (still-Gaussian) latent before it
@@ -3442,6 +3592,15 @@ pub struct ExecutableModelPlan {
     /// check this and reject explicitly rather than silently ignoring it — see
     /// `mantra_engine::occasion_execution` for the kernels that do understand it.
     pub occasion_block: Option<CompiledOccasionBlock>,
+    /// The compiled population mixture (issue #175), resolved from either a directly authored
+    /// `population_mixture` or a desugared `gauss_hermite_cohort`. Unlike `model.
+    /// population_mixture` (which is `None` whenever the *original* model used
+    /// `gauss_hermite_cohort` sugar, since `model` restores the undesugared original — see
+    /// `ScientificModel::compile`), this is always the concrete, resolved mixture population
+    /// evaluation should actually run against. `None` for every model without either declaration
+    /// — a provable no-op for every consumer, since that is exactly today's single-continuous-eta
+    /// Laplace/FOCE path, unchanged.
+    pub population_mixture: Option<PopulationMixture>,
     /// Declared initial compartment amounts (issue #105), resolved against
     /// `kernel.compartment_names()` and sorted by compartment index. Empty for every model
     /// without an `initial_state` declaration — a provable no-op for every consumer, since an
@@ -8050,6 +8209,18 @@ fn lower_tape_expression(
                 slot
             }
         }
+        // Same slot-memoization pattern as `CategoricalCovariateEquals` above, keyed by
+        // `mixture_class_equality_synthetic_id(mixture, class)` instead (issue #175).
+        Expression::MixtureClassEquals { mixture, class } => {
+            let synthetic = mixture_class_equality_synthetic_id(mixture, class);
+            if let Some(&slot) = fixed_slot.get(&synthetic) {
+                slot
+            } else {
+                let slot = push!(TapeOp::Fixed(synthetic.clone()));
+                fixed_slot.insert(synthetic, slot);
+                slot
+            }
+        }
         Expression::RandomEffect { id } => {
             if let Some(&slot) = random_slot.get(id) {
                 slot
@@ -8279,6 +8450,16 @@ this arm means a condition node survived desugaring, which is an internal error"
         Expression::CategoricalSelect { .. } | Expression::CategoricalCondition { .. } => {
             return Err(MantraError::Validation(
                 "categorical_select/categorical_condition are not yet valid inside generic_ode derivatives"
+                    .into(),
+            ));
+        }
+        // Unlike `CategoricalSelect` above, `MixtureSelect`/`MixtureCondition` are eliminated by
+        // `compile()` unconditionally, in every context (issue #175) — reaching this arm at all
+        // means one survived desugaring, which is an internal error.
+        Expression::MixtureSelect { .. } | Expression::MixtureCondition { .. } => {
+            return Err(MantraError::Validation(
+                "mixture_select/mixture_condition are eliminated by compile() before tape lowering; \
+reaching this arm means one survived desugaring, which is an internal error"
                     .into(),
             ));
         }
@@ -8715,6 +8896,15 @@ fn evaluate_expression_forward<T: DualNumber>(
                 ))
             })?
         }
+        Expression::MixtureClassEquals { mixture, class } => {
+            let synthetic = mixture_class_equality_synthetic_id(mixture, class);
+            fixed.get(&synthetic).cloned().ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "unresolved fixed parameter or covariate {}",
+                    synthetic.0
+                ))
+            })?
+        }
         Expression::RandomEffect { id } => random
             .get(id)
             .cloned()
@@ -9017,6 +9207,13 @@ resolution, which is an internal error"
                     .into(),
             ));
         }
+        Expression::MixtureSelect { .. } | Expression::MixtureCondition { .. } => {
+            return Err(MantraError::Validation(
+                "mixture_select/mixture_condition are eliminated by compile() before evaluation; \
+reaching this arm means one survived desugaring, which is an internal error"
+                    .into(),
+            ));
+        }
         Expression::Sqrt { arg } => evaluate(arg, cache, visiting)?.sqrt_owned()?,
         Expression::Abs { arg } => evaluate(arg, cache, visiting)?.abs_owned(),
         Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?),
@@ -9125,6 +9322,15 @@ fn evaluate_expression(
         })?,
         Expression::CategoricalCovariateEquals { id, value } => {
             let synthetic = categorical_covariate_equality_synthetic_id(id, value);
+            *fixed.get(&synthetic).ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "unresolved fixed parameter or covariate {}",
+                    synthetic.0
+                ))
+            })?
+        }
+        Expression::MixtureClassEquals { mixture, class } => {
+            let synthetic = mixture_class_equality_synthetic_id(mixture, class);
             *fixed.get(&synthetic).ok_or_else(|| {
                 MantraError::Validation(format!(
                     "unresolved fixed parameter or covariate {}",
@@ -9456,6 +9662,13 @@ arm means a condition node survived desugaring, which is an internal error"
                 "categorical_select is resolved by with_categorical_covariates before evaluation \
 (categorical_condition is desugared into it first); reaching this arm means one survived \
 resolution, which is an internal error"
+                    .into(),
+            ));
+        }
+        Expression::MixtureSelect { .. } | Expression::MixtureCondition { .. } => {
+            return Err(MantraError::Validation(
+                "mixture_select/mixture_condition are eliminated by compile() before evaluation; \
+reaching this arm means one survived desugaring, which is an internal error"
                     .into(),
             ));
         }
@@ -9835,6 +10048,151 @@ fn collect_categorical_covariate_value_references(
 /// surfaced to a user.
 pub fn categorical_covariate_equality_synthetic_id(id: &SemanticId, value: &str) -> SemanticId {
     SemanticId(format!("__categorical_eq::{}::{value}", id.0))
+}
+
+/// Deterministic synthetic id representing "is the current per-class evaluation pass class
+/// `class` of mixture `mixture`" (issue #175) — the key `Expression::MixtureClassEquals` resolves
+/// through in the runtime `fixed` map, computed identically at evaluation time (this function)
+/// and by the engine's per-class evaluation sweep, which seeds exactly one class's synthetic id
+/// at `1.0` and every sibling class's at `0.0` for each pass — `CategoricalCovariateEquals`'s
+/// synthetic-id precedent, except the "value" being compared is which engine sweep pass is
+/// running, never a data binding.
+pub fn mixture_class_equality_synthetic_id(mixture: &SemanticId, class: &SemanticId) -> SemanticId {
+    SemanticId(format!("__mixture_eq::{}::{}", mixture.0, class.0))
+}
+
+/// Every `(mixture, class)` pair a `mixture_class_equals` node anywhere in `model`'s serialized
+/// JSON tree names (issue #175) — `compile_desugared`'s `validate_population_mixture` uses this to
+/// check every reference resolves to the model's own declared `population_mixture`, after every
+/// `MixtureSelect`/`MixtureCondition` has already been desugared into this leaf
+/// (`desugar_condition_expression`). Walks the whole model at once (individual parameters,
+/// `generic_ode` derivatives, and every likelihood alike) rather than per-context, since the leaf
+/// itself is legal everywhere and carries no per-context resolution rule to distinguish.
+fn mixture_class_references(model: &ScientificModel) -> Result<BTreeSet<(SemanticId, SemanticId)>> {
+    let mut out = BTreeSet::new();
+    let value = serde_json::to_value(model)
+        .map_err(|error| MantraError::Serialization(error.to_string()))?;
+    collect_mixture_class_references(&value, &mut out);
+    Ok(out)
+}
+
+fn collect_mixture_class_references(
+    value: &serde_json::Value,
+    out: &mut BTreeSet<(SemanticId, SemanticId)>,
+) {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("op").and_then(serde_json::Value::as_str) == Some("mixture_class_equals")
+            {
+                if let (Some(mixture), Some(class)) = (
+                    object.get("mixture").and_then(serde_json::Value::as_str),
+                    object.get("class").and_then(serde_json::Value::as_str),
+                ) {
+                    out.insert((SemanticId(mixture.to_owned()), SemanticId(class.to_owned())));
+                }
+            }
+            for child in object.values() {
+                collect_mixture_class_references(child, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                collect_mixture_class_references(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Validates a model's optional `population_mixture` (issue #175): at least 2 classes, unique
+/// mixture/class ids registered against `identifiers` (the same model-wide uniqueness check every
+/// other compiled construct participates in), `Fixed` weights of the right length summing to 1,
+/// every `random_effect_covariance_overrides` key naming a real random-effect block with a
+/// correctly shaped replacement, and every `mixture_class_equals` reference anywhere in the model
+/// naming this mixture and one of its declared classes — including rejecting a stray reference
+/// when no `population_mixture` is declared at all, rather than letting it resolve to an
+/// always-unset runtime leaf deep in the evaluator.
+fn validate_population_mixture(
+    model: &ScientificModel,
+    block: &RandomEffectBlock,
+    occasion: Option<&RandomEffectBlock>,
+    identifiers: &mut BTreeSet<SemanticId>,
+) -> Result<()> {
+    let Some(mixture) = &model.population_mixture else {
+        if let Some((mixture_id, _)) = mixture_class_references(model)?.into_iter().next() {
+            return Err(MantraError::Validation(format!(
+                "mixture_select/mixture_class_equals names population mixture {} but the model \
+declares no population_mixture",
+                mixture_id.0
+            )));
+        }
+        return Ok(());
+    };
+    require_unique(identifiers, &mixture.id, "population mixture")?;
+    if mixture.classes.len() < 2 {
+        return Err(MantraError::Validation(
+            "population_mixture requires at least 2 classes".into(),
+        ));
+    }
+    let mut class_ids = BTreeSet::new();
+    for class in &mixture.classes {
+        require_unique(identifiers, &class.id, "mixture class")?;
+        class_ids.insert(class.id.clone());
+        for (block_id, covariance) in &class.random_effect_covariance_overrides {
+            let target = if *block_id == block.id {
+                block
+            } else if occasion.is_some_and(|occasion_block| occasion_block.id == *block_id) {
+                occasion.expect("checked Some above")
+            } else {
+                return Err(MantraError::Validation(format!(
+                    "mixture class {} overrides covariance for unknown random-effect block {}",
+                    class.id.0, block_id.0
+                )));
+            };
+            validate_covariance(covariance, target.effects.len(), true)?;
+        }
+    }
+    match &mixture.weights {
+        MixtureWeights::Fixed { values } => {
+            if values.len() != mixture.classes.len() {
+                return Err(MantraError::Validation(format!(
+                    "population_mixture declares {} classes but {} fixed weights",
+                    mixture.classes.len(),
+                    values.len()
+                )));
+            }
+            for &weight in values {
+                if !weight.is_finite() || weight <= 0.0 {
+                    return Err(MantraError::Validation(
+                        "population_mixture fixed weights must be finite and strictly positive"
+                            .into(),
+                    ));
+                }
+            }
+            let total: f64 = values.iter().sum();
+            if (total - 1.0).abs() > 1e-6 {
+                return Err(MantraError::Validation(format!(
+                    "population_mixture fixed weights summed to {total}, expected 1.0"
+                )));
+            }
+        }
+        MixtureWeights::Fit => {}
+    }
+    for (referenced_mixture, referenced_class) in mixture_class_references(model)? {
+        if referenced_mixture != mixture.id {
+            return Err(MantraError::Validation(format!(
+                "mixture_select/mixture_class_equals names unknown population mixture {}",
+                referenced_mixture.0
+            )));
+        }
+        if !class_ids.contains(&referenced_class) {
+            return Err(MantraError::Validation(format!(
+                "population mixture {} has no class {}",
+                mixture.id.0, referenced_class.0
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Rejects a `generic_ode` derivative whose `select` condition reads a covariate declared with
@@ -10244,10 +10602,14 @@ model-sourced {name} would make event times depend on them (issue #99)"
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
-        // `condition` sugar can appear at arbitrary depth in any expression tree (individual
-        // parameters, `generic_ode` derivatives, or likelihood expressions), unlike the
-        // likelihood-kind sugars below, so it is eliminated first, before any of them see it.
-        let desugared_condition = self.desugar_condition_sugar()?;
+        // `gauss_hermite_cohort` desugars into `population_mixture` first, since it emits
+        // `MixtureSelect` nodes the very next pass eliminates (issue #175).
+        let desugared_gauss_hermite_cohort = self.desugar_gauss_hermite_cohort()?;
+        // `condition` sugar (and `MixtureSelect`/`MixtureCondition`, folded into the same pass)
+        // can appear at arbitrary depth in any expression tree (individual parameters,
+        // `generic_ode` derivatives, or likelihood expressions), unlike the likelihood-kind
+        // sugars below, so it is eliminated first, before any of them see it.
+        let desugared_condition = desugared_gauss_hermite_cohort.desugar_condition_sugar()?;
         let desugared_categorical =
             desugar_categorical_selects_outside_individual_parameters(&desugared_condition)?;
         // `mbma_truncated_summary` lowers to a term list, which the aggregate pass then rewrites;
@@ -10780,6 +11142,7 @@ masking to the active one; pick one IOV representation"
         for declaration in &self.random_effect_transforms {
             require_unique(&mut identifiers, &declaration.id, "random-effect transform")?;
         }
+        validate_population_mixture(self, block, occasion, &mut identifiers)?;
         if self.components.len() != 1 {
             return Err(MantraError::Unsupported(
                 "multi-component execution is not supported by the initial compiler".into(),
@@ -11521,6 +11884,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             // model, once this desugared plan's `eta_ids` are known (issue #110).
             random_effect_transforms: Vec::new(),
             occasion_block,
+            population_mixture: self.population_mixture.clone(),
             initial_state,
             endpoints: compiled_endpoints,
             fixed_parameter_ids,
@@ -11575,9 +11939,14 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         // occurred" — so it isn't even a domain-error risk in the way an allometric ratio's
         // covariate is, but it's still not necessarily the *real* per-subject value, and skipping
         // is simplest and matches every other covariate-shaped leaf's treatment here).
+        // Issue #175: a `mixture_class_equals` leaf shares the same "no resolved value yet"
+        // reasoning as a covariate — which class is active is an engine-driven per-evaluation-pass
+        // sweep variable, seeded only once real population evaluation runs, long after this
+        // compile-time self-check.
         if (plan.uses_covariates()
             || plan.uses_categorical_covariates()
-            || plan.uses_has_covariate_occurred())
+            || plan.uses_has_covariate_occurred()
+            || plan.population_mixture.is_some())
             && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
         {
             return Ok(plan);
@@ -11622,9 +11991,13 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 // `categorical_covariate_equals` id (issue #187, Stage 3's remaining item) shares
                 // it too, whether hand-authored or desugared from a `categorical_select` this
                 // derivatives tape now legally contains.
+                // Issue #175: same "no safe seed" treatment — which class is active is an
+                // engine-driven sweep variable, not something this compile-time cross-check can
+                // know.
                 if plan.covariate_ids().is_empty()
                     && plan.has_covariate_occurred_ids().is_empty()
                     && plan.categorical_covariate_ids().is_empty()
+                    && plan.population_mixture.is_none()
                 {
                     let fixed: BTreeMap<_, _> = plan
                         .model
@@ -11677,6 +12050,161 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             }
         }
         Ok(plan)
+    }
+
+    /// Desugars `gauss_hermite_cohort` (issue #175, citing Krzyzanski 2026) into an equivalent
+    /// `population_mixture` before anything else runs — including `desugar_condition_sugar`,
+    /// since this pass emits `MixtureSelect` nodes that pass eliminates. `compile()` calls this
+    /// first. A no-op clone when the model declares neither.
+    ///
+    /// Builds the `N₁ x N₂ x ...` Cartesian product of each cohorted parameter's own Gauss-Hermite
+    /// nodes as one `PopulationMixture` (paper Eq. 19's tensor-product `N x N`-cohort, generalized
+    /// to any number of parameters) with `MixtureWeights::Fixed` set to the product of each
+    /// combination's per-parameter quadrature weights, then replaces every `Fixed { id:
+    /// typical_value }` reference in `individual_parameters`/`generic_ode` derivatives with a
+    /// `mixture_select` chain over every class, each branch computing `theta + sqrt(2) * omega *
+    /// xi_i` for that class's own quadrature node — reusing `Fixed { spread }`, an ordinary
+    /// structural parameter, exactly like any other typical value/SD pair, so no new evaluator
+    /// machinery is needed beyond `population_mixture` itself.
+    fn desugar_gauss_hermite_cohort(&self) -> Result<ScientificModel> {
+        let Some(cohort) = &self.gauss_hermite_cohort else {
+            return Ok(self.clone());
+        };
+        if self.population_mixture.is_some() {
+            return Err(MantraError::Validation(
+                "gauss_hermite_cohort and population_mixture are mutually exclusive on one model \
+(issue #175) — gauss_hermite_cohort desugars into population_mixture at compile time"
+                    .into(),
+            ));
+        }
+        if cohort.parameters.is_empty() {
+            return Err(MantraError::Validation(
+                "gauss_hermite_cohort requires at least one parameter".into(),
+            ));
+        }
+        let mut seen_typical_values = BTreeSet::new();
+        let mut per_parameter_nodes = Vec::with_capacity(cohort.parameters.len());
+        for parameter in &cohort.parameters {
+            if !seen_typical_values.insert(parameter.typical_value.clone()) {
+                return Err(MantraError::Validation(format!(
+                    "gauss_hermite_cohort declares typical_value {} more than once",
+                    parameter.typical_value.0
+                )));
+            }
+            if parameter.typical_value == parameter.spread {
+                return Err(MantraError::Validation(format!(
+                    "gauss_hermite_cohort parameter {} names the same id for typical_value and spread",
+                    parameter.typical_value.0
+                )));
+            }
+            per_parameter_nodes.push(gauss_hermite::nodes_and_weights(parameter.order)?);
+        }
+        // The Cartesian product of every parameter's own node index range, built incrementally:
+        // starts as one empty combination, then each parameter's nodes fan every existing partial
+        // combination out by its own node count.
+        let mut combos: Vec<Vec<usize>> = vec![Vec::new()];
+        for nodes in &per_parameter_nodes {
+            let mut next = Vec::with_capacity(combos.len() * nodes.len());
+            for combo in &combos {
+                for node_index in 0..nodes.len() {
+                    let mut extended = combo.clone();
+                    extended.push(node_index);
+                    next.push(extended);
+                }
+            }
+            combos = next;
+        }
+        let mut classes = Vec::with_capacity(combos.len());
+        let mut weights = Vec::with_capacity(combos.len());
+        // Per parameter, the `(class id, replacement value)` branches a `mixture_select` chain
+        // folds over — built alongside `classes`/`weights` in the same pass over `combos`.
+        let mut branches_per_parameter: Vec<Vec<(SemanticId, Expression)>> =
+            vec![Vec::new(); cohort.parameters.len()];
+        for combo in &combos {
+            let class_id = SemanticId(format!(
+                "{}::{}",
+                cohort.id.0,
+                combo
+                    .iter()
+                    .map(usize::to_string)
+                    .collect::<Vec<_>>()
+                    .join("_")
+            ));
+            let mut weight = 1.0;
+            for (parameter_index, &node_index) in combo.iter().enumerate() {
+                weight *= per_parameter_nodes[parameter_index][node_index].weight;
+            }
+            classes.push(MixtureClass {
+                id: class_id.clone(),
+                random_effect_covariance_overrides: BTreeMap::new(),
+            });
+            weights.push(weight);
+            for (parameter_index, &node_index) in combo.iter().enumerate() {
+                let parameter = &cohort.parameters[parameter_index];
+                let node = per_parameter_nodes[parameter_index][node_index].node;
+                let value_expr = Expression::Add {
+                    args: vec![
+                        Expression::Fixed {
+                            id: parameter.typical_value.clone(),
+                        },
+                        Expression::Multiply {
+                            args: vec![
+                                Expression::Constant {
+                                    value: std::f64::consts::SQRT_2 * node,
+                                },
+                                Expression::Fixed {
+                                    id: parameter.spread.clone(),
+                                },
+                            ],
+                        },
+                    ],
+                };
+                branches_per_parameter[parameter_index].push((class_id.clone(), value_expr));
+            }
+        }
+        let mixture = PopulationMixture {
+            id: cohort.id.clone(),
+            classes,
+            weights: MixtureWeights::Fixed { values: weights },
+        };
+        let mut substitutions = BTreeMap::new();
+        for (parameter_index, parameter) in cohort.parameters.iter().enumerate() {
+            let branches = &branches_per_parameter[parameter_index];
+            // Right-fold into a `mixture_select` chain; the *last* combination is the chain's
+            // unconditional fallback rather than another guarded branch, since the chain is
+            // exhaustive over every declared class by construction (exactly one class's indicator
+            // is `1.0` for any given evaluation pass).
+            let mut remaining = branches.iter().rev();
+            let (_, mut chain) = remaining
+                .next()
+                .cloned()
+                .expect("at least one combination (cohort.parameters is non-empty)");
+            for (class_id, value_expr) in remaining {
+                chain = Expression::MixtureSelect {
+                    target: Box::new(MixtureClassTarget {
+                        mixture: cohort.id.clone(),
+                        class: class_id.clone(),
+                    }),
+                    then: Box::new(value_expr.clone()),
+                    otherwise: Box::new(chain),
+                };
+            }
+            substitutions.insert(parameter.typical_value.clone(), chain);
+        }
+        let mut desugared = self.clone();
+        desugared.gauss_hermite_cohort = None;
+        desugared.population_mixture = Some(mixture);
+        for parameter in &mut desugared.individual_parameters {
+            substitute_fixed_parameters(&mut parameter.expression, &substitutions);
+        }
+        for component in &mut desugared.components {
+            if let StructuralComponent::GenericOde { derivatives, .. } = component {
+                for derivative in derivatives.iter_mut() {
+                    substitute_fixed_parameters(derivative, &substitutions);
+                }
+            }
+        }
+        Ok(desugared)
     }
 
     /// Desugars `condition` sugar (issue #187, Stage 1) into the equivalent `Select` — every
@@ -12267,6 +12795,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
+        | Expression::MixtureClassEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -12300,6 +12829,12 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
             then, otherwise, ..
         }
         | Expression::CategoricalCondition {
+            then, otherwise, ..
+        }
+        | Expression::MixtureSelect {
+            then, otherwise, ..
+        }
+        | Expression::MixtureCondition {
             then, otherwise, ..
         } => {
             contains_transformed_random_effect(then)
@@ -12464,6 +12999,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
+        | Expression::MixtureClassEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -12790,6 +13326,67 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
                 }
             }
         }
+        // Unlike `CategoricalSelect` (which stays legal inside `individual_parameters`, resolved
+        // later by substitution), `MixtureSelect` is rewritten straight into its final `select` +
+        // `mixture_class_equals` form here, in this single pass, everywhere — there is no later
+        // context-specific resolution step for it (issue #175; see `MixtureClassEquals`'s own doc
+        // comment for why one uniform path suffices).
+        Expression::MixtureSelect {
+            target,
+            then,
+            otherwise,
+        } => {
+            let MixtureClassTarget { mixture, class } = target.as_ref();
+            Expression::Select {
+                cmp: SelectComparison::Eq,
+                lhs: Box::new(Expression::MixtureClassEquals {
+                    mixture: mixture.clone(),
+                    class: class.clone(),
+                }),
+                rhs: Box::new(Expression::Constant { value: 1.0 }),
+                then: Box::new(desugar_condition_expression(then)?),
+                otherwise: Box::new(desugar_condition_expression(otherwise)?),
+            }
+        }
+        Expression::MixtureCondition {
+            target,
+            then,
+            otherwise,
+        } => {
+            let then = Box::new(desugar_condition_expression(then)?);
+            let otherwise = Box::new(desugar_condition_expression(otherwise)?);
+            let MixtureConditionTarget {
+                mixture,
+                equal_to,
+                not_equal_to,
+            } = target.as_ref();
+            let class = match (equal_to, not_equal_to) {
+                (Some(class), None) => class,
+                (None, Some(class)) => class,
+                _ => {
+                    return Err(MantraError::Validation(
+                        "mixture_condition must set exactly one of equal_to, not_equal_to".into(),
+                    ));
+                }
+            };
+            // `mixture != class` <=> `!(mixture == class)`: same comparison, branches swapped —
+            // same convention `Expression::Condition`'s own `not_equal_to` uses.
+            let (then, otherwise) = if not_equal_to.is_some() {
+                (otherwise, then)
+            } else {
+                (then, otherwise)
+            };
+            Expression::Select {
+                cmp: SelectComparison::Eq,
+                lhs: Box::new(Expression::MixtureClassEquals {
+                    mixture: mixture.clone(),
+                    class: class.clone(),
+                }),
+                rhs: Box::new(Expression::Constant { value: 1.0 }),
+                then,
+                otherwise,
+            }
+        }
     })
 }
 
@@ -12826,6 +13423,7 @@ fn resolve_categorical_selects(
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
+        | Expression::MixtureClassEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -13051,6 +13649,16 @@ internal error"
                     .into(),
             ));
         }
+        // Unlike `CategoricalSelect` above, `MixtureSelect`/`MixtureCondition` are eliminated by
+        // `compile()` unconditionally, in every context, long before any plan is bound to subject
+        // data (issue #175) — reaching either arm here is an internal error.
+        Expression::MixtureSelect { .. } | Expression::MixtureCondition { .. } => {
+            return Err(MantraError::Validation(
+                "mixture_select/mixture_condition are eliminated by compile() before binding; \
+reaching this arm means one survived desugaring, which is an internal error"
+                    .into(),
+            ));
+        }
         Expression::Sqrt { arg } => Expression::Sqrt {
             arg: Box::new(resolve_categorical_selects(arg, categorical)?),
         },
@@ -13106,6 +13714,7 @@ fn mask_transformed_random_effects(
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
+        | Expression::MixtureClassEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -13297,6 +13906,24 @@ fn mask_transformed_random_effects(
             then: Box::new(mask_transformed_random_effects(then, masked_effects)),
             otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
         },
+        Expression::MixtureSelect {
+            target,
+            then,
+            otherwise,
+        } => Expression::MixtureSelect {
+            target: target.clone(),
+            then: Box::new(mask_transformed_random_effects(then, masked_effects)),
+            otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
+        },
+        Expression::MixtureCondition {
+            target,
+            then,
+            otherwise,
+        } => Expression::MixtureCondition {
+            target: target.clone(),
+            then: Box::new(mask_transformed_random_effects(then, masked_effects)),
+            otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
+        },
         Expression::Sqrt { arg } => Expression::Sqrt {
             arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
         },
@@ -13350,6 +13977,7 @@ fn substitute_random_effect_transforms(
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
         | Expression::CategoricalCovariateEquals { .. }
+        | Expression::MixtureClassEquals { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -13392,6 +14020,12 @@ fn substitute_random_effect_transforms(
             then, otherwise, ..
         }
         | Expression::CategoricalCondition {
+            then, otherwise, ..
+        }
+        | Expression::MixtureSelect {
+            then, otherwise, ..
+        }
+        | Expression::MixtureCondition {
             then, otherwise, ..
         } => {
             substitute_random_effect_transforms(then, substitutions);
@@ -13461,6 +14095,150 @@ fn substitute_random_effect_transforms(
         // on an already-desugared graph.
         Expression::TransformedRandomEffect { transformed, .. } => {
             substitute_random_effect_transforms(transformed, substitutions);
+        }
+    }
+}
+
+/// `substitute_random_effect_transforms`'s sibling, keyed on `Fixed { id }` instead of
+/// `RandomEffect { id }` (issue #175's `gauss_hermite_cohort` desugar — see
+/// `ScientificModel::desugar_gauss_hermite_cohort`). Same safety property: a substitution's own
+/// replacement expression still bottoms out in the original `Fixed { id }` leaf (the cohort's own
+/// `theta + sqrt(2) * omega * xi_i` branches reference `Fixed { typical_value }` themselves), so
+/// this is a single top-level substitution per matching leaf, never applied recursively to its own
+/// output.
+fn substitute_fixed_parameters(
+    expression: &mut Expression,
+    substitutions: &BTreeMap<SemanticId, Expression>,
+) {
+    if let Expression::Fixed { id } = expression {
+        if let Some(replacement) = substitutions.get(id) {
+            *expression = replacement.clone();
+            return;
+        }
+    }
+    match expression {
+        Expression::Constant { .. }
+        | Expression::Fixed { .. }
+        | Expression::RandomEffect { .. }
+        | Expression::Individual { .. }
+        | Expression::State { .. }
+        | Expression::Covariate { .. }
+        | Expression::HasCovariateOccurred { .. }
+        | Expression::CategoricalCovariateEquals { .. }
+        | Expression::MixtureClassEquals { .. }
+        | Expression::Prediction
+        | Expression::Observation
+        | Expression::Lloq
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => {}
+        Expression::Add { args }
+        | Expression::Multiply { args }
+        | Expression::Logsumexp { args } => {
+            for arg in args {
+                substitute_fixed_parameters(arg, substitutions);
+            }
+        }
+        Expression::Select {
+            lhs,
+            rhs,
+            then,
+            otherwise,
+            ..
+        } => {
+            substitute_fixed_parameters(lhs, substitutions);
+            substitute_fixed_parameters(rhs, substitutions);
+            substitute_fixed_parameters(then, substitutions);
+            substitute_fixed_parameters(otherwise, substitutions);
+        }
+        Expression::Condition {
+            test_value,
+            then,
+            otherwise,
+            ..
+        } => {
+            substitute_fixed_parameters(test_value, substitutions);
+            substitute_fixed_parameters(then, substitutions);
+            substitute_fixed_parameters(otherwise, substitutions);
+        }
+        Expression::CategoricalSelect {
+            then, otherwise, ..
+        }
+        | Expression::CategoricalCondition {
+            then, otherwise, ..
+        }
+        | Expression::MixtureSelect {
+            then, otherwise, ..
+        }
+        | Expression::MixtureCondition {
+            then, otherwise, ..
+        } => {
+            substitute_fixed_parameters(then, substitutions);
+            substitute_fixed_parameters(otherwise, substitutions);
+        }
+        Expression::Subtract { left, right }
+        | Expression::Divide {
+            numerator: left,
+            denominator: right,
+        }
+        | Expression::Pow {
+            base: left,
+            exponent: right,
+        }
+        | Expression::Min { left, right }
+        | Expression::Max { left, right }
+        | Expression::Lbeta { left, right }
+        | Expression::LgammaP { a: left, x: right }
+        | Expression::LgammaQ { a: left, x: right }
+        | Expression::LnLgammaP { a: left, x: right }
+        | Expression::LnLgammaQ { a: left, x: right }
+        | Expression::BoxCox {
+            lambda: left,
+            arg: right,
+        } => {
+            substitute_fixed_parameters(left, substitutions);
+            substitute_fixed_parameters(right, substitutions);
+        }
+        Expression::LgammaIx { x, a, b } | Expression::LnLgammaIx { x, a, b } => {
+            substitute_fixed_parameters(x, substitutions);
+            substitute_fixed_parameters(a, substitutions);
+            substitute_fixed_parameters(b, substitutions);
+        }
+        Expression::Exp { arg }
+        | Expression::Log { arg }
+        | Expression::Sin { arg }
+        | Expression::Cos { arg }
+        | Expression::Tan { arg }
+        | Expression::Asin { arg }
+        | Expression::Acos { arg }
+        | Expression::Atan { arg }
+        | Expression::Sinh { arg }
+        | Expression::Cosh { arg }
+        | Expression::Tanh { arg }
+        | Expression::Asinh { arg }
+        | Expression::Acosh { arg }
+        | Expression::Atanh { arg }
+        | Expression::Logit { arg }
+        | Expression::Expit { arg }
+        | Expression::Lgamma { arg }
+        | Expression::Digamma { arg }
+        | Expression::Trigamma { arg }
+        | Expression::Log1p { arg }
+        | Expression::Expm1 { arg }
+        | Expression::Erf { arg }
+        | Expression::LogNdtr { arg }
+        | Expression::Sqrt { arg }
+        | Expression::Abs { arg }
+        | Expression::Negate { arg }
+        | Expression::Softplus { arg }
+        | Expression::Relu { arg } => {
+            substitute_fixed_parameters(arg, substitutions);
+        }
+        Expression::TransformedRandomEffect { transformed, .. } => {
+            substitute_fixed_parameters(transformed, substitutions);
         }
     }
 }
@@ -14368,9 +15146,14 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         // is `CategoricalCovariateEquals` — this is what lets a `categorical_select`/
         // `categorical_condition` desugar into a `select` legal inside a `generic_ode` derivative
         // (issue #187, Stage 3's remaining item).
+        // `MixtureClassEquals` is the same kind of leaf, just engine-driven rather than
+        // data-bound (issue #175) — this is what lets `mixture_select`/`mixture_condition`
+        // desugar into a `select` legal inside a `generic_ode` derivative, mirroring
+        // `categorical_select`'s own precedent immediately above.
         | Expression::Covariate { .. }
         | Expression::HasCovariateOccurred { .. }
-        | Expression::CategoricalCovariateEquals { .. } => true,
+        | Expression::CategoricalCovariateEquals { .. }
+        | Expression::MixtureClassEquals { .. } => true,
         Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -14397,6 +15180,10 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         // they are eliminated before `select`'s own condition check ever runs) — `false` matches
         // the same conservative default.
         Expression::CategoricalSelect { .. } | Expression::CategoricalCondition { .. } => false,
+        // Same reasoning as `categorical_select`/`categorical_condition` immediately above
+        // (issue #175): never appear as a `Select` condition operand, eliminated before this
+        // check ever runs.
+        Expression::MixtureSelect { .. } | Expression::MixtureCondition { .. } => false,
         Expression::Subtract { left, right }
         | Expression::Divide {
             numerator: left,
@@ -14509,6 +15296,12 @@ fn visit_expression_references(
         // data, its declared type/levels checked at binding time, never here (issue #187, Stage
         // 3's remaining item).
         Expression::CategoricalCovariateEquals { .. } => Ok(()),
+        // Unlike a covariate, a mixture/class pair names no external data to check against — it
+        // is fully determined by the model's own `population_mixture` declaration — but that
+        // check happens earlier, at desugar time (`check_structure`/the `MixtureSelect` desugar
+        // pass), while class names are still available; by the time this leaf exists at all, it
+        // has already been validated (issue #175).
+        Expression::MixtureClassEquals { .. } => Ok(()),
         Expression::State { id } => match compartments {
             Some(set) if set.contains(id) => Ok(()),
             Some(_) => Err(MantraError::Validation(format!(
@@ -14868,6 +15661,16 @@ validation; reaching this arm means a categorical_condition node survived desuga
 an internal error"
                 .into(),
         )),
+        // Unlike `CategoricalSelect` above, `MixtureSelect`/`MixtureCondition` are eliminated by
+        // `compile()` unconditionally, in every context (issue #175) — never legal here at all,
+        // so reaching either arm is an internal error.
+        Expression::MixtureSelect { .. } | Expression::MixtureCondition { .. } => {
+            Err(MantraError::Validation(
+                "mixture_select/mixture_condition are eliminated by compile() before validation; \
+reaching this arm means one survived desugaring, which is an internal error"
+                    .into(),
+            ))
+        }
         Expression::Pow { base, exponent } => {
             visit_expression_references(
                 base,
@@ -14967,6 +15770,9 @@ fn validate_expression_references(
     // `categorical_select` node has no evaluator support at all until `with_categorical_
     // covariates` resolves it), so skip the eager self-check entirely for these too.
     let categorical_scoped = categorical_scoped_parameter_ids(definitions);
+    // Issue #175: same reasoning as `categorical_scoped` immediately above — which class is
+    // active is an engine-driven sweep variable, never resolved at compile time.
+    let mixture_scoped = mixture_scoped_parameter_ids(definitions);
     // `evaluate_individual` takes owned `Expression` values (issue #136 decision-gate profiling:
     // `ExecutableModelPlan::individual_parameter_definitions` caches this shape so hot-path
     // callers stop rebuilding it per call), but this function's own `definitions` is
@@ -14982,6 +15788,7 @@ fn validate_expression_references(
         if event_scoped.contains(id)
             || covariate_scoped.contains(id)
             || categorical_scoped.contains(id)
+            || mixture_scoped.contains(id)
         {
             continue;
         }
@@ -15124,6 +15931,53 @@ fn categorical_scoped_parameter_ids(
     let mut scoped: BTreeSet<SemanticId> = direct
         .iter()
         .filter(|(_, (reads_categorical, _))| *reads_categorical)
+        .map(|(id, _)| (*id).clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, (_, references)) in &direct {
+            if !scoped.contains(*id)
+                && references
+                    .iter()
+                    .any(|reference| scoped.contains(reference))
+            {
+                scoped.insert((*id).clone());
+            }
+        }
+        if scoped.len() == before {
+            break;
+        }
+    }
+    scoped
+}
+
+/// The individual parameters that read a `mixture_class_equals` leaf, directly or through another
+/// individual parameter (issue #175) — `covariate_scoped_parameter_ids`'s mixture sibling. Which
+/// class is active is an engine-driven per-evaluation-pass sweep variable, never resolved at
+/// compile time, so `validate_expression_references` must skip its eager domain-error self-check
+/// for these, exactly like a covariate-reading definition — a `mixture_class_equals` node could in
+/// principle be hand-authored as a raw 0/1 multiplicative flag (safe at either synthetic value),
+/// but nothing rules out a formula shape (e.g. a denominator) where 0.0 is an outright domain
+/// error, so it gets the same conservative "skip, don't guess a safe seed" treatment as a
+/// covariate rather than a special-cased seed.
+fn mixture_scoped_parameter_ids(
+    definitions: &BTreeMap<SemanticId, &Expression>,
+) -> BTreeSet<SemanticId> {
+    let direct: BTreeMap<&SemanticId, (bool, BTreeSet<SemanticId>)> = definitions
+        .iter()
+        .map(|(id, expression)| {
+            (
+                id,
+                (
+                    expression_contains_op(expression, "mixture_class_equals"),
+                    expression_leaf_ids(expression, "individual"),
+                ),
+            )
+        })
+        .collect();
+    let mut scoped: BTreeSet<SemanticId> = direct
+        .iter()
+        .filter(|(_, (reads_mixture, _))| *reads_mixture)
         .map(|(id, _)| (*id).clone())
         .collect();
     loop {
@@ -17288,6 +18142,8 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id,
             parameters: population_parameters,
@@ -17956,6 +18812,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
@@ -18126,6 +18984,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![PopulationParameter {
@@ -19004,6 +19864,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M2".into()),
             parameters: vec![
@@ -19220,6 +20082,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
@@ -21173,6 +22037,8 @@ mod tests {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("M".into()),
             parameters: vec![
@@ -24631,5 +25497,330 @@ but the order-{} entry is {}",
         assert_eq!(values.transfers[0], (0, 1, 0.4));
         assert_eq!(values.transfers[1], (1, 0, 0.2));
         assert_eq!(values.eliminations[0], (0, 0.2));
+    }
+
+    // --- issue #175: population mixture models / N-cohort convenience ---
+
+    /// A minimal one-compartment IV bolus model (single-eta CL, single-eta V) with no
+    /// `population_mixture`/`gauss_hermite_cohort` declared — tests below set one of the two.
+    fn mixture_base_model() -> ScientificModel {
+        ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+            covariates: Vec::new(),
+            id: SemanticId("M".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("TCL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_PROP".into()),
+                    value: 0.1,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into()), SemanticId("ETA_V".into())],
+                covariance: vec![vec![0.04, 0.0], vec![0.0, 0.09]],
+                level: Default::default(),
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("TCL"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_CL")),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            fixed("V"),
+                            Expression::Exp {
+                                arg: Box::new(random("ETA_V")),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::ProportionalNormal {
+                    sigma_prop: SemanticId("SIGMA_PROP".into()),
+                },
+            }],
+        }
+    }
+
+    /// A 2-class mixture ("SLOW"/"FAST") with fixed 50/50 weights, whose classes rebind `CL_i`'s
+    /// typical value via `mixture_condition` sugar.
+    fn mixture_two_class_model() -> ScientificModel {
+        let mut model = mixture_base_model();
+        model.population_mixture = Some(PopulationMixture {
+            id: SemanticId("COHORT".into()),
+            classes: vec![
+                MixtureClass {
+                    id: SemanticId("SLOW".into()),
+                    random_effect_covariance_overrides: BTreeMap::new(),
+                },
+                MixtureClass {
+                    id: SemanticId("FAST".into()),
+                    random_effect_covariance_overrides: BTreeMap::new(),
+                },
+            ],
+            weights: MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        });
+        model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                Expression::MixtureCondition {
+                    target: Box::new(MixtureConditionTarget {
+                        mixture: SemanticId("COHORT".into()),
+                        equal_to: Some(SemanticId("SLOW".into())),
+                        not_equal_to: None,
+                    }),
+                    then: Box::new(Expression::Constant { value: 2.0 }),
+                    otherwise: Box::new(Expression::Constant { value: 8.0 }),
+                },
+                Expression::Exp {
+                    arg: Box::new(random("ETA_CL")),
+                },
+            ],
+        };
+        model
+    }
+
+    #[test]
+    fn population_mixture_requires_at_least_two_classes() {
+        let mut model = mixture_two_class_model();
+        let Some(mixture) = &mut model.population_mixture else {
+            unreachable!()
+        };
+        mixture.classes.truncate(1);
+        mixture.weights = MixtureWeights::Fixed { values: vec![1.0] };
+        let error = model.compile().unwrap_err().to_string();
+        assert!(error.contains("at least 2 classes"), "{error}");
+    }
+
+    #[test]
+    fn population_mixture_fixed_weights_must_sum_to_one() {
+        let mut model = mixture_two_class_model();
+        let Some(mixture) = &mut model.population_mixture else {
+            unreachable!()
+        };
+        mixture.weights = MixtureWeights::Fixed {
+            values: vec![0.3, 0.3],
+        };
+        let error = model.compile().unwrap_err().to_string();
+        assert!(error.contains("summed to"), "{error}");
+    }
+
+    #[test]
+    fn population_mixture_fixed_weights_wrong_length_rejected() {
+        let mut model = mixture_two_class_model();
+        let Some(mixture) = &mut model.population_mixture else {
+            unreachable!()
+        };
+        mixture.weights = MixtureWeights::Fixed {
+            values: vec![0.3, 0.3, 0.4],
+        };
+        let error = model.compile().unwrap_err().to_string();
+        assert!(error.contains("2 classes but 3 fixed weights"), "{error}");
+    }
+
+    #[test]
+    fn mixture_class_equals_rejects_unknown_mixture() {
+        let mut model = mixture_base_model();
+        model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                Expression::Select {
+                    cmp: SelectComparison::Eq,
+                    lhs: Box::new(Expression::MixtureClassEquals {
+                        mixture: SemanticId("GHOST".into()),
+                        class: SemanticId("A".into()),
+                    }),
+                    rhs: Box::new(Expression::Constant { value: 1.0 }),
+                    then: Box::new(fixed("TCL")),
+                    otherwise: Box::new(fixed("TCL")),
+                },
+                Expression::Exp {
+                    arg: Box::new(random("ETA_CL")),
+                },
+            ],
+        };
+        let error = model.compile().unwrap_err().to_string();
+        assert!(
+            error.contains(
+                "names population mixture GHOST but the model declares no population_mixture"
+            ),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn mixture_select_rejects_unknown_class() {
+        let mut model = mixture_two_class_model();
+        model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                Expression::MixtureSelect {
+                    target: Box::new(MixtureClassTarget {
+                        mixture: SemanticId("COHORT".into()),
+                        class: SemanticId("NOT_A_CLASS".into()),
+                    }),
+                    then: Box::new(Expression::Constant { value: 2.0 }),
+                    otherwise: Box::new(Expression::Constant { value: 8.0 }),
+                },
+                Expression::Exp {
+                    arg: Box::new(random("ETA_CL")),
+                },
+            ],
+        };
+        let error = model.compile().unwrap_err().to_string();
+        assert!(error.contains("has no class NOT_A_CLASS"), "{error}");
+    }
+
+    #[test]
+    fn mixture_condition_desugars_to_select_over_mixture_class_equals() {
+        let model = mixture_two_class_model();
+        let plan = model.compile().expect("valid 2-class mixture compiles");
+        let cl_definition = plan
+            .individual_parameter_definitions
+            .get(&SemanticId("CL_i".into()))
+            .expect("CL_i definition");
+        // The `mixture_condition` sugar must be fully gone — only `select` +
+        // `mixture_class_equals` should remain, everywhere, per issue #175's single desugar path.
+        let serialized = serde_json::to_string(cl_definition).unwrap();
+        assert!(!serialized.contains("mixture_condition"), "{serialized}");
+        assert!(!serialized.contains("mixture_select"), "{serialized}");
+        assert!(serialized.contains("mixture_class_equals"), "{serialized}");
+        assert!(serialized.contains("\"op\":\"select\""), "{serialized}");
+    }
+
+    #[test]
+    fn mixture_select_compiles_in_every_expression_context() {
+        let mixture_select = |then, otherwise| Expression::MixtureSelect {
+            target: Box::new(MixtureClassTarget {
+                mixture: SemanticId("COHORT".into()),
+                class: SemanticId("SLOW".into()),
+            }),
+            then: Box::new(then),
+            otherwise: Box::new(otherwise),
+        };
+
+        let mut on_individual_parameter = mixture_two_class_model();
+        on_individual_parameter.individual_parameters[0].expression =
+            mixture_select(fixed("TCL"), Expression::Constant { value: 8.0 });
+        on_individual_parameter
+            .compile()
+            .expect("mixture_select compiles in an individual parameter");
+
+        let mut on_likelihood = mixture_two_class_model();
+        on_likelihood.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            parameters: vec![],
+            observed_nll: mixture_select(Expression::Prediction, Expression::Prediction),
+            censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        on_likelihood
+            .compile()
+            .expect("mixture_select compiles inside a likelihood expression");
+    }
+
+    #[test]
+    fn gauss_hermite_cohort_desugars_into_population_mixture() {
+        let mut model = mixture_base_model();
+        model.parameters.push(PopulationParameter {
+            id: SemanticId("OMEGA_CL".into()),
+            value: 1.5,
+            unit: Unit::new("L/h").unwrap(),
+            domain: ParameterDomain::Positive,
+            role: ParameterRole::Structural,
+        });
+        // Zero out the continuous ETA_CL variance — this cohort declaration replaces it entirely,
+        // matching the paper's `$OMEGA 0.0 FIX` convention.
+        model.random_effects[0].covariance[0][0] = 0.0;
+        model.gauss_hermite_cohort = Some(GaussHermiteCohort {
+            id: SemanticId("COHORT".into()),
+            parameters: vec![GaussHermiteCohortParameter {
+                typical_value: SemanticId("TCL".into()),
+                spread: SemanticId("OMEGA_CL".into()),
+                order: 3,
+            }],
+        });
+        let plan = model.compile().expect("gauss_hermite_cohort compiles");
+        let mixture = plan
+            .population_mixture
+            .as_ref()
+            .expect("desugars into a compiled population_mixture");
+        assert_eq!(mixture.classes.len(), 3);
+        let MixtureWeights::Fixed { values } = &mixture.weights else {
+            panic!("gauss_hermite_cohort weights must be Fixed");
+        };
+        // Order-3 Gauss-Hermite probability weights: 1/6, 2/3, 1/6 (paper Table S1 / this crate's
+        // own `gauss_hermite::tests::order_3_matches_known_values`).
+        let mut sorted = values.clone();
+        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert!((sorted[0] - 1.0 / 6.0).abs() < 1e-8);
+        assert!((sorted[1] - 1.0 / 6.0).abs() < 1e-8);
+        assert!((sorted[2] - 2.0 / 3.0).abs() < 1e-8);
+        // `plan.model` restores the ORIGINAL undesugared model — `gauss_hermite_cohort` sugar
+        // stays, `population_mixture` stays unset, matching every other declarative sugar's
+        // precedent (e.g. `iov_lumped`/`same`).
+        assert!(plan.model.gauss_hermite_cohort.is_some());
+        assert!(plan.model.population_mixture.is_none());
+    }
+
+    #[test]
+    fn gauss_hermite_cohort_and_population_mixture_are_mutually_exclusive() {
+        let mut model = mixture_two_class_model();
+        model.gauss_hermite_cohort = Some(GaussHermiteCohort {
+            id: SemanticId("OTHER".into()),
+            parameters: vec![GaussHermiteCohortParameter {
+                typical_value: SemanticId("TCL".into()),
+                spread: SemanticId("TCL".into()),
+                order: 2,
+            }],
+        });
+        let error = model.compile().unwrap_err().to_string();
+        assert!(error.contains("mutually exclusive"), "{error}");
     }
 }

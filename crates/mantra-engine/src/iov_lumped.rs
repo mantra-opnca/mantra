@@ -681,6 +681,8 @@ mod tests {
             }],
             random_effect_transforms: Vec::new(),
             dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
             covariates: Vec::new(),
             id: SemanticId("iov_lumped_test".into()),
             parameters: vec![

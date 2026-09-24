@@ -894,6 +894,28 @@
         },
         {
           "additionalProperties": false,
+          "description": "Numeric leaf, `CategoricalCovariateEquals`'s sibling (issue #175): resolves to 1.0/0.0\nthrough the same per-evaluation `fixed`-like map the engine threads through\n`evaluate_subject_seeded`, keyed by `mixture_class_equality_synthetic_id(mixture, class)`\n— computed identically at evaluation time and by the engine's per-class evaluation sweep,\nwhich seeds exactly one class's synthetic id at 1.0 and every sibling class's at 0.0 for\neach pass. Unlike `CategoricalCovariateEquals`, \"which class is this pass\" is always an\nengine-driven sweep variable, never a per-subject data binding, so `compile()` desugars\nevery `MixtureSelect`/`MixtureCondition` into `select` compared against this leaf\nunconditionally, everywhere (`individual_parameters`, `generic_ode` derivatives,\nlikelihoods) — one desugar path, not the two contexts `categorical_select` needs.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "mixture": {
+              "type": "string"
+            },
+            "op": {
+              "const": "mixture_class_equals",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "mixture",
+            "class"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {
@@ -1729,6 +1751,74 @@
         },
         {
           "additionalProperties": false,
+          "description": "Compares which class of a declared `population_mixture` the current evaluation pass\nbelongs to (issue #175) — structurally `CategoricalSelect`'s sibling, except the \"label\"\nis decided by the engine's per-class evaluation sweep rather than resolved from a data\ncovariate binding. Always eliminated by `compile()` into `select` compared against\n`MixtureClassEquals` (see that leaf's doc comment) — never survives to appear in a\ncompiled `ExecutableModelPlan`, in any context, unlike `CategoricalSelect`.",
+          "properties": {
+            "class": {
+              "type": "string"
+            },
+            "mixture": {
+              "type": "string"
+            },
+            "op": {
+              "const": "mixture_select",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "mixture",
+            "class",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Structural, non-DSL sugar for [`Expression::MixtureSelect`] (issue #175), exactly one of\n`equal_to`/`not_equal_to` present — the mixture analogue of `Expression::CategoricalCondition`,\ndesugared by the same `desugar_condition_sugar` pass and never surviving to appear in a\ncompiled `ExecutableModelPlan`.",
+          "properties": {
+            "equal_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mixture": {
+              "type": "string"
+            },
+            "not_equal_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "op": {
+              "const": "mixture_condition",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "mixture",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "arg": {
               "$ref": "#/$defs/Expression"
@@ -1935,6 +2025,53 @@
       },
       "required": [
         "coefficient"
+      ],
+      "type": "object"
+    },
+    "GaussHermiteCohort": {
+      "additionalProperties": false,
+      "description": "Compact sugar for a Gauss-Hermite-quadrature \"N-cohort\" population (issue #175): desugars into\na `PopulationMixture` at compile time (`ScientificModel::desugar_gauss_hermite_cohort`).\nSupport-point locations and weights come from the closed-form Gauss-Hermite quadrature rule\n(`gauss_hermite::nodes_and_weights`, Golub-Welsch), never fit; only each `typical_value`\n(theta) and `spread` (omega, an ordinary structural `PopulationParameter`) are estimated,\nexactly like a standard continuous IIV block's mean/SD. Multiple `parameters` entries produce\nthe tensor-product `N₁×N₂×...`-cohort (paper Eq. 19) as one mixture with product weights, not\ninteracting mixtures — v1 requires the underlying random effects to be independent (no\noff-diagonal covariance among the cohorted parameters' blocks); `compile()` rejects a\ncorrelated pair explicitly rather than silently ignoring the correlation.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "description": "At least 1 entry (`check_structure`); `order` may differ per parameter.",
+          "items": {
+            "$ref": "#/$defs/GaussHermiteCohortParameter"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "GaussHermiteCohortParameter": {
+      "additionalProperties": false,
+      "description": "One structural parameter discretized by a `GaussHermiteCohort` (issue #175).",
+      "properties": {
+        "order": {
+          "description": "The quadrature order N (at least 1).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "spread": {
+          "description": "A new or existing structural `PopulationParameter` (omega, `ParameterDomain::Positive`)\ngiving the discretized distribution's spread. Ordinary fit parameter — not part of any\n`RandomEffectBlock`.",
+          "type": "string"
+        },
+        "typical_value": {
+          "description": "An existing structural `PopulationParameter` (theta) referenced by\n`Expression::Fixed { id: typical_value }` somewhere in `individual_parameters`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "typical_value",
+        "spread",
+        "order"
       ],
       "type": "object"
     },
@@ -2586,6 +2723,74 @@
           },
           "required": [
             "linear_in_prediction"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MixtureClass": {
+      "additionalProperties": false,
+      "description": "One class of a `PopulationMixture` (issue #175).",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "random_effect_covariance_overrides": {
+          "additionalProperties": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "description": "Replaces a `RandomEffectBlock`'s `covariance` matrix for subjects evaluated under this\nclass. Optional — most models (including every N-cohort use) won't need it, since a\ncovariance matrix isn't expression-valued and so can't ride `MixtureSelect` the way a\ntypical value or a structural expression branch can.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "MixtureWeights": {
+      "description": "A mixture's mixing-weight declaration (issue #175).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Deterministic weights, e.g. Gauss-Hermite quadrature weights (the N-cohort desugar's own\noutput). Must sum to 1 within tolerance and have one entry per class\n(`check_structure`); never touched by the fitter.",
+          "properties": {
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "K probabilities on the open simplex, fit jointly on the additive-log-ratio chart via\n`mantra_manifolds::probability_simplex`.",
+          "properties": {
+            "kind": {
+              "const": "fit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
           ],
           "type": "object"
         }
@@ -3614,6 +3819,31 @@
       ],
       "type": "object"
     },
+    "PopulationMixture": {
+      "additionalProperties": false,
+      "description": "A population-level finite mixture (issue #175): each subject belongs to exactly one of\n`classes`, weighted by `weights`, and the subject's marginal Laplace NLL is\n`-logsumexp_k(ln w_k - laplace_nll_ik)`. What differs between classes is authored directly in\nordinary `individual_parameters`/`generic_ode`/likelihood expressions via\n`Expression::MixtureSelect`/`MixtureCondition` (issue #187's `categorical_select` shape,\nreused rather than a parallel per-class override table) — `MixtureClass` itself carries only\nwhat genuinely cannot ride an expression leaf: an optional per-class random-effect covariance\noverride.",
+      "properties": {
+        "classes": {
+          "description": "At least 2 classes (`check_structure`).",
+          "items": {
+            "$ref": "#/$defs/MixtureClass"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "weights": {
+          "$ref": "#/$defs/MixtureWeights"
+        }
+      },
+      "required": [
+        "id",
+        "classes",
+        "weights"
+      ],
+      "type": "object"
+    },
     "PopulationParameter": {
       "additionalProperties": false,
       "properties": {
@@ -3948,6 +4178,17 @@
           },
           "type": "array"
         },
+        "gauss_hermite_cohort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GaussHermiteCohort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Compact sugar for a Gauss-Hermite quadrature \"N-cohort\" population (issue #175, citing\nKrzyzanski 2026): desugars into `population_mixture` at compile time before anything else\nsees it (`ScientificModel::desugar_gauss_hermite_cohort`). Mutually exclusive with\nauthoring `population_mixture` directly — `compile()` rejects both being present."
+        },
         "id": {
           "type": "string"
         },
@@ -3969,6 +4210,17 @@
             "$ref": "#/$defs/PopulationParameter"
           },
           "type": "array"
+        },
+        "population_mixture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PopulationMixture"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A population-level finite mixture over K subject classes (issue #175): distinct from\n`mixed_likelihood`'s residual/observation-level mixture (docs reserve the bare `mixture`\nname for exactly this). At most one per model, like #46's single-structural-component\nrestriction — combining a mixture with continuous IOV/occasion structure on the same\nrandom effect, or declaring more than one mixture, is an explicit `compile()` rejection\nrather than a silently wrong combination. `None` for every model that doesn't use it, so\nevery existing package keeps its canonical form and semantic hash."
         },
         "random_effect_transforms": {
           "description": "Declared reparametrizations of raw (still-Gaussian) random effects (issue #110): empty for\nevery model that doesn't use it, including every pre-existing fixture, so\n`random_effects`-only code paths and the semantic hash are unaffected — same\nzero-cost-when-unused precedent as `iov_lumped`/`RandomEffectBlock.same`. `compile()`\nexpands each declaration into ordinary `Expression` composition wrapping the declared\neffect's own `RandomEffect { id }` leaf, so `Omega`/`eta_ids` keep meaning exactly what\nthey mean today: the covariance of the raw pre-transform latent.",

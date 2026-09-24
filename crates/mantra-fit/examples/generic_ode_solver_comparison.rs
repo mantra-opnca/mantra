@@ -171,6 +171,8 @@ fn linear_twin_fixture() -> Fixture {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        population_mixture: None,
+        gauss_hermite_cohort: None,
         covariates: Vec::new(),
         id: SemanticId("linear_twin".into()),
         parameters: vec![
@@ -256,6 +258,8 @@ fn mm_stiff_fixture() -> Fixture {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        population_mixture: None,
+        gauss_hermite_cohort: None,
         covariates: Vec::new(),
         id: SemanticId("mm_stiff".into()),
         parameters: vec![
@@ -405,6 +409,8 @@ fn wide_carrier_fixture() -> Fixture {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
         dose_values: None,
+        population_mixture: None,
+        gauss_hermite_cohort: None,
         covariates: Vec::new(),
         id: SemanticId("wide_carrier".into()),
         parameters,
