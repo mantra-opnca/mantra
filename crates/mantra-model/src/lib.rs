@@ -553,6 +553,29 @@ impl SelectComparison {
     }
 }
 
+/// The six mutually-exclusive threshold fields of `Expression::Condition` sugar (issue #187):
+/// exactly one must be present (validated by `desugar_condition_sugar`, not by this type itself),
+/// naming its own comparison by which field is set rather than by a DSL string. Boxed as one unit
+/// inside `Condition` purely to keep `Expression`'s overall size down; `#[serde(flatten)]` keeps
+/// these six fields flat, individually-optional siblings of `test_value`/`then`/`otherwise` on the
+/// wire, exactly as if they were declared directly on `Condition`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct ConditionThreshold {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub less_than: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub less_than_or_equal_to: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub greater_than: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub greater_than_or_equal_to: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equal_to: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_equal_to: Option<f64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Expression {
@@ -616,9 +639,10 @@ pub enum Expression {
     /// `generic_ode` `derivatives`, and likelihood expressions alike), not just inside likelihood
     /// expressions. `id` is resolved against the bound event document's declared covariates, never
     /// checked by `compile()` alone (model and data are separate artifacts, exactly like an
-    /// `Endpoint` id) — an unbound or missing-capable covariate is a binding-time error. Reading a
-    /// series-backed (time-varying) covariate through this leaf is not yet supported (issue #60,
-    /// Stage 2).
+    /// `Endpoint` id) — an unbound or missing-capable covariate is a binding-time error. A
+    /// series-backed (time-varying) covariate resolves through this same leaf, its declared
+    /// imputation (`step_forward`/`step_backward`/`smooth`) deciding its value between declared
+    /// occurrences (issue #60, Stages 2/3, all shipped).
     Covariate {
         id: SemanticId,
     },
@@ -772,12 +796,37 @@ pub enum Expression {
     /// Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided
     /// on plain values, so it is not differentiated: only the chosen branch contributes derivatives.
     /// That is exact — not a subgradient convention — because `lhs` and `rhs` may only read data
-    /// (`observation`, `lloq`) and constants, never a parameter, so the condition cannot change
-    /// under a parameter perturbation. Legal only inside likelihood expressions.
+    /// (`observation`, `lloq`, and — issue #187 — a declared covariate) and constants, never a
+    /// parameter, so the condition cannot change under a parameter perturbation. Legal inside
+    /// likelihood expressions and individual-parameter expressions (issue #187, Stage 1); not yet
+    /// legal inside a `generic_ode` component's `derivatives` (issue #187, Stage 2).
     Select {
         cmp: SelectComparison,
         lhs: Box<Expression>,
         rhs: Box<Expression>,
+        then: Box<Expression>,
+        otherwise: Box<Expression>,
+    },
+    /// Structural, non-DSL sugar for a single-comparison if/else (issue #187): `test_value` is
+    /// compared against exactly one of the six threshold fields below — the comparison is encoded
+    /// by which field is present, never by a DSL string embedded in a value (e.g. never
+    /// `condition="lt(1)"`). Validated and desugared into an equivalent `Select` by
+    /// `ScientificModel::compile()`'s `desugar_condition_sugar` pass, which runs before any other
+    /// compiler pass — so this variant carries no evaluation, derivative, or tape-lowering code of
+    /// its own, and never survives to appear in a compiled `ExecutableModelPlan`. Every leaf-
+    /// legality and domain restriction `Select`'s own `lhs`/`rhs` enforce apply identically to
+    /// `test_value` once desugared.
+    Condition {
+        test_value: Box<Expression>,
+        // Boxed and flattened (not six inline `Option<f64>` fields) purely to keep this variant
+        // pointer-sized like every other multi-field `Expression` variant on the wire the six
+        // fields still appear exactly as flat, individually-optional `"less_than": ...` siblings of
+        // `test_value`/`then`/`otherwise`. Six bare `Option<f64>` fields here previously bloated
+        // `Expression`'s overall size (the size of its largest variant), which cascaded into
+        // `ObservationLikelihood::Custom` — six of these inline — tripping clippy's
+        // `large_enum_variant` lint against `TransformBothSides`.
+        #[serde(flatten)]
+        threshold: Box<ConditionThreshold>,
         then: Box<Expression>,
         otherwise: Box<Expression>,
     },
@@ -1611,10 +1660,9 @@ pub struct Endpoint {
 /// shape, flat before the first and after the last — an explicit nonsmooth-at-the-declared-points
 /// convention, not an approximation of some hidden underlying smoother curve, matching
 /// `abs`/`min`/`max`'s existing documented kink convention. Only `generic_ode` evaluates it as a
-/// genuine continuous function of integration time inside the ODE right-hand side (its
-/// first-order driver only — `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/
-/// `HigherOrderDual` drivers explicitly reject it rather than silently treat it as a per-segment
-/// constant); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time
+/// genuine continuous function of integration time inside the ODE right-hand side, across every
+/// driver including `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual`
+/// (issues #215/#217); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time
 /// as an explicit approximation (their closed-form solution has no continuously-varying-coefficient
 /// form), which the CLI surfaces as a warning, never silently.
 ///
@@ -7902,12 +7950,17 @@ fn lower_tape_expression(
         | Expression::LnLgammaQ { .. }
         | Expression::LnLgammaIx { .. }
         | Expression::Logsumexp { .. }
-        | Expression::Select { .. } => {
-            // Defensive only: these operators are likelihood-only, and
-            // `validate_ode_component_references` rejects them inside a `generic_ode`
-            // component's `derivatives`.
+        | Expression::Select { .. }
+        | Expression::Condition { .. } => {
+            // Defensive only: `lbeta`/`lgamma_*`/`logsumexp` are likelihood-only, and
+            // `validate_ode_component_references` rejects them inside a `generic_ode` component's
+            // `derivatives`. `select` is legal in individual-parameter expressions (issue #187,
+            // Stage 1) but `generic_ode` derivatives can't lower it to the tape yet (issue #187,
+            // Stage 2). `condition` never reaches here directly either way — `desugar_condition_
+            // sugar` always eliminates it into `select` before this runs — it is listed only so
+            // this match stays exhaustive.
             return Err(MantraError::Validation(
-                "lbeta, lgamma_p, lgamma_q, lgamma_ix, logsumexp and select are only valid inside likelihood expressions"
+                "lbeta, lgamma_p, lgamma_q, lgamma_ix and logsumexp are only valid inside likelihood expressions; select/condition are not yet valid inside generic_ode derivatives"
                     .into(),
             ));
         }
@@ -8452,6 +8505,13 @@ fn evaluate_expression_forward<T: DualNumber>(
                 evaluate(otherwise, cache, visiting)?
             }
         }
+        Expression::Condition { .. } => {
+            return Err(MantraError::Validation(
+                "condition is desugared into select by compile() before evaluation; reaching this \
+arm means a condition node survived desugaring, which is an internal error"
+                    .into(),
+            ));
+        }
         Expression::Sqrt { arg } => evaluate(arg, cache, visiting)?.sqrt_owned()?,
         Expression::Abs { arg } => evaluate(arg, cache, visiting)?.abs_owned(),
         Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?),
@@ -8869,6 +8929,13 @@ fn evaluate_expression(
             } else {
                 eval(otherwise, cache, visiting)?
             }
+        }
+        Expression::Condition { .. } => {
+            return Err(MantraError::Validation(
+                "condition is desugared into select by compile() before evaluation; reaching this \
+arm means a condition node survived desugaring, which is an internal error"
+                    .into(),
+            ));
         }
         Expression::Sqrt { arg } => {
             let v = eval(arg, cache, visiting)?;
@@ -9395,9 +9462,13 @@ model-sourced {name} would make event times depend on them (issue #99)"
     }
 
     pub fn compile(&self) -> Result<ExecutableModelPlan> {
+        // `condition` sugar can appear at arbitrary depth in any expression tree (individual
+        // parameters, `generic_ode` derivatives, or likelihood expressions), unlike the
+        // likelihood-kind sugars below, so it is eliminated first, before any of them see it.
+        let desugared_condition = self.desugar_condition_sugar()?;
         // `mbma_truncated_summary` lowers to a term list, which the aggregate pass then rewrites;
         // aggregate terms may in turn be `sample_size_scaled`, which the pass after that handles.
-        let desugared_mbma = self.desugar_mbma_composites()?;
+        let desugared_mbma = desugared_condition.desugar_mbma_composites()?;
         let desugared_aggregate = desugared_mbma.desugar_aggregate_likelihoods()?;
         let desugared_sss = desugared_aggregate.desugar_sample_size_scaled_likelihoods()?;
         let desugared_tbs = desugared_sss.desugar_transform_both_sides_likelihoods()?;
@@ -10782,6 +10853,30 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         Ok(plan)
     }
 
+    /// Desugars `condition` sugar (issue #187, Stage 1) into the equivalent `Select` — every
+    /// individual parameter's `expression`, every `generic_ode` component's `derivatives`, and
+    /// every `Expression`-bearing field reachable from an endpoint's `likelihood` (see
+    /// `desugar_condition_sugar_in_likelihood`). Runs first in `compile()`, before every other
+    /// desugar pass, since `condition` can occur at arbitrary depth inside any expression tree
+    /// those passes don't otherwise inspect. A no-op clone when nothing uses it.
+    fn desugar_condition_sugar(&self) -> Result<ScientificModel> {
+        let mut model = self.clone();
+        for parameter in &mut model.individual_parameters {
+            parameter.expression = desugar_condition_expression(&parameter.expression)?;
+        }
+        for component in &mut model.components {
+            if let StructuralComponent::GenericOde { derivatives, .. } = component {
+                for derivative in derivatives.iter_mut() {
+                    *derivative = desugar_condition_expression(derivative)?;
+                }
+            }
+        }
+        for endpoint in &mut model.endpoints {
+            endpoint.likelihood = desugar_condition_sugar_in_likelihood(&endpoint.likelihood)?;
+        }
+        Ok(model)
+    }
+
     /// Desugars every endpoint's `sample_size_scaled` (MBMA, issue #188) likelihood into an
     /// equivalent `Custom` likelihood — mirrors `desugar_transform_both_sides_likelihoods`'s own
     /// precedent (a no-op clone when nothing needs desugaring, every scale parameter's role and
@@ -11365,6 +11460,14 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         } => [lhs, rhs, then, otherwise]
             .into_iter()
             .any(|child| contains_transformed_random_effect(child)),
+        Expression::Condition {
+            test_value,
+            then,
+            otherwise,
+            ..
+        } => [test_value, then, otherwise]
+            .into_iter()
+            .any(|child| contains_transformed_random_effect(child)),
         Expression::Subtract { left, right }
         | Expression::Divide {
             numerator: left,
@@ -11419,6 +11522,388 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Softplus { arg }
         | Expression::Relu { arg } => contains_transformed_random_effect(arg),
     }
+}
+
+/// Recursively rewrites every `ObservationLikelihood::Custom` and `AggregateLikelihood` term's
+/// `Expression`-bearing fields through `desugar_condition_expression` (issue #187, Stage 1); every
+/// other likelihood kind carries no raw `Expression` (its parameters are structured bindings —
+/// `ParameterBinding`, `MixedWeight`, and similar — never a free-form expression tree a user could
+/// write `condition` sugar into), so it is returned unchanged. `AggregateTerm.likelihood` recurses,
+/// since a term is itself "an ordinary likelihood" (its own doc comment) and could in principle be
+/// another `Custom`.
+fn desugar_condition_sugar_in_likelihood(
+    likelihood: &ObservationLikelihood,
+) -> Result<ObservationLikelihood> {
+    Ok(match likelihood {
+        ObservationLikelihood::AdditiveNormal { .. }
+        | ObservationLikelihood::ProportionalNormal { .. }
+        | ObservationLikelihood::CombinedNormal { .. }
+        | ObservationLikelihood::PowerNormal { .. }
+        | ObservationLikelihood::CombinedSdNormal { .. }
+        | ObservationLikelihood::TransformBothSides { .. }
+        | ObservationLikelihood::SampleSizeScaled { .. }
+        | ObservationLikelihood::LogNormal { .. }
+        | ObservationLikelihood::Poisson
+        | ObservationLikelihood::NegativeBinomial { .. }
+        | ObservationLikelihood::ExponentialTte
+        | ObservationLikelihood::BernoulliLogit
+        | ObservationLikelihood::Distribution { .. }
+        | ObservationLikelihood::MixedLikelihood { .. }
+        | ObservationLikelihood::ObservedLagLikelihood { .. }
+        | ObservationLikelihood::MbmaTruncatedSummary { .. }
+        | ObservationLikelihood::MbmaOrderStatisticSummary { .. }
+        | ObservationLikelihood::HiddenMarkovLikelihood { .. } => likelihood.clone(),
+        ObservationLikelihood::Custom {
+            parameters,
+            observed_nll,
+            censored_nll,
+            right_censored_nll,
+            interval_censored_nll,
+            fisher_weight,
+            expected_observation,
+        } => ObservationLikelihood::Custom {
+            parameters: parameters.clone(),
+            observed_nll: desugar_condition_expression(observed_nll)?,
+            censored_nll: censored_nll
+                .as_ref()
+                .map(desugar_condition_expression)
+                .transpose()?,
+            right_censored_nll: right_censored_nll
+                .as_ref()
+                .map(|expression| desugar_condition_expression(expression).map(Box::new))
+                .transpose()?,
+            interval_censored_nll: interval_censored_nll
+                .as_ref()
+                .map(|expression| desugar_condition_expression(expression).map(Box::new))
+                .transpose()?,
+            fisher_weight: fisher_weight
+                .as_ref()
+                .map(desugar_condition_expression)
+                .transpose()?,
+            expected_observation: expected_observation
+                .as_ref()
+                .map(desugar_condition_expression)
+                .transpose()?,
+        },
+        ObservationLikelihood::AggregateLikelihood { terms } => {
+            ObservationLikelihood::AggregateLikelihood {
+                terms: terms
+                    .iter()
+                    .map(|term| {
+                        Ok(AggregateTerm {
+                            id: term.id.clone(),
+                            observation: term.observation.clone(),
+                            likelihood: Box::new(desugar_condition_sugar_in_likelihood(
+                                &term.likelihood,
+                            )?),
+                            when: term
+                                .when
+                                .as_ref()
+                                .map(desugar_condition_expression)
+                                .transpose()?,
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+            }
+        }
+    })
+}
+
+/// Recursively rewrites every `Expression::Condition` node into the equivalent `Select` (issue
+/// #187, Stage 1) — see `Expression::Condition`'s own doc comment for why this variant carries no
+/// evaluation code of its own. `Lt`/`Le`/`Ne` all desugar onto the three existing
+/// `SelectComparison` variants (`Eq`/`Gt`/`Ge`) via an operand swap (`less_than(a, k)` becomes
+/// `Select{Gt, lhs: k, rhs: a}`; `less_than_or_equal_to(a, k)` becomes `Select{Ge, lhs: k, rhs:
+/// a}`) or a branch swap (`not_equal_to(a, k)` becomes `Select{Eq, lhs: a, rhs: k}` with `then`/
+/// `otherwise` swapped) — zero new `SelectComparison` variants, zero changes to `holds` or the
+/// `mantra-reference` oracle mirror. Every other node is walked and rebuilt unchanged.
+fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
+    Ok(match expression {
+        Expression::Constant { .. }
+        | Expression::Fixed { .. }
+        | Expression::RandomEffect { .. }
+        | Expression::Individual { .. }
+        | Expression::State { .. }
+        | Expression::Covariate { .. }
+        | Expression::Prediction
+        | Expression::Observation
+        | Expression::Lloq
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => expression.clone(),
+        Expression::Add { args } => Expression::Add {
+            args: args
+                .iter()
+                .map(desugar_condition_expression)
+                .collect::<Result<Vec<_>>>()?,
+        },
+        Expression::Multiply { args } => Expression::Multiply {
+            args: args
+                .iter()
+                .map(desugar_condition_expression)
+                .collect::<Result<Vec<_>>>()?,
+        },
+        Expression::Logsumexp { args } => Expression::Logsumexp {
+            args: args
+                .iter()
+                .map(desugar_condition_expression)
+                .collect::<Result<Vec<_>>>()?,
+        },
+        Expression::Subtract { left, right } => Expression::Subtract {
+            left: Box::new(desugar_condition_expression(left)?),
+            right: Box::new(desugar_condition_expression(right)?),
+        },
+        Expression::Divide {
+            numerator,
+            denominator,
+        } => Expression::Divide {
+            numerator: Box::new(desugar_condition_expression(numerator)?),
+            denominator: Box::new(desugar_condition_expression(denominator)?),
+        },
+        Expression::Pow { base, exponent } => Expression::Pow {
+            base: Box::new(desugar_condition_expression(base)?),
+            exponent: Box::new(desugar_condition_expression(exponent)?),
+        },
+        Expression::Min { left, right } => Expression::Min {
+            left: Box::new(desugar_condition_expression(left)?),
+            right: Box::new(desugar_condition_expression(right)?),
+        },
+        Expression::Max { left, right } => Expression::Max {
+            left: Box::new(desugar_condition_expression(left)?),
+            right: Box::new(desugar_condition_expression(right)?),
+        },
+        Expression::Lbeta { left, right } => Expression::Lbeta {
+            left: Box::new(desugar_condition_expression(left)?),
+            right: Box::new(desugar_condition_expression(right)?),
+        },
+        Expression::LgammaP { a, x } => Expression::LgammaP {
+            a: Box::new(desugar_condition_expression(a)?),
+            x: Box::new(desugar_condition_expression(x)?),
+        },
+        Expression::LgammaQ { a, x } => Expression::LgammaQ {
+            a: Box::new(desugar_condition_expression(a)?),
+            x: Box::new(desugar_condition_expression(x)?),
+        },
+        Expression::LnLgammaP { a, x } => Expression::LnLgammaP {
+            a: Box::new(desugar_condition_expression(a)?),
+            x: Box::new(desugar_condition_expression(x)?),
+        },
+        Expression::LnLgammaQ { a, x } => Expression::LnLgammaQ {
+            a: Box::new(desugar_condition_expression(a)?),
+            x: Box::new(desugar_condition_expression(x)?),
+        },
+        Expression::LgammaIx { x, a, b } => Expression::LgammaIx {
+            x: Box::new(desugar_condition_expression(x)?),
+            a: Box::new(desugar_condition_expression(a)?),
+            b: Box::new(desugar_condition_expression(b)?),
+        },
+        Expression::LnLgammaIx { x, a, b } => Expression::LnLgammaIx {
+            x: Box::new(desugar_condition_expression(x)?),
+            a: Box::new(desugar_condition_expression(a)?),
+            b: Box::new(desugar_condition_expression(b)?),
+        },
+        Expression::Exp { arg } => Expression::Exp {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Log { arg } => Expression::Log {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Sin { arg } => Expression::Sin {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Cos { arg } => Expression::Cos {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Tan { arg } => Expression::Tan {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Asin { arg } => Expression::Asin {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Acos { arg } => Expression::Acos {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Atan { arg } => Expression::Atan {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Sinh { arg } => Expression::Sinh {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Cosh { arg } => Expression::Cosh {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Tanh { arg } => Expression::Tanh {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Asinh { arg } => Expression::Asinh {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Acosh { arg } => Expression::Acosh {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Atanh { arg } => Expression::Atanh {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Logit { arg } => Expression::Logit {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Expit { arg } => Expression::Expit {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Lgamma { arg } => Expression::Lgamma {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Digamma { arg } => Expression::Digamma {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Trigamma { arg } => Expression::Trigamma {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Log1p { arg } => Expression::Log1p {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Expm1 { arg } => Expression::Expm1 {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Erf { arg } => Expression::Erf {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::LogNdtr { arg } => Expression::LogNdtr {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Sqrt { arg } => Expression::Sqrt {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Abs { arg } => Expression::Abs {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Negate { arg } => Expression::Negate {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Softplus { arg } => Expression::Softplus {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Relu { arg } => Expression::Relu {
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::TransformedRandomEffect {
+            effect,
+            transformed,
+        } => Expression::TransformedRandomEffect {
+            effect: effect.clone(),
+            transformed: Box::new(desugar_condition_expression(transformed)?),
+        },
+        Expression::BoxCox { lambda, arg } => Expression::BoxCox {
+            lambda: Box::new(desugar_condition_expression(lambda)?),
+            arg: Box::new(desugar_condition_expression(arg)?),
+        },
+        Expression::Select {
+            cmp,
+            lhs,
+            rhs,
+            then,
+            otherwise,
+        } => Expression::Select {
+            cmp: *cmp,
+            lhs: Box::new(desugar_condition_expression(lhs)?),
+            rhs: Box::new(desugar_condition_expression(rhs)?),
+            then: Box::new(desugar_condition_expression(then)?),
+            otherwise: Box::new(desugar_condition_expression(otherwise)?),
+        },
+        Expression::Condition {
+            test_value,
+            threshold,
+            then,
+            otherwise,
+        } => {
+            let test_value = Box::new(desugar_condition_expression(test_value)?);
+            let then = Box::new(desugar_condition_expression(then)?);
+            let otherwise = Box::new(desugar_condition_expression(otherwise)?);
+            let ConditionThreshold {
+                less_than,
+                less_than_or_equal_to,
+                greater_than,
+                greater_than_or_equal_to,
+                equal_to,
+                not_equal_to,
+            } = threshold.as_ref();
+            let present = [
+                less_than.is_some(),
+                less_than_or_equal_to.is_some(),
+                greater_than.is_some(),
+                greater_than_or_equal_to.is_some(),
+                equal_to.is_some(),
+                not_equal_to.is_some(),
+            ]
+            .into_iter()
+            .filter(|present| *present)
+            .count();
+            if present != 1 {
+                return Err(MantraError::Validation(format!(
+                    "condition must set exactly one of less_than, less_than_or_equal_to, \
+greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
+                )));
+            }
+            if let Some(threshold) = less_than {
+                // `test_value < threshold` <=> `threshold > test_value`.
+                Expression::Select {
+                    cmp: SelectComparison::Gt,
+                    lhs: Box::new(Expression::Constant { value: *threshold }),
+                    rhs: test_value,
+                    then,
+                    otherwise,
+                }
+            } else if let Some(threshold) = less_than_or_equal_to {
+                // `test_value <= threshold` <=> `threshold >= test_value`.
+                Expression::Select {
+                    cmp: SelectComparison::Ge,
+                    lhs: Box::new(Expression::Constant { value: *threshold }),
+                    rhs: test_value,
+                    then,
+                    otherwise,
+                }
+            } else if let Some(threshold) = greater_than {
+                Expression::Select {
+                    cmp: SelectComparison::Gt,
+                    lhs: test_value,
+                    rhs: Box::new(Expression::Constant { value: *threshold }),
+                    then,
+                    otherwise,
+                }
+            } else if let Some(threshold) = greater_than_or_equal_to {
+                Expression::Select {
+                    cmp: SelectComparison::Ge,
+                    lhs: test_value,
+                    rhs: Box::new(Expression::Constant { value: *threshold }),
+                    then,
+                    otherwise,
+                }
+            } else if let Some(threshold) = equal_to {
+                Expression::Select {
+                    cmp: SelectComparison::Eq,
+                    lhs: test_value,
+                    rhs: Box::new(Expression::Constant { value: *threshold }),
+                    then,
+                    otherwise,
+                }
+            } else if let Some(threshold) = not_equal_to {
+                // `test_value != threshold` <=> `!(test_value == threshold)`: same comparison,
+                // branches swapped.
+                Expression::Select {
+                    cmp: SelectComparison::Eq,
+                    lhs: test_value,
+                    rhs: Box::new(Expression::Constant { value: *threshold }),
+                    then: otherwise,
+                    otherwise: then,
+                }
+            } else {
+                unreachable!("checked exactly one comparison field present above")
+            }
+        }
+    })
 }
 
 /// "Transform-masked-to-zero" (issue #110): returns a rewritten copy of `expression` with every
@@ -11607,6 +12092,17 @@ fn mask_transformed_random_effects(
             then: Box::new(mask_transformed_random_effects(then, masked_effects)),
             otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
         },
+        Expression::Condition {
+            test_value,
+            threshold,
+            then,
+            otherwise,
+        } => Expression::Condition {
+            test_value: Box::new(mask_transformed_random_effects(test_value, masked_effects)),
+            threshold: threshold.clone(),
+            then: Box::new(mask_transformed_random_effects(then, masked_effects)),
+            otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
+        },
         Expression::Sqrt { arg } => Expression::Sqrt {
             arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
         },
@@ -11683,6 +12179,16 @@ fn substitute_random_effect_transforms(
         } => {
             substitute_random_effect_transforms(lhs, substitutions);
             substitute_random_effect_transforms(rhs, substitutions);
+            substitute_random_effect_transforms(then, substitutions);
+            substitute_random_effect_transforms(otherwise, substitutions);
+        }
+        Expression::Condition {
+            test_value,
+            then,
+            otherwise,
+            ..
+        } => {
+            substitute_random_effect_transforms(test_value, substitutions);
             substitute_random_effect_transforms(then, substitutions);
             substitute_random_effect_transforms(otherwise, substitutions);
         }
@@ -12637,7 +13143,8 @@ fn require_likelihood_only_operator(name: &str, allowed: bool) -> Result<()> {
 }
 
 /// True when every leaf of `expression` is a constant or one of the record's data leaves
-/// (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`) — the only operands `Expression::Select` may compare.
+/// (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`, `has_summary`) or a declared
+/// covariate — the only operands `Expression::Select` may compare.
 pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
     match expression {
         Expression::Constant { .. }
@@ -12651,6 +13158,8 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         | Expression::HasSummary { .. }
         // A covariate is data, never a function of the parameters (issue #60, Stage 1) — same
         // reasoning as the record data leaves above, unlike `Fixed`/`RandomEffect`/`Individual`.
+        // This is what makes a covariate-conditioned `select` legal outside likelihood expressions
+        // too (issue #187, Stage 1).
         | Expression::Covariate { .. } => true,
         Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
@@ -12669,6 +13178,10 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         } => [lhs, rhs, then, otherwise]
             .into_iter()
             .all(|child| expression_reads_only_data(child)),
+        // `condition` is sugar, always eliminated into `select` before this runs (issue #187) —
+        // never actually reached, so its classification here is moot; `false` matches the
+        // conservative default every other not-applicable variant gets.
+        Expression::Condition { .. } => false,
         Expression::Subtract { left, right }
         | Expression::Divide {
             numerator: left,
@@ -13052,13 +13565,23 @@ fn visit_expression_references(
             otherwise,
             ..
         } => {
-            require_likelihood_only_operator("select", allow_likelihood_leaves)?;
+            // `select` itself is legal everywhere an expression is legal (issue #187, Stage 1
+            // removed the prior blanket likelihood-only gate): what actually restricts a
+            // condition's operands is `expression_reads_only_data` below, which — outside a
+            // likelihood expression (`allow_likelihood_leaves == false`) — only accepts `Constant`
+            // and `Covariate`, since every record-data leaf (`observation`/`lloq`/`uloq`/`lag`/
+            // `has_lag`/`dt`/`summary`/`has_summary`) is separately gated by
+            // `allow_likelihood_leaves` in its own arm above and still correctly fails there. A
+            // `generic_ode` derivative's `derivatives` is not yet able to lower a `select` to the
+            // tape (issue #187, Stage 2): it passes this check but is rejected later, defensively,
+            // by `lower_tape_expression`.
             for condition_operand in [lhs, rhs] {
                 if !expression_reads_only_data(condition_operand) {
                     return Err(MantraError::Validation(
-                        "select compares only data (observation, lloq, uloq, lag, has_lag, dt) and constants: a comparison \
-that read a parameter, random effect, prediction or state would make the branch a \
-discontinuous function of the parameters, which the derivative contract does not cover"
+                        "select compares only data (observation, lloq, uloq, lag, has_lag, dt, summary, has_summary) and \
+a declared covariate, plus constants: a comparison that read a parameter, random effect, prediction \
+or state would make the branch a discontinuous function of the parameters, which the derivative \
+contract does not cover"
                             .into(),
                     ));
                 }
@@ -13075,6 +13598,14 @@ discontinuous function of the parameters, which the derivative contract does not
             }
             Ok(())
         }
+        // `condition` is sugar, always eliminated into `select` before this runs (issue #187) —
+        // defensive only, matching the "should never happen" style used elsewhere in this
+        // function; listed so the match stays exhaustive.
+        Expression::Condition { .. } => Err(MantraError::Validation(
+            "condition is desugared into select by compile() before validation; reaching this arm \
+means a condition node survived desugaring, which is an internal error"
+                .into(),
+        )),
         Expression::Pow { base, exponent } => {
             visit_expression_references(
                 base,
@@ -21196,8 +21727,15 @@ but the order-{} entry is {}",
         }
     }
 
+    /// `select`'s own likelihood-only gate is gone (issue #187, Stage 1): what still restricts a
+    /// condition's operands, in every context, is `expression_reads_only_data` — a comparison on
+    /// the prediction or a fixed/random-effect parameter is still rejected everywhere, and a
+    /// comparison on a record-data leaf (e.g. `observation`) is still rejected outside a
+    /// likelihood expression (that leaf's own legality, not `select`'s, is what gates it) — while
+    /// a comparison on a constant or a declared covariate is now legal in an individual-parameter
+    /// expression too, not just inside a likelihood.
     #[test]
-    fn select_compiles_only_on_data_and_only_in_likelihoods() {
+    fn select_compiles_only_on_data_and_in_likelihoods_or_individual_parameters() {
         let base = load_model_package(legacy_fixture()).unwrap().package;
         let select_on = |lhs: Expression| Expression::Select {
             cmp: SelectComparison::Eq,
@@ -21231,7 +21769,10 @@ but the order-{} entry is {}",
         on_parameter.scientific_model.endpoints[0].likelihood = custom(select_on(fixed("CL")));
         assert!(on_parameter.compile().is_err());
 
-        // Likelihood-only operators are rejected in individual-parameter definitions.
+        // `select_on(Expression::Observation)` still fails in an individual-parameter definition —
+        // not because `select` is illegal there any more, but because `observation` itself still
+        // is (its own leaf-legality check, independent of `select`'s former gate).
+        // `lbeta`/`logsumexp` remain likelihood-only operators regardless.
         for expression in [
             select_on(Expression::Observation),
             Expression::Logsumexp {
@@ -21246,6 +21787,248 @@ but the order-{} entry is {}",
             package.scientific_model.individual_parameters[0].expression = expression;
             assert!(package.compile().is_err());
         }
+
+        // A comparison on a constant or a declared covariate — the two leaf kinds
+        // `expression_reads_only_data` accepts outside a likelihood expression — now compiles in
+        // an individual-parameter definition (issue #187, Stage 1's actual positive case).
+        let mut on_covariate = base.clone();
+        on_covariate.scientific_model.individual_parameters[0].expression = Expression::Select {
+            cmp: SelectComparison::Ge,
+            lhs: Box::new(covariate("WT")),
+            rhs: Box::new(const_expr(40.0)),
+            then: Box::new(fixed("CL")),
+            otherwise: Box::new(const_expr(1.0)),
+        };
+        on_covariate
+            .compile()
+            .expect("a covariate-conditioned individual parameter compiles");
+    }
+
+    /// Issue #187, Stage 1: `select`/`condition` on a covariate is not yet legal inside a
+    /// `generic_ode` component's `derivatives` — `visit_expression_references` passes it (the same
+    /// shared gate Stage 1 relaxed for individual parameters), but `lower_tape_expression` still
+    /// rejects it defensively, since the tape has no branch-execution support yet (issue #187,
+    /// Stage 2). This locks in that intentional interim boundary so Stage 2 has a failing test to
+    /// flip.
+    #[test]
+    fn select_on_covariate_is_not_yet_legal_inside_generic_ode_derivatives() {
+        let mut plan_model = {
+            let plan = generic_ode_reading_covariate_plan();
+            plan.model.clone()
+        };
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut plan_model.components[0]
+        else {
+            panic!("expected a generic_ode component");
+        };
+        derivatives[0] = Expression::Select {
+            cmp: SelectComparison::Ge,
+            lhs: Box::new(covariate("WT")),
+            rhs: Box::new(const_expr(40.0)),
+            then: Box::new(derivatives[0].clone()),
+            otherwise: Box::new(derivatives[0].clone()),
+        };
+        let error = plan_model.compile().unwrap_err().to_string();
+        assert!(
+            error.contains("select") || error.contains("generic_ode"),
+            "{error}"
+        );
+    }
+
+    /// Issue #187, Stage 1: `condition` sugar desugars into exactly the `Select` an author would
+    /// have hand-written, for every one of its six comparisons — checked by comparing the compiled
+    /// value on both sides of the threshold, which would catch an operand- or branch-swap bug a
+    /// mere "does it compile" test would miss.
+    #[test]
+    fn condition_desugars_to_the_equivalent_select() {
+        // (threshold field setter, expected cmp, expected lhs/rhs order, expected then/otherwise
+        // order) — spelled out as plain data rather than closures building the whole node, so each
+        // case states only what's actually being checked: which operand/branch swap Stage 1's
+        // desugar table applies for that comparison.
+        struct Case {
+            threshold: fn(f64) -> ConditionThreshold,
+            cmp: SelectComparison,
+            test_value_is_rhs: bool,
+            branches_swapped: bool,
+        }
+        let cases = [
+            Case {
+                threshold: |t| ConditionThreshold {
+                    less_than: Some(t),
+                    ..Default::default()
+                },
+                cmp: SelectComparison::Gt,
+                test_value_is_rhs: true,
+                branches_swapped: false,
+            },
+            Case {
+                threshold: |t| ConditionThreshold {
+                    less_than_or_equal_to: Some(t),
+                    ..Default::default()
+                },
+                cmp: SelectComparison::Ge,
+                test_value_is_rhs: true,
+                branches_swapped: false,
+            },
+            Case {
+                threshold: |t| ConditionThreshold {
+                    greater_than: Some(t),
+                    ..Default::default()
+                },
+                cmp: SelectComparison::Gt,
+                test_value_is_rhs: false,
+                branches_swapped: false,
+            },
+            Case {
+                threshold: |t| ConditionThreshold {
+                    greater_than_or_equal_to: Some(t),
+                    ..Default::default()
+                },
+                cmp: SelectComparison::Ge,
+                test_value_is_rhs: false,
+                branches_swapped: false,
+            },
+            Case {
+                threshold: |t| ConditionThreshold {
+                    equal_to: Some(t),
+                    ..Default::default()
+                },
+                cmp: SelectComparison::Eq,
+                test_value_is_rhs: false,
+                branches_swapped: false,
+            },
+            Case {
+                threshold: |t| ConditionThreshold {
+                    not_equal_to: Some(t),
+                    ..Default::default()
+                },
+                cmp: SelectComparison::Eq,
+                test_value_is_rhs: false,
+                branches_swapped: true,
+            },
+        ];
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let threshold_value = 40.0;
+        for case in cases {
+            let mut sugared = base.clone();
+            // Both branch values must be positive: this fixture's clearance requires it, and this
+            // test only cares about the operand/branch swap logic, not domain-error suppression
+            // (covered separately by `condition_preserves_select_domain_error_suppression_in_
+            // individual_parameters`).
+            sugared.scientific_model.individual_parameters[0].expression = Expression::Condition {
+                test_value: Box::new(covariate("WT")),
+                threshold: Box::new((case.threshold)(threshold_value)),
+                then: Box::new(const_expr(2.0)),
+                otherwise: Box::new(const_expr(1.0)),
+            };
+
+            let (lhs, rhs) = if case.test_value_is_rhs {
+                (const_expr(threshold_value), covariate("WT"))
+            } else {
+                (covariate("WT"), const_expr(threshold_value))
+            };
+            let (then, otherwise) = if case.branches_swapped {
+                (const_expr(1.0), const_expr(2.0))
+            } else {
+                (const_expr(2.0), const_expr(1.0))
+            };
+            let mut hand_written = base.clone();
+            hand_written.scientific_model.individual_parameters[0].expression =
+                Expression::Select {
+                    cmp: case.cmp,
+                    lhs: Box::new(lhs),
+                    rhs: Box::new(rhs),
+                    then: Box::new(then),
+                    otherwise: Box::new(otherwise),
+                };
+
+            let sugared_plan = sugared.compile().expect("condition sugar compiles");
+            let hand_plan = hand_written
+                .compile()
+                .expect("hand-written select compiles");
+            // `Condition` never survives compile(): the reported model is the original sugar.
+            assert!(matches!(
+                sugared_plan.model.individual_parameters[0].expression,
+                Expression::Condition { .. }
+            ));
+            for wt in [10.0, 39.0, 40.0, 41.0, 100.0] {
+                let sugared_bound = sugared_plan
+                    .clone()
+                    .with_covariates(&BTreeMap::from([(SemanticId("WT".into()), wt)]))
+                    .unwrap();
+                let hand_bound = hand_plan
+                    .clone()
+                    .with_covariates(&BTreeMap::from([(SemanticId("WT".into()), wt)]))
+                    .unwrap();
+                let eta = [0.0, 0.0, 0.0];
+                let sugared_value = sugared_bound
+                    .individual_values(&eta)
+                    .unwrap()
+                    .clearance
+                    .value;
+                let hand_value = hand_bound.individual_values(&eta).unwrap().clearance.value;
+                assert_eq!(
+                    sugared_value, hand_value,
+                    "cmp={:?} wt={wt}: condition sugar disagrees with its hand-written select",
+                    case.cmp
+                );
+            }
+        }
+    }
+
+    /// Issue #187, Stage 1: exactly one of the six comparison fields must be present — zero or
+    /// several is an explicit desugar-time error, not a silently-picked first match.
+    #[test]
+    fn condition_rejects_zero_or_multiple_comparison_fields() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        for threshold in [
+            ConditionThreshold::default(),
+            ConditionThreshold {
+                less_than: Some(1.0),
+                greater_than: Some(2.0),
+                ..Default::default()
+            },
+        ] {
+            let mut package = base.clone();
+            package.scientific_model.individual_parameters[0].expression = Expression::Condition {
+                test_value: Box::new(covariate("WT")),
+                threshold: Box::new(threshold),
+                then: Box::new(const_expr(1.0)),
+                otherwise: Box::new(const_expr(0.0)),
+            };
+            let error = package.compile().unwrap_err().to_string();
+            assert!(error.contains("exactly one"), "{error}");
+        }
+    }
+
+    /// Issue #187, Stage 1: `condition` desugars into `Select`, which only ever evaluates its
+    /// chosen branch — so a domain error in the untaken branch must not surface, exactly as it
+    /// already doesn't inside a likelihood expression, now checked for an individual-parameter
+    /// expression too (new territory: this contract was never exercised outside likelihoods
+    /// before this issue).
+    #[test]
+    fn condition_preserves_select_domain_error_suppression_in_individual_parameters() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let mut package = base;
+        // WT >= 40 -> fixed(CL); otherwise -> log(-1), a domain error that must never be reached.
+        package.scientific_model.individual_parameters[0].expression = Expression::Condition {
+            test_value: Box::new(covariate("WT")),
+            threshold: Box::new(ConditionThreshold {
+                greater_than_or_equal_to: Some(40.0),
+                ..Default::default()
+            }),
+            then: Box::new(fixed("CL")),
+            otherwise: Box::new(Expression::Log {
+                arg: Box::new(const_expr(-1.0)),
+            }),
+        };
+        let plan = package.compile().expect("condition compiles");
+        let bound = plan
+            .with_covariates(&BTreeMap::from([(SemanticId("WT".into()), 70.0)]))
+            .unwrap();
+        // Must not error: the `otherwise` branch (`log(-1)`) is never evaluated when WT >= 40.
+        bound.individual_values(&[0.0, 0.0, 0.0]).expect(
+            "the untaken otherwise branch's domain error must not surface when the condition holds",
+        );
     }
 
     #[test]

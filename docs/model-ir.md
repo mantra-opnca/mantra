@@ -110,13 +110,37 @@ decided on plain values and is not differentiated. That is exact rather than a s
 convention only because `lhs` and `rhs` may read nothing but constants, a declared covariate, and
 the record's data (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summary`,
 `has_summary`), which the compiler enforces: a condition that read a parameter, random
-effect, prediction, or state would make the likelihood a discontinuous function of the
+effect, prediction, or state would make the branch a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
-exact floating-point equality, intended for integer-valued data (zero inflation). `select`,
-`lbeta`, `lgamma_p`, `lgamma_q`, `lgamma_ix`, `ln_lgamma_p`, `ln_lgamma_q`, `ln_lgamma_ix`, and
-`logsumexp` are legal only inside likelihood expressions, not in individual-parameter definitions
-or a `generic_ode` component's `derivatives`. `trigamma` has no such restriction: like
-`lgamma`/`digamma`, it is legal anywhere an expression is.
+exact floating-point equality, intended for integer-valued data (zero inflation). `select` is
+legal inside likelihood expressions and individual-parameter definitions alike (issue #187,
+Stage 1); it is not yet legal inside a `generic_ode` component's `derivatives` (issue #187,
+Stage 2 — the tape has no branch-execution support yet). `lbeta`, `lgamma_p`, `lgamma_q`,
+`lgamma_ix`, `ln_lgamma_p`, `ln_lgamma_q`, `ln_lgamma_ix`, and `logsumexp` remain legal only
+inside likelihood expressions. `trigamma` has no such restriction: like `lgamma`/`digamma`, it is
+legal anywhere an expression is.
+
+`condition` — `{"op": "condition", "test_value", "<one of: less_than | less_than_or_equal_to |
+greater_than | greater_than_or_equal_to | equal_to | not_equal_to>": <number>, "then",
+"otherwise"}` — friendlier, structural sugar over `select` (issue #187): `test_value` is compared
+against exactly one of the six threshold fields, and *which field is present* encodes the
+comparison — never a DSL string embedded in a value (there is no `"condition": "lt(1)"`).
+Compiling desugars it into the equivalent `select` before any other compiler pass runs
+(`desugar_condition_sugar`), so it carries no evaluation, derivative, or tape-lowering code of its
+own, is legal wherever `select` is legal, and never survives to appear in a compiled
+`ExecutableModelPlan` (a reported/round-tripped model still shows the original `condition`, since
+`compile()` restores the undesugared input on the plan). Exactly one threshold field must be set;
+zero or several is a compile-time error. Example — an allometric exponent that switches at a
+weight threshold:
+```json
+{
+  "op": "condition",
+  "test_value": {"op": "covariate", "id": "WT"},
+  "greater_than_or_equal_to": 40.0,
+  "then": {"op": "constant", "value": 0.75},
+  "otherwise": {"op": "constant", "value": 1.0}
+}
+```
 
 Compilation resolves the graph into an `ExecutableModelPlan`. The current executable
 subset is exactly one structural component — the analytical linear one-compartment
@@ -465,10 +489,10 @@ time; existence, which kind of declaration it names, and that its declared missi
 `forbidden` are all checked once a population is bound
 (`mantra_engine::covariates::validate_plan_against_declarations`/`classify_plan_covariates`),
 mirroring `occasions::validate_rule_against_declarations`'s role for occasion rules. A covariate
-whose declaration admits a missing state cannot yet be read directly — there is no way to branch
-on it (`select` is not legal outside a likelihood expression; general conditional support is issue
-#187, which is blocked on this one) — so the declaration itself must be `forbidden`-missingness to
-be read this way.
+whose declaration admits a missing state cannot yet be read directly: `select`/`condition` (issue
+#187, Stage 1) let a model branch on a covariate's *value*, but there is still no leaf for whether
+one was even supplied — that gap is unresolved (a future stage, not this one) — so the declaration
+itself must be `forbidden`-missingness to be read this way.
 
 An `id` resolves one of two ways:
 
@@ -518,11 +542,10 @@ An `id` resolves one of two ways:
       `SeriesInterpolator::value_at` doc comment has the concrete collapse case).
 
     `generic_ode` evaluates `smooth` as a genuine continuous function of integration time inside
-    the right-hand side — but only for its first-order (`ForwardValue`) driver (`simulate`/
+    the right-hand side, across every driver — first-order (`ForwardValue`; `simulate`/
     `evaluate-population`/diagnostics/information, and `mantra fit --eta-optimizer
-    fisher-scoring`); the `DampedNewton` (fit's default eta-optimizer) and joint higher-order
-    drivers reject a `smooth`-imputed covariate explicitly rather than silently treating it as a
-    per-segment constant (issue #215, open). `one_compartment_linear`/`mammillary_linear` have no
+    fisher-scoring`) and, since issues #215/#217, the `DampedNewton` (fit's default eta-optimizer)
+    and joint higher-order drivers too. `one_compartment_linear`/`mammillary_linear` have no
     continuously-varying-coefficient solution form, so they instead resample the interpolation
     (whichever `curve`) at every one of the subject's own event times — a genuine, named
     approximation the CLI warns about, never applies silently.

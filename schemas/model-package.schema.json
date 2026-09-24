@@ -828,7 +828,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A declared per-subject covariate's value (issue #60, Stage 1): data, never a function of\nthe parameters, and — unlike `Lag`/`Summary` — subject-constant rather than record-derived,\nso it is legal everywhere an expression is legal (individual-parameter definitions,\n`generic_ode` `derivatives`, and likelihood expressions alike), not just inside likelihood\nexpressions. `id` is resolved against the bound event document's declared covariates, never\nchecked by `compile()` alone (model and data are separate artifacts, exactly like an\n`Endpoint` id) — an unbound or missing-capable covariate is a binding-time error. Reading a\nseries-backed (time-varying) covariate through this leaf is not yet supported (issue #60,\nStage 2).",
+          "description": "A declared per-subject covariate's value (issue #60, Stage 1): data, never a function of\nthe parameters, and — unlike `Lag`/`Summary` — subject-constant rather than record-derived,\nso it is legal everywhere an expression is legal (individual-parameter definitions,\n`generic_ode` `derivatives`, and likelihood expressions alike), not just inside likelihood\nexpressions. `id` is resolved against the bound event document's declared covariates, never\nchecked by `compile()` alone (model and data are separate artifacts, exactly like an\n`Endpoint` id) — an unbound or missing-capable covariate is a binding-time error. A\nseries-backed (time-varying) covariate resolves through this same leaf, its declared\nimputation (`step_forward`/`step_backward`/`smooth`) deciding its value between declared\noccurrences (issue #60, Stages 2/3, all shipped).",
           "properties": {
             "id": {
               "type": "string"
@@ -1507,7 +1507,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided\non plain values, so it is not differentiated: only the chosen branch contributes derivatives.\nThat is exact — not a subgradient convention — because `lhs` and `rhs` may only read data\n(`observation`, `lloq`) and constants, never a parameter, so the condition cannot change\nunder a parameter perturbation. Legal only inside likelihood expressions.",
+          "description": "Picks `then` when `lhs <cmp> rhs` holds and `otherwise` otherwise. The comparison is decided\non plain values, so it is not differentiated: only the chosen branch contributes derivatives.\nThat is exact — not a subgradient convention — because `lhs` and `rhs` may only read data\n(`observation`, `lloq`, and — issue #187 — a declared covariate) and constants, never a\nparameter, so the condition cannot change under a parameter perturbation. Legal inside\nlikelihood expressions and individual-parameter expressions (issue #187, Stage 1); not yet\nlegal inside a `generic_ode` component's `derivatives` (issue #187, Stage 2).",
           "properties": {
             "cmp": {
               "$ref": "#/$defs/SelectComparison"
@@ -1534,6 +1534,74 @@
             "cmp",
             "lhs",
             "rhs",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Structural, non-DSL sugar for a single-comparison if/else (issue #187): `test_value` is\ncompared against exactly one of the six threshold fields below — the comparison is encoded\nby which field is present, never by a DSL string embedded in a value (e.g. never\n`condition=\"lt(1)\"`). Validated and desugared into an equivalent `Select` by\n`ScientificModel::compile()`'s `desugar_condition_sugar` pass, which runs before any other\ncompiler pass — so this variant carries no evaluation, derivative, or tape-lowering code of\nits own, and never survives to appear in a compiled `ExecutableModelPlan`. Every leaf-\nlegality and domain restriction `Select`'s own `lhs`/`rhs` enforce apply identically to\n`test_value` once desugared.",
+          "properties": {
+            "equal_to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "greater_than": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "greater_than_or_equal_to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "less_than": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "less_than_or_equal_to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "not_equal_to": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "op": {
+              "const": "condition",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "test_value": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "test_value",
             "then",
             "otherwise"
           ],
@@ -3827,7 +3895,7 @@
       ]
     },
     "SeriesImputation": {
-      "description": "How a series-backed covariate resolves at a query time between (or outside) its own declared\noccurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level\n(`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to\ninterpolate a time-varying value between its declared occurrences is a modeling assumption, not\na fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which\ngenuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the\nevent document) — it belongs with the model, exactly like a structural or error-model choice\nwould.\n\n`StepForward` (default) is \"in force from its own record onward\" (LOCF), kept as the default so\nevery model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying\nbefore the first declared occurrence is a runtime error — there is nothing to carry forward from\nyet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent.\n\n`Smooth` interpolates between consecutive declared points along a declared [`SmoothCurve`]\nshape, flat before the first and after the last — an explicit nonsmooth-at-the-declared-points\nconvention, not an approximation of some hidden underlying smoother curve, matching\n`abs`/`min`/`max`'s existing documented kink convention. Only `generic_ode` evaluates it as a\ngenuine continuous function of integration time inside the ODE right-hand side (its\nfirst-order driver only — `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/\n`HigherOrderDual` drivers explicitly reject it rather than silently treat it as a per-segment\nconstant); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time\nas an explicit approximation (their closed-form solution has no continuously-varying-coefficient\nform), which the CLI surfaces as a warning, never silently.\n\n`Smooth`'s own wire shape is `{\"smooth\": {\"curve\": \"linear\" | \"log\"}}` (`curve` optional,\ndefaulting to `linear`) — not the bare string `\"smooth\"` the unit variants get, because the\ncurve toggle needs somewhere to live; there is no implicit \"smooth means linear\" left\nunstated.",
+      "description": "How a series-backed covariate resolves at a query time between (or outside) its own declared\noccurrences (issue #60, Stage 2/3). Declared once per covariate id at the model level\n(`ScientificModel::covariates`), never on the event document's own `SeriesDeclaration`: how to\ninterpolate a time-varying value between its declared occurrences is a modeling assumption, not\na fact about what was measured, so — unlike *whether* a covariate is time-varying at all, which\ngenuinely is a fact about the data (a `CovariateDeclaration` vs. a `SeriesDeclaration` in the\nevent document) — it belongs with the model, exactly like a structural or error-model choice\nwould.\n\n`StepForward` (default) is \"in force from its own record onward\" (LOCF), kept as the default so\nevery model that doesn't declare an id in `covariates` keeps exactly today's behavior. Querying\nbefore the first declared occurrence is a runtime error — there is nothing to carry forward from\nyet.\n\n`StepBackward` (NOCB) is its structural mirror: a declared value is in force *from the previous\nrecord onward* (`StepForward`'s own convention is \"from its own record onward\"), so a leading\ngap before any occurrence is filled by the first known value (well-defined, not an error)\nrather than the trailing gap `StepForward` fills; both extend flat past their own last declared\nrecord, since there is nothing further to carry either direction once the data runs out. Which\nof the two neighboring values applies at an exact shared declared instant is this same kind of\nexplicit, named convention as `StepForward`'s own tie behavior — not a claim that either is\nmore \"correct\" — matching `abs`/`min`/`max`'s documented kink-convention precedent.\n\n`Smooth` interpolates between consecutive declared points along a declared [`SmoothCurve`]\nshape, flat before the first and after the last — an explicit nonsmooth-at-the-declared-points\nconvention, not an approximation of some hidden underlying smoother curve, matching\n`abs`/`min`/`max`'s existing documented kink convention. Only `generic_ode` evaluates it as a\ngenuine continuous function of integration time inside the ODE right-hand side, across every\ndriver including `crates/mantra-engine/src/ode.rs`'s `SecondOrderDual`/`HigherOrderDual`\n(issues #215/#217); `one_compartment_linear`/`mammillary_linear` instead resample it at every event time\nas an explicit approximation (their closed-form solution has no continuously-varying-coefficient\nform), which the CLI surfaces as a warning, never silently.\n\n`Smooth`'s own wire shape is `{\"smooth\": {\"curve\": \"linear\" | \"log\"}}` (`curve` optional,\ndefaulting to `linear`) — not the bare string `\"smooth\"` the unit variants get, because the\ncurve toggle needs somewhere to live; there is no implicit \"smooth means linear\" left\nunstated.",
       "oneOf": [
         {
           "enum": [
