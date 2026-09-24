@@ -23,9 +23,9 @@ use mantra_types::{MantraError, Result};
 
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, fixed_effect_metric, full_gradient,
-    full_gradient_with_sensitivities, is_step_acceptable_armijo, mixture_weight_chart_point,
-    omega_expected_information_metric, read_coordinates, residual_expected_information_metric,
-    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, OptimizerKind,
+    full_gradient_with_sensitivities, is_step_acceptable_armijo, omega_expected_information_metric,
+    read_coordinates, residual_expected_information_metric, validate_eta_predictor_policy,
+    FitConfig, FitIteration, FitResult, OptimizerKind,
 };
 
 /// Fits the population model using Riemannian BFGS (R-BFGS) on the product manifold.
@@ -36,7 +36,21 @@ pub fn fit_rbfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rbfgs")?;
-    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_rbfgs")?;
+    // Issue #175: mirrors `fit_rtr`'s own restriction — the class-marginalized closure
+    // `full_gradient`/`assemble_metric` dispatch to only covers the dense `FullImplicitClosure`
+    // backend with no eta-predictor warm start.
+    if initial.population_mixture.is_some()
+        && (policy.eta_predictor != EtaPredictorMode::Off
+            || policy.laplace_gradient_backend
+                != mantra_model::LaplaceGradientBackend::FullImplicitClosure)
+    {
+        return Err(MantraError::Unsupported(
+            "fit_rbfgs does not yet support fitting a population_mixture model (issue #175) with \
+a non-default eta_predictor or laplace_gradient_backend policy — only the default \
+FullImplicitClosure backend with eta_predictor::Off is supported"
+                .into(),
+        ));
+    }
     validate_eta_predictor_policy(OptimizerKind::Rbfgs, policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
@@ -455,16 +469,23 @@ pub(crate) fn assemble_metric(
     let omega_metric = omega_expected_information_metric(model, population, policy, step, cache)?;
     let residual_metric =
         residual_expected_information_metric(model, population, policy, step, cache)?;
-    // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block has no Fisher-type
-    // expected-information derivation yet (that needs its own E[score score^T] in weight-space,
-    // a separate piece of work from this session's exact observed gradient/Hessian) — an identity
-    // block is a documented simplification, not a claim that it is the right scale. It only
-    // shapes the trust-region ball's weight-direction radius; the actual step still comes from the
-    // exact Hessian action (`full_gradient_and_hessian`), so this cannot silently misdirect the
-    // step, only misjudge how far to trust it in that one block.
-    let weight_dimension = mixture_weight_chart_point(model)?
-        .map(|point| point.coordinate_dimension())
-        .unwrap_or(0);
+    // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block has no closed-form
+    // Fisher-type expected-information derivation (no exact `E[score score^T]` exists for a K-way
+    // class marginal in general — the same reason the plan is already declared
+    // `ExpectedInformationSupport::MonteCarloScore`). `mixture_weight_bhhh_metric` gives the
+    // documented treatment for that case instead: an observed-data BHHH/empirical-score-outer-
+    // product estimator built from the already-computed per-subject weight scores (see its own doc
+    // comment for how this differs in mechanism from `monte_carlo_score_information`'s simulated-
+    // replicate estimator for the other three blocks).
+    let weight_metric = if matches!(
+        model.population_mixture.as_ref().map(|m| &m.weights),
+        Some(mantra_model::MixtureWeights::Fit { .. })
+    ) {
+        crate::mixture_weight_bhhh_metric(model, population, policy)?
+    } else {
+        Vec::new()
+    };
+    let weight_dimension = weight_metric.len();
 
     let p = fixed_metric.len();
     let o = omega_metric.len();
@@ -488,7 +509,9 @@ pub(crate) fn assemble_metric(
         }
     }
     for i in 0..weight_dimension {
-        g[p + o + r + i][p + o + r + i] = 1.0;
+        for j in 0..weight_dimension {
+            g[p + o + r + i][p + o + r + j] = weight_metric[i][j];
+        }
     }
 
     // Ridge regularization to ensure strict positive-definiteness

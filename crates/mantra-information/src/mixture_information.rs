@@ -202,6 +202,17 @@ fn subject_mixture_closure(
     })
 }
 
+/// One subject's own additive contribution to [`PopulationMixtureWeightBlock::gradient`], in the
+/// same `(K-1)`-dim additive-log-ratio chart coordinates — issue #175's weight-block BHHH/empirical
+/// score metric (`mantra_fit::mixture_weight_bhhh_metric`) sums the outer product of these across
+/// subjects, mirroring how `monte_carlo_score_information`'s own per-subject theta score already
+/// backs the fixed/omega/residual blocks' Monte Carlo metric for a mixture plan.
+#[derive(Debug, Clone)]
+pub struct SubjectMixtureWeightGradientContribution {
+    pub subject: SubjectId,
+    pub values: Vec<f64>,
+}
+
 /// The additive-log-ratio (`mantra_manifolds::ProbabilitySimplexPoint`) weight-block gradient,
 /// Hessian, and cross-block with `theta`, present only when `mixture.weights` is
 /// `MixtureWeights::Fit`. `K - 1` coordinates: `ProbabilitySimplexPoint::coordinates`'s own
@@ -212,6 +223,10 @@ pub struct PopulationMixtureWeightBlock {
     pub hessian: Vec<Vec<f64>>,
     /// `(K-1) x theta_dim`: `d²(marginal_nll)/d(phi_a)/d(theta_c)`.
     pub theta_cross: Vec<Vec<f64>>,
+    /// Each subject's own additive contribution to `gradient` — `subject_scores.iter().map(|s|
+    /// &s.values).fold(vec![0.0; K-1], ...)` equals `gradient` exactly, since this is a pure
+    /// decomposition of an already-additive sum, not a new quantity.
+    pub subject_scores: Vec<SubjectMixtureWeightGradientContribution>,
 }
 
 /// The full result of [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`]:
@@ -436,10 +451,33 @@ theta"
             }
         }
 
+        // Per-subject phi-space score (issue #175's weight-block BHHH metric): chart-chain each
+        // subject's own natural `weight_gradient` (already computed by `subject_mixture_closure`,
+        // summed into `weight_gradient_natural` above) through the *same* population-level
+        // `jacobian` — the simplex point is a population, not per-subject, quantity, so one
+        // jacobian applies to every subject. This is a pure decomposition of the additive sum
+        // already computed above, not a new per-subject evaluation.
+        let subject_scores: Vec<SubjectMixtureWeightGradientContribution> = results
+            .iter()
+            .map(|(subject_id, closure)| {
+                let mut phi_score = vec![0.0; free_dim];
+                for (class_index, weight_gradient) in closure.weight_gradient.iter().enumerate() {
+                    for (a, phi) in phi_score.iter_mut().enumerate() {
+                        *phi += weight_gradient * jacobian[class_index][a];
+                    }
+                }
+                SubjectMixtureWeightGradientContribution {
+                    subject: subject_id.clone(),
+                    values: phi_score,
+                }
+            })
+            .collect();
+
         Some(PopulationMixtureWeightBlock {
             gradient: phi_gradient,
             hessian: phi_hessian,
             theta_cross: phi_theta_cross,
+            subject_scores,
         })
     } else {
         None
@@ -564,6 +602,43 @@ mod tests {
             records.push(EventRecord {
                 endpoint: None,
                 subject: SubjectId("s2".into()),
+                time,
+                order: None,
+                source_row: i + 1,
+                event: EventKind::Observation { value },
+            });
+        }
+        compile_events(&records).unwrap()
+    }
+
+    /// Just subject `s1`'s own records from [`mixture_population`] — an independent, one-subject
+    /// population for the per-subject weight-score FD oracle below. Because the marginal NLL is
+    /// additive across subjects and each subject's own posterior/gradient never depends on any
+    /// other subject, `s1`'s contribution computed here must equal `s1`'s contribution when the
+    /// full two-subject `mixture_population()` is used instead — a property the sum-consistency
+    /// test also checks directly.
+    fn single_subject_mixture_population() -> SegmentedPopulation {
+        let mut records = vec![EventRecord {
+            endpoint: None,
+            subject: SubjectId("s1".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::ExtravascularDose { amount: 100.0 },
+        }];
+        for (i, (time, value)) in [
+            (0.5, 3.0_f64),
+            (1.0, 4.2),
+            (2.0, 3.6),
+            (4.0, 1.9),
+            (8.0, 0.5),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
                 time,
                 order: None,
                 source_row: i + 1,
@@ -859,6 +934,119 @@ mod tests {
             "weight-theta cross (0,0): analytic={}, fd={mixed}",
             weight.theta_cross[0][0]
         );
+    }
+
+    /// Issue #175's weight-block BHHH metric needs `PopulationMixtureWeightBlock::subject_scores`
+    /// to actually decompose `gradient` — a pure elementwise-sum check, not an FD oracle (that's
+    /// the next test), but the one most likely to catch an indexing bug in the per-subject pass.
+    #[test]
+    fn population_mixture_weight_subject_scores_sum_to_the_population_gradient() {
+        let mut model = mixture_fixture();
+        model.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
+            initial: vec![0.35, 0.65],
+        };
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        let weight = closure
+            .weight
+            .as_ref()
+            .expect("MixtureWeights::Fit produces a weight block");
+        assert_eq!(weight.subject_scores.len(), population.subjects.len());
+
+        let mut summed = vec![0.0; weight.gradient.len()];
+        for contribution in &weight.subject_scores {
+            assert_eq!(contribution.values.len(), weight.gradient.len());
+            for (total, value) in summed.iter_mut().zip(&contribution.values) {
+                *total += value;
+            }
+        }
+        for (a, (total, expected)) in summed.iter().zip(&weight.gradient).enumerate() {
+            assert!(
+                (total - expected).abs() < 1e-10,
+                "phi gradient sum mismatch at a={a}: summed subject scores={total}, population \
+gradient={expected}"
+            );
+        }
+    }
+
+    /// Independent per-subject oracle for `subject_scores`: on a **one-subject** population,
+    /// finite-difference *that subject's own* marginal NLL term in `phi` directly (the same
+    /// FD-oracle pattern `population_mixture_weight_gradient_hessian_and_cross_term_match_finite_difference_oracle`
+    /// already uses at the population level, restricted to one subject) — a genuinely independent
+    /// check, not a weaker "doesn't panic" test, and distinct from the sum-consistency check above
+    /// (which would pass even if every per-subject score were wrong in the same way).
+    #[test]
+    fn population_mixture_subject_weight_score_matches_independent_single_subject_finite_difference_oracle(
+    ) {
+        let mut model = mixture_fixture();
+        let initial_weights = vec![0.35, 0.65];
+        model.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
+            initial: initial_weights.clone(),
+        };
+        let population = single_subject_mixture_population();
+        let policy = RuntimePolicy::default();
+        let num_classes = 2;
+
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        let weight = closure
+            .weight
+            .as_ref()
+            .expect("MixtureWeights::Fit produces a weight block");
+        assert_eq!(weight.subject_scores.len(), 1);
+        let subject_score = &weight.subject_scores[0].values;
+
+        // On a one-subject population, that subject's own score must equal the population
+        // gradient exactly (it's the only contributor) — checked here as a sanity precondition
+        // for treating `subject_score` and `weight.gradient` as the same FD target below.
+        for (a, (subject_value, population_value)) in
+            subject_score.iter().zip(&weight.gradient).enumerate()
+        {
+            assert!(
+                (subject_value - population_value).abs() < 1e-10,
+                "single-subject score should equal the population gradient at a={a}: \
+subject={subject_value}, population={population_value}"
+            );
+        }
+
+        let theta0 = theta_coordinates(&model);
+        let phi0 = mantra_manifolds::ProbabilitySimplexPoint::new(initial_weights)
+            .unwrap()
+            .coordinates()
+            .unwrap();
+        assert_eq!(phi0.len(), 1, "2 classes -> 1 free simplex coordinate");
+        let objective = |phi: &[f64]| {
+            population_marginal_laplace_nll(
+                &apply_theta_and_weights(&model, &theta0, phi, num_classes),
+                &population,
+                &policy,
+            )
+        };
+
+        let h = 1e-4;
+        for a in 0..phi0.len() {
+            let mut plus = phi0.clone();
+            let mut minus = phi0.clone();
+            plus[a] += h;
+            minus[a] -= h;
+            let fd = (objective(&plus) - objective(&minus)) / (2.0 * h);
+            let analytic = subject_score[a];
+            assert!(
+                (analytic - fd).abs() < 1e-2 * fd.abs().max(1.0),
+                "subject phi score a={a}: analytic={analytic}, fd={fd}"
+            );
+        }
     }
 
     #[test]

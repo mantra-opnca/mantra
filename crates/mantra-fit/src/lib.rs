@@ -329,13 +329,17 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    // Issue #175: `Rtr`, `Bfgs`, `Lbfgs`, and `Euclidean` are the optimizers wired for
+    // Issue #175: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, and `Rbfgs` are the optimizers wired for
     // `population_mixture` fitting so far (and even then, only the default
     // `FullImplicitClosure`/`eta_predictor::Off` policy combination — each of their own entry
     // points rejects the rest); every other `OptimizerKind` still needs the blanket reject here.
     if !matches!(
         optimizer,
-        OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs | OptimizerKind::Euclidean
+        OptimizerKind::Rtr
+            | OptimizerKind::Bfgs
+            | OptimizerKind::Lbfgs
+            | OptimizerKind::Euclidean
+            | OptimizerKind::Rbfgs
     ) {
         mantra_engine::reject_population_mixture_for_fitting(initial, "fit_with_optimizer")?;
     }
@@ -1310,6 +1314,52 @@ fn empirical_score_residual_metric(
                 .iter()
                 .filter_map(|(subject, sa)| scores[b].get(subject).map(|sb| sa * sb))
                 .sum();
+        }
+    }
+    Ok(values)
+}
+
+/// Issue #175: the `MixtureWeights::Fit` simplex block's Riemannian metric, for `Rbfgs`/`Rtr`'s
+/// `assemble_metric` and `NaturalGradient`/`Fisher`'s weight-block direction. A BHHH/empirical-
+/// score-outer-product estimator — `sum_i s_i s_i^T`, `s_i` each subject's own additive-log-ratio-
+/// chart weight score (`PopulationMixtureWeightBlock::subject_scores`, already computed inside the
+/// class-marginalized closure, no extra evaluation here) — in the same style as
+/// `empirical_score_residual_metric` above, and consistent with `population_mixture` already being
+/// declared `ExpectedInformationSupport::MonteCarloScore` (`uses_monte_carlo_information()`): there
+/// is no closed-form expected Fisher information for a K-way class marginal in general, so this is
+/// the documented treatment for this block, not a stopgap. Distinct in mechanism from
+/// `monte_carlo_score_information`'s own mixture branch, which estimates the fixed/omega/residual
+/// blocks' metric from **simulated replicates** of the data (a genuine Monte Carlo expectation);
+/// this is instead an **observed-data** BHHH estimator (no simulation, built entirely from the
+/// realized data's own per-subject scores) — both are legitimate `MonteCarloScore`-family
+/// estimators of the same underlying object, via different mechanisms, and should not be conflated.
+fn mixture_weight_bhhh_metric(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<Vec<Vec<f64>>> {
+    if model.population_mixture.is_none() {
+        return Err(MantraError::Unsupported(
+            "mixture_weight_bhhh_metric needs a population_mixture-bearing plan".into(),
+        ));
+    }
+    let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+        model, population, policy,
+    )?;
+    let weight = closure.weight.ok_or_else(|| {
+        MantraError::Numerical(
+            "mixture_weight_bhhh_metric: population_mixture plan has no weight block — \
+mixture.weights must be MixtureWeights::Fit"
+                .into(),
+        )
+    })?;
+    let dimension = weight.gradient.len();
+    let mut values = vec![vec![0.0; dimension]; dimension];
+    for contribution in &weight.subject_scores {
+        for (row, sa) in values.iter_mut().zip(&contribution.values) {
+            for (cell, sb) in row.iter_mut().zip(&contribution.values) {
+                *cell += sa * sb;
+            }
         }
     }
     Ok(values)

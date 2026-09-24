@@ -1,0 +1,81 @@
+//! Issue #175: `population_mixture` fitting under the `Rbfgs` optimizer, unblocked by the
+//! weight-block BHHH metric (`mantra_fit::mixture_weight_bhhh_metric`, wired into `rbfgs.rs`'s
+//! `assemble_metric`) — `Rbfgs` already had the exact gradient/Hessian and metric-dimension-aware
+//! plumbing for a mixture plan; only the weight block's identity placeholder blocked it.
+
+#[path = "support/population_mixture.rs"]
+mod support;
+
+use mantra_fit::OptimizerKind;
+use serde_json::json;
+use support::{fit, fixed_value, two_class_mixture_model, CL_FAST, CL_SLOW};
+
+/// `Rbfgs` separates `CL_SLOW`/`CL_FAST` from a slightly asymmetric start — mirrors
+/// `population_mixture_recovery_lbfgs`'s own starting-point rationale (a quasi-Newton method
+/// building its own curvature estimate from BFGS updates, not `Rtr`'s exact trust-region Hessian,
+/// so it needs the same symmetry-breaking start). A smaller offset than `Lbfgs`'s own `±0.2`:
+/// `Rbfgs`'s Riemannian metric (including the Monte Carlo-estimated fixed-effect block a mixture
+/// plan uses) is noisier than `Lbfgs`'s plain gradient, and `±0.2` occasionally drove a subject's
+/// conditional-mode search to a non-positive-definite failure partway through the fit; `±0.05` is
+/// still a materially wrong, shared-looking guess relative to the true 6.0 separation.
+#[test]
+fn population_mixture_recovery_rbfgs() {
+    let midpoint = 0.5 * (CL_SLOW + CL_FAST);
+    let slow_start = midpoint - 0.05;
+    let fast_start = midpoint + 0.05;
+    let initial = two_class_mixture_model(
+        slow_start,
+        fast_start,
+        json!({"kind": "fixed", "values": [0.5, 0.5]}),
+    );
+    let population = support::balanced_truth_population();
+
+    let result = fit(&initial, &population, OptimizerKind::Rbfgs, 60);
+    let cl_slow = fixed_value(&result, "CL_SLOW");
+    let cl_fast = fixed_value(&result, "CL_FAST");
+    let (low, high) = (cl_slow.min(cl_fast), cl_slow.max(cl_fast));
+
+    assert!(
+        (low - CL_SLOW).abs() < 0.5 * (slow_start - CL_SLOW).abs(),
+        "the lower class-typical clearance should move materially closer to {CL_SLOW}: started at \
+{slow_start}, fitted to {low}"
+    );
+    assert!(
+        (high - CL_FAST).abs() < 0.5 * (fast_start - CL_FAST).abs(),
+        "the higher class-typical clearance should move materially closer to {CL_FAST}: started \
+at {fast_start}, fitted to {high}"
+    );
+}
+
+/// `Rbfgs` + `MixtureWeights::Fit`: recovers the unbalanced 0.3/0.7 split from a misspecified
+/// 0.5/0.5 starting guess — direct evidence the weight-block BHHH metric (replacing the old
+/// identity placeholder) makes the trust-region-free R-BFGS step behave sensibly, not just that
+/// the metric is FD-exact in isolation (`mixture_information.rs`'s own tests cover that).
+#[test]
+fn population_mixture_recovery_weights_rbfgs() {
+    let initial = two_class_mixture_model(
+        CL_SLOW,
+        CL_FAST,
+        json!({"kind": "fit", "initial": [0.5, 0.5]}),
+    );
+    let population = support::truth_population(3);
+
+    let result = fit(&initial, &population, OptimizerKind::Rbfgs, 60);
+    let fitted_mixture = result
+        .model
+        .population_mixture
+        .as_ref()
+        .expect("fitted model keeps its population_mixture");
+    let weights = fitted_mixture.weights.values();
+    let (w_slow, w_fast) = (weights[0], weights[1]);
+
+    let true_w_slow = 0.3_f64;
+    assert!(
+        (w_slow - true_w_slow).abs() < 0.5 * (0.5 - true_w_slow).abs(),
+        "w_slow should move materially closer to {true_w_slow}: fitted to {w_slow}"
+    );
+    assert!(
+        (w_slow + w_fast - 1.0).abs() < 1e-6,
+        "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
+    );
+}
