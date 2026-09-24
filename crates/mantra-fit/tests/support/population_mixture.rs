@@ -36,45 +36,13 @@ pub fn two_class_mixture_model(
     cl_fast_initial: f64,
     weights: Value,
 ) -> ExecutableModelPlan {
-    let document = json!({
-        "schema_version": "mantra.model-package/v1alpha5",
-        "scientific_model": {
-            "id": "population-mixture-two-class-recovery",
-            "parameters": [
-                {"id": "CL_SLOW", "value": cl_slow_initial, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
-                {"id": "CL_FAST", "value": cl_fast_initial, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
-                {"id": "V", "value": TRUE_V, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
-                {"id": "Ka", "value": TRUE_KA, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
-                {"id": "SIGMA_ADD", "value": 0.05, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
-                {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
-            ],
-            "random_effects": [
-                {"id": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KA"], "covariance": [[0.09, 0.01, 0.0], [0.01, 0.09, 0.0], [0.0, 0.0, 0.16]]}
-            ],
-            "individual_parameters": [
-                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
-                    {"op": "mixture_condition", "mixture": "COHORT", "equal_to": "SLOW",
-                     "then": {"op": "fixed", "id": "CL_SLOW"},
-                     "otherwise": {"op": "fixed", "id": "CL_FAST"}},
-                    {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}
-                ]}},
-                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "V"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]}},
-                {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "Ka"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KA"}}]}}
-            ],
-            "components": [
-                {"kind": "one_compartment_linear", "id": "PK", "administration": "extravascular_first_order", "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}
-            ],
-            "endpoints": [
-                {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}
-            ],
-            "population_mixture": {
-                "id": "COHORT",
-                "classes": [{"id": "SLOW"}, {"id": "FAST"}],
-                "weights": weights
-            }
-        },
-        "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
+    let mut document: Value = serde_json::from_slice(include_bytes!(
+        "../../../../validation/population_mixture/fixtures/two_class_recovery.model.json"
+    ))
+    .unwrap();
+    document["scientific_model"]["parameters"][0]["value"] = json!(cl_slow_initial);
+    document["scientific_model"]["parameters"][1]["value"] = json!(cl_fast_initial);
+    document["scientific_model"]["population_mixture"]["weights"] = weights;
     load_model_package(serde_json::to_vec(&document).unwrap().as_slice())
         .unwrap()
         .package
@@ -86,34 +54,11 @@ pub fn two_class_mixture_model(
 /// The **naive control**: the same oral one-compartment structure, but a single shared `CL` with
 /// no `population_mixture` at all — what an analyst who missed the two-class structure would fit.
 pub fn naive_one_class_model(cl_initial: f64) -> ExecutableModelPlan {
-    let document = json!({
-        "schema_version": "mantra.model-package/v1alpha5",
-        "scientific_model": {
-            "id": "population-mixture-two-class-recovery-naive",
-            "parameters": [
-                {"id": "CL", "value": cl_initial, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
-                {"id": "V", "value": TRUE_V, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
-                {"id": "Ka", "value": TRUE_KA, "unit": {"symbol": "1/h"}, "domain": "positive", "role": "structural"},
-                {"id": "SIGMA_ADD", "value": 0.05, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
-                {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
-            ],
-            "random_effects": [
-                {"id": "IIV", "effects": ["ETA_CL", "ETA_V", "ETA_KA"], "covariance": [[0.09, 0.01, 0.0], [0.01, 0.09, 0.0], [0.0, 0.0, 0.16]]}
-            ],
-            "individual_parameters": [
-                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
-                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "V"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]}},
-                {"id": "Ka_i", "unit": {"symbol": "1/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "Ka"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_KA"}}]}}
-            ],
-            "components": [
-                {"kind": "one_compartment_linear", "id": "PK", "administration": "extravascular_first_order", "clearance": "CL_i", "volume": "V_i", "absorption_rate": "Ka_i"}
-            ],
-            "endpoints": [
-                {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}
-            ]
-        },
-        "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
+    let mut document: Value = serde_json::from_slice(include_bytes!(
+        "../../../../validation/population_mixture/fixtures/two_class_recovery_naive.model.json"
+    ))
+    .unwrap();
+    document["scientific_model"]["parameters"][0]["value"] = json!(cl_initial);
     load_model_package(serde_json::to_vec(&document).unwrap().as_slice())
         .unwrap()
         .package
@@ -351,33 +296,12 @@ pub fn generate_study1_replicate(seed: u64) -> Study1Replicate {
 /// genuinely a different (simpler, non-mixture) structure, not a degenerate case of the N-cohort
 /// mechanism, despite `nodes_and_weights(1)` collapsing to a single trivial node in isolation.
 pub fn study1_naive_pooled_model() -> ExecutableModelPlan {
-    let cl_start = STUDY1_TRUE_CL * 1.5;
-    let v_start = STUDY1_TRUE_V * 0.8;
-    let document = json!({
-        "schema_version": "mantra.model-package/v1alpha5",
-        "scientific_model": {
-            "id": "population-mixture-study1-naive-pooled",
-            "parameters": [
-                {"id": "CL", "value": cl_start, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
-                {"id": "V", "value": v_start, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
-                {"id": "SIGMA_PROP", "value": 0.15, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
-            ],
-            "random_effects": [
-                {"id": "UNUSED", "effects": ["ETA_UNUSED"], "covariance": [[1e-8]]}
-            ],
-            "individual_parameters": [
-                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "fixed", "id": "CL"}},
-                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
-            ],
-            "components": [
-                {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}
-            ],
-            "endpoints": [
-                {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
-            ]
-        },
-        "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
+    // Static: `cl_start = STUDY1_TRUE_CL * 1.5 = 0.45`, `v_start = STUDY1_TRUE_V * 0.8 = 2.4`,
+    // baked into the checked-in fixture — no runtime mutation needed (this builder takes no args).
+    let document: Value = serde_json::from_slice(include_bytes!(
+        "../../../../validation/population_mixture/fixtures/study1_naive_pooled.model.json"
+    ))
+    .unwrap();
     load_model_package(serde_json::to_vec(&document).unwrap().as_slice())
         .unwrap()
         .package
@@ -391,49 +315,18 @@ pub fn study1_naive_pooled_model() -> ExecutableModelPlan {
 /// `n^2` classes and Gauss-Hermite product weights (`crates/mantra-model/src/gauss_hermite.rs`).
 /// Starting values are perturbed away from truth so this is a genuine fit, not a no-op.
 pub fn study1_cohort_model(n: usize) -> ExecutableModelPlan {
-    let log_cl_start = STUDY1_TRUE_CL.ln() + 0.4;
-    let log_v_start = STUDY1_TRUE_V.ln() - 0.3;
-    let document = json!({
-        "schema_version": "mantra.model-package/v1alpha5",
-        "scientific_model": {
-            "id": "population-mixture-study1-cohort",
-            "parameters": [
-                {"id": "LOG_CL", "value": log_cl_start, "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
-                {"id": "OMEGA_CL", "value": 0.3, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
-                {"id": "LOG_V", "value": log_v_start, "unit": {"symbol": "1"}, "domain": "real", "role": "structural"},
-                {"id": "OMEGA_V", "value": 0.4, "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
-                {"id": "SIGMA_PROP", "value": 0.15, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
-            ],
-            // MANTRA's executable subset always requires exactly one subject-level
-            // random-effect block (structural, independent of population_mixture) — unlike the
-            // paper's own NONMEM "$OMEGA 0 FIX" for the cohort model, this dummy block is never
-            // referenced by CL_i/V_i at all, so it cannot compete with or absorb any of the
-            // between-subject spread the N-cohort discretization itself is meant to carry; it
-            // exists purely to satisfy the structural requirement, held at a fixed, tiny,
-            // never-fit covariance.
-            "random_effects": [
-                {"id": "UNUSED", "effects": ["ETA_UNUSED"], "covariance": [[1e-8]]}
-            ],
-            "individual_parameters": [
-                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "exp", "arg": {"op": "fixed", "id": "LOG_CL"}}},
-                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "exp", "arg": {"op": "fixed", "id": "LOG_V"}}}
-            ],
-            "components": [
-                {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}
-            ],
-            "endpoints": [
-                {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
-            ],
-            "gauss_hermite_cohort": {
-                "id": "COHORT",
-                "parameters": [
-                    {"typical_value": "LOG_CL", "spread": "OMEGA_CL", "order": n},
-                    {"typical_value": "LOG_V", "spread": "OMEGA_V", "order": n}
-                ]
-            }
-        },
-        "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
+    // Fixture bakes `log_cl_start = STUDY1_TRUE_CL.ln() + 0.4`, `log_v_start = STUDY1_TRUE_V.ln()
+    // - 0.3` directly (this builder's only variable input is `n`, the quadrature order). See the
+    // fixture's own comment on the dummy `UNUSED` random-effect block: MANTRA's executable subset
+    // always requires exactly one subject-level random-effect block, unreferenced by CL_i/V_i so
+    // it can't compete with or absorb the between-subject spread the N-cohort discretization
+    // itself is meant to carry; held at a fixed, tiny, never-fit covariance.
+    let mut document: Value = serde_json::from_slice(include_bytes!(
+        "../../../../validation/population_mixture/fixtures/study1_cohort.model.json"
+    ))
+    .unwrap();
+    document["scientific_model"]["gauss_hermite_cohort"]["parameters"][0]["order"] = json!(n);
+    document["scientific_model"]["gauss_hermite_cohort"]["parameters"][1]["order"] = json!(n);
     load_model_package(serde_json::to_vec(&document).unwrap().as_slice())
         .unwrap()
         .package
@@ -446,33 +339,12 @@ pub fn study1_cohort_model(n: usize) -> ExecutableModelPlan {
 /// at all — the "standard estimation" side of the comparison (substituting for the paper's
 /// FOCE/IMP/SAEM, which MANTRA does not implement; see the module doc comment above).
 pub fn study1_continuous_model() -> ExecutableModelPlan {
-    let cl_start = STUDY1_TRUE_CL * 1.5;
-    let v_start = STUDY1_TRUE_V * 0.8;
-    let document = json!({
-        "schema_version": "mantra.model-package/v1alpha5",
-        "scientific_model": {
-            "id": "population-mixture-study1-continuous",
-            "parameters": [
-                {"id": "CL", "value": cl_start, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
-                {"id": "V", "value": v_start, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
-                {"id": "SIGMA_PROP", "value": 0.15, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
-            ],
-            "random_effects": [
-                {"id": "IIV", "effects": ["ETA_CL", "ETA_V"], "covariance": [[0.09, 0.0], [0.0, 0.16]]}
-            ],
-            "individual_parameters": [
-                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "CL"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}}]}},
-                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "multiply", "args": [{"op": "fixed", "id": "V"}, {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_V"}}]}}
-            ],
-            "components": [
-                {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}
-            ],
-            "endpoints": [
-                {"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
-            ]
-        },
-        "data_bindings": [], "capability_requirements": [], "extensions": {}
-    });
+    // Static: `cl_start = STUDY1_TRUE_CL * 1.5 = 0.45`, `v_start = STUDY1_TRUE_V * 0.8 = 2.4`,
+    // baked into the checked-in fixture — no runtime mutation needed (this builder takes no args).
+    let document: Value = serde_json::from_slice(include_bytes!(
+        "../../../../validation/population_mixture/fixtures/study1_continuous.model.json"
+    ))
+    .unwrap();
     load_model_package(serde_json::to_vec(&document).unwrap().as_slice())
         .unwrap()
         .package

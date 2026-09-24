@@ -1,0 +1,132 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "population-mixture-study1-cohort",
+  "parameters": [
+   {
+    "id": "LOG_CL",
+    "value": -0.8039728043259361,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "OMEGA_CL",
+    "value": 0.3,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "LOG_V",
+    "value": 0.7986122886681097,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "real",
+    "role": "structural"
+   },
+   {
+    "id": "OMEGA_V",
+    "value": 0.4,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_PROP",
+    "value": 0.15,
+    "unit": {
+     "symbol": "1"
+    },
+    "domain": "nonnegative",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "UNUSED",
+    "effects": [
+     "ETA_UNUSED"
+    ],
+    "covariance": [
+     [
+      1e-08
+     ]
+    ]
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "CL_i",
+    "unit": {
+     "symbol": "L/h"
+    },
+    "expression": {
+     "op": "exp",
+     "arg": {
+      "op": "fixed",
+      "id": "LOG_CL"
+     }
+    }
+   },
+   {
+    "id": "V_i",
+    "unit": {
+     "symbol": "L"
+    },
+    "expression": {
+     "op": "exp",
+     "arg": {
+      "op": "fixed",
+      "id": "LOG_V"
+     }
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "one_compartment_linear",
+    "id": "PK",
+    "administration": "iv_bolus",
+    "clearance": "CL_i",
+    "volume": "V_i"
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "DV",
+    "component": "PK",
+    "prediction": "central_concentration",
+    "likelihood": {
+     "kind": "proportional_normal",
+     "sigma_prop": "SIGMA_PROP"
+    }
+   }
+  ],
+  "gauss_hermite_cohort": {
+   "id": "COHORT",
+   "parameters": [
+    {
+     "typical_value": "LOG_CL",
+     "spread": "OMEGA_CL",
+     "order": 2
+    },
+    {
+     "typical_value": "LOG_V",
+     "spread": "OMEGA_V",
+     "order": 2
+    }
+   ]
+  }
+ },
+ "data_bindings": [],
+ "capability_requirements": [],
+ "extensions": {}
+}
