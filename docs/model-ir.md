@@ -162,13 +162,18 @@ compile-time `select` rewrite. `categorical_condition` desugars into `categorica
 compile time, same as `condition` into `select`. Legal only inside individual-parameter
 expressions for now — rejected inside a likelihood expression and inside a `generic_ode`
 component's `derivatives` (`reject_categorical_selects_outside_individual_parameters`), since
-`with_categorical_covariates` only rewrites `individual_parameter_definitions`. **Not yet wired
-into the data-binding/CLI pipeline**: `mantra_data::CovariateDeclaration` still accepts only
-`Numeric` values, so `categorical_select`/`categorical_condition` are reachable today only by
-constructing a `ScientificModel`/`ExecutableModelPlan` directly and calling
-`with_categorical_covariates` by hand — `mantra-engine`'s per-subject binding pipeline (the ~20
-`with_covariates` call sites across `simulate`/`evaluate-population`/diagnostics) does not yet
-call it. Example — a formulation-coded bioavailability difference:
+`with_categorical_covariates` only rewrites `individual_parameter_definitions`. Wired into the
+data-binding/CLI pipeline (issue #219): `mantra_data::CovariateDeclaration` accepts a `categorical`
+value type (a declared, time-invariant `levels` list — never series-backed, since
+`with_categorical_covariates` resolves by one-time plan-level substitution before any per-segment
+re-evaluation), a `v1alpha2` binding profile's `covariate_columns` may bind a source column to one
+via `level_codes`, and `mantra_engine::covariates::bind_subject_covariates` is the single
+chokepoint every top-level per-subject entry point across `simulate`/`evaluate-population`/
+diagnostics/information/fit calls to resolve both a numeric and a categorical covariate for one
+subject. Binding-time validation
+(`mantra_engine::covariates::validate_plan_categorical_covariates`) additionally checks that every
+literal the model compares a categorical covariate against is one of its declaration's own
+`levels`. Example — a formulation-coded bioavailability difference:
 ```json
 {
   "op": "categorical_condition",
@@ -533,14 +538,17 @@ itself must be `forbidden`-missingness to be read this way.
 
 An `id` resolves one of two ways:
 
-- **Time-invariant (Stage 1)** — a `CovariateDeclaration`: one frozen value per subject. Resolves
-  through the exact same runtime lookup as `fixed` (both are per-subject-constant values, differing
-  only in where their value comes from), needing no new evaluator plumbing:
-  `ExecutableModelPlan::with_covariates` binds a subject's resolved values onto a plan (mirroring
-  `with_chart_scale`/`with_pi`'s "clone, set one field" shape), called once per subject exactly like
-  `eta` is supplied once per subject. A covariate id that collides with a declared
-  `PopulationParameter` id is rejected explicitly by `with_covariates`, since both would otherwise
-  resolve through the same map.
+- **Time-invariant (Stage 1)** — a `CovariateDeclaration` with a `numeric` value: one frozen value
+  per subject. Resolves through the exact same runtime lookup as `fixed` (both are
+  per-subject-constant values, differing only in where their value comes from), needing no new
+  evaluator plumbing: `ExecutableModelPlan::with_covariates` binds a subject's resolved values onto
+  a plan (mirroring `with_chart_scale`/`with_pi`'s "clone, set one field" shape), called once per
+  subject exactly like `eta` is supplied once per subject. A covariate id that collides with a
+  declared `PopulationParameter` id is rejected explicitly by `with_covariates`, since both would
+  otherwise resolve through the same map. A `CovariateDeclaration` with a `categorical` value
+  instead feeds `categorical_select`/`categorical_condition` above, not this `covariate` leaf —
+  the two value types are mutually exclusive per declared id, and `categorical_select` reads the
+  declaration's `covariate` reference directly rather than through a runtime leaf.
 - **Time-varying (Stages 2/3)** — a numeric `SeriesDeclaration` (`Marker`/`Categorical` series
   rejected — neither has a legal expression use yet, issue #187). Legal only from a *structural
   kernel parameter* (`one_compartment_linear`, `mammillary_linear`, or `generic_ode`'s

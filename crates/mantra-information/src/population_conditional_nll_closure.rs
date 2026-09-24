@@ -870,19 +870,19 @@ pub fn subject_implicit_function_theorem_closure_with_precomputed_cached(
     precomputed: &OmegaPrecomputedDerivatives,
     cache: Option<&SubjectModeCache>,
 ) -> Result<SubjectImplicitFunctionTheoremClosure> {
-    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
-    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
-    // `precomputed` (Omega derivatives) is unaffected by `with_covariates`, so binding here is
-    // safe regardless of how it was built.
+    // Bind this subject's declared covariate and categorical covariate values, if the model reads
+    // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
+    // same `model` reference) for every model that reads neither. `precomputed` (Omega
+    // derivatives) is unaffected by binding, so doing so here is safe regardless of how it was
+    // built.
     let bound;
-    let model = if model.uses_covariates() {
-        bound = model.with_covariates(&mantra_engine::covariates::resolve_subject_covariates(
-            subject,
-        ))?;
-        &bound
-    } else {
-        model
-    };
+    let model =
+        if let Some(plan) = mantra_engine::covariates::bind_subject_covariates(model, subject)? {
+            bound = plan;
+            &bound
+        } else {
+            model
+        };
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
@@ -1110,17 +1110,17 @@ pub fn subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
     model.reject_held_zero_omega(
         "subject_laplace_implicit_adjoint_gradient_with_precomputed_cached",
     )?;
-    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
-    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
+    // Bind this subject's declared covariate and categorical covariate values, if the model reads
+    // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
+    // same `model` reference) for every model that reads neither.
     let bound;
-    let model = if model.uses_covariates() {
-        bound = model.with_covariates(&mantra_engine::covariates::resolve_subject_covariates(
-            subject,
-        ))?;
-        &bound
-    } else {
-        model
-    };
+    let model =
+        if let Some(plan) = mantra_engine::covariates::bind_subject_covariates(model, subject)? {
+            bound = plan;
+            &bound
+        } else {
+            model
+        };
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
     let evaluation = evaluate_subject_seeded(model, subject, policy, seed)?;
     let eta_hat = evaluation.eta;
@@ -1297,20 +1297,20 @@ pub fn subject_laplace_implicit_function_theorem_closure_with_precomputed_cached
     model.reject_held_zero_omega(
         "subject_laplace_implicit_function_theorem_closure_with_precomputed_cached",
     )?;
-    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
-    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
-    // `fixed_parameter_ids`/`residual_parameter_ids()`/Omega precomputation below are all
-    // unaffected by `with_covariates` (it only sets `resolved_covariates`), so binding here,
-    // before delegating, is safe regardless of how deep this closure's own call tree goes.
+    // Bind this subject's declared covariate and categorical covariate values, if the model reads
+    // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
+    // same `model` reference) for every model that reads neither. `fixed_parameter_ids`/
+    // `residual_parameter_ids()`/Omega precomputation below are all unaffected by binding (it
+    // only sets `resolved_covariates`/rewrites `individual_parameter_definitions`), so binding
+    // here, before delegating, is safe regardless of how deep this closure's own call tree goes.
     let bound;
-    let model = if model.uses_covariates() {
-        bound = model.with_covariates(&mantra_engine::covariates::resolve_subject_covariates(
-            subject,
-        ))?;
-        &bound
-    } else {
-        model
-    };
+    let model =
+        if let Some(plan) = mantra_engine::covariates::bind_subject_covariates(model, subject)? {
+            bound = plan;
+            &bound
+        } else {
+            model
+        };
     let base = subject_implicit_function_theorem_closure_with_precomputed_cached(
         model,
         subject,

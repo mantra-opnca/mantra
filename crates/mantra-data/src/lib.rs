@@ -1706,13 +1706,16 @@ impl DoseTagColumnBinding {
     }
 }
 
-/// Binds one source column to a declared time-invariant covariate (issue #60, Stage 1). Unlike
-/// [`SeriesColumnBinding`], this is never read as a per-row change: binding collapses a subject's
-/// rows to one declared value, and a genuinely differing value across that subject's rows is a
-/// fatal binding error rather than a lowered change — the same source column can be bound either
-/// way, and the binding declares which semantics apply. `declaration.value` is always
-/// [`DeclaredValueType::Numeric`] (`EventDeclarations::validate` rejects any other type), so
-/// `unit_conversion` is required, not optional, and there are no level codes.
+/// Binds one source column to a declared time-invariant covariate (issue #60, Stage 1; issue
+/// #219 for the categorical branch). Unlike [`SeriesColumnBinding`], this is never read as a
+/// per-row change: binding collapses a subject's rows to one declared value, and a genuinely
+/// differing value across that subject's rows is a fatal binding error rather than a lowered
+/// change — the same source column can be bound either way, and the binding declares which
+/// semantics apply. `declaration.value` is [`DeclaredValueType::Numeric`] or
+/// [`DeclaredValueType::Categorical`] (`EventDeclarations::validate` rejects `Marker`), mirroring
+/// [`SeriesColumnBinding`]'s own two live branches: a numeric declaration requires
+/// `unit_conversion` and forbids `level_codes`, a categorical one requires `level_codes` (mapping
+/// source codes to declared levels) and forbids `unit_conversion`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CovariateColumnBinding {
@@ -1721,43 +1724,97 @@ pub struct CovariateColumnBinding {
     /// Source code (including the empty cell, `""`) to declared missing state.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub missing_codes: BTreeMap<String, String>,
-    pub unit_conversion: MultiplicativeUnitConversion,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_conversion: Option<MultiplicativeUnitConversion>,
+    /// Source code to declared level, required for a categorical covariate declaration.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub level_codes: BTreeMap<String, String>,
 }
 
 impl CovariateColumnBinding {
     fn validate(&self) -> Result<()> {
         let context = format!("covariate column '{}'", self.column);
-        let DeclaredValueType::Numeric { unit, .. } = &self.declaration.value else {
-            // `EventDeclarations::validate` rejects a non-numeric covariate declaration outright.
-            return Err(MantraError::Validation(format!(
-                "{context} declares a non-numeric covariate"
-            )));
-        };
-        self.unit_conversion.validate(&context)?;
-        if &self.unit_conversion.canonical_unit != unit {
-            return Err(MantraError::Validation(format!(
-                "{context} conversion canonical unit must equal the declared unit '{unit}'"
-            )));
+        match &self.declaration.value {
+            DeclaredValueType::Numeric { unit, .. } => {
+                let conversion = self.unit_conversion.as_ref().ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "{context} binds a numeric covariate and requires a unit conversion"
+                    ))
+                })?;
+                conversion.validate(&context)?;
+                if &conversion.canonical_unit != unit {
+                    return Err(MantraError::Validation(format!(
+                        "{context} conversion canonical unit must equal the declared unit '{unit}'"
+                    )));
+                }
+                if !self.level_codes.is_empty() {
+                    return Err(MantraError::Validation(format!(
+                        "{context} binds a numeric covariate and cannot declare level codes"
+                    )));
+                }
+                validate_code_maps(
+                    &context,
+                    &BTreeMap::new(),
+                    &self.missing_codes,
+                    &[],
+                    &self.declaration.missingness,
+                )
+            }
+            DeclaredValueType::Categorical { levels } => {
+                if self.unit_conversion.is_some() {
+                    return Err(MantraError::Validation(format!(
+                        "{context} binds a categorical covariate and cannot declare a unit conversion"
+                    )));
+                }
+                validate_code_maps(
+                    &context,
+                    &self.level_codes,
+                    &self.missing_codes,
+                    levels,
+                    &self.declaration.missingness,
+                )
+            }
+            DeclaredValueType::Marker => {
+                // `EventDeclarations::validate` rejects a `Marker` covariate declaration outright.
+                Err(MantraError::Validation(format!(
+                    "{context} declares a marker covariate, which has no legal binding"
+                )))
+            }
         }
-        validate_code_maps(
-            &context,
-            &BTreeMap::new(),
-            &self.missing_codes,
-            &[],
-            &self.declaration.missingness,
-        )
     }
 
-    /// Parses one cell: the converted numeric value, or an explicit declared missing state.
+    /// Parses one cell: the converted numeric value, a declared level, or an explicit declared
+    /// missing state.
     fn parse(&self, raw: &str) -> Result<(Option<SeriesValue>, Option<String>)> {
         let raw = raw.trim();
         let context = format!("covariate column '{}'", self.column);
-        if let Some(state) = self.missing_codes.get(raw) {
-            return Ok((None, Some(state.clone())));
+        match &self.declaration.value {
+            DeclaredValueType::Numeric { .. } => {
+                if let Some(state) = self.missing_codes.get(raw) {
+                    return Ok((None, Some(state.clone())));
+                }
+                let value = parse_number(raw, &context, true)?.expect("required value");
+                let value = self
+                    .unit_conversion
+                    .as_ref()
+                    .expect("validated")
+                    .apply(value, &context)?;
+                Ok((Some(SeriesValue::Number(value)), None))
+            }
+            DeclaredValueType::Categorical { levels } => Ok(
+                match categorical_cell(
+                    &context,
+                    raw,
+                    &self.level_codes,
+                    &self.missing_codes,
+                    levels,
+                )? {
+                    Ok(level) => (Some(SeriesValue::Level(level)), None),
+                    Err(state) => (None, Some(state)),
+                },
+            ),
+            DeclaredValueType::Marker => unreachable!("validate rejects a marker covariate"),
         }
-        let value = parse_number(raw, &context, true)?.expect("required value");
-        let value = self.unit_conversion.apply(value, &context)?;
-        Ok((Some(SeriesValue::Number(value)), None))
     }
 }
 
@@ -3987,6 +4044,73 @@ s1,1,0,,2.0,0,0,,71.0
         assert!(outcome.report.diagnostics[0]
             .message
             .contains("differing values for covariate 'wt' bound as time-invariant"));
+    }
+
+    fn categorical_covariate_profile() -> Vec<u8> {
+        let mut profile: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.binding.json"
+        ))
+        .unwrap();
+        profile["columns"].as_object_mut().unwrap().remove("order");
+        profile["covariate_columns"] = serde_json::json!([{
+            "column": "SEX",
+            "declaration": {
+                "id": "sex",
+                "value": {"type": "categorical", "levels": ["MALE", "FEMALE"]},
+                "missingness": {"policy": "forbidden"}
+            },
+            "level_codes": {"M": "MALE", "F": "FEMALE"}
+        }]);
+        serde_json::to_vec(&profile).unwrap()
+    }
+
+    /// Issue #187 Stage 3 / issue #219: a categorical covariate column binds a source code to one
+    /// of its declared levels, collapsing a subject's repeated rows to one declared value exactly
+    /// like a numeric covariate column — the same "differing value is a fatal binding error"
+    /// contract applies, and an unmapped source code is rejected by name.
+    #[test]
+    fn categorical_covariate_column_binds_declared_levels_and_rejects_undeclared_codes() {
+        let csv = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,SEX
+s1,0,1,100,,1,0,,M
+s1,1,0,,2.0,0,0,,M
+s2,0,1,100,,1,0,,F
+";
+        let outcome = bind_csv_profile_bytes(&categorical_covariate_profile(), csv.as_bytes());
+        assert_eq!(
+            outcome.report.status,
+            BindingReportStatus::Success,
+            "{:?}",
+            outcome.report.diagnostics
+        );
+        let document = outcome.document.unwrap();
+        type EmittedCovariate = (String, Option<SeriesValue>);
+        let emitted: Vec<EmittedCovariate> = document
+            .records
+            .iter()
+            .filter_map(|record| match &record.event {
+                EventKind::CovariateValue { value, .. } => {
+                    Some((record.subject.0.clone(), value.clone()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            emitted,
+            vec![
+                ("s1".into(), Some(SeriesValue::Level("MALE".into()))),
+                ("s2".into(), Some(SeriesValue::Level("FEMALE".into()))),
+            ]
+        );
+
+        let undeclared_code = "ID,TIME,EVID,AMT,DV,MDV,CENS,LLOQ,SEX
+s1,0,1,100,,1,0,,X
+";
+        let outcome =
+            bind_csv_profile_bytes(&categorical_covariate_profile(), undeclared_code.as_bytes());
+        assert_eq!(outcome.report.status, BindingReportStatus::Failed);
+        assert!(outcome.report.diagnostics[0]
+            .message
+            .contains("has unmapped code 'X'"));
     }
 
     fn oral_profile() -> DataBindingProfile {

@@ -86,14 +86,14 @@ where
     let p = model.fixed_parameter_ids.len();
     let mut records = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
-        // Bind this subject's declared covariate values, if the model reads any (issue #60,
-        // Stage 1) — a provable no-op (no clone, same `model` reference) for every model that
-        // doesn't.
+        // Bind this subject's declared covariate and categorical covariate values, if the model
+        // reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op
+        // (no clone, same `model` reference) for every model that reads neither.
         let bound;
-        let model = if model.uses_covariates() {
-            bound = model.with_covariates(
-                &mantra_engine::covariates::resolve_subject_covariates(subject),
-            )?;
+        let model = if let Some(plan) =
+            mantra_engine::covariates::bind_subject_covariates(model, subject)?
+        {
+            bound = plan;
             &bound
         } else {
             model

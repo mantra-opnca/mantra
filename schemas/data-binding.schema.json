@@ -218,13 +218,20 @@
     },
     "CovariateColumnBinding": {
       "additionalProperties": false,
-      "description": "Binds one source column to a declared time-invariant covariate (issue #60, Stage 1). Unlike\n[`SeriesColumnBinding`], this is never read as a per-row change: binding collapses a subject's\nrows to one declared value, and a genuinely differing value across that subject's rows is a\nfatal binding error rather than a lowered change — the same source column can be bound either\nway, and the binding declares which semantics apply. `declaration.value` is always\n[`DeclaredValueType::Numeric`] (`EventDeclarations::validate` rejects any other type), so\n`unit_conversion` is required, not optional, and there are no level codes.",
+      "description": "Binds one source column to a declared time-invariant covariate (issue #60, Stage 1; issue\n#219 for the categorical branch). Unlike [`SeriesColumnBinding`], this is never read as a\nper-row change: binding collapses a subject's rows to one declared value, and a genuinely\ndiffering value across that subject's rows is a fatal binding error rather than a lowered\nchange — the same source column can be bound either way, and the binding declares which\nsemantics apply. `declaration.value` is [`DeclaredValueType::Numeric`] or\n[`DeclaredValueType::Categorical`] (`EventDeclarations::validate` rejects `Marker`), mirroring\n[`SeriesColumnBinding`]'s own two live branches: a numeric declaration requires\n`unit_conversion` and forbids `level_codes`, a categorical one requires `level_codes` (mapping\nsource codes to declared levels) and forbids `unit_conversion`.",
       "properties": {
         "column": {
           "type": "string"
         },
         "declaration": {
           "$ref": "#/$defs/CovariateDeclaration"
+        },
+        "level_codes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Source code to declared level, required for a categorical covariate declaration.",
+          "type": "object"
         },
         "missing_codes": {
           "additionalProperties": {
@@ -234,19 +241,25 @@
           "type": "object"
         },
         "unit_conversion": {
-          "$ref": "#/$defs/MultiplicativeUnitConversion"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MultiplicativeUnitConversion"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "column",
-        "declaration",
-        "unit_conversion"
+        "declaration"
       ],
       "type": "object"
     },
     "CovariateDeclaration": {
       "additionalProperties": false,
-      "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` must be [`DeclaredValueType::Numeric`]: the `covariate` expression leaf reads it as a\nnumber in arithmetic, so a marker or categorical declaration would have no legal expression\nuse (categorical covariate coding waits on conditional-expression support, issue #187) and is\nrejected rather than accepted-but-unusable, matching [`SummaryStatisticDeclaration`].",
+      "description": "A declared time-invariant covariate (issue #60, Stage 1): a per-subject value declared once,\nnever read as \"whatever column happens to sit at an event time\". Exactly one\n[`EventKind::CovariateValue`](crate::EventKind::CovariateValue) record per subject supplies\nit (or an explicit declared missing state, when `missingness` admits one) — never zero,\nnever more than one.\n\n`value` is [`DeclaredValueType::Numeric`] (read by a `covariate` expression leaf as a number)\nor [`DeclaredValueType::Categorical`] (read by a `categorical_select`/`categorical_condition`\nexpression, issue #187 Stage 3, resolved by substitution rather than as a runtime leaf).\n`Marker` is rejected: a time-invariant marker is a contradiction, and meaningful marker\nsemantics reduce to missing-covariate branching, which this project has not built (issue\n#187's Stage 3 comment) — rejected rather than accepted-but-unusable, matching\n[`SummaryStatisticDeclaration`].",
       "properties": {
         "id": {
           "type": "string"

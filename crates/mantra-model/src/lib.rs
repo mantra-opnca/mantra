@@ -9590,6 +9590,49 @@ fn collect_select_condition_covariate_ids(
     }
 }
 
+/// Every categorical covariate id a `categorical_select` node anywhere in `expression` compares
+/// against, paired with the literal value(s) it is compared to (issue #187 Stage 3, issue #219) —
+/// see [`ScientificModel::categorical_covariate_value_references`], which walks every
+/// individual-parameter definition with this.
+fn categorical_covariate_value_references(
+    expression: &Expression,
+) -> BTreeMap<SemanticId, BTreeSet<String>> {
+    let mut out = BTreeMap::new();
+    if let Ok(value) = serde_json::to_value(expression) {
+        collect_categorical_covariate_value_references(&value, &mut out);
+    }
+    out
+}
+
+fn collect_categorical_covariate_value_references(
+    value: &serde_json::Value,
+    out: &mut BTreeMap<SemanticId, BTreeSet<String>>,
+) {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("op").and_then(serde_json::Value::as_str) == Some("categorical_select") {
+                if let (Some(covariate), Some(literal)) = (
+                    object.get("covariate").and_then(serde_json::Value::as_str),
+                    object.get("value").and_then(serde_json::Value::as_str),
+                ) {
+                    out.entry(SemanticId(covariate.to_owned()))
+                        .or_default()
+                        .insert(literal.to_owned());
+                }
+            }
+            for child in object.values() {
+                collect_categorical_covariate_value_references(child, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                collect_categorical_covariate_value_references(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Rejects a `generic_ode` derivative whose `select` condition reads a covariate declared with
 /// `Smooth` imputation (issue #187, Stage 2): a smooth-imputed covariate is a genuine continuous
 /// function of solver-internal time, so it can cross a threshold at an undeclared instant
@@ -15094,6 +15137,38 @@ impl ExecutableModelPlan {
     /// True when the model reads any declared covariate.
     pub fn uses_covariates(&self) -> bool {
         !self.covariate_ids().is_empty()
+    }
+
+    /// Every declared categorical covariate id any `categorical_select` node compares against,
+    /// paired with the literal value(s) it is compared to (issue #187 Stage 3, issue #219). Scoped
+    /// to `individual_parameter_definitions` only — `categorical_select` is legal nowhere else in
+    /// a compiled plan (`reject_categorical_selects_outside_individual_parameters` runs at
+    /// `compile()` time) — so unlike [`Self::covariate_ids`] this does not also walk
+    /// `generic_ode` derivatives or endpoint likelihoods. `mantra_engine::covariates` binding-time
+    /// validation needs the literal set to check each one against the covariate's declared
+    /// levels, since the model package itself never sees what levels a covariate declares (model
+    /// and data stay separate artifacts).
+    pub fn categorical_covariate_value_references(&self) -> BTreeMap<SemanticId, BTreeSet<String>> {
+        let mut out: BTreeMap<SemanticId, BTreeSet<String>> = BTreeMap::new();
+        for expression in self.individual_parameter_definitions.values() {
+            for (id, values) in categorical_covariate_value_references(expression) {
+                out.entry(id).or_default().extend(values);
+            }
+        }
+        out
+    }
+
+    /// Every declared categorical covariate id the model transitively reads through a
+    /// `categorical_select` node — the categorical analogue of [`Self::covariate_ids`].
+    pub fn categorical_covariate_ids(&self) -> BTreeSet<SemanticId> {
+        self.categorical_covariate_value_references()
+            .into_keys()
+            .collect()
+    }
+
+    /// True when the model reads any declared categorical covariate.
+    pub fn uses_categorical_covariates(&self) -> bool {
+        !self.categorical_covariate_ids().is_empty()
     }
 
     /// Validates that every series-backed covariate id in `series_backed_ids` (issue #60, Stage 2,
@@ -23291,6 +23366,48 @@ but the order-{} entry is {}",
             error.contains("unresolved categorical covariate"),
             "{error}"
         );
+    }
+
+    /// Issue #219: `categorical_covariate_ids`/`categorical_covariate_value_references` walk
+    /// every individual-parameter definition and report every `categorical_select`'s covariate id
+    /// paired with the literal(s) it is compared against — the substrate
+    /// `mantra_engine::covariates::validate_plan_categorical_covariates` needs to check a
+    /// compared literal against the covariate's declared levels.
+    #[test]
+    fn categorical_covariate_value_references_collects_every_compared_literal() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let mut package = base;
+        package.scientific_model.individual_parameters[0].expression =
+            Expression::CategoricalSelect {
+                target: Box::new(CategoricalTarget {
+                    covariate: SemanticId("FORM".into()),
+                    cmp: CategoricalComparison::Eq,
+                    value: "iv".into(),
+                }),
+                then: Box::new(fixed("CL")),
+                otherwise: Box::new(Expression::CategoricalSelect {
+                    target: Box::new(CategoricalTarget {
+                        covariate: SemanticId("FORM".into()),
+                        cmp: CategoricalComparison::Ne,
+                        value: "oral".into(),
+                    }),
+                    then: Box::new(fixed("CL")),
+                    otherwise: Box::new(const_expr(2.0)),
+                }),
+            };
+        let plan = package.compile().expect("categorical_select compiles");
+        assert_eq!(
+            plan.categorical_covariate_ids(),
+            BTreeSet::from([SemanticId("FORM".into())])
+        );
+        assert_eq!(
+            plan.categorical_covariate_value_references(),
+            BTreeMap::from([(
+                SemanticId("FORM".into()),
+                BTreeSet::from(["iv".to_string(), "oral".to_string()])
+            )])
+        );
+        assert!(plan.uses_categorical_covariates());
     }
 
     /// Issue #187, Stage 3: `categorical_select`/`categorical_condition` are scoped to

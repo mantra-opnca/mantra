@@ -97,11 +97,13 @@ event time" — the deliberate flip side of a series, which is for a value that 
 A `covariate` model-grammar leaf may equally resolve against a numeric `series` declaration instead
 (issue #60, Stages 2/3 — time-varying covariates), covered in "Declared series and dose-tag
 columns" above and `docs/model-ir.md`'s covariate section; this section is the time-invariant case.
-Each declaration carries an id, a `numeric` value type with its canonical unit and optional bounds,
-and an explicit missingness policy, exactly as a series or dose-tag declaration does; a
-`categorical` or `marker` covariate declaration is rejected, since the `covariate` model-grammar
-leaf reads a number and has no legal use for one yet (categorical covariate coding needs
-conditional-expression support, issue #187).
+Each declaration carries an id, a `numeric` value type with its canonical unit and optional bounds
+(or a `categorical` value type with its declared `levels`, issue #187 Stage 3 / issue #219 — read
+by a `categorical_select`/`categorical_condition` expression, resolved once per subject by
+substitution rather than as a runtime leaf), and an explicit missingness policy, exactly as a
+series or dose-tag declaration does. A `marker` covariate declaration is rejected: a time-invariant
+marker is a contradiction, and meaningful marker semantics reduce to missing-covariate branching,
+which this project has not built.
 
 Every subject must resolve every declared covariate to exactly **one** `covariate_value` record —
 never zero (absence is never read as missing) and never more than one (that would be a series, not
@@ -111,11 +113,12 @@ state instead, but a model cannot yet read such a covariate directly (see below)
 
 A `v1alpha2` binding profile may bind source columns to declared covariates
 (`covariate_columns`), mirroring `series_columns`'s shape (declaration, `missing_codes`, a
-required `unit_conversion`) but with the opposite lowering policy: rather than emitting a change
-event whenever the value differs, binding **collapses a subject's rows to its one declared
-value**, and a value that genuinely differs across a subject's rows is a fatal binding error —
-bind that column as a series instead if it varies. The same source column can be bound either way;
-the binding declares which semantics apply.
+`unit_conversion` for a numeric declaration or `level_codes` for a categorical one — mutually
+exclusive, matching the declared type) but with the opposite lowering policy: rather than emitting
+a change event whenever the value differs, binding **collapses a subject's rows to its one
+declared value**, and a value that genuinely differs across a subject's rows is a fatal binding
+error — bind that column as a series instead if it varies. The same source column can be bound
+either way; the binding declares which semantics apply.
 
 In the model grammar, `{"op": "covariate", "id": "..."}` is a data leaf: never a function of the
 parameters, and — because a covariate value carries no derivative regardless of whether it's
@@ -131,6 +134,15 @@ Stage 2/3 resolution rules. *How* to interpolate between a series' declared occu
 (`step_forward`/`step_backward`/`smooth`) is declared by the **model**
 (`ScientificModel.covariates`), never by this event document: the event side only ever declares
 whether a covariate is time-varying at all and what its raw occurrences are.
+
+`{"op": "categorical_select", "covariate": "...", "value": "...", ...}` (issue #187 Stage 3 / issue
+#219) is a comparison, not a leaf: it never appears outside an individual-parameter expression
+(scoped there at compile time — not yet legal in `generic_ode` `derivatives` or a likelihood), and
+is always time-invariant — there is no series-backed categorical covariate. Binding-time
+validation (`mantra_engine::covariates::validate_plan_categorical_covariates`) checks that its
+`covariate` id names a declared `categorical` covariate with `Forbidden` missingness, and that
+every literal the model compares against is one of that declaration's own `levels`; the model
+package itself never sees the declared levels, since model and data stay separate artifacts.
 
 **Endpoints.** In a `mantra.events/v1alpha5` document an observation-class record (`observation`,
 `censored_observation`, `missing_observation`, `excluded_observation`) may carry an `endpoint` id.

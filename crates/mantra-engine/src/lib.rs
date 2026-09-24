@@ -605,11 +605,12 @@ pub fn simulate_subject(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     reject_occasion_level_random_effects(model, "simulate_subject")?;
-    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
-    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
+    // Bind this subject's declared covariate and categorical covariate values, if the model reads
+    // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
+    // same `model` reference) for every model that reads neither.
     let bound;
-    let model = if model.uses_covariates() {
-        bound = model.with_covariates(&covariates::resolve_subject_covariates(subject))?;
+    let model = if let Some(plan) = covariates::bind_subject_covariates(model, subject)? {
+        bound = plan;
         &bound
     } else {
         model
@@ -5094,29 +5095,27 @@ fn evaluate_subject_detailed_inner(
             partial_state: None,
         });
     }
-    // Bind this subject's declared covariate values, if the model reads any (issue #60, Stage
-    // 1) — a provable no-op (no clone, same `model` reference) for every model that doesn't.
-    // `with_covariates` re-validates a rare id collision, but declaration existence/missingness
-    // are already checked once per run at `mantra_engine::covariates::validate_plan_against_declarations`.
+    // Bind this subject's declared covariate and categorical covariate values, if the model reads
+    // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
+    // same `model` reference) for every model that reads neither. Re-validates a rare id
+    // collision, but declaration existence/missingness are already checked once per run at
+    // `mantra_engine::covariates::validate_plan_against_declarations`/`validate_plan_categorical_covariates`.
     let bound;
-    let model = if model.uses_covariates() {
-        match model.with_covariates(&covariates::resolve_subject_covariates(subject)) {
-            Ok(plan) => {
-                bound = plan;
-                &bound
-            }
-            Err(err) => {
-                return Err(SubjectFailure {
-                    subject: subject.subject.clone(),
-                    stage: EvaluationStage::Predictions,
-                    error_kind: classify_subject_error(&err),
-                    message: err.to_string(),
-                    partial_state: None,
-                })
-            }
+    let model = match covariates::bind_subject_covariates(model, subject) {
+        Ok(Some(plan)) => {
+            bound = plan;
+            &bound
         }
-    } else {
-        model
+        Ok(None) => model,
+        Err(err) => {
+            return Err(SubjectFailure {
+                subject: subject.subject.clone(),
+                stage: EvaluationStage::Predictions,
+                error_kind: classify_subject_error(&err),
+                message: err.to_string(),
+                partial_state: None,
+            })
+        }
     };
     let q = model.eta_dimension();
     let mut eta = vec![0.0; q];

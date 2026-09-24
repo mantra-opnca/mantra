@@ -1,32 +1,40 @@
-//! Declared covariates: time-invariant (issue #60, Stage 1) and series-backed / time-varying
-//! (issue #60, Stage 2).
+//! Declared covariates: time-invariant numeric (issue #60, Stage 1), series-backed / time-varying
+//! numeric (issue #60, Stage 2), and time-invariant categorical (issue #187 Stage 3, issue #219).
 //!
 //! A covariate is data: it is resolved from a subject's own declared records, never from a
 //! prediction or a random effect, and — at any single evaluation point — carries no derivative of
 //! its own (see `mantra_model::Expression::Covariate`'s doc comment). Concerns live here:
 //!
 //! - [`resolve_subject_covariates`] extracts the one already-validated value each declared
-//!   time-invariant covariate record carries for a subject (`mantra-data`'s `compile_records`
-//!   already enforces "exactly one record per declared covariate", and each record's value
-//!   against its declaration's numeric bounds — this function trusts that and just reads it off).
+//!   time-invariant numeric covariate record carries for a subject (`mantra-data`'s
+//!   `compile_records` already enforces "exactly one record per declared covariate", and each
+//!   record's value against its declaration's numeric bounds — this function trusts that and just
+//!   reads it off); [`resolve_subject_categorical_covariates`] is its categorical sibling, reading
+//!   a declared level instead of a number; [`bind_subject_covariates`] binds both in one call.
 //! - [`resolve_subject_series_covariate`] extracts a series-backed covariate's ordered sequence of
 //!   declared changes for a subject (Stage 2) — the breakpoints a per-segment kernel evaluator
 //!   must stop at and re-read, generalizing `occasions::build_subject_schedule`'s `in_force` scan
-//!   from occasion-trigger points to arbitrary evaluation times.
-//! - [`classify_plan_covariates`] and [`validate_plan_against_declarations`] are the binding-time
-//!   chokepoint a compiled plan and a loaded event document's declarations both need: model and
-//!   data are separate artifacts, so `compile()` cannot check a `covariate` leaf's id against
-//!   anything (mirrors `occasions::validate_rule_against_declarations`). Every covariate the plan
-//!   reads must resolve to either a declared time-invariant covariate or a declared **numeric**
-//!   event series, each with `Forbidden` missingness — a covariate whose declaration admits
-//!   missing states, or a series declared `Marker`/`Categorical`, has no way to be branched on
-//!   inside an individual-parameter expression yet (`select` isn't legal there; that's issue
-//!   #187), so reading one directly is rejected by name rather than left to fail confusingly deep
-//!   inside evaluation. A series-backed classification additionally routes through
-//!   `ExecutableModelPlan::series_scoped_parameters_for`, which rejects a series-backed covariate
-//!   read from a context this landing's engine does not re-evaluate per solver segment (a
-//!   likelihood expression, a `dose_values` source, an `initial_state` source, or an unsupported
-//!   kernel kind).
+//!   from occasion-trigger points to arbitrary evaluation times. Series-backed *categorical*
+//!   covariates remain out of scope (issue #219): `with_categorical_covariates` resolves by a
+//!   one-time plan-level substitution before any per-segment re-evaluation, which only makes sense
+//!   for a value that cannot change within a subject's record.
+//! - [`classify_plan_covariates`]/[`validate_plan_against_declarations`] and
+//!   [`validate_plan_categorical_covariates`] are the binding-time chokepoints a compiled plan and
+//!   a loaded event document's declarations both need: model and data are separate artifacts, so
+//!   `compile()` cannot check a `covariate`/`categorical_select` leaf's id, or a `categorical_select`
+//!   literal, against anything (mirrors `occasions::validate_rule_against_declarations`). Every
+//!   numeric covariate the plan reads must resolve to either a declared time-invariant covariate or
+//!   a declared **numeric** event series, each with `Forbidden` missingness — a covariate whose
+//!   declaration admits missing states, or a series declared `Marker`/`Categorical`, has no way to
+//!   be branched on inside an individual-parameter expression yet (`select` isn't legal there;
+//!   that's issue #187), so reading one directly is rejected by name rather than left to fail
+//!   confusingly deep inside evaluation. Every categorical covariate the plan reads must resolve to
+//!   a declared time-invariant **categorical** covariate with `Forbidden` missingness, and every
+//!   literal it is compared against must be one of the declaration's own levels. A series-backed
+//!   classification additionally routes through `ExecutableModelPlan::series_scoped_parameters_for`,
+//!   which rejects a series-backed covariate read from a context this landing's engine does not
+//!   re-evaluate per solver segment (a likelihood expression, a `dose_values` source, an
+//!   `initial_state` source, or an unsupported kernel kind).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,6 +64,52 @@ pub fn resolve_subject_covariates(subject: &SubjectEvents) -> BTreeMap<SemanticI
             _ => None,
         })
         .collect()
+}
+
+/// The resolved declared categorical covariate values of `subject`, keyed by covariate id (issue
+/// #187 Stage 3, issue #219) — the categorical analogue of [`resolve_subject_covariates`], reading
+/// a `CovariateValue` record's declared `Level` instead of its `Number`. Trusts the same
+/// population-compile-time validation.
+pub fn resolve_subject_categorical_covariates(
+    subject: &SubjectEvents,
+) -> BTreeMap<SemanticId, String> {
+    subject
+        .events
+        .iter()
+        .filter_map(|record| match &record.event {
+            EventKind::CovariateValue {
+                covariate,
+                value: Some(SeriesValue::Level(level)),
+                ..
+            } => Some((SemanticId(covariate.clone()), level.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Binds a subject's declared covariate values (issue #60, Stage 1) and declared categorical
+/// covariate values (issue #187 Stage 3, issue #219) — the single chokepoint every top-level
+/// per-subject entry point across `mantra-engine`/`mantra-information` should call before
+/// dispatching to any evaluator, rather than hand-rolling the "bind numeric, then bind
+/// categorical, if the model reads either" sequence at each call site. Returns `None` when the
+/// model reads neither, so callers keep the existing "no clone" contract for a model that uses no
+/// covariate at all.
+pub fn bind_subject_covariates(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Option<ExecutableModelPlan>> {
+    if !model.uses_covariates() && !model.uses_categorical_covariates() {
+        return Ok(None);
+    }
+    let mut bound = model.clone();
+    if model.uses_covariates() {
+        bound = bound.with_covariates(&resolve_subject_covariates(subject))?;
+    }
+    if model.uses_categorical_covariates() {
+        bound =
+            bound.with_categorical_covariates(&resolve_subject_categorical_covariates(subject))?;
+    }
+    Ok(Some(bound))
 }
 
 /// One resolved change point for a series-backed covariate (issue #60, Stage 2): the compiled
@@ -466,6 +520,51 @@ pub fn validate_plan_against_declarations(
         .map(|(id, _)| id.clone())
         .collect();
     plan.series_scoped_parameters_for(&series_backed)?;
+    validate_plan_categorical_covariates(plan, declarations)?;
+    Ok(())
+}
+
+/// Checks every categorical covariate id `plan` reads (issue #187 Stage 3) against
+/// `declarations`: the model and data documents are separate artifacts (mirrors
+/// [`classify_plan_covariates`]'s own role for numeric covariates), so `compile()` alone cannot
+/// check a `categorical_select` node's `covariate` id or the literal it compares against. Requires
+/// a declared [`DeclaredValueType::Categorical`] covariate with `Forbidden` missingness — a model
+/// cannot yet branch on a missing categorical covariate, matching the numeric restriction issue
+/// #187 already documents — and every literal the model compares against must be one of the
+/// declaration's own `levels`, caught here rather than left to fail confusingly deep inside
+/// `with_categorical_covariates`.
+pub fn validate_plan_categorical_covariates(
+    plan: &ExecutableModelPlan,
+    declarations: &EventDeclarations,
+) -> Result<()> {
+    for (id, literals) in plan.categorical_covariate_value_references() {
+        let name = id.0.clone();
+        let declaration = declarations.covariate(&name).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "categorical covariate '{name}' is read by the model but the event document \
+declares no such covariate"
+            ))
+        })?;
+        let DeclaredValueType::Categorical { levels } = &declaration.value else {
+            return Err(MantraError::Validation(format!(
+                "categorical covariate '{name}' is read by the model but its declaration is not \
+categorical"
+            )));
+        };
+        if declaration.missingness != MissingnessDeclaration::Forbidden {
+            return Err(MantraError::Validation(format!(
+                "categorical covariate '{name}' is read by the model but declared with \
+non-forbidden missingness; a model cannot yet branch on a missing covariate (issue #187), so \
+reading one requires forbidden missingness"
+            )));
+        }
+        if let Some(literal) = literals.iter().find(|literal| !levels.contains(literal)) {
+            return Err(MantraError::Validation(format!(
+                "categorical covariate '{name}' is compared against '{literal}', which is not one \
+of its declared levels {levels:?}"
+            )));
+        }
+    }
     Ok(())
 }
 
@@ -490,6 +589,7 @@ pub fn bind_series_backed_covariates(
     plan: ExecutableModelPlan,
     declarations: &EventDeclarations,
 ) -> Result<ExecutableModelPlan> {
+    validate_plan_categorical_covariates(&plan, declarations)?;
     let classification = classify_plan_covariates(&plan, declarations)?;
     let series_backed: BTreeMap<SemanticId, SeriesBackedCovariate> = classification
         .into_iter()
@@ -1288,5 +1388,185 @@ mod tests {
         assert_eq!(at(0.0), 70.0);
         assert_eq!(at(5.0), 75.0);
         assert_eq!(at(10.0), 80.0);
+    }
+
+    fn categorical_declaration(id: &str, levels: &[&str]) -> CovariateDeclaration {
+        CovariateDeclaration {
+            id: id.into(),
+            value: DeclaredValueType::Categorical {
+                levels: levels.iter().map(|level| level.to_string()).collect(),
+            },
+            missingness: MissingnessDeclaration::Forbidden,
+        }
+    }
+
+    fn categorical_covariate_value(id: &str, level: &str) -> EventKind {
+        EventKind::CovariateValue {
+            covariate: id.into(),
+            value: Some(SeriesValue::Level(level.into())),
+            missing: None,
+        }
+    }
+
+    /// Issue #187 Stage 3 / issue #219: a `categorical_select`-reading plan, mirroring
+    /// `covariate_reading_plan`'s numeric shape — `V_i` branches on covariate `FORM`.
+    fn categorical_covariate_reading_plan() -> ExecutableModelPlan {
+        use mantra_model::{CategoricalComparison, CategoricalTarget, Expression};
+        let mut plan = covariate_reading_plan();
+        // Swap `V_i`'s definition (originally `fixed("V")`) for a `categorical_select`, leaving
+        // `CL_i`'s numeric `covariate("WT")` read untouched so both kinds coexist in one plan.
+        let v_i = SemanticId("V_i".into());
+        plan.model.individual_parameters[1].expression = Expression::CategoricalSelect {
+            target: Box::new(CategoricalTarget {
+                covariate: SemanticId("FORM".into()),
+                cmp: CategoricalComparison::Eq,
+                value: "iv".into(),
+            }),
+            then: Box::new(Expression::Fixed {
+                id: SemanticId("V".into()),
+            }),
+            otherwise: Box::new(Expression::Constant { value: 2.0 }),
+        };
+        plan.individual_parameter_definitions
+            .insert(v_i, plan.model.individual_parameters[1].expression.clone());
+        plan
+    }
+
+    #[test]
+    fn resolves_declared_categorical_covariate_values_and_ignores_other_records() {
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                record(0, categorical_covariate_value("form", "iv")),
+                record(1, covariate_value("wt", 70.5)),
+                record(2, EventKind::Observation { value: 1.2 }),
+            ],
+        };
+        let resolved = resolve_subject_categorical_covariates(&subject);
+        assert_eq!(
+            resolved,
+            BTreeMap::from([(SemanticId("form".into()), "iv".to_string())])
+        );
+    }
+
+    #[test]
+    fn validate_plan_categorical_covariates_accepts_a_declared_level() {
+        let plan = categorical_covariate_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: vec![categorical_declaration("FORM", &["iv", "oral"])],
+            ..Default::default()
+        };
+        assert!(validate_plan_categorical_covariates(&plan, &declarations).is_ok());
+    }
+
+    #[test]
+    fn validate_plan_categorical_covariates_rejects_an_undeclared_covariate() {
+        let plan = categorical_covariate_reading_plan();
+        let error = validate_plan_categorical_covariates(&plan, &EventDeclarations::default())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("declares no such covariate"), "{error}");
+    }
+
+    #[test]
+    fn validate_plan_categorical_covariates_rejects_a_non_categorical_declaration() {
+        let plan = categorical_covariate_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: vec![declaration("FORM", MissingnessDeclaration::Forbidden)],
+            ..Default::default()
+        };
+        let error = validate_plan_categorical_covariates(&plan, &declarations)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("is not categorical"), "{error}");
+    }
+
+    #[test]
+    fn validate_plan_categorical_covariates_rejects_non_forbidden_missingness() {
+        let plan = categorical_covariate_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: vec![CovariateDeclaration {
+                missingness: MissingnessDeclaration::ExplicitStates {
+                    states: vec!["not_recorded".into()],
+                },
+                ..categorical_declaration("FORM", &["iv", "oral"])
+            }],
+            ..Default::default()
+        };
+        let error = validate_plan_categorical_covariates(&plan, &declarations)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("non-forbidden missingness"), "{error}");
+    }
+
+    /// Issue #219: a literal the model compares a categorical covariate against must be one of
+    /// the covariate's own declared levels — caught here, not left to fail confusingly deep
+    /// inside `with_categorical_covariates` at evaluation time.
+    #[test]
+    fn validate_plan_categorical_covariates_rejects_an_undeclared_literal() {
+        let plan = categorical_covariate_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: vec![categorical_declaration("FORM", &["oral", "sc"])],
+            ..Default::default()
+        };
+        let error = validate_plan_categorical_covariates(&plan, &declarations)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("'iv'") && error.contains("not one of its declared levels"),
+            "{error}"
+        );
+    }
+
+    /// End-to-end: `bind_subject_covariates` binds both a numeric and a categorical covariate for
+    /// one subject in a single call, and the categorical branch actually changes which value the
+    /// model resolves — not just that the plumbing type-checks.
+    #[test]
+    fn bind_subject_covariates_binds_both_numeric_and_categorical_in_one_call() {
+        let plan = categorical_covariate_reading_plan();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                record(0, covariate_value("WT", 70.0)),
+                record(1, categorical_covariate_value("FORM", "iv")),
+            ],
+        };
+        let bound = bind_subject_covariates(&plan, &subject)
+            .unwrap()
+            .expect("plan reads both a numeric and a categorical covariate");
+        let eta = [0.0];
+        let value = bound.individual_values(&eta).unwrap().volume.value;
+        assert_eq!(value, 20.0); // FORM == "iv" takes `then` (fixed("V") == 20.0)
+
+        let oral_subject = SubjectEvents {
+            subject: SubjectId("s2".into()),
+            events: vec![
+                record(0, covariate_value("WT", 70.0)),
+                record(1, categorical_covariate_value("FORM", "oral")),
+            ],
+        };
+        let oral_bound = bind_subject_covariates(&plan, &oral_subject)
+            .unwrap()
+            .expect("plan reads both a numeric and a categorical covariate");
+        let oral_value = oral_bound.individual_values(&eta).unwrap().volume.value;
+        assert_eq!(oral_value, 2.0); // FORM != "iv" takes `otherwise` (constant 2.0)
+    }
+
+    #[test]
+    fn bind_subject_covariates_is_a_no_op_for_a_model_reading_neither_kind() {
+        let mut plan = categorical_covariate_reading_plan();
+        // Neither individual parameter reads a covariate of either kind once both are replaced.
+        plan.model.individual_parameters[0].expression = mantra_model::Expression::Fixed {
+            id: SemanticId("CL".into()),
+        };
+        plan.model.individual_parameters[1].expression = mantra_model::Expression::Fixed {
+            id: SemanticId("V".into()),
+        };
+        let plan = plan.model.clone().compile().unwrap();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![record(0, EventKind::Observation { value: 1.0 })],
+        };
+        assert!(bind_subject_covariates(&plan, &subject).unwrap().is_none());
     }
 }

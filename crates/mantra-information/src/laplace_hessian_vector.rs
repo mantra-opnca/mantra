@@ -213,16 +213,17 @@ impl SubjectLaplaceHessianVectorOperator {
         precomputed: &OmegaPrecomputedDerivatives,
         cache: Option<&SubjectModeCache>,
     ) -> Result<Self> {
-        // Bind this subject's declared covariate values, if the model reads any (issue #60,
-        // Stage 1) — a provable no-op (no clone, same `model` reference) for every model that
-        // doesn't. Only this function's own local computation needs the bound plan; `self.model`
-        // stays `model_shared` (see this function's doc comment on why), so any later per-subject
-        // use of the stored model must bind again itself.
+        // Bind this subject's declared covariate and categorical covariate values, if the model
+        // reads either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op
+        // (no clone, same `model` reference) for every model that reads neither. Only this
+        // function's own local computation needs the bound plan; `self.model` stays
+        // `model_shared` (see this function's doc comment on why), so any later per-subject use
+        // of the stored model must bind again itself.
         let bound;
-        let model = if model.uses_covariates() {
-            bound = model.with_covariates(
-                &mantra_engine::covariates::resolve_subject_covariates(subject),
-            )?;
+        let model = if let Some(plan) =
+            mantra_engine::covariates::bind_subject_covariates(model, subject)?
+        {
+            bound = plan;
             &bound
         } else {
             model
@@ -350,12 +351,15 @@ impl SubjectLaplaceHessianVectorOperator {
 
         Ok(Self {
             // `self.model` must itself carry this subject's resolved covariates, not just the
-            // local `model` used above (issue #60, Stage 1): `apply_action` below reads
-            // `self.model` again for every Hessian-vector product this operator computes, well
-            // after this constructor returns. Reusing `model_shared` as-is when the model reads no
-            // covariate keeps the "no per-subject deep clone" property the doc comment above
-            // describes; only a covariate-reading model pays for a fresh `Arc`.
-            model: if model.uses_covariates() {
+            // local `model` used above (issue #60, Stage 1; issue #187 Stage 3; issue #219):
+            // `apply_action` below reads `self.model` again for every Hessian-vector product this
+            // operator computes, well after this constructor returns. Reusing `model_shared`
+            // as-is when the model reads neither covariate kind keeps the "no per-subject deep
+            // clone" property the doc comment above describes; only a covariate-reading model
+            // pays for a fresh `Arc`. `model` here is already the bound plan from above (or the
+            // original, unbound reference, when neither kind is read), so cloning it is correct
+            // either way.
+            model: if model.uses_covariates() || model.uses_categorical_covariates() {
                 Arc::new(model.clone())
             } else {
                 model_shared

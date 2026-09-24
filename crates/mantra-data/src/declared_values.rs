@@ -93,10 +93,13 @@ pub struct DoseTagDeclaration {
 /// it (or an explicit declared missing state, when `missingness` admits one) — never zero,
 /// never more than one.
 ///
-/// `value` must be [`DeclaredValueType::Numeric`]: the `covariate` expression leaf reads it as a
-/// number in arithmetic, so a marker or categorical declaration would have no legal expression
-/// use (categorical covariate coding waits on conditional-expression support, issue #187) and is
-/// rejected rather than accepted-but-unusable, matching [`SummaryStatisticDeclaration`].
+/// `value` is [`DeclaredValueType::Numeric`] (read by a `covariate` expression leaf as a number)
+/// or [`DeclaredValueType::Categorical`] (read by a `categorical_select`/`categorical_condition`
+/// expression, issue #187 Stage 3, resolved by substitution rather than as a runtime leaf).
+/// `Marker` is rejected: a time-invariant marker is a contradiction, and meaningful marker
+/// semantics reduce to missing-covariate branching, which this project has not built (issue
+/// #187's Stage 3 comment) — rejected rather than accepted-but-unusable, matching
+/// [`SummaryStatisticDeclaration`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CovariateDeclaration {
@@ -361,22 +364,38 @@ likelihood expressions, so a marker or categorical declaration has no meaning he
                 DeclaredValueType::Numeric { unit, lower, upper } => {
                     validate_numeric_declaration(unit, *lower, *upper, &context)?;
                 }
-                DeclaredValueType::Marker | DeclaredValueType::Categorical { .. } => {
+                DeclaredValueType::Categorical { levels } => {
+                    validate_labels(levels, &format!("{context} levels"))?;
+                }
+                DeclaredValueType::Marker => {
                     return Err(MantraError::Validation(format!(
-                        "{context} must be numeric: the covariate expression leaf reads it as a \
-number, so a marker or categorical declaration has no legal expression use yet (issue #187)"
+                        "{context} must be numeric or categorical: a marker covariate carries no \
+value, and a time-invariant marker has no legal expression use (issue #187 declined \
+missing-covariate branching for this)"
                     )))
                 }
             }
             declaration.missingness.validate(&context)?;
+            if let (
+                DeclaredValueType::Categorical { levels },
+                MissingnessDeclaration::ExplicitStates { states },
+            ) = (&declaration.value, &declaration.missingness)
+            {
+                if let Some(state) = states.iter().find(|state| levels.contains(state)) {
+                    return Err(MantraError::Validation(format!(
+                        "{context} missing state '{state}' collides with a declared level"
+                    )));
+                }
+            }
         }
         Ok(())
     }
 
     /// Validates one covariate record's payload against its declaration: a finite number inside
-    /// its declared bounds, or an explicit declared missing state. Mirrors
-    /// [`Self::validate_series_record`], but a covariate declaration is always numeric (`validate`
-    /// rejects any other declared type), so there is no level/marker branch to cover.
+    /// its declared bounds, a declared level, or an explicit declared missing state. Mirrors
+    /// [`Self::validate_series_record`]'s `Numeric`/`Categorical` branches; a covariate
+    /// declaration is never `Marker` (`validate` rejects that declared type outright, issue
+    /// #187), so there is no marker branch to cover.
     pub fn validate_covariate_record(
         &self,
         id: &str,
@@ -388,21 +407,15 @@ number, so a marker or categorical declaration has no legal expression use yet (
                 "covariate value references undeclared covariate '{id}'"
             ))
         })?;
-        let DeclaredValueType::Numeric { lower, upper, .. } = &declaration.value else {
-            // `validate` rejects a non-numeric covariate declaration outright.
-            return Err(MantraError::Validation(format!(
-                "covariate '{id}' is not numeric"
-            )));
-        };
         let context = format!("covariate '{id}' value");
-        match (value, missing) {
-            (Some(_), Some(_)) => Err(MantraError::Validation(format!(
+        match (&declaration.value, value, missing) {
+            (_, Some(_), Some(_)) => Err(MantraError::Validation(format!(
                 "{context} cannot carry both a value and a missing state"
             ))),
-            (None, None) => Err(MantraError::Validation(format!(
+            (_, None, None) => Err(MantraError::Validation(format!(
                 "{context} requires a value or an explicit declared missing state"
             ))),
-            (None, Some(state)) => {
+            (_, None, Some(state)) => {
                 if declaration.missingness.admits(state) {
                     Ok(())
                 } else {
@@ -411,10 +424,34 @@ number, so a marker or categorical declaration has no legal expression use yet (
                     )))
                 }
             }
-            (Some(SeriesValue::Level(_)), None) => Err(MantraError::Validation(format!(
-                "{context} is numeric and requires a number"
-            ))),
-            (Some(SeriesValue::Number(x)), None) => {
+            (DeclaredValueType::Marker, Some(_), None) => {
+                // `validate` rejects a `Marker` covariate declaration outright.
+                Err(MantraError::Validation(format!(
+                    "covariate '{id}' is not numeric or categorical"
+                )))
+            }
+            (DeclaredValueType::Categorical { levels }, Some(SeriesValue::Level(level)), None) => {
+                if levels.contains(level) {
+                    Ok(())
+                } else {
+                    Err(MantraError::Validation(format!(
+                        "{context} has undeclared level '{level}'"
+                    )))
+                }
+            }
+            (DeclaredValueType::Categorical { .. }, Some(SeriesValue::Number(_)), None) => {
+                Err(MantraError::Validation(format!(
+                    "{context} is categorical and requires a string level"
+                )))
+            }
+            (DeclaredValueType::Numeric { .. }, Some(SeriesValue::Level(_)), None) => Err(
+                MantraError::Validation(format!("{context} is numeric and requires a number")),
+            ),
+            (
+                DeclaredValueType::Numeric { lower, upper, .. },
+                Some(SeriesValue::Number(x)),
+                None,
+            ) => {
                 if !x.is_finite() {
                     return Err(MantraError::Validation(format!("{context} must be finite")));
                 }
@@ -623,5 +660,66 @@ missing, so supply a value or an explicit missing state"
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn categorical_covariate() -> CovariateDeclaration {
+        CovariateDeclaration {
+            id: "sex".into(),
+            value: DeclaredValueType::Categorical {
+                levels: vec!["MALE".into(), "FEMALE".into()],
+            },
+            missingness: MissingnessDeclaration::Forbidden,
+        }
+    }
+
+    /// Issue #187 Stage 3 / issue #219: a `Categorical` covariate declaration is legal (unlike
+    /// `Marker`, still rejected — a time-invariant marker is a contradiction).
+    #[test]
+    fn categorical_covariate_declaration_validates() {
+        let declarations = EventDeclarations {
+            covariates: vec![categorical_covariate()],
+            ..Default::default()
+        };
+        assert!(declarations.validate().is_ok());
+    }
+
+    #[test]
+    fn marker_covariate_declaration_is_rejected() {
+        let declarations = EventDeclarations {
+            covariates: vec![CovariateDeclaration {
+                id: "enrolled".into(),
+                value: DeclaredValueType::Marker,
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            ..Default::default()
+        };
+        let error = declarations.validate().unwrap_err().to_string();
+        assert!(error.contains("must be numeric or categorical"), "{error}");
+    }
+
+    #[test]
+    fn validate_covariate_record_accepts_a_declared_level_and_rejects_an_undeclared_one() {
+        let declarations = EventDeclarations {
+            covariates: vec![categorical_covariate()],
+            ..Default::default()
+        };
+        assert!(declarations
+            .validate_covariate_record("sex", Some(&SeriesValue::Level("MALE".into())), None)
+            .is_ok());
+        let error = declarations
+            .validate_covariate_record("sex", Some(&SeriesValue::Level("OTHER".into())), None)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("undeclared level 'OTHER'"), "{error}");
+        let error = declarations
+            .validate_covariate_record("sex", Some(&SeriesValue::Number(1.0)), None)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("requires a string level"), "{error}");
     }
 }
