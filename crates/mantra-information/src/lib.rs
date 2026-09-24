@@ -351,6 +351,10 @@ fn weighted_jacobian_decomposition<F>(
 where
     F: Fn(&SubjectEvents) -> Result<Vec<f64>> + Sync + Send,
 {
+    mantra_engine::reject_population_mixture_for_information(
+        model,
+        "weighted_jacobian_decomposition",
+    )?;
     model.require_expected_information("weighted-Jacobian expected information")?;
     validate_step(step)?;
     // Issue #199: a held-nonzero structural parameter has no fitting coordinate, so this Fisher-
@@ -700,6 +704,10 @@ pub fn population_observed_hessian_decomposition(
     // PopulationObservedHessian/SubjectScoreOuterProduct"). Reject explicitly rather than silently
     // sizing/indexing by the full fixed-effect count.
     model.reject_any_held("population_observed_hessian_decomposition")?;
+    mantra_engine::reject_population_mixture_for_information(
+        model,
+        "population_observed_hessian_decomposition",
+    )?;
     let _ = step;
     let p = fixed_log_coordinates(model).len();
     let mut values = zero_matrix(p);
@@ -1699,6 +1707,7 @@ pub fn information_decomposition(
     step: f64,
 ) -> Result<InformationDecomposition> {
     mantra_engine::reject_occasion_level_random_effects(model, "information_decomposition")?;
+    mantra_engine::reject_population_mixture_for_information(model, "information_decomposition")?;
     match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => {
             expected_fim_eta_zero_decomposition(model, population, step, policy.generic_ode_solver)
@@ -2037,6 +2046,132 @@ mod tests {
                 step,
             ),
         );
+    }
+
+    /// The standard oral one-compartment fixture, with `CL_i` rewritten to a `mixture_condition`
+    /// picking a very different clearance per class, and a 2-class `population_mixture` declared
+    /// — mirrors `mantra_engine`'s own `mixture_fixture()` test helper (issue #175).
+    fn mixture_fixture() -> ExecutableModelPlan {
+        use mantra_model::{
+            Expression, MixtureClass, MixtureConditionTarget, MixtureWeights, PopulationMixture,
+        };
+        let mut package = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package;
+        package.scientific_model.population_mixture = Some(PopulationMixture {
+            id: SemanticId("COHORT".into()),
+            classes: vec![
+                MixtureClass {
+                    id: SemanticId("SLOW".into()),
+                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                },
+                MixtureClass {
+                    id: SemanticId("FAST".into()),
+                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                },
+            ],
+            weights: MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        });
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                Expression::MixtureCondition {
+                    target: Box::new(MixtureConditionTarget {
+                        mixture: SemanticId("COHORT".into()),
+                        equal_to: Some(SemanticId("SLOW".into())),
+                        not_equal_to: None,
+                    }),
+                    then: Box::new(Expression::Constant { value: 2.0 }),
+                    otherwise: Box::new(Expression::Constant { value: 8.0 }),
+                },
+                Expression::Exp {
+                    arg: Box::new(Expression::RandomEffect {
+                        id: SemanticId("ETA_CL".into()),
+                    }),
+                },
+            ],
+        };
+        package.compile().expect("mixture fixture compiles")
+    }
+
+    fn mixture_fixture_population() -> SegmentedPopulation {
+        let records = vec![
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 0.0,
+                order: Some(0),
+                source_row: 0,
+                event: EventKind::ExtravascularDose { amount: 100.0 },
+            },
+            EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time: 4.0,
+                order: None,
+                source_row: 1,
+                event: EventKind::Observation { value: 1.2 },
+            },
+        ];
+        compile_events(&records).unwrap()
+    }
+
+    /// Issue #175: a `population_mixture`-bearing plan has no per-endpoint `MonteCarloScore`/
+    /// `Unsupported` tag (the mixture is a whole-plan structural property, not a likelihood
+    /// family), so `require_expected_information`/`uses_monte_carlo_information` alone would not
+    /// catch it — every information entry point reachable outside `information_decomposition`
+    /// must reject it explicitly too.
+    #[test]
+    fn information_rejects_a_population_mixture_bearing_plan() {
+        let model = mixture_fixture();
+        let population = mixture_fixture_population();
+        let policy = RuntimePolicy::default();
+        let step = 1e-4;
+        let assert_rejected = |label: &str, result: Result<InformationDecomposition>| match result {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.contains("issue #175"), "{label}: {message}")
+            }
+            Err(other) => panic!("{label}: expected an explicit rejection, got {other}"),
+            Ok(_) => {
+                panic!("{label}: a population_mixture plan must not silently produce information")
+            }
+        };
+        for kind in [
+            InformationKind::IndividualExpectedFimAtEtaZero,
+            InformationKind::ConditionalGaussNewton,
+            InformationKind::PopulationObservedHessian,
+            InformationKind::SubjectScoreOuterProduct,
+            InformationKind::OmegaExpectedInformationLogCholesky,
+            InformationKind::ResidualExpectedInformationLogPositive,
+            InformationKind::PopulationConditionalNllObservedHessian,
+            InformationKind::PopulationLaplaceNllObservedHessian,
+            InformationKind::MonteCarloExpectedFim,
+        ] {
+            assert_rejected(
+                &format!("{kind:?}"),
+                information_decomposition(kind, &model, &population, &policy, step),
+            );
+        }
+        assert_rejected(
+            "population_observed_hessian_decomposition",
+            population_observed_hessian_decomposition(&model, &population, &policy, step),
+        );
+        match population_laplace_nll_implicit_adjoint_gradient(&model, &population, &policy) {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.contains("issue #175"), "{message}")
+            }
+            other => panic!("expected an explicit rejection, got {other:?}"),
+        }
+        match population_laplace_nll_implicit_function_theorem_closure(&model, &population, &policy)
+        {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.contains("issue #175"), "{message}")
+            }
+            other => panic!("expected an explicit rejection, got {other:?}"),
+        }
     }
 
     #[test]

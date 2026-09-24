@@ -643,6 +643,31 @@ support it for point evaluation, diagnostics, and simulation"
     Ok(())
 }
 
+/// Rejects a `population_mixture`-bearing plan at an *information/Fisher* entry point (issue
+/// #175). Unlike a `hidden_markov_likelihood` endpoint (whose Monte Carlo score support is
+/// declared per-endpoint via `ExpectedInformationSupport`), `population_mixture` is a whole-plan
+/// structural property shared across every endpoint, so no per-endpoint dispatch catches it —
+/// `mantra-information`'s dense/closed-form/Monte-Carlo-score paths would otherwise silently
+/// compute single-class information for a K-way marginal plan. This is currently a real,
+/// unguarded gap: `mantra-fit`'s own `reject_population_mixture_for_fitting` protects every
+/// fitting entry point transitively, but `mantra-geometry` calls
+/// `population_laplace_nll_implicit_adjoint_gradient`/`_closure` directly, bypassing that guard
+/// entirely. Every information entry point must call this explicitly until the class-marginalized
+/// information support lands (issue #175 tracks the follow-up).
+pub fn reject_population_mixture_for_information(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not yet support information/Fisher computation for a \
+population_mixture model (issue #175): the class-marginalized gradient this closure needs is not \
+implemented yet"
+        )));
+    }
+    Ok(())
+}
+
 /// [`simulate_subject`], additionally returning the value of every event-scoped parameter (an
 /// individual parameter reading `State`, issue #99) at each observation-like record and reset,
 /// evaluated from the compartment amounts after all earlier events. Supported for the analytical

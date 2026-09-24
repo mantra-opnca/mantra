@@ -1860,6 +1860,10 @@ pub fn population_laplace_nll_implicit_function_theorem_closure_with_sensitiviti
     Vec<SubjectId>,
     Vec<SubjectId>,
 )> {
+    mantra_engine::reject_population_mixture_for_information(
+        model,
+        "population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached",
+    )?;
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 
@@ -2078,6 +2082,10 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationLaplaceAdjointGradient> {
+    mantra_engine::reject_population_mixture_for_information(
+        model,
+        "population_laplace_nll_implicit_adjoint_gradient_cached",
+    )?;
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
