@@ -92,6 +92,13 @@
             "null"
           ]
         },
+        "mixture_class": {
+          "description": "The `population_mixture` class this subject/replicate was drawn into (issue #175); absent\nfor every model without a `population_mixture`, so existing output is unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "prediction": {
           "format": "double",
           "type": "number"

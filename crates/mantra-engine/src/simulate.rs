@@ -99,6 +99,10 @@ pub struct SimulatedRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_state: Option<SemanticId>,
     pub eta: Vec<f64>,
+    /// The `population_mixture` class this subject/replicate was drawn into (issue #175); absent
+    /// for every model without a `population_mixture`, so existing output is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixture_class: Option<SemanticId>,
 }
 
 impl SimulatedRecord {
@@ -291,6 +295,14 @@ record at a time"
 }
 
 /// Simulates a single subject for a single replicate under the specified simulation config.
+///
+/// When `model` declares a `population_mixture` (issue #175), draws which class this
+/// subject/replicate belongs to on its own `"mixture_class"` keyed stream (deterministic given
+/// `config.seed`/`run_id`/`replicate`/subject id, like every other stream here), binds the model
+/// to that class via `bind_mixture_class` (applying its `random_effect_covariance_overrides`
+/// first when declared), and simulates entirely under the drawn class from there — eta sampling
+/// draws from that class's own (possibly overridden) Omega, and every record's `mixture_class`
+/// field reports which class governed it.
 pub fn simulate_subject_stochastic(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -298,6 +310,33 @@ pub fn simulate_subject_stochastic(
     config: &SimulationConfig,
 ) -> Result<Vec<SimulatedRecord>> {
     crate::reject_occasion_level_random_effects(model, "simulate_subject_stochastic")?;
+    let class_bound;
+    let (model, mixture_class) = match &model.population_mixture {
+        Some(mixture) => {
+            let mut class_rng = KeyedRng::new(
+                config.seed,
+                config.run_id.as_deref(),
+                replicate,
+                &subject.subject.0,
+                "mixture_class",
+            );
+            let u = class_rng.sample_uniform();
+            let mut cumulative = 0.0;
+            let mut chosen = mixture.classes.len() - 1;
+            for (index, &weight) in mixture.weights.values().iter().enumerate() {
+                cumulative += weight;
+                if u < cumulative {
+                    chosen = index;
+                    break;
+                }
+            }
+            let class = &mixture.classes[chosen];
+            class_bound = crate::bind_mixture_class(model, class)?;
+            (&class_bound, Some(class.id.clone()))
+        }
+        None => (model, None),
+    };
+
     let eta = if config.with_random_effects && model.eta_dimension() > 0 {
         let mut eta_rng = KeyedRng::new(
             config.seed,
@@ -313,7 +352,15 @@ pub fn simulate_subject_stochastic(
     };
 
     let predictions = simulate_subject(model, subject, &eta, config.generic_ode_solver)?;
-    add_residual_noise(model, subject, replicate, config, predictions, &eta)
+    add_residual_noise(
+        model,
+        subject,
+        replicate,
+        config,
+        predictions,
+        &eta,
+        mixture_class.as_ref(),
+    )
 }
 
 /// Whether a simulated value falls in the censoring region of a template record's limits.
@@ -339,6 +386,7 @@ fn add_residual_noise(
     config: &SimulationConfig,
     predictions: Vec<crate::Prediction>,
     eta: &[f64],
+    mixture_class: Option<&SemanticId>,
 ) -> Result<Vec<SimulatedRecord>> {
     let mut residual_rng = if config.with_residual_noise {
         Some(KeyedRng::new(
@@ -459,6 +507,7 @@ fn add_residual_noise(
             uloq: pred.uloq,
             hidden_state,
             eta: eta.to_vec(),
+            mixture_class: mixture_class.cloned(),
         });
     }
 
@@ -535,7 +584,17 @@ pub fn simulate_subject_occasion_aware_stochastic(
         &latent,
         config.generic_ode_solver,
     )?;
-    let records = add_residual_noise(model, subject, replicate, config, predictions, &latent[..q])?;
+    // `population_mixture` and an occasion-level random-effect block are mutually exclusive at
+    // compile time (issue #175), so this occasion-aware path never sees a mixture-bearing plan.
+    let records = add_residual_noise(
+        model,
+        subject,
+        replicate,
+        config,
+        predictions,
+        &latent[..q],
+        None,
+    )?;
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }
 
@@ -946,6 +1005,7 @@ mod tests {
         StructuralComponent,
     };
     use mantra_types::Unit;
+    use std::collections::BTreeMap;
 
     fn test_model() -> ExecutableModelPlan {
         let model = ScientificModel {
@@ -1091,6 +1151,211 @@ mod tests {
             },
         ];
         compile_events(&records).unwrap()
+    }
+
+    /// `test_model`, with `CL_ind` rewritten to pick a class-specific typical value via
+    /// `mixture_condition` (2.0 vs 50.0 L/h — deliberately far apart so a class mix-up is
+    /// unmistakable in a predicted concentration) and a 2-class `population_mixture` declared
+    /// (issue #175).
+    fn mixture_test_model() -> ExecutableModelPlan {
+        use mantra_model::{
+            Expression, MixtureClass, MixtureConditionTarget, MixtureWeights, PopulationMixture,
+        };
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            population_mixture: Some(PopulationMixture {
+                id: SemanticId("COHORT".into()),
+                classes: vec![
+                    MixtureClass {
+                        id: SemanticId("SLOW".into()),
+                        random_effect_covariance_overrides: BTreeMap::new(),
+                    },
+                    MixtureClass {
+                        id: SemanticId("FAST".into()),
+                        random_effect_covariance_overrides: BTreeMap::new(),
+                    },
+                ],
+                weights: MixtureWeights::Fixed {
+                    values: vec![0.5, 0.5],
+                },
+            }),
+            gauss_hermite_cohort: None,
+            covariates: Vec::new(),
+            id: SemanticId("one_cpt_mixture".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 50.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("sigma_add".into()),
+                    value: 0.01,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("omega".into()),
+                effects: vec![SemanticId("eta_CL".into()), SemanticId("eta_V".into())],
+                covariance: vec![vec![0.01, 0.0], vec![0.0, 0.01]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_ind".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::MixtureCondition {
+                                target: Box::new(MixtureConditionTarget {
+                                    mixture: SemanticId("COHORT".into()),
+                                    equal_to: Some(SemanticId("SLOW".into())),
+                                    not_equal_to: None,
+                                }),
+                                then: Box::new(Expression::Constant { value: 2.0 }),
+                                otherwise: Box::new(Expression::Constant { value: 50.0 }),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("eta_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_ind".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("V".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("eta_V".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                initial_state: Default::default(),
+                id: SemanticId("central".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_ind".into()),
+                volume: SemanticId("V_ind".into()),
+                absorption_rate: None,
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("cp".into()),
+                component: SemanticId("central".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("sigma_add".into()),
+                },
+            }],
+        };
+        let package = mantra_model::ModelPackage {
+            schema_version: mantra_model::MODEL_PACKAGE_SCHEMA.into(),
+            capability_requirements: vec![],
+            scientific_model: model,
+            data_bindings: vec![],
+            extensions: std::collections::BTreeMap::new(),
+        };
+        package.compile().unwrap()
+    }
+
+    fn mixture_test_subject() -> SubjectEvents {
+        SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: 0.0,
+                    order: Some(0),
+                    source_row: 0,
+                    event: EventKind::BolusDose { amount: 100.0 },
+                },
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: 4.0,
+                    order: None,
+                    source_row: 1,
+                    event: EventKind::Observation { value: 0.0 },
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn simulate_subject_stochastic_draws_and_reports_a_mixture_class() {
+        let plan = mixture_test_model();
+        let subject = mixture_test_subject();
+        let config = SimulationConfig {
+            seed: 7,
+            replicates: 1,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+            capture_failures: false,
+            generic_ode_solver: Default::default(),
+        };
+        let records = simulate_subject_stochastic(&plan, &subject, 0, &config).unwrap();
+        assert!(!records.is_empty());
+        let class = records[0]
+            .mixture_class
+            .clone()
+            .expect("mixture_class reported");
+        assert!(class.0 == "SLOW" || class.0 == "FAST");
+        // Every record from one subject/replicate belongs to the same drawn class.
+        for record in &records {
+            assert_eq!(record.mixture_class.as_ref(), Some(&class));
+        }
+    }
+
+    /// Two replicates for the same subject with the same seed/run_id but different replicate
+    /// indices draw independent classes (via the `"mixture_class"` stream's own
+    /// `replicate`-keyed derivation) — over enough replicates, both classes should appear, given
+    /// 50/50 weights.
+    #[test]
+    fn simulate_subject_stochastic_mixture_class_draw_is_deterministic_and_varies_by_replicate() {
+        let plan = mixture_test_model();
+        let subject = mixture_test_subject();
+        let config = SimulationConfig {
+            seed: 123,
+            replicates: 1,
+            with_random_effects: true,
+            with_residual_noise: true,
+            run_id: None,
+            capture_failures: false,
+            generic_ode_solver: Default::default(),
+        };
+        let mut classes = std::collections::BTreeSet::new();
+        for replicate in 0..20 {
+            let records = simulate_subject_stochastic(&plan, &subject, replicate, &config).unwrap();
+            let class = records[0].mixture_class.clone().unwrap();
+            classes.insert(class.0);
+            // Determinism: re-running the same replicate draws the same class.
+            let again = simulate_subject_stochastic(&plan, &subject, replicate, &config).unwrap();
+            assert_eq!(records[0].mixture_class, again[0].mixture_class);
+        }
+        assert_eq!(
+            classes,
+            ["FAST".to_string(), "SLOW".to_string()]
+                .into_iter()
+                .collect()
+        );
     }
 
     #[test]

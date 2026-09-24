@@ -582,6 +582,21 @@ pub fn compute_population_diagnostics(
                 .into(),
         ));
     }
+    // Issue #175: same reasoning as the hidden_markov_likelihood rejection above — IWRES/CWRES/
+    // NPDE/epsilon-shrinkage assume one continuous eta per subject, but a `population_mixture`
+    // subject's residual depends on which class it belongs to, which is itself only known up to a
+    // posterior probability. `mantra classify` (issue #175's classification diagnostic) reports
+    // per-subject class posteriors instead — the mixture analogue of `mantra decode`'s state
+    // posteriors above.
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(
+            "compute_population_diagnostics does not support a population_mixture model: IWRES, \
+             CWRES, NPDE and epsilon shrinkage assume one continuous eta per subject; use the \
+             per-subject mixture classification (posterior class probabilities) reported \
+             alongside evaluate-population/simulate instead"
+                .into(),
+        ));
+    }
     let q = model.eta_dimension();
     let omega = &model.omega;
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();

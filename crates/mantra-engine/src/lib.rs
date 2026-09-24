@@ -15,6 +15,7 @@ pub mod linearized_kappa;
 mod mammillary;
 pub mod matrix_exponential;
 mod michaelis_menten;
+pub mod mixture_classification;
 pub mod observed_lag;
 pub mod occasion_diagnostics;
 pub mod occasion_execution;
@@ -5926,6 +5927,29 @@ pub fn evaluate_subject_seeded(
     })
 }
 
+/// Binds `model` to one `population_mixture` class (issue #175): applies `class`'s
+/// `random_effect_covariance_overrides` first, via `with_omega`, when the class declares one for
+/// the plan's subject-level random-effect block, then `ExecutableModelPlan::with_mixture_class`.
+/// Shared by the point-evaluation marginalization below and by
+/// `simulate::simulate_subject_stochastic`'s class draw, so the two paths bind a class identically.
+pub(crate) fn bind_mixture_class(
+    model: &ExecutableModelPlan,
+    class: &mantra_model::MixtureClass,
+) -> Result<ExecutableModelPlan> {
+    let subject_block_id = model
+        .model
+        .random_effects
+        .iter()
+        .find(|block| block.level.is_subject())
+        .map(|block| &block.id);
+    let class_model =
+        match subject_block_id.and_then(|id| class.random_effect_covariance_overrides.get(id)) {
+            Some(override_matrix) => model.with_omega(override_matrix)?,
+            None => model.clone(),
+        };
+    class_model.with_mixture_class(&class.id)
+}
+
 /// The reporting/point-evaluation path for a `population_mixture`-bearing plan (issue #175):
 /// runs the *unmodified* per-subject conditional-mode search once per declared class (each pass
 /// on a plan bound to that class via `ExecutableModelPlan::with_mixture_class`, with that class's
@@ -5952,22 +5976,9 @@ fn evaluate_subject_seeded_mixture(
     seed: Option<&[f64]>,
 ) -> Result<SubjectEvaluation> {
     let weights = mixture.weights.values();
-    let subject_block_id = model
-        .model
-        .random_effects
-        .iter()
-        .find(|block| block.level.is_subject())
-        .map(|block| block.id.clone());
     let mut classes = Vec::with_capacity(mixture.classes.len());
     for (class, &weight) in mixture.classes.iter().zip(weights) {
-        let class_model = match subject_block_id
-            .as_ref()
-            .and_then(|id| class.random_effect_covariance_overrides.get(id))
-        {
-            Some(override_matrix) => model.with_omega(override_matrix)?,
-            None => model.clone(),
-        };
-        let class_model = class_model.with_mixture_class(&class.id)?;
+        let class_model = bind_mixture_class(model, class)?;
         let evaluation = evaluate_subject_detailed_seeded(&class_model, subject, policy, seed)
             .map_err(|failure| {
                 MantraError::Numerical(format!(
@@ -10201,5 +10212,63 @@ mod tests {
         let error =
             reject_population_mixture_for_fitting(&model, "some_fit_entry_point").unwrap_err();
         assert!(error.to_string().contains("does not yet support fitting"));
+    }
+
+    #[test]
+    fn compute_mixture_classification_reports_posteriors_and_map_counts() {
+        let model = mixture_fixture();
+        let population = SegmentedPopulation {
+            total_records: mixture_fixture_subject().events.len(),
+            subjects: vec![mixture_fixture_subject()],
+            declarations: Default::default(),
+        };
+        let evaluation = evaluate_population_with_predicted_seed(
+            &model,
+            &population,
+            &RuntimePolicy::default(),
+            None,
+            None,
+        )
+        .unwrap();
+        let report =
+            crate::mixture_classification::compute_mixture_classification(&model, &evaluation)
+                .unwrap();
+        assert_eq!(report.mixture.0, "COHORT");
+        assert_eq!(report.classes.len(), 2);
+        assert_eq!(report.subjects.len(), 1);
+        let subject = &report.subjects[0];
+        let total: f64 = subject.posterior_probabilities.values().sum();
+        assert!((total - 1.0).abs() < 1e-9);
+        assert_eq!(report.class_counts.values().sum::<usize>(), 1);
+        assert_eq!(
+            report.class_counts.get(&subject.map_class).copied(),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn compute_population_diagnostics_rejects_a_mixture_bearing_plan() {
+        let model = mixture_fixture();
+        let population = SegmentedPopulation {
+            total_records: mixture_fixture_subject().events.len(),
+            subjects: vec![mixture_fixture_subject()],
+            declarations: Default::default(),
+        };
+        let policy = RuntimePolicy::default();
+        let evaluation =
+            evaluate_population_with_predicted_seed(&model, &population, &policy, None, None)
+                .unwrap();
+        let error = diagnostics::compute_population_diagnostics(
+            &model,
+            &population,
+            "hash",
+            &policy,
+            &evaluation,
+            &diagnostics::DiagnosticsConfig::default(),
+        )
+        .unwrap_err();
+        assert!(error
+            .to_string()
+            .contains("does not support a population_mixture model"));
     }
 }

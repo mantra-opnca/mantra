@@ -1,0 +1,72 @@
+{
+  "$defs": {
+    "SubjectClassification": {
+      "additionalProperties": false,
+      "properties": {
+        "map_class": {
+          "description": "The class with the highest posterior probability.",
+          "type": "string"
+        },
+        "posterior_probabilities": {
+          "additionalProperties": {
+            "format": "double",
+            "type": "number"
+          },
+          "description": "`P(k | y_i)` for every declared class, keyed by class id.",
+          "type": "object"
+        },
+        "subject": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "posterior_probabilities",
+        "map_class"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.mixture-classification-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "class_counts": {
+      "additionalProperties": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "description": "Number of subjects whose MAP class is each declared class — the paper's Fig. 5 histogram.",
+      "type": "object"
+    },
+    "classes": {
+      "description": "Declared class ids, in model order.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mixture": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.mixture-classification-report/v1alpha1"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectClassification"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "mixture",
+    "classes",
+    "subjects",
+    "class_counts"
+  ],
+  "title": "MANTRA population-mixture per-subject classification report",
+  "type": "object"
+}

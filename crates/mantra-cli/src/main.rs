@@ -212,6 +212,21 @@ enum Command {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Per-subject classification of a `population_mixture` model (issue #175): posterior class
+    /// probabilities `P(k | y_i)` and the MAP class per subject, plus a per-class subject-count
+    /// histogram — the mixture analogue of `decode`'s state posteriors.
+    Classify {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long)]
+        capture_failures: bool,
+        #[arg(long)]
+        output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
+    },
     Geometry {
         model: PathBuf,
         events: PathBuf,
@@ -622,6 +637,13 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<engine::hidden_markov_decoding::StateDecodingReport>(
                 engine::hidden_markov_decoding::STATE_DECODING_SCHEMA,
                 "MANTRA hidden-Markov state decoding and forward pseudo-residual report",
+            )?,
+        ),
+        (
+            "mixture-classification-report.schema.json",
+            contract_schema::<engine::mixture_classification::MixtureClassificationReport>(
+                engine::mixture_classification::MIXTURE_CLASSIFICATION_REPORT_SCHEMA,
+                "MANTRA population-mixture per-subject classification report",
             )?,
         ),
         (
@@ -1169,6 +1191,19 @@ fn run(cli: Cli) -> Result<()> {
                     bundle.is_none(),
                     "--bundle for simulate currently requires --parameter-uncertainty-report"
                 );
+                // Issue #175: this branch predicts once at eta = 0 per subject — a deterministic
+                // "typical individual" template with no meaning for a population_mixture, where
+                // there is no single typical individual without first choosing a class. Use
+                // stochastic simulation instead (`--replicates 2` or above, `--seed`, or
+                // `--with-variability`, any of which routes to `simulate_population_stochastic`),
+                // which already draws and reports a class per subject/replicate.
+                anyhow::ensure!(
+                    plan.population_mixture.is_none(),
+                    "simulate's zero-eta template prediction does not support a \
+                     population_mixture model; use stochastic simulation (--replicates 2 or \
+                     above, --seed, or --with-variability) instead, which draws and reports a \
+                     class per subject"
+                );
                 let mut rows: Vec<engine::Prediction> = Vec::new();
                 if occasion_aware {
                     let rule = &plan.occasion_block.as_ref().unwrap().rule;
@@ -1435,6 +1470,70 @@ fn run(cli: Cli) -> Result<()> {
             )
             .map_err(anyhow::Error::msg)?;
             write_json(&report, output.as_deref())?;
+        }
+        Command::Classify {
+            model: source,
+            events,
+            capture_failures,
+            output,
+            bundle,
+            overwrite,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let plan = compile_checked(&package, &population)?;
+            anyhow::ensure!(
+                plan.population_mixture.is_some(),
+                "classify requires a model declaring population_mixture (or gauss_hermite_cohort, \
+                 which desugars into one)"
+            );
+            let policy = model::RuntimePolicy {
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let evaluation = engine::evaluate_population(&plan, &population, &policy)
+                .map_err(anyhow::Error::msg)?;
+            let report =
+                engine::mixture_classification::compute_mixture_classification(&plan, &evaluation)
+                    .map_err(anyhow::Error::msg)?;
+            if let Some(ref bundle_dir) = bundle {
+                let status = if evaluation.is_success() {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let builder = bundle::RunBundleBuilder::new(
+                    format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    ),
+                    "mixture-classification",
+                    status,
+                    bundle::BundleEnvironment::capture(std::env::args().collect()),
+                    fs::read(&source)?,
+                    fs::read(&events)?,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "mixture-classification",
+                    "mixture-classification.json",
+                    "mixture_classification_report",
+                    serde_json::to_vec_pretty(&report).context("serialize classification")?,
+                )
+                .with_counts(evaluation.failed_subjects, evaluation.failed_subjects);
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                write_json(&report, output.as_deref())?;
+            }
         }
         Command::Information {
             model: source,
