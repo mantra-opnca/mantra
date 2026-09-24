@@ -707,18 +707,24 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>> {
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let individual = covariate_model.individual_values(eta)?;
         let initial = initial_state::value_style(model, eta)?;
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
-            let individual = model.with_covariates(covariate_values)?.individual_values(eta)?;
+        let recompute = |covariate_values: &ActiveCovariates| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
+            let individual = model.with_covariates(&covariate_values.numeric)?
+                .with_categorical_covariates(&covariate_values.categorical)?.individual_values(eta)?;
             Ok((individual.clearance, individual.volume, individual.absorption_rate))
         };
         Ok(simulate_subject_forward(
@@ -730,6 +736,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -745,12 +752,17 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSensitivity>> {
         let p = model.fixed_parameter_ids.len();
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let individual = covariate_model.differentiated_individual_values(eta)?;
@@ -759,9 +771,10 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let ka = individual.absorption_rate;
         let initial = initial_state::first_order(model, eta)?;
         let dose_context = dose_events::styles::first_order(model, eta);
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
+        let recompute = |covariate_values: &ActiveCovariates| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
             let individual = model
-                .with_covariates(covariate_values)?
+                .with_covariates(&covariate_values.numeric)?
+                .with_categorical_covariates(&covariate_values.categorical)?
                 .differentiated_individual_values(eta)?;
             Ok((individual.clearance, individual.volume, individual.absorption_rate))
         };
@@ -774,6 +787,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &initial,
             dose_context.as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -792,12 +806,17 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionSecondOrderSensitivity>> {
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let individual = covariate_model.second_order_individual_values(eta)?;
@@ -806,9 +825,10 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let ka = individual.absorption_rate;
         let initial = initial_state::second_order(model, eta)?;
         let dose_context = dose_events::styles::second_order(model, eta);
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+        let recompute = |covariate_values: &ActiveCovariates| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
             let individual = model
-                .with_covariates(covariate_values)?
+                .with_covariates(&covariate_values.numeric)?
+                .with_categorical_covariates(&covariate_values.categorical)?
                 .second_order_individual_values(eta)?;
             Ok((individual.clearance, individual.volume, individual.absorption_rate))
         };
@@ -821,6 +841,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &initial,
             dose_context.as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -839,12 +860,17 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         eta: &[f64],
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let individual = covariate_model.joint_second_order_individual_values(eta)?;
@@ -853,9 +879,10 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let ka = individual.absorption_rate;
         let initial = initial_state::joint_second_order(model, eta)?;
         let dose_context = dose_events::styles::joint_second_order(model, eta);
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+        let recompute = |covariate_values: &ActiveCovariates| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
             let individual = model
-                .with_covariates(covariate_values)?
+                .with_covariates(&covariate_values.numeric)?
+                .with_categorical_covariates(&covariate_values.categorical)?
                 .joint_second_order_individual_values(eta)?;
             Ok((individual.clearance, individual.volume, individual.absorption_rate))
         };
@@ -868,6 +895,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             &initial,
             dose_context.as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -904,12 +932,17 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
                 value
             }
         };
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let individual =
@@ -922,9 +955,10 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let cl = truncate(individual.clearance);
         let v = truncate(individual.volume);
         let ka = individual.absorption_rate.map(truncate);
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
+        let recompute = |covariate_values: &ActiveCovariates| -> Result<(HigherOrderDual, HigherOrderDual, Option<HigherOrderDual>)> {
             let individual = model
-                .with_covariates(covariate_values)?
+                .with_covariates(&covariate_values.numeric)?
+                .with_categorical_covariates(&covariate_values.categorical)?
                 .joint_higher_order_individual_values_seeded(eta, &seeding)?;
             Ok((
                 truncate(individual.clearance),
@@ -942,6 +976,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
                 .as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -1096,22 +1131,31 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let values = covariate_model.mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
         let initial = initial_state::value_style(model, eta)?;
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<ForwardValue>> {
-            let values = model.with_covariates(covariate_values)?.mammillary_values(eta)?;
-            Ok(mammillary::unpack(values, kernel))
-        };
+        let recompute =
+            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
+                let values = model
+                    .with_covariates(&covariate_values.numeric)?
+                    .with_categorical_covariates(&covariate_values.categorical)?
+                    .mammillary_values(eta)?;
+                Ok(mammillary::unpack(values, kernel))
+            };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1123,6 +1167,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -1141,24 +1186,31 @@ impl KernelDispatch for MammillaryLinearDispatch {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
         let p = model.fixed_parameter_ids.len();
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let values = covariate_model.differentiated_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
         let initial = initial_state::first_order(model, eta)?;
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<ForwardValue>> {
-            let values = model
-                .with_covariates(covariate_values)?
-                .differentiated_mammillary_values(eta)?;
-            Ok(mammillary::unpack(values, kernel))
-        };
+        let recompute =
+            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
+                let values = model
+                    .with_covariates(&covariate_values.numeric)?
+                    .with_categorical_covariates(&covariate_values.categorical)?
+                    .differentiated_mammillary_values(eta)?;
+                Ok(mammillary::unpack(values, kernel))
+            };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1170,6 +1222,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             &initial,
             dose_events::styles::first_order(model, eta).as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -1191,24 +1244,31 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let values = covariate_model.second_order_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
         let initial = initial_state::second_order(model, eta)?;
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<SecondOrderDual>> {
-            let values = model
-                .with_covariates(covariate_values)?
-                .second_order_mammillary_values(eta)?;
-            Ok(mammillary::unpack(values, kernel))
-        };
+        let recompute =
+            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<SecondOrderDual>> {
+                let values = model
+                    .with_covariates(&covariate_values.numeric)?
+                    .with_categorical_covariates(&covariate_values.categorical)?
+                    .second_order_mammillary_values(eta)?;
+                Ok(mammillary::unpack(values, kernel))
+            };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1220,6 +1280,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             &initial,
             dose_events::styles::second_order(model, eta).as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -1241,24 +1302,31 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let values = covariate_model.joint_second_order_mammillary_values(eta)?;
         let (central_cl, central_v, peripherals, depots, absorption_values) =
             mammillary::unpack(values, kernel);
         let initial = initial_state::joint_second_order(model, eta)?;
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<SecondOrderDual>> {
-            let values = model
-                .with_covariates(covariate_values)?
-                .joint_second_order_mammillary_values(eta)?;
-            Ok(mammillary::unpack(values, kernel))
-        };
+        let recompute =
+            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<SecondOrderDual>> {
+                let values = model
+                    .with_covariates(&covariate_values.numeric)?
+                    .with_categorical_covariates(&covariate_values.categorical)?
+                    .joint_second_order_mammillary_values(eta)?;
+                Ok(mammillary::unpack(values, kernel))
+            };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1270,6 +1338,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             &initial,
             dose_events::styles::joint_second_order(model, eta).as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -1302,12 +1371,17 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
             unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
         };
-        let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
         let bound;
-        let covariate_model = if model.series_backed_covariates.is_empty() {
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            bound = model.with_covariates(&active_covariates)?;
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &bound
         };
         let values = covariate_model.joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
@@ -1325,12 +1399,14 @@ impl KernelDispatch for MammillaryLinearDispatch {
                 amounts
             }
         };
-        let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<MammillaryValues<HigherOrderDual>> {
-            let values = model
-                .with_covariates(covariate_values)?
-                .joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
-            Ok(mammillary::unpack(values, kernel))
-        };
+        let recompute =
+            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<HigherOrderDual>> {
+                let values = model
+                    .with_covariates(&covariate_values.numeric)?
+                    .with_categorical_covariates(&covariate_values.categorical)?
+                    .joint_higher_order_mammillary_values_seeded(eta, &seeding)?;
+                Ok(mammillary::unpack(values, kernel))
+            };
         Ok(mammillary::simulate_subject_forward(
             model,
             subject,
@@ -1343,6 +1419,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
             dose_events::styles::joint_higher_order(model, eta, max_order, policy, fixed_direction)
                 .as_ref(),
             breakpoints,
+            categorical_breakpoints,
             active_covariates,
             &recompute,
         )?
@@ -2698,8 +2775,7 @@ fn simulate_subject_with_joint_derivatives_through_order_directed(
 /// it against an updated covariate map is the same computation, not a different one, so a subject
 /// with no series-backed covariate still gets bit-identical cl/v/ka to before this closure existed
 /// (it is simply never invoked, since `breakpoints` is then empty).
-type RecomputeClearanceVolume<'a, T> =
-    dyn Fn(&BTreeMap<SemanticId, f64>) -> Result<(T, T, Option<T>)> + 'a;
+type RecomputeClearanceVolume<'a, T> = dyn Fn(&ActiveCovariates) -> Result<(T, T, Option<T>)> + 'a;
 
 /// The `mammillary_linear` sibling of [`RecomputeClearanceVolume`]'s return shape: `unpack`'s own
 /// `(central_clearance, central_volume, peripherals, depots, absorption_values)` tuple, named here
@@ -2708,29 +2784,71 @@ type RecomputeClearanceVolume<'a, T> =
 #[allow(clippy::type_complexity)]
 type MammillaryValues<T> = (T, T, Vec<(T, T)>, Vec<mammillary::DepotSpec<T>>, Vec<T>);
 
-/// Drains every series-covariate breakpoint at or before `at_time` into `active` (issue #60, Stage
-/// 2's closed-form-kernel sibling of `ode::apply_due_series_breakpoints`): mutates a plain `f64`
-/// value map fed to `ExecutableModelPlan::with_covariates` rather than an already-`T`-typed `fixed`
-/// map, since a closed-form kernel recomputes clearance/volume/absorption-rate wholesale at each
-/// breakpoint instead of consulting a map at every RHS evaluation like `generic_ode` does.
+/// The active covariate value map a closed-form kernel's per-segment recompute closure resolves
+/// against (issue #187 Stage 3 follow-up, series-backed categorical covariates): `numeric` feeds
+/// `ExecutableModelPlan::with_covariates` exactly as before this landing; `categorical` feeds the
+/// new second call to `with_categorical_covariates`, finishing whichever `CategoricalSelect` node
+/// a series-backed categorical id left deferred (see that method's own doc comment). Empty
+/// `categorical` for every model that reads no series-backed categorical covariate is a provable
+/// no-op: `with_categorical_covariates` with an empty map and nothing deferred just re-walks an
+/// already-fully-resolved expression tree and returns it unchanged.
+#[derive(Debug, Clone, Default)]
+struct ActiveCovariates {
+    numeric: BTreeMap<SemanticId, f64>,
+    categorical: BTreeMap<SemanticId, String>,
+}
+
+/// Drains every series-covariate breakpoint (numeric and categorical) at or before `at_time` into
+/// `active` (issue #60, Stage 2's closed-form-kernel sibling of `ode::apply_due_series_breakpoints`,
+/// extended by issue #187 Stage 3's follow-up): mutates a plain value map fed to
+/// `ExecutableModelPlan::with_covariates`/`with_categorical_covariates` rather than an
+/// already-`T`-typed `fixed` map, since a closed-form kernel recomputes clearance/volume/
+/// absorption-rate wholesale at each breakpoint instead of consulting a map at every RHS
+/// evaluation like `generic_ode` does.
 fn apply_due_series_breakpoints_map(
     breakpoints: &mut Vec<covariates::SeriesCovariateBreakpoint>,
-    active: &mut BTreeMap<SemanticId, f64>,
+    categorical_breakpoints: &mut Vec<covariates::CategoricalCovariateBreakpoint>,
+    active: &mut ActiveCovariates,
     at_time: f64,
 ) {
     while breakpoints.first().is_some_and(|bp| bp.time <= at_time) {
         let bp = breakpoints.remove(0);
-        active.insert(bp.id, bp.value);
+        active.numeric.insert(bp.id, bp.value);
+    }
+    while categorical_breakpoints
+        .first()
+        .is_some_and(|bp| bp.time <= at_time)
+    {
+        let bp = categorical_breakpoints.remove(0);
+        active.categorical.insert(bp.id, bp.value);
     }
 }
 
-/// A subject's series-covariate breakpoint queue plus the covariate value map clearance/volume/
-/// absorption-rate's *first* evaluation must already reflect (issue #60, Stage 2): every
-/// breakpoint due at or before t=0 is folded in immediately, since a closed-form kernel computes
-/// cl/v/ka once up front rather than consulting a live map during propagation like `generic_ode`
-/// does. Returns `model.resolved_covariates` itself, unmodified, when the model reads no
-/// series-backed covariate — a provable no-op for every model that doesn't use this Stage 2
-/// feature, matching every other empty-is-inert precedent in this landing.
+/// The earlier of `breakpoints`' and `categorical_breakpoints`' own next due time, if either queue
+/// is nonempty — the combined-queue sibling of peeking a single breakpoint vector's front, since a
+/// segment must end at whichever kind of covariate change comes first.
+fn next_breakpoint_time(
+    breakpoints: &[covariates::SeriesCovariateBreakpoint],
+    categorical_breakpoints: &[covariates::CategoricalCovariateBreakpoint],
+) -> Option<f64> {
+    match (
+        breakpoints.first().map(|bp| bp.time),
+        categorical_breakpoints.first().map(|bp| bp.time),
+    ) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) | (None, Some(a)) => Some(a),
+        (None, None) => None,
+    }
+}
+
+/// A subject's series-covariate breakpoint queues (numeric and categorical) plus the covariate
+/// value maps clearance/volume/absorption-rate's *first* evaluation must already reflect (issue
+/// #60, Stage 2; issue #187 Stage 3's series-backed-categorical follow-up): every breakpoint due at
+/// or before t=0 is folded in immediately, since a closed-form kernel computes cl/v/ka once up
+/// front rather than consulting a live map during propagation like `generic_ode` does. Returns
+/// `model.resolved_covariates` itself, unmodified, and an empty categorical map, when the model
+/// reads neither kind of series-backed covariate — a provable no-op for every model that doesn't
+/// use either feature, matching every other empty-is-inert precedent in this landing.
 ///
 /// Uses `merged_series_breakpoints_with_smooth_resampling`, not `merged_series_breakpoints` alone
 /// (issue #60, Stage 3): a closed-form kernel's solution has no continuously-varying-coefficient
@@ -2739,22 +2857,44 @@ fn apply_due_series_breakpoints_map(
 /// `mammillary.rs`) share this one call site, since both receive their breakpoint queue from
 /// whichever of `lib.rs`'s dispatch functions calls this first. `mantra_cli` surfaces the resulting
 /// approximation as an explicit warning (`covariates::has_smooth_series_covariate`), never
-/// silently.
+/// silently. `merged_categorical_series_breakpoints` has no such resampling sibling: `smooth`
+/// imputation is rejected for a categorical covariate at binding time (issue #187), so no
+/// approximation question exists for it.
 fn initial_series_covariate_state(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> Result<(
     Vec<covariates::SeriesCovariateBreakpoint>,
-    BTreeMap<SemanticId, f64>,
+    Vec<covariates::CategoricalCovariateBreakpoint>,
+    ActiveCovariates,
 )> {
-    if model.series_backed_covariates.is_empty() {
-        return Ok((Vec::new(), model.resolved_covariates.clone()));
+    if model.series_backed_covariates.is_empty()
+        && model.series_backed_categorical_covariates.is_empty()
+    {
+        return Ok((
+            Vec::new(),
+            Vec::new(),
+            ActiveCovariates {
+                numeric: model.resolved_covariates.clone(),
+                categorical: BTreeMap::new(),
+            },
+        ));
     }
     let mut breakpoints =
         covariates::merged_series_breakpoints_with_smooth_resampling(model, subject)?;
-    let mut active = model.resolved_covariates.clone();
-    apply_due_series_breakpoints_map(&mut breakpoints, &mut active, 0.0);
-    Ok((breakpoints, active))
+    let mut categorical_breakpoints =
+        covariates::merged_categorical_series_breakpoints(model, subject)?;
+    let mut active = ActiveCovariates {
+        numeric: model.resolved_covariates.clone(),
+        categorical: BTreeMap::new(),
+    };
+    apply_due_series_breakpoints_map(
+        &mut breakpoints,
+        &mut categorical_breakpoints,
+        &mut active,
+        0.0,
+    );
+    Ok((breakpoints, categorical_breakpoints, active))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2767,7 +2907,8 @@ fn simulate_subject_forward<T: DualNumber>(
     initial: &[Option<T>],
     dose_context: Option<&dose_events::DoseContext<T>>,
     mut breakpoints: Vec<covariates::SeriesCovariateBreakpoint>,
-    mut active_covariates: BTreeMap<SemanticId, f64>,
+    mut categorical_breakpoints: Vec<covariates::CategoricalCovariateBreakpoint>,
+    mut active_covariates: ActiveCovariates,
     recompute: &RecomputeClearanceVolume<'_, T>,
 ) -> Result<Vec<(Prediction, T)>> {
     let administration = match &model.kernel {
@@ -2813,10 +2954,15 @@ fn simulate_subject_forward<T: DualNumber>(
         // absorption-rate against the newly-updated covariate map, and re-check before touching the
         // scheduler at all. A model with no series-backed covariate never enters this branch, since
         // `breakpoints` is then always empty.
-        if let Some(bp_time) = breakpoints.first().map(|bp| bp.time) {
+        if let Some(bp_time) = next_breakpoint_time(&breakpoints, &categorical_breakpoints) {
             if scheduler.peek_time().is_none_or(|next| bp_time <= next) {
                 propagate(&mut state, bp_time, &cl, &v, ka.as_ref())?;
-                apply_due_series_breakpoints_map(&mut breakpoints, &mut active_covariates, bp_time);
+                apply_due_series_breakpoints_map(
+                    &mut breakpoints,
+                    &mut categorical_breakpoints,
+                    &mut active_covariates,
+                    bp_time,
+                );
                 let (new_cl, new_v, new_ka) = recompute(&active_covariates)?;
                 cl = new_cl;
                 v = new_v;

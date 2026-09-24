@@ -100,8 +100,7 @@ use mantra_model::{
     DepotCompartment, DepotDosing, DoseValueSource, DualNumber, ExecutableModelPlan,
     MammillaryDosing, ParallelAbsorptionPathway,
 };
-use mantra_types::{MantraError, Result, SemanticId};
-use std::collections::BTreeMap;
+use mantra_types::{MantraError, Result};
 use std::f64::consts::{FRAC_PI_2, PI};
 
 type Matrix<T> = Vec<Vec<T>>;
@@ -1304,8 +1303,8 @@ fn resolve_history_entry<T: DualNumber>(
 /// once at subject entry, re-run against an updated covariate map and unpacked with the same
 /// `kernel` structure — a subject with no series-backed covariate never invokes it.
 #[allow(clippy::type_complexity)]
-type RecomputeMammillaryValues<'a, T> = dyn Fn(&BTreeMap<SemanticId, f64>) -> Result<(T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>)>
-    + 'a;
+type RecomputeMammillaryValues<'a, T> =
+    dyn Fn(&crate::ActiveCovariates) -> Result<(T, T, Vec<(T, T)>, Vec<DepotSpec<T>>, Vec<T>)> + 'a;
 
 /// The `mammillary_linear` analogue of `crate::simulate_subject_forward`: the same event-loop
 /// shape (bolus/extravascular dosing into central or a depot, infusion accumulation, five
@@ -1323,7 +1322,8 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
     initial: &[Option<T>],
     dose_context: Option<&crate::dose_events::DoseContext<T>>,
     mut breakpoints: Vec<crate::covariates::SeriesCovariateBreakpoint>,
-    mut active_covariates: BTreeMap<SemanticId, f64>,
+    mut categorical_breakpoints: Vec<crate::covariates::CategoricalCovariateBreakpoint>,
+    mut active_covariates: crate::ActiveCovariates,
     recompute: &RecomputeMammillaryValues<'_, T>,
 ) -> Result<Vec<(Prediction, T)>> {
     let mut central_clearance = central_clearance;
@@ -1428,7 +1428,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
         // exactly: propagate up to the breakpoint on the still-active coefficients, recompute every
         // structural value against the newly-updated covariate map, and re-check before touching
         // the scheduler at all. A model with no series-backed covariate never enters this branch.
-        if let Some(bp_time) = breakpoints.first().map(|bp| bp.time) {
+        if let Some(bp_time) = crate::next_breakpoint_time(&breakpoints, &categorical_breakpoints) {
             if scheduler.peek_time().is_none_or(|next| bp_time <= next) {
                 propagate_to(
                     &mut state,
@@ -1440,6 +1440,7 @@ pub(crate) fn simulate_subject_forward<T: DualNumber>(
                 )?;
                 crate::apply_due_series_breakpoints_map(
                     &mut breakpoints,
+                    &mut categorical_breakpoints,
                     &mut active_covariates,
                     bp_time,
                 );

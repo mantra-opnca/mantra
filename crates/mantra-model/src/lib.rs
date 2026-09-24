@@ -3495,6 +3495,23 @@ pub struct ExecutableModelPlan {
     /// (`mantra_engine::covariates::validate_plan_against_declarations`), not left to fail with a
     /// confusing "unresolved" error deep in evaluation.
     pub series_backed_covariates: BTreeMap<SemanticId, SeriesBackedCovariate>,
+    /// The categorical analogue of `series_backed_covariates` (issue #187 Stage 3 follow-up,
+    /// series-backed categorical covariates): categorical covariate ids (read via
+    /// `categorical_select`, never the plain `covariate` leaf) resolved against a declared
+    /// **categorical** event series rather than a time-invariant categorical covariate
+    /// declaration. Empty for every plan `compile()` produces and for every subject with only
+    /// time-invariant categorical covariates — a provable no-op for every consumer that hasn't
+    /// been updated. Set only by `with_series_backed_categorical_covariates`. Unlike
+    /// `series_backed_covariates`, whose id still resolves through the live `resolved_covariates`
+    /// map at every evaluation (`Covariate` is a genuine runtime leaf), an id here still names a
+    /// `CategoricalSelect` node `with_categorical_covariates` has *not yet* eliminated — it is
+    /// deliberately left unresolved by a call that lacks this id's current value (see
+    /// `with_categorical_covariates`'s own doc comment), to be finished by a second call once the
+    /// per-segment kernel evaluator knows which level is currently in force. Legal only for a
+    /// `one_compartment_linear`/`mammillary_linear` kernel (`series_scoped_categorical_
+    /// parameters_for`): `categorical_select` can never be tape-lowered, so it can never reach a
+    /// `generic_ode` component's `derivatives`, unlike a series-backed numeric covariate.
+    pub series_backed_categorical_covariates: BTreeMap<SemanticId, SeriesBackedCovariate>,
     /// The model's own declared imputation method per covariate id (issue #60, Stage 2/3;
     /// `ScientificModel::covariates`) — unlike `series_backed_covariates`, this is available
     /// straight from `compile()`, no data binding needed, since it's a purely model-side
@@ -4185,6 +4202,15 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     /// decided at bind time instead of at every evaluation. Scoped to individual-parameter
     /// expressions only for now (`visit_expression_references` already rejects
     /// `categorical_select` elsewhere), so no other plan field needs rewriting.
+    ///
+    /// A `CategoricalSelect` naming an id in `self.series_backed_categorical_covariates` (a
+    /// series-backed categorical covariate, resolved between one segment boundary and the next
+    /// rather than once per subject) is left **unresolved** when `values` carries no entry for it,
+    /// rather than rejected as an unresolved covariate — the per-segment kernel evaluator
+    /// (`one_compartment_linear`/`mammillary_linear`'s own breakpoint machinery) finishes the
+    /// substitution with a second call once it knows the level currently in force. An id absent
+    /// from both `values` and `series_backed_categorical_covariates` is still a genuine error: a
+    /// call site that forgot to resolve a covariate the model actually reads.
     pub fn with_categorical_covariates(
         &self,
         values: &BTreeMap<SemanticId, String>,
@@ -4201,14 +4227,53 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 id.0
             )));
         }
+        let deferred: BTreeSet<SemanticId> = self
+            .series_backed_categorical_covariates
+            .keys()
+            .cloned()
+            .collect();
+        let context = CategoricalResolution {
+            values,
+            deferred: &deferred,
+        };
         let mut plan = self.clone();
         plan.individual_parameter_definitions = plan
             .individual_parameter_definitions
             .iter()
             .map(|(id, expression)| {
-                Ok((id.clone(), resolve_categorical_selects(expression, values)?))
+                Ok((
+                    id.clone(),
+                    resolve_categorical_selects(expression, &context)?,
+                ))
             })
             .collect::<Result<BTreeMap<_, _>>>()?;
+        Ok(plan)
+    }
+
+    /// Sets a subject's series-backed categorical covariate ids (issue #187 Stage 3 follow-up),
+    /// each mapped to the declared categorical series it resolves against — the categorical
+    /// sibling of `with_series_backed_covariates`, for the case where a `categorical_select`'s
+    /// covariate is not a single subject-constant label (see `series_backed_categorical_
+    /// covariates`'s own doc comment for why this is a separate field from `series_backed_
+    /// covariates`). Same collision check as `with_covariates`.
+    pub fn with_series_backed_categorical_covariates(
+        &self,
+        mapping: &BTreeMap<SemanticId, SeriesBackedCovariate>,
+    ) -> Result<Self> {
+        if let Some(id) = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| &parameter.id)
+            .find(|id| mapping.contains_key(*id))
+        {
+            return Err(MantraError::Validation(format!(
+                "covariate '{}' collides with a declared parameter of the same id",
+                id.0
+            )));
+        }
+        let mut plan = self.clone();
+        plan.series_backed_categorical_covariates = mapping.clone();
         Ok(plan)
     }
 
@@ -11266,6 +11331,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             pi_held: Vec::new(),
             resolved_covariates: BTreeMap::new(),
             series_backed_covariates: BTreeMap::new(),
+            series_backed_categorical_covariates: BTreeMap::new(),
             covariate_imputations,
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
@@ -12507,6 +12573,16 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
     })
 }
 
+/// Bundles a subject's resolved categorical covariate values with the set of ids deliberately
+/// left unresolved for now (issue #187 Stage 3 follow-up, series-backed categorical covariates) —
+/// passed as one value so every one of `resolve_categorical_selects`'s many purely-structural
+/// recursive calls stays a plain two-argument call, textually unchanged by threading `deferred`
+/// through.
+struct CategoricalResolution<'a> {
+    values: &'a BTreeMap<SemanticId, String>,
+    deferred: &'a BTreeSet<SemanticId>,
+}
+
 /// Recursively rewrites every `Expression::CategoricalSelect` node into whichever branch its
 /// comparison picks, given a subject's resolved categorical covariate values (issue #187, Stage
 /// 3) — the bind-time analogue of `desugar_condition_expression`'s compile-time `Select` rewrite,
@@ -12514,10 +12590,12 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
 /// (see `Expression::CategoricalSelect`'s own doc comment for why). Called by
 /// `ExecutableModelPlan::with_categorical_covariates`. Every other node is walked and rebuilt
 /// unchanged; `Expression::Condition` is passed through unchanged too (already eliminated by
-/// `compile()`, long before any plan is bound to subject data).
+/// `compile()`, long before any plan is bound to subject data). A node naming an id in
+/// `categorical.deferred` that `categorical.values` has no entry for is left entirely unresolved
+/// (see `with_categorical_covariates`'s own doc comment) rather than rejected.
 fn resolve_categorical_selects(
     expression: &Expression,
-    categorical: &BTreeMap<SemanticId, String>,
+    categorical: &CategoricalResolution<'_>,
 ) -> Result<Expression> {
     Ok(match expression {
         Expression::Constant { .. }
@@ -12709,9 +12787,23 @@ fn resolve_categorical_selects(
                 cmp,
                 value,
             } = target.as_ref();
-            let actual = categorical.get(covariate).ok_or_else(|| {
-                MantraError::Validation(format!("unresolved categorical covariate {}", covariate.0))
-            })?;
+            let Some(actual) = categorical.values.get(covariate) else {
+                if categorical.deferred.contains(covariate) {
+                    // Series-backed (issue #187 Stage 3 follow-up): this call doesn't yet know
+                    // which level is in force at whatever segment is about to be evaluated —
+                    // leave the node exactly as it is for a later call, once bound to the
+                    // per-segment kernel evaluator's currently-active level, to finish.
+                    return Ok(Expression::CategoricalSelect {
+                        target: target.clone(),
+                        then: then.clone(),
+                        otherwise: otherwise.clone(),
+                    });
+                }
+                return Err(MantraError::Validation(format!(
+                    "unresolved categorical covariate {}",
+                    covariate.0
+                )));
+            };
             let holds = match cmp {
                 CategoricalComparison::Eq => actual == value,
                 CategoricalComparison::Ne => actual != value,
@@ -14848,6 +14940,53 @@ fn series_scoped_parameter_ids(
     scoped
 }
 
+/// The individual parameters that read a *series-backed categorical* covariate id in
+/// `series_backed_categorical_ids` via a `categorical_select` node, directly or through another
+/// individual parameter (issue #187 Stage 3 follow-up) — `series_scoped_parameter_ids`'s
+/// categorical sibling. Uses `categorical_covariate_value_references` rather than
+/// `expression_leaf_ids`, since a `categorical_select` node's covariate id lives in its `covariate`
+/// field, not a leaf's `id` field.
+fn series_scoped_categorical_parameter_ids(
+    definitions: &BTreeMap<SemanticId, &Expression>,
+    series_backed_categorical_ids: &BTreeSet<SemanticId>,
+) -> BTreeSet<SemanticId> {
+    let direct: BTreeMap<&SemanticId, (bool, BTreeSet<SemanticId>)> = definitions
+        .iter()
+        .map(|(id, expression)| {
+            (
+                id,
+                (
+                    categorical_covariate_value_references(expression)
+                        .into_keys()
+                        .any(|covariate_id| series_backed_categorical_ids.contains(&covariate_id)),
+                    expression_leaf_ids(expression, "individual"),
+                ),
+            )
+        })
+        .collect();
+    let mut scoped: BTreeSet<SemanticId> = direct
+        .iter()
+        .filter(|(_, (reads_series_covariate, _))| *reads_series_covariate)
+        .map(|(id, _)| (*id).clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, (_, references)) in &direct {
+            if !scoped.contains(*id)
+                && references
+                    .iter()
+                    .any(|reference| scoped.contains(reference))
+            {
+                scoped.insert((*id).clone());
+            }
+        }
+        if scoped.len() == before {
+            break;
+        }
+    }
+    scoped
+}
+
 /// Rejects any event-scoped parameter reachable from a continuous context: a structural rate/
 /// volume/fraction, an initial amount, an ODE right-hand side, or a likelihood expression
 /// (issue #99). `roots` are the individual ids those contexts read directly.
@@ -15245,6 +15384,72 @@ issue #60, Stage 2), which is resolved once at t=0, not once per solver segment"
 covariate, issue #60, Stage 2), which is resolved once per record, not once per solver segment; \
 a series-backed covariate is not yet supported inside a likelihood expression",
                         endpoint.id.0
+                    )));
+                }
+            }
+        }
+        Ok(scoped)
+    }
+
+    /// The categorical sibling of [`Self::series_scoped_parameters_for`] (issue #187 Stage 3
+    /// follow-up): validates that every series-backed categorical covariate id in
+    /// `series_backed_categorical_ids` (classified at binding time by `mantra_engine::covariates`)
+    /// is only read from a context the closed-form kernels' own per-segment breakpoint machinery
+    /// re-evaluates. Tighter than the numeric check in one respect: `generic_ode` is rejected
+    /// too, not just `dose_values`/`initial_state`/a likelihood — `categorical_select` can never
+    /// be tape-lowered (it is eliminated by substitution, not evaluated as a tape leaf), so it can
+    /// never legally reach a `generic_ode` component's `derivatives` at all, unlike a series-backed
+    /// *numeric* covariate's `Covariate` leaf. Returns the full transitive set of individual
+    /// parameters depending on a series-backed categorical covariate.
+    pub fn series_scoped_categorical_parameters_for(
+        &self,
+        series_backed_categorical_ids: &BTreeSet<SemanticId>,
+    ) -> Result<BTreeSet<SemanticId>> {
+        if series_backed_categorical_ids.is_empty() {
+            return Ok(BTreeSet::new());
+        }
+        if !matches!(
+            self.kernel,
+            CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::MammillaryLinear(_)
+        ) {
+            return Err(MantraError::Unsupported(
+                "a series-backed (time-varying) categorical covariate is only supported for a \
+one_compartment_linear or mammillary_linear component; categorical_select can never be \
+tape-lowered (issue #187), so it can never reach a generic_ode component's derivatives, unlike a \
+series-backed numeric covariate"
+                    .into(),
+            ));
+        }
+        let definitions: BTreeMap<SemanticId, &Expression> = self
+            .individual_parameter_definitions
+            .iter()
+            .map(|(id, expression)| (id.clone(), expression))
+            .collect();
+        let scoped =
+            series_scoped_categorical_parameter_ids(&definitions, series_backed_categorical_ids);
+
+        if let Some(dose_values) = &self.model.dose_values {
+            for (name, source) in dose_values.declared() {
+                if let DoseValueSource::Individual { id } = source {
+                    if scoped.contains(id) {
+                        return Err(MantraError::Validation(format!(
+                            "dose value '{name}' reads individual parameter {} (series-backed \
+categorical covariate, issue #187), which is resolved once per dose event, not once per solver \
+segment; a series-backed categorical covariate may only feed a one_compartment_linear/\
+mammillary_linear structural parameter",
+                            id.0
+                        )));
+                    }
+                }
+            }
+        }
+        for value in &self.initial_state {
+            if let InitialValueSource::Individual { id } = &value.source {
+                if scoped.contains(id) {
+                    return Err(MantraError::Validation(format!(
+                        "initial state reads individual parameter {} (series-backed categorical \
+covariate, issue #187), which is resolved once at t=0, not once per solver segment",
+                        id.0
                     )));
                 }
             }
@@ -18676,6 +18881,24 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("Stage 2"), "{error}");
+    }
+
+    /// Issue #187 Stage 3 follow-up: unlike a series-backed *numeric* covariate,
+    /// `categorical_select` can never be tape-lowered, so a `generic_ode` kernel is rejected
+    /// outright for a series-backed categorical covariate — not merely unsupported by this
+    /// landing's engine like the other four closed-form kernels, but structurally impossible.
+    #[test]
+    fn series_scoped_categorical_parameters_for_rejects_a_generic_ode_kernel() {
+        let plan = generic_ode_reading_covariate_plan();
+        let series_backed_categorical = BTreeSet::from([SemanticId("FORM".into())]);
+        let error = plan
+            .series_scoped_categorical_parameters_for(&series_backed_categorical)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("one_compartment_linear or mammillary_linear"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -23334,7 +23557,10 @@ but the order-{} entry is {}",
         assert!(!matches!(
             resolve_categorical_selects(
                 &iv_bound.individual_parameter_definitions[&SemanticId("CL_i".into())],
-                &BTreeMap::new(),
+                &CategoricalResolution {
+                    values: &BTreeMap::new(),
+                    deferred: &BTreeSet::new(),
+                },
             )
             .unwrap(),
             Expression::CategoricalSelect { .. }
@@ -23366,6 +23592,64 @@ but the order-{} entry is {}",
             error.contains("unresolved categorical covariate"),
             "{error}"
         );
+    }
+
+    /// Issue #187 Stage 3 follow-up (series-backed categorical covariates): a `CategoricalSelect`
+    /// naming an id in `series_backed_categorical_covariates` is left unresolved by a call that
+    /// lacks its value, rather than rejected — and a second call, now supplying it, finishes the
+    /// substitution and picks the correct branch, exactly like a one-shot call would.
+    #[test]
+    fn with_categorical_covariates_defers_a_series_backed_id_for_a_later_call() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let mut package = base;
+        package.scientific_model.individual_parameters[0].expression =
+            Expression::CategoricalSelect {
+                target: Box::new(CategoricalTarget {
+                    covariate: SemanticId("FORM".into()),
+                    cmp: CategoricalComparison::Eq,
+                    value: "iv".into(),
+                }),
+                then: Box::new(fixed("CL")),
+                otherwise: Box::new(const_expr(2.0)),
+            };
+        let plan = package.compile().expect("categorical_select compiles");
+        let deferred_plan = plan
+            .with_series_backed_categorical_covariates(&BTreeMap::from([(
+                SemanticId("FORM".into()),
+                SeriesBackedCovariate {
+                    series: "FORM_SERIES".into(),
+                    imputation: SeriesImputation::StepForward,
+                },
+            )]))
+            .unwrap();
+
+        // No value supplied at all: since FORM is declared series-backed on this plan, the node
+        // is left in place rather than rejected.
+        let still_deferred = deferred_plan
+            .with_categorical_covariates(&BTreeMap::new())
+            .unwrap();
+        assert!(matches!(
+            still_deferred.individual_parameter_definitions[&SemanticId("CL_i".into())],
+            Expression::CategoricalSelect { .. }
+        ));
+
+        // A later call, now supplying FORM's currently-active level, finishes the substitution.
+        let resolved = still_deferred
+            .with_categorical_covariates(&BTreeMap::from([(
+                SemanticId("FORM".into()),
+                "iv".to_string(),
+            )]))
+            .unwrap();
+        assert!(!matches!(
+            resolved.individual_parameter_definitions[&SemanticId("CL_i".into())],
+            Expression::CategoricalSelect { .. }
+        ));
+        let value = resolved
+            .individual_values(&[0.0, 0.0, 0.0])
+            .unwrap()
+            .clearance
+            .value;
+        assert_eq!(value, 4.0); // fixed("CL")
     }
 
     /// Issue #219: `categorical_covariate_ids`/`categorical_covariate_value_references` walk

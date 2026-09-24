@@ -674,12 +674,16 @@ pub fn compute_population_diagnostics(
         // t=0 snapshot, the same value every closed-form kernel dispatcher already seeds its own
         // first clearance/volume/ka evaluation from (`initial_series_covariate_state`).
         let indiv_bound;
-        let indiv_model = if model.series_backed_covariates.is_empty() {
+        let indiv_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+        {
             model
         } else {
-            let (_, active_covariates) =
+            let (_, _, active_covariates) =
                 crate::initial_series_covariate_state(model, subject_events)?;
-            indiv_bound = model.with_covariates(&active_covariates)?;
+            indiv_bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
             &indiv_bound
         };
         let indiv_params = indiv_model.evaluate_all_individual_parameters(eta_hat)?;

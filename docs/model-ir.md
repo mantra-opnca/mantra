@@ -155,8 +155,8 @@ declared categorical covariate's resolved label against a string literal, never 
 expression, since a label can never occupy an `Expression` slot reachable by arithmetic (unlike a
 hypothetical freestanding categorical leaf, which would need defensive rejection from every
 arithmetic operator instead). Unlike numeric `select`, a categorical comparison has no evaluator
-support of its own: `ExecutableModelPlan::with_categorical_covariates` resolves it once per
-subject, *before* any evaluator runs, by substituting whichever branch its comparison picks
+support of its own: `ExecutableModelPlan::with_categorical_covariates` resolves it,
+*before* any evaluator runs, by substituting whichever branch its comparison picks
 (`resolve_categorical_selects`) — the bind-time analogue of `desugar_condition_sugar`'s
 compile-time `select` rewrite. `categorical_condition` desugars into `categorical_select` at
 compile time, same as `condition` into `select`. Legal only inside individual-parameter
@@ -164,16 +164,35 @@ expressions for now — rejected inside a likelihood expression and inside a `ge
 component's `derivatives` (`reject_categorical_selects_outside_individual_parameters`), since
 `with_categorical_covariates` only rewrites `individual_parameter_definitions`. Wired into the
 data-binding/CLI pipeline (issue #219): `mantra_data::CovariateDeclaration` accepts a `categorical`
-value type (a declared, time-invariant `levels` list — never series-backed, since
-`with_categorical_covariates` resolves by one-time plan-level substitution before any per-segment
-re-evaluation), a `v1alpha2` binding profile's `covariate_columns` may bind a source column to one
-via `level_codes`, and `mantra_engine::covariates::bind_subject_covariates` is the single
+value type (a declared `levels` list), a `v1alpha2` binding profile's `covariate_columns` may bind
+a source column to one via `level_codes`, and `mantra_engine::covariates::bind_subject_covariates`
+is the single
 chokepoint every top-level per-subject entry point across `simulate`/`evaluate-population`/
 diagnostics/information/fit calls to resolve both a numeric and a categorical covariate for one
 subject. Binding-time validation
 (`mantra_engine::covariates::validate_plan_categorical_covariates`) additionally checks that every
 literal the model compares a categorical covariate against is one of its declaration's own
-`levels`. Example — a formulation-coded bioavailability difference:
+`levels`.
+
+**Series-backed (time-varying) categorical covariates**, issue #187 Stage 3's own follow-up: a
+`categorical_select`'s `covariate` id may resolve against a declared **categorical event series**
+instead of a time-invariant declaration, exactly like a plain numeric `covariate` leaf's own
+Stage 2 (below) — `resolve_categorical_selects` is called again at each solver segment boundary
+with that segment's currently-in-force level, substituting whichever branch the comparison newly
+picks; a call that lacks a series-backed id's value defers that one node rather than rejecting it
+(`ExecutableModelPlan::series_backed_categorical_covariates`), so a per-subject bind can resolve
+every time-invariant node immediately while leaving series-backed ones for the per-segment
+evaluator to finish. Two restrictions narrower than numeric series-backed covariates:
+`step_forward`/`step_backward` imputation only (`smooth` is rejected at binding time by name — a
+label has no interpolation between two declared occurrences, unlike a continuous numeric value),
+and legal only for a `one_compartment_linear`/`mammillary_linear` kernel, *not* `generic_ode`:
+`categorical_select` is eliminated by substitution and never tape-lowered, so it can never reach a
+`generic_ode` component's `derivatives` regardless of whether the covariate it names turns out
+time-invariant or series-backed (`ExecutableModelPlan::series_scoped_categorical_parameters_for`,
+`mantra_engine::covariates::classify_plan_categorical_covariates`/
+`merged_categorical_series_breakpoints`).
+
+Example — a formulation-coded bioavailability difference:
 ```json
 {
   "op": "categorical_condition",
@@ -550,8 +569,10 @@ An `id` resolves one of two ways:
   the two value types are mutually exclusive per declared id, and `categorical_select` reads the
   declaration's `covariate` reference directly rather than through a runtime leaf.
 - **Time-varying (Stages 2/3)** — a numeric `SeriesDeclaration` (`Marker`/`Categorical` series
-  rejected — neither has a legal expression use yet, issue #187). Legal only from a *structural
-  kernel parameter* (`one_compartment_linear`, `mammillary_linear`, or `generic_ode`'s
+  rejected for *this* leaf — a `categorical` series instead backs a `categorical_select` node,
+  covered above, its own follow-up to issue #187 Stage 3; `Marker` still has no legal expression use
+  at all). Legal only from a *structural kernel parameter* (`one_compartment_linear`,
+  `mammillary_linear`, or `generic_ode`'s
   `derivatives`) — `ExecutableModelPlan::series_scoped_parameters_for` rejects a series-backed read
   from a `dose_values` source, an `initial_state` source, or a likelihood expression, each resolved
   once per dose/at t=0/per record rather than once per solver segment. Its value at an arbitrary

@@ -1,5 +1,6 @@
 //! Declared covariates: time-invariant numeric (issue #60, Stage 1), series-backed / time-varying
-//! numeric (issue #60, Stage 2), and time-invariant categorical (issue #187 Stage 3, issue #219).
+//! numeric (issue #60, Stage 2), time-invariant categorical (issue #187 Stage 3, issue #219), and
+//! series-backed / time-varying categorical (issue #187 Stage 3's own follow-up).
 //!
 //! A covariate is data: it is resolved from a subject's own declared records, never from a
 //! prediction or a random effect, and — at any single evaluation point — carries no derivative of
@@ -11,30 +12,42 @@
 //!   record's value against its declaration's numeric bounds — this function trusts that and just
 //!   reads it off); [`resolve_subject_categorical_covariates`] is its categorical sibling, reading
 //!   a declared level instead of a number; [`bind_subject_covariates`] binds both in one call.
-//! - [`resolve_subject_series_covariate`] extracts a series-backed covariate's ordered sequence of
-//!   declared changes for a subject (Stage 2) — the breakpoints a per-segment kernel evaluator
-//!   must stop at and re-read, generalizing `occasions::build_subject_schedule`'s `in_force` scan
-//!   from occasion-trigger points to arbitrary evaluation times. Series-backed *categorical*
-//!   covariates remain out of scope (issue #219): `with_categorical_covariates` resolves by a
-//!   one-time plan-level substitution before any per-segment re-evaluation, which only makes sense
-//!   for a value that cannot change within a subject's record.
+//! - [`resolve_subject_series_covariate`] extracts a series-backed *numeric* covariate's ordered
+//!   sequence of declared changes for a subject (Stage 2) — the breakpoints a per-segment kernel
+//!   evaluator must stop at and re-read, generalizing `occasions::build_subject_schedule`'s
+//!   `in_force` scan from occasion-trigger points to arbitrary evaluation times;
+//!   [`resolve_subject_categorical_series_covariate`]/[`merged_categorical_series_breakpoints`] are
+//!   its categorical sibling. Unlike a numeric `Covariate` leaf (a genuine runtime map lookup, so a
+//!   per-segment kernel evaluator just mutates the map between segments), a `CategoricalSelect`
+//!   node is *eliminated* by `ExecutableModelPlan::with_categorical_covariates`'s substitution — so
+//!   a series-backed one is left **deferred** by a call that lacks its current value
+//!   (`ExecutableModelPlan::series_backed_categorical_covariates` names which ids to defer) and
+//!   finished by a second call, once per solver segment, with that segment's in-force level. No
+//!   `smooth` imputation exists for a categorical covariate (a label has no interpolation between
+//!   declared occurrences), and it is legal only for a `one_compartment_linear`/`mammillary_linear`
+//!   kernel, not `generic_ode`: `categorical_select` can never be tape-lowered, so it can never
+//!   reach a `generic_ode` component's `derivatives`, series-backed or not.
 //! - [`classify_plan_covariates`]/[`validate_plan_against_declarations`] and
-//!   [`validate_plan_categorical_covariates`] are the binding-time chokepoints a compiled plan and
-//!   a loaded event document's declarations both need: model and data are separate artifacts, so
-//!   `compile()` cannot check a `covariate`/`categorical_select` leaf's id, or a `categorical_select`
-//!   literal, against anything (mirrors `occasions::validate_rule_against_declarations`). Every
-//!   numeric covariate the plan reads must resolve to either a declared time-invariant covariate or
-//!   a declared **numeric** event series, each with `Forbidden` missingness — a covariate whose
-//!   declaration admits missing states, or a series declared `Marker`/`Categorical`, has no way to
-//!   be branched on inside an individual-parameter expression yet (`select` isn't legal there;
-//!   that's issue #187), so reading one directly is rejected by name rather than left to fail
-//!   confusingly deep inside evaluation. Every categorical covariate the plan reads must resolve to
-//!   a declared time-invariant **categorical** covariate with `Forbidden` missingness, and every
-//!   literal it is compared against must be one of the declaration's own levels. A series-backed
-//!   classification additionally routes through `ExecutableModelPlan::series_scoped_parameters_for`,
+//!   [`classify_plan_categorical_covariates`]/[`validate_plan_categorical_covariates`] are the
+//!   binding-time chokepoints a compiled plan and a loaded event document's declarations both need:
+//!   model and data are separate artifacts, so `compile()` cannot check a `covariate`/
+//!   `categorical_select` leaf's id, or a `categorical_select` literal, against anything (mirrors
+//!   `occasions::validate_rule_against_declarations`). Every numeric covariate the plan reads must
+//!   resolve to either a declared time-invariant covariate or a declared **numeric** event series,
+//!   each with `Forbidden` missingness — a covariate whose declaration admits missing states, or a
+//!   series declared `Marker`/`Categorical`, has no way to be branched on inside an
+//!   individual-parameter expression yet (`select` isn't legal there; that's issue #187), so
+//!   reading one directly is rejected by name rather than left to fail confusingly deep inside
+//!   evaluation. Every categorical covariate the plan reads must resolve to a declared **numeric**
+//!   time-invariant declaration or a declared **categorical** event series, each with `Forbidden`
+//!   missingness and (for a series) `step_forward`/`step_backward` imputation, and every literal it
+//!   is compared against must be one of the resolved declaration's own levels. A series-backed
+//!   classification of either kind additionally routes through
+//!   `ExecutableModelPlan::series_scoped_parameters_for`/`series_scoped_categorical_parameters_for`,
 //!   which rejects a series-backed covariate read from a context this landing's engine does not
 //!   re-evaluate per solver segment (a likelihood expression, a `dose_values` source, an
-//!   `initial_state` source, or an unsupported kernel kind).
+//!   `initial_state` source, or an unsupported kernel kind — for the categorical case, that
+//!   includes `generic_ode`, unlike the numeric one).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -198,6 +211,145 @@ fn step_backward_breakpoints(points: &[CovariateChangePoint]) -> Vec<CovariateCh
         });
     }
     out
+}
+
+/// One resolved change point for a series-backed **categorical** covariate (issue #187 Stage 3
+/// follow-up) — the categorical sibling of [`CovariateChangePoint`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct CategoricalChangePoint {
+    pub time: f64,
+    pub order: Option<i32>,
+    pub source_row: usize,
+    pub value: String,
+}
+
+/// The ordered sequence of a subject's declared levels for categorical series `series_id` (issue
+/// #187 Stage 3 follow-up) — the categorical sibling of [`resolve_subject_series_covariate`].
+/// Trusts `mantra-data`'s own record-level series validation (a declared level) the same way its
+/// numeric sibling does.
+pub fn resolve_subject_categorical_series_covariate(
+    subject: &SubjectEvents,
+    series_id: &str,
+) -> Result<Vec<CategoricalChangePoint>> {
+    let changes: Vec<CategoricalChangePoint> = subject
+        .events
+        .iter()
+        .filter_map(|record| match &record.event {
+            EventKind::SeriesEvent {
+                series,
+                value: Some(SeriesValue::Level(level)),
+                ..
+            } if series == series_id => Some(CategoricalChangePoint {
+                time: record.time,
+                order: record.order,
+                source_row: record.source_row,
+                value: level.clone(),
+            }),
+            _ => None,
+        })
+        .collect();
+    if changes.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "subject {} has no declared value for series-backed categorical covariate series \
+'{series_id}'; a series-backed covariate needs at least one declared occurrence to resolve from",
+            subject.subject.0
+        )));
+    }
+    Ok(changes)
+}
+
+/// The categorical sibling of [`step_backward_breakpoints`], same NOCB convention, values cloned
+/// rather than copied since a categorical value is a `String`.
+fn step_backward_categorical_breakpoints(
+    points: &[CategoricalChangePoint],
+) -> Vec<CategoricalChangePoint> {
+    debug_assert!(!points.is_empty());
+    let mut out = Vec::with_capacity(points.len());
+    out.push(CategoricalChangePoint {
+        time: f64::NEG_INFINITY,
+        order: points[0].order,
+        source_row: points[0].source_row,
+        value: points[0].value.clone(),
+    });
+    for pair in points.windows(2) {
+        let (previous, next) = (&pair[0], &pair[1]);
+        out.push(CategoricalChangePoint {
+            time: previous.time,
+            order: next.order,
+            source_row: next.source_row,
+            value: next.value.clone(),
+        });
+    }
+    out
+}
+
+/// One resolved series-covariate breakpoint for a categorical covariate (issue #187 Stage 3
+/// follow-up) — the categorical sibling of [`SeriesCovariateBreakpoint`]. No `Smooth` variant
+/// exists here: a label has no interpolation between declared occurrences, so only
+/// `StepForward`/`StepBackward` are legal imputations for a categorical covariate
+/// (`classify_plan_categorical_covariates` rejects `Smooth` before a plan's
+/// `series_backed_categorical_covariates` is ever populated).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CategoricalCovariateBreakpoint {
+    pub time: f64,
+    pub order: Option<i32>,
+    pub source_row: usize,
+    pub id: SemanticId,
+    pub value: String,
+}
+
+fn sort_categorical_breakpoints(breakpoints: &mut [CategoricalCovariateBreakpoint]) {
+    breakpoints.sort_by(|a, b| {
+        a.time
+            .partial_cmp(&b.time)
+            .expect("record times are finite")
+            .then(a.order.cmp(&b.order))
+            .then(a.source_row.cmp(&b.source_row))
+    });
+}
+
+/// Merges every series-backed categorical covariate `plan` reads
+/// (`plan.series_backed_categorical_covariates`) into one time-ordered breakpoint queue for
+/// `subject` (issue #187 Stage 3 follow-up) — the categorical sibling of
+/// [`merged_series_breakpoints`], consumed by `one_compartment_linear`/`mammillary_linear`'s own
+/// per-segment closed-form recompute machinery (`series_scoped_categorical_parameters_for` already
+/// rejects any other kernel). Empty when the plan reads no series-backed categorical covariate.
+pub fn merged_categorical_series_breakpoints(
+    plan: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<Vec<CategoricalCovariateBreakpoint>> {
+    let mut breakpoints = Vec::new();
+    for (id, binding) in &plan.series_backed_categorical_covariates {
+        let resolved = match binding.imputation {
+            SeriesImputation::Smooth { .. } => {
+                // Defensive only: `classify_plan_categorical_covariates` already rejects `smooth`
+                // imputation for a categorical covariate before `series_backed_categorical_
+                // covariates` is ever populated this way.
+                return Err(MantraError::Validation(format!(
+                    "categorical covariate '{}' declares smooth imputation, which is not legal \
+for a categorical covariate (a label has no interpolation between declared occurrences)",
+                    id.0
+                )));
+            }
+            SeriesImputation::StepForward => {
+                resolve_subject_categorical_series_covariate(subject, &binding.series)?
+            }
+            SeriesImputation::StepBackward => step_backward_categorical_breakpoints(
+                &resolve_subject_categorical_series_covariate(subject, &binding.series)?,
+            ),
+        };
+        for change in resolved {
+            breakpoints.push(CategoricalCovariateBreakpoint {
+                time: change.time,
+                order: change.order,
+                source_row: change.source_row,
+                id: id.clone(),
+                value: change.value,
+            });
+        }
+    }
+    sort_categorical_breakpoints(&mut breakpoints);
+    Ok(breakpoints)
 }
 
 /// Interpolation between a series-backed covariate's declared change points along a declared
@@ -520,44 +672,130 @@ pub fn validate_plan_against_declarations(
         .map(|(id, _)| id.clone())
         .collect();
     plan.series_scoped_parameters_for(&series_backed)?;
+    let categorical_classification = classify_plan_categorical_covariates(plan, declarations)?;
+    let categorical_series_backed: BTreeSet<SemanticId> = categorical_classification
+        .iter()
+        .filter(|(_, binding)| matches!(binding, CovariateBinding::SeriesBacked { .. }))
+        .map(|(id, _)| id.clone())
+        .collect();
+    plan.series_scoped_categorical_parameters_for(&categorical_series_backed)?;
     validate_plan_categorical_covariates(plan, declarations)?;
     Ok(())
 }
 
+/// Checks every categorical covariate id `plan` reads (issue #187 Stage 3, extended by its
+/// series-backed follow-up) against `declarations` and classifies how each resolves — the
+/// categorical sibling of [`classify_plan_covariates`]: a declared time-invariant categorical
+/// covariate (Stage 3), or a declared **categorical** event series (the follow-up), each requiring
+/// `Forbidden` missingness. A series-backed categorical covariate additionally requires
+/// `StepForward`/`StepBackward` imputation: `smooth` has no meaning for a label (no interpolation
+/// between declared occurrences), so it is rejected here by name rather than left to silently do
+/// something wrong. Does not itself check *where* a series-backed id is legal to read — see
+/// [`validate_plan_against_declarations`].
+pub fn classify_plan_categorical_covariates(
+    plan: &ExecutableModelPlan,
+    declarations: &EventDeclarations,
+) -> Result<BTreeMap<SemanticId, CovariateBinding>> {
+    let mut classification = BTreeMap::new();
+    for id in plan.categorical_covariate_ids() {
+        let name = id.0.clone();
+        match declarations.covariate(&name) {
+            Some(declaration) => {
+                if !matches!(declaration.value, DeclaredValueType::Categorical { .. }) {
+                    return Err(MantraError::Validation(format!(
+                        "categorical covariate '{name}' is read by the model but its declaration \
+is not categorical"
+                    )));
+                }
+                if declaration.missingness != MissingnessDeclaration::Forbidden {
+                    return Err(MantraError::Validation(format!(
+                        "categorical covariate '{name}' is read by the model but declared with \
+non-forbidden missingness; a model cannot yet branch on a missing covariate (issue #187), so \
+reading one requires forbidden missingness"
+                    )));
+                }
+                classification.insert(id, CovariateBinding::TimeInvariant);
+            }
+            None => match declarations.series(&name) {
+                Some(declaration) => {
+                    if !matches!(declaration.value, DeclaredValueType::Categorical { .. }) {
+                        return Err(MantraError::Validation(format!(
+                            "categorical covariate '{name}' is read by the model but its declared \
+series is not categorical"
+                        )));
+                    }
+                    if declaration.missingness != MissingnessDeclaration::Forbidden {
+                        return Err(MantraError::Validation(format!(
+                            "categorical covariate '{name}' is read by the model but its declared \
+series admits missing states; a model cannot yet branch on a missing covariate (issue #187), so \
+reading one requires forbidden missingness"
+                        )));
+                    }
+                    let imputation = plan
+                        .covariate_imputations
+                        .get(&id)
+                        .copied()
+                        .unwrap_or_default();
+                    if matches!(imputation, SeriesImputation::Smooth { .. }) {
+                        return Err(MantraError::Validation(format!(
+                            "categorical covariate '{name}' declares smooth imputation, which is \
+not legal for a categorical covariate: a label has no interpolation between declared occurrences \
+(issue #187); use step_forward or step_backward instead"
+                        )));
+                    }
+                    classification.insert(
+                        id,
+                        CovariateBinding::SeriesBacked {
+                            series: name.clone(),
+                            imputation,
+                        },
+                    );
+                }
+                None => {
+                    return Err(MantraError::Validation(format!(
+                        "categorical covariate '{name}' is read by the model but the event \
+document declares no such covariate or series"
+                    )));
+                }
+            },
+        }
+    }
+    Ok(classification)
+}
+
 /// Checks every categorical covariate id `plan` reads (issue #187 Stage 3) against
-/// `declarations`: the model and data documents are separate artifacts (mirrors
-/// [`classify_plan_covariates`]'s own role for numeric covariates), so `compile()` alone cannot
-/// check a `categorical_select` node's `covariate` id or the literal it compares against. Requires
-/// a declared [`DeclaredValueType::Categorical`] covariate with `Forbidden` missingness — a model
-/// cannot yet branch on a missing categorical covariate, matching the numeric restriction issue
-/// #187 already documents — and every literal the model compares against must be one of the
-/// declaration's own `levels`, caught here rather than left to fail confusingly deep inside
-/// `with_categorical_covariates`.
+/// `declarations` via [`classify_plan_categorical_covariates`], and additionally checks that every
+/// literal the model compares against is one of the resolved declaration's own `levels` — caught
+/// here rather than left to fail confusingly deep inside `with_categorical_covariates`.
 pub fn validate_plan_categorical_covariates(
     plan: &ExecutableModelPlan,
     declarations: &EventDeclarations,
 ) -> Result<()> {
+    let classification = classify_plan_categorical_covariates(plan, declarations)?;
     for (id, literals) in plan.categorical_covariate_value_references() {
         let name = id.0.clone();
-        let declaration = declarations.covariate(&name).ok_or_else(|| {
-            MantraError::Validation(format!(
-                "categorical covariate '{name}' is read by the model but the event document \
-declares no such covariate"
-            ))
-        })?;
-        let DeclaredValueType::Categorical { levels } = &declaration.value else {
-            return Err(MantraError::Validation(format!(
-                "categorical covariate '{name}' is read by the model but its declaration is not \
-categorical"
-            )));
+        let levels = match &classification[&id] {
+            CovariateBinding::TimeInvariant => {
+                let DeclaredValueType::Categorical { levels } = &declarations
+                    .covariate(&name)
+                    .expect("classified as time-invariant")
+                    .value
+                else {
+                    unreachable!("classify_plan_categorical_covariates already checked this")
+                };
+                levels
+            }
+            CovariateBinding::SeriesBacked { series, .. } => {
+                let DeclaredValueType::Categorical { levels } = &declarations
+                    .series(series)
+                    .expect("classified as series-backed")
+                    .value
+                else {
+                    unreachable!("classify_plan_categorical_covariates already checked this")
+                };
+                levels
+            }
         };
-        if declaration.missingness != MissingnessDeclaration::Forbidden {
-            return Err(MantraError::Validation(format!(
-                "categorical covariate '{name}' is read by the model but declared with \
-non-forbidden missingness; a model cannot yet branch on a missing covariate (issue #187), so \
-reading one requires forbidden missingness"
-            )));
-        }
         if let Some(literal) = literals.iter().find(|literal| !levels.contains(literal)) {
             return Err(MantraError::Validation(format!(
                 "categorical covariate '{name}' is compared against '{literal}', which is not one \
@@ -601,7 +839,29 @@ pub fn bind_series_backed_covariates(
         })
         .collect();
     plan.series_scoped_parameters_for(&series_backed.keys().cloned().collect())?;
-    plan.with_series_backed_covariates(&series_backed)
+    let plan = plan.with_series_backed_covariates(&series_backed)?;
+
+    // Issue #187 Stage 3 follow-up: the categorical sibling, populating
+    // `series_backed_categorical_covariates` so a later per-subject `with_categorical_covariates`
+    // call knows which ids to leave deferred for the closed-form kernels' own per-segment
+    // recompute (`one_compartment_linear`/`mammillary_linear` only —
+    // `series_scoped_categorical_parameters_for` rejects every other kernel, including
+    // `generic_ode`, since `categorical_select` can never be tape-lowered).
+    let categorical_classification = classify_plan_categorical_covariates(&plan, declarations)?;
+    let categorical_series_backed: BTreeMap<SemanticId, SeriesBackedCovariate> =
+        categorical_classification
+            .into_iter()
+            .filter_map(|(id, binding)| match binding {
+                CovariateBinding::SeriesBacked { series, imputation } => {
+                    Some((id, SeriesBackedCovariate { series, imputation }))
+                }
+                CovariateBinding::TimeInvariant => None,
+            })
+            .collect();
+    plan.series_scoped_categorical_parameters_for(
+        &categorical_series_backed.keys().cloned().collect(),
+    )?;
+    plan.with_series_backed_categorical_covariates(&categorical_series_backed)
 }
 
 #[cfg(test)]
@@ -1568,5 +1828,182 @@ mod tests {
             events: vec![record(0, EventKind::Observation { value: 1.0 })],
         };
         assert!(bind_subject_covariates(&plan, &subject).unwrap().is_none());
+    }
+
+    // --- Issue #187 Stage 3 follow-up: series-backed (time-varying) categorical covariates ---
+
+    fn categorical_series(id: &str, levels: &[&str]) -> mantra_data::SeriesDeclaration {
+        mantra_data::SeriesDeclaration {
+            id: id.into(),
+            value: DeclaredValueType::Categorical {
+                levels: levels.iter().map(|level| level.to_string()).collect(),
+            },
+            missingness: MissingnessDeclaration::Forbidden,
+        }
+    }
+
+    fn categorical_series_event(series: &str, level: &str) -> EventKind {
+        EventKind::SeriesEvent {
+            series: series.into(),
+            value: Some(SeriesValue::Level(level.into())),
+            missing: None,
+        }
+    }
+
+    #[test]
+    fn classify_plan_categorical_covariates_classifies_a_series_backed_id() {
+        let plan = categorical_covariate_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: Vec::new(),
+            series: vec![categorical_series("FORM", &["iv", "oral"])],
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+        };
+        let classification = classify_plan_categorical_covariates(&plan, &declarations).unwrap();
+        assert_eq!(
+            classification.get(&SemanticId("FORM".into())),
+            Some(&CovariateBinding::SeriesBacked {
+                series: "FORM".into(),
+                imputation: SeriesImputation::StepForward,
+            })
+        );
+    }
+
+    #[test]
+    fn classify_plan_categorical_covariates_rejects_smooth_imputation() {
+        let mut plan = categorical_covariate_reading_plan();
+        plan.covariate_imputations = BTreeMap::from([(
+            SemanticId("FORM".into()),
+            SeriesImputation::Smooth {
+                curve: mantra_model::SmoothCurve::default(),
+            },
+        )]);
+        let declarations = EventDeclarations {
+            covariates: Vec::new(),
+            series: vec![categorical_series("FORM", &["iv", "oral"])],
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+        };
+        let error = classify_plan_categorical_covariates(&plan, &declarations)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("smooth imputation"), "{error}");
+    }
+
+    #[test]
+    fn resolves_a_series_backed_categorical_covariates_ordered_change_points() {
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                record(0, categorical_series_event("FORM", "oral")),
+                record(1, EventKind::Observation { value: 1.0 }),
+                EventRecord {
+                    time: 1.0,
+                    source_row: 2,
+                    ..record(2, categorical_series_event("FORM", "iv"))
+                },
+            ],
+        };
+        let changes = resolve_subject_categorical_series_covariate(&subject, "FORM").unwrap();
+        assert_eq!(changes.len(), 2);
+        assert_eq!(changes[0].value, "oral");
+        assert_eq!(changes[0].time, 0.0);
+        assert_eq!(changes[1].value, "iv");
+        assert_eq!(changes[1].time, 1.0);
+    }
+
+    /// End-to-end (the point of this follow-up): a subject whose `FORM` covariate changes value
+    /// partway through their record gets `V` recomputed at the change — built as two subjects
+    /// switching in *opposite* directions (`oral` -> `iv` and `iv` -> `oral`, `oral` reading
+    /// `V=2.0`, `iv` reading `V=20.0`) rather than comparing against a same-value-throughout
+    /// subject, since a switching subject's post-breakpoint state genuinely depends on its own
+    /// pre-breakpoint history (state is continuous across the boundary) — there is no bit-for-bit
+    /// invariant to check there. What the opposite-direction pair *does* give: right after dosing
+    /// (before either switch fires), the `oral`-first subject's small `V` must show a starkly
+    /// higher concentration than the `iv`-first subject's large `V` (concentration ~ dose/V while
+    /// little has eliminated yet); right after the shared breakpoint time (both have just switched
+    /// to the *other* value), that comparison must invert. Fails under an implementation that
+    /// resolves categorical covariates only once per subject (the old Stage 3 behavior, which
+    /// would show no inversion at all) or that never drains the categorical breakpoint queue.
+    #[test]
+    fn simulate_subject_recomputes_v_at_a_series_backed_categorical_covariates_breakpoint() {
+        let plan = categorical_covariate_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: vec![declaration("WT", MissingnessDeclaration::Forbidden)],
+            series: vec![categorical_series("FORM", &["iv", "oral"])],
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+        };
+        let plan = bind_series_backed_covariates(plan, &declarations).unwrap();
+        assert_eq!(
+            plan.series_backed_categorical_covariates
+                .get(&SemanticId("FORM".into())),
+            Some(&mantra_model::SeriesBackedCovariate {
+                series: "FORM".into(),
+                imputation: SeriesImputation::StepForward,
+            })
+        );
+
+        let dose = record(
+            0,
+            EventKind::Dose {
+                administration: mantra_data::DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: BTreeMap::new(),
+            },
+        );
+        let subject_with = |name: &str, first: &str, second: &str| SubjectEvents {
+            subject: SubjectId(name.into()),
+            events: vec![
+                dose.clone(),
+                record(1, covariate_value("WT", 70.0)),
+                record(2, categorical_series_event("FORM", first)),
+                EventRecord {
+                    time: 0.001,
+                    source_row: 3,
+                    endpoint: None,
+                    ..record(3, EventKind::Observation { value: 0.0 })
+                },
+                EventRecord {
+                    time: 0.01,
+                    source_row: 4,
+                    ..record(4, categorical_series_event("FORM", second))
+                },
+                EventRecord {
+                    time: 0.011,
+                    source_row: 5,
+                    endpoint: None,
+                    ..record(5, EventKind::Observation { value: 0.0 })
+                },
+            ],
+        };
+        let oral_then_iv = subject_with("oral_then_iv", "oral", "iv");
+        let iv_then_oral = subject_with("iv_then_oral", "iv", "oral");
+        let generic_ode_solver = mantra_model::GenericOdeSolverPolicy::default();
+        let oral_then_iv_predictions =
+            crate::simulate_subject(&plan, &oral_then_iv, &[0.0], generic_ode_solver).unwrap();
+        let iv_then_oral_predictions =
+            crate::simulate_subject(&plan, &iv_then_oral, &[0.0], generic_ode_solver).unwrap();
+        assert_eq!(oral_then_iv_predictions.len(), 2);
+        assert_eq!(iv_then_oral_predictions.len(), 2);
+        // t=0.001: neither has switched yet. `oral` (V=2.0) must show a starkly higher
+        // concentration than `iv` (V=20.0) for the same dose shortly after t=0.
+        assert!(
+            oral_then_iv_predictions[0].prediction > 3.0 * iv_then_oral_predictions[0].prediction,
+            "oral={}, iv={}",
+            oral_then_iv_predictions[0].prediction,
+            iv_then_oral_predictions[0].prediction
+        );
+        // t=0.011: both have just switched to the *other* value — the comparison must invert.
+        assert!(
+            iv_then_oral_predictions[1].prediction > 3.0 * oral_then_iv_predictions[1].prediction,
+            "oral_then_iv={}, iv_then_oral={}",
+            oral_then_iv_predictions[1].prediction,
+            iv_then_oral_predictions[1].prediction
+        );
     }
 }

@@ -99,11 +99,11 @@ A `covariate` model-grammar leaf may equally resolve against a numeric `series` 
 columns" above and `docs/model-ir.md`'s covariate section; this section is the time-invariant case.
 Each declaration carries an id, a `numeric` value type with its canonical unit and optional bounds
 (or a `categorical` value type with its declared `levels`, issue #187 Stage 3 / issue #219 — read
-by a `categorical_select`/`categorical_condition` expression, resolved once per subject by
-substitution rather than as a runtime leaf), and an explicit missingness policy, exactly as a
-series or dose-tag declaration does. A `marker` covariate declaration is rejected: a time-invariant
-marker is a contradiction, and meaningful marker semantics reduce to missing-covariate branching,
-which this project has not built.
+by a `categorical_select`/`categorical_condition` expression, resolved by substitution rather than
+as a runtime leaf), and an explicit missingness policy, exactly as a series or dose-tag declaration
+does. A `marker` covariate declaration is rejected: a time-invariant marker is a contradiction, and
+meaningful marker semantics reduce to missing-covariate branching, which this project has not
+built.
 
 Every subject must resolve every declared covariate to exactly **one** `covariate_value` record —
 never zero (absence is never read as missing) and never more than one (that would be a series, not
@@ -137,11 +137,22 @@ whether a covariate is time-varying at all and what its raw occurrences are.
 
 `{"op": "categorical_select", "covariate": "...", "value": "...", ...}` (issue #187 Stage 3 / issue
 #219) is a comparison, not a leaf: it never appears outside an individual-parameter expression
-(scoped there at compile time — not yet legal in `generic_ode` `derivatives` or a likelihood), and
-is always time-invariant — there is no series-backed categorical covariate. Binding-time
+(scoped there at compile time — not yet legal in `generic_ode` `derivatives` or a likelihood).
+Its `covariate` id may resolve either way a plain numeric `covariate` leaf can: against a declared
+time-invariant `categorical` covariate (above), or — issue #187 Stage 3's own follow-up — against a
+declared **categorical event series**, exactly mirroring "Declared series and dose-tag columns"
+above except the declared value type is `categorical` rather than `numeric`. A series-backed
+categorical covariate only supports `step_forward`/`step_backward` imputation (declared the same
+way as a numeric series-backed covariate's, `ScientificModel.covariates`): `smooth` has no meaning
+for a label — there is nothing to interpolate between two declared occurrences — so it is rejected
+at binding time by name, not silently treated as a step. A series-backed categorical covariate is
+also legal only for a `one_compartment_linear`/`mammillary_linear` kernel, tighter than a
+series-backed numeric covariate's own three-kernel scope (which also allows `generic_ode`):
+`categorical_select` is eliminated by substitution, never tape-lowered, so it can never legally
+reach a `generic_ode` component's `derivatives` at all, time-invariant or not. Binding-time
 validation (`mantra_engine::covariates::validate_plan_categorical_covariates`) checks that its
-`covariate` id names a declared `categorical` covariate with `Forbidden` missingness, and that
-every literal the model compares against is one of that declaration's own `levels`; the model
+`covariate` id names a declared `categorical` covariate or series with `Forbidden` missingness, and
+that every literal the model compares against is one of that declaration's own `levels`; the model
 package itself never sees the declared levels, since model and data stay separate artifacts.
 
 **Endpoints.** In a `mantra.events/v1alpha5` document an observation-class record (`observation`,

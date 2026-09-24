@@ -30,15 +30,13 @@
 //! `ExecutableModelPlan::reject_held_zero_omega` — it differentiates Omega's *natural* entries
 //! through machinery that still inverts the literal full matrix.
 
-use std::collections::BTreeMap;
-
 use mantra_data::SubjectEvents;
 use mantra_model::{CompiledComponent, ExecutableModelPlan, SecondOrderDual};
-use mantra_types::{MantraError, Result, SemanticId};
+use mantra_types::{MantraError, Result};
 
 use crate::dose_events;
 use crate::{
-    initial_series_covariate_state, simulate_subject_forward,
+    initial_series_covariate_state, simulate_subject_forward, ActiveCovariates,
     PredictionJointSecondOrderSensitivity, PredictionSensitivity,
 };
 
@@ -83,12 +81,17 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
     // way an unmasked one does — masking only zeroes the held eta coordinates, not the covariate
     // resolution this module otherwise leaves entirely to `initial_series_covariate_state`/
     // `simulate_subject_forward`, exactly like `OneCompartmentLinearDispatch` itself.
-    let (breakpoints, active_covariates) = initial_series_covariate_state(model, subject)?;
+    let (breakpoints, categorical_breakpoints, active_covariates) =
+        initial_series_covariate_state(model, subject)?;
     let bound;
-    let covariate_model = if model.series_backed_covariates.is_empty() {
+    let covariate_model = if model.series_backed_covariates.is_empty()
+        && model.series_backed_categorical_covariates.is_empty()
+    {
         model
     } else {
-        bound = model.with_covariates(&active_covariates)?;
+        bound = model
+            .with_covariates(&active_covariates.numeric)?
+            .with_categorical_covariates(&active_covariates.categorical)?;
         &bound
     };
     let individual = covariate_model.joint_second_order_individual_values_masked(eta, &masked)?;
@@ -97,9 +100,10 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
     let ka = individual.absorption_rate;
     let initial = model.joint_initial_state_masked_second_order(eta, &masked)?;
     let dose_context = dose_events::styles::masked_second_order(model, eta, &masked, true)?;
-    let recompute = |covariate_values: &BTreeMap<SemanticId, f64>| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+    let recompute = |covariate_values: &ActiveCovariates| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
         let individual = model
-            .with_covariates(covariate_values)?
+            .with_covariates(&covariate_values.numeric)?
+            .with_categorical_covariates(&covariate_values.categorical)?
             .joint_second_order_individual_values_masked(eta, &masked)?;
         Ok((individual.clearance, individual.volume, individual.absorption_rate))
     };
@@ -112,6 +116,7 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
         &initial,
         dose_context.as_ref(),
         breakpoints,
+        categorical_breakpoints,
         active_covariates,
         &recompute,
     )?
