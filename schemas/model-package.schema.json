@@ -854,6 +854,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0\nbefore it and for the whole subject if the series never occurs (issue #187 Stage 3's\nmarker item): unlike `categorical_select`, this is a genuine numeric leaf — it resolves\nthrough the exact same runtime `fixed` map as `Covariate`/`Fixed` (see `Covariate`'s own\ndoc comment for why that distinction is grammar-level only), evaluated, tape-lowered, and\nlegal everywhere `Covariate` is legal, with zero new evaluator machinery of its own. `id`\nis resolved against the bound event document's declared **marker** series, never checked by\n`compile()` alone, exactly like `Covariate`'s own id. A `Marker` covariate declaration\nitself stays rejected (`mantra_data::CovariateDeclaration`'s own doc comment: a\ntime-invariant marker is a contradiction) — only a marker *series* has occurrence semantics\nmeaningful enough to read.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "op": {
+              "const": "has_covariate_occurred",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "args": {
               "items": {

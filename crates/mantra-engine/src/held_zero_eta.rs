@@ -86,6 +86,7 @@ fn simulate_subject_with_held_zero_joint_second_order_sensitivities(
     let bound;
     let covariate_model = if model.series_backed_covariates.is_empty()
         && model.series_backed_categorical_covariates.is_empty()
+        && model.has_covariate_occurred_series.is_empty()
     {
         model
     } else {

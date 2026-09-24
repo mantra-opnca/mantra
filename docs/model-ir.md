@@ -203,6 +203,46 @@ Example — a formulation-coded bioavailability difference:
 }
 ```
 
+`has_covariate_occurred` — `{"op": "has_covariate_occurred", "id": "..."}` (issue #187 Stage 3's
+marker item): 1.0 from the first declared occurrence of a declared **marker** event series onward,
+0.0 before it and for the whole subject if the series never occurs. Unlike `categorical_select`,
+this is a genuine numeric *leaf*, not a comparison — it resolves through the exact same runtime
+`fixed` map as `covariate`/`fixed` (see `covariate`'s own entry above for why that distinction is
+grammar-level only), with zero new evaluator or tape-lowering machinery of its own, and is legal
+everywhere `covariate` is legal (individual-parameter definitions, a `generic_ode` component's
+`derivatives`, and likelihood expressions alike) — including a `generic_ode` kernel, unlike
+`categorical_select`, since it is a plain tape leaf rather than a substitution-eliminated node. `id`
+is resolved against the bound event document's declared **marker** series, never checked by
+`compile()` alone, exactly like `covariate`'s own id
+(`mantra_engine::covariates::classify_plan_has_covariate_occurred` requires a declared `marker`
+series with `Forbidden` missingness). A `Marker` *covariate* declaration itself stays rejected — a
+time-invariant marker is a contradiction (`mantra_data::CovariateDeclaration`'s own doc comment) —
+only a marker *series* has occurrence semantics meaningful enough to read. Because a marker's
+occurrence time is inherently subject-data, not a compile-time fact, `has_covariate_occurred` is
+always treated as series-scoped: `ExecutableModelPlan::series_scoped_parameters_for` traces it
+through the identical reachability check a series-backed numeric covariate gets (rejecting a
+`dose_values`/`initial_state`/likelihood read of an individual parameter that transitively depends
+on one), and `mantra_engine::covariates::merged_series_breakpoints` folds a subject's (at most one)
+occurrence breakpoint into the same numeric breakpoint queue a series-backed covariate uses, so
+`one_compartment_linear`/`mammillary_linear`'s existing per-segment recompute and `generic_ode`'s
+existing `apply_due_series_breakpoints` both pick it up with no kernel-specific code of their own.
+Example — a marker-conditioned clearance step:
+```json
+{
+  "op": "multiply",
+  "args": [
+    {"op": "fixed", "id": "CL"},
+    {"op": "add", "args": [
+      {"op": "constant", "value": 1.0},
+      {"op": "multiply", "args": [
+        {"op": "constant", "value": -0.4},
+        {"op": "has_covariate_occurred", "id": "ADA"}
+      ]}
+    ]}
+  ]
+}
+```
+
 Compilation resolves the graph into an `ExecutableModelPlan`. The current executable
 subset is exactly one structural component — the analytical linear one-compartment
 kind (`one_compartment_linear`), the analytical linear mammillary kind
@@ -570,9 +610,9 @@ An `id` resolves one of two ways:
   declaration's `covariate` reference directly rather than through a runtime leaf.
 - **Time-varying (Stages 2/3)** — a numeric `SeriesDeclaration` (`Marker`/`Categorical` series
   rejected for *this* leaf — a `categorical` series instead backs a `categorical_select` node,
-  covered above, its own follow-up to issue #187 Stage 3; `Marker` still has no legal expression use
-  at all). Legal only from a *structural kernel parameter* (`one_compartment_linear`,
-  `mammillary_linear`, or `generic_ode`'s
+  covered above, its own follow-up to issue #187 Stage 3; a `Marker` series instead backs
+  `has_covariate_occurred`, below, issue #187 Stage 3's own marker item). Legal only from a
+  *structural kernel parameter* (`one_compartment_linear`, `mammillary_linear`, or `generic_ode`'s
   `derivatives`) — `ExecutableModelPlan::series_scoped_parameters_for` rejects a series-backed read
   from a `dose_values` source, an `initial_state` source, or a likelihood expression, each resolved
   once per dose/at t=0/per record rather than once per solver segment. Its value at an arbitrary

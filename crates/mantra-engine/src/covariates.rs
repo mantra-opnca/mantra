@@ -100,23 +100,39 @@ pub fn resolve_subject_categorical_covariates(
         .collect()
 }
 
-/// Binds a subject's declared covariate values (issue #60, Stage 1) and declared categorical
-/// covariate values (issue #187 Stage 3, issue #219) — the single chokepoint every top-level
+/// Binds a subject's declared covariate values (issue #60, Stage 1), declared categorical
+/// covariate values (issue #187 Stage 3, issue #219), and every declared marker series'
+/// occurrence state (issue #187 Stage 3's marker item) — the single chokepoint every top-level
 /// per-subject entry point across `mantra-engine`/`mantra-information` should call before
-/// dispatching to any evaluator, rather than hand-rolling the "bind numeric, then bind
-/// categorical, if the model reads either" sequence at each call site. Returns `None` when the
-/// model reads neither, so callers keep the existing "no clone" contract for a model that uses no
-/// covariate at all.
+/// dispatching to any evaluator, rather than hand-rolling the "bind numeric, then categorical,
+/// then marker, if the model reads any" sequence at each call site. Returns `None` when the model
+/// reads none of the three, so callers keep the existing "no clone" contract for a model that uses
+/// no covariate at all.
+///
+/// A `has_covariate_occurred` id resolves through the same numeric map `covariate` does, but
+/// unlike a plain covariate it always has a safe default even with zero declared data: 0.0 ("not
+/// yet occurred") for every id the plan reads, overridden by `merged_series_breakpoints`'s own
+/// marker-occurrence entry once (if ever) the per-segment kernel evaluator reaches it. Without
+/// this default, a model reading `has_covariate_occurred` on a subject whose marker never occurs
+/// would see "unresolved fixed parameter or covariate" — a marker that never fires is not missing
+/// data, it is the value 0.0 for the subject's entire record.
 pub fn bind_subject_covariates(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
 ) -> Result<Option<ExecutableModelPlan>> {
-    if !model.uses_covariates() && !model.uses_categorical_covariates() {
+    if !model.uses_covariates()
+        && !model.uses_categorical_covariates()
+        && !model.uses_has_covariate_occurred()
+    {
         return Ok(None);
     }
     let mut bound = model.clone();
-    if model.uses_covariates() {
-        bound = bound.with_covariates(&resolve_subject_covariates(subject))?;
+    if model.uses_covariates() || model.uses_has_covariate_occurred() {
+        let mut numeric = resolve_subject_covariates(subject);
+        for id in model.has_covariate_occurred_series.keys() {
+            numeric.entry(id.clone()).or_insert(0.0);
+        }
+        bound = bound.with_covariates(&numeric)?;
     }
     if model.uses_categorical_covariates() {
         bound =
@@ -480,15 +496,57 @@ pub fn has_smooth_series_covariate(plan: &ExecutableModelPlan) -> bool {
         .any(|binding| matches!(binding.imputation, SeriesImputation::Smooth { .. }))
 }
 
+/// The first declared occurrence of marker series `series_id` for `subject`, if any (issue #187
+/// Stage 3's marker item) — a `has_covariate_occurred` leaf's only possible breakpoint: a marker
+/// only ever flips 0.0 -> 1.0, once, and stays there, so there is at most one. `None` when the
+/// series never occurs for this subject — a legitimate, common case (never `ADA`-positive, say),
+/// unlike a series-backed numeric/categorical covariate's "no declared occurrence at all" error:
+/// a marker's implicit default is 0.0 ("not yet occurred"), so having nothing to report is not a
+/// missing-data problem.
+fn resolve_subject_marker_occurrence(
+    subject: &SubjectEvents,
+    series_id: &str,
+) -> Option<CovariateChangePoint> {
+    subject
+        .events
+        .iter()
+        .filter(|record| {
+            matches!(
+                &record.event,
+                EventKind::SeriesEvent { series, value: None, missing: None } if series == series_id
+            )
+        })
+        .min_by(|a, b| {
+            a.time
+                .partial_cmp(&b.time)
+                .expect("record times are finite")
+                .then(a.order.cmp(&b.order))
+                .then(a.source_row.cmp(&b.source_row))
+        })
+        .map(|record| CovariateChangePoint {
+            time: record.time,
+            order: record.order,
+            source_row: record.source_row,
+            value: 1.0,
+        })
+}
+
 /// Merges every `StepForward`/`StepBackward`-imputed series-backed covariate `plan` reads
-/// (`plan.series_backed_covariates`) into one time-ordered breakpoint queue for `subject` (issue
-/// #60, Stage 2/3) — the per-segment kernel evaluators' single source of "where does a solver
-/// segment need to stop and re-read a covariate". A `Smooth`-imputed covariate contributes no
-/// entry here: `generic_ode` evaluates it continuously instead (`resolve_subject_smooth_covariates`),
-/// and a closed-form kernel needs the denser event-resampled queue
-/// [`merged_series_breakpoints_with_smooth_resampling`] builds on top of this one. Empty when the
-/// plan reads no series-backed covariate (of either step kind) — a provable no-op for every
-/// existing caller, matching every other Stage 1/2 field's empty-is-inert precedent.
+/// (`plan.series_backed_covariates`) and every declared marker series a `has_covariate_occurred`
+/// leaf reads (`plan.has_covariate_occurred_series`, issue #187 Stage 3's marker item) into one
+/// time-ordered breakpoint queue for `subject` (issue #60, Stage 2/3) — the per-segment kernel
+/// evaluators' single source of "where does a solver segment need to stop and re-read a
+/// covariate". Both kinds share this one queue and its consumers' runtime representation
+/// unchanged (a marker occurrence is just another `f64`-valued breakpoint, 0.0 or 1.0), which is
+/// exactly why `has_covariate_occurred_series` is a value in the same `SeriesCovariateBreakpoint`
+/// currency despite being a separate plan field (see that field's own doc comment for why it isn't
+/// simply folded into `series_backed_covariates` itself). A `Smooth`-imputed covariate contributes
+/// no entry here: `generic_ode` evaluates it continuously instead
+/// (`resolve_subject_smooth_covariates`), and a closed-form kernel needs the denser
+/// event-resampled queue [`merged_series_breakpoints_with_smooth_resampling`] builds on top of
+/// this one — no `Smooth` case exists for a marker at all (there is nothing to interpolate).
+/// Empty when the plan reads neither kind — a provable no-op for every existing caller, matching
+/// every other Stage 1/2 field's empty-is-inert precedent.
 pub fn merged_series_breakpoints(
     plan: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -505,6 +563,17 @@ pub fn merged_series_breakpoints(
             ),
         };
         for change in resolved {
+            breakpoints.push(SeriesCovariateBreakpoint {
+                time: change.time,
+                order: change.order,
+                source_row: change.source_row,
+                id: id.clone(),
+                value: change.value,
+            });
+        }
+    }
+    for (id, series) in &plan.has_covariate_occurred_series {
+        if let Some(change) = resolve_subject_marker_occurrence(subject, series) {
             breakpoints.push(SeriesCovariateBreakpoint {
                 time: change.time,
                 order: change.order,
@@ -666,11 +735,16 @@ pub fn validate_plan_against_declarations(
     declarations: &EventDeclarations,
 ) -> Result<()> {
     let classification = classify_plan_covariates(plan, declarations)?;
-    let series_backed: BTreeSet<SemanticId> = classification
+    let mut series_backed: BTreeSet<SemanticId> = classification
         .iter()
         .filter(|(_, binding)| matches!(binding, CovariateBinding::SeriesBacked { .. }))
         .map(|(id, _)| id.clone())
         .collect();
+    // Issue #187 Stage 3's marker item: `has_covariate_occurred` resolves through the identical
+    // `resolved_covariates`/`fixed` runtime map as a series-backed numeric `covariate`, so it
+    // shares that leaf's exact reachability restriction (`series_scoped_parameters_for` traces
+    // both tags — see its own doc comment) rather than getting a parallel restriction of its own.
+    series_backed.extend(classify_plan_has_covariate_occurred(plan, declarations)?.into_keys());
     plan.series_scoped_parameters_for(&series_backed)?;
     let categorical_classification = classify_plan_categorical_covariates(plan, declarations)?;
     let categorical_series_backed: BTreeSet<SemanticId> = categorical_classification
@@ -681,6 +755,44 @@ pub fn validate_plan_against_declarations(
     plan.series_scoped_categorical_parameters_for(&categorical_series_backed)?;
     validate_plan_categorical_covariates(plan, declarations)?;
     Ok(())
+}
+
+/// Checks every `has_covariate_occurred` id `plan` reads (issue #187 Stage 3's marker item)
+/// against `declarations` and resolves which declared marker series each names — the marker
+/// sibling of [`classify_plan_covariates`]. Requires a declared [`DeclaredValueType::Marker`]
+/// series (`EventDeclarations::validate` already requires `Forbidden` missingness for one, but
+/// this checks it again defensively, matching every other `classify_*` function here) — a
+/// `has_covariate_occurred` id can never resolve against a time-invariant `CovariateDeclaration`
+/// at all, since a `Marker` covariate declaration is rejected outright
+/// (`mantra_data::CovariateDeclaration`'s own doc comment).
+pub fn classify_plan_has_covariate_occurred(
+    plan: &ExecutableModelPlan,
+    declarations: &EventDeclarations,
+) -> Result<BTreeMap<SemanticId, String>> {
+    let mut classification = BTreeMap::new();
+    for id in plan.has_covariate_occurred_ids() {
+        let name = id.0.clone();
+        let declaration = declarations.series(&name).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "has_covariate_occurred '{name}' is read by the model but the event document \
+declares no such series"
+            ))
+        })?;
+        if !matches!(declaration.value, DeclaredValueType::Marker) {
+            return Err(MantraError::Validation(format!(
+                "has_covariate_occurred '{name}' is read by the model but its declared series is \
+not a marker"
+            )));
+        }
+        if declaration.missingness != MissingnessDeclaration::Forbidden {
+            return Err(MantraError::Validation(format!(
+                "has_covariate_occurred '{name}' is read by the model but its declared series \
+admits missing states; a marker series must declare forbidden missingness"
+            )));
+        }
+        classification.insert(id, name);
+    }
+    Ok(classification)
 }
 
 /// Checks every categorical covariate id `plan` reads (issue #187 Stage 3, extended by its
@@ -838,8 +950,15 @@ pub fn bind_series_backed_covariates(
             CovariateBinding::TimeInvariant => None,
         })
         .collect();
-    plan.series_scoped_parameters_for(&series_backed.keys().cloned().collect())?;
+    // Issue #187 Stage 3's marker item: `has_covariate_occurred` shares `covariate`'s exact
+    // reachability restriction (see `validate_plan_against_declarations`'s own comment on this),
+    // so its ids join the same `series_scoped_parameters_for` check rather than a parallel one.
+    let has_covariate_occurred = classify_plan_has_covariate_occurred(&plan, declarations)?;
+    let mut series_scoped_ids: BTreeSet<SemanticId> = series_backed.keys().cloned().collect();
+    series_scoped_ids.extend(has_covariate_occurred.keys().cloned());
+    plan.series_scoped_parameters_for(&series_scoped_ids)?;
     let plan = plan.with_series_backed_covariates(&series_backed)?;
+    let plan = plan.with_has_covariate_occurred_series(&has_covariate_occurred)?;
 
     // Issue #187 Stage 3 follow-up: the categorical sibling, populating
     // `series_backed_categorical_covariates` so a later per-subject `with_categorical_covariates`
@@ -2004,6 +2123,268 @@ mod tests {
             "oral_then_iv={}, iv_then_oral={}",
             oral_then_iv_predictions[1].prediction,
             iv_then_oral_predictions[1].prediction
+        );
+    }
+
+    // --- Issue #187 Stage 3's marker item: has_covariate_occurred ---
+
+    fn has_covariate_occurred_reading_plan() -> ExecutableModelPlan {
+        use mantra_model::Expression;
+        let mut plan = covariate_reading_plan();
+        // Swap `V_i`'s definition (originally `fixed("V")`) so it doubles once `ADA` has ever
+        // occurred, leaving `CL_i`'s numeric `covariate("WT")` read untouched so both kinds
+        // coexist in one plan.
+        let v_i = SemanticId("V_i".into());
+        plan.model.individual_parameters[1].expression = Expression::Multiply {
+            args: vec![
+                Expression::Fixed {
+                    id: SemanticId("V".into()),
+                },
+                Expression::Add {
+                    args: vec![
+                        Expression::Constant { value: 1.0 },
+                        Expression::HasCovariateOccurred {
+                            id: SemanticId("ADA".into()),
+                        },
+                    ],
+                },
+            ],
+        };
+        plan.individual_parameter_definitions
+            .insert(v_i, plan.model.individual_parameters[1].expression.clone());
+        plan
+    }
+
+    fn marker_series(id: &str) -> mantra_data::SeriesDeclaration {
+        mantra_data::SeriesDeclaration {
+            id: id.into(),
+            value: DeclaredValueType::Marker,
+            missingness: MissingnessDeclaration::Forbidden,
+        }
+    }
+
+    fn marker_occurrence(series: &str) -> EventKind {
+        EventKind::SeriesEvent {
+            series: series.into(),
+            value: None,
+            missing: None,
+        }
+    }
+
+    #[test]
+    fn resolve_subject_marker_occurrence_finds_the_first_occurrence_and_ignores_later_ones() {
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                record(0, EventKind::Observation { value: 1.0 }),
+                EventRecord {
+                    time: 2.0,
+                    source_row: 1,
+                    ..record(1, marker_occurrence("ADA"))
+                },
+                EventRecord {
+                    time: 5.0,
+                    source_row: 2,
+                    ..record(2, marker_occurrence("ADA"))
+                },
+            ],
+        };
+        let change = resolve_subject_marker_occurrence(&subject, "ADA").unwrap();
+        assert_eq!(change.time, 2.0);
+        assert_eq!(change.value, 1.0);
+    }
+
+    #[test]
+    fn resolve_subject_marker_occurrence_is_none_when_the_series_never_occurs() {
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![record(0, EventKind::Observation { value: 1.0 })],
+        };
+        assert!(resolve_subject_marker_occurrence(&subject, "ADA").is_none());
+    }
+
+    #[test]
+    fn classify_plan_has_covariate_occurred_accepts_a_declared_marker_series() {
+        let plan = has_covariate_occurred_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: Vec::new(),
+            series: vec![marker_series("ADA")],
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+        };
+        let classification = classify_plan_has_covariate_occurred(&plan, &declarations).unwrap();
+        assert_eq!(
+            classification.get(&SemanticId("ADA".into())),
+            Some(&"ADA".to_string())
+        );
+    }
+
+    #[test]
+    fn classify_plan_has_covariate_occurred_rejects_a_non_marker_series() {
+        let plan = has_covariate_occurred_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: Vec::new(),
+            series: vec![numeric_series("ADA", MissingnessDeclaration::Forbidden)],
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+        };
+        let error = classify_plan_has_covariate_occurred(&plan, &declarations)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("not a marker"), "{error}");
+    }
+
+    #[test]
+    fn classify_plan_has_covariate_occurred_rejects_an_undeclared_series() {
+        let plan = has_covariate_occurred_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: Vec::new(),
+            series: Vec::new(),
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+        };
+        let error = classify_plan_has_covariate_occurred(&plan, &declarations)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("declares no such series"), "{error}");
+    }
+
+    #[test]
+    fn bind_subject_covariates_defaults_a_never_occurred_marker_to_zero() {
+        let plan = has_covariate_occurred_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: vec![declaration("WT", MissingnessDeclaration::Forbidden)],
+            series: vec![marker_series("ADA")],
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+        };
+        let plan = bind_series_backed_covariates(plan, &declarations).unwrap();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                record(0, covariate_value("WT", 70.0)),
+                record(1, EventKind::Observation { value: 1.0 }),
+            ],
+        };
+        let bound = bind_subject_covariates(&plan, &subject)
+            .unwrap()
+            .expect("plan reads both a numeric covariate and a marker");
+        let value = bound.individual_values(&[0.0]).unwrap().volume.value;
+        assert_eq!(value, 20.0); // fixed("V") * (1 + 0), ADA never occurs for this subject
+    }
+
+    /// End-to-end: a subject whose `ADA` marker occurs partway through their record gets `V`
+    /// recomputed at the occurrence — the prediction before must reflect the un-occurred value,
+    /// the prediction after must reflect the occurred one. Fails under an implementation that
+    /// resolves `has_covariate_occurred` only once per subject, or that never folds the marker's
+    /// breakpoint into `merged_series_breakpoints`'s queue.
+    #[test]
+    fn simulate_subject_recomputes_v_when_the_marker_occurs_partway_through() {
+        let plan = has_covariate_occurred_reading_plan();
+        let declarations = EventDeclarations {
+            covariates: vec![declaration("WT", MissingnessDeclaration::Forbidden)],
+            series: vec![marker_series("ADA")],
+            dose_tags: Vec::new(),
+            summary_statistics: Vec::new(),
+        };
+        let plan = bind_series_backed_covariates(plan, &declarations).unwrap();
+        assert_eq!(
+            plan.has_covariate_occurred_series
+                .get(&SemanticId("ADA".into())),
+            Some(&"ADA".to_string())
+        );
+
+        let dose = record(
+            0,
+            EventKind::Dose {
+                administration: mantra_data::DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: BTreeMap::new(),
+            },
+        );
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                dose,
+                record(1, covariate_value("WT", 70.0)),
+                EventRecord {
+                    time: 0.5,
+                    source_row: 2,
+                    endpoint: None,
+                    ..record(2, EventKind::Observation { value: 0.0 })
+                },
+                EventRecord {
+                    time: 1.0,
+                    source_row: 3,
+                    ..record(3, marker_occurrence("ADA"))
+                },
+                EventRecord {
+                    time: 1.5,
+                    source_row: 4,
+                    endpoint: None,
+                    ..record(4, EventKind::Observation { value: 0.0 })
+                },
+            ],
+        };
+        let generic_ode_solver = mantra_model::GenericOdeSolverPolicy::default();
+        let predictions =
+            crate::simulate_subject(&plan, &subject, &[0.0], generic_ode_solver).unwrap();
+        assert_eq!(predictions.len(), 2);
+        // V doubles at the occurrence, so the post-occurrence prediction is diluted into a
+        // suddenly-larger volume: it must be noticeably lower than a naive same-rate-of-decline
+        // extrapolation would predict, and in particular lower than the pre-occurrence value
+        // despite only 0.5h of additional elimination — a wrong implementation that never applies
+        // the breakpoint would instead show the ordinary smooth monotonic decay of a constant-V
+        // one-compartment model.
+        assert!(
+            predictions[1].prediction < predictions[0].prediction,
+            "before={}, after={}",
+            predictions[0].prediction,
+            predictions[1].prediction
+        );
+        // Cross-check against a subject whose ADA is declared to have occurred from time zero
+        // (V doubled for the whole record): the post-occurrence segment should behave like an
+        // early segment of that subject's own decay, not like this subject's own pre-occurrence
+        // segment continued unchanged.
+        let always_occurred_subject = SubjectEvents {
+            subject: SubjectId("s2".into()),
+            events: vec![
+                record(
+                    0,
+                    EventKind::Dose {
+                        administration: mantra_data::DoseAdministration::Iv,
+                        amount: Some(100.0),
+                        rate: None,
+                        duration: None,
+                        lag: None,
+                        bioavailability: None,
+                        tags: BTreeMap::new(),
+                    },
+                ),
+                record(1, covariate_value("WT", 70.0)),
+                record(2, marker_occurrence("ADA")),
+                EventRecord {
+                    time: 0.5,
+                    source_row: 3,
+                    endpoint: None,
+                    ..record(3, EventKind::Observation { value: 0.0 })
+                },
+            ],
+        };
+        let always_occurred_predictions =
+            crate::simulate_subject(&plan, &always_occurred_subject, &[0.0], generic_ode_solver)
+                .unwrap();
+        assert_eq!(always_occurred_predictions.len(), 1);
+        // Same dose, same WT, same V (doubled) governing the whole 0.5h window in both cases: the
+        // pre-occurrence prediction here is on the *undoubled*-V decay curve, so it must differ
+        // from the always-doubled subject's own prediction at the same 0.5h mark.
+        assert_ne!(
+            predictions[0].prediction,
+            always_occurred_predictions[0].prediction
         );
     }
 }

@@ -101,9 +101,11 @@ Each declaration carries an id, a `numeric` value type with its canonical unit a
 (or a `categorical` value type with its declared `levels`, issue #187 Stage 3 / issue #219 — read
 by a `categorical_select`/`categorical_condition` expression, resolved by substitution rather than
 as a runtime leaf), and an explicit missingness policy, exactly as a series or dose-tag declaration
-does. A `marker` covariate declaration is rejected: a time-invariant marker is a contradiction, and
-meaningful marker semantics reduce to missing-covariate branching, which this project has not
-built.
+does. A `marker` covariate declaration is rejected: a time-invariant marker is a contradiction —
+only a *series* has occurrence semantics meaningful enough to read, via the model grammar's
+`has_covariate_occurred` leaf (issue #187 Stage 3's marker item, `docs/model-ir.md`), the "declared
+series" analogue of `categorical_select`'s own resolution against either a time-invariant covariate
+or a series.
 
 Every subject must resolve every declared covariate to exactly **one** `covariate_value` record —
 never zero (absence is never read as missing) and never more than one (that would be a series, not

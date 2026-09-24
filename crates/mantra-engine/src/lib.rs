@@ -712,6 +712,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -757,6 +758,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -811,6 +813,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -865,6 +868,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -937,6 +941,7 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -1136,6 +1141,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -1191,6 +1197,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -1249,6 +1256,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -1307,6 +1315,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -1376,6 +1385,7 @@ impl KernelDispatch for MammillaryLinearDispatch {
         let bound;
         let covariate_model = if model.series_backed_covariates.is_empty()
             && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
         {
             model
         } else {
@@ -2870,6 +2880,7 @@ fn initial_series_covariate_state(
 )> {
     if model.series_backed_covariates.is_empty()
         && model.series_backed_categorical_covariates.is_empty()
+        && model.has_covariate_occurred_series.is_empty()
     {
         return Ok((
             Vec::new(),

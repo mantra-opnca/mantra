@@ -680,6 +680,20 @@ pub enum Expression {
     Covariate {
         id: SemanticId,
     },
+    /// 1.0 from the first declared occurrence of a declared **marker** event series onward, 0.0
+    /// before it and for the whole subject if the series never occurs (issue #187 Stage 3's
+    /// marker item): unlike `categorical_select`, this is a genuine numeric leaf — it resolves
+    /// through the exact same runtime `fixed` map as `Covariate`/`Fixed` (see `Covariate`'s own
+    /// doc comment for why that distinction is grammar-level only), evaluated, tape-lowered, and
+    /// legal everywhere `Covariate` is legal, with zero new evaluator machinery of its own. `id`
+    /// is resolved against the bound event document's declared **marker** series, never checked by
+    /// `compile()` alone, exactly like `Covariate`'s own id. A `Marker` covariate declaration
+    /// itself stays rejected (`mantra_data::CovariateDeclaration`'s own doc comment: a
+    /// time-invariant marker is a contradiction) — only a marker *series* has occurrence semantics
+    /// meaningful enough to read.
+    HasCovariateOccurred {
+        id: SemanticId,
+    },
     Add {
         args: Vec<Expression>,
     },
@@ -3520,6 +3534,18 @@ pub struct ExecutableModelPlan {
     /// here that ends up resolving as time-invariant, rather than series-backed, at binding time is
     /// simply inert (see `CovariateDeclaration`'s own doc comment).
     pub covariate_imputations: BTreeMap<SemanticId, SeriesImputation>,
+    /// Declared marker series ids a `has_covariate_occurred` leaf reads, keyed by covariate id and
+    /// mapped to the declared marker series name (issue #187 Stage 3's marker item). Empty for
+    /// every plan `compile()` produces — a provable no-op for every consumer, since nothing reads
+    /// this leaf unless the model declares one — set only by
+    /// `with_has_covariate_occurred_series`. A separate field from `series_backed_covariates`
+    /// despite sharing its runtime breakpoint representation (`merged_series_breakpoints` folds
+    /// both in), because a marker id's resolution is genuinely different: no declared occurrence
+    /// at all is a valid "never occurred" (0.0 for the whole subject), not the missing-data error a
+    /// series-backed numeric covariate raises, and only one imputation shape exists (a single
+    /// 0-to-1 flip at the first occurrence) — there is no per-id choice to carry the way
+    /// `covariate_imputations` does for a numeric series-backed covariate.
+    pub has_covariate_occurred_series: BTreeMap<SemanticId, String>,
 }
 
 /// One series-backed covariate's binding (issue #60, Stage 2/3): which declared series it reads
@@ -4300,6 +4326,31 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         }
         let mut plan = self.clone();
         plan.series_backed_covariates = mapping.clone();
+        Ok(plan)
+    }
+
+    /// Sets a subject's declared marker series ids (issue #187 Stage 3's marker item), each mapped
+    /// to the declared series name a `has_covariate_occurred` leaf reads — the marker sibling of
+    /// `with_series_backed_covariates` (see `has_covariate_occurred_series`'s own doc comment for
+    /// why it is a separate field). Same collision check as `with_covariates`.
+    pub fn with_has_covariate_occurred_series(
+        &self,
+        mapping: &BTreeMap<SemanticId, String>,
+    ) -> Result<Self> {
+        if let Some(id) = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| &parameter.id)
+            .find(|id| mapping.contains_key(*id))
+        {
+            return Err(MantraError::Validation(format!(
+                "covariate '{}' collides with a declared parameter of the same id",
+                id.0
+            )));
+        }
+        let mut plan = self.clone();
+        plan.has_covariate_occurred_series = mapping.clone();
         Ok(plan)
     }
 
@@ -7941,7 +7992,9 @@ fn lower_tape_expression(
         Expression::Constant { value } => push!(TapeOp::Constant(*value)),
         // `Covariate` shares `Fixed`'s slot map and opcode: both resolve from the same runtime
         // `fixed` map (issue #60, Stage 1) — see `Expression::Covariate`'s doc comment.
-        Expression::Fixed { id } | Expression::Covariate { id } => {
+        Expression::Fixed { id }
+        | Expression::Covariate { id }
+        | Expression::HasCovariateOccurred { id } => {
             if let Some(&slot) = fixed_slot.get(id) {
                 slot
             } else {
@@ -8601,11 +8654,11 @@ fn evaluate_expression_forward<T: DualNumber>(
         Expression::Constant { value } => T::constant(*value, dimension),
         // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
         // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
-        Expression::Fixed { id } | Expression::Covariate { id } => {
-            fixed.get(id).cloned().ok_or_else(|| {
-                MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
-            })?
-        }
+        Expression::Fixed { id }
+        | Expression::Covariate { id }
+        | Expression::HasCovariateOccurred { id } => fixed.get(id).cloned().ok_or_else(|| {
+            MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
+        })?,
         Expression::RandomEffect { id } => random
             .get(id)
             .cloned()
@@ -9009,11 +9062,11 @@ fn evaluate_expression(
         Expression::Constant { value } => *value,
         // `Covariate` resolves from the same `fixed` map as `Fixed` — see `Expression::Covariate`'s
         // doc comment for why the distinction is grammar-level only (issue #60, Stage 1).
-        Expression::Fixed { id } | Expression::Covariate { id } => {
-            *fixed.get(id).ok_or_else(|| {
-                MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
-            })?
-        }
+        Expression::Fixed { id }
+        | Expression::Covariate { id }
+        | Expression::HasCovariateOccurred { id } => *fixed.get(id).ok_or_else(|| {
+            MantraError::Validation(format!("unresolved fixed parameter or covariate {}", id.0))
+        })?,
         Expression::RandomEffect { id } => *random
             .get(id)
             .ok_or_else(|| MantraError::Validation(format!("unresolved random effect {}", id.0)))?,
@@ -11333,6 +11386,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             series_backed_covariates: BTreeMap::new(),
             series_backed_categorical_covariates: BTreeMap::new(),
             covariate_imputations,
+            has_covariate_occurred_series: BTreeMap::new(),
         };
         // Self-check by evaluating once at eta=0 (and, for a generic_ode component, state=0) to
         // fail fast on domain errors baked into the model, mirroring the analytical kernel's own
@@ -11370,7 +11424,12 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             .individual_parameter_definitions
             .values()
             .any(|expression| expression_contains_op(expression, "categorical_select"));
-        if (plan.uses_covariates() || uses_categorical)
+        // Issue #187 Stage 3's marker item: `has_covariate_occurred` shares `covariate`'s exact
+        // "no safe synthetic value" reasoning (0.0 is a legitimate real value here — "not yet
+        // occurred" — so it isn't even a domain-error risk in the way an allometric ratio's
+        // covariate is, but it's still not necessarily the *real* per-subject value, and skipping
+        // is simplest and matches every other covariate-shaped leaf's treatment here).
+        if (plan.uses_covariates() || uses_categorical || plan.uses_has_covariate_occurred())
             && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
         {
             return Ok(plan);
@@ -11408,8 +11467,11 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                 // component reads a covariate — a real domain error still surfaces once a real
                 // covariate value is supplied at bind/simulate time, exactly like the
                 // individual-parameters case; only the tape-lowering self-check coverage is
-                // deferred for a covariate-reading component (issue #60, Stage 2).
-                if plan.covariate_ids().is_empty() {
+                // deferred for a covariate-reading component (issue #60, Stage 2). A
+                // `has_covariate_occurred` id shares the same "no seed value yet" gap even though
+                // 0.0 ("not yet occurred") would actually be a safe seed for it specifically — kept
+                // consistent with the covariate case rather than special-cased.
+                if plan.covariate_ids().is_empty() && plan.has_covariate_occurred_ids().is_empty() {
                     let fixed: BTreeMap<_, _> = plan
                         .model
                         .parameters
@@ -12049,6 +12111,7 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         | Expression::Individual { .. }
         | Expression::State { .. }
         | Expression::Covariate { .. }
+        | Expression::HasCovariateOccurred { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -12244,6 +12307,7 @@ fn desugar_condition_expression(expression: &Expression) -> Result<Expression> {
         | Expression::Individual { .. }
         | Expression::State { .. }
         | Expression::Covariate { .. }
+        | Expression::HasCovariateOccurred { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -12604,6 +12668,7 @@ fn resolve_categorical_selects(
         | Expression::Individual { .. }
         | Expression::State { .. }
         | Expression::Covariate { .. }
+        | Expression::HasCovariateOccurred { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -12882,6 +12947,7 @@ fn mask_transformed_random_effects(
         | Expression::Individual { .. }
         | Expression::State { .. }
         | Expression::Covariate { .. }
+        | Expression::HasCovariateOccurred { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -13124,6 +13190,7 @@ fn substitute_random_effect_transforms(
         | Expression::Individual { .. }
         | Expression::State { .. }
         | Expression::Covariate { .. }
+        | Expression::HasCovariateOccurred { .. }
         | Expression::Prediction
         | Expression::Observation
         | Expression::Lloq
@@ -14138,8 +14205,9 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         // A covariate is data, never a function of the parameters (issue #60, Stage 1) — same
         // reasoning as the record data leaves above, unlike `Fixed`/`RandomEffect`/`Individual`.
         // This is what makes a covariate-conditioned `select` legal outside likelihood expressions
-        // too (issue #187, Stage 1).
-        | Expression::Covariate { .. } => true,
+        // too (issue #187, Stage 1). `HasCovariateOccurred` is the same kind of data leaf.
+        | Expression::Covariate { .. }
+        | Expression::HasCovariateOccurred { .. } => true,
         Expression::Fixed { .. }
         | Expression::RandomEffect { .. }
         | Expression::Individual { .. }
@@ -14271,6 +14339,9 @@ fn visit_expression_references(
         // and likelihood expressions alike), since a covariate is subject-constant data, never a
         // function of the parameters.
         Expression::Covariate { .. } => Ok(()),
+        // Same reasoning as `Covariate` immediately above: a marker series' occurrence state is
+        // data, resolved against the bound event document at binding time, never checked here.
+        Expression::HasCovariateOccurred { .. } => Ok(()),
         Expression::State { id } => match compartments {
             Some(set) if set.contains(id) => Ok(()),
             Some(_) => Err(MantraError::Validation(format!(
@@ -14824,7 +14895,11 @@ fn covariate_scoped_parameter_ids(
             (
                 id,
                 (
-                    !expression_leaf_ids(expression, "covariate").is_empty(),
+                    // `has_covariate_occurred` (issue #187 Stage 3's marker item) shares `covariate`'s
+                    // "no synthetic value is safe to seed at compile time" reasoning exactly, so it
+                    // shares this scan too, rather than getting its own parallel "scoped" set.
+                    !expression_leaf_ids(expression, "covariate").is_empty()
+                        || !expression_leaf_ids(expression, "has_covariate_occurred").is_empty(),
                     expression_leaf_ids(expression, "individual"),
                 ),
             )
@@ -14911,7 +14986,13 @@ fn series_scoped_parameter_ids(
             (
                 id,
                 (
-                    !expression_leaf_ids(expression, "covariate").is_disjoint(series_backed_ids),
+                    // `has_covariate_occurred` (issue #187 Stage 3's marker item) resolves through
+                    // the identical runtime map as `covariate` and shares this exact reachability
+                    // check, so `series_backed_ids` may contain either kind of id — the two leaves'
+                    // wire tags never collide, so checking both unconditionally is harmless.
+                    !expression_leaf_ids(expression, "covariate").is_disjoint(series_backed_ids)
+                        || !expression_leaf_ids(expression, "has_covariate_occurred")
+                            .is_disjoint(series_backed_ids),
                     expression_leaf_ids(expression, "individual"),
                 ),
             )
@@ -15276,6 +15357,37 @@ impl ExecutableModelPlan {
     /// True when the model reads any declared covariate.
     pub fn uses_covariates(&self) -> bool {
         !self.covariate_ids().is_empty()
+    }
+
+    /// Every declared marker series id the model transitively reads through a
+    /// `has_covariate_occurred` leaf (issue #187 Stage 3's marker item) — `covariate_ids`'s
+    /// sibling, walking the exact same three contexts since `HasCovariateOccurred` is legal
+    /// everywhere `Covariate` is.
+    pub fn has_covariate_occurred_ids(&self) -> BTreeSet<SemanticId> {
+        let mut ids = BTreeSet::new();
+        for expression in self.individual_parameter_definitions.values() {
+            ids.extend(expression_leaf_ids(expression, "has_covariate_occurred"));
+        }
+        for component in &self.model.components {
+            if let StructuralComponent::GenericOde { derivatives, .. } = component {
+                for expression in derivatives {
+                    ids.extend(expression_leaf_ids(expression, "has_covariate_occurred"));
+                }
+            }
+        }
+        for endpoint in &self.model.endpoints {
+            if let Ok(value) = serde_json::to_value(&endpoint.likelihood) {
+                let mut raw = BTreeSet::new();
+                collect_expression_references(&value, "has_covariate_occurred", &mut raw);
+                ids.extend(raw.into_iter().map(SemanticId));
+            }
+        }
+        ids
+    }
+
+    /// True when the model reads any declared marker series' occurrence state.
+    pub fn uses_has_covariate_occurred(&self) -> bool {
+        !self.has_covariate_occurred_ids().is_empty()
     }
 
     /// Every declared categorical covariate id any `categorical_select` node compares against,
@@ -18418,6 +18530,11 @@ mod tests {
             id: SemanticId(id.into()),
         }
     }
+    fn has_covariate_occurred(id: &str) -> Expression {
+        Expression::HasCovariateOccurred {
+            id: SemanticId(id.into()),
+        }
+    }
 
     /// Overwrites `individual_parameters[0]`'s expression, compiles, and checks the resulting
     /// `clearance` component's gradient/Hessian (joint `[fixed_log; eta]` coordinate, `eta =
@@ -18714,6 +18831,62 @@ mod tests {
         assert!((tree_walk.value - (-5.0 * 1.4 * 10.0)).abs() < 1e-9);
     }
 
+    /// Issue #187 Stage 3's marker item: `has_covariate_occurred` resolves through the exact same
+    /// `resolved_covariates` map as `covariate` — no new evaluator machinery, so this is a much
+    /// smaller test than `covariate_leaf_is_an_unseeded_multiplicative_constant` above (whose
+    /// coverage already proves the shared mechanism's derivative correctness). Fails under an
+    /// implementation that gives `HasCovariateOccurred` its own separate resolution map, or that
+    /// omits it from `covariate_scoped_parameter_ids`'s eager-self-check skip (which would make
+    /// `compile()` itself fail, since no synthetic 0/1 value is safe to seed at compile time
+    /// either).
+    #[test]
+    fn has_covariate_occurred_leaf_resolves_through_the_same_map_as_covariate() {
+        let mut package = load_model_package(legacy_fixture()).unwrap().package;
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                Expression::Add {
+                    args: vec![
+                        Expression::Constant { value: 1.0 },
+                        has_covariate_occurred("ADA"),
+                    ],
+                },
+            ],
+        };
+        // Compiling at all is the first assertion: `compile()`'s own zero-point self-check must
+        // skip this definition rather than fail trying to seed a synthetic value for `ADA`.
+        let plan = package.compile().unwrap();
+        assert_eq!(
+            plan.has_covariate_occurred_ids(),
+            BTreeSet::from([SemanticId("ADA".into())])
+        );
+        assert!(plan.uses_has_covariate_occurred());
+
+        let eta = [0.0, 0.0, 0.0];
+        assert!(plan
+            .individual_values(&eta)
+            .unwrap_err()
+            .to_string()
+            .contains("unresolved fixed parameter or covariate"));
+
+        let not_occurred = plan
+            .with_covariates(&BTreeMap::from([(SemanticId("ADA".into()), 0.0)]))
+            .unwrap()
+            .individual_values(&eta)
+            .unwrap()
+            .clearance
+            .value;
+        let occurred = plan
+            .with_covariates(&BTreeMap::from([(SemanticId("ADA".into()), 1.0)]))
+            .unwrap()
+            .individual_values(&eta)
+            .unwrap()
+            .clearance
+            .value;
+        assert_eq!(not_occurred, 4.0); // fixed("CL") * (1 + 0)
+        assert_eq!(occurred, 8.0); // fixed("CL") * (1 + 1)
+    }
+
     /// A minimal `generic_ode` model whose sole individual parameter `CL_i` reads
     /// `covariate("WT")` and feeds `dCentral/dt = -CL_i * Central` — the shared fixture shape for
     /// `series_scoped_parameters_for`'s tests (issue #60, Stage 2).
@@ -18829,6 +19002,43 @@ mod tests {
             bioavailability: None,
         });
         let series_backed = BTreeSet::from([SemanticId("WT".into())]);
+        let error = plan
+            .series_scoped_parameters_for(&series_backed)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("dose value"), "{error}");
+    }
+
+    /// Issue #187 Stage 3's marker item: `series_scoped_parameters_for` traces a
+    /// `has_covariate_occurred` reference exactly like a `covariate` one — same reachability
+    /// tracing, same restriction (a `dose_values` source is resolved once per dose event, not once
+    /// per solver segment).
+    #[test]
+    fn series_scoped_parameters_for_rejects_a_dose_values_source_reading_has_covariate_occurred() {
+        let mut plan = generic_ode_reading_covariate_plan();
+        plan.model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                has_covariate_occurred("ADA"),
+                Expression::Exp {
+                    arg: Box::new(random("ETA_CL")),
+                },
+            ],
+        };
+        plan.individual_parameter_definitions.insert(
+            SemanticId("CL_i".into()),
+            plan.model.individual_parameters[0].expression.clone(),
+        );
+        plan.model.dose_values = Some(DoseValueSources {
+            amount: Some(DoseValueSource::Individual {
+                id: SemanticId("CL_i".into()),
+            }),
+            rate: None,
+            duration: None,
+            lag: None,
+            bioavailability: None,
+        });
+        let series_backed = BTreeSet::from([SemanticId("ADA".into())]);
         let error = plan
             .series_scoped_parameters_for(&series_backed)
             .unwrap_err()
