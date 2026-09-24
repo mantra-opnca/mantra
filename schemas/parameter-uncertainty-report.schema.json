@@ -524,6 +524,11 @@
           "const": "fixed_nonnegative",
           "description": "A `nonnegative` fixed effect on its square chart (issue #190).",
           "type": "string"
+        },
+        {
+          "const": "mixture_weight",
+          "description": "A `population_mixture` class's mixing probability, under `MixtureWeights::Fit` (issue\n#175). On the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`).",
+          "type": "string"
         }
       ]
     },
@@ -620,6 +625,23 @@
           "required": [
             "kind",
             "declared_value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The held-out reference class of a `population_mixture` `MixtureWeights::Fit` simplex\n(issue #175) — `ProbabilitySimplexPoint`'s own additive-log-ratio chart convention holds\none class (the last) out of the `K - 1` free coordinates. Not `Independent` (it owns no\ncoordinate of its own — the chart's `K - 1` coordinates already fully parameterize all `K`\nprobabilities together), and not `TiedTo`/`FixedZero` either (its value is a genuine,\nnonlinear function of *every* other class's coordinate — `w_K = 1 - sum_k w_k`, not a copy\nor a structural constant). Its natural-Jacobian row is fully populated (depends on every\nsimplex coordinate, via `ProbabilitySimplexPoint::coordinate_jacobian`'s own reference-row\nentries), so — unlike `HeldFixed` — its natural-scale variance is reported, not suppressed.",
+          "properties": {
+            "kind": {
+              "const": "mixture_weight_reference",
+              "type": "string"
+            },
+            "mixture": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "mixture"
           ],
           "type": "object"
         }

@@ -417,6 +417,25 @@ pub(crate) fn validate_fit_structure(
     {
         actual.covariance = expected.covariance.clone();
     }
+    // Issue #175: `population_mixture`'s `MixtureWeights::Fit.initial` is a fitted quantity
+    // exactly like `parameters[].value`/`random_effects[].covariance` above — a fit is expected
+    // to move it, so it's normalized away here too, not compared structurally.
+    if let (Some(actual_mixture), Some(expected_mixture)) = (
+        normalized.population_mixture.as_mut(),
+        base.population_mixture.as_ref(),
+    ) {
+        if let (
+            mantra_model::MixtureWeights::Fit {
+                initial: actual_initial,
+            },
+            mantra_model::MixtureWeights::Fit {
+                initial: expected_initial,
+            },
+        ) = (&mut actual_mixture.weights, &expected_mixture.weights)
+        {
+            *actual_initial = expected_initial.clone();
+        }
+    }
     if normalized != *base {
         return Err(MantraError::Validation(
             "fit result differs from the supplied model package beyond fitted parameter values and Omega".into(),

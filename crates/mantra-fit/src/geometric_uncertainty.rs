@@ -40,6 +40,9 @@ pub enum NaturalParameterKind {
     ResidualScale,
     OmegaVariance,
     OmegaCovariance,
+    /// A `population_mixture` class's mixing probability, under `MixtureWeights::Fit` (issue
+    /// #175). On the additive-log-ratio simplex chart (`mantra_manifolds::ProbabilitySimplexPoint`).
+    MixtureWeight,
 }
 
 /// Whether a natural parameter is independently estimated, or derived from another declared
@@ -68,6 +71,16 @@ pub enum ParameterDerivation {
     /// all-zero natural-Jacobian row (it depends on no free coordinate) — the issue's own explicit
     /// requirement is to report `None`, never a fabricated data-derived zero SE.
     HeldFixed { declared_value: f64 },
+    /// The held-out reference class of a `population_mixture` `MixtureWeights::Fit` simplex
+    /// (issue #175) — `ProbabilitySimplexPoint`'s own additive-log-ratio chart convention holds
+    /// one class (the last) out of the `K - 1` free coordinates. Not `Independent` (it owns no
+    /// coordinate of its own — the chart's `K - 1` coordinates already fully parameterize all `K`
+    /// probabilities together), and not `TiedTo`/`FixedZero` either (its value is a genuine,
+    /// nonlinear function of *every* other class's coordinate — `w_K = 1 - sum_k w_k`, not a copy
+    /// or a structural constant). Its natural-Jacobian row is fully populated (depends on every
+    /// simplex coordinate, via `ProbabilitySimplexPoint::coordinate_jacobian`'s own reference-row
+    /// entries), so — unlike `HeldFixed` — its natural-scale variance is reported, not suppressed.
+    MixtureWeightReference { mixture: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -262,29 +275,33 @@ impl<'a> PopulationMetricField<'a> {
         Ok(*self.fixed_block.get_or_init(|| resolved))
     }
 
-    /// Coordinate order is fixed effects, residual parameters, then Omega log-Cholesky entries,
-    /// matching the exact population closure's typed information report. Issue #199: a held
-    /// fixed/residual parameter has no coordinate here at all, mirroring how a held (or
-    /// `same`-replicated) Omega entry already has none.
+    /// Coordinate order is fixed effects, residual parameters, Omega log-Cholesky entries, then —
+    /// for a `population_mixture` plan with `MixtureWeights::Fit` — the simplex's additive-log-
+    /// ratio chart coordinates (issue #175), matching the exact population closure's typed
+    /// information report. Issue #199: a held fixed/residual parameter has no coordinate here at
+    /// all, mirroring how a held (or `same`-replicated) Omega entry already has none.
     pub fn coordinates(&self) -> Result<Vec<f64>> {
         let mut values = self.model.free_fixed_coordinates();
         values.extend(self.model.free_residual_log_coordinates());
         // Issues #98/#186/#199: the free (non-replica, non-held) sub-matrix only, matching
         // `apply_coordinates`'s own reduced dimension below.
         values.extend(SpdPoint::new(self.model.free_omega_matrix())?.coordinates()?);
+        if let Some(point) = crate::mixture_weight_chart_point(self.model)? {
+            values.extend(point.coordinates()?);
+        }
         Ok(values)
     }
 
     /// Coordinate labels in `coordinates()`'s own order — `[<fixed>; <residual>;
-    /// omega_log_cholesky_<a>_<b>]`, fixed/residual labels named by each parameter's own domain
-    /// chart (`ParameterDomain::coordinate_label`), at the *free* (non-replica) Omega dimension (issues
-    /// #98/#186). Built directly from the model's static structure, not by evaluating any
-    /// subject: naming this metric field's own coordinates doesn't depend on the Hessian/gradient
-    /// backend `self.kind` selects, so there is no need to construct the exact
-    /// `FullImplicitClosure`/`ImplicitAdjoint` Laplace closure (`OmegaPrecomputedDerivatives::for_omega`)
-    /// just to fetch label strings — its own `theta_parameter_names` uses the identical
-    /// `omega_free_dimension()` count and would agree, but evaluating it here would be pure
-    /// overhead.
+    /// omega_log_cholesky_<a>_<b>; mixture_weight_phi_<a>]`, fixed/residual labels named by each
+    /// parameter's own domain chart (`ParameterDomain::coordinate_label`), at the *free*
+    /// (non-replica) Omega dimension (issues #98/#186). Built directly from the model's static
+    /// structure, not by evaluating any subject: naming this metric field's own coordinates
+    /// doesn't depend on the Hessian/gradient backend `self.kind` selects, so there is no need to
+    /// construct the exact `FullImplicitClosure`/`ImplicitAdjoint` Laplace closure
+    /// (`OmegaPrecomputedDerivatives::for_omega`) just to fetch label strings — its own
+    /// `theta_parameter_names` uses the identical `omega_free_dimension()` count and would agree,
+    /// but evaluating it here would be pure overhead.
     pub fn parameter_names(&self) -> Result<Vec<String>> {
         let mut names = self.model.free_fixed_coordinate_labels();
         names.extend(self.model.free_residual_coordinate_labels());
@@ -292,6 +309,11 @@ impl<'a> PopulationMetricField<'a> {
         for a in 0..free {
             for b in 0..=a {
                 names.push(format!("omega_log_cholesky_{a}_{b}"));
+            }
+        }
+        if let Some(point) = crate::mixture_weight_chart_point(self.model)? {
+            for a in 0..point.coordinate_dimension() {
+                names.push(format!("mixture_weight_phi_{a}"));
             }
         }
         Ok(names)
@@ -328,10 +350,15 @@ impl<'a> PopulationMetricField<'a> {
         let p = self.model.free_fixed_parameter_ids().len();
         let r = self.model.free_residual_parameter_ids().len();
         let o = self.model.omega_coordinate_dimension();
-        if coordinates.len() != p + r + o {
+        // Issue #175: `w` is 0 for every non-mixture/`MixtureWeights::Fixed` plan, matching
+        // `coordinates()`'s own trailing block.
+        let w = crate::mixture_weight_chart_point(self.model)?
+            .map(|point| point.coordinate_dimension())
+            .unwrap_or(0);
+        if coordinates.len() != p + r + o + w {
             return Err(MantraError::Validation(format!(
                 "population metric coordinate dimension mismatch: expected {}, got {}",
-                p + r + o,
+                p + r + o + w,
                 coordinates.len()
             )));
         }
@@ -342,12 +369,69 @@ impl<'a> PopulationMetricField<'a> {
             self.model.omega_free_dimension(),
             &coordinates[p + r..p + r + o],
         )?;
-        with_residual.with_omega(&self.model.expand_omega_like(&omega_free.matrix))
+        let with_omega =
+            with_residual.with_omega(&self.model.expand_omega_like(&omega_free.matrix))?;
+        if w == 0 {
+            Ok(with_omega)
+        } else {
+            let num_classes = w + 1;
+            let point = mantra_manifolds::ProbabilitySimplexPoint::from_coordinates(
+                num_classes,
+                &coordinates[p + r + o..],
+            )
+            .map_err(|error| {
+                MantraError::Numerical(format!(
+                    "mixture weight simplex retraction failed at coordinates {:?}: {error}",
+                    &coordinates[p + r + o..]
+                ))
+            })?;
+            with_omega.with_mixture_weights(point.probabilities)
+        }
     }
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
         let candidate = self.apply_coordinates(coordinates)?;
         let mut values = match self.kind {
+            // Issue #175: for a `population_mixture` plan, dispatch to the class-marginalized
+            // closure instead — the exact same already-FD-validated observed Hessian `Rtr`/`Bfgs`/
+            // `Lbfgs`/`Rbfgs`/`NaturalGradient`/`Fisher` fitting already uses, including its weight
+            // block (`.weight.hessian`/`.theta_cross`) when `MixtureWeights::Fit`. Assembled as a
+            // *dense* `(theta_dim + w) x (theta_dim + w)` matrix, not block-diagonal: the closure
+            // already gives the exact theta-weight cross curvature for free, unlike `Rbfgs`'s own
+            // `assemble_metric`, which only has a block-diagonal weight metric (`mixture_weight_bhhh_metric`,
+            // no cross terms) available to it.
+            ExperimentalMetricKind::ObservedLaplaceHessian
+                if candidate.population_mixture.is_some() =>
+            {
+                let closure = mantra_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                    &candidate,
+                    self.population,
+                    self.policy,
+                )?;
+                let theta_dim = closure.hessian.information.values.len();
+                let w = closure
+                    .weight
+                    .as_ref()
+                    .map(|block| block.gradient.len())
+                    .unwrap_or(0);
+                let d = theta_dim + w;
+                let mut dense = vec![vec![0.0; d]; d];
+                for (row, source_row) in dense.iter_mut().zip(&closure.hessian.information.values) {
+                    row[..theta_dim].copy_from_slice(source_row);
+                }
+                if let Some(weight) = &closure.weight {
+                    for a in 0..w {
+                        for b in 0..w {
+                            dense[theta_dim + a][theta_dim + b] = weight.hessian[a][b];
+                        }
+                        for (c, value) in weight.theta_cross[a].iter().enumerate() {
+                            dense[theta_dim + a][c] = *value;
+                            dense[c][theta_dim + a] = *value;
+                        }
+                    }
+                }
+                dense
+            }
             ExperimentalMetricKind::ObservedLaplaceHessian => {
                 population_laplace_nll_implicit_function_theorem_closure(
                     &candidate,
@@ -656,6 +740,48 @@ impl<'a> PopulationMetricField<'a> {
                 });
             }
         }
+        // Issue #175: `MixtureWeights::Fit`'s simplex block. `ProbabilitySimplexPoint`'s own chart
+        // convention holds the *last* class out as the reference (`K - 1` free coordinates) — the
+        // first `K - 1` classes each own their own `mixture_weight_phi_<a>` coordinate
+        // (`Independent`); the reference class does not (`MixtureWeightReference`), matching
+        // `coordinate_index_of`'s construction in `uncertainty.rs` (a "not independent" derivation
+        // owns no coordinate of its own, but a percent-RSE-meaningful, fully-populated natural-
+        // Jacobian row all the same — see that variant's own doc comment).
+        if let Some(mixture) = &self.model.population_mixture {
+            if matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }) {
+                let k = mixture.classes.len();
+                for (index, class) in mixture.classes.iter().enumerate() {
+                    let (derivation, coordinate_parameter) = if index + 1 == k {
+                        (
+                            ParameterDerivation::MixtureWeightReference {
+                                mixture: mixture.id.0.clone(),
+                            },
+                            // Not an actual coordinate (this class owns none of its own — see the
+                            // variant's own doc comment); a positional label only, matching how
+                            // the Omega loop above labels non-`Independent` entries by natural
+                            // position rather than a literal coordinate name.
+                            format!("mixture_weight_reference_{index}"),
+                        )
+                    } else {
+                        (
+                            ParameterDerivation::Independent,
+                            format!("mixture_weight_phi_{index}"),
+                        )
+                    };
+                    descriptors.push(NaturalParameterDescriptor {
+                        parameter: format!("mixture_weight[{}]", class.id.0),
+                        coordinate_parameter,
+                        kind: NaturalParameterKind::MixtureWeight,
+                        chart: "additive_log_ratio_probability_simplex".into(),
+                        derivation,
+                        lower_bound: Some(0.0),
+                        upper_bound: Some(1.0),
+                        percent_rse_meaningful: true,
+                        endpoint: None,
+                    });
+                }
+            }
+        }
         Ok(descriptors)
     }
 
@@ -695,7 +821,16 @@ impl<'a> PopulationMetricField<'a> {
         let free_dim = candidate.omega_free_dimension();
         let omega_coordinate_dim = candidate.omega_coordinate_dimension();
         let full_omega_natural_count = full_q * (full_q + 1) / 2;
-        let natural_count = p_full + r_full + full_omega_natural_count;
+        // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block — `k` natural
+        // probabilities (every class, `Independent` or the reference), `k - 1` free coordinates,
+        // appended after Omega on both sides (matching `coordinates()`'s own trailing order).
+        let mixture_weight_count = candidate
+            .population_mixture
+            .as_ref()
+            .filter(|mixture| matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }))
+            .map(|mixture| mixture.classes.len())
+            .unwrap_or(0);
+        let natural_count = p_full + r_full + full_omega_natural_count + mixture_weight_count;
         let omega_coord_offset = free_p + free_r;
         let omega_natural_offset = p_full + r_full;
         let mut natural_values = Vec::with_capacity(natural_count);
@@ -778,6 +913,43 @@ impl<'a> PopulationMetricField<'a> {
             }
         }
 
+        // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block. `natural_values`
+        // gets all `k` class probabilities (matching `natural_parameter_descriptors()`'s own full
+        // listing — `Independent` classes and the reference class alike). `jacobian` (rectangular,
+        // `k x (k - 1)`) is `ProbabilitySimplexPoint::coordinate_jacobian()`'s full output, reused
+        // exactly as `mixture_information.rs`'s own chain-rule chaining does — this row *includes*
+        // the reference class (its own row genuinely depends on every phi coordinate, unlike a
+        // held/tied entry's all-zero row). `square_jacobian`'s weight block only takes the first
+        // `k - 1` rows (the non-reference classes): the standard softmax/ALR sub-Jacobian restricted
+        // to non-reference coordinates, invertible whenever every probability is strictly positive
+        // (`ProbabilitySimplexPoint::new`'s own validation) — the same "local free-coordinate
+        // sub-block only" treatment the Omega block above gives its own free/full split.
+        let weight_coord_offset = omega_coord_offset + omega_coordinate_dim;
+        let weight_natural_offset = omega_natural_offset + full_omega_natural_count;
+        if mixture_weight_count > 0 {
+            let mixture = candidate
+                .population_mixture
+                .as_ref()
+                .expect("mixture_weight_count > 0 implies a population_mixture block");
+            let weights = mixture.weights.values().to_vec();
+            let k = weights.len();
+            natural_values.extend(weights.iter().copied());
+            let simplex = mantra_manifolds::ProbabilitySimplexPoint::new(weights)?;
+            let weight_jacobian = simplex.coordinate_jacobian()?;
+            for row in 0..k {
+                for col in 0..(k - 1) {
+                    jacobian[weight_natural_offset + row][weight_coord_offset + col] =
+                        weight_jacobian[row][col];
+                }
+            }
+            for row in 0..(k - 1) {
+                for col in 0..(k - 1) {
+                    square_jacobian[weight_coord_offset + row][weight_coord_offset + col] =
+                        weight_jacobian[row][col];
+                }
+            }
+        }
+
         let determinant = determinant(&square_jacobian);
         if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
             return Err(MantraError::Numerical(
@@ -802,10 +974,19 @@ impl<'a> PopulationMetricField<'a> {
         // never omitted — so this input is always full-dimension, not the reduced free count).
         let q = self.model.eta_dimension();
         let o = q * (q + 1) / 2;
-        if natural_values.len() != p + r + o {
+        // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block — `k` natural
+        // probabilities appended after Omega, matching `parameter_point_at`'s own trailing order.
+        let k = self
+            .model
+            .population_mixture
+            .as_ref()
+            .filter(|mixture| matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }))
+            .map(|mixture| mixture.classes.len())
+            .unwrap_or(0);
+        if natural_values.len() != p + r + o + k {
             return Err(MantraError::Validation(format!(
                 "natural parameter dimension mismatch: expected {}, got {}",
-                p + r + o,
+                p + r + o + k,
                 natural_values.len()
             )));
         }
@@ -866,6 +1047,11 @@ impl<'a> PopulationMetricField<'a> {
             .map(|&i| free_indices.iter().map(|&j| omega[i][j]).collect())
             .collect();
         coordinates.extend(SpdPoint::new(free_omega)?.coordinates()?);
+        if k > 0 {
+            let weights = natural_values[p + r + o..p + r + o + k].to_vec();
+            coordinates
+                .extend(mantra_manifolds::ProbabilitySimplexPoint::new(weights)?.coordinates()?);
+        }
         Ok(coordinates)
     }
 }
@@ -1505,6 +1691,163 @@ mod tests {
             .unwrap()
             .expectation
             .starts_with("blockwise expected information: fixed effects at eta=0"));
+    }
+
+    /// Two subjects on the checked-in two-class oral fixture (same generative shape as
+    /// `mantra_information::mixture_information`'s own private `mixture_population()` test
+    /// helper — duplicated here since `src/` test modules across crates can't share `#[cfg(test)]`
+    /// code) — enough to exercise a nondegenerate mixture closure evaluation.
+    fn mixture_uncertainty_population() -> SegmentedPopulation {
+        use mantra_data::{DoseAdministration, EventKind, EventRecord};
+        use mantra_types::SubjectId;
+        let mut records = vec![EventRecord {
+            endpoint: None,
+            subject: SubjectId("s1".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Extravascular,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        }];
+        for (i, (time, value)) in [
+            (0.5, 3.0_f64),
+            (1.0, 4.2),
+            (2.0, 3.6),
+            (4.0, 1.9),
+            (8.0, 0.5),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time,
+                order: None,
+                source_row: i + 1,
+                event: EventKind::Observation { value },
+            });
+        }
+        records.push(EventRecord {
+            endpoint: None,
+            subject: SubjectId("s2".into()),
+            time: 0.0,
+            order: Some(0),
+            source_row: 0,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Extravascular,
+                amount: Some(150.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        });
+        for (i, (time, value)) in [
+            (0.5, 4.0_f64),
+            (1.5, 5.5),
+            (3.0, 4.0),
+            (6.0, 1.6),
+            (10.0, 0.4),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s2".into()),
+                time,
+                order: None,
+                source_row: i + 1,
+                event: EventKind::Observation { value },
+            });
+        }
+        compile_events(&records).unwrap()
+    }
+
+    /// Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block, appended after
+    /// Omega. Round-trips through `coordinates_from_natural_values`, and its full
+    /// `natural_jacobian` (every row, including the held-out reference class's —
+    /// `assert_natural_map_round_trips`'s own loop only covers `coordinates.len()` rows, one short
+    /// of `natural_count` here) matches finite differences. Uses `ObservedLaplaceHessian` — the
+    /// only kind that supports a mixture plan (`ExpectedBlockProduct` still rejects it).
+    #[test]
+    fn mixture_weight_natural_map_round_trips_and_full_jacobian_matches_differences() {
+        let mut document: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../validation/population_mixture/fixtures/two_class_recovery.model.json"
+        ))
+        .unwrap();
+        document["scientific_model"]["population_mixture"]["weights"] =
+            serde_json::json!({"kind": "fit", "initial": [0.35, 0.65]});
+        let model = load_model_package(&serde_json::to_vec(&document).unwrap())
+            .unwrap()
+            .package
+            .scientific_model
+            .compile()
+            .unwrap();
+
+        let population = mixture_uncertainty_population();
+        let policy = RuntimePolicy::default();
+        let field = PopulationMetricField::new(
+            &model,
+            &population,
+            &policy,
+            ExperimentalMetricKind::ObservedLaplaceHessian,
+            1e-4,
+            1e-6,
+        )
+        .unwrap();
+
+        let descriptors = field.natural_parameter_descriptors().unwrap();
+        let weight_descriptors: Vec<_> = descriptors
+            .iter()
+            .filter(|d| d.kind == NaturalParameterKind::MixtureWeight)
+            .collect();
+        assert_eq!(weight_descriptors.len(), 2);
+        assert_eq!(
+            weight_descriptors[0].derivation,
+            ParameterDerivation::Independent
+        );
+        assert!(matches!(
+            weight_descriptors[1].derivation,
+            ParameterDerivation::MixtureWeightReference { .. }
+        ));
+
+        let coordinates = field.coordinates().unwrap();
+        let point = field.parameter_point_at(&coordinates).unwrap();
+        let recovered = field
+            .coordinates_from_natural_values(&point.natural_values)
+            .unwrap();
+        for (actual, expected) in recovered.iter().zip(&coordinates) {
+            assert!((actual - expected).abs() < 1e-9);
+        }
+
+        let h = 1e-6;
+        for column in 0..coordinates.len() {
+            let mut plus = coordinates.clone();
+            let mut minus = coordinates.clone();
+            plus[column] += h;
+            minus[column] -= h;
+            let plus_point = field.parameter_point_at(&plus).unwrap();
+            let minus_point = field.parameter_point_at(&minus).unwrap();
+            for row in 0..point.natural_values.len() {
+                let finite_difference =
+                    (plus_point.natural_values[row] - minus_point.natural_values[row]) / (2.0 * h);
+                assert!(
+                    (finite_difference - point.natural_jacobian[row][column]).abs() < 2e-6,
+                    "Jacobian mismatch at ({row},{column}): fd={finite_difference}, analytic={}",
+                    point.natural_jacobian[row][column]
+                );
+            }
+        }
     }
 
     #[test]
