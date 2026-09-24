@@ -349,7 +349,7 @@ pub fn monte_carlo_score_information(
                 &replicate_population,
                 &capturing,
             ) {
-                Ok((gradient, _hessian, _unconverged, _damped)) => gradient,
+                Ok(closure) => closure.gradient,
                 Err(_) => {
                     failed_subject_draws += replicate_population.subjects.len();
                     continue;

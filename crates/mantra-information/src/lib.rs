@@ -42,7 +42,10 @@ pub use occasion_information::{
 };
 
 mod mixture_information;
-pub use mixture_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached;
+pub use mixture_information::{
+    population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
+    PopulationMixtureClosure, PopulationMixtureWeightBlock,
+};
 
 pub mod matrix_free;
 pub use matrix_free::{
@@ -1792,7 +1795,7 @@ pub fn information_decomposition(
                 population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
                     model, population, policy,
                 )?
-                .1,
+                .hessian,
             )
         }
     }

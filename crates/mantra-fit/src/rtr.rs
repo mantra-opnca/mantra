@@ -88,26 +88,48 @@ pub(crate) fn full_gradient_and_hessian(
     let o = base.omega.len();
     let k = base.pi.len();
     let d = p + o + k + r;
+    // Issue #175: `w` (the `population_mixture` `MixtureWeights::Fit` simplex block) is always
+    // `0` unless `base` itself was built with a nonempty `weights` — i.e. only ever nonzero on
+    // this exact mixture branch, since every other `JointCoordinates` producer in this crate
+    // leaves it empty (see their own "issue #175: unreachable" comments).
+    let w = base.weights.len();
 
     // Issue #175: a `population_mixture`-bearing plan has no Pi block (mutually exclusive at
     // compile time), so `k == 0` always holds on this branch — the `coord_to_closure` permutation
     // below is unaffected.
-    let (gradient_decomp, hessian_decomp, unconverged_subjects, damped_subjects) =
-        if candidate.population_mixture.is_some() {
-            population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                &candidate, population, policy,
-            )?
-        } else {
+    let (theta, hessian_values, weight) = if candidate.population_mixture.is_some() {
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &candidate, population, policy,
+        )?;
+        record_unconverged_closure_subjects(&closure.unconverged_subjects);
+        record_damped_closure_subjects(&closure.damped_subjects);
+        record_failed_closure_subjects(&closure.hessian.failed_subjects);
+        (
+            closure.gradient.gradient.values,
+            closure.hessian.information.values,
+            closure.weight,
+        )
+    } else {
+        let (gradient_decomp, hessian_decomp, unconverged_subjects, damped_subjects) =
             population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
                 &candidate, population, policy, cache,
-            )?
-        };
-    record_unconverged_closure_subjects(&unconverged_subjects);
-    record_damped_closure_subjects(&damped_subjects);
-    record_failed_closure_subjects(&hessian_decomp.failed_subjects);
-
-    let theta = &gradient_decomp.gradient.values;
-    let h_raw = &hessian_decomp.information.values;
+            )?;
+        record_unconverged_closure_subjects(&unconverged_subjects);
+        record_damped_closure_subjects(&damped_subjects);
+        record_failed_closure_subjects(&hessian_decomp.failed_subjects);
+        (
+            gradient_decomp.gradient.values,
+            hessian_decomp.information.values,
+            None,
+        )
+    };
+    if w > 0 && weight.is_none() {
+        return Err(MantraError::Numerical(
+            "full_gradient_and_hessian: JointCoordinates carries mixture weight coordinates but \
+the closure returned no weight block (issue #175)"
+                .into(),
+        ));
+    }
 
     // `[fixed; omega; pi; residual]` (this crate) -> `[fixed; residual; omega; pi]` (closure):
     // omega and pi are contiguous in both, so one shift covers them.
@@ -121,17 +143,32 @@ pub(crate) fn full_gradient_and_hessian(
         }
     };
 
-    let mut grad = vec![0.0; d];
+    let mut grad = vec![0.0; d + w];
     for i in 0..d {
         grad[i] = theta[coord_to_closure(i)];
     }
 
-    let mut hess = vec![vec![0.0; d]; d];
+    let mut hess = vec![vec![0.0; d + w]; d + w];
     for i in 0..d {
         let ci = coord_to_closure(i);
         for j in 0..d {
             let cj = coord_to_closure(j);
-            hess[i][j] = h_raw[ci][cj];
+            hess[i][j] = hessian_values[ci][cj];
+        }
+    }
+
+    if let Some(weight) = weight {
+        for a in 0..w {
+            grad[d + a] = weight.gradient[a];
+            for b in 0..w {
+                hess[d + a][d + b] = weight.hessian[a][b];
+            }
+            for i in 0..d {
+                let ci = coord_to_closure(i);
+                let cross = weight.theta_cross[a][ci];
+                hess[d + a][i] = cross;
+                hess[i][d + a] = cross;
+            }
         }
     }
 
@@ -1619,10 +1656,12 @@ mod tests {
     /// scales) keeps the base fixture's own declared value, which is also `mixture_truth_population`'s
     /// generative truth for them — isolating this test to whether fitting actually moves the two
     /// class-specific typical clearances, not a general multi-parameter recovery claim.
-    fn mixture_recovery_fixture(cl_slow_initial: f64, cl_fast_initial: f64) -> ExecutableModelPlan {
-        use mantra_model::{
-            Expression, MixtureClass, MixtureConditionTarget, MixtureWeights, PopulationMixture,
-        };
+    fn mixture_recovery_fixture(
+        cl_slow_initial: f64,
+        cl_fast_initial: f64,
+        weights: mantra_model::MixtureWeights,
+    ) -> ExecutableModelPlan {
+        use mantra_model::{Expression, MixtureClass, MixtureConditionTarget, PopulationMixture};
         let mut package = mantra_model::load_model_package(include_bytes!(
             "../../../fixtures/one_compartment_oral.model.json"
         ))
@@ -1660,9 +1699,7 @@ mod tests {
                     random_effect_covariance_overrides: std::collections::BTreeMap::new(),
                 },
             ],
-            weights: MixtureWeights::Fixed {
-                values: vec![0.5, 0.5],
-            },
+            weights,
         });
         package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
             args: vec![
@@ -1696,6 +1733,17 @@ mod tests {
     /// perturbation (mirrors `synthetic_population`'s own determinism rationale: noiseless
     /// observations would drive the residual scale to a degenerate near-zero optimum).
     fn mixture_truth_population() -> mantra_data::SegmentedPopulation {
+        mixture_truth_population_with_slow_count(5)
+    }
+
+    /// Same generative model as [`mixture_truth_population`], but the first `slow_count` subjects
+    /// (of 10) are SLOW and the rest FAST — `slow_count = 5` reproduces the original 50/50 split
+    /// (alternating by index vs. grouped by index doesn't matter for a theta-recovery test, only
+    /// the mix). Lets a weight-recovery test declare an *unbalanced* truth (e.g. 3/7, true weights
+    /// 0.3/0.7) distinct from a perturbed 0.5/0.5 starting guess.
+    fn mixture_truth_population_with_slow_count(
+        slow_count: usize,
+    ) -> mantra_data::SegmentedPopulation {
         let dose = 100.0;
         let times = [1.0, 2.0, 4.0, 8.0, 12.0];
         let etas: [(f64, f64, f64); 10] = [
@@ -1715,7 +1763,7 @@ mod tests {
         let mut source_row = 0;
         for (subject_index, (eta_cl, eta_v, eta_ka)) in etas.iter().enumerate() {
             let subject = mantra_types::SubjectId(format!("subject-{subject_index:02}"));
-            let cl_typical = if subject_index % 2 == 0 {
+            let cl_typical = if subject_index < slow_count {
                 MIXTURE_TRUTH_CL_SLOW
             } else {
                 MIXTURE_TRUTH_CL_FAST
@@ -1764,7 +1812,13 @@ mod tests {
     #[test]
     fn fit_rtr_recovers_separated_mixture_class_typical_clearances() {
         let midpoint = 0.5 * (MIXTURE_TRUTH_CL_SLOW + MIXTURE_TRUTH_CL_FAST);
-        let initial = mixture_recovery_fixture(midpoint, midpoint);
+        let initial = mixture_recovery_fixture(
+            midpoint,
+            midpoint,
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        );
         let population = mixture_truth_population();
         let policy = RuntimePolicy::default();
         let config = FitConfig {
@@ -1809,11 +1863,70 @@ near the degenerate shared starting point {midpoint}"
         );
     }
 
+    /// Issue #175: `fit_rtr` must actually move `MixtureWeights::Fit`'s mixing proportions from a
+    /// misspecified shared 0.5/0.5 starting guess towards the true, unbalanced 0.3/0.7 SLOW/FAST
+    /// split — the weight-block analogue of `fit_rtr_recovers_separated_mixture_class_typical_clearances`,
+    /// exercising the simplex-chart wiring (`JointCoordinates`'s new `weights` block, `assemble_metric`'s
+    /// identity weight-metric block, `full_gradient_and_hessian`'s weight/weight-theta splice) end
+    /// to end rather than just the theta block. `CL_SLOW`/`CL_FAST` start at their true values here
+    /// (unperturbed) so this test isolates weight recovery specifically.
+    #[test]
+    fn fit_rtr_recovers_unbalanced_mixture_weights() {
+        let initial = mixture_recovery_fixture(
+            MIXTURE_TRUTH_CL_SLOW,
+            MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fit {
+                initial: vec![0.5, 0.5],
+            },
+        );
+        let population = mixture_truth_population_with_slow_count(3);
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let result = fit_rtr(&initial, &population, &policy, &config).unwrap();
+        let fitted_mixture = result
+            .model
+            .population_mixture
+            .as_ref()
+            .expect("fitted model keeps its population_mixture");
+        let fitted_weights = fitted_mixture.weights.values();
+        let (w_slow, w_fast) = (fitted_weights[0], fitted_weights[1]);
+
+        let true_w_slow = 0.3_f64;
+        let initial_error = (0.5 - true_w_slow).abs();
+        let fitted_error = (w_slow - true_w_slow).abs();
+        assert!(
+            fitted_error < 0.5 * initial_error,
+            "w_slow should move materially closer to {true_w_slow}: started at 0.5, fitted to \
+{w_slow}"
+        );
+        assert!(
+            (w_slow + w_fast - 1.0).abs() < 1e-6,
+            "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
+        );
+        // Naive control: an optimizer that ignored the weight block entirely would leave it at
+        // the initial 0.5/0.5 point rather than genuinely moving it.
+        assert!(
+            (w_slow - 0.5).abs() > 0.05,
+            "w_slow ({w_slow}) should move materially away from the misspecified starting point \
+0.5"
+        );
+    }
+
     /// Every `OptimizerKind` other than `Rtr` must still reject a `population_mixture` model
     /// explicitly (issue #175's fitting support is Rtr-only so far).
     #[test]
     fn every_optimizer_except_rtr_still_rejects_population_mixture_fitting() {
-        let initial = mixture_recovery_fixture(4.0, 4.0);
+        let initial = mixture_recovery_fixture(
+            4.0,
+            4.0,
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        );
         let population = mixture_truth_population();
         let policy = RuntimePolicy::default();
         let config = FitConfig::default();

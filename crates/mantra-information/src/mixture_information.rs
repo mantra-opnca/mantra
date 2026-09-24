@@ -9,8 +9,8 @@
 //! derivative code is needed here, only a closed-form combination across the K already-
 //! differentiated per-class closures (the standard finite-mixture score/Hessian identity, the same
 //! algebra behind Louis' identity for EM). Per subject `i`, with `nll_ik(theta)` the class-`k`
-//! Laplace NLL, `g_ik`/`H_ik` its gradient/Hessian, `w_k` the (currently always `Fixed`) class
-//! weight, and posterior `P_ik = w_k * exp(-nll_ik) / S_i` (`S_i = sum_k w_k * exp(-nll_ik)`,
+//! Laplace NLL, `g_ik`/`H_ik` its gradient/Hessian, `w_k` the class weight (`Fixed` or `Fit`, see
+//! below), and posterior `P_ik = w_k * exp(-nll_ik) / S_i` (`S_i = sum_k w_k * exp(-nll_ik)`,
 //! matching `mantra_engine::evaluate_subject_seeded_mixture`'s own posterior exactly):
 //!
 //! - gradient: `sum_k P_ik * g_ik` (a posterior-weighted average of per-class gradients).
@@ -25,9 +25,17 @@
 //!   passed a sparse gradient-only check but failed the Hessian FD oracle at every theta
 //!   coordinate whose random effect's typical value actually differs by class.
 //!
-//! `MixtureWeights::Fit` is not supported yet — that needs the probability-simplex chart wired
-//! into `mantra-fit`'s `JointCoordinates` (issue #175's own follow-up) — every class weight here
-//! is read from `mixture.weights.values()` as a fixed constant, never differentiated.
+//! `MixtureWeights::Fit` additionally differentiates the weights themselves, in *natural*
+//! (unconstrained pre-chart) `w_k` coordinates, by the same quotient-rule derivation:
+//! `d(marginal_nll)/d(w_k) = -P_ik/w_k`, `d²/d(w_k)d(w_l) = (P_ik/w_k)*(P_il/w_l)` (every `k, l`
+//! pair, including `k = l`, since `nll_ik` never depends on any weight), and `d²/d(w_k)d(theta_c)
+//! = (P_ik/w_k)*(g_ik[c] - g_bar[c])`. `subject_mixture_closure` always computes these three (they
+//! reuse quantities already in hand — negligible extra cost); the population aggregator below only
+//! chains them through `mantra_manifolds::ProbabilitySimplexPoint`'s additive-log-ratio chart
+//! (`coordinate_jacobian`/`second_coordinate_derivatives`, by the ordinary multivariable chain
+//! rule) and exposes the resulting `K - 1`-dimensional block when `mixture.weights` is `Fit`. The
+//! chart Jacobian/Hessian tensor is the *same* simplex point for every subject (weights are a
+//! population-level quantity, not per-subject), so it is built once, outside the per-subject loop.
 //!
 //! Each class's per-subject conditional-mode search is run twice: once via
 //! `evaluate_subject_detailed_seeded` to get `nll_ik` (needed for the posterior weight, which the
@@ -72,6 +80,16 @@ struct SubjectMixtureClosure {
     hessian: Vec<Vec<f64>>,
     converged: bool,
     damping: f64,
+    /// This subject's own contribution to `d(marginal_nll)/d(w_k)` in *natural* (unconstrained,
+    /// pre-simplex-chart) weight coordinates: `-P_ik/w_k` (this module's own doc comment). Always
+    /// computed (cheap — pure re-use of `posterior`/`weights` already in hand) regardless of
+    /// whether `mixture.weights` is `Fixed` or `Fit`; the population aggregator below decides
+    /// whether to expose it, chained through the simplex chart, based on that variant.
+    weight_gradient: Vec<f64>,
+    /// `d²(marginal_nll)/d(w_k)/d(w_l) = (P_ik/w_k)*(P_il/w_l)`, `K x K`.
+    weight_hessian: Vec<Vec<f64>>,
+    /// `d²(marginal_nll)/d(w_k)/d(theta_c) = (P_ik/w_k)*(g_ik[c] - g_bar[c])`, `K x theta_dim`.
+    weight_theta_cross: Vec<Vec<f64>>,
 }
 
 /// Combines every class's own exact `theta`-gradient/Hessian for one subject via the
@@ -154,29 +172,74 @@ fn subject_mixture_closure(
         }
     }
 
+    // `P_ik / w_k` recurs in every weight-block formula below (this module's own doc comment).
+    let posterior_over_weight: Vec<f64> =
+        posterior.iter().zip(weights).map(|(p, w)| p / w).collect();
+    let weight_gradient: Vec<f64> = posterior_over_weight.iter().map(|pw| -pw).collect();
+    let k = weights.len();
+    let mut weight_hessian = zero_matrix(k);
+    for a in 0..k {
+        for b in 0..k {
+            weight_hessian[a][b] = posterior_over_weight[a] * posterior_over_weight[b];
+        }
+    }
+    let mut weight_theta_cross = vec![vec![0.0; theta_dim]; k];
+    for (class_index, class_gradient) in gradients.iter().enumerate() {
+        for c in 0..theta_dim {
+            weight_theta_cross[class_index][c] =
+                posterior_over_weight[class_index] * (class_gradient[c] - g_bar[c]);
+        }
+    }
+
     Ok(SubjectMixtureClosure {
         gradient: g_bar,
         hessian,
         converged,
         damping,
+        weight_gradient,
+        weight_hessian,
+        weight_theta_cross,
     })
+}
+
+/// The additive-log-ratio (`mantra_manifolds::ProbabilitySimplexPoint`) weight-block gradient,
+/// Hessian, and cross-block with `theta`, present only when `mixture.weights` is
+/// `MixtureWeights::Fit`. `K - 1` coordinates: `ProbabilitySimplexPoint::coordinates`'s own
+/// convention (the last class is the reference; see its doc comment).
+#[derive(Debug, Clone)]
+pub struct PopulationMixtureWeightBlock {
+    pub gradient: Vec<f64>,
+    pub hessian: Vec<Vec<f64>>,
+    /// `(K-1) x theta_dim`: `d²(marginal_nll)/d(phi_a)/d(theta_c)`.
+    pub theta_cross: Vec<Vec<f64>>,
+}
+
+/// The full result of [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`]:
+/// the mixture analogue of
+/// `population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged`'s
+/// `(gradient, hessian, unconverged_subjects, damped_subjects)` tuple, plus an optional weight
+/// block present only for `MixtureWeights::Fit`.
+#[derive(Debug, Clone)]
+pub struct PopulationMixtureClosure {
+    pub gradient: PopulationGradientDecomposition,
+    pub hessian: InformationDecomposition,
+    pub unconverged_subjects: Vec<SubjectId>,
+    pub damped_subjects: Vec<SubjectId>,
+    pub weight: Option<PopulationMixtureWeightBlock>,
 }
 
 /// Exact population-level gradient and curvature of the class-marginalized `laplace_nll`
 /// objective for a `population_mixture`-bearing plan, summed additively across subjects — the
 /// mixture analogue of `population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged`.
-/// Returns an error if `model.population_mixture` is `None`, or if its weights are
-/// `MixtureWeights::Fit` (not supported yet; see this module's doc comment).
+/// Returns an error if `model.population_mixture` is `None`. For `MixtureWeights::Fit`, also
+/// returns the weight-block gradient/Hessian/cross-block, chained through the simplex chart from
+/// the natural-`w`-space quantities `subject_mixture_closure` already computes (this module's own
+/// doc comment derives `d(marginal_nll)/d(w_k)` and its second derivatives).
 pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
-) -> Result<(
-    PopulationGradientDecomposition,
-    InformationDecomposition,
-    Vec<SubjectId>,
-    Vec<SubjectId>,
-)> {
+) -> Result<PopulationMixtureClosure> {
     let mixture = model.population_mixture.as_ref().ok_or_else(|| {
         MantraError::Unsupported(
             "population_mixture_laplace_nll_implicit_function_theorem_closure_cached needs a \
@@ -184,14 +247,6 @@ population_mixture-bearing plan"
                 .into(),
         )
     })?;
-    if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
-        return Err(MantraError::Unsupported(
-            "fitting a population_mixture model with MixtureWeights::Fit is not supported yet \
-(issue #175): only Fixed weights (including gauss_hermite_cohort's own quadrature weights) can be \
-fit today — the probability-simplex chart is not yet wired into JointCoordinates"
-                .into(),
-        ));
-    }
 
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
@@ -218,6 +273,7 @@ fit today — the probability-simplex chart is not yet wired into JointCoordinat
         evaluate_all()?
     };
 
+    let num_classes = mixture.classes.len();
     let mut gradient_values = vec![0.0; theta_dim];
     let mut hessian_values = zero_matrix(theta_dim);
     let mut gradient_subjects = Vec::with_capacity(results.len());
@@ -225,6 +281,13 @@ fit today — the probability-simplex chart is not yet wired into JointCoordinat
     let mut record_contributions = Vec::with_capacity(population.total_records);
     let mut unconverged_subjects = Vec::new();
     let mut damped_subjects = Vec::new();
+    // Natural (pre-simplex-chart) weight-space sums, additive across subjects exactly like the
+    // theta gradient/Hessian — only chained through the chart (and only exposed) below when
+    // `mixture.weights` is `Fit`; computing them unconditionally here is cheap (elementwise reuse
+    // of quantities `subject_mixture_closure` already built).
+    let mut weight_gradient_natural = vec![0.0; num_classes];
+    let mut weight_hessian_natural = zero_matrix(num_classes);
+    let mut weight_theta_cross_natural = vec![vec![0.0; theta_dim]; num_classes];
 
     for (subject_events, (subject_id, closure)) in population.subjects.iter().zip(&results) {
         debug_assert_eq!(&subject_events.subject, subject_id);
@@ -232,6 +295,21 @@ fit today — the probability-simplex chart is not yet wired into JointCoordinat
             *total += value;
         }
         add_matrix(&mut hessian_values, &closure.hessian);
+        for (total, value) in weight_gradient_natural
+            .iter_mut()
+            .zip(&closure.weight_gradient)
+        {
+            *total += value;
+        }
+        add_matrix(&mut weight_hessian_natural, &closure.weight_hessian);
+        for (total_row, value_row) in weight_theta_cross_natural
+            .iter_mut()
+            .zip(&closure.weight_theta_cross)
+        {
+            for (total, value) in total_row.iter_mut().zip(value_row) {
+                *total += value;
+            }
+        }
         gradient_subjects.push(SubjectGradientContribution {
             subject: subject_id.clone(),
             values: closure.gradient.clone(),
@@ -312,7 +390,68 @@ theta"
         records: record_contributions,
         failed_subjects: Vec::new(),
     };
-    Ok((gradient, hessian, unconverged_subjects, damped_subjects))
+
+    let weight = if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
+        let simplex =
+            mantra_manifolds::ProbabilitySimplexPoint::new(mixture.weights.values().to_vec())?;
+        let jacobian = simplex.coordinate_jacobian()?;
+        let second_derivatives = simplex.second_coordinate_derivatives()?;
+        let free_dim = num_classes - 1;
+
+        // `d(marginal_nll)/d(phi_a) = sum_k [d(marginal_nll)/d(w_k)] * [dw_k/d(phi_a)]`.
+        let mut phi_gradient = vec![0.0; free_dim];
+        for class_index in 0..num_classes {
+            for a in 0..free_dim {
+                phi_gradient[a] += weight_gradient_natural[class_index] * jacobian[class_index][a];
+            }
+        }
+
+        // `d²(marginal_nll)/d(phi_a)/d(phi_b) = sum_k sum_l [d²/d(w_k)d(w_l)] * J[k][a] * J[l][b]
+        // + sum_k [d(marginal_nll)/d(w_k)] * [d²w_k/d(phi_a)d(phi_b)]`.
+        let mut phi_hessian = zero_matrix(free_dim);
+        for a in 0..free_dim {
+            for b in 0..free_dim {
+                let mut value = 0.0;
+                for k_index in 0..num_classes {
+                    for l_index in 0..num_classes {
+                        value += weight_hessian_natural[k_index][l_index]
+                            * jacobian[k_index][a]
+                            * jacobian[l_index][b];
+                    }
+                    value += weight_gradient_natural[k_index] * second_derivatives[k_index][a][b];
+                }
+                phi_hessian[a][b] = value;
+            }
+        }
+
+        // `d²(marginal_nll)/d(phi_a)/d(theta_c) = sum_k [d²/d(w_k)d(theta_c)] * J[k][a]`.
+        let mut phi_theta_cross = vec![vec![0.0; theta_dim]; free_dim];
+        for a in 0..free_dim {
+            for c in 0..theta_dim {
+                let mut value = 0.0;
+                for k_index in 0..num_classes {
+                    value += weight_theta_cross_natural[k_index][c] * jacobian[k_index][a];
+                }
+                phi_theta_cross[a][c] = value;
+            }
+        }
+
+        Some(PopulationMixtureWeightBlock {
+            gradient: phi_gradient,
+            hessian: phi_hessian,
+            theta_cross: phi_theta_cross,
+        })
+    } else {
+        None
+    };
+
+    Ok(PopulationMixtureClosure {
+        gradient,
+        hessian,
+        unconverged_subjects,
+        damped_subjects,
+        weight,
+    })
 }
 
 #[cfg(test)]
@@ -491,16 +630,16 @@ mod tests {
         let model = mixture_fixture();
         let population = mixture_population();
         let policy = RuntimePolicy::default();
-        let (gradient, _hessian, unconverged, _damped) =
-            population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                &model,
-                &population,
-                &policy,
-            )
-            .unwrap();
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
         assert!(
-            unconverged.is_empty(),
-            "unconverged subjects: {unconverged:?}"
+            closure.unconverged_subjects.is_empty(),
+            "unconverged subjects: {:?}",
+            closure.unconverged_subjects
         );
 
         let theta0 = theta_coordinates(&model);
@@ -517,7 +656,7 @@ mod tests {
             let fd = (objective(&apply_theta(&model, &plus))
                 - objective(&apply_theta(&model, &minus)))
                 / (2.0 * h);
-            let analytic = gradient.gradient.values[c];
+            let analytic = closure.gradient.gradient.values[c];
             assert!(
                 (analytic - fd).abs() < 1e-2 * fd.abs().max(1.0),
                 "c={c}: analytic={analytic}, fd={fd}"
@@ -530,17 +669,18 @@ mod tests {
         let model = mixture_fixture();
         let population = mixture_population();
         let policy = RuntimePolicy::default();
-        let (_gradient, hessian, unconverged, _damped) =
-            population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                &model,
-                &population,
-                &policy,
-            )
-            .unwrap();
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
         assert!(
-            unconverged.is_empty(),
-            "unconverged subjects: {unconverged:?}"
+            closure.unconverged_subjects.is_empty(),
+            "unconverged subjects: {:?}",
+            closure.unconverged_subjects
         );
+        let hessian = &closure.hessian;
 
         let theta0 = theta_coordinates(&model);
         let objective = |plan: &ExecutableModelPlan| {
@@ -607,25 +747,118 @@ mod tests {
         }
     }
 
+    /// Rebuilds `model` at both `theta` (as [`apply_theta`]) and mixture weights `phi` (the
+    /// additive-log-ratio chart coordinates `ProbabilitySimplexPoint::from_coordinates` decodes).
+    fn apply_theta_and_weights(
+        model: &ExecutableModelPlan,
+        theta: &[f64],
+        phi: &[f64],
+        num_classes: usize,
+    ) -> ExecutableModelPlan {
+        let mut updated = apply_theta(model, theta);
+        let point =
+            mantra_manifolds::ProbabilitySimplexPoint::from_coordinates(num_classes, phi).unwrap();
+        updated.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
+            initial: point.probabilities,
+        };
+        updated
+    }
+
+    /// Issue #175: `MixtureWeights::Fit`'s weight-block gradient/Hessian (chained through
+    /// `ProbabilitySimplexPoint`'s additive-log-ratio chart) against an independent oracle —
+    /// `evaluate_subject_seeded`'s own true class-marginalized value, read at a perturbed weight
+    /// point via `mixture.weights.values()` (which reads `Fit`'s `initial` exactly like `Fixed`'s
+    /// `values`, so this exercises no special-cased evaluation path). Starts from an intentionally
+    /// asymmetric weight point (0.35/0.65, not 0.5/0.5) so the gradient isn't trivially zero by
+    /// symmetry.
     #[test]
-    fn population_mixture_rejects_fit_weights() {
+    fn population_mixture_weight_gradient_hessian_and_cross_term_match_finite_difference_oracle() {
         let mut model = mixture_fixture();
-        let mixture = model.population_mixture.as_mut().unwrap();
-        mixture.weights = MixtureWeights::Fit {
-            initial: vec![0.5, 0.5],
+        let initial_weights = vec![0.35, 0.65];
+        model.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
+            initial: initial_weights.clone(),
         };
         let population = mixture_population();
         let policy = RuntimePolicy::default();
-        match population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+        let num_classes = 2;
+
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
             &model,
             &population,
             &policy,
-        ) {
-            Err(MantraError::Unsupported(message)) => {
-                assert!(message.contains("issue #175"), "{message}")
-            }
-            other => panic!("expected an explicit rejection, got {other:?}"),
+        )
+        .unwrap();
+        let weight = closure
+            .weight
+            .as_ref()
+            .expect("MixtureWeights::Fit produces a weight block");
+
+        let theta0 = theta_coordinates(&model);
+        let phi0 = mantra_manifolds::ProbabilitySimplexPoint::new(initial_weights)
+            .unwrap()
+            .coordinates()
+            .unwrap();
+        assert_eq!(phi0.len(), 1, "2 classes -> 1 free simplex coordinate");
+        let objective = |theta: &[f64], phi: &[f64]| {
+            population_marginal_laplace_nll(
+                &apply_theta_and_weights(&model, theta, phi, num_classes),
+                &population,
+                &policy,
+            )
+        };
+
+        let h = 1e-4;
+        for a in 0..phi0.len() {
+            let mut plus = phi0.clone();
+            let mut minus = phi0.clone();
+            plus[a] += h;
+            minus[a] -= h;
+            let fd = (objective(&theta0, &plus) - objective(&theta0, &minus)) / (2.0 * h);
+            let analytic = weight.gradient[a];
+            assert!(
+                (analytic - fd).abs() < 1e-2 * fd.abs().max(1.0),
+                "phi gradient a={a}: analytic={analytic}, fd={fd}"
+            );
         }
+
+        let center = objective(&theta0, &phi0);
+        let h2 = 1e-3;
+        for a in 0..phi0.len() {
+            let mut plus = phi0.clone();
+            let mut minus = phi0.clone();
+            plus[a] += h2;
+            minus[a] -= h2;
+            let fd =
+                (objective(&theta0, &plus) - 2.0 * center + objective(&theta0, &minus)) / (h2 * h2);
+            let analytic = weight.hessian[a][a];
+            assert!(
+                (analytic - fd).abs() < 3e-1 * fd.abs().max(1.0),
+                "phi hessian a={a}: analytic={analytic}, fd={fd}"
+            );
+        }
+
+        // Mixed partial: phi[0] against theta coordinate 0 (a fixed effect).
+        let h3 = 2e-3;
+        let mixed = {
+            let mut theta_plus = theta0.clone();
+            let mut theta_minus = theta0.clone();
+            theta_plus[0] += h3;
+            theta_minus[0] -= h3;
+            let mut phi_plus = phi0.clone();
+            let mut phi_minus = phi0.clone();
+            phi_plus[0] += h3;
+            phi_minus[0] -= h3;
+            (objective(&theta_plus, &phi_plus)
+                - objective(&theta_plus, &phi_minus)
+                - objective(&theta_minus, &phi_plus)
+                + objective(&theta_minus, &phi_minus))
+                / (4.0 * h3 * h3)
+        };
+        assert!(
+            (weight.theta_cross[0][0] - mixed).abs() < 3e-1 * mixed.abs().max(1.0),
+            "weight-theta cross (0,0): analytic={}, fd={mixed}",
+            weight.theta_cross[0][0]
+        );
     }
 
     #[test]

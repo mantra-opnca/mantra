@@ -4478,6 +4478,49 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         Ok(plan)
     }
 
+    /// Replaces `population_mixture.weights`' current point with `weights` (issue #175's
+    /// weight-fitting follow-up), preserving the `MixtureWeights::Fit` tag — the fitter's own
+    /// candidate iterate, mirroring [`Self::with_mixture_class`]'s "clone and set the live field,
+    /// no recompile needed" pattern (neither field is baked into the compiled expression graph).
+    /// Errors if there is no `population_mixture`, if it declares `Fixed` weights (never touched
+    /// by a fitter — see `MixtureWeights::values`'s own doc), or if `weights.len()` doesn't match
+    /// the declared class count.
+    pub fn with_mixture_weights(&self, weights: Vec<f64>) -> Result<Self> {
+        let mixture = self.population_mixture.as_ref().ok_or_else(|| {
+            MantraError::Validation(
+                "with_mixture_weights called on a plan with no population_mixture".into(),
+            )
+        })?;
+        if !matches!(mixture.weights, MixtureWeights::Fit { .. }) {
+            return Err(MantraError::Validation(
+                "with_mixture_weights called on a population_mixture with Fixed weights, which a \
+fitter never touches"
+                    .into(),
+            ));
+        }
+        if weights.len() != mixture.classes.len() {
+            return Err(MantraError::Validation(format!(
+                "with_mixture_weights got {} weights but population_mixture {} declares {} classes",
+                weights.len(),
+                mixture.id.0,
+                mixture.classes.len()
+            )));
+        }
+        let mut plan = self.clone();
+        // Both the compiled-plan copy and the nested *source* `ScientificModel` copy carry their
+        // own `population_mixture` (unlike `resolved_mixture_class`, which exists only on the
+        // compiled plan): every `with_*` chart setter (`with_fixed_coordinates`, `with_omega`, ...)
+        // recompiles from `self.model`, so leaving that copy stale would silently discard this
+        // update on the very next such call in an optimizer's chained `apply_coordinates` — the
+        // updated weight would "stick" for exactly one step and then revert.
+        plan.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
+            initial: weights.clone(),
+        };
+        plan.model.population_mixture.as_mut().unwrap().weights =
+            MixtureWeights::Fit { initial: weights };
+        Ok(plan)
+    }
+
     /// Resolves a subject's declared categorical covariate values (issue #187, Stage 3),
     /// eliminating every `CategoricalSelect` node from `individual_parameter_definitions` by
     /// substituting whichever branch its comparison picks (`resolve_categorical_selects`) — unlike
@@ -25723,6 +25766,64 @@ but the order-{} entry is {}",
             ],
         };
         model
+    }
+
+    /// Issue #175: `with_mixture_weights` must update the compiled plan's own `population_mixture`
+    /// *and* the nested source `ScientificModel`'s copy — unlike `resolved_mixture_class` (which
+    /// exists only on the compiled plan), `population_mixture` is a genuine model-package field
+    /// present on both, and every chart setter (`with_fixed_coordinates`, `with_omega`, ...)
+    /// recompiles from the source copy. A version of this method that updated only the top-level
+    /// copy passed a lone direct call but silently reverted the very next such recompile in an
+    /// optimizer's chained `apply_coordinates` — caught by `fit_rtr_recovers_unbalanced_mixture_weights`
+    /// in `mantra-fit` (the weight never actually converged), not by a narrower unit test, which is
+    /// exactly why this one pins the round trip through a recompile explicitly.
+    #[test]
+    fn with_mixture_weights_survives_a_subsequent_recompiling_chart_setter() {
+        let mut model = mixture_two_class_model();
+        model.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
+            initial: vec![0.5, 0.5],
+        };
+        let plan = model.compile().unwrap();
+
+        let updated = plan.with_mixture_weights(vec![0.3, 0.7]).unwrap();
+        assert_eq!(
+            updated
+                .population_mixture
+                .as_ref()
+                .unwrap()
+                .weights
+                .values(),
+            &[0.3, 0.7]
+        );
+
+        // A subsequent chart setter recompiles from the *source* model — this must not revert the
+        // weight update above.
+        let fixed_coordinates = updated.free_fixed_coordinates();
+        let recompiled = updated.with_fixed_coordinates(&fixed_coordinates).unwrap();
+        assert_eq!(
+            recompiled
+                .population_mixture
+                .as_ref()
+                .unwrap()
+                .weights
+                .values(),
+            &[0.3, 0.7],
+            "with_fixed_coordinates's recompile must not revert with_mixture_weights's update"
+        );
+    }
+
+    #[test]
+    fn with_mixture_weights_rejects_fixed_weights_and_wrong_length() {
+        let model = mixture_two_class_model();
+        let plan = model.compile().unwrap();
+        assert!(plan.with_mixture_weights(vec![0.3, 0.7]).is_err());
+
+        let mut fit_model = mixture_two_class_model();
+        fit_model.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
+            initial: vec![0.5, 0.5],
+        };
+        let fit_plan = fit_model.compile().unwrap();
+        assert!(fit_plan.with_mixture_weights(vec![1.0]).is_err());
     }
 
     #[test]

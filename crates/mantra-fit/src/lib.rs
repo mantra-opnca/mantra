@@ -538,6 +538,15 @@ pub(crate) struct JointCoordinates {
     /// for a plan without an occasion block, so every eta-only fit is unchanged bit for bit.
     pi: Vec<f64>,
     residual: Vec<f64>,
+    /// `population_mixture`'s `MixtureWeights::Fit` additive-log-ratio (`K - 1`) coordinates,
+    /// via `mantra_manifolds::ProbabilitySimplexPoint` (issue #175); empty for `Fixed` weights or
+    /// no mixture at all, so every non-weight-fitting plan is unchanged bit for bit — the same
+    /// "optional, empty-when-absent block" convention `pi` established for issue #52 Stage 4.
+    /// Always appended last in both [`Self::to_vec`] and [`Self::to_theta_order_vec`]: unlike
+    /// `omega`/`pi`/`residual`, there is no corresponding slot in `mantra-information`'s own
+    /// `theta` order (a mixture's weights are not part of `theta` at all), so there is nothing to
+    /// interleave with.
+    weights: Vec<f64>,
 }
 
 /// The two blocks `block_diagonal_curvature` is still called with directly (`Fixed` now goes
@@ -559,16 +568,22 @@ impl JointCoordinates {
         }
     }
 
-    /// `[fixed; omega; pi; residual]` — `pi` is empty without an occasion block, so this is the
-    /// historical `[fixed; omega; residual]` for every eta-only plan.
+    /// `[fixed; omega; pi; residual; weights]` — `pi`/`weights` are empty without an occasion
+    /// block / `Fit`-weighted mixture, so this is the historical `[fixed; omega; residual]` for
+    /// every eta-only, non-mixture plan.
     pub(crate) fn to_vec(&self) -> Vec<f64> {
         let mut flat = Vec::with_capacity(
-            self.fixed.len() + self.omega.len() + self.pi.len() + self.residual.len(),
+            self.fixed.len()
+                + self.omega.len()
+                + self.pi.len()
+                + self.residual.len()
+                + self.weights.len(),
         );
         flat.extend_from_slice(&self.fixed);
         flat.extend_from_slice(&self.omega);
         flat.extend_from_slice(&self.pi);
         flat.extend_from_slice(&self.residual);
+        flat.extend_from_slice(&self.weights);
         flat
     }
 
@@ -577,32 +592,41 @@ impl JointCoordinates {
         let o = self.omega.len();
         let k = self.pi.len();
         let r = self.residual.len();
+        let w = self.weights.len();
         assert_eq!(
             flat.len(),
-            p + o + k + r,
+            p + o + k + r + w,
             "flat vector length must match coordinates"
         );
         JointCoordinates {
             fixed: flat[..p].to_vec(),
             omega: flat[p..p + o].to_vec(),
             pi: flat[p + o..p + o + k].to_vec(),
-            residual: flat[p + o + k..].to_vec(),
+            residual: flat[p + o + k..p + o + k + r].to_vec(),
+            weights: flat[p + o + k + r..].to_vec(),
         }
     }
 
     /// Flattens into `mantra-information`'s IFT closure order — `[fixed_log; residual_log;
-    /// omega_log_cholesky]` (`theta_parameter_names`/`eta_theta_sensitivity` column order) —
-    /// deliberately *not* [`Self::to_vec`]'s `[fixed; omega; residual]` order. Issue #138's
-    /// predictor-corrector multiplies `eta_theta_sensitivity` against a `theta` in this order;
-    /// using `to_vec`'s order here would silently swap the omega and residual sensitivity blocks.
+    /// omega_log_cholesky]` (`theta_parameter_names`/`eta_theta_sensitivity` column order),
+    /// followed by `weights` — deliberately *not* [`Self::to_vec`]'s `[fixed; omega; residual]`
+    /// order for the theta portion. Issue #138's predictor-corrector multiplies
+    /// `eta_theta_sensitivity` against a `theta` in this order; using `to_vec`'s order here would
+    /// silently swap the omega and residual sensitivity blocks. `weights` has no corresponding
+    /// `theta` slot at all (see this struct's own doc comment), so it is simply appended.
     pub(crate) fn to_theta_order_vec(&self) -> Vec<f64> {
         let mut flat = Vec::with_capacity(
-            self.fixed.len() + self.residual.len() + self.omega.len() + self.pi.len(),
+            self.fixed.len()
+                + self.residual.len()
+                + self.omega.len()
+                + self.pi.len()
+                + self.weights.len(),
         );
         flat.extend_from_slice(&self.fixed);
         flat.extend_from_slice(&self.residual);
         flat.extend_from_slice(&self.omega);
         flat.extend_from_slice(&self.pi);
+        flat.extend_from_slice(&self.weights);
         flat
     }
 }
@@ -654,8 +678,30 @@ pub(crate) fn pi_from_free_coordinates(
     Ok(model.expand_pi_like(&free.matrix))
 }
 
+/// The `population_mixture` analogue of [`omega_chart_point`]/[`pi_chart_point`] (issue #175):
+/// the additive-log-ratio chart point on `mixture.weights.values()`, when weights are `Fit`.
+/// `Fixed` weights (including `gauss_hermite_cohort`'s own quadrature weights) return `None`, same
+/// convention as `pi_chart_point`'s "no occasion block" case — a fitter never touches them (see
+/// `MixtureWeights::values`'s own doc).
+pub(crate) fn mixture_weight_chart_point(
+    model: &ExecutableModelPlan,
+) -> Result<Option<mantra_manifolds::ProbabilitySimplexPoint>> {
+    match &model.population_mixture {
+        Some(mixture) if matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. }) => {
+            Ok(Some(mantra_manifolds::ProbabilitySimplexPoint::new(
+                mixture.weights.values().to_vec(),
+            )?))
+        }
+        _ => Ok(None),
+    }
+}
+
 pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoordinates> {
     let pi = match pi_chart_point(model)? {
+        Some(point) => point.coordinates()?,
+        None => Vec::new(),
+    };
+    let weights = match mixture_weight_chart_point(model)? {
         Some(point) => point.coordinates()?,
         None => Vec::new(),
     };
@@ -664,6 +710,7 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
         omega: omega_chart_point(model)?.coordinates()?,
         pi,
         residual: model.free_residual_log_coordinates(),
+        weights,
     })
 }
 
@@ -706,7 +753,23 @@ pub(crate) fn apply_coordinates(
         })?;
         with_omega.with_pi(&pi_matrix)?
     };
-    with_pi.with_free_residual_log_coordinates(&coordinates.residual)
+    let with_residual = with_pi.with_free_residual_log_coordinates(&coordinates.residual)?;
+    if coordinates.weights.is_empty() {
+        Ok(with_residual)
+    } else {
+        let num_classes = coordinates.weights.len() + 1;
+        let point = mantra_manifolds::ProbabilitySimplexPoint::from_coordinates(
+            num_classes,
+            &coordinates.weights,
+        )
+        .map_err(|error| {
+            MantraError::Numerical(format!(
+                "mixture weight simplex retraction failed at coordinates {:?}: {error}",
+                coordinates.weights
+            ))
+        })?;
+        with_residual.with_mixture_weights(point.probabilities)
+    }
 }
 
 fn axpy(base: &[f64], direction: &[f64], alpha: f64) -> Vec<f64> {
@@ -726,6 +789,7 @@ fn step_joint(
         omega: axpy(&base.omega, &direction.omega, alpha),
         pi: axpy(&base.pi, &direction.pi, alpha),
         residual: axpy(&base.residual, &direction.residual, alpha),
+        weights: axpy(&base.weights, &direction.weights, alpha),
     }
 }
 
@@ -1315,6 +1379,10 @@ pub(crate) fn full_gradient(
         residual: theta[p..p + r].to_vec(),
         omega: theta[p + r..p + r + o].to_vec(),
         pi: theta[p + r + o..].to_vec(),
+        // Issue #175: unreachable with a nonempty weights block today — every entry point that
+        // reaches this function rejects population_mixture (Rtr, the only optimizer that doesn't,
+        // never calls this function; see full_gradient_and_hessian in rtr.rs instead).
+        weights: Vec::new(),
     })
 }
 
@@ -1364,6 +1432,9 @@ fn full_gradient_with_sensitivities(
             residual: theta[p..p + r].to_vec(),
             omega: theta[p + r..p + r + o].to_vec(),
             pi: theta[p + r + o..].to_vec(),
+            // Issue #175: unreachable with a nonempty weights block — the eta-predictor path is
+            // explicitly rejected for a population_mixture plan (fit_rtr's own guard).
+            weights: Vec::new(),
         },
         sensitivities,
     ))
@@ -2372,6 +2443,7 @@ pub fn fit_natural_gradient(
                 omega: omega_direction,
                 pi: Vec::new(),
                 residual: residual_direction,
+                weights: Vec::new(),
             })
         },
     )
@@ -2408,6 +2480,7 @@ pub fn fit_euclidean(
                     .iter()
                     .map(|value| value / scale)
                     .collect(),
+                weights: Vec::new(),
             })
         },
     )
@@ -2473,6 +2546,7 @@ pub fn fit_fisher(
                 omega: omega_direction,
                 pi: Vec::new(),
                 residual: residual_direction,
+                weights: Vec::new(),
             })
         },
     )
@@ -3450,6 +3524,7 @@ mod tests {
             omega: vec![30.0, 31.0, 32.0],
             pi: Vec::new(),
             residual: vec![4.0],
+            weights: Vec::new(),
         };
         assert_eq!(
             coordinates.to_vec(),
@@ -3480,6 +3555,23 @@ mod tests {
         assert_eq!(round_trip.pi, vec![50.0]);
         assert_eq!(round_trip.residual, vec![4.0]);
         assert!((joint_dot(&with_pi, &with_pi) - joint_norm(&with_pi).powi(2)).abs() < 1e-9);
+
+        // Issue #175: `weights` is always appended last, in both orders, with no interleaving.
+        let with_weights = JointCoordinates {
+            weights: vec![60.0],
+            ..coordinates.clone()
+        };
+        assert_eq!(
+            with_weights.to_vec(),
+            vec![1.0, 2.0, 30.0, 31.0, 32.0, 4.0, 60.0]
+        );
+        assert_eq!(
+            with_weights.to_theta_order_vec(),
+            vec![1.0, 2.0, 4.0, 30.0, 31.0, 32.0, 60.0]
+        );
+        let weights_round_trip = with_weights.with_vec(&with_weights.to_vec());
+        assert_eq!(weights_round_trip.weights, vec![60.0]);
+        assert_eq!(weights_round_trip.pi, Vec::<f64>::new());
     }
 
     /// `read_coordinates`/`apply_coordinates` round-trip the occasion-level covariance through its

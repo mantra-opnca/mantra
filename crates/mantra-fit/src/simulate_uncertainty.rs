@@ -333,6 +333,9 @@ fn sample_parameter_draw(
         omega,
         pi: Vec::new(),
         residual,
+        // Issue #175: uncertainty-aware simulation for a population_mixture model is a deferred
+        // follow-up, not this session's scope — unreachable with a nonempty weights block today.
+        weights: Vec::new(),
     })
 }
 
@@ -518,6 +521,7 @@ mod tests {
             omega: vec![0.0],
             pi: Vec::new(),
             residual: vec![0.0],
+            weights: Vec::new(),
         };
         let omega_curvature = vec![5.0];
         let residual_curvature = vec![2.0];

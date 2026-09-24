@@ -23,9 +23,9 @@ use mantra_types::{MantraError, Result};
 
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, fixed_effect_metric, full_gradient,
-    full_gradient_with_sensitivities, is_step_acceptable_armijo, omega_expected_information_metric,
-    read_coordinates, residual_expected_information_metric, validate_eta_predictor_policy,
-    FitConfig, FitIteration, FitResult, OptimizerKind,
+    full_gradient_with_sensitivities, is_step_acceptable_armijo, mixture_weight_chart_point,
+    omega_expected_information_metric, read_coordinates, residual_expected_information_metric,
+    validate_eta_predictor_policy, FitConfig, FitIteration, FitResult, OptimizerKind,
 };
 
 /// Fits the population model using Riemannian BFGS (R-BFGS) on the product manifold.
@@ -455,11 +455,21 @@ pub(crate) fn assemble_metric(
     let omega_metric = omega_expected_information_metric(model, population, policy, step, cache)?;
     let residual_metric =
         residual_expected_information_metric(model, population, policy, step, cache)?;
+    // Issue #175: `population_mixture`'s `MixtureWeights::Fit` simplex block has no Fisher-type
+    // expected-information derivation yet (that needs its own E[score score^T] in weight-space,
+    // a separate piece of work from this session's exact observed gradient/Hessian) — an identity
+    // block is a documented simplification, not a claim that it is the right scale. It only
+    // shapes the trust-region ball's weight-direction radius; the actual step still comes from the
+    // exact Hessian action (`full_gradient_and_hessian`), so this cannot silently misdirect the
+    // step, only misjudge how far to trust it in that one block.
+    let weight_dimension = mixture_weight_chart_point(model)?
+        .map(|point| point.coordinate_dimension())
+        .unwrap_or(0);
 
     let p = fixed_metric.len();
     let o = omega_metric.len();
     let r = residual_metric.len();
-    let d = p + o + r;
+    let d = p + o + r + weight_dimension;
 
     let mut g = vec![vec![0.0; d]; d];
     for i in 0..p {
@@ -476,6 +486,9 @@ pub(crate) fn assemble_metric(
         for j in 0..r {
             g[p + o + i][p + o + j] = residual_metric[i][j];
         }
+    }
+    for i in 0..weight_dimension {
+        g[p + o + r + i][p + o + r + i] = 1.0;
     }
 
     // Ridge regularization to ensure strict positive-definiteness
