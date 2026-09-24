@@ -2036,14 +2036,16 @@ near the {:.1} starting gap",
         );
     }
 
-    /// Every `OptimizerKind` other than `Rtr`/`Bfgs`/`Lbfgs`/`Euclidean`/`Rbfgs` must still reject
-    /// a `population_mixture` model explicitly (issue #175's fitting support covers only those
-    /// five so far — see `fit_lbfgs_recovers_separated_mixture_class_typical_clearances` below,
-    /// `crates/mantra-fit/tests/population_mixture_euclidean.rs`, and `rbfgs.rs`'s own recovery
-    /// test for `Lbfgs`/`Euclidean`/`Rbfgs`'s own positive coverage).
+    /// `JointSimultaneous` — the sole remaining `OptimizerKind` — must still reject a
+    /// `population_mixture` model explicitly (issue #175's fitting support now covers every other
+    /// optimizer: see `fit_lbfgs_recovers_separated_mixture_class_typical_clearances` below,
+    /// `crates/mantra-fit/tests/population_mixture_euclidean.rs`, `rbfgs.rs`'s own recovery test,
+    /// and `crates/mantra-fit/tests/population_mixture_natural_gradient_fisher.rs` for
+    /// `Lbfgs`/`Euclidean`/`Rbfgs`/`NaturalGradient`/`Fisher`'s own positive coverage).
+    /// `JointSimultaneous` is structurally different (joint theta-eta Newton steps never touch the
+    /// profiled/marginalized closure at all) and stays out of scope; see issue #175's comments.
     #[test]
-    fn every_optimizer_except_rtr_bfgs_lbfgs_euclidean_rbfgs_still_rejects_population_mixture_fitting(
-    ) {
+    fn joint_simultaneous_still_rejects_population_mixture_fitting() {
         let initial = mixture_recovery_fixture(
             4.0,
             4.0,
@@ -2054,18 +2056,17 @@ near the {:.1} starting gap",
         let population = mixture_truth_population();
         let policy = RuntimePolicy::default();
         let config = FitConfig::default();
-        for optimizer in [
-            OptimizerKind::NaturalGradient,
-            OptimizerKind::Fisher,
+        let error = crate::fit_with_optimizer(
             OptimizerKind::JointSimultaneous,
-        ] {
-            let error =
-                crate::fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
-                    .unwrap_err();
-            assert!(
-                matches!(&error, MantraError::Unsupported(m) if m.contains("issue #175")),
-                "{optimizer:?}: {error}"
-            );
-        }
+            &initial,
+            &population,
+            &policy,
+            &config,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(m) if m.contains("issue #175")),
+            "{error}"
+        );
     }
 }

@@ -329,10 +329,10 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    // Issue #175: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, and `Rbfgs` are the optimizers wired for
-    // `population_mixture` fitting so far (and even then, only the default
-    // `FullImplicitClosure`/`eta_predictor::Off` policy combination — each of their own entry
-    // points rejects the rest); every other `OptimizerKind` still needs the blanket reject here.
+    // Issue #175: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, `Rbfgs`, `NaturalGradient`, and `Fisher` are
+    // the optimizers wired for `population_mixture` fitting so far (and even then, only the
+    // default `FullImplicitClosure`/`eta_predictor::Off` policy combination — each of their own
+    // entry points rejects the rest); `JointSimultaneous` still needs the blanket reject here.
     if !matches!(
         optimizer,
         OptimizerKind::Rtr
@@ -340,6 +340,8 @@ pub fn fit_with_optimizer(
             | OptimizerKind::Lbfgs
             | OptimizerKind::Euclidean
             | OptimizerKind::Rbfgs
+            | OptimizerKind::NaturalGradient
+            | OptimizerKind::Fisher
     ) {
         mantra_engine::reject_population_mixture_for_fitting(initial, "fit_with_optimizer")?;
     }
@@ -1618,12 +1620,27 @@ fn omega_and_residual_diagonal_curvature(
 ) -> Result<(Vec<f64>, Vec<f64>)> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
-    let (_, hessian_decomposition) =
-        evaluate_cached_closure(&candidate, population, policy, base, cache)?;
-    let hessian = &hessian_decomposition.information.values;
-    let residual = (0..r).map(|i| hessian[p + i][p + i]).collect();
+    // Issue #175: `fit_natural_gradient`'s Omega/residual blocks use *observed* diagonal curvature
+    // (unlike `fit_fisher`'s dense expected-information blocks); for a `population_mixture` plan,
+    // that's the already-FD-validated class-marginalized Hessian's own diagonal (Louis' identity),
+    // not a new derivation — it's not routed through `CLOSURE_CACHE` (that cache is keyed for the
+    // non-mixture closure only), so this always recomputes for a mixture plan.
+    let hessian_values = if candidate.population_mixture.is_some() {
+        population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &candidate, population, policy,
+        )?
+        .hessian
+        .information
+        .values
+    } else {
+        evaluate_cached_closure(&candidate, population, policy, base, cache)?
+            .1
+            .information
+            .values
+    };
+    let residual = (0..r).map(|i| hessian_values[p + i][p + i]).collect();
     let omega = (0..base.omega.len())
-        .map(|i| hessian[p + r + i][p + r + i])
+        .map(|i| hessian_values[p + r + i][p + r + i])
         .collect();
     Ok((omega, residual))
 }
@@ -2486,7 +2503,6 @@ pub fn fit_natural_gradient(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_natural_gradient")?;
-    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_natural_gradient")?;
     run_descent(
         initial,
         population,
@@ -2496,7 +2512,8 @@ pub fn fit_natural_gradient(
             "damped_natural_gradient_product_manifold",
             "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + \
              diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature \
-             (residual, log-positive); cross-block curvature approximated as zero",
+             (residual, log-positive) + BHHH weight-block metric for a population_mixture plan \
+             (issue #175); cross-block curvature approximated as zero",
         ),
         |model, coordinates, gradient, active_population, cache, evaluation| {
             let fixed_metric =
@@ -2521,12 +2538,24 @@ pub fn fit_natural_gradient(
                 gradient.pi.is_empty(),
                 "descent optimizers reject occasion blocks"
             );
+            // Issue #175: `mixture_weight_bhhh_metric`'s own doc comment explains why this is the
+            // documented treatment rather than a closed-form expected-information block.
+            let weight_direction = if gradient.weights.is_empty() {
+                Vec::new()
+            } else {
+                let weight_metric = mixture_weight_bhhh_metric(model, active_population, policy)?;
+                dense_natural_gradient_direction(
+                    weight_metric,
+                    &gradient.weights,
+                    config.metric_ridge,
+                )?
+            };
             Ok(JointCoordinates {
                 fixed: fixed_direction,
                 omega: omega_direction,
                 pi: Vec::new(),
                 residual: residual_direction,
-                weights: Vec::new(),
+                weights: weight_direction,
             })
         },
     )
@@ -2595,7 +2624,6 @@ pub fn fit_fisher(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_fisher")?;
-    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_fisher")?;
     run_descent(
         initial,
         population,
@@ -2605,18 +2633,33 @@ pub fn fit_fisher(
             "damped_natural_gradient_product_manifold_fisher",
             "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + \
              linearized expected information (Omega, log-Cholesky, dense) + linearized expected \
-             information (residual, log-positive, dense); cross-block curvature approximated as zero",
+             information (residual, log-positive, dense) + BHHH weight-block metric for a \
+             population_mixture plan (issue #175); cross-block curvature approximated as zero",
         ),
         |model, _coordinates, gradient, active_population, cache, evaluation| {
             let step = config.finite_difference_step;
             let fixed_metric =
                 fixed_effect_metric(model, active_population, policy, config, Some(evaluation))?;
-            let fixed_direction =
-                dense_natural_gradient_direction(fixed_metric, &gradient.fixed, config.metric_ridge)?;
-            let omega_metric =
-                omega_expected_information_metric(model, active_population, policy, step, Some(cache))?;
-            let omega_direction =
-                dense_natural_gradient_direction(omega_metric, &gradient.omega, config.metric_ridge)?;
+            let fixed_direction = dense_natural_gradient_direction(
+                fixed_metric,
+                &gradient.fixed,
+                config.metric_ridge,
+            )?;
+            // Issue #175: for a `population_mixture` plan, `model.uses_monte_carlo_information()`
+            // is already true, so both of these already dispatch to `monte_carlo_metric`'s own
+            // mixture-aware branch — no new code needed for the fixed/omega/residual blocks.
+            let omega_metric = omega_expected_information_metric(
+                model,
+                active_population,
+                policy,
+                step,
+                Some(cache),
+            )?;
+            let omega_direction = dense_natural_gradient_direction(
+                omega_metric,
+                &gradient.omega,
+                config.metric_ridge,
+            )?;
             let residual_metric = residual_expected_information_metric(
                 model,
                 active_population,
@@ -2629,13 +2672,26 @@ pub fn fit_fisher(
                 &gradient.residual,
                 config.metric_ridge,
             )?;
-            debug_assert!(gradient.pi.is_empty(), "descent optimizers reject occasion blocks");
+            debug_assert!(
+                gradient.pi.is_empty(),
+                "descent optimizers reject occasion blocks"
+            );
+            let weight_direction = if gradient.weights.is_empty() {
+                Vec::new()
+            } else {
+                let weight_metric = mixture_weight_bhhh_metric(model, active_population, policy)?;
+                dense_natural_gradient_direction(
+                    weight_metric,
+                    &gradient.weights,
+                    config.metric_ridge,
+                )?
+            };
             Ok(JointCoordinates {
                 fixed: fixed_direction,
                 omega: omega_direction,
                 pi: Vec::new(),
                 residual: residual_direction,
-                weights: Vec::new(),
+                weights: weight_direction,
             })
         },
     )
