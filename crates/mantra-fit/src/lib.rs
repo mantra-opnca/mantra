@@ -328,7 +328,13 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_with_optimizer")?;
+    // Issue #175: `Rtr` is the only optimizer wired for `population_mixture` fitting so far (and
+    // even then, only the default `FullImplicitClosure`/`eta_predictor::Off` policy combination —
+    // `fit_rtr` itself rejects the rest); every other `OptimizerKind` still needs the blanket
+    // reject here.
+    if optimizer != OptimizerKind::Rtr {
+        mantra_engine::reject_population_mixture_for_fitting(initial, "fit_with_optimizer")?;
+    }
     // Issues #199/#210: held-nonzero structural/residual/Omega/Pi parameters are supported end to
     // end for every `OptimizerKind` below, including `JointSimultaneous` (routing through the
     // free-coordinate-aware exact closure in `mantra-information`); a held-zero Omega group, and

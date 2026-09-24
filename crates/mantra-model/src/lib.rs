@@ -4299,15 +4299,21 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
     /// metric must come from the Monte Carlo score outer product instead: a `hidden_markov_likelihood`
     /// (`MonteCarloScore`, no per-record weight exists) or a likelihood whose closed-form weight is
     /// `Unsupported` (beta, Student-t shapes, ...). The estimator only needs simulation and the Laplace
-    /// gradient, so it applies to any such model.
+    /// gradient, so it applies to any such model. Also true whenever `population_mixture` is
+    /// declared (issue #175): unlike the endpoint-level cases above, a mixture is a whole-plan
+    /// structural property with no per-endpoint tag to dispatch on, and there is no closed-form
+    /// expected information for its K-way class marginal in general — `monte_carlo_score_information`
+    /// routes a mixture plan through `population_mixture_laplace_nll_implicit_function_theorem_closure_cached`
+    /// for its per-subject score instead of the ordinary adjoint gradient.
     pub fn uses_monte_carlo_information(&self) -> bool {
-        self.endpoints.iter().any(|endpoint| {
-            matches!(
-                endpoint.residual.expected_information_support(),
-                ExpectedInformationSupport::MonteCarloScore
-                    | ExpectedInformationSupport::Unsupported(_)
-            )
-        })
+        self.population_mixture.is_some()
+            || self.endpoints.iter().any(|endpoint| {
+                matches!(
+                    endpoint.residual.expected_information_support(),
+                    ExpectedInformationSupport::MonteCarloScore
+                        | ExpectedInformationSupport::Unsupported(_)
+                )
+            })
     }
 
     pub fn residual_parameter_values(&self) -> Vec<(String, f64)> {

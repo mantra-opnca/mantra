@@ -14,9 +14,10 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::mixture_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached;
 use crate::population_conditional_nll_closure::{
     population_laplace_nll_implicit_adjoint_gradient_cached,
-    population_laplace_nll_implicit_function_theorem_closure,
+    population_laplace_nll_implicit_function_theorem_closure, PopulationGradientDecomposition,
 };
 use crate::{
     factorization_status, parameter_names, zero_matrix, InformationKind, InformationMatrix,
@@ -333,16 +334,40 @@ pub fn monte_carlo_score_information(
             .cloned()
             .collect();
         let replicate_population = construct_replicate_population(population, &records)?;
-        // The implicit adjoint gives the same exact per-subject scores as the full closure at a
-        // fraction of the cost (no Hessian or log-determinant curvature is needed here).
-        let scores = population_laplace_nll_implicit_adjoint_gradient_cached(
-            model,
-            &replicate_population,
-            &capturing,
-            None,
-        )?;
-        failed_subject_draws += scores.failed_subjects.len();
-        for subject in &scores.gradient.subjects {
+        // Issue #175: `population_mixture_laplace_nll_implicit_function_theorem_closure_cached`
+        // has no partial-subject-failure capture (any class evaluation failure for any subject
+        // fails the whole closure call), unlike the ordinary adjoint gradient below — so a failed
+        // replicate is skipped in its entirety (every subject counted as a failed draw) rather
+        // than the per-subject skip the non-mixture path gets from `capturing`. A replicate-level
+        // failure this coarse is rare in practice (it needs every subject captured, or the
+        // specific subject whose simulated data broke a class's conditional-mode search), and
+        // `samples` is chosen generously enough that a few skipped replicates don't starve the
+        // estimate — but this is a real, documented simplification, not full parity.
+        let gradient: PopulationGradientDecomposition = if model.population_mixture.is_some() {
+            match population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                model,
+                &replicate_population,
+                &capturing,
+            ) {
+                Ok((gradient, _hessian, _unconverged, _damped)) => gradient,
+                Err(_) => {
+                    failed_subject_draws += replicate_population.subjects.len();
+                    continue;
+                }
+            }
+        } else {
+            // The implicit adjoint gives the same exact per-subject scores as the full closure at
+            // a fraction of the cost (no Hessian or log-determinant curvature is needed here).
+            let scores = population_laplace_nll_implicit_adjoint_gradient_cached(
+                model,
+                &replicate_population,
+                &capturing,
+                None,
+            )?;
+            failed_subject_draws += scores.failed_subjects.len();
+            scores.gradient
+        };
+        for subject in &gradient.subjects {
             if subject.values.len() != dimension {
                 return Err(MantraError::Numerical(format!(
                     "subject {} score has {} coordinates, expected {dimension}",

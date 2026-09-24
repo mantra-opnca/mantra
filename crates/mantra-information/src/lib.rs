@@ -1219,6 +1219,10 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<InformationDecomposition> {
+    mantra_engine::reject_population_mixture_for_information(
+        model,
+        "expected_information_omega_log_cholesky_decomposition_cached",
+    )?;
     validate_step(step)?;
     let q = model.eta_dimension();
     // Issues #98/#186: the log-Cholesky chart is built on the *free* (non-replica) sub-matrix, at
@@ -1483,6 +1487,10 @@ pub fn expected_information_residual_log_positive_decomposition_cached(
     step: f64,
     cache: Option<&SubjectModeCache>,
 ) -> Result<InformationDecomposition> {
+    mantra_engine::reject_population_mixture_for_information(
+        model,
+        "expected_information_residual_log_positive_decomposition_cached",
+    )?;
     model.require_expected_information("residual expected information")?;
     validate_step(step)?;
     // Issue #199: a held-nonzero residual parameter has no fitting coordinate — perturb and size

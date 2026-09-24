@@ -60,7 +60,7 @@ use mantra_engine::{
 use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
-    SubjectSensitivityMap,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_cached, SubjectSensitivityMap,
 };
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
@@ -89,10 +89,19 @@ pub(crate) fn full_gradient_and_hessian(
     let k = base.pi.len();
     let d = p + o + k + r;
 
+    // Issue #175: a `population_mixture`-bearing plan has no Pi block (mutually exclusive at
+    // compile time), so `k == 0` always holds on this branch — the `coord_to_closure` permutation
+    // below is unaffected.
     let (gradient_decomp, hessian_decomp, unconverged_subjects, damped_subjects) =
-        population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
-            &candidate, population, policy, cache,
-        )?;
+        if candidate.population_mixture.is_some() {
+            population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                &candidate, population, policy,
+            )?
+        } else {
+            population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged(
+                &candidate, population, policy, cache,
+            )?
+        };
     record_unconverged_closure_subjects(&unconverged_subjects);
     record_damped_closure_subjects(&damped_subjects);
     record_failed_closure_subjects(&hessian_decomp.failed_subjects);
@@ -618,7 +627,24 @@ pub fn fit_rtr(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr")?;
-    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_rtr")?;
+    // Issue #175: `population_mixture_laplace_nll_implicit_function_theorem_closure_cached` (the
+    // class-marginalized closure `full_gradient_and_hessian` dispatches to below) only covers the
+    // dense `FullImplicitClosure` backend with no eta-predictor warm start — the matrix-free
+    // `ImplicitAdjoint` backend and the eta-predictor's sensitivity closure are both separate,
+    // unextended code paths. Reject explicitly for either rather than let a mixture plan silently
+    // fall through to a non-mixture-aware closure.
+    if initial.population_mixture.is_some()
+        && (policy.eta_predictor != EtaPredictorMode::Off
+            || policy.laplace_gradient_backend
+                != mantra_model::LaplaceGradientBackend::FullImplicitClosure)
+    {
+        return Err(MantraError::Unsupported(
+            "fit_rtr does not yet support fitting a population_mixture model (issue #175) with a \
+non-default eta_predictor or laplace_gradient_backend policy — only the default \
+FullImplicitClosure backend with eta_predictor::Off is supported"
+                .into(),
+        ));
+    }
     fit_rtr_with_hessian_action(initial, population, policy, config, false)
 }
 
@@ -1576,5 +1602,237 @@ mod tests {
             "the curvature-disagreement fallback should stay conservative enough that predicted \
              and actual reduction agree well: rho_cauchy = {rho_cauchy}, eta_cauchy = {eta_cauchy:?}"
         );
+    }
+
+    // --- issue #175: population_mixture fitting via Rtr ---
+
+    const MIXTURE_TRUTH_CL_SLOW: f64 = 2.0;
+    const MIXTURE_TRUTH_CL_FAST: f64 = 8.0;
+    const MIXTURE_TRUTH_V: f64 = 20.0;
+    const MIXTURE_TRUTH_KA: f64 = 1.2;
+
+    /// The oral one-compartment fixture with `CL_i` rewritten to pick between two *real*,
+    /// independently fittable fixed parameters (`CL_SLOW`/`CL_FAST`) by mixture class, instead of
+    /// `mantra_engine`'s/`mantra_information`'s own inline test fixtures' hardcoded `Constant`
+    /// branches — those have nothing for a fitter to move. `cl_slow_initial`/`cl_fast_initial` are
+    /// the fitter's own starting iterate for each; every other parameter (V, Ka, Omega, both sigma
+    /// scales) keeps the base fixture's own declared value, which is also `mixture_truth_population`'s
+    /// generative truth for them — isolating this test to whether fitting actually moves the two
+    /// class-specific typical clearances, not a general multi-parameter recovery claim.
+    fn mixture_recovery_fixture(cl_slow_initial: f64, cl_fast_initial: f64) -> ExecutableModelPlan {
+        use mantra_model::{
+            Expression, MixtureClass, MixtureConditionTarget, MixtureWeights, PopulationMixture,
+        };
+        let mut package = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package;
+        let cl_param = package
+            .scientific_model
+            .parameters
+            .iter()
+            .find(|p| p.id.0 == "CL")
+            .unwrap()
+            .clone();
+        let mut cl_slow = cl_param.clone();
+        cl_slow.id = mantra_types::SemanticId("CL_SLOW".into());
+        cl_slow.value = cl_slow_initial;
+        let mut cl_fast = cl_param;
+        cl_fast.id = mantra_types::SemanticId("CL_FAST".into());
+        cl_fast.value = cl_fast_initial;
+        package
+            .scientific_model
+            .parameters
+            .retain(|p| p.id.0 != "CL");
+        package.scientific_model.parameters.push(cl_slow);
+        package.scientific_model.parameters.push(cl_fast);
+
+        package.scientific_model.population_mixture = Some(PopulationMixture {
+            id: mantra_types::SemanticId("COHORT".into()),
+            classes: vec![
+                MixtureClass {
+                    id: mantra_types::SemanticId("SLOW".into()),
+                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                },
+                MixtureClass {
+                    id: mantra_types::SemanticId("FAST".into()),
+                    random_effect_covariance_overrides: std::collections::BTreeMap::new(),
+                },
+            ],
+            weights: MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        });
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                Expression::MixtureCondition {
+                    target: Box::new(MixtureConditionTarget {
+                        mixture: mantra_types::SemanticId("COHORT".into()),
+                        equal_to: Some(mantra_types::SemanticId("SLOW".into())),
+                        not_equal_to: None,
+                    }),
+                    then: Box::new(Expression::Fixed {
+                        id: mantra_types::SemanticId("CL_SLOW".into()),
+                    }),
+                    otherwise: Box::new(Expression::Fixed {
+                        id: mantra_types::SemanticId("CL_FAST".into()),
+                    }),
+                },
+                Expression::Exp {
+                    arg: Box::new(Expression::RandomEffect {
+                        id: mantra_types::SemanticId("ETA_CL".into()),
+                    }),
+                },
+            ],
+        };
+        package
+            .compile()
+            .expect("mixture recovery fixture compiles")
+    }
+
+    /// Deterministic closed-form one-compartment-oral data for 10 subjects, alternating SLOW/FAST
+    /// class truth by subject index, at small fixed per-subject etas and a small fixed additive
+    /// perturbation (mirrors `synthetic_population`'s own determinism rationale: noiseless
+    /// observations would drive the residual scale to a degenerate near-zero optimum).
+    fn mixture_truth_population() -> mantra_data::SegmentedPopulation {
+        let dose = 100.0;
+        let times = [1.0, 2.0, 4.0, 8.0, 12.0];
+        let etas: [(f64, f64, f64); 10] = [
+            (-0.10, 0.05, -0.05),
+            (0.05, -0.05, 0.05),
+            (-0.05, 0.10, 0.00),
+            (0.10, -0.05, -0.05),
+            (0.00, 0.05, 0.05),
+            (-0.05, -0.05, 0.05),
+            (0.05, 0.10, -0.05),
+            (-0.10, 0.00, 0.05),
+            (0.10, 0.05, 0.00),
+            (0.00, -0.05, -0.05),
+        ];
+        let noise_units = [-0.6, 0.3, 0.5, -0.3, 0.2];
+        let mut records = Vec::new();
+        let mut source_row = 0;
+        for (subject_index, (eta_cl, eta_v, eta_ka)) in etas.iter().enumerate() {
+            let subject = mantra_types::SubjectId(format!("subject-{subject_index:02}"));
+            let cl_typical = if subject_index % 2 == 0 {
+                MIXTURE_TRUTH_CL_SLOW
+            } else {
+                MIXTURE_TRUTH_CL_FAST
+            };
+            let cl_i = cl_typical * eta_cl.exp();
+            let v_i = MIXTURE_TRUTH_V * eta_v.exp();
+            let ka_i = MIXTURE_TRUTH_KA * eta_ka.exp();
+            let k = cl_i / v_i;
+            records.push(mantra_data::EventRecord {
+                endpoint: None,
+                subject: subject.clone(),
+                time: 0.0,
+                order: Some(0),
+                source_row,
+                event: mantra_data::EventKind::ExtravascularDose { amount: dose },
+            });
+            source_row += 1;
+            for (time_index, time) in times.iter().enumerate() {
+                let prediction =
+                    (dose * ka_i) / (v_i * (ka_i - k)) * ((-k * time).exp() - (-ka_i * time).exp());
+                let noise =
+                    noise_units[(subject_index * times.len() + time_index) % noise_units.len()];
+                records.push(mantra_data::EventRecord {
+                    endpoint: None,
+                    subject: subject.clone(),
+                    time: *time,
+                    order: None,
+                    source_row,
+                    event: mantra_data::EventKind::Observation {
+                        value: (prediction + 0.05 * prediction.abs() * noise).max(0.01),
+                    },
+                });
+                source_row += 1;
+            }
+        }
+        mantra_data::compile_events(&records).unwrap()
+    }
+
+    /// Issue #175: `fit_rtr` must actually move a `population_mixture` model's two class-specific
+    /// typical clearances apart from a degenerate shared starting guess (both at the midpoint of
+    /// the true SLOW/FAST values) back towards their true, well-separated values — the primary
+    /// evidence that the class-marginalized gradient/Hessian this session added drives a real
+    /// optimizer step, not just that it type-checks. `Rtr` is the only optimizer wired for
+    /// `population_mixture` so far (see `fit_rtr`'s own doc comment on the supported policy
+    /// combination); every other `OptimizerKind` still rejects explicitly.
+    #[test]
+    fn fit_rtr_recovers_separated_mixture_class_typical_clearances() {
+        let midpoint = 0.5 * (MIXTURE_TRUTH_CL_SLOW + MIXTURE_TRUTH_CL_FAST);
+        let initial = mixture_recovery_fixture(midpoint, midpoint);
+        let population = mixture_truth_population();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let result = fit_rtr(&initial, &population, &policy, &config).unwrap();
+        let fitted_value = |id: &str| -> f64 {
+            result
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == id)
+                .unwrap()
+                .value
+        };
+        let cl_slow = fitted_value("CL_SLOW");
+        let cl_fast = fitted_value("CL_FAST");
+
+        let initial_slow_error = (midpoint - MIXTURE_TRUTH_CL_SLOW).abs();
+        let initial_fast_error = (midpoint - MIXTURE_TRUTH_CL_FAST).abs();
+        let fitted_slow_error = (cl_slow - MIXTURE_TRUTH_CL_SLOW).abs();
+        let fitted_fast_error = (cl_fast - MIXTURE_TRUTH_CL_FAST).abs();
+
+        assert!(
+            fitted_slow_error < 0.5 * initial_slow_error,
+            "CL_SLOW should move materially closer to {MIXTURE_TRUTH_CL_SLOW}: started at \
+{midpoint}, fitted to {cl_slow}"
+        );
+        assert!(
+            fitted_fast_error < 0.5 * initial_fast_error,
+            "CL_FAST should move materially closer to {MIXTURE_TRUTH_CL_FAST}: started at \
+{midpoint}, fitted to {cl_fast}"
+        );
+        // Naive control: an optimizer that failed to differentiate the two classes at all would
+        // leave CL_SLOW and CL_FAST equal (or nearly so) rather than genuinely separating them.
+        assert!(
+            (cl_slow - cl_fast).abs() > 2.0,
+            "CL_SLOW ({cl_slow}) and CL_FAST ({cl_fast}) should separate materially, not stay \
+near the degenerate shared starting point {midpoint}"
+        );
+    }
+
+    /// Every `OptimizerKind` other than `Rtr` must still reject a `population_mixture` model
+    /// explicitly (issue #175's fitting support is Rtr-only so far).
+    #[test]
+    fn every_optimizer_except_rtr_still_rejects_population_mixture_fitting() {
+        let initial = mixture_recovery_fixture(4.0, 4.0);
+        let population = mixture_truth_population();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig::default();
+        for optimizer in [
+            OptimizerKind::NaturalGradient,
+            OptimizerKind::Fisher,
+            OptimizerKind::Euclidean,
+            OptimizerKind::Bfgs,
+            OptimizerKind::Lbfgs,
+            OptimizerKind::Rbfgs,
+            OptimizerKind::JointSimultaneous,
+        ] {
+            let error =
+                crate::fit_with_optimizer(optimizer, &initial, &population, &policy, &config)
+                    .unwrap_err();
+            assert!(
+                matches!(&error, MantraError::Unsupported(m) if m.contains("issue #175")),
+                "{optimizer:?}: {error}"
+            );
+        }
     }
 }
