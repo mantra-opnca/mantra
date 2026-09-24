@@ -53,6 +53,7 @@ use mantra_model::{ExecutableModelPlan, MixtureWeights, PopulationMixture, Runti
 use mantra_types::{MantraError, Result, SubjectId};
 
 use crate::population_conditional_nll_closure::{
+    subject_laplace_implicit_adjoint_gradient_with_precomputed_cached,
     subject_laplace_implicit_function_theorem_closure_with_precomputed_cached,
     theta_parameter_names, OmegaPrecomputedDerivatives, PopulationGradientDecomposition,
     PopulationGradientKind, PopulationGradientVector, SubjectGradientContribution,
@@ -486,6 +487,276 @@ theta"
     Ok(PopulationMixtureClosure {
         gradient,
         hessian,
+        unconverged_subjects,
+        damped_subjects,
+        weight,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// `ImplicitAdjoint` backend (issue #175): a leaner, gradient-only twin of the closure above, for
+// `Bfgs`/`Lbfgs` fitting under `LaplaceGradientBackend::ImplicitAdjoint`. `ImplicitAdjoint` never
+// forms a Hessian, so the posterior-weighted combination here is only the gradient half of the
+// identity this module's own doc comment derives (`sum_k P_ik * g_ik`) — no Louis'-identity
+// curvature-correction term, since there is no Hessian to correct.
+// ---------------------------------------------------------------------------------------------
+
+struct SubjectMixtureAdjointClosure {
+    gradient: Vec<f64>,
+    converged: bool,
+    damping: f64,
+    /// Same natural (pre-simplex-chart), always-computed `-P_ik/w_k` quantity as
+    /// `SubjectMixtureClosure::weight_gradient` — see that field's own doc comment.
+    weight_gradient: Vec<f64>,
+}
+
+/// Combines every class's own exact `theta`-gradient for one subject, via `ImplicitAdjoint`'s
+/// gradient-only per-class closure instead of `subject_mixture_closure`'s full IFT closure.
+fn subject_mixture_adjoint_closure(
+    model: &ExecutableModelPlan,
+    mixture: &PopulationMixture,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    theta_dim: usize,
+) -> Result<SubjectMixtureAdjointClosure> {
+    let weights = mixture.weights.values();
+    let mut nll = Vec::with_capacity(mixture.classes.len());
+    let mut gradients: Vec<Vec<f64>> = Vec::with_capacity(mixture.classes.len());
+    let mut converged = true;
+    let mut damping = 0.0_f64;
+
+    for class in &mixture.classes {
+        let class_model = bind_mixture_class(model, class)?;
+        let evaluation = evaluate_subject_detailed_seeded(&class_model, subject, policy, None)
+            .map_err(|failure| {
+                MantraError::Numerical(format!(
+                    "subject {} failed evaluating mixture class {} during {:?}: {}",
+                    failure.subject.0, class.id.0, failure.stage, failure.message
+                ))
+            })?;
+        let mut warm_start = SubjectModeCache::new();
+        warm_start.record(subject.subject.clone(), evaluation.eta.clone());
+        let class_precomputed = OmegaPrecomputedDerivatives::for_omega(&class_model)?;
+        let adjoint = subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
+            &class_model,
+            subject,
+            policy,
+            &class_precomputed,
+            Some(&warm_start),
+        )?;
+        if adjoint.gradient.len() != theta_dim {
+            return Err(MantraError::Numerical(format!(
+                "mixture class {} produced an adjoint theta gradient of dimension {}, expected \
+{theta_dim}",
+                class.id.0,
+                adjoint.gradient.len()
+            )));
+        }
+        converged = converged && evaluation.converged && adjoint.converged;
+        damping = damping.max(adjoint.eta_hessian_damping);
+        nll.push(evaluation.laplace_nll);
+        gradients.push(adjoint.gradient);
+    }
+
+    let ln_terms: Vec<f64> = weights
+        .iter()
+        .zip(&nll)
+        .map(|(weight, subject_nll)| weight.ln() - subject_nll)
+        .collect();
+    let log_marginal = logsumexp(&ln_terms);
+    let posterior: Vec<f64> = ln_terms
+        .iter()
+        .map(|term| (term - log_marginal).exp())
+        .collect();
+
+    let mut g_bar = vec![0.0; theta_dim];
+    for (probability, gradient) in posterior.iter().zip(&gradients) {
+        for (total, value) in g_bar.iter_mut().zip(gradient) {
+            *total += probability * value;
+        }
+    }
+
+    let weight_gradient: Vec<f64> = posterior
+        .iter()
+        .zip(weights)
+        .map(|(p, w)| -(p / w))
+        .collect();
+
+    Ok(SubjectMixtureAdjointClosure {
+        gradient: g_bar,
+        converged,
+        damping,
+        weight_gradient,
+    })
+}
+
+/// The `ImplicitAdjoint`-backend analogue of [`PopulationMixtureWeightBlock`]: gradient and
+/// per-subject scores only, no Hessian/theta-cross block — this backend never forms one.
+#[derive(Debug, Clone)]
+pub struct PopulationMixtureAdjointWeightBlock {
+    pub gradient: Vec<f64>,
+    pub subject_scores: Vec<SubjectMixtureWeightGradientContribution>,
+}
+
+/// The `ImplicitAdjoint`-backend analogue of [`PopulationMixtureClosure`]: gradient only, no
+/// Hessian.
+#[derive(Debug, Clone)]
+pub struct PopulationMixtureAdjointGradient {
+    pub gradient: PopulationGradientDecomposition,
+    pub unconverged_subjects: Vec<SubjectId>,
+    pub damped_subjects: Vec<SubjectId>,
+    pub weight: Option<PopulationMixtureAdjointWeightBlock>,
+}
+
+/// Exact population-level gradient of the class-marginalized `laplace_nll` objective for a
+/// `population_mixture`-bearing plan, via the `ImplicitAdjoint` backend's conditional-mode adjoint
+/// equation instead of the dense implicit-function-theorem closure — the mixture analogue of
+/// `population_laplace_nll_implicit_adjoint_gradient_cached`. Returns an error if
+/// `model.population_mixture` is `None`.
+///
+/// Validated against [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`]'s
+/// own already-FD-validated gradient in this module's own tests: both are exact gradients of the
+/// identical class-marginalized objective, computed via genuinely different code paths (dense
+/// closure vs. conditional-mode adjoint equation per class), so they must agree to tight
+/// tolerance — a strong, independent cross-check beyond finite differencing alone.
+pub fn population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> Result<PopulationMixtureAdjointGradient> {
+    let mixture = model.population_mixture.as_ref().ok_or_else(|| {
+        MantraError::Unsupported(
+            "population_mixture_laplace_nll_implicit_adjoint_gradient_cached needs a \
+population_mixture-bearing plan"
+                .into(),
+        )
+    })?;
+
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+
+    let evaluate_all = || -> Result<Vec<(SubjectId, SubjectMixtureAdjointClosure)>> {
+        population
+            .subjects
+            .par_iter()
+            .map(|subject| {
+                let closure =
+                    subject_mixture_adjoint_closure(model, mixture, subject, policy, theta_dim)?;
+                Ok((subject.subject.clone(), closure))
+            })
+            .collect()
+    };
+    let results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|error| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
+            })?;
+        pool.install(evaluate_all)?
+    } else {
+        evaluate_all()?
+    };
+
+    let num_classes = mixture.classes.len();
+    let mut gradient_values = vec![0.0; theta_dim];
+    let mut gradient_subjects = Vec::with_capacity(results.len());
+    let mut unconverged_subjects = Vec::new();
+    let mut damped_subjects = Vec::new();
+    let mut weight_gradient_natural = vec![0.0; num_classes];
+
+    for (subject_id, closure) in &results {
+        for (total, value) in gradient_values.iter_mut().zip(&closure.gradient) {
+            *total += value;
+        }
+        for (total, value) in weight_gradient_natural
+            .iter_mut()
+            .zip(&closure.weight_gradient)
+        {
+            *total += value;
+        }
+        gradient_subjects.push(SubjectGradientContribution {
+            subject: subject_id.clone(),
+            values: closure.gradient.clone(),
+        });
+        if !closure.converged {
+            unconverged_subjects.push(subject_id.clone());
+        }
+        if closure.damping > 0.0 {
+            damped_subjects.push(subject_id.clone());
+        }
+    }
+
+    let random_effect_treatment = "each class's own conditional mode differentiated exactly via \
+the ImplicitAdjoint conditional-mode adjoint equation, identically to a non-mixture plan; the \
+discrete class assignment is marginalized via the posterior-weighted finite-mixture score \
+identity (not a continuous random effect, and not treated as one); gradient only, no Hessian"
+        .to_string();
+    let chart =
+        "log-positive (fixed effects, residual parameters); log-cholesky (Omega)".to_string();
+
+    let gradient = PopulationGradientDecomposition {
+        gradient: PopulationGradientVector {
+            kind: PopulationGradientKind::PopulationMixtureLaplaceNllGradientViaImplicitAdjoint,
+            parameters: names,
+            chart,
+            expectation:
+                "none - exact total derivative of the class-marginalized (population_mixture) \
+Laplace NLL objective at the realized data and current theta"
+                    .into(),
+            random_effect_treatment,
+            observation_model: observation_model_label(model),
+            censoring_treatment: "BLQ/M3 likelihood contribution included via the declared \
+conditional likelihood, per class; not separately decomposed by record for this operator"
+                .into(),
+            missing_treatment:
+                "excluded from the likelihood; not separately decomposed by record for this \
+operator"
+                    .into(),
+            values: gradient_values,
+        },
+        subjects: gradient_subjects,
+    };
+
+    let weight = if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
+        let simplex =
+            mantra_manifolds::ProbabilitySimplexPoint::new(mixture.weights.values().to_vec())?;
+        let jacobian = simplex.coordinate_jacobian()?;
+        let free_dim = num_classes - 1;
+
+        let mut phi_gradient = vec![0.0; free_dim];
+        for (class_index, weight_gradient) in weight_gradient_natural.iter().enumerate() {
+            for (a, phi) in phi_gradient.iter_mut().enumerate() {
+                *phi += weight_gradient * jacobian[class_index][a];
+            }
+        }
+
+        let subject_scores: Vec<SubjectMixtureWeightGradientContribution> = results
+            .iter()
+            .map(|(subject_id, closure)| {
+                let mut phi_score = vec![0.0; free_dim];
+                for (class_index, weight_gradient) in closure.weight_gradient.iter().enumerate() {
+                    for (a, phi) in phi_score.iter_mut().enumerate() {
+                        *phi += weight_gradient * jacobian[class_index][a];
+                    }
+                }
+                SubjectMixtureWeightGradientContribution {
+                    subject: subject_id.clone(),
+                    values: phi_score,
+                }
+            })
+            .collect();
+
+        Some(PopulationMixtureAdjointWeightBlock {
+            gradient: phi_gradient,
+            subject_scores,
+        })
+    } else {
+        None
+    };
+
+    Ok(PopulationMixtureAdjointGradient {
+        gradient,
         unconverged_subjects,
         damped_subjects,
         weight,
@@ -1046,6 +1317,112 @@ subject={subject_value}, population={population_value}"
                 (analytic - fd).abs() < 1e-2 * fd.abs().max(1.0),
                 "subject phi score a={a}: analytic={analytic}, fd={fd}"
             );
+        }
+    }
+
+    /// Issue #175: `population_mixture_laplace_nll_implicit_adjoint_gradient_cached` (the
+    /// `ImplicitAdjoint` backend's mixture gradient) must agree with the already-FD-validated
+    /// `FullImplicitClosure` mixture gradient — both are exact gradients of the identical
+    /// class-marginalized objective, computed via genuinely different code paths (dense
+    /// implicit-function-theorem closure per class vs. conditional-mode adjoint equation per
+    /// class). A strong, independent cross-check beyond FD alone: a bug specific to one backend's
+    /// own per-class gradient machinery would show up as a mismatch here even if that backend's
+    /// own (nonexistent, for `ImplicitAdjoint`) FD test would have missed it.
+    #[test]
+    fn population_mixture_implicit_adjoint_gradient_matches_full_implicit_closure_gradient() {
+        let model = mixture_fixture();
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+
+        let dense = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        let adjoint = population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+
+        assert_eq!(
+            dense.gradient.gradient.values.len(),
+            adjoint.gradient.gradient.values.len()
+        );
+        for (c, (dense_value, adjoint_value)) in dense
+            .gradient
+            .gradient
+            .values
+            .iter()
+            .zip(&adjoint.gradient.gradient.values)
+            .enumerate()
+        {
+            assert!(
+                (dense_value - adjoint_value).abs() < 1e-6 * dense_value.abs().max(1.0),
+                "theta gradient c={c}: FullImplicitClosure={dense_value}, ImplicitAdjoint={adjoint_value}"
+            );
+        }
+    }
+
+    /// The `MixtureWeights::Fit` analogue: the adjoint backend's phi-space weight gradient must
+    /// also agree with the dense closure's own already-FD-validated weight gradient.
+    #[test]
+    fn population_mixture_implicit_adjoint_weight_gradient_matches_full_implicit_closure() {
+        let mut model = mixture_fixture();
+        model.population_mixture.as_mut().unwrap().weights = MixtureWeights::Fit {
+            initial: vec![0.35, 0.65],
+        };
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+
+        let dense = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+        let adjoint = population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
+            &model,
+            &population,
+            &policy,
+        )
+        .unwrap();
+
+        let dense_weight = dense.weight.as_ref().unwrap();
+        let adjoint_weight = adjoint.weight.as_ref().unwrap();
+        for (a, (dense_value, adjoint_value)) in dense_weight
+            .gradient
+            .iter()
+            .zip(&adjoint_weight.gradient)
+            .enumerate()
+        {
+            assert!(
+                (dense_value - adjoint_value).abs() < 1e-6 * dense_value.abs().max(1.0),
+                "phi gradient a={a}: FullImplicitClosure={dense_value}, ImplicitAdjoint={adjoint_value}"
+            );
+        }
+    }
+
+    #[test]
+    fn population_mixture_adjoint_rejects_a_non_mixture_plan() {
+        let model = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let population = mixture_population();
+        let policy = RuntimePolicy::default();
+        match population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
+            &model,
+            &population,
+            &policy,
+        ) {
+            Err(MantraError::Unsupported(_)) => {}
+            other => panic!("expected an explicit rejection, got {other:?}"),
         }
     }
 

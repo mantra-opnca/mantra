@@ -64,6 +64,7 @@ use mantra_information::{
     population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
+    population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_observed_hessian_decomposition, MonteCarloMetricBlocks, SubjectSensitivityMap,
 };
@@ -1419,22 +1420,41 @@ pub(crate) fn full_gradient(
 ) -> Result<JointCoordinates> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
-    // Issue #175: `Bfgs`/`Lbfgs` (via `run_quasi_newton`) are the only non-`Rtr` optimizers wired
-    // for `population_mixture` fitting so far — their own guard (`fit_bfgs`/`fit_lbfgs`) restricts
-    // this to the same `FullImplicitClosure`/`eta_predictor::Off` combination `fit_rtr` requires, so
-    // a mixture plan never reaches the `ImplicitAdjoint` arm below. Unlike `rtr::full_gradient_and_hessian`,
-    // no `coord_to_closure` permutation is needed here: this function's own final field slicing
-    // already reads `theta` in the closure's native `[fixed; residual; omega; pi]` order (matching
-    // the non-mixture branch below), rather than the dense-Hessian-matrix order Rtr's trust-region
-    // metric requires.
-    let (theta, weight) = if candidate.population_mixture.is_some() {
-        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-            &candidate, population, policy,
-        )?;
-        record_unconverged_closure_subjects(&closure.unconverged_subjects);
-        record_damped_closure_subjects(&closure.damped_subjects);
-        record_failed_closure_subjects(&closure.hessian.failed_subjects);
-        (closure.gradient.gradient.values, closure.weight)
+    // Issue #175: `Bfgs`/`Lbfgs` (via `run_quasi_newton`) also support `ImplicitAdjoint` for a
+    // `population_mixture` plan now (gradient-only, via `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`
+    // — no Hessian, since this backend never forms one); `Rtr`'s own guard still restricts it to
+    // `FullImplicitClosure` (needs a mixture-aware Hessian-vector operator this backend doesn't
+    // have yet). Unlike `rtr::full_gradient_and_hessian`, no `coord_to_closure` permutation is
+    // needed here: this function's own final field slicing already reads `theta` in the closure's
+    // native `[fixed; residual; omega; pi]` order (matching the non-mixture branch below), rather
+    // than the dense-Hessian-matrix order Rtr's trust-region metric requires.
+    let (theta, weight): (Vec<f64>, Option<Vec<f64>>) = if candidate.population_mixture.is_some() {
+        match policy.laplace_gradient_backend {
+            LaplaceGradientBackend::FullImplicitClosure => {
+                let closure =
+                    population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                        &candidate, population, policy,
+                    )?;
+                record_unconverged_closure_subjects(&closure.unconverged_subjects);
+                record_damped_closure_subjects(&closure.damped_subjects);
+                record_failed_closure_subjects(&closure.hessian.failed_subjects);
+                (
+                    closure.gradient.gradient.values,
+                    closure.weight.map(|w| w.gradient),
+                )
+            }
+            LaplaceGradientBackend::ImplicitAdjoint => {
+                let adjoint = population_mixture_laplace_nll_implicit_adjoint_gradient_cached(
+                    &candidate, population, policy,
+                )?;
+                record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
+                record_damped_closure_subjects(&adjoint.damped_subjects);
+                (
+                    adjoint.gradient.gradient.values,
+                    adjoint.weight.map(|w| w.gradient),
+                )
+            }
+        }
     } else {
         let theta = match policy.laplace_gradient_backend {
             LaplaceGradientBackend::FullImplicitClosure => {
@@ -1467,7 +1487,7 @@ returned no weight block (issue #175)"
         residual: theta[p..p + r].to_vec(),
         omega: theta[p + r..p + r + o].to_vec(),
         pi: theta[p + r + o..].to_vec(),
-        weights: weight.map(|w| w.gradient).unwrap_or_default(),
+        weights: weight.unwrap_or_default(),
     })
 }
 

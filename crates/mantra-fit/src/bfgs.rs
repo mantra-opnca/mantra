@@ -12,7 +12,7 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::{
     evaluate_population_with_cache, evaluate_population_with_predicted_seed, SubjectModeCache,
 };
-use mantra_model::{EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy};
+use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 pub fn dot(a: &[f64], b: &[f64]) -> f64 {
@@ -127,26 +127,26 @@ pub fn compute_lbfgs_direction(g: &[f64], history: &[(Vec<f64>, Vec<f64>, f64)])
     res.iter().map(|v| -v).collect()
 }
 
-/// Issue #175: `fit_bfgs`/`fit_lbfgs` are the second `OptimizerKind` family (after `Rtr`) wired for
-/// `population_mixture` fitting, via `full_gradient`'s new mixture branch — but only for the same
-/// restricted policy combination `fit_rtr` supports (`rtr.rs`'s own inline check, mirrored here):
-/// `run_quasi_newton` needs only a gradient, so a mixture plan is fine, but `full_gradient` never
-/// dispatches to a mixture-aware path under `ImplicitAdjoint`, and `full_gradient_with_sensitivities`
-/// (the `eta_predictor` path) keeps unconditionally rejecting mixture. Reject explicitly for either
-/// rather than let a mixture plan silently fall through to a non-mixture-aware closure.
+/// Issue #175: `fit_bfgs`/`fit_lbfgs` are wired for `population_mixture` fitting via
+/// `full_gradient`'s mixture branch, under either `LaplaceGradientBackend` — `FullImplicitClosure`
+/// (dense, via `population_mixture_laplace_nll_implicit_function_theorem_closure_cached`) and now
+/// also `ImplicitAdjoint` (gradient-only, via
+/// `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`; `run_quasi_newton` needs only
+/// a gradient, so the missing Hessian is no loss here, unlike `Rtr`'s own matrix-free Hessian-
+/// vector path, which still requires `FullImplicitClosure` for a mixture plan). Still reject
+/// `eta_predictor` combined with mixture: `full_gradient_with_sensitivities` needs a
+/// `d(eta_hat)/d(theta)` sensitivity warm-start design across outer iterations while the posterior
+/// class weights also shift, which is new work with no existing derivation to extend — out of
+/// scope for now regardless of backend.
 fn reject_population_mixture_for_quasi_newton(
     initial: &ExecutableModelPlan,
     policy: &RuntimePolicy,
     caller: &str,
 ) -> Result<()> {
-    if initial.population_mixture.is_some()
-        && (policy.eta_predictor != EtaPredictorMode::Off
-            || policy.laplace_gradient_backend != LaplaceGradientBackend::FullImplicitClosure)
-    {
+    if initial.population_mixture.is_some() && policy.eta_predictor != EtaPredictorMode::Off {
         return Err(MantraError::Unsupported(format!(
             "{caller} does not yet support fitting a population_mixture model (issue #175) with a \
-non-default eta_predictor or laplace_gradient_backend policy — only the default \
-FullImplicitClosure backend with eta_predictor::Off is supported"
+non-default eta_predictor policy — only eta_predictor::Off is supported"
         )));
     }
     Ok(())

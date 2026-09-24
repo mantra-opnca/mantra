@@ -91,6 +91,12 @@ pub enum PopulationGradientKind {
     /// (issue #175): each class's own exact implicit-function-theorem gradient combined via the
     /// posterior-weighted finite-mixture score identity (`crate::mixture_information`).
     PopulationMixtureLaplaceNllGradient,
+    /// Exact class-marginalized `laplace_nll` gradient for a `population_mixture`-bearing plan
+    /// via the conditional-mode adjoint equation (issue #175): each class's own exact
+    /// `ImplicitAdjoint` gradient combined via the same posterior-weighted identity as
+    /// [`Self::PopulationMixtureLaplaceNllGradient`], gradient only — this backend never forms a
+    /// Hessian (`crate::mixture_information`).
+    PopulationMixtureLaplaceNllGradientViaImplicitAdjoint,
 }
 
 /// The vector-shaped analogue of `InformationMatrix`: same declared-treatment metadata

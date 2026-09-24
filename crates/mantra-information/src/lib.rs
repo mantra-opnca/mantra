@@ -43,8 +43,11 @@ pub use occasion_information::{
 
 mod mixture_information;
 pub use mixture_information::{
+    population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
+    PopulationMixtureAdjointGradient, PopulationMixtureAdjointWeightBlock,
     PopulationMixtureClosure, PopulationMixtureWeightBlock,
+    SubjectMixtureWeightGradientContribution,
 };
 
 pub mod matrix_free;
