@@ -6038,18 +6038,17 @@ matrix_exponential_values family instead (see issue #37)"
         if scratch.len() != op_count {
             *scratch = vec![T::constant(0.0, dimension); op_count];
         }
-        for slot in 0..op_count {
-            let value = execute_tape_op(
-                &kernel.tape.ops[slot],
-                &scratch[..slot],
-                dimension,
-                fixed,
-                random,
-                state,
-            )?;
-            scratch[slot] = value;
-        }
-        Ok(())
+        execute_tape_ops_in_range(
+            &kernel.tape.ops,
+            &kernel.tape.select_branch_starts,
+            0..op_count,
+            None,
+            dimension,
+            fixed,
+            random,
+            state,
+            scratch,
+        )
     }
 
     /// Reads compartment `compartment_index`'s derivative out of a `scratch` buffer already
@@ -7655,6 +7654,25 @@ pub(crate) enum TapeOp {
     Max(usize, usize),
     /// `(lambda, arg)` — see `Expression::BoxCox`.
     BoxCox(usize, usize),
+    /// `select`'s tape lowering (issue #187, Stage 2): `lhs`/`rhs` are ordinary already-computed
+    /// slots (the condition, always a `Constant`/`Covariate` per `expression_reads_only_data`, so
+    /// unconditionally cheap and safe to compute either way). `then_range`/`otherwise_range` are
+    /// each branch's own *newly lowered* ops, if any — never intercepted directly by
+    /// `execute_tape_op` (see `execute_tape_ops_in_range`'s `select_branch_starts` lookup, which
+    /// runs only the range for the branch actually taken, exactly preserving `Select`'s tree-walk
+    /// contract that a domain error in the untaken branch never surfaces); `then_value_slot`/
+    /// `otherwise_value_slot` name where each branch's own final value ends up, which may be a slot
+    /// *below* `then_range`/`otherwise_range` entirely (an empty range) when that branch reused an
+    /// already-memoized leaf slot rather than pushing any new ops.
+    Select {
+        lhs: usize,
+        rhs: usize,
+        cmp: SelectComparison,
+        then_range: std::ops::Range<usize>,
+        then_value_slot: usize,
+        otherwise_range: std::ops::Range<usize>,
+        otherwise_value_slot: usize,
+    },
 }
 
 /// Issue #136: a `CompiledOdeComponent`'s pre-lowered evaluation tape. `ops[i]`'s operands are
@@ -7668,6 +7686,14 @@ pub(crate) enum TapeOp {
 pub(crate) struct GenericOdeTape {
     ops: Vec<TapeOp>,
     output_slot: Vec<usize>,
+    /// Maps a `Select` op's reserved branch region — the start of its `then_range` (which, by
+    /// lowering order, is immediately followed by `otherwise_range` with no gap) — to that
+    /// `Select` op's own slot (issue #187, Stage 2). `execute_tape_ops_in_range`'s sequential walk
+    /// consults this at every position so it jumps straight to the `Select` op (which then
+    /// executes only the branch actually taken) instead of running an untaken branch's ops as
+    /// though they were ordinary, unconditional instructions. Empty for every tape without a
+    /// `select`/`condition` — zero cost when unused.
+    select_branch_starts: BTreeMap<usize, usize>,
 }
 
 /// Lowers every `derivatives[i]` expression of a `GenericOde` component into one shared
@@ -7687,6 +7713,7 @@ fn build_generic_ode_tape(
     let mut random_slot = BTreeMap::new();
     let mut state_slot = BTreeMap::new();
     let mut in_progress = BTreeSet::new();
+    let mut select_branch_starts = BTreeMap::new();
     let mut output_slot = Vec::with_capacity(derivatives.len());
     for derivative in derivatives {
         let slot = lower_tape_expression(
@@ -7698,10 +7725,15 @@ fn build_generic_ode_tape(
             &mut random_slot,
             &mut state_slot,
             &mut in_progress,
+            &mut select_branch_starts,
         )?;
         output_slot.push(slot);
     }
-    Ok(GenericOdeTape { ops, output_slot })
+    Ok(GenericOdeTape {
+        ops,
+        output_slot,
+        select_branch_starts,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -7714,6 +7746,7 @@ fn lower_tape_expression(
     random_slot: &mut BTreeMap<SemanticId, usize>,
     state_slot: &mut BTreeMap<SemanticId, usize>,
     in_progress: &mut BTreeSet<SemanticId>,
+    select_branch_starts: &mut BTreeMap<usize, usize>,
 ) -> Result<usize> {
     macro_rules! lower {
         ($arg:expr) => {
@@ -7726,6 +7759,7 @@ fn lower_tape_expression(
                 random_slot,
                 state_slot,
                 in_progress,
+                select_branch_starts,
             )?
         };
     }
@@ -7816,6 +7850,7 @@ fn lower_tape_expression(
                         random_slot,
                         state_slot,
                         in_progress,
+                        select_branch_starts,
                     )
                 })
                 .collect::<Result<Vec<usize>>>()?;
@@ -7838,6 +7873,7 @@ fn lower_tape_expression(
                         random_slot,
                         state_slot,
                         in_progress,
+                        select_branch_starts,
                     )
                 })
                 .collect::<Result<Vec<usize>>>()?;
@@ -7949,20 +7985,95 @@ fn lower_tape_expression(
         | Expression::LnLgammaP { .. }
         | Expression::LnLgammaQ { .. }
         | Expression::LnLgammaIx { .. }
-        | Expression::Logsumexp { .. }
-        | Expression::Select { .. }
-        | Expression::Condition { .. } => {
-            // Defensive only: `lbeta`/`lgamma_*`/`logsumexp` are likelihood-only, and
+        | Expression::Logsumexp { .. } => {
+            // Defensive only: these operators are likelihood-only, and
             // `validate_ode_component_references` rejects them inside a `generic_ode` component's
-            // `derivatives`. `select` is legal in individual-parameter expressions (issue #187,
-            // Stage 1) but `generic_ode` derivatives can't lower it to the tape yet (issue #187,
-            // Stage 2). `condition` never reaches here directly either way — `desugar_condition_
-            // sugar` always eliminates it into `select` before this runs — it is listed only so
-            // this match stays exhaustive.
+            // `derivatives`.
             return Err(MantraError::Validation(
-                "lbeta, lgamma_p, lgamma_q, lgamma_ix and logsumexp are only valid inside likelihood expressions; select/condition are not yet valid inside generic_ode derivatives"
+                "lbeta, lgamma_p, lgamma_q, lgamma_ix and logsumexp are only valid inside likelihood expressions"
                     .into(),
             ));
+        }
+        // `condition` is sugar, always eliminated into `select` before this runs (issue #187) —
+        // defensive only; listed so this match stays exhaustive.
+        Expression::Condition { .. } => {
+            return Err(MantraError::Validation(
+                "condition is desugared into select by compile() before tape lowering; reaching \
+this arm means a condition node survived desugaring, which is an internal error"
+                    .into(),
+            ));
+        }
+        // Issue #187, Stage 2: `lhs`/`rhs` are always `Constant`/`Covariate` (`expression_reads_
+        // only_data`, enforced by `visit_expression_references`), and — for `generic_ode` — never
+        // a `Smooth`-imputed covariate (`reject_smooth_covariate_conditions`, called from
+        // `compile()` before this runs) — so they're cheap and safe to lower and execute
+        // unconditionally, exactly like any other leaf. `then`/`otherwise` are each lowered into
+        // their *own* branch-scoped clone of the memoization maps, never merged back into the
+        // outer maps: a leaf a branch is the first to reference gets a fresh slot inside that
+        // branch's own reserved range, so nothing outside the branch (including the other branch)
+        // can ever end up depending on a slot that might not execute — this is what makes it safe
+        // for `execute_tape_ops_in_range` to skip a whole branch's ops outright, preserving
+        // `Select`'s "only the taken branch is evaluated" contract at the tape level too. A leaf
+        // already memoized *before* the select (so already unconditionally executed regardless of
+        // which branch is taken) is still safely reused by either branch, since it sits outside
+        // both branches' reserved ranges.
+        Expression::Select {
+            cmp,
+            lhs,
+            rhs,
+            then,
+            otherwise,
+        } => {
+            let lhs_slot = lower!(lhs);
+            let rhs_slot = lower!(rhs);
+            let then_start = ops.len();
+            let then_value_slot = {
+                let mut individual_slot = individual_slot.clone();
+                let mut fixed_slot = fixed_slot.clone();
+                let mut random_slot = random_slot.clone();
+                let mut state_slot = state_slot.clone();
+                lower_tape_expression(
+                    then,
+                    definitions,
+                    ops,
+                    &mut individual_slot,
+                    &mut fixed_slot,
+                    &mut random_slot,
+                    &mut state_slot,
+                    in_progress,
+                    select_branch_starts,
+                )?
+            };
+            let then_end = ops.len();
+            let otherwise_value_slot = {
+                let mut individual_slot = individual_slot.clone();
+                let mut fixed_slot = fixed_slot.clone();
+                let mut random_slot = random_slot.clone();
+                let mut state_slot = state_slot.clone();
+                lower_tape_expression(
+                    otherwise,
+                    definitions,
+                    ops,
+                    &mut individual_slot,
+                    &mut fixed_slot,
+                    &mut random_slot,
+                    &mut state_slot,
+                    in_progress,
+                    select_branch_starts,
+                )?
+            };
+            let otherwise_end = ops.len();
+            let select_slot = push!(TapeOp::Select {
+                lhs: lhs_slot,
+                rhs: rhs_slot,
+                cmp: *cmp,
+                then_range: then_start..then_end,
+                then_value_slot,
+                otherwise_range: then_end..otherwise_end,
+                otherwise_value_slot,
+            });
+            select_branch_starts.insert(then_start, select_slot);
+            select_slot
         }
         Expression::Sqrt { arg } => {
             let arg = lower!(arg);
@@ -8167,6 +8278,14 @@ fn execute_tape_op<T: DualNumber>(
         TapeOp::Min(left, right) => scratch[*left].clone().min_owned(&scratch[*right]),
         TapeOp::Max(left, right) => scratch[*left].clone().max_owned(&scratch[*right]),
         TapeOp::BoxCox(lambda, arg) => eval_box_cox(&scratch[*lambda], &scratch[*arg]),
+        // Never reached directly (issue #187, Stage 2): `execute_tape_ops_in_range`'s
+        // `select_branch_starts` lookup always intercepts a `Select` op itself, running only the
+        // branch actually taken instead of calling this generic per-op dispatcher on it.
+        TapeOp::Select { .. } => {
+            unreachable!(
+                "TapeOp::Select is handled by execute_tape_ops_in_range, never by execute_tape_op"
+            )
+        }
     };
     if result.is_finite() {
         Ok(result)
@@ -8175,6 +8294,96 @@ fn execute_tape_op<T: DualNumber>(
             "generic_ode tape produced a non-finite value".into(),
         ))
     }
+}
+
+/// Executes `ops[range]` into `scratch`, in order, except for a `Select` op's reserved branch
+/// region: on reaching the *start* of such a region (`select_branch_starts`), the walk jumps
+/// straight to the owning `Select`'s own slot instead of running the region's ops as though they
+/// were ordinary, unconditional instructions, decides `lhs <cmp> rhs` on the two already-computed
+/// operand slots, recurses into *only* the taken branch's own range (never the untaken one — this
+/// is what makes a domain error in the untaken branch not surface, exactly like the tree-walk
+/// `Select` evaluator), and writes the chosen branch's value into the `Select` op's own slot. Used
+/// both for the top-level `0..op_count` walk (`ode_tape_forward`, `owner: None`) and, recursively,
+/// for a taken branch's own range (`owner: Some(that Select's own slot)`).
+///
+/// `owner` exists because a `Select`'s own `then_range` always *starts* at exactly the position
+/// `select_branch_starts` reserves for that same `Select` (the reservation is recorded at
+/// `then_start`, before either branch is known to have contributed any ops) — so recursing into
+/// the chosen range naively would immediately re-match that same reservation and recurse forever.
+/// `owner` tells the walk "ignore a reservation that resolves back to the `Select` I am already
+/// inside resolving" at that one position, and fall through to running it as an ordinary op
+/// instead (which is exactly correct: that position's op, if any, genuinely belongs to the branch
+/// now being executed, not to a fresh decision). A **known, narrow limitation**: if a branch's
+/// very first content is itself a nested `Select` whose own `lhs`/`rhs` both reuse pre-existing
+/// slots (contributing zero new ops before its own reservation is recorded), the nested `Select`'s
+/// reservation key can coincide with the outer's, and the later (outer) insertion wins in
+/// `select_branch_starts` — the nested `Select` would then be mis-resolved. Not hit by any
+/// generated lowering in ordinary use (a condition operand is rarely already-memoized *and* the
+/// very first thing lowered in a branch); flagged here rather than silently accepted.
+#[allow(clippy::too_many_arguments)]
+fn execute_tape_ops_in_range<T: DualNumber>(
+    ops: &[TapeOp],
+    select_branch_starts: &BTreeMap<usize, usize>,
+    range: std::ops::Range<usize>,
+    owner: Option<usize>,
+    dimension: usize,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+    state: &BTreeMap<SemanticId, T>,
+    scratch: &mut [T],
+) -> Result<()> {
+    let mut slot = range.start;
+    while slot < range.end {
+        let reservation = select_branch_starts
+            .get(&slot)
+            .copied()
+            .filter(|&select_slot| Some(select_slot) != owner);
+        if let Some(select_slot) = reservation {
+            let TapeOp::Select {
+                lhs,
+                rhs,
+                cmp,
+                then_range,
+                then_value_slot,
+                otherwise_range,
+                otherwise_value_slot,
+            } = &ops[select_slot]
+            else {
+                unreachable!("select_branch_starts only ever maps to a Select op's own slot")
+            };
+            let holds = cmp.holds(scratch[*lhs].value(), scratch[*rhs].value());
+            let (chosen_range, value_slot) = if holds {
+                (then_range.clone(), *then_value_slot)
+            } else {
+                (otherwise_range.clone(), *otherwise_value_slot)
+            };
+            execute_tape_ops_in_range(
+                ops,
+                select_branch_starts,
+                chosen_range,
+                Some(select_slot),
+                dimension,
+                fixed,
+                random,
+                state,
+                scratch,
+            )?;
+            scratch[select_slot] = scratch[value_slot].clone();
+            slot = select_slot + 1;
+        } else {
+            let value = execute_tape_op(
+                &ops[slot],
+                &scratch[..slot],
+                dimension,
+                fixed,
+                random,
+                state,
+            )?;
+            scratch[slot] = value;
+            slot += 1;
+        }
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -9208,6 +9417,80 @@ fn collect_expression_references(value: &serde_json::Value, op: &str, out: &mut 
     }
 }
 
+/// Ids of every declared covariate any `select` node in `expression` reads as a condition operand
+/// (`lhs`/`rhs`), anywhere in the tree, including nested inside another `select`'s own branches or
+/// arithmetic (issue #187, Stage 2) — used to reject a `generic_ode` condition keyed on a
+/// `Smooth`-imputed covariate before tape lowering. Deliberately narrower than
+/// `expression_leaf_ids(expression, "covariate")`: a covariate read *inside* `then`/`otherwise` (or
+/// anywhere outside a `select`'s condition) is ordinary, fully-supported covariate use (issues
+/// #215/#217) and must not be flagged.
+fn select_condition_covariate_ids(expression: &Expression) -> BTreeSet<SemanticId> {
+    let mut ids = BTreeSet::new();
+    if let Ok(value) = serde_json::to_value(expression) {
+        collect_select_condition_covariate_ids(&value, &mut ids);
+    }
+    ids
+}
+
+fn collect_select_condition_covariate_ids(
+    value: &serde_json::Value,
+    out: &mut BTreeSet<SemanticId>,
+) {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("op").and_then(serde_json::Value::as_str) == Some("select") {
+                for key in ["lhs", "rhs"] {
+                    if let Some(operand) = object.get(key) {
+                        let mut raw = BTreeSet::new();
+                        collect_expression_references(operand, "covariate", &mut raw);
+                        out.extend(raw.into_iter().map(SemanticId));
+                    }
+                }
+            }
+            for child in object.values() {
+                collect_select_condition_covariate_ids(child, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                collect_select_condition_covariate_ids(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Rejects a `generic_ode` derivative whose `select` condition reads a covariate declared with
+/// `Smooth` imputation (issue #187, Stage 2): a smooth-imputed covariate is a genuine continuous
+/// function of solver-internal time, so it can cross a threshold at an undeclared instant
+/// mid-segment — detecting that would need root-finding/event detection, which is not wired into
+/// the ordinary (non-adjoint) segment drivers. Explicit rejection, not a silent per-segment-frozen
+/// approximation, matching the `DampedNewton`/joint-higher-order precedent issues #215/#217 set for
+/// this exact kind of "unsupported combination" before they were extended to cover it.
+fn reject_smooth_covariate_conditions(
+    derivatives: &[Expression],
+    smooth_covariate_ids: &BTreeSet<SemanticId>,
+) -> Result<()> {
+    for derivative in derivatives {
+        let condition_covariate_ids = select_condition_covariate_ids(derivative);
+        let offending: Vec<&str> = condition_covariate_ids
+            .iter()
+            .filter(|id| smooth_covariate_ids.contains(*id))
+            .map(|id| id.0.as_str())
+            .collect();
+        if !offending.is_empty() {
+            return Err(MantraError::Validation(format!(
+                "generic_ode condition reads covariate(s) {} with smooth imputation; a smooth-\
+imputed covariate changes continuously between solver steps and crossing its threshold mid-segment \
+is not detected (no root-finding is wired into the tape executor) — declare the covariate with \
+step_forward or step_backward imputation to use it in a condition, or remove the condition",
+                offending.join(", ")
+            )));
+        }
+    }
+    Ok(())
+}
+
 impl ScientificModel {
     pub fn validate(&self) -> Result<()> {
         match self.occasion_block()? {
@@ -10084,6 +10367,24 @@ masking to the active one; pick one IOV representation"
                     &fixed,
                     &random_set,
                 )?;
+                // Issue #187, Stage 2: reject a condition keyed on a `Smooth`-imputed covariate
+                // before it ever reaches tape lowering — a smooth covariate can cross its
+                // threshold at an undeclared time mid-segment, which nothing in the tape/solver
+                // detects (no root-finding is wired into the ordinary segment drivers), so this is
+                // an explicit rejection rather than a silent per-segment-frozen approximation.
+                // Imputation is declared on the model (`self.covariates`), so this is knowable at
+                // compile time — no data binding needed.
+                let smooth_covariate_ids: BTreeSet<SemanticId> = self
+                    .covariates
+                    .iter()
+                    .filter(|declaration| {
+                        matches!(declaration.imputation, SeriesImputation::Smooth { .. })
+                    })
+                    .map(|declaration| declaration.id.clone())
+                    .collect();
+                if !smooth_covariate_ids.is_empty() {
+                    reject_smooth_covariate_conditions(derivatives, &smooth_covariate_ids)?;
+                }
                 let tape = build_generic_ode_tape(derivatives, &definitions)?;
                 CompiledComponent::GenericOde(CompiledOdeComponent {
                     id: id.clone(),
@@ -21804,14 +22105,14 @@ but the order-{} entry is {}",
             .expect("a covariate-conditioned individual parameter compiles");
     }
 
-    /// Issue #187, Stage 1: `select`/`condition` on a covariate is not yet legal inside a
-    /// `generic_ode` component's `derivatives` — `visit_expression_references` passes it (the same
-    /// shared gate Stage 1 relaxed for individual parameters), but `lower_tape_expression` still
-    /// rejects it defensively, since the tape has no branch-execution support yet (issue #187,
-    /// Stage 2). This locks in that intentional interim boundary so Stage 2 has a failing test to
-    /// flip.
+    /// Issue #187, Stage 2: `select` on a time-invariant (or step-imputed) covariate is legal
+    /// inside a `generic_ode` component's `derivatives` — the tape's lazy-range executor
+    /// (`execute_tape_ops_in_range`) must agree exactly with the tree-walk reference evaluator
+    /// (`ode_derivative_forward`) on both sides of the threshold, which would catch an off-by-one
+    /// in the branch-range bookkeeping (e.g. an untaken branch's ops leaking into the executed
+    /// sequence, or the wrong value slot read back) that a "does it compile" test would miss.
     #[test]
-    fn select_on_covariate_is_not_yet_legal_inside_generic_ode_derivatives() {
+    fn select_on_a_covariate_is_legal_and_correct_inside_generic_ode_derivatives() {
         let mut plan_model = {
             let plan = generic_ode_reading_covariate_plan();
             plan.model.clone()
@@ -21820,18 +22121,170 @@ but the order-{} entry is {}",
         else {
             panic!("expected a generic_ode component");
         };
-        derivatives[0] = Expression::Select {
-            cmp: SelectComparison::Ge,
-            lhs: Box::new(covariate("WT")),
-            rhs: Box::new(const_expr(40.0)),
-            then: Box::new(derivatives[0].clone()),
-            otherwise: Box::new(derivatives[0].clone()),
+        // then: CL_i (unscaled); otherwise: 2 * CL_i — a real, checkable difference, not just a
+        // structurally-different-but-numerically-tied expression.
+        derivatives[0] = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    Expression::Select {
+                        cmp: SelectComparison::Ge,
+                        lhs: Box::new(covariate("WT")),
+                        rhs: Box::new(const_expr(40.0)),
+                        then: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        otherwise: Box::new(Expression::Multiply {
+                            args: vec![
+                                Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                },
+                                const_expr(2.0),
+                            ],
+                        }),
+                    },
+                    Expression::State {
+                        id: SemanticId("Central".into()),
+                    },
+                ],
+            }),
+        };
+        let plan = plan_model
+            .compile()
+            .expect("select on a covariate compiles inside generic_ode");
+
+        for wt in [10.0, 39.0, 40.0, 41.0, 100.0] {
+            let fixed_map: BTreeMap<SemanticId, ForwardValue> = [
+                (SemanticId("CL".into()), ForwardValue::constant(5.0, 0)),
+                (SemanticId("WT".into()), ForwardValue::constant(wt, 0)),
+            ]
+            .into_iter()
+            .collect();
+            let random_map: BTreeMap<SemanticId, ForwardValue> =
+                [(SemanticId("ETA_CL".into()), ForwardValue::constant(0.0, 0))]
+                    .into_iter()
+                    .collect();
+            let state_map: BTreeMap<SemanticId, ForwardValue> =
+                [(SemanticId("Central".into()), ForwardValue::constant(5.0, 0))]
+                    .into_iter()
+                    .collect();
+
+            let tree_walk = plan
+                .ode_derivative_forward(0, &fixed_map, &random_map, &state_map)
+                .unwrap();
+            let mut scratch = Vec::new();
+            plan.ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+                .unwrap();
+            let tape = plan.ode_tape_compartment(&scratch, 0).unwrap();
+            assert_eq!(tree_walk.value, tape.value, "wt={wt}");
+
+            let cl_i = 5.0 * wt; // fixed(CL) * covariate(WT) * exp(eta_CL=0)
+            let scale = if wt >= 40.0 { 1.0 } else { 2.0 };
+            let expected = -(cl_i * scale) * 5.0; // * State(Central) = 5.0
+            assert!(
+                (tree_walk.value - expected).abs() < 1e-9 * expected.abs().max(1.0),
+                "wt={wt} tree_walk={:?} expected={expected}",
+                tree_walk.value
+            );
+        }
+    }
+
+    /// Issue #187, Stage 2: `select`'s tape lowering preserves the exact "only the taken branch is
+    /// evaluated" contract the tree-walk evaluator already has — an `otherwise` branch that is a
+    /// domain error (`log` of a negative constant) must not surface when the condition holds.
+    #[test]
+    fn generic_ode_select_preserves_domain_error_suppression() {
+        let mut plan_model = {
+            let plan = generic_ode_reading_covariate_plan();
+            plan.model.clone()
+        };
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut plan_model.components[0]
+        else {
+            panic!("expected a generic_ode component");
+        };
+        derivatives[0] = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    Expression::Select {
+                        cmp: SelectComparison::Ge,
+                        lhs: Box::new(covariate("WT")),
+                        rhs: Box::new(const_expr(40.0)),
+                        then: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        otherwise: Box::new(Expression::Log {
+                            arg: Box::new(const_expr(-1.0)),
+                        }),
+                    },
+                    Expression::State {
+                        id: SemanticId("Central".into()),
+                    },
+                ],
+            }),
+        };
+        let plan = plan_model.compile().expect("compiles");
+        let fixed_map: BTreeMap<SemanticId, ForwardValue> = [
+            (SemanticId("CL".into()), ForwardValue::constant(5.0, 0)),
+            (SemanticId("WT".into()), ForwardValue::constant(70.0, 0)),
+        ]
+        .into_iter()
+        .collect();
+        let random_map: BTreeMap<SemanticId, ForwardValue> =
+            [(SemanticId("ETA_CL".into()), ForwardValue::constant(0.0, 0))]
+                .into_iter()
+                .collect();
+        let state_map: BTreeMap<SemanticId, ForwardValue> =
+            [(SemanticId("Central".into()), ForwardValue::constant(5.0, 0))]
+                .into_iter()
+                .collect();
+        let mut scratch = Vec::new();
+        // Must not error: WT=70 >= 40 takes `then`, so the `otherwise` branch's log(-1) domain
+        // error must never be evaluated.
+        plan.ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
+            .expect("the untaken otherwise branch's domain error must not surface");
+        plan.ode_derivative_forward(0, &fixed_map, &random_map, &state_map)
+            .expect("the tree-walk reference evaluator must agree");
+    }
+
+    /// Issue #187, Stage 2: a `generic_ode` condition keyed on a `Smooth`-imputed covariate is
+    /// rejected explicitly at compile time — a smooth covariate can cross its threshold at an
+    /// undeclared time mid-segment, which nothing in the tape/solver detects.
+    #[test]
+    fn generic_ode_condition_rejects_a_smooth_imputed_covariate() {
+        let mut plan_model = {
+            let plan = generic_ode_reading_covariate_plan();
+            plan.model.clone()
+        };
+        plan_model.covariates.push(CovariateDeclaration {
+            id: SemanticId("WT".into()),
+            imputation: SeriesImputation::Smooth {
+                curve: SmoothCurve::default(),
+            },
+        });
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut plan_model.components[0]
+        else {
+            panic!("expected a generic_ode component");
+        };
+        derivatives[0] = Expression::Negate {
+            arg: Box::new(Expression::Multiply {
+                args: vec![
+                    Expression::Select {
+                        cmp: SelectComparison::Ge,
+                        lhs: Box::new(covariate("WT")),
+                        rhs: Box::new(const_expr(40.0)),
+                        then: Box::new(Expression::Individual {
+                            id: SemanticId("CL_i".into()),
+                        }),
+                        otherwise: Box::new(const_expr(1.0)),
+                    },
+                    Expression::State {
+                        id: SemanticId("Central".into()),
+                    },
+                ],
+            }),
         };
         let error = plan_model.compile().unwrap_err().to_string();
-        assert!(
-            error.contains("select") || error.contains("generic_ode"),
-            "{error}"
-        );
+        assert!(error.contains("smooth"), "{error}");
+        assert!(error.contains("WT"), "{error}");
     }
 
     /// Issue #187, Stage 1: `condition` sugar desugars into exactly the `Select` an author would

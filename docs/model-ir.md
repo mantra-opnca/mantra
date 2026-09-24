@@ -113,9 +113,14 @@ the record's data (`observation`, `lloq`, `uloq`, `lag`, `has_lag`, `dt`, `summa
 effect, prediction, or state would make the branch a discontinuous function of the
 parameters, which the derivative contract does not cover, so such a model is rejected. `eq` is
 exact floating-point equality, intended for integer-valued data (zero inflation). `select` is
-legal inside likelihood expressions and individual-parameter definitions alike (issue #187,
-Stage 1); it is not yet legal inside a `generic_ode` component's `derivatives` (issue #187,
-Stage 2 — the tape has no branch-execution support yet). `lbeta`, `lgamma_p`, `lgamma_q`,
+legal inside likelihood expressions, individual-parameter definitions, and a `generic_ode`
+component's `derivatives` alike (issue #187, Stages 1–2), where its tape lowering
+(`TapeOp::Select`, `execute_tape_ops_in_range`) executes only the taken branch's own ops, exactly
+preserving the domain-error-suppression contract. A `generic_ode` condition keyed on a `Smooth`-
+imputed covariate is rejected explicitly at compile time (`reject_smooth_covariate_conditions`):
+a smooth covariate can cross its threshold at an undeclared instant mid-segment, which nothing in
+the tape/solver detects (no root-finding is wired into the ordinary segment drivers) — declare
+the covariate `step_forward`/`step_backward` instead. `lbeta`, `lgamma_p`, `lgamma_q`,
 `lgamma_ix`, `ln_lgamma_p`, `ln_lgamma_q`, `ln_lgamma_ix`, and `logsumexp` remain legal only
 inside likelihood expressions. `trigamma` has no such restriction: like `lgamma`/`digamma`, it is
 legal anywhere an expression is.
