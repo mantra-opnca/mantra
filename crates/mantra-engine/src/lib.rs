@@ -81,7 +81,8 @@ use mantra_data::{DoseAdministration, EventKind, SegmentedPopulation, SubjectEve
 use mantra_model::{
     cholesky, AdministrationRoute, CompiledComponent, DualNumber, EtaOptimizerMode,
     ExecutableModelPlan, ForwardValue, GenericOdeSolverPolicy, Grading, GradingPolicy,
-    HigherOrderDual, ResidualError, RuntimePolicy, SecondOrderDual, UnidentifiableEtaPolicy,
+    HigherOrderDual, PopulationMixture, ResidualError, RuntimePolicy, SecondOrderDual,
+    UnidentifiableEtaPolicy,
 };
 use mantra_types::{MantraError, Result, SemanticId, SubjectId};
 use rayon::prelude::*;
@@ -317,6 +318,47 @@ pub struct SubjectEvaluation {
     pub identified_dimensions: Option<usize>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clamped_etas: Vec<String>,
+    /// Present only when `model.population_mixture` is declared (issue #175): the full per-class
+    /// breakdown behind the fields above, which report the marginalized/MAP-class summary — see
+    /// `SubjectMixtureEvaluation`'s own doc comment for exactly what the outer fields mean in that
+    /// case.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixture: Option<SubjectMixtureEvaluation>,
+}
+
+/// A subject's evaluation under a `population_mixture` (issue #175): every declared class's own
+/// full `SubjectEvaluation` (that class's `eta`/`conditional_nll`/`laplace_nll`/etc., exactly as
+/// if the class's overrides were the whole model), its mixing weight, and its posterior
+/// probability `P(k | y_i) = w_k * exp(-laplace_nll_ik) / sum_j w_j * exp(-laplace_nll_ij)`.
+///
+/// The *outer* `SubjectEvaluation`'s `laplace_nll` is the true marginal
+/// `-logsumexp_k(ln w_k - laplace_nll_ik)` — the only field every consumer summing across
+/// subjects for a population objective *value* (e.g. `Rtr`'s trust-region acceptance test) needs
+/// to be correct; `conditional_nll`, `eta`, `hessian_log_determinant`, `gradient_norm`, and
+/// `predictions` are the MAP class's own values (posterior-highest `k`), a reasonable single-point
+/// summary for reporting/diagnostics but not a further marginal quantity of their own.
+/// `converged` is true only when every class's own conditional-mode search converged — the
+/// marginal is not trustworthy otherwise.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectMixtureEvaluation {
+    pub classes: Vec<SubjectMixtureClassEvaluation>,
+    /// The class with the highest posterior probability — the outer `SubjectEvaluation`'s
+    /// `eta`/`conditional_nll`/etc. are exactly this class's own.
+    pub map_class: SemanticId,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectMixtureClassEvaluation {
+    pub class: SemanticId,
+    /// This class's mixing weight `w_k` — `MixtureWeights::Fixed`'s own value, or
+    /// `MixtureWeights::Fit`'s current `initial` (issue #175: no fitter has adjusted it yet).
+    pub weight: f64,
+    /// The posterior probability `P(k | y_i)` this subject belongs to this class, given the
+    /// data — the paper's (Krzyzanski 2026) Fig. 5 classification quantity.
+    pub posterior_probability: f64,
+    pub evaluation: SubjectEvaluation,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -569,6 +611,32 @@ pub fn reject_iov_lumped(model: &ExecutableModelPlan, entry_point: &str) -> Resu
             "{entry_point} does not support iov_lumped declarations, which require per-occasion-\
 segment masked evaluation; use mantra_engine::iov_lumped::simulate_subject_with_iov_lumped \
 (issue #183 research spike)"
+        )));
+    }
+    Ok(())
+}
+
+/// Rejects a `population_mixture`-bearing plan at a *fitting* entry point (issue #175). Point
+/// evaluation/simulation of a mixture model IS supported (`evaluate_subject_seeded`/
+/// `evaluate_population_with_predicted_seed`/`simulate_population_stochastic` marginalize over
+/// classes correctly), but no optimizer's gradient/Hessian machinery
+/// (`mantra-information`'s implicit-function-theorem closures) has been extended to differentiate
+/// the K-way `logsumexp` marginalization yet — an optimizer that silently used a single-class
+/// gradient/Hessian while `evaluate_population_with_predicted_seed`'s trust-region acceptance
+/// check compared the true mixture-marginalized objective value would not fail loudly; it would
+/// converge to a point that is not actually stationary for the real objective, which is exactly
+/// the kind of silently-wrong scientific kernel this project's invariants prohibit. Every fitting
+/// entry point must call this explicitly (issue #175 tracks the follow-up gradient/Hessian work).
+pub fn reject_population_mixture_for_fitting(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if model.population_mixture.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not yet support fitting a population_mixture model (issue #175): \
+class-marginalized gradients/Hessians are not implemented, so no optimizer can safely use this \
+plan yet — evaluate_subject_seeded/evaluate_population_with_predicted_seed/simulation already \
+support it for point evaluation, diagnostics, and simulation"
         )));
     }
     Ok(())
@@ -5398,6 +5466,7 @@ fn evaluate_subject_detailed_inner(
             predictions: carrier.predictions,
             identified_dimensions: Some(0),
             clamped_etas,
+            mixture: None,
         });
     }
 
@@ -5626,6 +5695,7 @@ fn evaluate_subject_detailed_inner(
             predictions: carrier.predictions,
             identified_dimensions: Some(q_a),
             clamped_etas: subspace.clamped_names,
+            mixture: None,
         });
     }
 
@@ -5824,6 +5894,7 @@ fn evaluate_subject_detailed_inner(
             None
         },
         clamped_etas: Vec::new(),
+        mixture: None,
     })
 }
 
@@ -5844,12 +5915,122 @@ pub fn evaluate_subject_seeded(
     seed: Option<&[f64]>,
 ) -> Result<SubjectEvaluation> {
     reject_occasion_level_random_effects(model, "evaluate_subject_seeded")?;
+    if let Some(mixture) = &model.population_mixture {
+        return evaluate_subject_seeded_mixture(model, mixture, subject, policy, seed);
+    }
     evaluate_subject_detailed_seeded(model, subject, policy, seed).map_err(|failure| {
         MantraError::Numerical(format!(
             "subject {} failed during {:?}: {} (hint: to accept this failure and continue evaluating remaining subjects that support a stable model, rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in does not fix the error, it accepts and reports it)",
             failure.subject.0, failure.stage, failure.message
         ))
     })
+}
+
+/// The reporting/point-evaluation path for a `population_mixture`-bearing plan (issue #175):
+/// runs the *unmodified* per-subject conditional-mode search once per declared class (each pass
+/// on a plan bound to that class via `ExecutableModelPlan::with_mixture_class`, with that class's
+/// `random_effect_covariance_overrides` applied first via `with_omega` when declared), then
+/// combines the marginal `laplace_nll = -logsumexp_k(ln w_k - laplace_nll_ik)` — see
+/// `SubjectMixtureEvaluation`'s own doc comment for exactly what the returned `SubjectEvaluation`'s
+/// non-mixture fields mean. Calls `evaluate_subject_detailed_seeded` directly (not
+/// `evaluate_subject_seeded`) for each class pass: the per-class plan still carries
+/// `population_mixture` (only `resolved_mixture_class` changes), so routing back through
+/// `evaluate_subject_seeded`'s own dispatch would recurse into this same branch forever.
+///
+/// **No gradient/Hessian support** (issue #175's deferred follow-up): this is exactly why every
+/// fitting entry point calls `mantra_engine::reject_population_mixture_for_fitting` before ever
+/// reaching here — this function's `laplace_nll` is the true marginal value, safe for any caller
+/// that only needs the *objective value* (e.g. as a validated qualitative sanity check, or when
+/// used outside the accept/reject compare that assumes an accompanying gradient), but the fitters
+/// wired today drive their steps from a *separate* analytic gradient/Hessian path
+/// (`mantra-information`) that does not know about `population_mixture` at all.
+fn evaluate_subject_seeded_mixture(
+    model: &ExecutableModelPlan,
+    mixture: &PopulationMixture,
+    subject: &SubjectEvents,
+    policy: &RuntimePolicy,
+    seed: Option<&[f64]>,
+) -> Result<SubjectEvaluation> {
+    let weights = mixture.weights.values();
+    let subject_block_id = model
+        .model
+        .random_effects
+        .iter()
+        .find(|block| block.level.is_subject())
+        .map(|block| block.id.clone());
+    let mut classes = Vec::with_capacity(mixture.classes.len());
+    for (class, &weight) in mixture.classes.iter().zip(weights) {
+        let class_model = match subject_block_id
+            .as_ref()
+            .and_then(|id| class.random_effect_covariance_overrides.get(id))
+        {
+            Some(override_matrix) => model.with_omega(override_matrix)?,
+            None => model.clone(),
+        };
+        let class_model = class_model.with_mixture_class(&class.id)?;
+        let evaluation = evaluate_subject_detailed_seeded(&class_model, subject, policy, seed)
+            .map_err(|failure| {
+                MantraError::Numerical(format!(
+                    "subject {} failed evaluating mixture class {} during {:?}: {} (hint: to \
+accept this failure and continue evaluating remaining subjects that support a stable model, \
+rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in \
+does not fix the error, it accepts and reports it)",
+                    failure.subject.0, class.id.0, failure.stage, failure.message
+                ))
+            })?;
+        classes.push((class.id.clone(), weight, evaluation));
+    }
+    let ln_terms: Vec<f64> = classes
+        .iter()
+        .map(|(_, weight, evaluation)| weight.ln() - evaluation.laplace_nll)
+        .collect();
+    let log_marginal = logsumexp_f64(&ln_terms);
+    let marginal_laplace_nll = -log_marginal;
+    let mut map_index = 0;
+    let mut map_posterior = f64::NEG_INFINITY;
+    let mixture_classes: Vec<SubjectMixtureClassEvaluation> = classes
+        .into_iter()
+        .zip(ln_terms)
+        .enumerate()
+        .map(|(index, ((class, weight, evaluation), ln_term))| {
+            let posterior_probability = (ln_term - log_marginal).exp();
+            if posterior_probability > map_posterior {
+                map_posterior = posterior_probability;
+                map_index = index;
+            }
+            SubjectMixtureClassEvaluation {
+                class,
+                weight,
+                posterior_probability,
+                evaluation,
+            }
+        })
+        .collect();
+    let map = &mixture_classes[map_index];
+    let mut outer = map.evaluation.clone();
+    outer.laplace_nll = marginal_laplace_nll;
+    outer.converged = mixture_classes.iter().all(|c| c.evaluation.converged);
+    outer.mixture = Some(SubjectMixtureEvaluation {
+        map_class: map.class.clone(),
+        classes: mixture_classes,
+    });
+    Ok(outer)
+}
+
+/// Plain-`f64` `logsumexp`, stable against overflow via the max-subtraction trick — the reporting
+/// path's sibling of `hidden_markov.rs`'s `DualNumber`-generic `logsumexp` (issue #175): no
+/// derivative propagation needed here, since this function backs only point evaluation/reporting,
+/// never the fitter's gradient/Hessian path (see `evaluate_subject_seeded_mixture`'s doc comment).
+fn logsumexp_f64(terms: &[f64]) -> f64 {
+    let max = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    if !max.is_finite() {
+        return max;
+    }
+    max + terms
+        .iter()
+        .map(|term| (term - max).exp())
+        .sum::<f64>()
+        .ln()
 }
 
 /// Per-subject conditional-mode ("EBE") warm-start store shared across a fit's outer
@@ -9836,5 +10017,189 @@ mod tests {
                 prediction.prediction
             );
         }
+    }
+
+    // --- issue #175: population mixture reporting-path marginalization ---
+
+    /// The standard oral one-compartment fixture, with `CL_i` rewritten to a `mixture_condition`
+    /// picking a very different clearance per class (2.0 vs 8.0 L/h, `ETA_CL` still applied on
+    /// top), and a 2-class `population_mixture` ("SLOW"/"FAST", fixed 50/50 weights) declared.
+    fn mixture_fixture() -> ExecutableModelPlan {
+        use mantra_model::{
+            Expression, MixtureClass, MixtureConditionTarget, MixtureWeights, PopulationMixture,
+        };
+        let mut package = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package;
+        package.scientific_model.population_mixture = Some(PopulationMixture {
+            id: SemanticId("COHORT".into()),
+            classes: vec![
+                MixtureClass {
+                    id: SemanticId("SLOW".into()),
+                    random_effect_covariance_overrides: BTreeMap::new(),
+                },
+                MixtureClass {
+                    id: SemanticId("FAST".into()),
+                    random_effect_covariance_overrides: BTreeMap::new(),
+                },
+            ],
+            weights: MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        });
+        package.scientific_model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                Expression::MixtureCondition {
+                    target: Box::new(MixtureConditionTarget {
+                        mixture: SemanticId("COHORT".into()),
+                        equal_to: Some(SemanticId("SLOW".into())),
+                        not_equal_to: None,
+                    }),
+                    then: Box::new(Expression::Constant { value: 2.0 }),
+                    otherwise: Box::new(Expression::Constant { value: 8.0 }),
+                },
+                Expression::Exp {
+                    arg: Box::new(Expression::RandomEffect {
+                        id: SemanticId("ETA_CL".into()),
+                    }),
+                },
+            ],
+        };
+        package.compile().expect("mixture fixture compiles")
+    }
+
+    /// A bolus at `t=0` and one observation at `t=4` — enough for a non-degenerate conditional
+    /// mode under either class.
+    fn mixture_fixture_subject() -> SubjectEvents {
+        SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: 0.0,
+                    order: Some(0),
+                    source_row: 0,
+                    event: EventKind::ExtravascularDose { amount: 100.0 },
+                },
+                EventRecord {
+                    endpoint: None,
+                    subject: SubjectId("s1".into()),
+                    time: 4.0,
+                    order: None,
+                    source_row: 1,
+                    event: EventKind::Observation { value: 1.2 },
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn evaluate_subject_seeded_marginalizes_over_mixture_classes() {
+        let model = mixture_fixture();
+        let subject = mixture_fixture_subject();
+        let policy = RuntimePolicy::default();
+
+        let slow_model = model
+            .with_mixture_class(&SemanticId("SLOW".into()))
+            .unwrap();
+        let fast_model = model
+            .with_mixture_class(&SemanticId("FAST".into()))
+            .unwrap();
+        let slow_eval = evaluate_subject_detailed_seeded(&slow_model, &subject, &policy, None)
+            .expect("slow class evaluates");
+        let fast_eval = evaluate_subject_detailed_seeded(&fast_model, &subject, &policy, None)
+            .expect("fast class evaluates");
+
+        let ln_terms = [
+            0.5_f64.ln() - slow_eval.laplace_nll,
+            0.5_f64.ln() - fast_eval.laplace_nll,
+        ];
+        let expected_marginal = -logsumexp_f64(&ln_terms);
+        let log_marginal = -expected_marginal;
+        let expected_posterior_slow = (ln_terms[0] - log_marginal).exp();
+        let expected_posterior_fast = (ln_terms[1] - log_marginal).exp();
+
+        let evaluation = evaluate_subject_seeded(&model, &subject, &policy, None)
+            .expect("mixture subject evaluates");
+
+        assert!(
+            (evaluation.laplace_nll - expected_marginal).abs() < 1e-9,
+            "got {}, expected {expected_marginal}",
+            evaluation.laplace_nll
+        );
+
+        let mixture = evaluation.mixture.as_ref().expect("mixture detail present");
+        assert_eq!(mixture.classes.len(), 2);
+        let posterior_sum: f64 = mixture
+            .classes
+            .iter()
+            .map(|c| c.posterior_probability)
+            .sum();
+        assert!(
+            (posterior_sum - 1.0).abs() < 1e-9,
+            "posteriors summed to {posterior_sum}"
+        );
+        let slow = mixture
+            .classes
+            .iter()
+            .find(|c| c.class.0 == "SLOW")
+            .unwrap();
+        let fast = mixture
+            .classes
+            .iter()
+            .find(|c| c.class.0 == "FAST")
+            .unwrap();
+        assert!((slow.posterior_probability - expected_posterior_slow).abs() < 1e-9);
+        assert!((fast.posterior_probability - expected_posterior_fast).abs() < 1e-9);
+        assert!((slow.evaluation.laplace_nll - slow_eval.laplace_nll).abs() < 1e-12);
+        assert!((fast.evaluation.laplace_nll - fast_eval.laplace_nll).abs() < 1e-12);
+        assert_eq!(
+            evaluation.converged,
+            slow_eval.converged && fast_eval.converged
+        );
+        let map = if expected_posterior_slow >= expected_posterior_fast {
+            "SLOW"
+        } else {
+            "FAST"
+        };
+        assert_eq!(mixture.map_class.0, map);
+        assert_eq!(
+            evaluation.eta,
+            if map == "SLOW" {
+                slow_eval.eta
+            } else {
+                fast_eval.eta
+            }
+        );
+    }
+
+    #[test]
+    fn evaluate_population_with_predicted_seed_sums_mixture_marginal_laplace_nll() {
+        let model = mixture_fixture();
+        let subject = mixture_fixture_subject();
+        let population = SegmentedPopulation {
+            total_records: subject.events.len(),
+            subjects: vec![subject],
+            declarations: Default::default(),
+        };
+        let policy = RuntimePolicy::default();
+        let evaluation =
+            evaluate_population_with_predicted_seed(&model, &population, &policy, None, None)
+                .expect("mixture population evaluates");
+        assert_eq!(evaluation.status, PopulationStatus::Converged);
+        let expected: f64 = evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
+        assert!((evaluation.objective_value().unwrap() - expected).abs() < 1e-12);
+        assert!(evaluation.subjects[0].mixture.is_some());
+    }
+
+    #[test]
+    fn reject_population_mixture_for_fitting_rejects_a_mixture_bearing_plan() {
+        let model = mixture_fixture();
+        let error =
+            reject_population_mixture_for_fitting(&model, "some_fit_entry_point").unwrap_err();
+        assert!(error.to_string().contains("does not yet support fitting"));
     }
 }

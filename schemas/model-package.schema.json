@@ -2782,15 +2782,23 @@
         },
         {
           "additionalProperties": false,
-          "description": "K probabilities on the open simplex, fit jointly on the additive-log-ratio chart via\n`mantra_manifolds::probability_simplex`.",
+          "description": "K probabilities on the open simplex, fit jointly on the additive-log-ratio chart via\n`mantra_manifolds::probability_simplex`. `initial` is the current/starting point — read by\nevaluation, simulation, and diagnostics exactly like `PopulationParameter.value` is for an\nordinary fixed effect, and by the (not yet implemented) fitter as its starting iterate.\nMust sum to 1 within tolerance and have one entry per class, same as `Fixed`.",
           "properties": {
+            "initial": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
             "kind": {
               "const": "fit",
               "type": "string"
             }
           },
           "required": [
-            "kind"
+            "kind",
+            "initial"
           ],
           "type": "object"
         }

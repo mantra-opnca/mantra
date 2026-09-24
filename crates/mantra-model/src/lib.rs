@@ -1951,8 +1951,23 @@ pub enum MixtureWeights {
     /// (`check_structure`); never touched by the fitter.
     Fixed { values: Vec<f64> },
     /// K probabilities on the open simplex, fit jointly on the additive-log-ratio chart via
-    /// `mantra_manifolds::probability_simplex`.
-    Fit,
+    /// `mantra_manifolds::probability_simplex`. `initial` is the current/starting point — read by
+    /// evaluation, simulation, and diagnostics exactly like `PopulationParameter.value` is for an
+    /// ordinary fixed effect, and by the (not yet implemented) fitter as its starting iterate.
+    /// Must sum to 1 within tolerance and have one entry per class, same as `Fixed`.
+    Fit { initial: Vec<f64> },
+}
+
+impl MixtureWeights {
+    /// The current point — `values` for `Fixed`, `initial` for `Fit` — in declared class order.
+    /// What evaluation/simulation/diagnostics read; the (not yet implemented) fitter reads `Fit`'s
+    /// `initial` as its starting iterate and never touches `Fixed`.
+    pub fn values(&self) -> &[f64] {
+        match self {
+            MixtureWeights::Fixed { values } => values,
+            MixtureWeights::Fit { initial } => initial,
+        }
+    }
 }
 
 /// One class of a `PopulationMixture` (issue #175).
@@ -3686,6 +3701,16 @@ pub struct ExecutableModelPlan {
     /// never collide with a declared `PopulationParameter` id; `with_covariates` rejects that
     /// explicitly rather than letting one silently shadow the other.
     pub resolved_covariates: BTreeMap<SemanticId, f64>,
+    /// Which `population_mixture` class the current evaluation pass belongs to (issue #175),
+    /// keyed by `mixture_class_equality_synthetic_id(mixture, class)` for every declared class —
+    /// exactly one entry at `1.0`, the rest at `0.0`. Empty for every plan `compile()` produces
+    /// and for every model without a `population_mixture` — a provable no-op for every consumer.
+    /// Kept as its own field rather than folded into `resolved_covariates`
+    /// (`ExecutableModelPlan::with_mixture_class`'s own doc comment explains why: unlike a
+    /// covariate, which resolution binds once per subject, a mixture class changes every
+    /// evaluation pass within the same subject, and `with_covariates` *replaces* its map wholesale
+    /// — reusing it here would silently wipe a subject's already-bound covariate values).
+    pub resolved_mixture_class: BTreeMap<SemanticId, f64>,
     /// Covariate ids resolved against a declared **event series** rather than a time-invariant
     /// declaration (issue #60, Stage 2), mapping covariate id to the underlying series id. Empty
     /// for every plan `compile()` produces and for every subject with only time-invariant
@@ -4408,6 +4433,42 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         }
         let mut plan = self.clone();
         plan.resolved_covariates = covariates.clone();
+        Ok(plan)
+    }
+
+    /// Binds this evaluation pass to one class of the plan's `population_mixture` (issue #175):
+    /// sets `resolved_mixture_class` to `class`'s synthetic id at `1.0` and every sibling class's
+    /// at `0.0`, so every `Expression::MixtureClassEquals` leaf (desugared from `mixture_select`/
+    /// `mixture_condition`, everywhere they were authored) resolves correctly for this pass. Kept
+    /// as its own field/setter rather than reusing `with_covariates` (see `resolved_mixture_class`'s
+    /// own doc comment) precisely because a mixture class changes every pass *within* one subject
+    /// — `with_covariates` replaces its whole map once per subject, which would silently wipe an
+    /// already-bound covariate value if reused here. Errors if the plan declares no
+    /// `population_mixture` or `class` doesn't name one of its declared classes — both should be
+    /// unreachable given `compile()`'s own `validate_population_mixture`, but a caller error here
+    /// must never silently evaluate every class as if it were class 0.
+    pub fn with_mixture_class(&self, class: &SemanticId) -> Result<Self> {
+        let mixture = self.population_mixture.as_ref().ok_or_else(|| {
+            MantraError::Validation(
+                "with_mixture_class called on a plan with no population_mixture".into(),
+            )
+        })?;
+        if !mixture.classes.iter().any(|declared| &declared.id == class) {
+            return Err(MantraError::Validation(format!(
+                "population mixture {} has no class {}",
+                mixture.id.0, class.0
+            )));
+        }
+        let mut plan = self.clone();
+        plan.resolved_mixture_class = mixture
+            .classes
+            .iter()
+            .map(|declared| {
+                let synthetic = mixture_class_equality_synthetic_id(&mixture.id, &declared.id);
+                let value = if declared.id == *class { 1.0 } else { 0.0 };
+                (synthetic, value)
+            })
+            .collect();
         Ok(plan)
     }
 
@@ -10128,6 +10189,14 @@ declares no population_mixture",
         }
         return Ok(());
     };
+    if occasion.is_some() {
+        return Err(MantraError::Unsupported(
+            "population_mixture and an occasion-level random-effect block are mutually exclusive \
+on one model (issue #175) — mixture-class marginalization has no occasion-aware execution path \
+yet; pick one"
+                .into(),
+        ));
+    }
     require_unique(identifiers, &mixture.id, "population mixture")?;
     if mixture.classes.len() < 2 {
         return Err(MantraError::Validation(
@@ -10152,31 +10221,29 @@ declares no population_mixture",
             validate_covariance(covariance, target.effects.len(), true)?;
         }
     }
-    match &mixture.weights {
-        MixtureWeights::Fixed { values } => {
-            if values.len() != mixture.classes.len() {
-                return Err(MantraError::Validation(format!(
-                    "population_mixture declares {} classes but {} fixed weights",
-                    mixture.classes.len(),
-                    values.len()
-                )));
-            }
-            for &weight in values {
-                if !weight.is_finite() || weight <= 0.0 {
-                    return Err(MantraError::Validation(
-                        "population_mixture fixed weights must be finite and strictly positive"
-                            .into(),
-                    ));
-                }
-            }
-            let total: f64 = values.iter().sum();
-            if (total - 1.0).abs() > 1e-6 {
-                return Err(MantraError::Validation(format!(
-                    "population_mixture fixed weights summed to {total}, expected 1.0"
-                )));
-            }
+    let (values, kind) = match &mixture.weights {
+        MixtureWeights::Fixed { values } => (values, "fixed"),
+        MixtureWeights::Fit { initial } => (initial, "fit initial"),
+    };
+    if values.len() != mixture.classes.len() {
+        return Err(MantraError::Validation(format!(
+            "population_mixture declares {} classes but {} {kind} weights",
+            mixture.classes.len(),
+            values.len()
+        )));
+    }
+    for &weight in values {
+        if !weight.is_finite() || weight <= 0.0 {
+            return Err(MantraError::Validation(format!(
+                "population_mixture {kind} weights must be finite and strictly positive"
+            )));
         }
-        MixtureWeights::Fit => {}
+    }
+    let total: f64 = values.iter().sum();
+    if (total - 1.0).abs() > 1e-6 {
+        return Err(MantraError::Validation(format!(
+            "population_mixture {kind} weights summed to {total}, expected 1.0"
+        )));
     }
     for (referenced_mixture, referenced_class) in mixture_class_references(model)? {
         if referenced_mixture != mixture.id {
@@ -11896,6 +11963,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             omega_held: Vec::new(),
             pi_held: Vec::new(),
             resolved_covariates: BTreeMap::new(),
+            resolved_mixture_class: BTreeMap::new(),
             series_backed_covariates: BTreeMap::new(),
             series_backed_categorical_covariates: BTreeMap::new(),
             covariate_imputations,
@@ -16682,23 +16750,26 @@ covariate, issue #187), which is resolved once at t=0, not once per solver segme
         Ok(scoped)
     }
 
-    /// Merges `self.resolved_covariates` into a `fixed`-shaped value map, at the same derivative
-    /// width the map already carries (issue #60, Stage 1) — every "individual values" entry
-    /// point's own `fixed` assembly from `model.parameters` calls this, since
-    /// `Expression::Covariate` resolves through that same runtime map (see its doc comment). A
-    /// covariate value carries an all-zero derivative row: it is data, never a function of the
-    /// parameters, exactly like a `Constant` expression node. A no-op when `fixed` is empty (no
-    /// declared parameters to read the width from) or `resolved_covariates` is empty (`eta`-only
-    /// evaluation, e.g. compile()'s own zero-point self-check, or a model that reads no
-    /// covariate) — a provable no-op for every existing caller until `with_covariates` is used.
+    /// Merges `self.resolved_covariates` and `self.resolved_mixture_class` (issue #175) into a
+    /// `fixed`-shaped value map, at the same derivative width the map already carries (issue #60,
+    /// Stage 1) — every "individual values" entry point's own `fixed` assembly from
+    /// `model.parameters` calls this, since `Expression::Covariate`/`Expression::
+    /// MixtureClassEquals` both resolve through that same runtime map (see their own doc
+    /// comments). A value carries an all-zero derivative row: it is data (or, for a mixture-class
+    /// flag, an engine-driven sweep constant), never a function of the parameters, exactly like a
+    /// `Constant` expression node. A no-op when `fixed` is empty (no declared parameters to read
+    /// the width from) or both maps are empty (`eta`-only evaluation, e.g. compile()'s own
+    /// zero-point self-check, or a model that reads neither) — a provable no-op for every existing
+    /// caller until `with_covariates`/`with_mixture_class` is used.
     fn extend_fixed_with_covariates<T: DualNumber>(&self, fixed: &mut BTreeMap<SemanticId, T>) {
-        if self.resolved_covariates.is_empty() {
+        if self.resolved_covariates.is_empty() && self.resolved_mixture_class.is_empty() {
             return;
         }
         let dimension = fixed.values().next().map_or(0, DualNumber::dimension);
         fixed.extend(
             self.resolved_covariates
                 .iter()
+                .chain(self.resolved_mixture_class.iter())
                 .map(|(id, value)| (id.clone(), T::constant(*value, dimension))),
         );
     }

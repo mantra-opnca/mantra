@@ -328,6 +328,7 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
+    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_with_optimizer")?;
     // Issues #199/#210: held-nonzero structural/residual/Omega/Pi parameters are supported end to
     // end for every `OptimizerKind` below, including `JointSimultaneous` (routing through the
     // free-coordinate-aware exact closure in `mantra-information`); a held-zero Omega group, and
@@ -2325,6 +2326,7 @@ pub fn fit_natural_gradient(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_natural_gradient")?;
+    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_natural_gradient")?;
     run_descent(
         initial,
         population,
@@ -2378,6 +2380,7 @@ pub fn fit_euclidean(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_euclidean")?;
+    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_euclidean")?;
     validate_fixed_effect_metric("fit_euclidean", config)?;
     run_descent(
         initial,
@@ -2424,6 +2427,7 @@ pub fn fit_fisher(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_fisher")?;
+    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_fisher")?;
     run_descent(
         initial,
         population,

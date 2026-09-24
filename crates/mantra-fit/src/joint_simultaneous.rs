@@ -928,6 +928,10 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         "fit_joint_simultaneous_experimental",
     )?;
+    mantra_engine::reject_population_mixture_for_fitting(
+        initial,
+        "fit_joint_simultaneous_experimental",
+    )?;
     // Issue #210: this optimizer's own theta assembly (`subject_joint_blocks_at`,
     // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) is now fully
     // free-coordinate-aware, closing out the #199 follow-up for `JointSimultaneous`. A held-zero
