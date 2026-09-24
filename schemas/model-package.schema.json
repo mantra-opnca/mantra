@@ -288,6 +288,14 @@
       ],
       "type": "object"
     },
+    "CategoricalComparison": {
+      "description": "The comparison [`Expression::CategoricalSelect`] applies between a categorical covariate's\nresolved label and a literal (issue #187, Stage 3). Only equality/inequality — a declared\nlabel set has no ordering, unlike [`SelectComparison`]'s numeric `gt`/`ge`.",
+      "enum": [
+        "eq",
+        "ne"
+      ],
+      "type": "string"
+    },
     "CovarianceReplicationGroup": {
       "additionalProperties": false,
       "description": "A \"same\"-style covariance replication (issue #98, landed for #183 in issue #186): declares that\none or more diagonal sub-blocks of the owning `RandomEffectBlock`'s own `covariance` are not\nindependently fit but exactly mirror another sub-block's value, with zero covariance to\neverything else. Restricted to whole diagonal sub-blocks — not a generic per-scalar tie, and\nnot #98's still-open \"factor\"/relational (`lt`/`le`/`gt`/`ge`) forms.",
@@ -1602,6 +1610,78 @@
           "required": [
             "op",
             "test_value",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Compares a declared categorical covariate's resolved label against a literal, never a\nnested expression (issue #187, Stage 3) — structurally, a label can never occupy an\n`Expression` slot reachable by arithmetic, unlike a hypothetical freestanding categorical\nleaf, which would need defensive rejection from every arithmetic operator instead.\n`covariate`/`value` are data — never a function of the parameters — resolved once per\nsubject (`ExecutableModelPlan::with_categorical_covariates`), which eliminates this node\nentirely by substituting whichever branch its comparison picks (`resolve_categorical_\nselects`) before any evaluator runs — so, unlike numeric `select`, it carries no\nderivative/tape-lowering code of its own and never appears in a per-subject-bound plan.\nLegal in individual-parameter expressions; not yet legal inside a likelihood expression or\na `generic_ode` component's `derivatives` (issue #187, Stage 3 scope).",
+          "properties": {
+            "cmp": {
+              "$ref": "#/$defs/CategoricalComparison"
+            },
+            "covariate": {
+              "type": "string"
+            },
+            "op": {
+              "const": "categorical_select",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "covariate",
+            "cmp",
+            "value",
+            "then",
+            "otherwise"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Structural, non-DSL sugar for [`Expression::CategoricalSelect`] (issue #187, Stage 3),\nexactly one of `equal_to`/`not_equal_to` present — the categorical analogue of\n`Expression::Condition`, desugared by the same `desugar_condition_sugar` pass and never\nsurviving to appear in a compiled `ExecutableModelPlan`.",
+          "properties": {
+            "covariate": {
+              "type": "string"
+            },
+            "equal_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "not_equal_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "op": {
+              "const": "categorical_condition",
+              "type": "string"
+            },
+            "otherwise": {
+              "$ref": "#/$defs/Expression"
+            },
+            "then": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "op",
+            "covariate",
             "then",
             "otherwise"
           ],

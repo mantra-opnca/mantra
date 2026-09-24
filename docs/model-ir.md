@@ -147,6 +147,38 @@ weight threshold:
 }
 ```
 
+`categorical_select` — `{"op": "categorical_select", "covariate", "cmp": "eq"|"ne", "value":
+<string>, "then", "otherwise"}` and its sugar `categorical_condition` — `{"op":
+"categorical_condition", "covariate", "<one of: equal_to | not_equal_to>": <string>, "then",
+"otherwise"}` — the categorical analogue of `select`/`condition` (issue #187, Stage 3): compares a
+declared categorical covariate's resolved label against a string literal, never a nested
+expression, since a label can never occupy an `Expression` slot reachable by arithmetic (unlike a
+hypothetical freestanding categorical leaf, which would need defensive rejection from every
+arithmetic operator instead). Unlike numeric `select`, a categorical comparison has no evaluator
+support of its own: `ExecutableModelPlan::with_categorical_covariates` resolves it once per
+subject, *before* any evaluator runs, by substituting whichever branch its comparison picks
+(`resolve_categorical_selects`) — the bind-time analogue of `desugar_condition_sugar`'s
+compile-time `select` rewrite. `categorical_condition` desugars into `categorical_select` at
+compile time, same as `condition` into `select`. Legal only inside individual-parameter
+expressions for now — rejected inside a likelihood expression and inside a `generic_ode`
+component's `derivatives` (`reject_categorical_selects_outside_individual_parameters`), since
+`with_categorical_covariates` only rewrites `individual_parameter_definitions`. **Not yet wired
+into the data-binding/CLI pipeline**: `mantra_data::CovariateDeclaration` still accepts only
+`Numeric` values, so `categorical_select`/`categorical_condition` are reachable today only by
+constructing a `ScientificModel`/`ExecutableModelPlan` directly and calling
+`with_categorical_covariates` by hand — `mantra-engine`'s per-subject binding pipeline (the ~20
+`with_covariates` call sites across `simulate`/`evaluate-population`/diagnostics) does not yet
+call it. Example — a formulation-coded bioavailability difference:
+```json
+{
+  "op": "categorical_condition",
+  "covariate": "FORM",
+  "equal_to": "iv",
+  "then": {"op": "constant", "value": 1.0},
+  "otherwise": {"op": "individual", "id": "F_oral"}
+}
+```
+
 Compilation resolves the graph into an `ExecutableModelPlan`. The current executable
 subset is exactly one structural component — the analytical linear one-compartment
 kind (`one_compartment_linear`), the analytical linear mammillary kind

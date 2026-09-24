@@ -576,6 +576,40 @@ pub struct ConditionThreshold {
     pub not_equal_to: Option<f64>,
 }
 
+/// The comparison [`Expression::CategoricalSelect`] applies between a categorical covariate's
+/// resolved label and a literal (issue #187, Stage 3). Only equality/inequality — a declared
+/// label set has no ordering, unlike [`SelectComparison`]'s numeric `gt`/`ge`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CategoricalComparison {
+    Eq,
+    Ne,
+}
+
+/// The fields of [`Expression::CategoricalSelect`] boxed as one unit purely to keep `Expression`'s
+/// overall size down (issue #187, Stage 3); `#[serde(flatten)]` keeps them flat, direct siblings
+/// of `then`/`otherwise` on the wire, exactly as if they were declared directly on the variant.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct CategoricalTarget {
+    pub covariate: SemanticId,
+    pub cmp: CategoricalComparison,
+    pub value: String,
+}
+
+/// The fields of [`Expression::CategoricalCondition`] sugar, boxed as one unit for the same
+/// reason as [`CategoricalTarget`]. Exactly one of `equal_to`/`not_equal_to` must be present
+/// (validated by `desugar_condition_sugar`, not by this type itself).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct CategoricalConditionTarget {
+    pub covariate: SemanticId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equal_to: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_equal_to: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Expression {
@@ -827,6 +861,38 @@ pub enum Expression {
         // `large_enum_variant` lint against `TransformBothSides`.
         #[serde(flatten)]
         threshold: Box<ConditionThreshold>,
+        then: Box<Expression>,
+        otherwise: Box<Expression>,
+    },
+    /// Compares a declared categorical covariate's resolved label against a literal, never a
+    /// nested expression (issue #187, Stage 3) — structurally, a label can never occupy an
+    /// `Expression` slot reachable by arithmetic, unlike a hypothetical freestanding categorical
+    /// leaf, which would need defensive rejection from every arithmetic operator instead.
+    /// `covariate`/`value` are data — never a function of the parameters — resolved once per
+    /// subject (`ExecutableModelPlan::with_categorical_covariates`), which eliminates this node
+    /// entirely by substituting whichever branch its comparison picks (`resolve_categorical_
+    /// selects`) before any evaluator runs — so, unlike numeric `select`, it carries no
+    /// derivative/tape-lowering code of its own and never appears in a per-subject-bound plan.
+    /// Legal in individual-parameter expressions; not yet legal inside a likelihood expression or
+    /// a `generic_ode` component's `derivatives` (issue #187, Stage 3 scope).
+    CategoricalSelect {
+        // Boxed and flattened, same reasoning as `Condition`'s own `threshold` field: keeps this
+        // variant pointer-sized (a `SemanticId`+`String` pair inline would otherwise bloat
+        // `Expression`'s overall size, which cascades into `ObservationLikelihood::Custom`,
+        // tripping clippy's `large_enum_variant` lint). `covariate`/`cmp`/`value` still appear
+        // flat on the wire, as direct siblings of `then`/`otherwise`.
+        #[serde(flatten)]
+        target: Box<CategoricalTarget>,
+        then: Box<Expression>,
+        otherwise: Box<Expression>,
+    },
+    /// Structural, non-DSL sugar for [`Expression::CategoricalSelect`] (issue #187, Stage 3),
+    /// exactly one of `equal_to`/`not_equal_to` present — the categorical analogue of
+    /// `Expression::Condition`, desugared by the same `desugar_condition_sugar` pass and never
+    /// surviving to appear in a compiled `ExecutableModelPlan`.
+    CategoricalCondition {
+        #[serde(flatten)]
+        target: Box<CategoricalConditionTarget>,
         then: Box<Expression>,
         otherwise: Box<Expression>,
     },
@@ -4106,6 +4172,43 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         }
         let mut plan = self.clone();
         plan.resolved_covariates = covariates.clone();
+        Ok(plan)
+    }
+
+    /// Resolves a subject's declared categorical covariate values (issue #187, Stage 3),
+    /// eliminating every `CategoricalSelect` node from `individual_parameter_definitions` by
+    /// substituting whichever branch its comparison picks (`resolve_categorical_selects`) — unlike
+    /// `with_covariates`, which just sets a value map (`Covariate` is a genuine runtime leaf every
+    /// evaluator already knows how to read), a categorical comparison against a `String` has no
+    /// evaluator support at all: it is resolved once here, per subject, before any evaluator runs,
+    /// exactly like `Select`'s own "decided on plain values, not differentiated" contract, just
+    /// decided at bind time instead of at every evaluation. Scoped to individual-parameter
+    /// expressions only for now (`visit_expression_references` already rejects
+    /// `categorical_select` elsewhere), so no other plan field needs rewriting.
+    pub fn with_categorical_covariates(
+        &self,
+        values: &BTreeMap<SemanticId, String>,
+    ) -> Result<Self> {
+        if let Some(id) = self
+            .model
+            .parameters
+            .iter()
+            .map(|parameter| &parameter.id)
+            .find(|id| values.contains_key(*id))
+        {
+            return Err(MantraError::Validation(format!(
+                "covariate '{}' collides with a declared parameter of the same id",
+                id.0
+            )));
+        }
+        let mut plan = self.clone();
+        plan.individual_parameter_definitions = plan
+            .individual_parameter_definitions
+            .iter()
+            .map(|(id, expression)| {
+                Ok((id.clone(), resolve_categorical_selects(expression, values)?))
+            })
+            .collect::<Result<BTreeMap<_, _>>>()?;
         Ok(plan)
     }
 
@@ -8003,6 +8106,17 @@ this arm means a condition node survived desugaring, which is an internal error"
                     .into(),
             ));
         }
+        // Issue #187, Stage 3: categorical conditions are not yet legal inside a `generic_ode`
+        // component's `derivatives` — `compile()` rejects them there before this ever runs (see
+        // the check alongside `reject_smooth_covariate_conditions`), so `categorical_select` never
+        // reaches here in practice; `categorical_condition` is sugar, always eliminated into
+        // `categorical_select` first. Listed only so this match stays exhaustive.
+        Expression::CategoricalSelect { .. } | Expression::CategoricalCondition { .. } => {
+            return Err(MantraError::Validation(
+                "categorical_select/categorical_condition are not yet valid inside generic_ode derivatives"
+                    .into(),
+            ));
+        }
         // Issue #187, Stage 2: `lhs`/`rhs` are always `Constant`/`Covariate` (`expression_reads_
         // only_data`, enforced by `visit_expression_references`), and — for `generic_ode` — never
         // a `Smooth`-imputed covariate (`reject_smooth_covariate_conditions`, called from
@@ -8721,6 +8835,14 @@ arm means a condition node survived desugaring, which is an internal error"
                     .into(),
             ));
         }
+        Expression::CategoricalSelect { .. } | Expression::CategoricalCondition { .. } => {
+            return Err(MantraError::Validation(
+                "categorical_select is resolved by with_categorical_covariates before evaluation \
+(categorical_condition is desugared into it first); reaching this arm means one survived \
+resolution, which is an internal error"
+                    .into(),
+            ));
+        }
         Expression::Sqrt { arg } => evaluate(arg, cache, visiting)?.sqrt_owned()?,
         Expression::Abs { arg } => evaluate(arg, cache, visiting)?.abs_owned(),
         Expression::Negate { arg } => negate(&evaluate(arg, cache, visiting)?),
@@ -9146,6 +9268,14 @@ arm means a condition node survived desugaring, which is an internal error"
                     .into(),
             ));
         }
+        Expression::CategoricalSelect { .. } | Expression::CategoricalCondition { .. } => {
+            return Err(MantraError::Validation(
+                "categorical_select is resolved by with_categorical_covariates before evaluation \
+(categorical_condition is desugared into it first); reaching this arm means one survived \
+resolution, which is an internal error"
+                    .into(),
+            ));
+        }
         Expression::Sqrt { arg } => {
             let v = eval(arg, cache, visiting)?;
             if v < 0.0 {
@@ -9491,6 +9621,66 @@ step_forward or step_backward imputation to use it in a condition, or remove the
     Ok(())
 }
 
+/// True when `expression`'s serialized tree contains an `"op": "<op>"` node anywhere, at any
+/// depth — a generic structural search, independent of which `Expression` variants can nest it.
+fn expression_contains_op(expression: &Expression, op: &str) -> bool {
+    match serde_json::to_value(expression) {
+        Ok(value) => contains_op_tag(&value, op),
+        Err(_) => false,
+    }
+}
+
+fn contains_op_tag(value: &serde_json::Value, op: &str) -> bool {
+    match value {
+        serde_json::Value::Object(object) => {
+            if object.get("op").and_then(serde_json::Value::as_str) == Some(op) {
+                return true;
+            }
+            object.values().any(|child| contains_op_tag(child, op))
+        }
+        serde_json::Value::Array(items) => items.iter().any(|item| contains_op_tag(item, op)),
+        _ => false,
+    }
+}
+
+/// Issue #187, Stage 3: `categorical_select` (and its `categorical_condition` sugar, already
+/// eliminated into it by the time this runs) is legal only inside individual-parameter
+/// expressions for now — rejected inside a `generic_ode` component's `derivatives` and inside any
+/// endpoint's likelihood, since `ExecutableModelPlan::with_categorical_covariates` only rewrites
+/// `individual_parameter_definitions`. `visit_expression_references` can't enforce this itself:
+/// its `compartments`/`allow_likelihood_leaves` don't reliably distinguish a `generic_ode`
+/// derivative from an individual-parameter expression (both pass `Some` for `compartments` —
+/// the latter for issue #99's event-scoped `State` reads) — so this runs as its own pass instead,
+/// on the fully condition-desugared model, before any other compiler pass sees it.
+fn reject_categorical_selects_outside_individual_parameters(model: &ScientificModel) -> Result<()> {
+    for component in &model.components {
+        if let StructuralComponent::GenericOde { derivatives, .. } = component {
+            if derivatives
+                .iter()
+                .any(|derivative| expression_contains_op(derivative, "categorical_select"))
+            {
+                return Err(MantraError::Validation(
+                    "categorical_select/categorical_condition are only valid inside \
+individual-parameter expressions for now (issue #187, Stage 3), not a generic_ode component's \
+derivatives"
+                        .into(),
+                ));
+            }
+        }
+    }
+    for endpoint in &model.endpoints {
+        let likelihood_json = serde_json::to_value(&endpoint.likelihood).unwrap_or_default();
+        if contains_op_tag(&likelihood_json, "categorical_select") {
+            return Err(MantraError::Validation(format!(
+                "endpoint {}'s likelihood uses categorical_select/categorical_condition, which is \
+only valid inside individual-parameter expressions for now (issue #187, Stage 3)",
+                endpoint.id.0
+            )));
+        }
+    }
+    Ok(())
+}
+
 impl ScientificModel {
     pub fn validate(&self) -> Result<()> {
         match self.occasion_block()? {
@@ -9749,6 +9939,7 @@ model-sourced {name} would make event times depend on them (issue #99)"
         // parameters, `generic_ode` derivatives, or likelihood expressions), unlike the
         // likelihood-kind sugars below, so it is eliminated first, before any of them see it.
         let desugared_condition = self.desugar_condition_sugar()?;
+        reject_categorical_selects_outside_individual_parameters(&desugared_condition)?;
         // `mbma_truncated_summary` lowers to a term list, which the aggregate pass then rewrites;
         // aggregate terms may in turn be `sample_size_scaled`, which the pass after that handles.
         let desugared_mbma = desugared_condition.desugar_mbma_composites()?;
@@ -11063,7 +11254,16 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         // with each other, not that the formula is in-domain at some synthetic point), so it keeps
         // running with covariate ids seeded at 0.0 — safe there because it only compares two
         // evaluators against each other, never asserts positivity of the result.
-        if plan.uses_covariates() && !matches!(plan.kernel, CompiledComponent::GenericOde(_)) {
+        // Issue #187, Stage 3: same reasoning as the covariate case immediately above — a
+        // `categorical_select` node has no resolved value (and no evaluator support at all) until
+        // `with_categorical_covariates` runs, which happens only after this self-check would run.
+        let uses_categorical = plan
+            .individual_parameter_definitions
+            .values()
+            .any(|expression| expression_contains_op(expression, "categorical_select"));
+        if (plan.uses_covariates() || uses_categorical)
+            && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
+        {
             return Ok(plan);
         }
         match &plan.kernel {
@@ -11769,6 +11969,15 @@ fn contains_transformed_random_effect(expression: &Expression) -> bool {
         } => [test_value, then, otherwise]
             .into_iter()
             .any(|child| contains_transformed_random_effect(child)),
+        Expression::CategoricalSelect {
+            then, otherwise, ..
+        }
+        | Expression::CategoricalCondition {
+            then, otherwise, ..
+        } => {
+            contains_transformed_random_effect(then)
+                || contains_transformed_random_effect(otherwise)
+        }
         Expression::Subtract { left, right }
         | Expression::Divide {
             numerator: left,
@@ -12204,6 +12413,313 @@ greater_than, greater_than_or_equal_to, equal_to, not_equal_to; found {present}"
                 unreachable!("checked exactly one comparison field present above")
             }
         }
+        Expression::CategoricalSelect {
+            target,
+            then,
+            otherwise,
+        } => Expression::CategoricalSelect {
+            target: target.clone(),
+            then: Box::new(desugar_condition_expression(then)?),
+            otherwise: Box::new(desugar_condition_expression(otherwise)?),
+        },
+        Expression::CategoricalCondition {
+            target,
+            then,
+            otherwise,
+        } => {
+            let then = Box::new(desugar_condition_expression(then)?);
+            let otherwise = Box::new(desugar_condition_expression(otherwise)?);
+            let CategoricalConditionTarget {
+                covariate,
+                equal_to,
+                not_equal_to,
+            } = target.as_ref();
+            match (equal_to, not_equal_to) {
+                (Some(value), None) => Expression::CategoricalSelect {
+                    target: Box::new(CategoricalTarget {
+                        covariate: covariate.clone(),
+                        cmp: CategoricalComparison::Eq,
+                        value: value.clone(),
+                    }),
+                    then,
+                    otherwise,
+                },
+                (None, Some(value)) => Expression::CategoricalSelect {
+                    target: Box::new(CategoricalTarget {
+                        covariate: covariate.clone(),
+                        cmp: CategoricalComparison::Ne,
+                        value: value.clone(),
+                    }),
+                    then,
+                    otherwise,
+                },
+                _ => {
+                    return Err(MantraError::Validation(
+                        "categorical_condition must set exactly one of equal_to, not_equal_to"
+                            .into(),
+                    ));
+                }
+            }
+        }
+    })
+}
+
+/// Recursively rewrites every `Expression::CategoricalSelect` node into whichever branch its
+/// comparison picks, given a subject's resolved categorical covariate values (issue #187, Stage
+/// 3) — the bind-time analogue of `desugar_condition_expression`'s compile-time `Select` rewrite,
+/// used because a categorical comparison against a `String` has no evaluator support of its own
+/// (see `Expression::CategoricalSelect`'s own doc comment for why). Called by
+/// `ExecutableModelPlan::with_categorical_covariates`. Every other node is walked and rebuilt
+/// unchanged; `Expression::Condition` is passed through unchanged too (already eliminated by
+/// `compile()`, long before any plan is bound to subject data).
+fn resolve_categorical_selects(
+    expression: &Expression,
+    categorical: &BTreeMap<SemanticId, String>,
+) -> Result<Expression> {
+    Ok(match expression {
+        Expression::Constant { .. }
+        | Expression::Fixed { .. }
+        | Expression::RandomEffect { .. }
+        | Expression::Individual { .. }
+        | Expression::State { .. }
+        | Expression::Covariate { .. }
+        | Expression::Prediction
+        | Expression::Observation
+        | Expression::Lloq
+        | Expression::Uloq
+        | Expression::Lag
+        | Expression::HasLag
+        | Expression::Dt
+        | Expression::Summary { .. }
+        | Expression::HasSummary { .. } => expression.clone(),
+        Expression::Add { args } => Expression::Add {
+            args: args
+                .iter()
+                .map(|arg| resolve_categorical_selects(arg, categorical))
+                .collect::<Result<Vec<_>>>()?,
+        },
+        Expression::Multiply { args } => Expression::Multiply {
+            args: args
+                .iter()
+                .map(|arg| resolve_categorical_selects(arg, categorical))
+                .collect::<Result<Vec<_>>>()?,
+        },
+        Expression::Subtract { left, right } => Expression::Subtract {
+            left: Box::new(resolve_categorical_selects(left, categorical)?),
+            right: Box::new(resolve_categorical_selects(right, categorical)?),
+        },
+        Expression::Divide {
+            numerator,
+            denominator,
+        } => Expression::Divide {
+            numerator: Box::new(resolve_categorical_selects(numerator, categorical)?),
+            denominator: Box::new(resolve_categorical_selects(denominator, categorical)?),
+        },
+        Expression::Pow { base, exponent } => Expression::Pow {
+            base: Box::new(resolve_categorical_selects(base, categorical)?),
+            exponent: Box::new(resolve_categorical_selects(exponent, categorical)?),
+        },
+        Expression::Min { left, right } => Expression::Min {
+            left: Box::new(resolve_categorical_selects(left, categorical)?),
+            right: Box::new(resolve_categorical_selects(right, categorical)?),
+        },
+        Expression::Max { left, right } => Expression::Max {
+            left: Box::new(resolve_categorical_selects(left, categorical)?),
+            right: Box::new(resolve_categorical_selects(right, categorical)?),
+        },
+        Expression::Exp { arg } => Expression::Exp {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Log { arg } => Expression::Log {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Sin { arg } => Expression::Sin {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Cos { arg } => Expression::Cos {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Tan { arg } => Expression::Tan {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Asin { arg } => Expression::Asin {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Acos { arg } => Expression::Acos {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Atan { arg } => Expression::Atan {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Sinh { arg } => Expression::Sinh {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Cosh { arg } => Expression::Cosh {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Tanh { arg } => Expression::Tanh {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Asinh { arg } => Expression::Asinh {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Acosh { arg } => Expression::Acosh {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Atanh { arg } => Expression::Atanh {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Logit { arg } => Expression::Logit {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Expit { arg } => Expression::Expit {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Lgamma { arg } => Expression::Lgamma {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Digamma { arg } => Expression::Digamma {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Trigamma { arg } => Expression::Trigamma {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Log1p { arg } => Expression::Log1p {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Expm1 { arg } => Expression::Expm1 {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Erf { arg } => Expression::Erf {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::LogNdtr { arg } => Expression::LogNdtr {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Lbeta { left, right } => Expression::Lbeta {
+            left: Box::new(resolve_categorical_selects(left, categorical)?),
+            right: Box::new(resolve_categorical_selects(right, categorical)?),
+        },
+        Expression::LgammaP { a, x } => Expression::LgammaP {
+            a: Box::new(resolve_categorical_selects(a, categorical)?),
+            x: Box::new(resolve_categorical_selects(x, categorical)?),
+        },
+        Expression::LgammaQ { a, x } => Expression::LgammaQ {
+            a: Box::new(resolve_categorical_selects(a, categorical)?),
+            x: Box::new(resolve_categorical_selects(x, categorical)?),
+        },
+        Expression::LgammaIx { x, a, b } => Expression::LgammaIx {
+            x: Box::new(resolve_categorical_selects(x, categorical)?),
+            a: Box::new(resolve_categorical_selects(a, categorical)?),
+            b: Box::new(resolve_categorical_selects(b, categorical)?),
+        },
+        Expression::LnLgammaP { a, x } => Expression::LnLgammaP {
+            a: Box::new(resolve_categorical_selects(a, categorical)?),
+            x: Box::new(resolve_categorical_selects(x, categorical)?),
+        },
+        Expression::LnLgammaQ { a, x } => Expression::LnLgammaQ {
+            a: Box::new(resolve_categorical_selects(a, categorical)?),
+            x: Box::new(resolve_categorical_selects(x, categorical)?),
+        },
+        Expression::LnLgammaIx { x, a, b } => Expression::LnLgammaIx {
+            x: Box::new(resolve_categorical_selects(x, categorical)?),
+            a: Box::new(resolve_categorical_selects(a, categorical)?),
+            b: Box::new(resolve_categorical_selects(b, categorical)?),
+        },
+        Expression::Logsumexp { args } => Expression::Logsumexp {
+            args: args
+                .iter()
+                .map(|arg| resolve_categorical_selects(arg, categorical))
+                .collect::<Result<Vec<_>>>()?,
+        },
+        Expression::Select {
+            cmp,
+            lhs,
+            rhs,
+            then,
+            otherwise,
+        } => Expression::Select {
+            cmp: *cmp,
+            lhs: Box::new(resolve_categorical_selects(lhs, categorical)?),
+            rhs: Box::new(resolve_categorical_selects(rhs, categorical)?),
+            then: Box::new(resolve_categorical_selects(then, categorical)?),
+            otherwise: Box::new(resolve_categorical_selects(otherwise, categorical)?),
+        },
+        Expression::Condition {
+            test_value,
+            threshold,
+            then,
+            otherwise,
+        } => Expression::Condition {
+            test_value: Box::new(resolve_categorical_selects(test_value, categorical)?),
+            threshold: threshold.clone(),
+            then: Box::new(resolve_categorical_selects(then, categorical)?),
+            otherwise: Box::new(resolve_categorical_selects(otherwise, categorical)?),
+        },
+        Expression::CategoricalSelect {
+            target,
+            then,
+            otherwise,
+        } => {
+            let CategoricalTarget {
+                covariate,
+                cmp,
+                value,
+            } = target.as_ref();
+            let actual = categorical.get(covariate).ok_or_else(|| {
+                MantraError::Validation(format!("unresolved categorical covariate {}", covariate.0))
+            })?;
+            let holds = match cmp {
+                CategoricalComparison::Eq => actual == value,
+                CategoricalComparison::Ne => actual != value,
+            };
+            // Only the chosen branch is resolved further, exactly like `Select`'s own "only the
+            // taken branch is evaluated" contract — a domain error in the untaken branch (e.g. a
+            // nested categorical comparison against an id not supplied for this subject) must
+            // never surface.
+            return if holds {
+                resolve_categorical_selects(then, categorical)
+            } else {
+                resolve_categorical_selects(otherwise, categorical)
+            };
+        }
+        // Never reached in practice: `desugar_condition_sugar` eliminates every
+        // `categorical_condition` into `categorical_select` at compile time, long before a plan
+        // is ever bound to subject data. Listed only so this match stays exhaustive.
+        Expression::CategoricalCondition { .. } => {
+            return Err(MantraError::Validation(
+                "categorical_condition is desugared into categorical_select by compile() before \
+binding; reaching this arm means a categorical_condition node survived desugaring, which is an \
+internal error"
+                    .into(),
+            ));
+        }
+        Expression::Sqrt { arg } => Expression::Sqrt {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Abs { arg } => Expression::Abs {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Negate { arg } => Expression::Negate {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Softplus { arg } => Expression::Softplus {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::Relu { arg } => Expression::Relu {
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
+        Expression::TransformedRandomEffect {
+            effect,
+            transformed,
+        } => Expression::TransformedRandomEffect {
+            effect: effect.clone(),
+            transformed: Box::new(resolve_categorical_selects(transformed, categorical)?),
+        },
+        Expression::BoxCox { lambda, arg } => Expression::BoxCox {
+            lambda: Box::new(resolve_categorical_selects(lambda, categorical)?),
+            arg: Box::new(resolve_categorical_selects(arg, categorical)?),
+        },
     })
 }
 
@@ -12404,6 +12920,24 @@ fn mask_transformed_random_effects(
             then: Box::new(mask_transformed_random_effects(then, masked_effects)),
             otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
         },
+        Expression::CategoricalSelect {
+            target,
+            then,
+            otherwise,
+        } => Expression::CategoricalSelect {
+            target: target.clone(),
+            then: Box::new(mask_transformed_random_effects(then, masked_effects)),
+            otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
+        },
+        Expression::CategoricalCondition {
+            target,
+            then,
+            otherwise,
+        } => Expression::CategoricalCondition {
+            target: target.clone(),
+            then: Box::new(mask_transformed_random_effects(then, masked_effects)),
+            otherwise: Box::new(mask_transformed_random_effects(otherwise, masked_effects)),
+        },
         Expression::Sqrt { arg } => Expression::Sqrt {
             arg: Box::new(mask_transformed_random_effects(arg, masked_effects)),
         },
@@ -12490,6 +13024,15 @@ fn substitute_random_effect_transforms(
             ..
         } => {
             substitute_random_effect_transforms(test_value, substitutions);
+            substitute_random_effect_transforms(then, substitutions);
+            substitute_random_effect_transforms(otherwise, substitutions);
+        }
+        Expression::CategoricalSelect {
+            then, otherwise, ..
+        }
+        | Expression::CategoricalCondition {
+            then, otherwise, ..
+        } => {
             substitute_random_effect_transforms(then, substitutions);
             substitute_random_effect_transforms(otherwise, substitutions);
         }
@@ -13483,6 +14026,11 @@ pub(crate) fn expression_reads_only_data(expression: &Expression) -> bool {
         // never actually reached, so its classification here is moot; `false` matches the
         // conservative default every other not-applicable variant gets.
         Expression::Condition { .. } => false,
+        // `categorical_select`/`categorical_condition` never appear as a `Select` condition
+        // operand (their own `covariate`/`value` fields aren't `Expression`s to classify, and
+        // they are eliminated before `select`'s own condition check ever runs) — `false` matches
+        // the same conservative default.
+        Expression::CategoricalSelect { .. } | Expression::CategoricalCondition { .. } => false,
         Expression::Subtract { left, right }
         | Expression::Divide {
             numerator: left,
@@ -13907,6 +14455,43 @@ contract does not cover"
 means a condition node survived desugaring, which is an internal error"
                 .into(),
         )),
+        // Issue #187, Stage 3: `categorical_select`'s `covariate`/`value` are never checked here
+        // (like `Covariate`, model and data are separate artifacts — existence and the declared
+        // label set are a binding-time concern via `with_categorical_covariates`). Structurally
+        // unconditional, matching `Covariate`'s own precedent — this function's `compartments`/
+        // `allow_likelihood_leaves` don't reliably distinguish a `generic_ode` derivative from an
+        // individual-parameter expression (both pass `Some` for `compartments`: the latter for
+        // issue #99's event-scoped `State` reads), so the Stage-3 scope restriction (individual
+        // parameters only, not yet likelihoods or `generic_ode`) is enforced separately, by
+        // `reject_categorical_selects_outside_individual_parameters` in `compile()`.
+        Expression::CategoricalSelect {
+            then, otherwise, ..
+        } => {
+            visit_expression_references(
+                then,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )?;
+            visit_expression_references(
+                otherwise,
+                definitions,
+                fixed,
+                random,
+                compartments,
+                allow_likelihood_leaves,
+            )
+        }
+        // `categorical_condition` is sugar, always eliminated into `categorical_select` before
+        // this runs — defensive only; listed so the match stays exhaustive.
+        Expression::CategoricalCondition { .. } => Err(MantraError::Validation(
+            "categorical_condition is desugared into categorical_select by compile() before \
+validation; reaching this arm means a categorical_condition node survived desugaring, which is \
+an internal error"
+                .into(),
+        )),
         Expression::Pow { base, exponent } => {
             visit_expression_references(
                 base,
@@ -14001,6 +14586,11 @@ fn validate_expression_references(
     // `event_scoped` already gets, for the same reason (no value exists yet); a real domain error
     // still surfaces once `with_covariates` supplies a real value.
     let covariate_scoped = covariate_scoped_parameter_ids(definitions);
+    // Issue #187, Stage 3: same reasoning as `covariate_scoped` — no synthetic categorical label
+    // is safe to seed here either (there is no "default" label, and even if there were, a
+    // `categorical_select` node has no evaluator support at all until `with_categorical_
+    // covariates` resolves it), so skip the eager self-check entirely for these too.
+    let categorical_scoped = categorical_scoped_parameter_ids(definitions);
     // `evaluate_individual` takes owned `Expression` values (issue #136 decision-gate profiling:
     // `ExecutableModelPlan::individual_parameter_definitions` caches this shape so hot-path
     // callers stop rebuilding it per call), but this function's own `definitions` is
@@ -14013,7 +14603,10 @@ fn validate_expression_references(
     for id in definitions.keys() {
         // An event-scoped parameter has no value without compartment amounts; its domain errors
         // surface where it is evaluated, with the real pre-event state.
-        if event_scoped.contains(id) || covariate_scoped.contains(id) {
+        if event_scoped.contains(id)
+            || covariate_scoped.contains(id)
+            || categorical_scoped.contains(id)
+        {
             continue;
         }
         evaluate_individual(
@@ -14105,6 +14698,48 @@ fn covariate_scoped_parameter_ids(
     let mut scoped: BTreeSet<SemanticId> = direct
         .iter()
         .filter(|(_, (reads_covariate, _))| *reads_covariate)
+        .map(|(id, _)| (*id).clone())
+        .collect();
+    loop {
+        let before = scoped.len();
+        for (id, (_, references)) in &direct {
+            if !scoped.contains(*id)
+                && references
+                    .iter()
+                    .any(|reference| scoped.contains(reference))
+            {
+                scoped.insert((*id).clone());
+            }
+        }
+        if scoped.len() == before {
+            break;
+        }
+    }
+    scoped
+}
+
+/// The individual parameters that read a `categorical_select` node, directly or through another
+/// individual parameter (issue #187, Stage 3) — `covariate_scoped_parameter_ids`'s categorical
+/// sibling; see its own doc comment for why `validate_expression_references` must skip its eager
+/// domain-error self-check for these.
+fn categorical_scoped_parameter_ids(
+    definitions: &BTreeMap<SemanticId, &Expression>,
+) -> BTreeSet<SemanticId> {
+    let direct: BTreeMap<&SemanticId, (bool, BTreeSet<SemanticId>)> = definitions
+        .iter()
+        .map(|(id, expression)| {
+            (
+                id,
+                (
+                    expression_contains_op(expression, "categorical_select"),
+                    expression_leaf_ids(expression, "individual"),
+                ),
+            )
+        })
+        .collect();
+    let mut scoped: BTreeSet<SemanticId> = direct
+        .iter()
+        .filter(|(_, (reads_categorical, _))| *reads_categorical)
         .map(|(id, _)| (*id).clone())
         .collect();
     loop {
@@ -22482,6 +23117,229 @@ but the order-{} entry is {}",
         bound.individual_values(&[0.0, 0.0, 0.0]).expect(
             "the untaken otherwise branch's domain error must not surface when the condition holds",
         );
+    }
+
+    /// Issue #187, Stage 3: `categorical_condition` sugar desugars into the equivalent
+    /// `categorical_select`, for both `equal_to` and `not_equal_to` (the latter via a branch
+    /// swap, since `CategoricalComparison` has no separate desugar-time-only variant to spare).
+    #[test]
+    fn categorical_condition_desugars_to_the_equivalent_categorical_select() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+
+        let mut equal_sugar = base.clone();
+        equal_sugar.scientific_model.individual_parameters[0].expression =
+            Expression::CategoricalCondition {
+                target: Box::new(CategoricalConditionTarget {
+                    covariate: SemanticId("SEX".into()),
+                    equal_to: Some("female".into()),
+                    not_equal_to: None,
+                }),
+                then: Box::new(fixed("CL")),
+                otherwise: Box::new(const_expr(2.0)),
+            };
+        let equal_plan = equal_sugar
+            .compile()
+            .expect("categorical_condition compiles");
+        assert!(matches!(
+            equal_plan.model.individual_parameters[0].expression,
+            Expression::CategoricalCondition { .. }
+        ));
+
+        let mut not_equal_sugar = base.clone();
+        not_equal_sugar.scientific_model.individual_parameters[0].expression =
+            Expression::CategoricalCondition {
+                target: Box::new(CategoricalConditionTarget {
+                    covariate: SemanticId("SEX".into()),
+                    equal_to: None,
+                    not_equal_to: Some("female".into()),
+                }),
+                then: Box::new(fixed("CL")),
+                otherwise: Box::new(const_expr(2.0)),
+            };
+        let not_equal_plan = not_equal_sugar
+            .compile()
+            .expect("categorical_condition compiles");
+
+        for (sex, expect_then) in [("female", true), ("male", false)] {
+            let equal_bound = equal_plan
+                .with_categorical_covariates(&BTreeMap::from([(
+                    SemanticId("SEX".into()),
+                    sex.to_string(),
+                )]))
+                .unwrap();
+            let not_equal_bound = not_equal_plan
+                .with_categorical_covariates(&BTreeMap::from([(
+                    SemanticId("SEX".into()),
+                    sex.to_string(),
+                )]))
+                .unwrap();
+            let eta = [0.0, 0.0, 0.0];
+            let equal_value = equal_bound.individual_values(&eta).unwrap().clearance.value;
+            let not_equal_value = not_equal_bound
+                .individual_values(&eta)
+                .unwrap()
+                .clearance
+                .value;
+            let expected = if expect_then { 4.0 } else { 2.0 }; // fixed("CL") == 4.0 in legacy_fixture
+            assert_eq!(equal_value, expected, "equal_to sugar at sex={sex}");
+            // not_equal_to is the exact opposite branch choice of equal_to for the same sex.
+            let expected_not_equal = if expect_then { 2.0 } else { 4.0 };
+            assert_eq!(
+                not_equal_value, expected_not_equal,
+                "not_equal_to sugar at sex={sex}"
+            );
+        }
+    }
+
+    /// Issue #187, Stage 3: exactly one of `equal_to`/`not_equal_to` must be present.
+    #[test]
+    fn categorical_condition_rejects_zero_or_multiple_comparison_fields() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        for target in [
+            CategoricalConditionTarget {
+                covariate: SemanticId("SEX".into()),
+                equal_to: None,
+                not_equal_to: None,
+            },
+            CategoricalConditionTarget {
+                covariate: SemanticId("SEX".into()),
+                equal_to: Some("female".into()),
+                not_equal_to: Some("male".into()),
+            },
+        ] {
+            let mut package = base.clone();
+            package.scientific_model.individual_parameters[0].expression =
+                Expression::CategoricalCondition {
+                    target: Box::new(target),
+                    then: Box::new(fixed("CL")),
+                    otherwise: Box::new(const_expr(2.0)),
+                };
+            let error = package.compile().unwrap_err().to_string();
+            assert!(error.contains("exactly one"), "{error}");
+        }
+    }
+
+    /// Issue #187, Stage 3: `with_categorical_covariates` eliminates `CategoricalSelect` by
+    /// substituting whichever branch its comparison picks, and preserves the "only the taken
+    /// branch is evaluated" contract — an untaken branch's domain error must not surface.
+    #[test]
+    fn with_categorical_covariates_resolves_the_correct_branch_and_suppresses_the_other() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let mut package = base;
+        package.scientific_model.individual_parameters[0].expression =
+            Expression::CategoricalSelect {
+                target: Box::new(CategoricalTarget {
+                    covariate: SemanticId("FORM".into()),
+                    cmp: CategoricalComparison::Eq,
+                    value: "iv".into(),
+                }),
+                then: Box::new(fixed("CL")),
+                otherwise: Box::new(Expression::Log {
+                    arg: Box::new(const_expr(-1.0)),
+                }),
+            };
+        let plan = package.compile().expect("categorical_select compiles");
+
+        let iv_bound = plan
+            .with_categorical_covariates(&BTreeMap::from([(
+                SemanticId("FORM".into()),
+                "iv".to_string(),
+            )]))
+            .unwrap();
+        // Must not error: FORM == "iv" takes `then`, so the `otherwise` branch's log(-1) domain
+        // error must never be evaluated.
+        let value = iv_bound
+            .individual_values(&[0.0, 0.0, 0.0])
+            .expect("the untaken otherwise branch's domain error must not surface")
+            .clearance
+            .value;
+        assert_eq!(value, 4.0); // fixed("CL")
+
+        // `CategoricalSelect` never survives resolution.
+        assert!(!matches!(
+            resolve_categorical_selects(
+                &iv_bound.individual_parameter_definitions[&SemanticId("CL_i".into())],
+                &BTreeMap::new(),
+            )
+            .unwrap(),
+            Expression::CategoricalSelect { .. }
+        ));
+    }
+
+    /// Issue #187, Stage 3: an unresolved categorical covariate (not supplied to
+    /// `with_categorical_covariates`) is an explicit error, never a silent default branch.
+    #[test]
+    fn with_categorical_covariates_rejects_an_unresolved_covariate() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let mut package = base;
+        package.scientific_model.individual_parameters[0].expression =
+            Expression::CategoricalSelect {
+                target: Box::new(CategoricalTarget {
+                    covariate: SemanticId("FORM".into()),
+                    cmp: CategoricalComparison::Eq,
+                    value: "iv".into(),
+                }),
+                then: Box::new(fixed("CL")),
+                otherwise: Box::new(const_expr(2.0)),
+            };
+        let plan = package.compile().expect("categorical_select compiles");
+        let error = plan
+            .with_categorical_covariates(&BTreeMap::new())
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("unresolved categorical covariate"),
+            "{error}"
+        );
+    }
+
+    /// Issue #187, Stage 3: `categorical_select`/`categorical_condition` are scoped to
+    /// individual-parameter expressions only for now — rejected inside a likelihood expression and
+    /// inside a `generic_ode` component's `derivatives`.
+    #[test]
+    fn categorical_select_is_scoped_to_individual_parameters_only() {
+        let base = load_model_package(legacy_fixture()).unwrap().package;
+        let categorical_select = |then, otherwise| Expression::CategoricalSelect {
+            target: Box::new(CategoricalTarget {
+                covariate: SemanticId("SEX".into()),
+                cmp: CategoricalComparison::Eq,
+                value: "female".into(),
+            }),
+            then: Box::new(then),
+            otherwise: Box::new(otherwise),
+        };
+
+        let mut on_likelihood = base.clone();
+        on_likelihood.scientific_model.endpoints[0].likelihood = ObservationLikelihood::Custom {
+            parameters: vec![],
+            observed_nll: categorical_select(Expression::Prediction, Expression::Prediction),
+            censored_nll: None,
+            right_censored_nll: None,
+            interval_censored_nll: None,
+            fisher_weight: None,
+            expected_observation: None,
+        };
+        assert!(on_likelihood.compile().is_err());
+
+        let mut plan_model = {
+            let plan = generic_ode_reading_covariate_plan();
+            plan.model.clone()
+        };
+        let StructuralComponent::GenericOde { derivatives, .. } = &mut plan_model.components[0]
+        else {
+            panic!("expected a generic_ode component");
+        };
+        derivatives[0] = categorical_select(derivatives[0].clone(), derivatives[0].clone());
+        assert!(plan_model.compile().is_err());
+
+        let mut on_individual_parameter = base;
+        on_individual_parameter
+            .scientific_model
+            .individual_parameters[0]
+            .expression = categorical_select(fixed("CL"), const_expr(2.0));
+        on_individual_parameter
+            .compile()
+            .expect("categorical_select compiles in an individual parameter");
     }
 
     #[test]
