@@ -12,7 +12,7 @@ use mantra_data::SegmentedPopulation;
 use mantra_engine::{
     evaluate_population_with_cache, evaluate_population_with_predicted_seed, SubjectModeCache,
 };
-use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
+use mantra_model::{EtaPredictorMode, ExecutableModelPlan, LaplaceGradientBackend, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 
 pub fn dot(a: &[f64], b: &[f64]) -> f64 {
@@ -125,6 +125,31 @@ pub fn compute_lbfgs_direction(g: &[f64], history: &[(Vec<f64>, Vec<f64>, f64)])
 
     // res is H_k * g_k, so descent direction is -res
     res.iter().map(|v| -v).collect()
+}
+
+/// Issue #175: `fit_bfgs`/`fit_lbfgs` are the second `OptimizerKind` family (after `Rtr`) wired for
+/// `population_mixture` fitting, via `full_gradient`'s new mixture branch — but only for the same
+/// restricted policy combination `fit_rtr` supports (`rtr.rs`'s own inline check, mirrored here):
+/// `run_quasi_newton` needs only a gradient, so a mixture plan is fine, but `full_gradient` never
+/// dispatches to a mixture-aware path under `ImplicitAdjoint`, and `full_gradient_with_sensitivities`
+/// (the `eta_predictor` path) keeps unconditionally rejecting mixture. Reject explicitly for either
+/// rather than let a mixture plan silently fall through to a non-mixture-aware closure.
+fn reject_population_mixture_for_quasi_newton(
+    initial: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    caller: &str,
+) -> Result<()> {
+    if initial.population_mixture.is_some()
+        && (policy.eta_predictor != EtaPredictorMode::Off
+            || policy.laplace_gradient_backend != LaplaceGradientBackend::FullImplicitClosure)
+    {
+        return Err(MantraError::Unsupported(format!(
+            "{caller} does not yet support fitting a population_mixture model (issue #175) with a \
+non-default eta_predictor or laplace_gradient_backend policy — only the default \
+FullImplicitClosure backend with eta_predictor::Off is supported"
+        )));
+    }
+    Ok(())
 }
 
 /// Runs quasi-Newton optimization (either dense BFGS or limited-memory L-BFGS with Powell damping).
@@ -443,7 +468,7 @@ pub fn fit_bfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_bfgs")?;
-    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_bfgs")?;
+    reject_population_mixture_for_quasi_newton(initial, policy, "fit_bfgs")?;
     crate::validate_fixed_effect_metric("fit_bfgs", config)?;
     run_quasi_newton(
         initial,
@@ -468,7 +493,7 @@ pub fn fit_lbfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_lbfgs")?;
-    mantra_engine::reject_population_mixture_for_fitting(initial, "fit_lbfgs")?;
+    reject_population_mixture_for_quasi_newton(initial, policy, "fit_lbfgs")?;
     crate::validate_fixed_effect_metric("fit_lbfgs", config)?;
     run_quasi_newton(
         initial,

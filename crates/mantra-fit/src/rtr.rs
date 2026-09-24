@@ -1916,10 +1916,132 @@ near the degenerate shared starting point {midpoint}"
         );
     }
 
-    /// Every `OptimizerKind` other than `Rtr` must still reject a `population_mixture` model
-    /// explicitly (issue #175's fitting support is Rtr-only so far).
+    /// Issue #175: `fit_lbfgs` is the second `OptimizerKind` (after `Rtr`) wired for
+    /// `population_mixture` fitting, via `full_gradient`'s new mixture branch. Unlike
+    /// [`fit_rtr_recovers_separated_mixture_class_typical_clearances`], this test does **not**
+    /// start both classes at the *exact* shared midpoint: at `CL_SLOW == CL_FAST` with 50/50 fixed
+    /// weights, the two hypothetical per-subject predictions are numerically identical, so every
+    /// subject's posterior class probability is exactly 0.5/0.5 and the class-marginalized
+    /// gradient's `d/d(CL_SLOW) - d/d(CL_FAST)` component is *exactly* zero by construction — a
+    /// genuine saddle point, not a numerical fluke (confirmed empirically: L-BFGS from the exact
+    /// midpoint moves `CL_SLOW`/`CL_FAST` together, bit-for-bit equal, forever). `Rtr` escapes it
+    /// because its trust-region step uses the exact Hessian's negative curvature along the
+    /// separating direction (Steihaug-Toint tCG's explicit negative-curvature handling); a
+    /// gradient-only quasi-Newton method has no such mechanism and cannot move off an exact saddle.
+    /// Starting from a slightly asymmetric point (still roughly equidistant from both truths, still
+    /// a materially wrong shared-looking guess) breaks that symmetry and is the fair way to exercise
+    /// L-BFGS's *own* separating behavior once a gradient actually points that way.
     #[test]
-    fn every_optimizer_except_rtr_still_rejects_population_mixture_fitting() {
+    fn fit_lbfgs_recovers_separated_mixture_class_typical_clearances() {
+        let midpoint = 0.5 * (MIXTURE_TRUTH_CL_SLOW + MIXTURE_TRUTH_CL_FAST);
+        let slow_start = midpoint - 0.2;
+        let fast_start = midpoint + 0.2;
+        let initial = mixture_recovery_fixture(
+            slow_start,
+            fast_start,
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.5, 0.5],
+            },
+        );
+        let population = mixture_truth_population();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let result = crate::fit_lbfgs(&initial, &population, &policy, &config).unwrap();
+        let fitted_value = |id: &str| -> f64 {
+            result
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == id)
+                .unwrap()
+                .value
+        };
+        let cl_slow = fitted_value("CL_SLOW");
+        let cl_fast = fitted_value("CL_FAST");
+
+        let initial_slow_error = (slow_start - MIXTURE_TRUTH_CL_SLOW).abs();
+        let initial_fast_error = (fast_start - MIXTURE_TRUTH_CL_FAST).abs();
+        let fitted_slow_error = (cl_slow - MIXTURE_TRUTH_CL_SLOW).abs();
+        let fitted_fast_error = (cl_fast - MIXTURE_TRUTH_CL_FAST).abs();
+
+        assert!(
+            fitted_slow_error < 0.5 * initial_slow_error,
+            "CL_SLOW should move materially closer to {MIXTURE_TRUTH_CL_SLOW}: started at \
+{slow_start}, fitted to {cl_slow}"
+        );
+        assert!(
+            fitted_fast_error < 0.5 * initial_fast_error,
+            "CL_FAST should move materially closer to {MIXTURE_TRUTH_CL_FAST}: started at \
+{fast_start}, fitted to {cl_fast}"
+        );
+        // Naive control: an optimizer that failed to differentiate the two classes at all would
+        // leave CL_SLOW and CL_FAST close to their near-symmetric starting gap (0.4) rather than
+        // genuinely separating them toward the true 6.0 gap.
+        assert!(
+            (cl_slow - cl_fast).abs() > 2.0,
+            "CL_SLOW ({cl_slow}) and CL_FAST ({cl_fast}) should separate materially, not stay \
+near the {:.1} starting gap",
+            fast_start - slow_start
+        );
+    }
+
+    /// Issue #175: the `Lbfgs` analogue of [`fit_rtr_recovers_unbalanced_mixture_weights`] —
+    /// `full_gradient`'s mixture branch carries the weight-block gradient too, so quasi-Newton
+    /// should recover `MixtureWeights::Fit`'s unbalanced split just as well as `Rtr` does.
+    #[test]
+    fn fit_lbfgs_recovers_unbalanced_mixture_weights() {
+        let initial = mixture_recovery_fixture(
+            MIXTURE_TRUTH_CL_SLOW,
+            MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fit {
+                initial: vec![0.5, 0.5],
+            },
+        );
+        let population = mixture_truth_population_with_slow_count(3);
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let result = crate::fit_lbfgs(&initial, &population, &policy, &config).unwrap();
+        let fitted_mixture = result
+            .model
+            .population_mixture
+            .as_ref()
+            .expect("fitted model keeps its population_mixture");
+        let fitted_weights = fitted_mixture.weights.values();
+        let (w_slow, w_fast) = (fitted_weights[0], fitted_weights[1]);
+
+        let true_w_slow = 0.3_f64;
+        let initial_error = (0.5 - true_w_slow).abs();
+        let fitted_error = (w_slow - true_w_slow).abs();
+        assert!(
+            fitted_error < 0.5 * initial_error,
+            "w_slow should move materially closer to {true_w_slow}: started at 0.5, fitted to \
+{w_slow}"
+        );
+        assert!(
+            (w_slow + w_fast - 1.0).abs() < 1e-6,
+            "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
+        );
+        assert!(
+            (w_slow - 0.5).abs() > 0.05,
+            "w_slow ({w_slow}) should move materially away from the misspecified starting point \
+0.5"
+        );
+    }
+
+    /// Every `OptimizerKind` other than `Rtr`/`Bfgs`/`Lbfgs` must still reject a
+    /// `population_mixture` model explicitly (issue #175's fitting support covers only those three
+    /// so far — see `fit_lbfgs_recovers_separated_mixture_class_typical_clearances` below for
+    /// `Lbfgs`'s own positive coverage).
+    #[test]
+    fn every_optimizer_except_rtr_bfgs_lbfgs_still_rejects_population_mixture_fitting() {
         let initial = mixture_recovery_fixture(
             4.0,
             4.0,
@@ -1934,8 +2056,6 @@ near the degenerate shared starting point {midpoint}"
             OptimizerKind::NaturalGradient,
             OptimizerKind::Fisher,
             OptimizerKind::Euclidean,
-            OptimizerKind::Bfgs,
-            OptimizerKind::Lbfgs,
             OptimizerKind::Rbfgs,
             OptimizerKind::JointSimultaneous,
         ] {

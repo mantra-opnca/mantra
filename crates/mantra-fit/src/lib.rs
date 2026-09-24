@@ -64,6 +64,7 @@ use mantra_information::{
     population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged,
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_observed_hessian_decomposition, MonteCarloMetricBlocks, SubjectSensitivityMap,
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
@@ -328,11 +329,14 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    // Issue #175: `Rtr` is the only optimizer wired for `population_mixture` fitting so far (and
-    // even then, only the default `FullImplicitClosure`/`eta_predictor::Off` policy combination —
-    // `fit_rtr` itself rejects the rest); every other `OptimizerKind` still needs the blanket
-    // reject here.
-    if optimizer != OptimizerKind::Rtr {
+    // Issue #175: `Rtr`, `Bfgs`, and `Lbfgs` are the optimizers wired for `population_mixture`
+    // fitting so far (and even then, only the default `FullImplicitClosure`/`eta_predictor::Off`
+    // policy combination — each of their own entry points rejects the rest); every other
+    // `OptimizerKind` still needs the blanket reject here.
+    if !matches!(
+        optimizer,
+        OptimizerKind::Rtr | OptimizerKind::Bfgs | OptimizerKind::Lbfgs
+    ) {
         mantra_engine::reject_population_mixture_for_fitting(initial, "fit_with_optimizer")?;
     }
     // Issues #199/#210: held-nonzero structural/residual/Omega/Pi parameters are supported end to
@@ -1357,32 +1361,55 @@ pub(crate) fn full_gradient(
 ) -> Result<JointCoordinates> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
-    let theta = match policy.laplace_gradient_backend {
-        LaplaceGradientBackend::FullImplicitClosure => {
-            let (gradient_decomposition, _) =
-                evaluate_cached_closure(&candidate, population, policy, base, cache)?;
-            gradient_decomposition.gradient.values
-        }
-        LaplaceGradientBackend::ImplicitAdjoint => {
-            let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
-                &candidate, population, policy, cache,
-            )?;
-            record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
-            record_damped_closure_subjects(&adjoint.damped_subjects);
-            record_failed_closure_subjects(&adjoint.failed_subjects);
-            adjoint.gradient.gradient.values
-        }
+    // Issue #175: `Bfgs`/`Lbfgs` (via `run_quasi_newton`) are the only non-`Rtr` optimizers wired
+    // for `population_mixture` fitting so far — their own guard (`fit_bfgs`/`fit_lbfgs`) restricts
+    // this to the same `FullImplicitClosure`/`eta_predictor::Off` combination `fit_rtr` requires, so
+    // a mixture plan never reaches the `ImplicitAdjoint` arm below. Unlike `rtr::full_gradient_and_hessian`,
+    // no `coord_to_closure` permutation is needed here: this function's own final field slicing
+    // already reads `theta` in the closure's native `[fixed; residual; omega; pi]` order (matching
+    // the non-mixture branch below), rather than the dense-Hessian-matrix order Rtr's trust-region
+    // metric requires.
+    let (theta, weight) = if candidate.population_mixture.is_some() {
+        let closure = population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+            &candidate, population, policy,
+        )?;
+        record_unconverged_closure_subjects(&closure.unconverged_subjects);
+        record_damped_closure_subjects(&closure.damped_subjects);
+        record_failed_closure_subjects(&closure.hessian.failed_subjects);
+        (closure.gradient.gradient.values, closure.weight)
+    } else {
+        let theta = match policy.laplace_gradient_backend {
+            LaplaceGradientBackend::FullImplicitClosure => {
+                let (gradient_decomposition, _) =
+                    evaluate_cached_closure(&candidate, population, policy, base, cache)?;
+                gradient_decomposition.gradient.values
+            }
+            LaplaceGradientBackend::ImplicitAdjoint => {
+                let adjoint = population_laplace_nll_implicit_adjoint_gradient_cached(
+                    &candidate, population, policy, cache,
+                )?;
+                record_unconverged_closure_subjects(&adjoint.unconverged_subjects);
+                record_damped_closure_subjects(&adjoint.damped_subjects);
+                record_failed_closure_subjects(&adjoint.failed_subjects);
+                adjoint.gradient.gradient.values
+            }
+        };
+        (theta, None)
     };
+    if !base.weights.is_empty() && weight.is_none() {
+        return Err(MantraError::Numerical(
+            "full_gradient: JointCoordinates carries mixture weight coordinates but the closure \
+returned no weight block (issue #175)"
+                .into(),
+        ));
+    }
     let o = base.omega.len();
     Ok(JointCoordinates {
         fixed: theta[..p].to_vec(),
         residual: theta[p..p + r].to_vec(),
         omega: theta[p + r..p + r + o].to_vec(),
         pi: theta[p + r + o..].to_vec(),
-        // Issue #175: unreachable with a nonempty weights block today — every entry point that
-        // reaches this function rejects population_mixture (Rtr, the only optimizer that doesn't,
-        // never calls this function; see full_gradient_and_hessian in rtr.rs instead).
-        weights: Vec::new(),
+        weights: weight.map(|w| w.gradient).unwrap_or_default(),
     })
 }
 
