@@ -29,6 +29,24 @@ structural term and never having declared it are the same operation" logic, alre
    `V_pop`/`omega(ETA_V)` close to truth and fit far better, since the naive model has nowhere to
    put each seroconverting subject's mid-record volume shift except into inflated residual/IIV
    noise.
+
+3. `form_*`: issue #220's own remaining recovery gap -- a **series-backed** (time-varying)
+   categorical covariate, "FORM" ("A"/"B"), read by `categorical_condition` exactly like Story 1's
+   SEX, but now a subject can *switch* levels mid-record (roughly half do, at a per-subject day),
+   the way an actual formulation change or a dosing-route switch gets logged. The population is
+   simulated once, with the switch record's own declared time being exactly when the switch takes
+   effect -- i.e. `SeriesImputation::StepForward` (LOCF), the shipped default and the ordinary
+   real-world convention for a timestamped event log. It is then fit twice against the *same*
+   population, changing only the fitted model's own declared `covariates: [{"id": "FORM",
+   "imputation": ...}]`: once correctly declaring `step_forward`, and once declaring
+   `step_backward` (NOCB) instead. Because every subject's very first declared FORM record is at
+   t=0, `step_backward`'s own "a value governs from the *previous* record onward" convention makes
+   the switch record govern from t=0 onward too -- silently collapsing every switcher's genuinely
+   time-varying record into a *static* label for their whole record, discarding the within-subject
+   switch dynamic entirely. Recovering `FORM_B_FACTOR` well under `step_forward` and poorly under
+   `step_backward`, on the exact same data, is the fit-recovery evidence this leaf's declared
+   imputation was previously missing (Story 1/2 above only exercise a *time-invariant* categorical
+   covariate and a marker series, neither of which has an imputation choice to get wrong).
 """
 
 import json
@@ -268,6 +286,117 @@ def marker_events_template(converts):
     }
 
 
+# ---------------------------------------------------------------------------------------------
+# Story 3: series-backed (time-varying) categorical covariate FORM, step_forward vs step_backward.
+# ---------------------------------------------------------------------------------------------
+
+FORM_SWITCH_DOSE_DAYS = 10
+FORM_SWITCH_WINDOW = [3, 4, 5, 6, 7]  # mid-study candidate switch days, mirrors MARKER's own window
+FORM_TRUTH = {"CL": 4.0, "V": 20.0, "FORM_B_FACTOR": 1.35, "SIGMA_ADD": 0.05, "SIGMA_PROP": 0.1}
+FORM_INITIAL = {"CL": 3.4, "V": 17.0, "FORM_B_FACTOR": 1.1, "SIGMA_ADD": 0.045, "SIGMA_PROP": 0.09}
+FORM_OMEGA_TRUTH = [[0.09]]
+FORM_OMEGA_INITIAL = [[0.06]]
+
+FORM_DECLARATION = {
+    "id": "FORM",
+    "value": {"type": "categorical", "levels": ["A", "B"]},
+    "missingness": {"policy": "forbidden"},
+}
+
+
+def form_clearance_expression():
+    """`CL_i = CL * categorical_condition(FORM == "A", 1.0, FORM_B_FACTOR) * exp(eta_CL)` -- the
+    exact same shape as Story 1's `clearance_expression`, except FORM is declared as a **series**
+    (issue #220) rather than a time-invariant covariate (issue #219), so which value is "current"
+    at a given record depends on the model's own declared `SeriesImputation` -- this is the leaf
+    Story 1 never exercises."""
+    return {
+        "op": "multiply",
+        "args": [
+            {"op": "fixed", "id": "CL"},
+            {
+                "op": "categorical_condition",
+                "covariate": "FORM",
+                "equal_to": "A",
+                "then": {"op": "constant", "value": 1.0},
+                "otherwise": {"op": "fixed", "id": "FORM_B_FACTOR"},
+            },
+            {"op": "exp", "arg": {"op": "random_effect", "id": "ETA_CL"}},
+        ],
+    }
+
+
+def form_covariate_imputation(imputation):
+    """`ScientificModel.covariates`'s wire shape for a series-backed categorical id -- the bare
+    strings `"step_forward"`/`"step_backward"` (unit variants; no `smooth` exists for a label, see
+    `SeriesImputation`'s own doc comment). Declared explicitly on *both* fit variants below
+    (including `step_forward`, which is also the shipped default and could be omitted) so this
+    fixture is itself a concrete, checked-in wire-format example of each string, not just of the
+    one override case a terser model would need to state."""
+    return {"covariates": [{"id": "FORM", "imputation": imputation}]}
+
+
+def form_package(identifier, values, omega, imputation):
+    parameters = [
+        {"id": "CL", "value": values["CL"], "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+        {"id": "V", "value": values["V"], "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+        {"id": "FORM_B_FACTOR", "value": values["FORM_B_FACTOR"], "unit": {"symbol": "1"}, "domain": "positive", "role": "structural"},
+        {"id": "SIGMA_ADD", "value": values["SIGMA_ADD"], "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"},
+        {"id": "SIGMA_PROP", "value": values["SIGMA_PROP"], "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"},
+    ]
+    return {
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": identifier,
+            "parameters": parameters,
+            "random_effects": [{"id": "IIV", "effects": ["ETA_CL"], "covariance": omega}],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": form_clearance_expression()},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}},
+            ],
+            "components": [{"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+            "endpoints": [{"id": "DV", "component": "PK", "prediction": "central_concentration", "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}],
+            **form_covariate_imputation(imputation),
+        },
+        "data_bindings": [],
+        "capability_requirements": ["pk.one_compartment", "route.iv_bolus", "iiv.lognormal", "covariate.categorical", "covariate.time_varying"],
+        "extensions": {},
+    }
+
+
+def form_events_template(switches):
+    """Every subject declares FORM="A" at t=0; a switcher additionally declares FORM="B" at a
+    per-subject mid-study day (`sero_time`-style placement, between that day's dose and the next),
+    mirroring `marker_events_template`'s own seroconversion-day construction."""
+    records = []
+    source_row = 0
+    for index, switch_day in enumerate(switches, start=1):
+        subject = f"form-{index:03d}"
+        for day in range(FORM_SWITCH_DOSE_DAYS):
+            dose_time = 24.0 * day
+            records.append({"subject": subject, "time": dose_time, "order": 0, "source_row": source_row, "kind": "dose", "administration": "iv", "amount": 100.0})
+            source_row += 1
+            # Two samples per dose interval (near-Cmax and post-distribution) rather than
+            # marker_events_template's single point -- CL/omega(ETA_CL) are otherwise only weakly
+            # identified from a single fixed-offset sample per dose (an early draft of this fixture
+            # left CL and omega essentially frozen at their initial values on both imputations).
+            for offset in (1.0, 8.0):
+                records.append({"subject": subject, "time": dose_time + offset, "order": None, "source_row": source_row, "kind": "observation", "value": 1.0})
+                source_row += 1
+        records.append({"subject": subject, "time": 0.0, "order": 1, "source_row": source_row, "kind": "series_event", "series": "FORM", "value": "A"})
+        source_row += 1
+        if switch_day is not None:
+            switch_time = 24.0 * switch_day - 12.0
+            records.append({"subject": subject, "time": switch_time, "order": None, "source_row": source_row, "kind": "series_event", "series": "FORM", "value": "B"})
+            source_row += 1
+    return {
+        "schema_version": "mantra.events/v1alpha5",
+        "units": {"time": "h", "amount": "mg", "concentration": "mg/L"},
+        "series": [FORM_DECLARATION],
+        "records": records,
+    }
+
+
 def simulate_and_fill(truth_model_path, template, template_events_path, simulation_path, population_path):
     template_events_path.write_text(json.dumps(template, indent=2) + "\n")
     subprocess.run(
@@ -347,8 +476,27 @@ def main():
         FIXTURES / "population_marker.events.json",
     )
 
-    print(f"wrote {SUBJECTS}-subject sex fixture ({sum(1 for s in sexes if s == 'M')} male) and "
-          f"{SUBJECTS}-subject marker fixture ({sum(converts)} seroconverting)")
+    # --- Story 3: series-backed categorical FORM, step_forward vs step_backward (issue #220) ---
+    switches = [rng.choice(FORM_SWITCH_WINDOW) if rng.random() < 0.5 else None for _ in range(SUBJECTS)]
+    form_truth = form_package("catcov-form-truth", FORM_TRUTH, FORM_OMEGA_TRUTH, imputation="step_forward")
+    form_variants = {
+        "initial_form_step_forward.model.json": form_package("catcov-form-fwd", FORM_INITIAL, FORM_OMEGA_INITIAL, imputation="step_forward"),
+        "initial_form_step_backward.model.json": form_package("catcov-form-bwd", FORM_INITIAL, FORM_OMEGA_INITIAL, imputation="step_backward"),
+    }
+    (FIXTURES / "truth_form.model.json").write_text(json.dumps(form_truth, indent=2) + "\n")
+    for name, value in form_variants.items():
+        (FIXTURES / name).write_text(json.dumps(value, indent=2) + "\n")
+    simulate_and_fill(
+        FIXTURES / "truth_form.model.json",
+        form_events_template(switches),
+        FIXTURES / "template_form.events.json",
+        FIXTURES / "simulation_form.json",
+        FIXTURES / "population_form.events.json",
+    )
+
+    print(f"wrote {SUBJECTS}-subject sex fixture ({sum(1 for s in sexes if s == 'M')} male), "
+          f"{SUBJECTS}-subject marker fixture ({sum(converts)} seroconverting), and "
+          f"{SUBJECTS}-subject form fixture ({sum(1 for s in switches if s is not None)} switching)")
 
 
 if __name__ == "__main__":
