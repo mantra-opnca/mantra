@@ -5941,8 +5941,20 @@ pub fn evaluate_subject_seeded(
     seed: Option<&[f64]>,
 ) -> Result<SubjectEvaluation> {
     reject_occasion_level_random_effects(model, "evaluate_subject_seeded")?;
+    // Issue #175: `bind_mixture_class`'s `class_model` still carries `population_mixture: Some`
+    // (only `resolved_mixture_class` changes — see `with_mixture_class`'s own doc), so a plan
+    // *already* bound to one class must evaluate that class directly, not re-marginalize over
+    // every class again as if it were still the unresolved outer plan. Without this,
+    // `mantra-information::mixture_information`'s per-class closures (which reuse ordinary,
+    // pre-mixture per-subject machinery that calls this function internally, e.g.
+    // `subject_implicit_function_theorem_closure_with_precomputed_cached`) silently re-entered
+    // `evaluate_subject_seeded_mixture` on an already-class-bound plan, computing a nested
+    // mixture-of-the-mixture's MAP-class mode instead of that one class's own mode — wrong, but
+    // not loudly so, since it still returned a plausible-looking `SubjectEvaluation`.
     if let Some(mixture) = &model.population_mixture {
-        return evaluate_subject_seeded_mixture(model, mixture, subject, policy, seed);
+        if model.resolved_mixture_class.is_empty() {
+            return evaluate_subject_seeded_mixture(model, mixture, subject, policy, seed);
+        }
     }
     evaluate_subject_detailed_seeded(model, subject, policy, seed).map_err(|failure| {
         MantraError::Numerical(format!(
@@ -5955,9 +5967,10 @@ pub fn evaluate_subject_seeded(
 /// Binds `model` to one `population_mixture` class (issue #175): applies `class`'s
 /// `random_effect_covariance_overrides` first, via `with_omega`, when the class declares one for
 /// the plan's subject-level random-effect block, then `ExecutableModelPlan::with_mixture_class`.
-/// Shared by the point-evaluation marginalization below and by
-/// `simulate::simulate_subject_stochastic`'s class draw, so the two paths bind a class identically.
-pub(crate) fn bind_mixture_class(
+/// Shared by the point-evaluation marginalization below, by
+/// `simulate::simulate_subject_stochastic`'s class draw, and by `mantra-information`'s
+/// class-marginalized gradient/Hessian composition, so every consumer binds a class identically.
+pub fn bind_mixture_class(
     model: &ExecutableModelPlan,
     class: &mantra_model::MixtureClass,
 ) -> Result<ExecutableModelPlan> {

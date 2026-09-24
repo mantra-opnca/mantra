@@ -41,6 +41,9 @@ pub use occasion_information::{
     OccasionExpectedInformationBlocks,
 };
 
+mod mixture_information;
+pub use mixture_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached;
+
 pub mod matrix_free;
 pub use matrix_free::{
     directional_laplace_hessian_vector_product, matrix_free_conditional_gauss_newton,
@@ -125,6 +128,12 @@ pub enum InformationKind {
     /// evaluating E_{Y ~ p(Y|theta)} [ score(Y; theta) score(Y; theta)^T ] over stochastic population
     /// replicates drawn with deterministic keyed RNG streams.
     MonteCarloExpectedFim,
+    /// Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan
+    /// (issue #175): each class's own exact implicit-function-theorem closure combined via the
+    /// posterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only
+    /// `MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired
+    /// into the fitting coordinates yet).
+    PopulationMixtureLaplaceNllObservedHessian,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -1707,7 +1716,12 @@ pub fn information_decomposition(
     step: f64,
 ) -> Result<InformationDecomposition> {
     mantra_engine::reject_occasion_level_random_effects(model, "information_decomposition")?;
-    mantra_engine::reject_population_mixture_for_information(model, "information_decomposition")?;
+    if kind != InformationKind::PopulationMixtureLaplaceNllObservedHessian {
+        mantra_engine::reject_population_mixture_for_information(
+            model,
+            "information_decomposition",
+        )?;
+    }
     match kind {
         InformationKind::IndividualExpectedFimAtEtaZero => {
             expected_fim_eta_zero_decomposition(model, population, step, policy.generic_ode_solver)
@@ -1762,6 +1776,16 @@ pub fn information_decomposition(
                 records: Vec::new(),
                 failed_subjects: Vec::new(),
             })
+        }
+        InformationKind::PopulationMixtureLaplaceNllObservedHessian => {
+            // Exact (no finite-difference step involved); `step` is accepted only to keep this
+            // dispatcher's uniform signature for `mantra-geometry`/`mantra-cli` callers.
+            Ok(
+                population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                    model, population, policy,
+                )?
+                .1,
+            )
         }
     }
 }

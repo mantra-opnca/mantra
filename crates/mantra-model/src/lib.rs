@@ -5078,6 +5078,28 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
                 ),
             );
         }
+        // Issue #175: a `population_mixture`-bound plan's `MixtureClassEquals` leaves resolve
+        // through `resolved_mixture_class` exactly like a covariate resolves through
+        // `resolved_covariates` (see `extend_fixed_with_covariates`'s own doc comment, which this
+        // function predates and does not call — it needs `HigherOrderDual`'s graded constant, not
+        // that generic helper's flat `T::constant`). Without this, every third/fourth-order joint
+        // derivative built from this seed (issue #175's own class-marginalized gradient/Hessian
+        // composition, `mantra-information::mixture_information`) failed with "unresolved fixed
+        // parameter or covariate __mixture_eq::..." — point evaluation never hit this because
+        // `evaluate_subject_detailed_seeded`'s conditional-mode search only needs up to
+        // `SecondOrderDual`, whose own seeding path already merges this map.
+        for (id, value) in &self.resolved_mixture_class {
+            fixed.insert(
+                id.clone(),
+                HigherOrderDual::constant_through_order_graded(
+                    *value,
+                    dimension,
+                    seeding.max_order,
+                    p,
+                    seeding.policy,
+                ),
+            );
+        }
         let random = self
             .eta_ids
             .iter()

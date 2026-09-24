@@ -87,6 +87,10 @@ pub enum PopulationGradientKind {
     /// log-determinant term by the candidate its `random_effect_treatment` declares
     /// (`crate::occasion_population_closure`).
     PopulationOccasionLaplaceNllGradient,
+    /// Exact class-marginalized `laplace_nll` gradient for a `population_mixture`-bearing plan
+    /// (issue #175): each class's own exact implicit-function-theorem gradient combined via the
+    /// posterior-weighted finite-mixture score identity (`crate::mixture_information`).
+    PopulationMixtureLaplaceNllGradient,
 }
 
 /// The vector-shaped analogue of `InformationMatrix`: same declared-treatment metadata
