@@ -27,7 +27,7 @@ existing `Occasion` level) is in progress; see the stage table for its own sub-p
 | 2a phase 5c | Axis 2 fit-path: `BlockSearchDirection::LookaheadJacobian` period support via `EstimatingEquationJacobian`'s existing dense-LU fallback (forced whenever a period block is present — its fast path's contiguous-columns assumption doesn't hold once periods aren't contiguous with their own nested occasion; the dense fallback solves the identical system, a cost tradeoff not a correctness one) | **Complete** — `e51c4e7` |
 | 2a phase 5d | Axis 2 fit-path: `OccasionPopulationTreatment::Composed` (screening, structural marginalization, both carriers) genuinely period-aware — `mantra diagnostics`'s default occasion-aware path now supports a period block end to end (not `mantra fit`, which rejects every occasion-level model outright regardless of period, a separate pre-existing limitation) | **Complete** — `3507edf` |
 | 2a phase 5e/5f/5g | Held-Rho (the analogue of issue #199's held-Pi), mirroring held-Pi's substrate (`mantra-model::held`) and chart (`mantra-fit`'s `rho_chart_point`) exactly, plus a `reject_any_held` audit that found and fixed a real gap (`has_any_held_parameters` never consulted `rho_held`) | **Complete** — `1e04bd6` |
-| 2a phase 6 | Axis 2 validation evidence: parameter recovery for a 3-tier synthetic model against an independent oracle, plus a naive (2-tier-collapsed) control | Not started |
+| 2a phase 6 | Axis 2 validation evidence: parameter recovery for a 3-tier synthetic model against an independent oracle, plus a naive (2-tier-collapsed) control | **Complete** — `026aad8` |
 | 2b | Axis 1: group-level random effect above subject | Not started |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
 
@@ -153,9 +153,19 @@ truncates period exactly as the block pass did. A subject with perfect kappa was
 uncaptured period-to-period carry-over reports a clean check regardless. A short inter-period gap
 is therefore a real, silently unreported approximation error today.
 
-Phase 6 (validation evidence: parameter recovery for a 3-tier synthetic model against an
-independent oracle, plus a naive 2-tier-collapsed control) remains not started, deferred by
-explicit user choice rather than self-scoped.
+**Phase 6 completion note.** Landed this session: `crates/mantra-fit/tests/support/
+nested_period_recovery.rs` (shared generator/model builders), `tests/nested_period_recovery.rs`
+(every-commit regression), `examples/nested_period_recovery_evidence.rs` (`--mode smoke|full`
+evidence generator), and `validation/scripts/plot_nested_period_recovery.py`. The true 3-tier
+model recovers CL/sigma through `fit_trust_region_occasion_experimental` from a start off on every
+parameter, while the naive 2-tier-collapsed control (the `KAPPA_PERIOD` random effect and its
+`period`-level block removed entirely) fitted to the *same* simulated cohort is measurably more
+biased on the shared residual `SIGMA_ADD` — the period tier's variance has nowhere else to go. Two
+independent oracles back this: an exact dense Gaussian marginal
+(`reference_gaussian_marginal_loglik`) on a model linear in eta/kappa/rho, and the 3D quadrature
+oracle (`reference_marginal_loglik_3d`) on the smallest genuinely-3-scalar nonlinear case (one eta,
+K=1 occasion, M=1 nested period group) — the direct analogues of issue #52's own "exact control"
+and K=2 "smallest oracle" sections, one tier deeper. See "Phase 6" below for the numbers.
 
 ## Why "nested etas and residuals" is not one thing
 
@@ -336,3 +346,27 @@ new failure mode.
   evidence the correction is *needed*, not evidence of how well it would work for a group hub.
 - Axis 3 (residual nesting) has no evidence in this document at all; RQ4 is entirely unopened
   beyond naming the prerequisite gap.
+
+<!-- evidence:start -->
+### Phase 6: recovery, independent oracle, naive 2-tier-collapsed control
+
+A genuine 3-tier model (`CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD)`, `every_nth: 2` occasion boundaries nesting an every-dose period block, matching `occasion_fit.rs`'s own `period_iov_plan`/`PERIOD_TRUTH` fixture) is simulated through the real production kernel and fitted through `fit_trust_region_occasion_experimental` — the sole production entry point for occasion/period-level fitting — from a start off on every parameter. The naive control is the same likelihood a modeller reaches for having only ever declared `Omega`/`Pi`: the `KAPPA_PERIOD` random effect and its `period`-level block removed entirely, fitted to the *same* data.
+
+| model | $CL$ (truth 4) | rel. err | $\sigma$ (truth 0.2) | rel. err | converged | max ‖grad‖ |
+|---|--:|--:|--:|--:|:-:|--:|
+| `truth_plan (3-tier)` | 3.881 | -3.0% | 0.2198 | +9.9% | 8/8 | 8.8e-02 |
+| **naive_plan (2-tier-collapsed control)** | 3.883 | -2.9% | 0.2875 | +43.8% | 8/8 | 9.9e-02 |
+
+The naive 2-tier-collapsed model has nowhere for the period tier's variance to go but the shared residual `SIGMA_ADD`, and it is measurably more biased there than the true model on *exactly the same simulated cohort* — the operational point of a naive control, not merely that the true model runs.
+
+![Recovery and 3D oracle gap](assets/period-recovery.png)
+
+### The exact control: a model linear in eta, kappa and rho
+
+`dA/dt = RATE + ETA_RATE + KAPPA_RATE + KAPPA_PERIOD` (a `generic_ode` ramp, additive error, the direct sibling of issue #52's own `linear_ramp_plan`/`linear_control`, one tier deeper) makes the marginal likelihood exactly Gaussian regardless of dimension, so `joint_laplace` must equal the independent dense Gaussian marginal (`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, factored by Gaussian elimination with partial pivoting, algorithmically independent of the production Cholesky-based Laplace path). Over 3 `(omega, pi, rho)` points the production value matches to 1.5e-12 nats, and the hand-built design matrix used to build the oracle's `Z`/`G` inputs matches the kernel's own sensitivities to 3.7e-13.
+
+### The 3D quadrature oracle: one eta, K=1 occasion, M=1 nested period group
+
+The smallest genuinely-3-scalar nonlinear case (a single subject, one dose, so `every_nth: 2` never opens a second occasion and the period's own every-dose trigger produces exactly one period group coinciding with it) is the direct analogue of issue #52's own K=2 "smallest oracle that covers one eta plus two kappa" section (`reference_marginal_loglik_3d`), one tier deeper: this is a value-agreement check on whether the production period-aware Laplace kernel marginalizes the third tier correctly, not an identifiability check (the richer, non-coincident recovery design above is what tests that). Over 4 `(omega, pi, rho)` points, `joint_laplace` sits above the exact marginal by up to 1.2e-03 nats — the same direction and rough scale as issue #52's own documented Laplace variance-component bias, one tier deeper, not a defect.
+
+<!-- evidence:end -->

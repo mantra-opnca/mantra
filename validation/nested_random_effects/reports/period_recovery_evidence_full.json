@@ -1,0 +1,150 @@
+{
+  "exact_control": {
+    "description": "Model linear in eta, kappa and rho (generic_ode ramp, additive error): Laplace is exact, so the production population value must equal the independent dense Gaussian marginal.",
+    "max_abs_difference": 1.4637180356658064e-12,
+    "max_design_matrix_mismatch": 3.694822225952521e-13,
+    "points": [
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": -9.663381206337363e-13,
+        "joint_laplace_nll": 76.07614613676341,
+        "omega": 0.2,
+        "pi": 0.15,
+        "reference_nll": 76.07614613676438,
+        "rho": 0.1
+      },
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": -1.4637180356658064e-12,
+        "joint_laplace_nll": 88.70507192821019,
+        "omega": 0.1,
+        "pi": 0.3,
+        "reference_nll": 88.70507192821165,
+        "rho": 0.2
+      },
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": -8.384404281969182e-13,
+        "joint_laplace_nll": 91.36569009852147,
+        "omega": 0.3,
+        "pi": 0.05,
+        "reference_nll": 91.36569009852231,
+        "rho": 0.25
+      }
+    ]
+  },
+  "oracle_3d": {
+    "description": "Smallest genuinely-3-scalar nonlinear case (one eta, K=1 occasion, M=1 nested period group): production joint_laplace against the independent 3D quadrature oracle.",
+    "oracle_intervals": 96,
+    "rows": [
+      {
+        "joint_laplace_nll": 0.2584271565607872,
+        "laplace_minus_oracle": 0.001109402307077012,
+        "omega": 0.2,
+        "oracle_nll": 0.2573177542537102,
+        "pi": 0.15,
+        "rho": 0.1
+      },
+      {
+        "joint_laplace_nll": 0.4860110258848014,
+        "laplace_minus_oracle": 0.0011984943140479487,
+        "omega": 0.3,
+        "oracle_nll": 0.48481253157075344,
+        "pi": 0.2,
+        "rho": 0.15
+      },
+      {
+        "joint_laplace_nll": 0.6272911958846099,
+        "laplace_minus_oracle": 0.001224949262741859,
+        "omega": 0.3,
+        "oracle_nll": 0.626066246621868,
+        "pi": 0.2,
+        "rho": 0.3
+      },
+      {
+        "joint_laplace_nll": 0.7421821931325159,
+        "laplace_minus_oracle": 0.0012397033493447562,
+        "omega": 0.4,
+        "oracle_nll": 0.7409424897831711,
+        "pi": 0.3,
+        "rho": 0.2
+      }
+    ]
+  },
+  "recovery": [
+    {
+      "cl_estimates": [
+        3.378771984524115,
+        3.6237856662747996,
+        4.1007836949247185,
+        3.916852494506199,
+        4.570631503650659,
+        3.7718495767882443,
+        3.7843943307028334,
+        3.8806954200303774
+      ],
+      "cl_median": 3.8806954200303774,
+      "cl_relative_error": -0.029826144992405657,
+      "cl_truth": 4.0,
+      "control": false,
+      "converged": 8,
+      "fits": 8,
+      "label": "truth_plan (3-tier)",
+      "max_final_gradient_norm": 0.08833648214679916,
+      "sigma_estimates": [
+        0.21975064333730973,
+        0.17191502063961242,
+        0.2891023813968135,
+        0.16182619748488022,
+        0.16901919890329584,
+        0.23058700130904014,
+        0.16532222922459774,
+        0.22084042830812559
+      ],
+      "sigma_median": 0.21975064333730973,
+      "sigma_relative_error": 0.0987532166865486,
+      "sigma_truth": 0.2
+    },
+    {
+      "cl_estimates": [
+        3.385404995714043,
+        3.9247152775899092,
+        4.107187396491587,
+        3.865438967470393,
+        4.905926502071053,
+        3.7784530760984563,
+        3.5111206033655082,
+        3.8833965981513803
+      ],
+      "cl_median": 3.8833965981513803,
+      "cl_relative_error": -0.02915085046215493,
+      "cl_truth": 4.0,
+      "control": true,
+      "converged": 8,
+      "fits": 8,
+      "label": "naive_plan (2-tier-collapsed control)",
+      "max_final_gradient_norm": 0.09857222680605231,
+      "sigma_estimates": [
+        0.2259069455810823,
+        0.3308664251409944,
+        0.2875174945681479,
+        0.28914218907663836,
+        0.21904368929884846,
+        0.2330905612392592,
+        0.2913326516594593,
+        0.2206990308955628
+      ],
+      "sigma_median": 0.2875174945681479,
+      "sigma_relative_error": 0.43758747284073946,
+      "sigma_truth": 0.2
+    }
+  ],
+  "truth": {
+    "cl": 4.0,
+    "omega_variance": 0.09,
+    "pi_variance": 0.04,
+    "rho_variance": 0.05,
+    "sigma_add": 0.2,
+    "v": 20.0
+  }
+}
