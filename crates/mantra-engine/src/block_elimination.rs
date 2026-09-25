@@ -112,11 +112,21 @@ pub(crate) fn truncated_carrier(
     lookahead: usize,
 ) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
     crate::hidden_markov::reject_arrow_structured(model, "truncated_carrier")?;
+    // The kernel-execution guard against a period-block model reaching a `Truncated` pass was
+    // lifted in issue #81 Stage 2a phase 5's first sub-phase (5a); the nested arrow-Schur
+    // elimination this carrier's own `ArrowSchur` needs (phase 5b) is not built yet, so this
+    // carrier keeps its own explicit, defense-in-depth rejection until then rather than silently
+    // computing an arrow-shaped Hessian that ignores real kappa-rho coupling.
+    if model.period_dimension() > 0 {
+        return Err(MantraError::Unsupported(
+            "block_elimination's washout-truncated carrier does not yet support a period-level \
+random-effect block (issue #81 Stage 2a phase 5b, in progress)"
+                .into(),
+        ));
+    }
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let n = latent.len();
-    // Truncated scope is occasion-kappa-only until issue #81 Stage 2a phase 5; a period-block
-    // model reaching this path is rejected explicitly by the pass itself.
     let pass = occasion_aware_second_order_pass(
         model,
         subject,
@@ -134,7 +144,7 @@ pub(crate) fn truncated_carrier(
     for record in &pass.records {
         predictions.push(record.prediction.clone());
         let slots: Vec<(usize, usize)> = record
-            .global_slots(q, r)
+            .global_slots(q, r, 0, schedule.group_count())
             .into_iter()
             .enumerate()
             .filter_map(|(local, global)| global.map(|global| (local, global)))
@@ -550,11 +560,19 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
     crate::hidden_markov::reject_arrow_structured(model, "truncated_gradient_jacobian_carrier")?;
+    // See the matching guard in `truncated_carrier`: the kernel-execution rejection was lifted in
+    // phase 5a, but this carrier's own `EstimatingEquationJacobian` nesting (phase 5c) is not
+    // built yet.
+    if model.period_dimension() > 0 {
+        return Err(MantraError::Unsupported(
+            "block_elimination's lookahead-Jacobian carrier does not yet support a period-level \
+random-effect block (issue #81 Stage 2a phase 5c, in progress)"
+                .into(),
+        ));
+    }
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let n = latent.len();
-    // Truncated scope is occasion-kappa-only until issue #81 Stage 2a phase 5; a period-block
-    // model reaching this path is rejected explicitly by the pass itself.
     let pass = occasion_aware_second_order_pass(
         model,
         subject,
@@ -572,7 +590,7 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
         predictions.push(record.prediction.clone());
         let own_start = q + r * record.live_groups.len().saturating_sub(1);
         let slots: Vec<(usize, usize)> = record
-            .global_slots(q, r)
+            .global_slots(q, r, 0, schedule.group_count())
             .into_iter()
             .enumerate()
             .filter_map(|(local, global)| global.map(|global| (local, global)))
@@ -1166,7 +1184,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                 .collect(),
         };
         let mut shifted = dual.clone();
-        shift_kappa_blocks(&mut shifted, q, r);
+        shift_kappa_blocks(&mut shifted, q, r, r * blocks);
         // Explicit reference: new block b holds old block b + 1; the last block is zero.
         let old = |i: usize| -> Option<usize> {
             if i < q {
@@ -1199,7 +1217,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                 .collect(),
         };
         let mut shifted_single = single.clone();
-        shift_kappa_blocks(&mut shifted_single, q, r);
+        shift_kappa_blocks(&mut shifted_single, q, r, r);
         let mut zeroed = single;
         crate::ode::zero_trailing_derivatives(&mut zeroed, q);
         assert_eq!(shifted_single.gradient, zeroed.gradient);

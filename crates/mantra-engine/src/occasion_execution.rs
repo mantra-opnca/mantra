@@ -29,8 +29,8 @@ use crate::occasions::{
     SubjectPeriodSchedule,
 };
 use crate::ode::{
-    shift_kappa_blocks, CarryOverTracker, DerivativeScope, LiveSegments, OccasionSecondOrderPass,
-    OccasionSecondOrderRecord,
+    shift_kappa_blocks, zero_trailing_derivatives, CarryOverTracker, DerivativeScope, LiveSegments,
+    OccasionSecondOrderPass, OccasionSecondOrderRecord,
 };
 use crate::{
     propagate, record_nll_derivatives, record_nll_dual,
@@ -554,15 +554,20 @@ pub fn simulate_subject_occasion_aware_with_joint_sensitivities_and_period(
 /// (`DerivativeScope::Full`, what [`simulate_subject_occasion_aware_with_second_order_sensitivities`]
 /// returns), or a truncated pass (`DerivativeScope::Truncated { lookahead }`, issue #52 Stage 2;
 /// `lookahead = 0` is `block_elimination`'s washout truncation). The truncated pass runs every dual
-/// at local width `q + (lookahead + 1)·r` (`[eta; kappa of the last lookahead + 1 segments]`, the
-/// active group last) and, at each switch, after integrating the outgoing occasion, drops the
-/// carried state's derivatives in the oldest kappa block and shifts the rest one block older
-/// before the entering group takes the last one — see
+/// at local width `q + (lookahead + 1)·r + s` (`[eta; kappa of the last lookahead + 1 occasion
+/// segments; the single active period's own period-kappa]`, the active occasion's kappa last —
+/// issue #81 Stage 2a phase 5 generalizes this one tier, with the period tail *not* windowed by
+/// `lookahead`: `s = 0` degenerates exactly to the pre-phase-5 `q + (lookahead + 1)·r`). At an
+/// occasion switch the carried state's derivatives are dropped in the oldest kappa block, the
+/// rest shift one block older, the entering group takes the last one, and the period tail also
+/// resets (an occasion switch always starts a fresh period sub-schedule too); at a period-only
+/// switch (occasion unchanged) only the period tail resets, since periods nest *inside* an
+/// occasion and do not carry their own lookahead here — see
 /// `crate::ode::simulate_subject_ode_occasion_aware_second_order_pass` for the matching
 /// `generic_ode` treatment and the meaning of `dropped_carry_over_sensitivity`. `period_schedule`
-/// (issue #81 Stage 2a phase 3b) is `None` for every occasion-only caller; a Truncated `scope`
-/// requires it to be `None` (phase 5, not yet landed — see `occasion_aware_second_order_pass_with_fixed`'s
-/// own guard).
+/// (issue #81 Stage 2a phase 3b) is `None` for every occasion-only caller, including every
+/// `Truncated`-scope caller before phase 5, and `Some` for a period-block model under any scope
+/// from phase 5 on.
 pub(crate) fn occasion_aware_second_order_pass(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -611,16 +616,6 @@ derivative scope; truncated passes are latent-only"
                 .into(),
         ));
     }
-    // Issue #81 Stage 2a phase 5 (not yet landed) generalizes the Truncated path to a period
-    // tier; until then, a period-block model reaching a Truncated pass is an explicit error, not
-    // a silently kappa-only approximation — mirrors the fixed_dim/scope guard just above.
-    if model.period_dimension() > 0 && !matches!(scope, DerivativeScope::Full) {
-        return Err(MantraError::Unsupported(
-            "a period-level random-effect block on the occasion-aware second-order pass requires \
-the full derivative scope; truncated passes are occasion-kappa-only (issue #81 Stage 2a phase 5)"
-                .into(),
-        ));
-    }
     if model.period_dimension() > 0 && model.resolves_doses_at_execution() {
         return Err(MantraError::Unsupported(
             "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
@@ -636,7 +631,7 @@ per occasion group, not per (occasion, period) pair"
     let r = model.kappa_dimension();
     let k = schedule.group_count();
     let s = model.period_dimension();
-    let width = fixed_dim + scope.width(q, r, n);
+    let width = fixed_dim + scope.width(q, r, s, n);
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
@@ -664,11 +659,24 @@ per occasion group, not per (occasion, period) pair"
             };
             let embed_local = |local: SecondOrderDual, slot_map: &[usize]| match scope {
                 DerivativeScope::Full => local.embed(slot_map, width),
-                DerivativeScope::Truncated { lookahead: 0 } => local,
+                DerivativeScope::Truncated { .. } if local.gradient.len() == width => local,
                 DerivativeScope::Truncated { lookahead } => {
-                    let active: Vec<usize> = (0..q)
+                    // `local`'s own width tells us what it carries: `q + r` for a kappa-only local
+                    // (e.g. a dose context, deliberately period-blind — issue #99's dose-context
+                    // keying stays occasion-group-only) or `q + r + s` for a period-aware
+                    // individual-parameter/baseline seed (`period_slot_map`'s local layout,
+                    // kappa then period). Kappa always lands at the *newest* kappa-window
+                    // position; a period tail, if present, always lands at the single fixed
+                    // position right after the *whole* kappa window (issue #81 Stage 2a phase 5 —
+                    // period never carries its own lookahead here).
+                    let local_width = local.gradient.len();
+                    let mut active: Vec<usize> = (0..q)
                         .chain(q + lookahead * r..q + (lookahead + 1) * r)
                         .collect();
+                    if local_width > q + r {
+                        let period_tail = q + (lookahead + 1) * r;
+                        active.extend(period_tail..period_tail + (local_width - q - r));
+                    }
                     local.embed(&active, width)
                 }
             };
@@ -780,11 +788,18 @@ per occasion group, not per (occasion, period) pair"
             let mut sensitivities = Vec::new();
             let mut dropped_carry_over_sensitivity = Vec::new();
             let mut carry_over = CarryOverTracker::default();
+            let lookahead = match scope {
+                DerivativeScope::Full => 0,
+                DerivativeScope::Truncated { lookahead } => lookahead,
+            };
+            let kappa_window_width = (lookahead + 1) * r;
             let mut live = match scope {
                 DerivativeScope::Full => None,
-                DerivativeScope::Truncated { lookahead } => {
-                    Some(LiveSegments::new(lookahead, active_group))
-                }
+                DerivativeScope::Truncated { .. } => Some(LiveSegments::new(
+                    lookahead,
+                    active_group,
+                    active_period_group,
+                )),
             };
             let push = |sensitivities: &mut Vec<OccasionSecondOrderRecord>,
                         live: &Option<LiveSegments>,
@@ -817,6 +832,7 @@ per occasion group, not per (occasion, period) pair"
                         .as_ref()
                         .map(|live| live.groups.clone())
                         .unwrap_or_default(),
+                    live_period_group: live.as_ref().map(|live| live.period_group),
                 });
                 Ok(())
             };
@@ -827,16 +843,45 @@ per occasion group, not per (occasion, period) pair"
                     // period) pair: integrate it under that pair's parameters before reseeding
                     // (issue #81 Stage 2a phase 3b's combined reseed rule — see
                     // `OccasionFeed::pop`'s own doc comment). The carry-over/live-segment
-                    // bookkeeping below is Truncated-scope-only, which is guaranteed period-blind
-                    // by this function's own guard above (`period_group` is always `0` there).
+                    // bookkeeping below is Truncated-scope-only (issue #81 Stage 2a phase 5): the
+                    // kappa window shifts, and is dropped from, only on a genuine occasion switch
+                    // — a period-only switch (occasion unchanged) leaves it untouched and only
+                    // resets the trailing period slot, since periods nest *inside* an occasion and
+                    // never carry their own lookahead here.
                     propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                     carry_over.observe([&state.gut, &state.central]);
+                    let occasion_changed = group != active_group;
                     if let Some(live) = &mut live {
-                        let dropped =
-                            carry_over.drop_at_switch([&mut state.gut, &mut state.central], q, r);
-                        dropped_carry_over_sensitivity.push(dropped);
-                        shift_kappa_blocks(&mut state.infusion_rate, q, r);
-                        live.enter(group);
+                        if occasion_changed {
+                            let dropped = carry_over.drop_at_switch(
+                                [&mut state.gut, &mut state.central],
+                                q,
+                                r,
+                                kappa_window_width,
+                            );
+                            dropped_carry_over_sensitivity.push(dropped);
+                            shift_kappa_blocks(&mut state.infusion_rate, q, r, kappa_window_width);
+                            if s > 0 {
+                                zero_trailing_derivatives(&mut state.gut, q + kappa_window_width);
+                                zero_trailing_derivatives(
+                                    &mut state.central,
+                                    q + kappa_window_width,
+                                );
+                                zero_trailing_derivatives(
+                                    &mut state.infusion_rate,
+                                    q + kappa_window_width,
+                                );
+                            }
+                            live.enter(group, period_group);
+                        } else if s > 0 {
+                            zero_trailing_derivatives(&mut state.gut, q + kappa_window_width);
+                            zero_trailing_derivatives(&mut state.central, q + kappa_window_width);
+                            zero_trailing_derivatives(
+                                &mut state.infusion_rate,
+                                q + kappa_window_width,
+                            );
+                            live.enter_period_only(period_group);
+                        }
                     }
                     active_group = group;
                     active_period_group = period_group;
@@ -5160,6 +5205,110 @@ mod tests {
                         (analytic - fd).abs() < tol * fd.abs().max(1.0),
                         "{kernel:?}: row {row}, coordinate {coordinate}: analytic {analytic} vs fd {fd}"
                     );
+                }
+            }
+        }
+    }
+
+    /// Issue #81 Stage 2a phase 5a: a period-block model no longer rejects
+    /// `DerivativeScope::Truncated` outright, and — for every record, regardless of how many
+    /// occasion/period switches came before it — the truncated pass's gradient, once mapped to
+    /// global indices through the widened `global_slots`, agrees exactly with the full pass's own
+    /// gradient at the record's own eta, own occasion kappa, and own period rho coordinates (the
+    /// *active* segment's own derivative is never truncated, only carry-over into *earlier*
+    /// segments is), and is exactly zero at every other kappa/period coordinate (`lookahead = 0`
+    /// keeps no carry-over at all). This exercises the trickiest case the fixture's own doc
+    /// comment calls out: a period switch with no occasion switch (rows 2 and 8).
+    #[test]
+    fn truncated_scope_with_period_matches_the_full_pass_on_every_records_own_active_block() {
+        for kernel in [
+            crate::iov_test_support::Kernel::Analytical,
+            crate::iov_test_support::Kernel::GenericOde,
+        ] {
+            let plan = period_iov_plan(4.0, kernel);
+            let subject = period_iov_subject();
+            let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+            let latent = period_iov_latent();
+            let solver = mantra_model::GenericOdeSolverPolicy::default();
+            let q = plan.eta_dimension();
+            let r = plan.kappa_dimension();
+            let s = plan.period_dimension();
+            let k = occasion_schedule.group_count();
+            // `generic_ode`'s full and truncated passes each run their own independent diffsol
+            // BDF solve (see the matching `close` note on the sibling FD test above), so even a
+            // genuinely-exact-in-theory match picks up a tiny, nonzero solver-tolerance gap.
+            let close = |a: f64, b: f64| {
+                if matches!(kernel, crate::iov_test_support::Kernel::Analytical) {
+                    a == b
+                } else {
+                    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+                }
+            };
+
+            let full = occasion_aware_second_order_pass_with_fixed(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                solver,
+                DerivativeScope::Full,
+                0,
+            )
+            .unwrap();
+            let truncated = occasion_aware_second_order_pass_with_fixed(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                solver,
+                DerivativeScope::Truncated { lookahead: 0 },
+                0,
+            )
+            .unwrap();
+            assert_eq!(truncated.records.len(), full.records.len(), "{kernel:?}");
+
+            for (full_record, truncated_record) in full.records.iter().zip(&truncated.records) {
+                let source_row = full_record.prediction.source_row;
+                let active_group = occasion_schedule.record_group[source_row];
+                let active_period_group = period_schedule.record_period_group[source_row];
+                let truncated_slots = truncated_record.global_slots(q, r, s, k);
+                assert_eq!(truncated_slots.len(), truncated_record.dual.gradient.len());
+                for (local, global) in truncated_slots.into_iter().enumerate() {
+                    let Some(global) = global else {
+                        assert_eq!(
+                            truncated_record.dual.gradient[local], 0.0,
+                            "{kernel:?} row {source_row}: unresolved local slot {local} carries a \
+nonzero derivative"
+                        );
+                        continue;
+                    };
+                    let is_own_kappa =
+                        global >= q + active_group * r && global < q + (active_group + 1) * r;
+                    let period_base = q + r * k;
+                    let is_own_period = s > 0
+                        && global >= period_base + active_period_group * s
+                        && global < period_base + (active_period_group + 1) * s;
+                    let is_eta = global < q;
+                    if is_eta || is_own_kappa || is_own_period {
+                        assert!(
+                            close(
+                                truncated_record.dual.gradient[local],
+                                full_record.dual.gradient[global]
+                            ),
+                            "{kernel:?} row {source_row}: local slot {local} (global {global}) \
+should match the full pass's own-segment derivative exactly: {} vs {}",
+                            truncated_record.dual.gradient[local],
+                            full_record.dual.gradient[global]
+                        );
+                    } else {
+                        assert_eq!(
+                            truncated_record.dual.gradient[local], 0.0,
+                            "{kernel:?} row {source_row}: local slot {local} (global {global}) is \
+outside the active segment and lookahead 0 keeps no carry-over, so it must be exactly zero"
+                        );
+                    }
                 }
             }
         }
