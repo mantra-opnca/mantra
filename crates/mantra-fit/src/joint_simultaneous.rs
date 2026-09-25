@@ -452,8 +452,9 @@ struct SubjectEvaluation {
 }
 
 fn theta_order_to_coordinates(base: &JointCoordinates, theta: &[f64]) -> JointCoordinates {
-    let (p, o, k, r) = base.block_lengths();
+    let (p, o, k, u, r) = base.block_lengths();
     debug_assert_eq!(k, 0);
+    debug_assert_eq!(u, 0);
     let w = base.weight_len();
     let mut chart = Vec::with_capacity(p + o + r + w);
     chart.extend_from_slice(&theta[..p]);

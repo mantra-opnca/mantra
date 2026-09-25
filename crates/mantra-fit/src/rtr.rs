@@ -810,7 +810,7 @@ fn mask_cross_blocks(
     action: RtrHessianAction,
     coordinates: &JointCoordinates,
 ) -> Result<RtrHessianAction> {
-    let (p, o, k, _) = coordinates.block_lengths();
+    let (p, o, k, _, _) = coordinates.block_lengths();
     let block_of = |i: usize| {
         if i < p {
             0

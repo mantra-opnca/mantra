@@ -541,6 +541,11 @@ pub(crate) struct JointCoordinates {
     /// The occasion-level covariance `Pi`'s log-Cholesky coordinates (issue #52 Stage 4); empty
     /// for a plan without an occasion block, so every eta-only fit is unchanged bit for bit.
     pi: Vec<f64>,
+    /// The period-level covariance `Rho`'s log-Cholesky coordinates (issue #81 Stage 2a phase 4);
+    /// empty for a plan without a period block, the same "empty when absent" convention `pi`
+    /// established. Always immediately after `pi` in both `to_vec`/`to_theta_order_vec`, matching
+    /// `theta_parameter_names`'s own `rho_log_cholesky` placement right after `pi_log_cholesky`.
+    rho: Vec<f64>,
     residual: Vec<f64>,
     /// `population_mixture`'s `MixtureWeights::Fit` additive-log-ratio (`K - 1`) coordinates,
     /// via `mantra_manifolds::ProbabilitySimplexPoint` (issue #175); empty for `Fixed` weights or
@@ -572,20 +577,22 @@ impl JointCoordinates {
         }
     }
 
-    /// `[fixed; omega; pi; residual; weights]` — `pi`/`weights` are empty without an occasion
-    /// block / `Fit`-weighted mixture, so this is the historical `[fixed; omega; residual]` for
-    /// every eta-only, non-mixture plan.
+    /// `[fixed; omega; pi; rho; residual; weights]` — `pi`/`rho`/`weights` are empty without an
+    /// occasion block / period block / `Fit`-weighted mixture, so this is the historical `[fixed;
+    /// omega; residual]` for every eta-only, non-mixture plan.
     pub(crate) fn to_vec(&self) -> Vec<f64> {
         let mut flat = Vec::with_capacity(
             self.fixed.len()
                 + self.omega.len()
                 + self.pi.len()
+                + self.rho.len()
                 + self.residual.len()
                 + self.weights.len(),
         );
         flat.extend_from_slice(&self.fixed);
         flat.extend_from_slice(&self.omega);
         flat.extend_from_slice(&self.pi);
+        flat.extend_from_slice(&self.rho);
         flat.extend_from_slice(&self.residual);
         flat.extend_from_slice(&self.weights);
         flat
@@ -595,41 +602,46 @@ impl JointCoordinates {
         let p = self.fixed.len();
         let o = self.omega.len();
         let k = self.pi.len();
+        let u = self.rho.len();
         let r = self.residual.len();
         let w = self.weights.len();
         assert_eq!(
             flat.len(),
-            p + o + k + r + w,
+            p + o + k + u + r + w,
             "flat vector length must match coordinates"
         );
         JointCoordinates {
             fixed: flat[..p].to_vec(),
             omega: flat[p..p + o].to_vec(),
             pi: flat[p + o..p + o + k].to_vec(),
-            residual: flat[p + o + k..p + o + k + r].to_vec(),
-            weights: flat[p + o + k + r..].to_vec(),
+            rho: flat[p + o + k..p + o + k + u].to_vec(),
+            residual: flat[p + o + k + u..p + o + k + u + r].to_vec(),
+            weights: flat[p + o + k + u + r..].to_vec(),
         }
     }
 
     /// Flattens into `mantra-information`'s IFT closure order — `[fixed_log; residual_log;
-    /// omega_log_cholesky]` (`theta_parameter_names`/`eta_theta_sensitivity` column order),
-    /// followed by `weights` — deliberately *not* [`Self::to_vec`]'s `[fixed; omega; residual]`
-    /// order for the theta portion. Issue #138's predictor-corrector multiplies
-    /// `eta_theta_sensitivity` against a `theta` in this order; using `to_vec`'s order here would
-    /// silently swap the omega and residual sensitivity blocks. `weights` has no corresponding
-    /// `theta` slot at all (see this struct's own doc comment), so it is simply appended.
+    /// omega_log_cholesky; pi_log_cholesky; rho_log_cholesky]` (`theta_parameter_names`/
+    /// `eta_theta_sensitivity` column order), followed by `weights` — deliberately *not*
+    /// [`Self::to_vec`]'s `[fixed; omega; residual]` order for the theta portion. Issue #138's
+    /// predictor-corrector multiplies `eta_theta_sensitivity` against a `theta` in this order;
+    /// using `to_vec`'s order here would silently swap the omega and residual sensitivity blocks.
+    /// `weights` has no corresponding `theta` slot at all (see this struct's own doc comment), so
+    /// it is simply appended.
     pub(crate) fn to_theta_order_vec(&self) -> Vec<f64> {
         let mut flat = Vec::with_capacity(
             self.fixed.len()
                 + self.residual.len()
                 + self.omega.len()
                 + self.pi.len()
+                + self.rho.len()
                 + self.weights.len(),
         );
         flat.extend_from_slice(&self.fixed);
         flat.extend_from_slice(&self.residual);
         flat.extend_from_slice(&self.omega);
         flat.extend_from_slice(&self.pi);
+        flat.extend_from_slice(&self.rho);
         flat.extend_from_slice(&self.weights);
         flat
     }
@@ -682,6 +694,33 @@ pub(crate) fn pi_from_free_coordinates(
     Ok(model.expand_pi_like(&free.matrix))
 }
 
+/// The period-level (Rho) analogue of [`pi_chart_point`] (issue #81 Stage 2a phase 4): unlike
+/// `Pi`, this is a plain, always-full-dimension chart — held/free Rho bookkeeping (the analogue of
+/// issue #199's `pi_held`/`pi_free_dimension`) is deferred alongside phase 5's Truncated-scope
+/// path, since production `Rtr`-path period support doesn't exist yet either. Every occasion-aware
+/// caller in this crate that could reach a period-block model already goes through
+/// `reject_any_held` upstream (`mantra_information::occasion_population_closure::
+/// subject_occasion_laplace_closure`), so a held-Rho model can never reach here regardless. Returns
+/// `None` for a model with no period block, matching `pi_chart_point`'s convention.
+pub(crate) fn rho_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPoint>> {
+    match &model.period_block {
+        Some(period_block) => Ok(Some(SpdPoint::new(period_block.rho.clone())?)),
+        None => Ok(None),
+    }
+}
+
+/// Inverse of [`rho_chart_point`]'s coordinates: retracts `coordinates` back to the full
+/// `period_dimension()`-square natural Rho matrix. No `expand_*_like` step, unlike
+/// `pi_from_free_coordinates` — there is no held-Rho replication to expand (see
+/// [`rho_chart_point`]'s own doc comment).
+pub(crate) fn rho_from_free_coordinates(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<Vec<Vec<f64>>> {
+    let point = SpdPoint::from_coordinates(model.period_dimension(), coordinates)?;
+    Ok(point.matrix)
+}
+
 /// The `population_mixture` analogue of [`omega_chart_point`]/[`pi_chart_point`] (issue #175):
 /// the additive-log-ratio chart point on `mixture.weights.values()`, when weights are `Fit`.
 /// `Fixed` weights (including `gauss_hermite_cohort`'s own quadrature weights) return `None`, same
@@ -705,6 +744,10 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
         Some(point) => point.coordinates()?,
         None => Vec::new(),
     };
+    let rho = match rho_chart_point(model)? {
+        Some(point) => point.coordinates()?,
+        None => Vec::new(),
+    };
     let weights = match mixture_weight_chart_point(model)? {
         Some(point) => point.coordinates()?,
         None => Vec::new(),
@@ -713,6 +756,7 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
         fixed: model.free_fixed_coordinates(),
         omega: omega_chart_point(model)?.coordinates()?,
         pi,
+        rho,
         residual: model.free_residual_log_coordinates(),
         weights,
     })
@@ -757,7 +801,18 @@ pub(crate) fn apply_coordinates(
         })?;
         with_omega.with_pi(&pi_matrix)?
     };
-    let with_residual = with_pi.with_free_residual_log_coordinates(&coordinates.residual)?;
+    let with_rho = if coordinates.rho.is_empty() {
+        with_pi
+    } else {
+        let rho_matrix = rho_from_free_coordinates(model, &coordinates.rho).map_err(|error| {
+            MantraError::Numerical(format!(
+                "Rho log-Cholesky retraction failed at coordinates {:?}: {error}",
+                coordinates.rho
+            ))
+        })?;
+        with_pi.with_rho(&rho_matrix)?
+    };
+    let with_residual = with_rho.with_free_residual_log_coordinates(&coordinates.residual)?;
     if coordinates.weights.is_empty() {
         Ok(with_residual)
     } else {
@@ -792,6 +847,7 @@ fn step_joint(
         fixed: axpy(&base.fixed, &direction.fixed, alpha),
         omega: axpy(&base.omega, &direction.omega, alpha),
         pi: axpy(&base.pi, &direction.pi, alpha),
+        rho: axpy(&base.rho, &direction.rho, alpha),
         residual: axpy(&base.residual, &direction.residual, alpha),
         weights: axpy(&base.weights, &direction.weights, alpha),
     }
@@ -803,6 +859,7 @@ fn joint_norm(coordinates: &JointCoordinates) -> f64 {
         .iter()
         .chain(&coordinates.omega)
         .chain(&coordinates.pi)
+        .chain(&coordinates.rho)
         .chain(&coordinates.residual)
         .chain(&coordinates.weights)
         .map(|value| value * value)
@@ -815,13 +872,14 @@ fn joint_norm(coordinates: &JointCoordinates) -> f64 {
 /// derivative `g^T p` along a (possibly metric-preconditioned) direction `p`, the same role
 /// `bfgs.rs`/`rbfgs.rs` compute inline for their own (flat-vector) coordinate representation.
 /// `weights` (issue #175's `population_mixture` simplex block) is included on the same footing as
-/// `pi` (occasion blocks): both are empty for every non-mixture/non-occasion plan, so this is a
-/// no-op there.
+/// `pi`/`rho` (occasion/period blocks): all are empty for every non-mixture/non-occasion plan, so
+/// this is a no-op there.
 fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
     a.fixed
         .iter()
         .chain(&a.omega)
         .chain(&a.pi)
+        .chain(&a.rho)
         .chain(&a.residual)
         .chain(&a.weights)
         .zip(
@@ -829,6 +887,7 @@ fn joint_dot(a: &JointCoordinates, b: &JointCoordinates) -> f64 {
                 .iter()
                 .chain(&b.omega)
                 .chain(&b.pi)
+                .chain(&b.rho)
                 .chain(&b.residual)
                 .chain(&b.weights),
         )
@@ -1483,11 +1542,13 @@ returned no weight block (issue #175)"
         ));
     }
     let o = base.omega.len();
+    let k = base.pi.len();
     Ok(JointCoordinates {
         fixed: theta[..p].to_vec(),
         residual: theta[p..p + r].to_vec(),
         omega: theta[p + r..p + r + o].to_vec(),
-        pi: theta[p + r + o..].to_vec(),
+        pi: theta[p + r + o..p + r + o + k].to_vec(),
+        rho: theta[p + r + o + k..].to_vec(),
         weights: weight.unwrap_or_default(),
     })
 }
@@ -1543,12 +1604,14 @@ coordinates but the closure returned no weight block (issue #175)"
         }
         let weight = closure.weight.map(|w| w.gradient);
         let theta = closure.gradient.gradient.values;
+        let k = base.pi.len();
         return Ok((
             JointCoordinates {
                 fixed: theta[..p].to_vec(),
                 residual: theta[p..p + r].to_vec(),
                 omega: theta[p + r..p + r + o].to_vec(),
-                pi: theta[p + r + o..].to_vec(),
+                pi: theta[p + r + o..p + r + o + k].to_vec(),
+                rho: theta[p + r + o + k..].to_vec(),
                 weights: weight.unwrap_or_default(),
             },
             SensitivityRecord::Mixture {
@@ -1579,12 +1642,14 @@ coordinates but the closure returned no weight block (issue #175)"
         ));
     });
     let theta = gradient_decomposition.gradient.values;
+    let k = base.pi.len();
     Ok((
         JointCoordinates {
             fixed: theta[..p].to_vec(),
             residual: theta[p..p + r].to_vec(),
             omega: theta[p + r..p + r + o].to_vec(),
-            pi: theta[p + r + o..].to_vec(),
+            pi: theta[p + r + o..p + r + o + k].to_vec(),
+            rho: theta[p + r + o + k..].to_vec(),
             // Issue #175: unreachable with a nonempty weights block — the eta-predictor path is
             // explicitly rejected for a population_mixture plan (fit_rtr's own guard).
             weights: Vec::new(),
@@ -2697,8 +2762,8 @@ pub fn fit_natural_gradient(
             let residual_direction =
                 diagonal_direction(&gradient.residual, &residual_curvature, config.metric_ridge);
             debug_assert!(
-                gradient.pi.is_empty(),
-                "descent optimizers reject occasion blocks"
+                gradient.pi.is_empty() && gradient.rho.is_empty(),
+                "descent optimizers reject occasion/period blocks"
             );
             // Issue #175: `mixture_weight_bhhh_metric`'s own doc comment explains why this is the
             // documented treatment rather than a closed-form expected-information block.
@@ -2716,6 +2781,7 @@ pub fn fit_natural_gradient(
                 fixed: fixed_direction,
                 omega: omega_direction,
                 pi: Vec::new(),
+                rho: Vec::new(),
                 residual: residual_direction,
                 weights: weight_direction,
             })
@@ -2748,6 +2814,7 @@ pub fn fit_euclidean(
                 fixed: gradient.fixed.iter().map(|value| value / scale).collect(),
                 omega: gradient.omega.iter().map(|value| value / scale).collect(),
                 pi: gradient.pi.iter().map(|value| value / scale).collect(),
+                rho: gradient.rho.iter().map(|value| value / scale).collect(),
                 residual: gradient
                     .residual
                     .iter()
@@ -2835,8 +2902,8 @@ pub fn fit_fisher(
                 config.metric_ridge,
             )?;
             debug_assert!(
-                gradient.pi.is_empty(),
-                "descent optimizers reject occasion blocks"
+                gradient.pi.is_empty() && gradient.rho.is_empty(),
+                "descent optimizers reject occasion/period blocks"
             );
             let weight_direction = if gradient.weights.is_empty() {
                 Vec::new()
@@ -2852,6 +2919,7 @@ pub fn fit_fisher(
                 fixed: fixed_direction,
                 omega: omega_direction,
                 pi: Vec::new(),
+                rho: Vec::new(),
                 residual: residual_direction,
                 weights: weight_direction,
             })
@@ -3831,6 +3899,7 @@ mod tests {
             fixed: vec![1.0, 2.0],
             omega: vec![30.0, 31.0, 32.0],
             pi: Vec::new(),
+            rho: Vec::new(),
             residual: vec![4.0],
             weights: Vec::new(),
         };
@@ -3863,6 +3932,29 @@ mod tests {
         assert_eq!(round_trip.pi, vec![50.0]);
         assert_eq!(round_trip.residual, vec![4.0]);
         assert!((joint_dot(&with_pi, &with_pi) - joint_norm(&with_pi).powi(2)).abs() < 1e-9);
+
+        // Issue #81 Stage 2a phase 4: with a period block, `rho` follows `pi` in both orders too.
+        let with_pi_and_rho = JointCoordinates {
+            rho: vec![70.0],
+            ..with_pi.clone()
+        };
+        assert_eq!(
+            with_pi_and_rho.to_vec(),
+            vec![1.0, 2.0, 30.0, 31.0, 32.0, 50.0, 70.0, 4.0]
+        );
+        assert_eq!(
+            with_pi_and_rho.to_theta_order_vec(),
+            vec![1.0, 2.0, 4.0, 30.0, 31.0, 32.0, 50.0, 70.0]
+        );
+        let round_trip = with_pi_and_rho.with_vec(&with_pi_and_rho.to_vec());
+        assert_eq!(round_trip.pi, vec![50.0]);
+        assert_eq!(round_trip.rho, vec![70.0]);
+        assert_eq!(round_trip.residual, vec![4.0]);
+        assert!(
+            (joint_dot(&with_pi_and_rho, &with_pi_and_rho) - joint_norm(&with_pi_and_rho).powi(2))
+                .abs()
+                < 1e-9
+        );
 
         // Issue #175: `weights` is always appended last, in both orders, with no interleaving.
         let with_weights = JointCoordinates {
@@ -3933,6 +4025,68 @@ mod tests {
             applied.residual_log_coordinates(),
             iov.residual_log_coordinates()
         );
+    }
+
+    /// `read_coordinates`/`apply_coordinates` round-trip the period-level covariance through its
+    /// own log-Cholesky chart the same way the Pi test above does one tier up (issue #81 Stage 2a
+    /// phase 4), and leave a period-less plan's coordinates exactly as before.
+    #[test]
+    fn coordinates_round_trip_the_rho_block_and_stay_empty_without_one() {
+        let iov = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let plain = read_coordinates(&iov).unwrap();
+        assert!(plain.rho.is_empty());
+
+        let mut value = serde_json::to_value(&iov.model).unwrap();
+        value["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOP",
+                "effects": ["KAPPA_PERIOD"],
+                "covariance": [[0.05]],
+                "level": {"period": {
+                    "trigger": {"kind": "dose"},
+                    "sharing": {"mode": "independent"},
+                    "before_first_boundary": "own_occasion"
+                }}
+            }));
+        let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let period_plan = period_model.compile().unwrap();
+        let period_block = period_plan.period_block.as_ref().unwrap();
+        let u = period_block.kappa_ids.len();
+        let coordinates = read_coordinates(&period_plan).unwrap();
+        assert_eq!(coordinates.rho.len(), u * (u + 1) / 2);
+        let applied = apply_coordinates(&period_plan, &coordinates).unwrap();
+        let applied_rho = &applied.period_block.as_ref().unwrap().rho;
+        for (row, expected) in applied_rho.iter().zip(&period_block.rho) {
+            for (a, b) in row.iter().zip(expected) {
+                assert!((a - b).abs() < 1e-12, "{a} vs {b}");
+            }
+        }
+        // Moving the Rho coordinates moves Rho and nothing else.
+        let mut moved = coordinates.clone();
+        moved.rho[0] += 0.3;
+        let applied = apply_coordinates(&period_plan, &moved).unwrap();
+        let moved_rho = &applied.period_block.as_ref().unwrap().rho;
+        assert!((moved_rho[0][0] - period_block.rho[0][0] * (0.6_f64).exp()).abs() < 1e-9);
+        let applied_pi = &applied.occasion_block.as_ref().unwrap().pi;
+        let original_pi = &period_plan.occasion_block.as_ref().unwrap().pi;
+        for (row, expected) in applied_pi.iter().zip(original_pi) {
+            for (a, b) in row.iter().zip(expected) {
+                assert!((a - b).abs() < 1e-12, "Pi must be untouched: {a} vs {b}");
+            }
+        }
+        for (row, expected) in applied.omega.iter().zip(&period_plan.omega) {
+            for (a, b) in row.iter().zip(expected) {
+                assert!((a - b).abs() < 1e-12, "Omega must be untouched: {a} vs {b}");
+            }
+        }
     }
 
     #[test]

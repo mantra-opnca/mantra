@@ -9,21 +9,24 @@
 //! [`OccasionInnerTreatment`] can be compared on one otherwise-identical outer loop.
 //!
 //! **Method, declared.** A Riemannian trust-region Newton method on the product chart
-//! `[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]`, accepting every step against
-//! the exact `LaplaceContinuous` population objective under the exact `joint_laplace` latent
-//! treatment (`mantra_engine::occasion_population::evaluate_population_occasion_aware`). Its
-//! quadratic model uses the exact conditional-term implicit-function-theorem Hessian and the
-//! conditional-term envelope gradient from
-//! `mantra_information::population_occasion_laplace_nll_closure`, plus the Laplace log-determinant
-//! gradient by the declared [`LogdetGradientCandidate`]; the log-determinant's *curvature* is
-//! excluded from the model (Research Question A of `validation/iov_fitting/README.md`, still
-//! open — see `validation/occasion_logdet_backend_spike/README.md`). Because acceptance uses the
-//! exact objective, the model's approximations affect the path, never the estimand. `fit_rtr`'s
+//! `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky; residual_log]` (the
+//! `rho_log_cholesky` block, issue #81 Stage 2a phase 4, is empty for a plan without a
+//! period-level block), accepting every step against the exact `LaplaceContinuous` population
+//! objective under the exact `joint_laplace` latent treatment
+//! (`mantra_engine::occasion_population::evaluate_population_occasion_aware`). Its quadratic model
+//! uses the exact conditional-term implicit-function-theorem Hessian and the conditional-term
+//! envelope gradient from `mantra_information::population_occasion_laplace_nll_closure`, plus the
+//! Laplace log-determinant gradient by the declared [`LogdetGradientCandidate`]; the
+//! log-determinant's *curvature* is excluded from the model (Research Question A of
+//! `validation/iov_fitting/README.md`, still open — see
+//! `validation/occasion_logdet_backend_spike/README.md`). Because acceptance uses the exact
+//! objective, the model's approximations affect the path, never the estimand. `fit_rtr`'s
 //! Steihaug-Toint solver, curvature-disagreement fallback, and radius rule are reused unchanged;
-//! the metric (issue #52 Stage 4 Gate B) is the block-diagonal `[fixed; omega; pi; residual]`
-//! expected-information tensor from
-//! `mantra_information::occasion_expected_information_blocks_cached` (`assemble_occasion_metric`
-//! below), and the per-subject latent treatment differs from `fit_rtr`'s eta-only path.
+//! the metric (issue #52 Stage 4 Gate B; the Rho diagonal block added by issue #81 Stage 2a
+//! phase 4) is the block-diagonal `[fixed; omega; pi; rho; residual]` expected-information tensor
+//! from `mantra_information::occasion_expected_information_blocks_cached`
+//! (`assemble_occasion_metric` below), and the per-subject latent treatment differs from
+//! `fit_rtr`'s eta-only path.
 
 #![allow(clippy::needless_range_loop, clippy::type_complexity)]
 
@@ -54,27 +57,28 @@ use crate::{
     JointCoordinates,
 };
 
-/// The block-diagonal `[fixed; omega; pi; residual]` expected-information metric for an
-/// occasion-aware model (issue #52 Stage 4 Gate B) — the occasion-fit analogue of
-/// `crate::rbfgs::assemble_metric`, using
+/// The block-diagonal `[fixed; omega; pi; rho; residual]` expected-information metric for an
+/// occasion-aware model (issue #52 Stage 4 Gate B; the Rho block added by issue #81 Stage 2a
+/// phase 4) — the occasion-fit analogue of `crate::rbfgs::assemble_metric`, using
 /// `mantra_information::occasion_expected_information_blocks_cached` for every block instead of
 /// the eta-only path's blocks (which cannot process an occasion-tagged event stream at all; see
 /// that module's own doc comment).
 ///
 /// **Block-diagonal, not the full sandwich.** `occasion_expected_information_blocks_cached` also
-/// computes the Omega x Pi (and Omega x residual, Pi x residual) cross-information blocks, since
-/// unlike Omega-vs-residual, Omega and Pi are not structurally independent in the marginal
-/// covariance sandwich (see that function's own doc comment). This assembly drops every cross
-/// block deliberately, but not on an unmeasured assumption:
+/// computes every pairwise cross-information block among Omega, Pi, Rho, and residual, since
+/// unlike Omega-vs-residual, they are not structurally independent in the marginal covariance
+/// sandwich (see that function's own doc comment). This assembly drops every cross block
+/// deliberately, but not on an unmeasured assumption:
 /// `occasion_information::tests::omega_pi_cross_information_relative_magnitude` measured the
 /// Omega x Pi cross term at ~11% of `sqrt(omega * pi)` on a representative synthetic cohort —
 /// real, not negligible, so this is a declared approximation rather than an asserted-zero cross
 /// term (consistent with `crate::rbfgs::assemble_metric`'s own block-diagonal treatment of every
-/// other pair, which is also not zero against the true observed Hessian). Because acceptance here
-/// always uses the exact `LaplaceContinuous` objective, an imperfect metric changes the trust-
-/// region path, never the fitted point — the existing `moves_every_block_toward_truth` test still
-/// converges correctly under this approximation. Including the cross block properly (and
-/// propagating it into uncertainty reporting) is left for a follow-up if the block-diagonal
+/// other pair, which is also not zero against the true observed Hessian). Rho's own cross terms
+/// are dropped by the same declared approximation, not separately measured. Because acceptance
+/// here always uses the exact `LaplaceContinuous` objective, an imperfect metric changes the
+/// trust-region path, never the fitted point — the existing `moves_every_block_toward_truth` test
+/// still converges correctly under this approximation. Including the cross blocks properly (and
+/// propagating them into uncertainty reporting) is left for a follow-up if the block-diagonal
 /// approximation is ever found to cost real iterations, not attempted here.
 fn assemble_occasion_metric(
     model: &ExecutableModelPlan,
@@ -83,12 +87,15 @@ fn assemble_occasion_metric(
     config: &FitConfig,
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<(Vec<Vec<f64>>, Vec<Vec<f64>>)> {
-    let (fixed_block, omega_block, pi_block, residual_block) = if model
+    let (fixed_block, omega_block, pi_block, rho_block, residual_block) = if model
         .uses_monte_carlo_information()
     {
         // No usable per-record Fisher weight (a hidden-Markov chain, or a family with no closed
         // form): the block-diagonal metric is the diagonal blocks of the Monte Carlo score outer
-        // product of the occasion-aware closure (issue #82, stage 7g).
+        // product of the occasion-aware closure (issue #82, stage 7g). Issue #81 Stage 2a phase 4:
+        // `monte_carlo_metric` has no Rho block of its own (it never threaded a period schedule
+        // through), so a period-block model here contributes an empty Rho diagonal block below,
+        // same as every other block-diagonal-only approximation this function already declares.
         if !config.fixed_effect_metric.is_default() {
             return Err(MantraError::Validation(format!(
                 "fixed_effect_metric = {:?} does not apply to a plan whose likelihood has no usable \
@@ -97,7 +104,7 @@ fn assemble_occasion_metric(
             )));
         }
         let mc = crate::monte_carlo_metric(model, population, policy)?;
-        (mc.fixed, mc.omega, mc.pi, mc.residual)
+        (mc.fixed, mc.omega, mc.pi, Vec::new(), mc.residual)
     } else {
         let mut blocks = occasion_expected_information_blocks_cached(
             model,
@@ -123,15 +130,22 @@ fn assemble_occasion_metric(
             blocks.fixed =
                 occasion_fixed_information_at_conditional_modes(model, population, policy, cache)?;
         }
-        (blocks.fixed, blocks.omega, blocks.pi, blocks.residual)
+        (
+            blocks.fixed,
+            blocks.omega,
+            blocks.pi,
+            blocks.rho,
+            blocks.residual,
+        )
     };
-    let (p, o, k, r) = (
+    let (p, o, k, u, r) = (
         fixed_block.len(),
         omega_block.len(),
         pi_block.len(),
+        rho_block.len(),
         residual_block.len(),
     );
-    let d = p + o + k + r;
+    let d = p + o + k + u + r;
     let mut g = vec![vec![0.0; d]; d];
     for i in 0..p {
         for j in 0..p {
@@ -148,9 +162,14 @@ fn assemble_occasion_metric(
             g[p + o + i][p + o + j] = pi_block[i][j];
         }
     }
+    for i in 0..u {
+        for j in 0..u {
+            g[p + o + k + i][p + o + k + j] = rho_block[i][j];
+        }
+    }
     for i in 0..r {
         for j in 0..r {
-            g[p + o + k + i][p + o + k + j] = residual_block[i][j];
+            g[p + o + k + u + i][p + o + k + u + j] = residual_block[i][j];
         }
     }
 
@@ -258,14 +277,19 @@ pub struct OccasionFitResult {
     pub uncertainty: Option<crate::occasion_uncertainty::OccasionParameterUncertaintyReport>,
 }
 
-/// `[fixed; omega; pi; residual]` (this crate's chart) index of theta-order coordinate `t`.
-fn chart_to_theta(i: usize, p: usize, o: usize, k: usize, r: usize) -> usize {
+/// `[fixed; omega; pi; rho; residual]` (this crate's chart, issue #81 Stage 2a phase 4 inserts
+/// `rho` between `pi` and `residual`) index of theta-order coordinate `t`. `omega`/`pi`/`rho` stay
+/// one contiguous combined block in *both* orders (chart: `[p, p+o+k+u)`; theta: `[p+r, p+r+o+k+u)`
+/// — `theta_parameter_names` places `rho_log_cholesky` right after `pi_log_cholesky`, exactly
+/// mirroring how `pi` already sits right after `omega` in both orders), so the pre-Rho two-branch
+/// shape generalizes unchanged, just with `o + k` widened to `o + k + u`.
+fn chart_to_theta(i: usize, p: usize, o: usize, k: usize, u: usize, r: usize) -> usize {
     if i < p {
         i
-    } else if i < p + o + k {
+    } else if i < p + o + k + u {
         p + r + (i - p)
     } else {
-        p + (i - p - o - k)
+        p + (i - p - o - k - u)
     }
 }
 
@@ -340,8 +364,8 @@ fn derivatives_at(
     counters.closure_evaluations += 1;
     counters.inner_newton_iterations +=
         closure.subjects.iter().map(|s| s.iterations).sum::<usize>();
-    let (p, o, k, r) = coordinates.block_lengths();
-    let d = p + o + k + r;
+    let (p, o, k, u, r) = coordinates.block_lengths();
+    let d = p + o + k + u + r;
     let mut theta_gradient = closure.gradient.gradient.values.clone();
     if matches!(inner, OccasionInnerTreatment::InexactInner { .. }) {
         for subject in &closure.subjects {
@@ -357,10 +381,10 @@ fn derivatives_at(
     let mut gradient = vec![0.0; d];
     let mut hessian = vec![vec![0.0; d]; d];
     for i in 0..d {
-        let ti = chart_to_theta(i, p, o, k, r);
+        let ti = chart_to_theta(i, p, o, k, u, r);
         gradient[i] = theta_gradient[ti];
         for j in 0..d {
-            hessian[i][j] = theta_hessian[ti][chart_to_theta(j, p, o, k, r)];
+            hessian[i][j] = theta_hessian[ti][chart_to_theta(j, p, o, k, u, r)];
         }
     }
     let sensitivities = closure
@@ -426,18 +450,6 @@ pub fn fit_trust_region_occasion_experimental(
         ));
     }
     initial.reject_any_held("fit_trust_region_occasion_experimental")?;
-    // Defense in depth alongside `population_occasion_laplace_nll_closure`'s own rejection (issue
-    // #81 Stage 2a phase 4 generalizes both together): fire here too so the rejection carries a
-    // fitter-level message even if some future caller reaches the closure a different way.
-    if initial.period_block.is_some() {
-        return Err(MantraError::Unsupported(
-            "fit_trust_region_occasion_experimental does not yet extend its Omega/Pi Laplace \
-prior blocks to a period-level Rho block (issue #81 Stage 2a phase 4); a model with a \
-period-level random-effect block cannot yet be fit through the experimental joint occasion \
-fitter"
-                .into(),
-        ));
-    }
     let fit = &config.fit;
     crate::clear_closure_cache();
     let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);
@@ -770,16 +782,31 @@ default; omega/pi fallback step {fallback_step:e})"
             config.inner.label()
         ),
         metric: format!(
-            "riemannian trust region (block-diagonal [fixed; omega; pi; residual] {} \
+            "riemannian trust region (block-diagonal [fixed; omega; pi{}; residual] {} \
              metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega \
-             x log-Cholesky-Pi x log-residual; objective: LaplaceContinuous under exact \
-             joint_laplace over [eta; kappa]; model Hessian: exact conditional-term \
+             x log-Cholesky-Pi{} x log-residual; objective: LaplaceContinuous under exact \
+             joint_laplace over [eta; kappa{}]; model Hessian: exact conditional-term \
              implicit-function-theorem curvature (Laplace log-determinant curvature excluded); \
              log-determinant gradient: {logdet}; inner treatment: {}{fixed_metric_note}",
+            if model.period_block.is_some() {
+                "; rho"
+            } else {
+                ""
+            },
             if monte_carlo_assemblies > 0 {
                 "Monte Carlo score outer product"
             } else {
                 "expected-information"
+            },
+            if model.period_block.is_some() {
+                " x log-Cholesky-Rho"
+            } else {
+                ""
+            },
+            if model.period_block.is_some() {
+                "; period_kappa"
+            } else {
+                ""
             },
             config.inner.label()
         ),
@@ -798,12 +825,14 @@ default; omega/pi fallback step {fallback_step:e})"
 }
 
 impl JointCoordinates {
-    /// `(p, o, k, r)`: the fixed, Omega, Pi, and residual block lengths.
-    pub(crate) fn block_lengths(&self) -> (usize, usize, usize, usize) {
+    /// `(p, o, k, u, r)`: the fixed, Omega, Pi, Rho, and residual block lengths (issue #81 Stage
+    /// 2a phase 4 adds `u`, the Rho block length, right after Pi).
+    pub(crate) fn block_lengths(&self) -> (usize, usize, usize, usize, usize) {
         (
             self.fixed.len(),
             self.omega.len(),
             self.pi.len(),
+            self.rho.len(),
             self.residual.len(),
         )
     }
@@ -882,6 +911,203 @@ pub(crate) mod tests {
 
     pub(crate) const TRUTH: (f64, f64, f64, f64, f64) = (4.0, 20.0, 0.09, 0.04, 0.2);
     pub(crate) const START: (f64, f64, f64, f64, f64) = (3.0, 24.0, 0.04, 0.01, 0.4);
+
+    /// `iov_plan`'s model, with a genuinely-wired (not synthetic no-op) period-level block:
+    /// `CL_i` gains an additive `KAPPA_PERIOD` term. The period trigger is "every dose" — the
+    /// same as `iov_plan`'s own occasion trigger — so each single-dose occasion instance nests
+    /// exactly one period group (`M == K` per subject, issue #81 Stage 2a phase 4).
+    pub(crate) fn period_iov_plan(
+        cl: f64,
+        v: f64,
+        omega_variance: f64,
+        pi_variance: f64,
+        rho_variance: f64,
+        sigma_add: f64,
+    ) -> ExecutableModelPlan {
+        let package = json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "occasion-fit-period-test",
+                "parameters": [
+                    {"id": "CL", "value": cl, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": v, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_ADD", "value": sigma_add, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega_variance]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[pi_variance]],
+                     "level": {"occasion": {"trigger": {"kind": "dose", "every_nth": 2}, "sharing": {"mode": "independent"},
+                               "before_first_boundary": "own_occasion"}}},
+                    {"id": "IOP", "effects": ["KAPPA_PERIOD"], "covariance": [[rho_variance]],
+                     "level": {"period": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                               "before_first_boundary": "own_occasion"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "add", "args": [
+                                {"op": "random_effect", "id": "ETA_CL"},
+                                {"op": "random_effect", "id": "KAPPA_CL"}]},
+                            {"op": "random_effect", "id": "KAPPA_PERIOD"}]}}
+                    ]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [
+                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                     "clearance": "CL_i", "volume": "V_i"}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                     "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+                ]
+            },
+            "data_bindings": [],
+            "capability_requirements": [],
+            "extensions": {}
+        });
+        load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    pub(crate) const PERIOD_TRUTH: (f64, f64, f64, f64, f64, f64) =
+        (4.0, 20.0, 0.09, 0.04, 0.05, 0.2);
+    pub(crate) const PERIOD_START: (f64, f64, f64, f64, f64, f64) =
+        (3.0, 24.0, 0.04, 0.01, 0.01, 0.4);
+
+    /// On a [`period_iov_plan`] truth: 4 doses at 0, 12, 24, 36h, one observation after each.
+    /// `every_nth: 2` occasion boundaries on doses 1 and 3 give 2 occasion instances of 2 doses
+    /// each; the period block's plain "every dose" trigger then opens a *second*, mid-occasion
+    /// period group inside each instance — `M == 2*K == 4` per subject, a genuine nesting (period
+    /// strictly finer than occasion) rather than the coincident-boundary design that would leave
+    /// Pi and Rho statistically unidentifiable from each other.
+    pub(crate) fn period_synthetic_cohort(
+        truth: &ExecutableModelPlan,
+        n: usize,
+    ) -> SegmentedPopulation {
+        let etas = [
+            -0.30, -0.15, -0.05, 0.05, 0.10, 0.20, 0.30, -0.20, 0.15, -0.10,
+        ];
+        let kappas = [
+            (0.10, -0.20),
+            (-0.15, 0.25),
+            (0.05, 0.05),
+            (-0.25, 0.10),
+            (0.20, -0.05),
+            (-0.10, -0.15),
+            (0.30, 0.15),
+            (0.00, -0.30),
+            (-0.05, 0.20),
+            (0.15, 0.00),
+        ];
+        let period_kappas = [
+            (0.08, -0.12),
+            (-0.06, 0.14),
+            (0.03, 0.02),
+            (-0.11, 0.05),
+            (0.09, -0.03),
+            (-0.05, -0.07),
+            (0.12, 0.06),
+            (0.00, -0.14),
+            (-0.02, 0.09),
+            (0.07, 0.00),
+        ];
+        let noise = [-0.6, 0.3, 0.5, -0.3, 0.2, 0.1, -0.4];
+        let sigma = PERIOD_TRUTH.5;
+        let rule = &truth.occasion_block.as_ref().unwrap().rule;
+        let period_rule = &truth.period_block.as_ref().unwrap().rule;
+        let mut records = Vec::new();
+        let mut noise_index = 0;
+        for i in 0..n {
+            let subject = SubjectId(format!("subject-{i:02}"));
+            let design: [(f64, Option<f64>); 8] = [
+                (0.0, Some(100.0)),
+                (1.0, None),
+                (12.0, Some(100.0)),
+                (13.0, None),
+                (24.0, Some(100.0)),
+                (25.0, None),
+                (36.0, Some(100.0)),
+                (37.0, None),
+            ];
+            let template: Vec<EventRecord> = design
+                .iter()
+                .enumerate()
+                .map(|(row, &(time, amount))| EventRecord {
+                    endpoint: None,
+                    subject: subject.clone(),
+                    time,
+                    order: None,
+                    source_row: records.len() + row,
+                    event: match amount {
+                        Some(amount) => EventKind::Dose {
+                            administration: mantra_data::DoseAdministration::Iv,
+                            amount: Some(amount),
+                            rate: None,
+                            duration: None,
+                            lag: None,
+                            bioavailability: None,
+                            tags: Default::default(),
+                        },
+                        None => EventKind::Observation { value: 0.0 },
+                    },
+                })
+                .collect();
+            let subject_events = SubjectEvents {
+                subject: subject.clone(),
+                events: template.clone(),
+            };
+            let occasion_schedule = build_subject_schedule(rule, &subject_events).unwrap();
+            assert_eq!(occasion_schedule.group_count(), 2);
+            let period_schedule = mantra_engine::occasions::build_subject_period_schedule(
+                &occasion_schedule,
+                period_rule,
+                &subject_events,
+            )
+            .unwrap();
+            assert_eq!(period_schedule.group_count(), 4);
+            let latent = vec![
+                etas[i % etas.len()],
+                kappas[i % kappas.len()].0,
+                kappas[i % kappas.len()].1,
+                period_kappas[i % period_kappas.len()].0,
+                period_kappas[i % period_kappas.len()].1,
+                period_kappas[(i + 1) % period_kappas.len()].0,
+                period_kappas[(i + 1) % period_kappas.len()].1,
+            ];
+            let predictions =
+                mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period(
+                    truth,
+                    &subject_events,
+                    &occasion_schedule,
+                    Some(&period_schedule),
+                    &latent,
+                    GenericOdeSolverPolicy::default(),
+                )
+                .unwrap();
+            let mut predicted = predictions.iter();
+            for record in template {
+                let event = match record.event {
+                    EventKind::Observation { .. } => {
+                        let prediction = predicted.next().unwrap().prediction;
+                        let value = prediction + sigma * noise[noise_index % noise.len()];
+                        noise_index += 1;
+                        EventKind::Observation { value }
+                    }
+                    other => other,
+                };
+                records.push(EventRecord {
+                    endpoint: None,
+                    event,
+                    ..record
+                });
+            }
+        }
+        compile_events(&records).unwrap()
+    }
 
     /// `n` subjects, two IV occasions each (doses at 0 and 24 h, three samples per occasion),
     /// observations simulated at the truth from deterministic latent draws plus a fixed noise
@@ -1385,36 +1611,159 @@ pub(crate) mod tests {
         );
     }
 
-    /// Issue #81 Stage 2a: a period-block model is an explicit `Unsupported` error, defense in
-    /// depth alongside `population_occasion_laplace_nll_closure`'s own rejection (a period-level
-    /// Rho tier lands in phase 4).
+    /// Issue #81 Stage 2a phase 4: from a start perturbed on every block including Rho, every
+    /// block moves toward the truth it was simulated from — the period-level covariance included.
+    /// The positive-path replacement for the rejection this test used to lock in before phase 4
+    /// landed; mirrors `moves_every_block_toward_truth` one tier deeper.
     #[test]
-    fn fit_trust_region_occasion_experimental_rejects_a_period_block_model() {
-        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
-        let mut value = serde_json::to_value(&truth.model).unwrap();
-        value["random_effects"]
-            .as_array_mut()
-            .unwrap()
-            .push(serde_json::json!({
-                "id": "IOP_SYNTHETIC",
-                "effects": ["KAPPA_PERIOD_SYNTHETIC"],
-                "covariance": [[0.01]],
-                "level": {"period": {
-                    "trigger": {"kind": "dose"},
-                    "sharing": {"mode": "independent"},
-                    "before_first_boundary": "own_occasion"
-                }}
-            }));
-        let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
-        let plan = period_model.compile().unwrap();
-        let population = synthetic_cohort(&truth, 4);
-        let policy = policy();
-        let config = fit_config(OccasionInnerTreatment::WarmStartWithPredictor);
-        let error = fit_trust_region_occasion_experimental(&plan, &population, &policy, &config)
-            .unwrap_err();
-        assert!(
-            error.to_string().contains("period-level Rho block"),
-            "{error}"
+    fn moves_every_block_toward_truth_with_a_period_block() {
+        let truth = period_iov_plan(
+            PERIOD_TRUTH.0,
+            PERIOD_TRUTH.1,
+            PERIOD_TRUTH.2,
+            PERIOD_TRUTH.3,
+            PERIOD_TRUTH.4,
+            PERIOD_TRUTH.5,
         );
+        let population = period_synthetic_cohort(&truth, 8);
+        let start = period_iov_plan(
+            PERIOD_START.0,
+            PERIOD_START.1,
+            PERIOD_START.2,
+            PERIOD_START.3,
+            PERIOD_START.4,
+            PERIOD_START.5,
+        );
+        // One more block to move than `moves_every_block_toward_truth`'s occasion-only case (Rho,
+        // alongside CL/V/omega/pi/sigma) converges more slowly from an equally-perturbed start —
+        // a larger iteration budget and a looser gradient tolerance than the occasion-only case.
+        let config = OccasionFitConfig {
+            fit: FitConfig {
+                max_iterations: 300,
+                gradient_tolerance: 1e-3,
+                ..fit_config(OccasionInnerTreatment::WarmStart).fit
+            },
+            ..fit_config(OccasionInnerTreatment::WarmStart)
+        };
+        let result =
+            fit_trust_region_occasion_experimental(&start, &population, &policy(), &config)
+                .unwrap();
+        assert!(result.converged);
+        let fitted = load_model_package(
+            &serde_json::to_vec(&json!({
+                "schema_version": "mantra.model-package/v1alpha5",
+                "scientific_model": result.model,
+                "data_bindings": [],
+                "capability_requirements": [],
+                "extensions": {}
+            }))
+            .unwrap(),
+        )
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let closer =
+            |fitted: f64, start: f64, truth: f64| (fitted - truth).abs() < (start - truth).abs();
+        assert!(closer(
+            parameter(&result.model, "CL"),
+            PERIOD_START.0,
+            PERIOD_TRUTH.0
+        ));
+        assert!(closer(
+            parameter(&result.model, "V"),
+            PERIOD_START.1,
+            PERIOD_TRUTH.1
+        ));
+        assert!(
+            closer(fitted.omega[0][0], PERIOD_START.2, PERIOD_TRUTH.2),
+            "omega {}",
+            fitted.omega[0][0]
+        );
+        let pi = fitted.occasion_block.as_ref().unwrap().pi[0][0];
+        assert!(closer(pi, PERIOD_START.3, PERIOD_TRUTH.3), "pi {pi}");
+        let rho = fitted.period_block.as_ref().unwrap().rho[0][0];
+        assert!(closer(rho, PERIOD_START.4, PERIOD_TRUTH.4), "rho {rho}");
+        assert!(closer(
+            parameter(&result.model, "SIGMA_ADD"),
+            PERIOD_START.5,
+            PERIOD_TRUTH.5
+        ));
+        assert!(result.metric.contains("log-Cholesky-Rho"));
+    }
+
+    /// Issue #81 Stage 2a phase 4: `assemble_occasion_metric` places the Rho block right after Pi
+    /// and before residual, and every cross-block cell touching it stays exactly zero — the Rho
+    /// analogue of `metric_places_blocks_at_the_right_offsets_and_stays_block_diagonal`.
+    #[test]
+    fn metric_places_the_rho_block_after_pi_and_stays_block_diagonal() {
+        let model = period_iov_plan(
+            PERIOD_TRUTH.0,
+            PERIOD_TRUTH.1,
+            PERIOD_TRUTH.2,
+            PERIOD_TRUTH.3,
+            PERIOD_TRUTH.4,
+            PERIOD_TRUTH.5,
+        );
+        let population = period_synthetic_cohort(&model, 8);
+        let policy = policy();
+        let fit = FitConfig::default();
+        let blocks = mantra_information::occasion_expected_information_blocks_cached(
+            &model,
+            &population,
+            &policy,
+            fit.finite_difference_step,
+            None,
+        )
+        .unwrap();
+        let (g, lower) =
+            assemble_occasion_metric(&model, &population, &policy, &fit, None).unwrap();
+
+        let p = blocks.fixed.len();
+        let o = blocks.omega.len();
+        let k = blocks.pi.len();
+        let u = blocks.rho.len();
+        let r = blocks.residual.len();
+        let d = p + o + k + u + r;
+        assert_eq!(g.len(), d);
+        assert_eq!(lower.len(), d);
+        assert!(u > 0, "this model has a period block");
+
+        let ridge_bound = |value: f64| fit.metric_ridge * value.abs().max(1.0) * 10.0;
+        for i in 0..u {
+            for j in 0..u {
+                let tol = if i == j {
+                    ridge_bound(blocks.rho[i][j])
+                } else {
+                    0.0
+                };
+                assert!(
+                    (g[p + o + k + i][p + o + k + j] - blocks.rho[i][j]).abs() <= tol.max(1e-9)
+                );
+            }
+        }
+        for i in 0..r {
+            for j in 0..r {
+                let tol = if i == j {
+                    ridge_bound(blocks.residual[i][j])
+                } else {
+                    0.0
+                };
+                assert!(
+                    (g[p + o + k + u + i][p + o + k + u + j] - blocks.residual[i][j]).abs()
+                        <= tol.max(1e-9)
+                );
+            }
+        }
+        // Every cross-block cell touching Rho is exactly zero (never written).
+        for i in p + o + k..p + o + k + u {
+            for j in 0..d {
+                if j >= p + o + k && j < p + o + k + u {
+                    continue;
+                }
+                assert_eq!(g[i][j], 0.0, "rho x other at ({i},{j})");
+                assert_eq!(g[j][i], 0.0, "other x rho at ({j},{i})");
+            }
+        }
     }
 }
