@@ -28,7 +28,8 @@ existing `Occasion` level) is in progress; see the stage table for its own sub-p
 | 2a phase 5d | Axis 2 fit-path: `OccasionPopulationTreatment::Composed` (screening, structural marginalization, both carriers) genuinely period-aware — `mantra diagnostics`'s default occasion-aware path now supports a period block end to end (not `mantra fit`, which rejects every occasion-level model outright regardless of period, a separate pre-existing limitation) | **Complete** — `3507edf` |
 | 2a phase 5e/5f/5g | Held-Rho (the analogue of issue #199's held-Pi), mirroring held-Pi's substrate (`mantra-model::held`) and chart (`mantra-fit`'s `rho_chart_point`) exactly, plus a `reject_any_held` audit that found and fixed a real gap (`has_any_held_parameters` never consulted `rho_held`) | **Complete** — `1e04bd6` |
 | 2a phase 6 | Axis 2 validation evidence: parameter recovery for a 3-tier synthetic model against an independent oracle, plus a naive (2-tier-collapsed) control | **Complete** — `026aad8` |
-| 2b | Axis 1: group-level random effect above subject | Not started |
+| 2a phase 7 | Axis 2 diagnostics: a genuine `period_lookahead` window (`DerivativeScope::Truncated`, `CarryOverTracker`), so `CarryOverCheck`'s recheck passes can finally see period-to-period carry-over a period-only switch used to hide entirely | **Complete** |
+| 2b | Axis 1: group-level random effect above subject | Not started — explicitly deferred to its own future session (not squeezed in after phases 6/7); when it starts, the user chose a real meta-analysis use case (reusing #206 MBMA's biomarker worked example framing) as the motivating first scenario over a minimal toy, since that is the use case #81 itself cites |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
 
 **Phase 3b completion note.** The additive design anticipated above worked: `OccasionFeed`/
@@ -145,13 +146,12 @@ occasion-level model outright, period or not — unrelated to #81, predating it 
 occasion-aware path, which now runs a period-block population end to end where it previously
 raised "Composed treatment does not support a period-level random-effect block."
 
-**Known gap, not diagnosed.** Unlike an occasion's own carry-over, a period's own washout
-truncation under `Truncated` scope has no `dropped_carry_over_sensitivity`-style diagnostic of its
-own, and worse, `CarryOverCheck`'s nats/normalized-sensitivity checks cannot see it either — a
-deeper `lookahead` widens only the kappa window, never the period tail, so the "check" pass
-truncates period exactly as the block pass did. A subject with perfect kappa washout but real,
-uncaptured period-to-period carry-over reports a clean check regardless. A short inter-period gap
-is therefore a real, silently unreported approximation error today.
+**Phase 7 (period carry-over lookahead) closed this gap** (below): unlike an occasion's own
+carry-over, a period's own washout truncation under `Truncated` scope used to have no
+`dropped_carry_over_sensitivity`-style diagnostic of its own, and `CarryOverCheck`'s nats/
+normalized-sensitivity checks could not see it either — a deeper `lookahead` widened only the
+kappa window, never the period tail. A subject with perfect kappa washout but real, uncaptured
+period-to-period carry-over reported a clean check regardless.
 
 **Phase 6 completion note.** Landed this session: `crates/mantra-fit/tests/support/
 nested_period_recovery.rs` (shared generator/model builders), `tests/nested_period_recovery.rs`
@@ -166,6 +166,40 @@ independent oracles back this: an exact dense Gaussian marginal
 oracle (`reference_marginal_loglik_3d`) on the smallest genuinely-3-scalar nonlinear case (one eta,
 K=1 occasion, M=1 nested period group) — the direct analogues of issue #52's own "exact control"
 and K=2 "smallest oracle" sections, one tier deeper. See "Phase 6" below for the numbers.
+
+**Phase 7 completion note.** `DerivativeScope::Truncated` gained a `period_lookahead` field
+alongside its existing `lookahead`, giving the period tail a genuine sliding window over the
+*current occasion's* period groups — mirroring the kappa window's own mechanism one tier deeper,
+but always resetting to a single fresh block on an occasion switch (a period group never spans two
+occasions, so `ArrowSchur::nested_with_period`'s per-occasion leaf structure needed no change).
+`CarryOverTracker` gained `drop_period_at_switch`/`merge_period_reset`, the period-tier
+counterparts of its existing kappa `drop_at_switch`, folded into the *same*
+`dropped_carry_over_sensitivity`/`normalized_dropped_carry_over_sensitivity` vectors rather than a
+parallel set of fields — a deliberate scoping choice: every production consumer
+(`BlockAttempt`, `CarryOverErrorEstimate`, `mantra diagnostics`'s reported diagnostics) already
+reads those vectors, so this is a kernel-only change with zero new fields to thread through them.
+`composed_latent_treatment::estimate_carry_over_error` (the `CarryOverCheck` recheck pass) widens
+`period_lookahead` to the same depth as its own kappa `lookahead`: 1 for `LookaheadOneStep`, every
+period group of the subject's largest single occasion for `FullWidthOneStep`
+(`covering_period_lookahead`, the period-tier analogue of the existing `covering_lookahead`).
+Every *other* `DerivativeScope::Truncated` construction site (21 total, `ode.rs`/
+`occasion_execution.rs`/`block_elimination.rs`/`composed_latent_treatment.rs`) keeps
+`period_lookahead: 0`, so production `block_elimination` — the default `Rtr` optimizer's fast path
+— is bit-for-bit unchanged; only the diagnostic recheck passes genuinely widen.
+
+Two new tests prove the fix rather than just refactor around it, both in `mantra-engine`'s own
+`#[cfg(test)]` suite: `block_elimination::tests::
+a_period_only_switch_reports_its_own_nonzero_dropped_carry_over_sensitivity` shows that, on a
+fast-redosing (1 h, well inside the ~3.5 h half-life) period-block subject, `washout_truncated_
+carrier`'s diagnostics now carry one entry *per switch* (occasion or period-only) — 3 for 4 doses,
+where before this phase a period-only switch contributed none at all — with every entry's
+normalized sensitivity clearly nonzero, not just present. `composed_latent_treatment::tests::
+lookahead_recheck_widens_the_period_window_too` confirms this end to end through
+`evaluate_subject_occasion_aware_composed` (the entry point `mantra diagnostics` uses):
+`LookaheadOneStep`'s returned `CarryOverErrorEstimate` reports `period_lookahead: 1` and a nonzero
+`estimated_nats_error`/`tail_normalized_dropped_carry_over_sensitivity` on the same subject. Every
+pre-existing period-block test (28 in `mantra-engine`, spanning phases 3b-5) still passes
+unchanged, confirming the `period_lookahead = 0` default stays bit-for-bit identical.
 
 ## Why "nested etas and residuals" is not one thing
 
@@ -370,3 +404,15 @@ The naive 2-tier-collapsed model has nowhere for the period tier's variance to g
 The smallest genuinely-3-scalar nonlinear case (a single subject, one dose, so `every_nth: 2` never opens a second occasion and the period's own every-dose trigger produces exactly one period group coinciding with it) is the direct analogue of issue #52's own K=2 "smallest oracle that covers one eta plus two kappa" section (`reference_marginal_loglik_3d`), one tier deeper: this is a value-agreement check on whether the production period-aware Laplace kernel marginalizes the third tier correctly, not an identifiability check (the richer, non-coincident recovery design above is what tests that). Over 4 `(omega, pi, rho)` points, `joint_laplace` sits above the exact marginal by up to 1.2e-03 nats — the same direction and rough scale as issue #52's own documented Laplace variance-component bias, one tier deeper, not a defect.
 
 <!-- evidence:end -->
+
+**Checked-in fixtures.** `fixtures/one_compartment_period_recovery.model.json` (the true 3-tier
+model) and its `.naive.model.json` sibling (the 2-tier-collapsed control) ship at the same
+perturbed `START` point as the Rust regression fixtures above, alongside
+`.events.json` (the first `--mode smoke` recovery cohort, seed 1, 8 subjects × 2 occasions,
+bit-for-bit reproducible from `cargo run -p mantra-fit --example
+nested_period_recovery_fixtures`) and `.truth.json` (generator/seed/truth/start provenance) — so
+the capability is runnable directly through the CLI, not only through the Rust evidence pipeline.
+`just validation`'s smoke step exercises `inspect-model`, `simulate`, `inspect-occasions`,
+`diagnostics`, and `fit-occasion` (both models, `--no-uncertainty` — occasion-aware parameter
+uncertainty for a period block is not yet supported, a separate pre-existing gap) against them,
+writing to `reports/period_recovery_*.json`.

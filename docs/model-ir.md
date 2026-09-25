@@ -646,12 +646,21 @@ period-block model rather than its own block-forward-substitution fast path (the
 interim cost rather than correctness limitation). Held-Rho (the analogue of issue #199's held-Pi)
 is real too, mirroring held-Pi's own substrate and chart exactly. **This still does not reach
 `mantra fit`**: `fit_with_optimizer` rejects every occasion-level model outright, period or not —
-a separate, pre-existing limitation, not one this phase addresses. **Known gap, not diagnosed:**
-unlike an occasion's own carry-over, a period's own washout truncation under `Truncated` scope has
-no `dropped_carry_over_sensitivity`-style diagnostic, and `CarryOverCheck`'s own nats/normalized-
-sensitivity checks cannot see it either (a deeper `lookahead` widens only the kappa window, never
-the period tail) — a short inter-period gap is a real, silently unreported approximation error
-today.
+a separate, pre-existing limitation, not one this phase addresses.
+
+Stage 2a phase 7 closed a gap phase 5 left open: a period's own washout truncation under
+`Truncated` scope previously had no `dropped_carry_over_sensitivity`-style diagnostic, and
+`CarryOverCheck` could not see it either, because a deeper `lookahead` widened only the kappa
+window, never the period tail — a subject with real, uncaptured period-to-period carry-over
+reported a clean check regardless. `DerivativeScope::Truncated` now carries its own
+`period_lookahead`, a genuine sliding window over the *current occasion's* period groups (never
+straddling an occasion boundary, since a period group belongs to exactly one occasion by
+construction — `ArrowSchur::nested_with_period`'s per-occasion leaf structure is unaffected).
+`CarryOverTracker` gained the period-tier counterpart of its existing kappa drop/shift mechanism,
+and `CarryOverCheck`'s two variants widen the period window to the same depth as their own kappa
+`lookahead` (1 for `LookaheadOneStep`, every period group of the subject's largest single occasion
+for `FullWidthOneStep`). Production `block_elimination` itself stays at `period_lookahead = 0` —
+bit-for-bit unchanged cost — only the recheck passes widen it.
 
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an
