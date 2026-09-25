@@ -131,13 +131,14 @@ pub struct PopulationGradientDecomposition {
     pub subjects: Vec<SubjectGradientContribution>,
 }
 
-/// Names every `theta = [fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky]`
-/// coordinate from the compiled plan's own semantic ids (fixed/residual, each labeled by its own
-/// domain chart via `ParameterDomain::coordinate_label`) and the Omega/Pi
+/// Names every `theta = [fixed_log; residual_log; omega_log_cholesky; pi_log_cholesky;
+/// rho_log_cholesky]` coordinate from the compiled plan's own semantic ids (fixed/residual, each
+/// labeled by its own domain chart via `ParameterDomain::coordinate_label`) and the Omega/Pi/Rho
 /// charts' row-major `(a,b)` convention (`SpdPoint::coordinates`), mirroring `parameter_names`'s
-/// "never assume fixed CL/V/Ka-style names" discipline. The `pi_log_cholesky_*` block (issue #52
-/// Stage 4) is empty for a plan without an occasion block, so the eta-only closures — which
-/// reject occasion blocks outright — never see it. The `omega_log_cholesky_*` block is sized by
+/// "never assume fixed CL/V/Ka-style names" discipline. The `pi_log_cholesky_*`/`rho_log_
+/// cholesky_*` blocks (issue #52 Stage 4; issue #81 Stage 2a phase 4) are each empty for a plan
+/// without an occasion/period block respectively, so the eta-only closures — which reject occasion
+/// blocks outright — never see either. The `omega_log_cholesky_*` block is sized by
 /// `omega_free_dimension()`, not `eta_dimension()`, so a replica contributes no coordinate of its
 /// own (issues #98/#186) — this count must match `OmegaPrecomputedDerivatives::for_omega`'s own
 /// `m` exactly, since callers size `theta_dim` from this function independently of `for_omega`.
@@ -159,6 +160,12 @@ pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> 
     for a in 0..r {
         for b in 0..=a {
             names.push(format!("pi_log_cholesky_{a}_{b}"));
+        }
+    }
+    let s = model.period_dimension();
+    for a in 0..s {
+        for b in 0..=a {
+            names.push(format!("rho_log_cholesky_{a}_{b}"));
         }
     }
     names

@@ -1922,6 +1922,21 @@ residual parameters (p + s = {})",
             p + s
         )));
     }
+    // This directional third-order pass has no period-tier awareness at all (built on
+    // `occasion_aware_directed_third_order_pass`, structurally separate from the second-order
+    // pass phase 3b/4 threaded a period schedule through) — an explicit error, not a silent
+    // occasion-kappa-only approximation of a period-block model's third-order contraction. Issue
+    // #81 Stage 2a phase 4 scoped this candidate (`LogdetGradientCandidate::
+    // OccasionBlockDirectionalContraction`, non-default and not validated as a production
+    // replacement) out; only the default `CentralFiniteDifference` candidate supports a period
+    // block.
+    if model.period_dimension() > 0 {
+        return Err(MantraError::Unsupported(
+            "the occasion-block directional third-order contraction does not yet support a \
+period-level random-effect block (issue #81 Stage 2a phase 4)"
+                .into(),
+        ));
+    }
     let n_latent = latent.len();
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
