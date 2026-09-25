@@ -6,10 +6,35 @@ it "can't implement exactly the way NONMEM has it." This directory holds the evi
 capability, landed in stages — the same substrate → research questions → decision gate → production
 pattern used for issue #52 (IOV) and issue #206 (MBMA).
 
+Stage 1's decision gate (below) selected all three axes for Stage 2+ production work, sequenced
+axis 2 → axis 1 → axis 3. Axis 2 (deeper within-subject nesting, a `Period` level nested inside the
+existing `Occasion` level) is in progress; see the stage table for its own sub-phases.
+
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Substrate and framing: decompose "nested" into its distinct mechanisms, seed research questions, produce the first decision-relevant evidence (RQ2) | **Complete** — this document |
-| 2+ | Real grammar/engine/information/fit support for whichever axis(es) the Stage 1 decision gate selects | Not started — pending the decision gate |
+| 2a phase 1 | Axis 2 grammar: `RandomEffectLevel::Period(OccasionRule)`, explicit rejection everywhere execution/information/fit don't yet support it | **Complete** — `644b18a` |
+| 2a phase 2 | Axis 2 compiled-plan structure (`CompiledPeriodBlock`/`period_block`/`period_dimension()`), seeding (`seed_value`/`seed_eta_second_order` extended with a period coordinate range), and per-record evaluators (`individual_values_with_kappa_and_period` + second-order sibling), verified against finite differences including the kappa/period cross-Hessian term | **Complete** — `8ec1c96` |
+| 2a phase 3a | Axis 2 nested schedule construction: `SubjectPeriodSchedule`/`build_subject_period_schedule`, one independent period sub-schedule per occasion *instance* (not pooled occasion group), reusing `build_subject_schedule` unchanged | **Complete** — `2a071ed` |
+| 2a phase 3b | Axis 2 kernel execution: thread the period schedule through `OccasionFeed`/`simulate_subject_occasion_aware` (value-only, then second-order, then the fixed-effect-prefixed Gate B variant) for both the one-compartment analytical kernel and `generic_ode` | Not started — scoped below |
+| 2a phase 4 | Axis 2 information: a period-level `Sigma_latent` block (3-way, mirroring `occasion_information.rs`'s Omega×Pi structure one tier deeper) and an explicit named rejection everywhere not yet extended | Not started |
+| 2a phase 5 | Axis 2 fit-path: explicit rejection for `block_elimination.rs`'s `DerivativeScope::Truncated` path (the default `Rtr` optimizer) until a later optimization phase — `Full` scope only, mirroring axis 1's `JointSimultaneous`-only scope limit | Not started |
+| 2a phase 6 | Axis 2 validation evidence: parameter recovery for a 3-tier synthetic model against an independent oracle, plus a naive (2-tier-collapsed) control | Not started |
+| 2b | Axis 1: group-level random effect above subject | Not started |
+| 2c | Axis 3: residual-error nesting prerequisite | Not started |
+
+**Phase 3b scope note.** Reading `occasion_execution.rs`'s actual kernel-execution loop
+(`simulate_subject_occasion_aware`, ~250 lines for the one-compartment analytical kernel alone) and
+`OccasionFeed` (its scheduler, `crates/mantra-engine/src/occasions.rs`) shows the boundary-switching
+state machine is *not* marker-based for this path — `OccasionFeed` looks up each popped step's group
+via a direct `source_row -> group` map built once, so a parallel `source_row -> period_group` map is
+additive and low-risk to attach. The larger cost is that every derivative order needs its own
+threading: value-only, second-order (`occasion_aware_second_order_pass_with_fixed`, shared by both
+kernels), and the fixed-effect-prefixed Gate B variant, each for both the analytical kernel
+(`occasion_execution.rs`) and `generic_ode` (`ode.rs`) — six execution paths in total, several call
+sites deep (`occasion_fit.rs`, `occasion_information.rs`, the CLI, diagnostics). This phase is
+comparable in size to phases 1-3a combined and touches the engine's most correctness-sensitive code;
+it is deliberately its own phase rather than folded into 3a.
 
 ## Why "nested etas and residuals" is not one thing
 
