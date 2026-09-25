@@ -16,8 +16,8 @@ use mantra_data::{
     EventDeclarations, EventKind, EventRecord, SegmentedPopulation, SeriesValue, SubjectEvents,
 };
 use mantra_model::{
-    OccasionKey, OccasionMissingValue, OccasionRule, OccasionSharing, OccasionTrigger,
-    PreBoundaryPolicy, RandomEffectBlock, RandomEffectLevel, ScientificModel,
+    ExecutableModelPlan, OccasionKey, OccasionMissingValue, OccasionRule, OccasionSharing,
+    OccasionTrigger, PreBoundaryPolicy, RandomEffectBlock, RandomEffectLevel, ScientificModel,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use schemars::JsonSchema;
@@ -699,6 +699,32 @@ pub fn build_subject_period_schedule(
         by_occasion,
         record_period_group,
     })
+}
+
+/// Builds a subject's occasion schedule from `model.occasion_block`'s own rule, and — when `model`
+/// also carries a period-level block — its nested period schedule too (issue #81 Stage 2a phase 4).
+/// This is the "build the occasion schedule, then conditionally also build the period schedule"
+/// idiom every period-aware production caller needs (the CLI's `simulate` command, phase 3b-v,
+/// already repeats it inline); factored here once so `occasion_information.rs`,
+/// `occasion_population_closure.rs`, and `occasion_population.rs` don't each re-derive it. Errs if
+/// `model` has no occasion-level block at all — every caller of this function already requires one.
+pub fn build_subject_schedules_with_period(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+) -> Result<(SubjectOccasionSchedule, Option<SubjectPeriodSchedule>)> {
+    let occasion_block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation("model has no occasion-level random-effect block".into())
+    })?;
+    let schedule = build_subject_schedule(&occasion_block.rule, subject)?;
+    let period_schedule = match &model.period_block {
+        Some(period_block) => Some(build_subject_period_schedule(
+            &schedule,
+            &period_block.rule,
+            subject,
+        )?),
+        None => None,
+    };
+    Ok((schedule, period_schedule))
 }
 
 /// Resolves the occasion schedule of every subject for a model's occasion-level block.
@@ -2241,5 +2267,125 @@ mod tests {
             full.record_occasion[..7]
         );
         assert_eq!(truncated_schedule.occasions, full.occasions[..4]);
+    }
+
+    /// A minimal occasion+period-block plan for [`build_subject_schedules_with_period`]'s own test
+    /// (issue #81 Stage 2a phase 4) — real occasion/period wiring, not the synthetic no-op effect.
+    fn occasion_and_period_plan() -> ExecutableModelPlan {
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "occasions-with-period",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.04]],
+                     "level": {"occasion": {
+                         "trigger": {"kind": "dose", "every_nth": 2},
+                         "sharing": {"mode": "independent"},
+                         "before_first_boundary": "own_occasion"}}},
+                    {"id": "IOP", "effects": ["KAPPA_PERIOD"], "covariance": [[0.05]],
+                     "level": {"period": {
+                         "trigger": {"kind": "dose"},
+                         "sharing": {"mode": "independent"},
+                         "before_first_boundary": "own_occasion"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "add", "args": [
+                                {"op": "random_effect", "id": "ETA_CL"},
+                                {"op": "random_effect", "id": "KAPPA_CL"}]},
+                            {"op": "random_effect", "id": "KAPPA_PERIOD"}]}}]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [{"kind": "one_compartment_linear", "id": "PK",
+                    "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                     "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+                ]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    #[test]
+    fn build_subject_schedules_with_period_builds_both_schedules_when_a_period_block_is_present() {
+        let plan = occasion_and_period_plan();
+        // 4 doses at 0, 12, 24, 36; `every_nth: 2` opens a new occasion on doses 1 and 3, and the
+        // period block's plain "every dose" trigger opens a second, mid-occasion period group
+        // inside each occasion instance — the same shape `occasion_execution.rs`'s own
+        // `period_iov_plan`/`period_iov_subject` test fixtures use.
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                record(0, 0.0, None, dose(DoseAdministration::Iv, None)),
+                record(1, 1.0, None, observed()),
+                record(2, 12.0, None, dose(DoseAdministration::Iv, None)),
+                record(3, 13.0, None, observed()),
+                record(4, 24.0, None, dose(DoseAdministration::Iv, None)),
+                record(5, 25.0, None, observed()),
+                record(6, 36.0, None, dose(DoseAdministration::Iv, None)),
+                record(7, 37.0, None, observed()),
+            ],
+        };
+        let (occasion_schedule, period_schedule) =
+            build_subject_schedules_with_period(&plan, &subject).unwrap();
+        assert_eq!(occasion_schedule.group_count(), 2);
+        let period_schedule = period_schedule.unwrap();
+        assert_eq!(period_schedule.group_count(), 4);
+    }
+
+    #[test]
+    fn build_subject_schedules_with_period_returns_none_for_an_occasion_only_model() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![
+                record(0, 0.0, None, dose(DoseAdministration::Iv, Some("solution"))),
+                record(1, 1.0, None, observed()),
+            ],
+        };
+        let (_, period_schedule) = build_subject_schedules_with_period(&plan, &subject).unwrap();
+        assert!(period_schedule.is_none());
+    }
+
+    #[test]
+    fn build_subject_schedules_with_period_errs_with_no_occasion_block() {
+        let plan = mantra_model::load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let subject = SubjectEvents {
+            subject: SubjectId("s1".into()),
+            events: vec![record(0, 0.0, None, dose(DoseAdministration::Iv, None))],
+        };
+        let error = build_subject_schedules_with_period(&plan, &subject)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("no occasion-level random-effect block"),
+            "{error}"
+        );
     }
 }

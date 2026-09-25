@@ -1049,6 +1049,11 @@ extravascular dose"
 /// `conditional_nll_gradient_hessian_internal`, but built from
 /// `simulate_subject_occasion_aware_with_second_order_sensitivities` and `LatentPrior` (phase 2)
 /// in place of the eta-only sensitivity pass and the plain `Omega`-only prior.
+///
+/// Thin wrapper over [`conditional_nll_occasion_aware_gradient_hessian_and_period`] passing
+/// `period_schedule: None` — every other production call site of this function is period-blind and
+/// stays that way, so this signature (and its callers) is left untouched (issue #81 Stage 2a
+/// phase 4).
 #[allow(clippy::needless_range_loop)]
 pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
     model: &ExecutableModelPlan,
@@ -1057,11 +1062,33 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
-    let n = latent.len();
-    let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities(
+    conditional_nll_occasion_aware_gradient_hessian_and_period(
         model,
         subject,
         schedule,
+        None,
+        latent,
+        generic_ode_solver,
+    )
+}
+
+/// [`conditional_nll_occasion_aware_gradient_hessian`], threading a period schedule and a
+/// period-aware [`LatentPrior`] (issue #81 Stage 2a phase 4).
+#[allow(clippy::needless_range_loop)]
+pub(crate) fn conditional_nll_occasion_aware_gradient_hessian_and_period(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    let n = latent.len();
+    let sensitivities = simulate_subject_occasion_aware_with_second_order_sensitivities_and_period(
+        model,
+        subject,
+        schedule,
+        period_schedule,
         latent,
         generic_ode_solver,
     )?;
@@ -1097,7 +1124,11 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
             hessian[i][j] += chain_hessian[i][j];
         }
     }
-    let prior = LatentPrior::new(model, schedule.group_count(), 0)?;
+    let prior = LatentPrior::new(
+        model,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )?;
     let prior_nll = prior.nll(latent)?;
     let prior_gradient = prior.gradient(latent)?;
     for (g, p) in gradient.iter_mut().zip(&prior_gradient) {
@@ -1129,6 +1160,9 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
 /// The latent block of the result is algebraically identical to
 /// [`conditional_nll_occasion_aware_gradient_hessian`]'s carrier (same formula, same inputs) —
 /// pinned by `joint_carrier_latent_block_matches_the_latent_only_carrier`.
+///
+/// Thin wrapper over [`conditional_nll_occasion_aware_joint_gradient_hessian_and_period`] passing
+/// `period_schedule: None` (issue #81 Stage 2a phase 4).
 #[allow(clippy::needless_range_loop)]
 pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
     model: &ExecutableModelPlan,
@@ -1137,18 +1171,40 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
+        model,
+        subject,
+        schedule,
+        None,
+        latent,
+        generic_ode_solver,
+    )
+}
+
+/// [`conditional_nll_occasion_aware_joint_gradient_hessian`], threading a period schedule and a
+/// period-aware [`LatentPrior`] (`Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)`, issue #81 Stage 2a phase 4). Still
+/// `DerivativeScope::Full` only, exactly as the non-period sibling always was —
+/// `occasion_aware_second_order_pass_with_fixed` itself rejects a period block outside `Full` scope
+/// (phase 3b-iii), so this function can never reach that guard with anything else.
+#[allow(clippy::needless_range_loop)]
+pub fn conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     let p = model.fixed_parameter_ids.len();
     let s = model.residual_parameter_ids().len();
     let n_latent = latent.len();
     let n = p + s + n_latent;
     let chart = model.residual_chart_derivatives();
-    // `LatentPrior` (used below) has no period-level Rho tier yet (issue #81 Stage 2a phase 4);
-    // a period-block model is rejected explicitly by `split_latent`.
     let pass = occasion_aware_second_order_pass_with_fixed(
         model,
         subject,
         schedule,
-        None,
+        period_schedule,
         latent,
         generic_ode_solver,
         DerivativeScope::Full,
@@ -1221,7 +1277,11 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
             hessian[i][j] += chain_hessian[i][j];
         }
     }
-    let prior = LatentPrior::new(model, schedule.group_count(), 0)?;
+    let prior = LatentPrior::new(
+        model,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )?;
     let prior_nll = prior.nll(latent)?;
     let prior_gradient = prior.gradient(latent)?;
     for (k, value) in prior_gradient.into_iter().enumerate() {
@@ -2055,6 +2115,31 @@ pub fn evaluate_subject_occasion_aware_laplace(
     .result)
 }
 
+/// [`evaluate_subject_occasion_aware_laplace`], threading a period schedule (issue #81 Stage 2a
+/// phase 4). Thin wrapper over
+/// [`evaluate_subject_occasion_aware_laplace_detailed_and_period`].
+pub fn evaluate_subject_occasion_aware_laplace_and_period(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    tolerance: f64,
+    max_iterations: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<OccasionAwareLaplaceResult> {
+    Ok(evaluate_subject_occasion_aware_laplace_detailed_and_period(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        tolerance,
+        max_iterations,
+        generic_ode_solver,
+        None,
+    )?
+    .result)
+}
+
 /// [`evaluate_subject_occasion_aware_laplace`]'s outcome together with everything the search
 /// computed at the mode and would otherwise drop (issue #52 Stage 4): the conditional-NLL gradient
 /// and Hessian over the latent vector, the one damping-floored Cholesky factor the log-determinant
@@ -2095,7 +2180,39 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed(
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     seed: Option<&[f64]>,
 ) -> Result<OccasionAwareLaplaceDetailed> {
-    let n = model.eta_dimension() + model.kappa_dimension() * schedule.group_count();
+    evaluate_subject_occasion_aware_laplace_detailed_and_period(
+        model,
+        subject,
+        schedule,
+        None,
+        tolerance,
+        max_iterations,
+        generic_ode_solver,
+        seed,
+    )
+}
+
+/// [`evaluate_subject_occasion_aware_laplace_detailed`], threading a period schedule and the
+/// period-aware carrier [`conditional_nll_occasion_aware_gradient_hessian_and_period`] (issue #81
+/// Stage 2a phase 4). `seed`, when given, must have the subject's own *period-extended* latent
+/// width `q + r·K + s·M` — the same "deterministic function of the subject's own records and the
+/// block's rule(s), not a stale cache to fall back from silently" contract the non-period sibling
+/// already states, one tier deeper.
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_subject_occasion_aware_laplace_detailed_and_period(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    tolerance: f64,
+    max_iterations: usize,
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    seed: Option<&[f64]>,
+) -> Result<OccasionAwareLaplaceDetailed> {
+    let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let n = model.eta_dimension()
+        + model.kappa_dimension() * schedule.group_count()
+        + model.period_dimension() * m;
     // A warm start begins where the remaining decrease in the conditional NLL is at or below
     // floating-point resolution, so the plain objective-value merit backtracks every step to its
     // floor and the search runs to its iteration cap without moving (the regime
@@ -2119,10 +2236,11 @@ pub fn evaluate_subject_occasion_aware_laplace_detailed(
     };
     let outcome = newton_mode_search(
         |point| {
-            conditional_nll_occasion_aware_gradient_hessian(
+            conditional_nll_occasion_aware_gradient_hessian_and_period(
                 model,
                 subject,
                 schedule,
+                period_schedule,
                 point,
                 generic_ode_solver,
             )
@@ -4442,6 +4560,72 @@ mod tests {
         }
     }
 
+    /// Issue #81 Stage 2a phase 4: the period-aware joint carrier's gradient/Hessian over the full
+    /// `[fixed_log; residual_log; eta; kappa_group_0; kappa_group_1; period_group_0..3]` coordinate
+    /// matches an independent finite-difference oracle that rebuilds the plan at every perturbed
+    /// fixed/residual point through the same chart mutators a fit uses — the joint-carrier analogue
+    /// of `joint_carrier_matches_finite_difference_oracle`, extended one tier deeper. This is the
+    /// check `occasion_population_closure.rs`'s own population-objective FD test (phase 4-iv)
+    /// builds on.
+    #[test]
+    fn joint_carrier_and_period_matches_finite_difference_oracle() {
+        let _guard = crate::telemetry::test_guard();
+        let subject = period_iov_subject();
+        let plan = period_iov_plan(4.0, crate::iov_test_support::Kernel::Analytical);
+        let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let p = plan.fixed_parameter_ids.len();
+        let s = plan.residual_parameter_ids().len();
+        let latent = period_iov_latent();
+        let mut x0 = plan.fixed_log_coordinates();
+        x0.extend(plan.residual_log_coordinates());
+        x0.extend(latent.iter().copied());
+        let (_, gradient, hessian) =
+            conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                solver,
+            )
+            .unwrap();
+        let objective = |x: &[f64]| -> std::result::Result<f64, String> {
+            let perturbed = plan
+                .with_fixed_log_coordinates(&x[..p])
+                .and_then(|m| m.with_residual_log_coordinates(&x[p..p + s]))
+                .map_err(|e| e.to_string())?;
+            conditional_nll_occasion_aware_gradient_hessian_and_period(
+                &perturbed,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &x[p + s..],
+                solver,
+            )
+            .map(|carrier| carrier.conditional_nll)
+            .map_err(|e| e.to_string())
+        };
+        let (fd_gradient, fd_hessian) =
+            mantra_reference::finite_difference_gradient_hessian(&x0, 1e-4, &objective).unwrap();
+        for (i, (a, b)) in gradient.iter().zip(&fd_gradient).enumerate() {
+            assert!(
+                (a - b).abs() < 1e-4 * a.abs().max(1.0),
+                "gradient[{i}] {a} vs fd {b}"
+            );
+        }
+        for i in 0..x0.len() {
+            for j in 0..x0.len() {
+                assert!(
+                    (hessian[i][j] - fd_hessian[i][j]).abs() < 3e-2 * hessian[i][j].abs().max(1.0),
+                    "hessian[{i}][{j}] {} vs fd {}",
+                    hessian[i][j],
+                    fd_hessian[i][j]
+                );
+            }
+        }
+    }
+
     /// Issue #191: a SHASH declared on the kappa (`T(0) = sinh(eps/delta) != 0`) must carry exact
     /// derivatives through the joint carrier — latent block, and the shape parameters as fixed
     /// coordinates — on both the analytical and the `generic_ode` occasion paths. Finite
@@ -5093,6 +5277,91 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plain, with_period);
+    }
+
+    /// Issue #81 Stage 2a phase 4: the per-subject conditional-mode carrier's full latent gradient
+    /// and Hessian — including both the sensitivity chain-rule assembly *and* the period-aware
+    /// `LatentPrior`'s Rho-tier contribution — match finite differences of the carrier's own
+    /// `conditional_nll`, at a subject that crosses both an occasion switch and a mid-occasion
+    /// period switch, and a reset. This is the end-to-end check phase 3b's own FD tests (kernel
+    /// sensitivities only) could not exercise, since `LatentPrior` didn't have a Rho tier yet.
+    #[test]
+    fn conditional_nll_occasion_aware_gradient_hessian_and_period_matches_finite_differences() {
+        let plan = period_iov_plan(4.0, crate::iov_test_support::Kernel::Analytical);
+        let subject = period_iov_subject();
+        let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+        let latent = period_iov_latent();
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let carrier_at = |x: &[f64]| {
+            conditional_nll_occasion_aware_gradient_hessian_and_period(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                x,
+                solver,
+            )
+            .unwrap()
+        };
+        let carrier = carrier_at(&latent);
+        let n = latent.len();
+        let step = 1e-6;
+        for i in 0..n {
+            let mut plus = latent.clone();
+            plus[i] += step;
+            let mut minus = latent.clone();
+            minus[i] -= step;
+            let fd = (carrier_at(&plus).conditional_nll - carrier_at(&minus).conditional_nll)
+                / (2.0 * step);
+            assert!(
+                (carrier.gradient[i] - fd).abs() < 1e-4 * fd.abs().max(1.0),
+                "gradient[{i}] = {}, fd = {fd}",
+                carrier.gradient[i]
+            );
+        }
+        for i in 0..n {
+            let mut plus = latent.clone();
+            plus[i] += step;
+            let mut minus = latent.clone();
+            minus[i] -= step;
+            let gradient_plus = carrier_at(&plus).gradient;
+            let gradient_minus = carrier_at(&minus).gradient;
+            for j in 0..n {
+                let fd = (gradient_plus[j] - gradient_minus[j]) / (2.0 * step);
+                assert!(
+                    (carrier.hessian[j][i] - fd).abs() < 1e-3 * fd.abs().max(1.0),
+                    "hessian[{j}][{i}] = {}, fd = {fd}",
+                    carrier.hessian[j][i]
+                );
+            }
+        }
+    }
+
+    /// Issue #81 Stage 2a phase 4: the mode search built on the period-aware carrier converges to
+    /// a stationary point (gradient ~0) over the full `[eta; kappa_group_0; kappa_group_1;
+    /// period_group_0..3]` latent vector, width 7.
+    #[test]
+    fn evaluate_subject_occasion_aware_laplace_detailed_and_period_converges_with_a_period_block() {
+        let plan = period_iov_plan(4.0, crate::iov_test_support::Kernel::Analytical);
+        let subject = period_iov_subject();
+        let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            1e-8,
+            50,
+            solver,
+            None,
+        )
+        .unwrap();
+        assert!(detailed.result.converged, "{:?}", detailed.termination);
+        assert_eq!(detailed.result.mode.len(), 7);
+        for g in &detailed.gradient {
+            assert!(g.abs() < 1e-6, "{g}");
+        }
     }
 
     /// Issue #105: the directed third-order pass evaluates a per-occasion baseline through the
