@@ -1,0 +1,536 @@
+{
+  "schema_version": "mantra.occasion-schedule/v1alpha1",
+  "model_id": "nested-period-recovery-truth",
+  "block_id": "IOV",
+  "effects": [
+    "KAPPA_CL"
+  ],
+  "rule": {
+    "trigger": {
+      "kind": "dose",
+      "every_nth": 2
+    },
+    "sharing": {
+      "mode": "independent"
+    },
+    "before_first_boundary": "own_occasion"
+  },
+  "summary": {
+    "subjects": 8,
+    "total_groups": 16,
+    "total_occasions": 16,
+    "subjects_by_group_count": {
+      "2": 8
+    },
+    "groups_by_informativeness": {
+      "directly_observed": 16
+    }
+  },
+  "warnings": [],
+  "subjects": [
+    {
+      "subject": "subject-000",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "occasion 1",
+          "trigger_source_row": 0,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "occasion 2",
+          "trigger_source_row": 4,
+          "start_time": 24.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "label": "occasion 1",
+          "occasions": [
+            0
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "label": "occasion 2",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "subject": "subject-001",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "occasion 1",
+          "trigger_source_row": 8,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "occasion 2",
+          "trigger_source_row": 12,
+          "start_time": 24.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "label": "occasion 1",
+          "occasions": [
+            0
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "label": "occasion 2",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "subject": "subject-002",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "occasion 1",
+          "trigger_source_row": 16,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "occasion 2",
+          "trigger_source_row": 20,
+          "start_time": 24.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "label": "occasion 1",
+          "occasions": [
+            0
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "label": "occasion 2",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "subject": "subject-003",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "occasion 1",
+          "trigger_source_row": 24,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "occasion 2",
+          "trigger_source_row": 28,
+          "start_time": 24.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "label": "occasion 1",
+          "occasions": [
+            0
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "label": "occasion 2",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "subject": "subject-004",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "occasion 1",
+          "trigger_source_row": 32,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "occasion 2",
+          "trigger_source_row": 36,
+          "start_time": 24.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "label": "occasion 1",
+          "occasions": [
+            0
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "label": "occasion 2",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "subject": "subject-005",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "occasion 1",
+          "trigger_source_row": 40,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "occasion 2",
+          "trigger_source_row": 44,
+          "start_time": 24.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "label": "occasion 1",
+          "occasions": [
+            0
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "label": "occasion 2",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "subject": "subject-006",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "occasion 1",
+          "trigger_source_row": 48,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "occasion 2",
+          "trigger_source_row": 52,
+          "start_time": 24.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "label": "occasion 1",
+          "occasions": [
+            0
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "label": "occasion 2",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "subject": "subject-007",
+      "occasions": [
+        {
+          "ordinal": 0,
+          "group": 0,
+          "label": "occasion 1",
+          "trigger_source_row": 56,
+          "start_time": 0.0
+        },
+        {
+          "ordinal": 1,
+          "group": 1,
+          "label": "occasion 2",
+          "trigger_source_row": 60,
+          "start_time": 24.0
+        }
+      ],
+      "groups": [
+        {
+          "index": 0,
+          "label": "occasion 1",
+          "occasions": [
+            0
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        },
+        {
+          "index": 1,
+          "label": "occasion 2",
+          "occasions": [
+            1
+          ],
+          "record_count": 4,
+          "dose_count": 2,
+          "included_observation_count": 2,
+          "informativeness": "directly_observed"
+        }
+      ],
+      "record_group": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "record_occasion": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ]
+}

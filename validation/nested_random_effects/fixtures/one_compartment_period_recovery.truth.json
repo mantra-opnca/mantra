@@ -1,0 +1,22 @@
+{
+  "generator": "cargo run -p mantra-fit --example nested_period_recovery_fixtures",
+  "occasions": 2,
+  "seed": 1,
+  "start": {
+    "CL": 3.0,
+    "SIGMA_ADD": 0.4,
+    "V": 24.0,
+    "omega_variance": 0.04,
+    "pi_variance": 0.01,
+    "rho_variance": 0.01
+  },
+  "subjects": 8,
+  "truth": {
+    "CL": 4.0,
+    "SIGMA_ADD": 0.2,
+    "V": 20.0,
+    "omega_variance": 0.09,
+    "pi_variance": 0.04,
+    "rho_variance": 0.05
+  }
+}

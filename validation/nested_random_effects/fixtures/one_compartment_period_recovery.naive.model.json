@@ -1,0 +1,137 @@
+{
+  "capability_requirements": [],
+  "data_bindings": [],
+  "extensions": {},
+  "schema_version": "mantra.model-package/v1alpha5",
+  "scientific_model": {
+    "components": [
+      {
+        "administration": "iv_bolus",
+        "clearance": "CL_i",
+        "id": "PK",
+        "kind": "one_compartment_linear",
+        "volume": "V_i"
+      }
+    ],
+    "endpoints": [
+      {
+        "component": "PK",
+        "id": "DV",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_ADD"
+        },
+        "prediction": "central_concentration"
+      }
+    ],
+    "id": "nested-period-recovery-naive",
+    "individual_parameters": [
+      {
+        "expression": {
+          "args": [
+            {
+              "id": "CL",
+              "op": "fixed"
+            },
+            {
+              "arg": {
+                "args": [
+                  {
+                    "id": "ETA_CL",
+                    "op": "random_effect"
+                  },
+                  {
+                    "id": "KAPPA_CL",
+                    "op": "random_effect"
+                  }
+                ],
+                "op": "add"
+              },
+              "op": "exp"
+            }
+          ],
+          "op": "multiply"
+        },
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        }
+      },
+      {
+        "expression": {
+          "id": "V",
+          "op": "fixed"
+        },
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        }
+      }
+    ],
+    "parameters": [
+      {
+        "domain": "positive",
+        "id": "CL",
+        "role": "structural",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "value": 3.0
+      },
+      {
+        "domain": "positive",
+        "id": "V",
+        "role": "structural",
+        "unit": {
+          "symbol": "L"
+        },
+        "value": 24.0
+      },
+      {
+        "domain": "nonnegative",
+        "id": "SIGMA_ADD",
+        "role": "residual",
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "value": 0.4
+      }
+    ],
+    "random_effects": [
+      {
+        "covariance": [
+          [
+            0.04
+          ]
+        ],
+        "effects": [
+          "ETA_CL"
+        ],
+        "id": "IIV"
+      },
+      {
+        "covariance": [
+          [
+            0.01
+          ]
+        ],
+        "effects": [
+          "KAPPA_CL"
+        ],
+        "id": "IOV",
+        "level": {
+          "occasion": {
+            "before_first_boundary": "own_occasion",
+            "sharing": {
+              "mode": "independent"
+            },
+            "trigger": {
+              "every_nth": 2,
+              "kind": "dose"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

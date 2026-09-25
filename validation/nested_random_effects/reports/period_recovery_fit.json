@@ -1,0 +1,1514 @@
+{
+  "optimizer": "trust_region_occasion_experimental[warm_start_with_predictor]",
+  "metric": "riemannian trust region (block-diagonal [fixed; omega; pi; rho; residual] expected-information metric, cross blocks dropped) on log-fixed x log-Cholesky-Omega x log-Cholesky-Pi x log-Cholesky-Rho x log-residual; objective: LaplaceContinuous under exact joint_laplace over [eta; kappa; period_kappa]; model Hessian: exact conditional-term implicit-function-theorem curvature (Laplace log-determinant curvature excluded); log-determinant gradient: central finite difference (step 1e-4) with re-solved modes; inner treatment: warm_start_with_predictor",
+  "model": {
+    "id": "nested-period-recovery-truth",
+    "parameters": [
+      {
+        "id": "CL",
+        "value": 3.284852795624696,
+        "unit": {
+          "symbol": "L/h"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "V",
+        "value": 21.003169573344742,
+        "unit": {
+          "symbol": "L"
+        },
+        "domain": "positive",
+        "role": "structural"
+      },
+      {
+        "id": "SIGMA_ADD",
+        "value": 0.2346291854703811,
+        "unit": {
+          "symbol": "mg/L"
+        },
+        "domain": "nonnegative",
+        "role": "residual"
+      }
+    ],
+    "random_effects": [
+      {
+        "id": "IIV",
+        "effects": [
+          "ETA_CL"
+        ],
+        "covariance": [
+          [
+            0.03015529974871927
+          ]
+        ]
+      },
+      {
+        "id": "IOV",
+        "effects": [
+          "KAPPA_CL"
+        ],
+        "covariance": [
+          [
+            0.061326107821347405
+          ]
+        ],
+        "level": {
+          "occasion": {
+            "trigger": {
+              "kind": "dose",
+              "every_nth": 2
+            },
+            "sharing": {
+              "mode": "independent"
+            },
+            "before_first_boundary": "own_occasion"
+          }
+        }
+      },
+      {
+        "id": "IOP",
+        "effects": [
+          "KAPPA_PERIOD"
+        ],
+        "covariance": [
+          [
+            0.012567569895875185
+          ]
+        ],
+        "level": {
+          "period": {
+            "trigger": {
+              "kind": "dose"
+            },
+            "sharing": {
+              "mode": "independent"
+            },
+            "before_first_boundary": "own_occasion"
+          }
+        }
+      }
+    ],
+    "individual_parameters": [
+      {
+        "id": "CL_i",
+        "unit": {
+          "symbol": "L/h"
+        },
+        "expression": {
+          "op": "multiply",
+          "args": [
+            {
+              "op": "fixed",
+              "id": "CL"
+            },
+            {
+              "op": "exp",
+              "arg": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "random_effect",
+                    "id": "ETA_CL"
+                  },
+                  {
+                    "op": "random_effect",
+                    "id": "KAPPA_CL"
+                  },
+                  {
+                    "op": "random_effect",
+                    "id": "KAPPA_PERIOD"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "V_i",
+        "unit": {
+          "symbol": "L"
+        },
+        "expression": {
+          "op": "fixed",
+          "id": "V"
+        }
+      }
+    ],
+    "components": [
+      {
+        "kind": "one_compartment_linear",
+        "id": "PK",
+        "administration": "iv_bolus",
+        "clearance": "CL_i",
+        "volume": "V_i",
+        "absorption_rate": null
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "DV",
+        "component": "PK",
+        "prediction": "central_concentration",
+        "likelihood": {
+          "kind": "additive_normal",
+          "sigma_add": "SIGMA_ADD"
+        }
+      }
+    ]
+  },
+  "objective": 18.340980213925512,
+  "converged": true,
+  "iterations": [
+    {
+      "iteration": 0,
+      "objective": 22.42547722835167,
+      "gradient_norm": 1.6346265123715296,
+      "step": 1.0,
+      "trust_region_radius": 1.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 1,
+      "objective": 19.847155744902572,
+      "gradient_norm": 1.2084582129574166,
+      "step": 2.0,
+      "trust_region_radius": 2.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 2,
+      "objective": 19.847155744902572,
+      "gradient_norm": 1.2084582129574166,
+      "step": 0.0,
+      "trust_region_radius": 4.0,
+      "rejection_reason": "poor-model-agreement",
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 3,
+      "objective": 18.893105336279234,
+      "gradient_norm": 0.874376246855385,
+      "step": 1.0,
+      "trust_region_radius": 1.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 4,
+      "objective": 18.555658410090192,
+      "gradient_norm": 0.6781582170556885,
+      "step": 1.0,
+      "trust_region_radius": 1.0,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 5,
+      "objective": 18.555658410090192,
+      "gradient_norm": 0.6781582170556885,
+      "step": 0.0,
+      "trust_region_radius": 1.0,
+      "rejection_reason": "poor-model-agreement",
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 6,
+      "objective": 18.448845410397276,
+      "gradient_norm": 0.1887957793388933,
+      "step": 0.25,
+      "trust_region_radius": 0.25,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 7,
+      "objective": 18.42015470076502,
+      "gradient_norm": 0.14063847736985652,
+      "step": 0.25,
+      "trust_region_radius": 0.25,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 8,
+      "objective": 18.417364608760046,
+      "gradient_norm": 0.26441226930698225,
+      "step": 0.25,
+      "trust_region_radius": 0.25,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 9,
+      "objective": 18.40451327621623,
+      "gradient_norm": 0.15011407385770745,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 10,
+      "objective": 18.397144238863984,
+      "gradient_norm": 0.11793658347770823,
+      "step": 0.125,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 11,
+      "objective": 18.391199274143283,
+      "gradient_norm": 0.12118696017707184,
+      "step": 0.12499999999999997,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 12,
+      "objective": 18.386473340648266,
+      "gradient_norm": 0.12751628327299316,
+      "step": 0.12499999999999999,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 13,
+      "objective": 18.381515438878786,
+      "gradient_norm": 0.11976592093849954,
+      "step": 0.125,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 14,
+      "objective": 18.378097371490952,
+      "gradient_norm": 0.13012884652170187,
+      "step": 0.125,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 15,
+      "objective": 18.373868504417068,
+      "gradient_norm": 0.11841663739672552,
+      "step": 0.125,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 16,
+      "objective": 18.371518396833395,
+      "gradient_norm": 0.13252703177423067,
+      "step": 0.12500000000000003,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 17,
+      "objective": 18.36819096141235,
+      "gradient_norm": 0.08416118175645246,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 18,
+      "objective": 18.365271177892424,
+      "gradient_norm": 0.06018618773228451,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 19,
+      "objective": 18.36265121871969,
+      "gradient_norm": 0.0596216556807767,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 20,
+      "objective": 18.360677346413926,
+      "gradient_norm": 0.1187951362174631,
+      "step": 0.12499999999999999,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 21,
+      "objective": 18.360061723584167,
+      "gradient_norm": 0.1359271160580884,
+      "step": 0.125,
+      "trust_region_radius": 0.125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 22,
+      "objective": 18.356704541516482,
+      "gradient_norm": 0.08149226545481485,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 23,
+      "objective": 18.354592889634922,
+      "gradient_norm": 0.053621275289266065,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 24,
+      "objective": 18.353265803150506,
+      "gradient_norm": 0.06283862295077702,
+      "step": 0.06249999999999999,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 25,
+      "objective": 18.35200810526812,
+      "gradient_norm": 0.06139766913042662,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 26,
+      "objective": 18.350998697932802,
+      "gradient_norm": 0.06382852902084929,
+      "step": 0.062499999999999986,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 27,
+      "objective": 18.34995955307283,
+      "gradient_norm": 0.0610921149590012,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 28,
+      "objective": 18.349199890262284,
+      "gradient_norm": 0.06449337126949739,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 29,
+      "objective": 18.34839097036324,
+      "gradient_norm": 0.040985932605673306,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 30,
+      "objective": 18.3476429834661,
+      "gradient_norm": 0.03123131636524512,
+      "step": 0.031249999999999997,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 31,
+      "objective": 18.346944393520793,
+      "gradient_norm": 0.03024679685121548,
+      "step": 0.03125000000000001,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 32,
+      "objective": 18.346281868670733,
+      "gradient_norm": 0.05665202671770425,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 33,
+      "objective": 18.346134057106276,
+      "gradient_norm": 0.06844500798253415,
+      "step": 0.0625,
+      "trust_region_radius": 0.0625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 34,
+      "objective": 18.34528698090314,
+      "gradient_norm": 0.04114137731848284,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 35,
+      "objective": 18.344735334848814,
+      "gradient_norm": 0.02735482226010646,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 36,
+      "objective": 18.344356383844882,
+      "gradient_norm": 0.030939673386619352,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 37,
+      "objective": 18.34401917617535,
+      "gradient_norm": 0.030995614587859054,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 38,
+      "objective": 18.34372847055591,
+      "gradient_norm": 0.03149463504267117,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 39,
+      "objective": 18.343454953210454,
+      "gradient_norm": 0.030960034005057927,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 40,
+      "objective": 18.343228607341413,
+      "gradient_norm": 0.031721163233799955,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 41,
+      "objective": 18.34300538368482,
+      "gradient_norm": 0.030921129449022203,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 42,
+      "objective": 18.34283062101869,
+      "gradient_norm": 0.03191208876675097,
+      "step": 0.03125,
+      "trust_region_radius": 0.03125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 43,
+      "objective": 18.34263227880492,
+      "gradient_norm": 0.019771148438616815,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 44,
+      "objective": 18.342462525119174,
+      "gradient_norm": 0.015358911895773064,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 45,
+      "objective": 18.342307096190076,
+      "gradient_norm": 0.015114117490530082,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 46,
+      "objective": 18.34216767760602,
+      "gradient_norm": 0.015110897978973683,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 47,
+      "objective": 18.34204534171956,
+      "gradient_norm": 0.015324337213001613,
+      "step": 0.015624999999999998,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 48,
+      "objective": 18.341936737038836,
+      "gradient_norm": 0.01539714390039062,
+      "step": 0.015624999999999998,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 49,
+      "objective": 18.341841365874206,
+      "gradient_norm": 0.015563550338163342,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 50,
+      "objective": 18.341755257225508,
+      "gradient_norm": 0.015510723940804806,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 51,
+      "objective": 18.341680017924553,
+      "gradient_norm": 0.01567616630861619,
+      "step": 0.015624999999999998,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 52,
+      "objective": 18.341611054952565,
+      "gradient_norm": 0.01555590189835741,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 53,
+      "objective": 18.341551648769578,
+      "gradient_norm": 0.01575450648723167,
+      "step": 0.015625,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 54,
+      "objective": 18.341496021939317,
+      "gradient_norm": 0.015571407988048463,
+      "step": 0.015624999999999998,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 55,
+      "objective": 18.341449267788757,
+      "gradient_norm": 0.015818644933229112,
+      "step": 0.015625000000000003,
+      "trust_region_radius": 0.015625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 56,
+      "objective": 18.341400119383895,
+      "gradient_norm": 0.009812665689185951,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 57,
+      "objective": 18.341357169152218,
+      "gradient_norm": 0.007746323498001063,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 58,
+      "objective": 18.34131735908425,
+      "gradient_norm": 0.007567094217877991,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 59,
+      "objective": 18.341281481857678,
+      "gradient_norm": 0.007546521500670678,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 60,
+      "objective": 18.341249840370292,
+      "gradient_norm": 0.0076325586052386684,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 61,
+      "objective": 18.341221869894373,
+      "gradient_norm": 0.007693221617271094,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 62,
+      "objective": 18.341197190767197,
+      "gradient_norm": 0.007759572702795606,
+      "step": 0.007812499999999999,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 63,
+      "objective": 18.34117508456436,
+      "gradient_norm": 0.007763494515554464,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 64,
+      "objective": 18.341155555790895,
+      "gradient_norm": 0.00781422576668084,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 65,
+      "objective": 18.3411379112644,
+      "gradient_norm": 0.007794495715601303,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 66,
+      "objective": 18.341122409821082,
+      "gradient_norm": 0.007848660022584853,
+      "step": 0.007812499999999999,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 67,
+      "objective": 18.341108253762847,
+      "gradient_norm": 0.0078105523306369155,
+      "step": 0.0078125,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 68,
+      "objective": 18.341095951038543,
+      "gradient_norm": 0.00787420736313911,
+      "step": 0.007812499999999999,
+      "trust_region_radius": 0.0078125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 69,
+      "objective": 18.341083727410044,
+      "gradient_norm": 0.004906657436777129,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 70,
+      "objective": 18.341072754205634,
+      "gradient_norm": 0.003902870675270759,
+      "step": 0.0039062499999999996,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 71,
+      "objective": 18.341062488152506,
+      "gradient_norm": 0.0037884801206316578,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 72,
+      "objective": 18.341053213085292,
+      "gradient_norm": 0.0037649370365828287,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 73,
+      "objective": 18.34104497088328,
+      "gradient_norm": 0.0037998370692805773,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 74,
+      "objective": 18.341037737764587,
+      "gradient_norm": 0.003838933077710687,
+      "step": 0.0039062499999999996,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 75,
+      "objective": 18.3410313336673,
+      "gradient_norm": 0.0038708542628149555,
+      "step": 0.0039062499999999996,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 76,
+      "objective": 18.34102562120922,
+      "gradient_norm": 0.0038812552164097856,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 77,
+      "objective": 18.341020550433072,
+      "gradient_norm": 0.0038996322068437766,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 78,
+      "objective": 18.341015999900726,
+      "gradient_norm": 0.0038997770149766693,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 79,
+      "objective": 18.341011966000103,
+      "gradient_norm": 0.003916370495016978,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 80,
+      "objective": 18.341008325037482,
+      "gradient_norm": 0.0039102795444732495,
+      "step": 0.00390625,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 81,
+      "objective": 18.341005111636363,
+      "gradient_norm": 0.003927909935895664,
+      "step": 0.0039062499999999996,
+      "trust_region_radius": 0.00390625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 82,
+      "objective": 18.34100205906276,
+      "gradient_norm": 0.0024611209804530007,
+      "step": 0.0009765625,
+      "trust_region_radius": 0.0009765625,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 83,
+      "objective": 18.34099926554561,
+      "gradient_norm": 0.001963136678385712,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 84,
+      "objective": 18.34099657967392,
+      "gradient_norm": 0.0018950062984915876,
+      "step": 0.0019531249999999998,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 85,
+      "objective": 18.34099418424049,
+      "gradient_norm": 0.0018762891081204552,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 86,
+      "objective": 18.340992052040846,
+      "gradient_norm": 0.0018904800752359513,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 87,
+      "objective": 18.340990150615443,
+      "gradient_norm": 0.0019136275338258837,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 88,
+      "objective": 18.340988521866322,
+      "gradient_norm": 0.0019317372984993058,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 89,
+      "objective": 18.340986993958605,
+      "gradient_norm": 0.0019396309747828511,
+      "step": 0.0019531249999999998,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 90,
+      "objective": 18.34098571851467,
+      "gradient_norm": 0.0019473276900806654,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 91,
+      "objective": 18.34098451650084,
+      "gradient_norm": 0.0019503052072632216,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 92,
+      "objective": 18.340983507173654,
+      "gradient_norm": 0.0019564097810790943,
+      "step": 0.0019531249999999998,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 93,
+      "objective": 18.34098250764302,
+      "gradient_norm": 0.0019574090549548855,
+      "step": 0.0019531250000000004,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 94,
+      "objective": 18.340981744918487,
+      "gradient_norm": 0.0019613429182522486,
+      "step": 0.001953125,
+      "trust_region_radius": 0.001953125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 95,
+      "objective": 18.3409809818283,
+      "gradient_norm": 0.0012365570563806624,
+      "step": 0.00048828125,
+      "trust_region_radius": 0.00048828125,
+      "used_curvature_fallback": false
+    },
+    {
+      "iteration": 96,
+      "objective": 18.340980213925512,
+      "gradient_norm": 0.0009894131718996878,
+      "step": 0.0009765624999999999,
+      "trust_region_radius": 0.0009765625,
+      "used_curvature_fallback": false
+    }
+  ],
+  "boundary_diagnostics": [],
+  "counters": {
+    "objective_evaluations": 98,
+    "closure_evaluations": 96,
+    "inner_newton_iterations": 2336
+  },
+  "non_converged_subjects": 0,
+  "total_subjects": 8,
+  "occasion_population_evaluation": {
+    "objective": 18.340980213925512,
+    "total_subjects": 8,
+    "evaluated_subjects": 8,
+    "failed_subjects": 0,
+    "non_converged_subjects": 0,
+    "fallback_subjects": 0,
+    "estimated_carry_over_error_nats": 0.0,
+    "estimated_carry_over_error_nats_after_budget": 0.0,
+    "budget_reruns": 0,
+    "unestimated_block_subjects": 0,
+    "subjects": [
+      {
+        "outcome": "evaluated",
+        "subject": "subject-000",
+        "group_count": 2,
+        "mode": [
+          0.020880783444304753,
+          0.09798981244547891,
+          -0.05552506675892645,
+          0.024946175363591304,
+          -0.004865111260414699,
+          -0.014881567585928849,
+          0.0035028105252824207
+        ],
+        "posterior_variance": [
+          0.016883406755356867,
+          0.02450836411527708,
+          0.024972179351214912,
+          0.011242066158326429,
+          0.0113914381843383,
+          0.01179385255559516,
+          0.012283951257360549
+        ],
+        "kappa_coordinate_provenance": [
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          }
+        ],
+        "conditional_nll": -8.367883807028553,
+        "laplace_nll": 0.8504817069645689,
+        "iterations": 1,
+        "converged": true,
+        "composed": null
+      },
+      {
+        "outcome": "evaluated",
+        "subject": "subject-001",
+        "group_count": 2,
+        "mode": [
+          -0.20833523722648412,
+          0.04197775007467798,
+          -0.4656641116675084,
+          -0.04062058552006781,
+          0.049223090730881026,
+          -0.0703414121336076,
+          -0.025087184224880578
+        ],
+        "posterior_variance": [
+          0.016652651990512298,
+          0.02274868942359147,
+          0.02460115791282402,
+          0.010829813565730633,
+          0.010727380682636034,
+          0.011463223098070331,
+          0.012273574585692539
+        ],
+        "kappa_coordinate_provenance": [
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          }
+        ],
+        "conditional_nll": -4.711269760165456,
+        "laplace_nll": 4.90814635835374,
+        "iterations": 1,
+        "converged": true,
+        "composed": null
+      },
+      {
+        "outcome": "evaluated",
+        "subject": "subject-002",
+        "group_count": 2,
+        "mode": [
+          0.1210077685366458,
+          0.12070334124463225,
+          0.12538724491648284,
+          -0.016202430465116085,
+          0.040938133849834704,
+          0.015400204554624352,
+          0.010295375805963842
+        ],
+        "posterior_variance": [
+          0.017034720797046318,
+          0.024872852047932787,
+          0.025994205931015712,
+          0.011288592187427162,
+          0.011510925996965763,
+          0.011789181023950851,
+          0.012004268496351856
+        ],
+        "kappa_coordinate_provenance": [
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          }
+        ],
+        "conditional_nll": -7.30957595694454,
+        "laplace_nll": 1.7681367841029765,
+        "iterations": 1,
+        "converged": true,
+        "composed": null
+      },
+      {
+        "outcome": "evaluated",
+        "subject": "subject-003",
+        "group_count": 2,
+        "mode": [
+          0.05274269794637384,
+          -0.18550819209520825,
+          0.29276974576946413,
+          -0.06861859442946013,
+          0.030602382601746934,
+          0.052433698938498245,
+          0.007563638634521699
+        ],
+        "posterior_variance": [
+          0.01680673321410623,
+          0.02388382924163677,
+          0.026601902905257768,
+          0.011048203551057529,
+          0.01120197775129921,
+          0.011870500368527525,
+          0.011906820616940626
+        ],
+        "kappa_coordinate_provenance": [
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          }
+        ],
+        "conditional_nll": -6.7489260163748375,
+        "laplace_nll": 2.5336674865338242,
+        "iterations": 1,
+        "converged": true,
+        "composed": null
+      },
+      {
+        "outcome": "evaluated",
+        "subject": "subject-004",
+        "group_count": 2,
+        "mode": [
+          -0.10333362815511289,
+          -0.13346746453268662,
+          -0.07667964418079405,
+          -0.04021523385447604,
+          0.012863774797381983,
+          -0.0055178086669249605,
+          -0.010196133708780116
+        ],
+        "posterior_variance": [
+          0.016639177756770047,
+          0.02276410476686291,
+          0.024262052285009196,
+          0.010850095686514056,
+          0.01077942788754938,
+          0.011728749974814797,
+          0.012331390769215193
+        ],
+        "kappa_coordinate_provenance": [
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          }
+        ],
+        "conditional_nll": -7.488087423493679,
+        "laplace_nll": 2.0965482622426563,
+        "iterations": 1,
+        "converged": true,
+        "composed": null
+      },
+      {
+        "outcome": "evaluated",
+        "subject": "subject-005",
+        "group_count": 2,
+        "mode": [
+          0.13471763327997802,
+          0.2288120023306685,
+          0.04516000832114273,
+          0.04308874876956029,
+          0.0038017344922005604,
+          0.026778885826985212,
+          -0.017524237501224293
+        ],
+        "posterior_variance": [
+          0.017239030600807666,
+          0.026124061738687438,
+          0.026420571151701787,
+          0.011681517558648349,
+          0.011399035249486216,
+          0.011919321707326225,
+          0.01205548798628795
+        ],
+        "kappa_coordinate_provenance": [
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          }
+        ],
+        "conditional_nll": -6.077928473559228,
+        "laplace_nll": 2.8367542229463307,
+        "iterations": 2,
+        "converged": true,
+        "composed": null
+      },
+      {
+        "outcome": "evaluated",
+        "subject": "subject-006",
+        "group_count": 2,
+        "mode": [
+          -0.10180845935994487,
+          0.09577882399619429,
+          -0.30282423949327886,
+          0.02815016019406434,
+          -0.008522194843812086,
+          -0.049167021321117776,
+          -0.012890782840122496
+        ],
+        "posterior_variance": [
+          0.0167365404998333,
+          0.023640438090101225,
+          0.024526710710797726,
+          0.011000605988796944,
+          0.011060355180604959,
+          0.011608138135876283,
+          0.012333403185723223
+        ],
+        "kappa_coordinate_provenance": [
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          }
+        ],
+        "conditional_nll": -7.365815736916494,
+        "laplace_nll": 2.06840776031817,
+        "iterations": 1,
+        "converged": true,
+        "composed": null
+      },
+      {
+        "outcome": "evaluated",
+        "subject": "subject-007",
+        "group_count": 2,
+        "mode": [
+          0.06673885324580824,
+          0.0793107058956375,
+          0.056414497860108076,
+          0.03665336074291215,
+          -0.020400239498488088,
+          0.004026050328465812,
+          0.007534954460126604
+        ],
+        "posterior_variance": [
+          0.016976563648019555,
+          0.025157189487860176,
+          0.02554415982404938,
+          0.011521772322036302,
+          0.011469788739602551,
+          0.011836588189977628,
+          0.012166299904074482
+        ],
+        "kappa_coordinate_provenance": [
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          },
+          {
+            "kind": "estimated"
+          }
+        ],
+        "conditional_nll": -7.818695836715996,
+        "laplace_nll": 1.2788376324632438,
+        "iterations": 1,
+        "converged": true,
+        "composed": null
+      }
+    ]
+  },
+  "diagnostics": {
+    "schema_version": "mantra.diagnostics-report/v1alpha1",
+    "model_id": "nested-period-recovery-truth",
+    "model_hash": "nested-period-recovery-truth",
+    "eta_shrinkage": [],
+    "epsilon_shrinkage": {
+      "sd_shrinkage_fraction": null,
+      "sd_shrinkage_percent": null,
+      "sd_iwres": null,
+      "sd_npde": null,
+      "observation_count": 0
+    },
+    "subjects": [],
+    "residuals": [],
+    "provenance": {
+      "cwres_linearization": "not computed for an occasion-level model (issue #52 Stage 4); see eta_level_diagnostics_computed",
+      "npde_replicates": null,
+      "npde_seed": null,
+      "shrinkage_definition": "eta-level sections not computed for this occasion-block model; see kappa_shrinkage and eta_level_diagnostics_computed (issue #52 Stage 4)",
+      "geometry_metric": "not computed for an occasion-level model (issue #52 Stage 4)"
+    },
+    "kappa_shrinkage": {
+      "model_hash": "nested-period-recovery-truth",
+      "candidates": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified"
+      ],
+      "kappa_shrinkage": [
+        {
+          "candidate": "posterior_variance",
+          "name": "KAPPA_CL",
+          "population_variance": 0.061326107821347405,
+          "estimated_count": 16,
+          "mean_individual_shrinkage_percent": 59.57854624705232,
+          "pinned_count": 0,
+          "pinned_mean_shrinkage_percent": null,
+          "marginalized_count": 0
+        },
+        {
+          "candidate": "pooled",
+          "name": "KAPPA_CL",
+          "population_variance": 0.061326107821347405,
+          "population_sd": 0.24764108669876936,
+          "estimated_count": 16,
+          "empirical_mean": -0.0022102991171197113,
+          "empirical_sd": 0.19494739711739104,
+          "sd_shrinkage_percent": 21.278250020552903,
+          "var_shrinkage_percent": 38.02886080173421,
+          "pinned_count": 0,
+          "marginalized_count": 0
+        },
+        {
+          "candidate": "per_index",
+          "name": "KAPPA_CL",
+          "population_variance": 0.061326107821347405,
+          "population_sd": 0.24764108669876936,
+          "buckets": [
+            {
+              "index": 0,
+              "estimated_count": 8,
+              "empirical_mean": 0.043199597419924324,
+              "empirical_sd": 0.13682593045996533,
+              "sd_shrinkage_percent": 44.74829185901594,
+              "var_shrinkage_percent": 69.47248747503517,
+              "pinned_count": 0,
+              "marginalized_count": 0,
+              "low_n": false
+            },
+            {
+              "index": 1,
+              "estimated_count": 8,
+              "empirical_mean": -0.04762019565416374,
+              "empirical_sd": 0.24083931473760634,
+              "sd_shrinkage_percent": 2.746624985310575,
+              "var_shrinkage_percent": 5.417810482521834,
+              "pinned_count": 0,
+              "marginalized_count": 0,
+              "low_n": false
+            }
+          ]
+        },
+        {
+          "candidate": "stratified",
+          "name": "KAPPA_CL",
+          "population_variance": 0.061326107821347405,
+          "population_sd": 0.24764108669876936,
+          "cells": [
+            {
+              "provenance": "estimated",
+              "informativeness": "directly_observed",
+              "estimated_count": 16,
+              "empirical_mean": -0.0022102991171197113,
+              "empirical_sd": 0.19494739711739104,
+              "sd_shrinkage_percent": 21.278250020552903,
+              "var_shrinkage_percent": 38.02886080173421
+            }
+          ]
+        }
+      ],
+      "subjects": [],
+      "provenance_summary": {
+        "estimated": 16,
+        "pinned": 0,
+        "marginalized": 0
+      },
+      "kappa_shape": [
+        {
+          "name": "KAPPA_CL",
+          "estimated_count": 16,
+          "shash": {
+            "eta_id": "KAPPA_CL",
+            "subject_count": 16,
+            "sample_mean": -0.0022102991171197113,
+            "sample_sd": 0.19494739711739104,
+            "sample_skewness": -0.7666581952932932,
+            "sample_excess_kurtosis": -0.10350448154855174,
+            "shash_epsilon": 0.0,
+            "shash_delta": 1.0,
+            "gaussian_nll": -3.973699880739062,
+            "shash_nll": -3.973699880739062,
+            "score_statistic": 2.811061753215632,
+            "score_p_value": 0.24523683139210453,
+            "score_rejects_gaussian": false,
+            "deviance": 0.0,
+            "p_value": 1.0,
+            "decision_test": "rao_score",
+            "optimization_status": "score_screened_gaussian",
+            "optimizer_iterations": 0,
+            "optimizer_evaluations": 0,
+            "accepted_gradient_norms": [],
+            "diagnostic_classification": "Gaussian consistent (no significant latent skewness or tail departure)"
+          }
+        }
+      ]
+    },
+    "eta_level_diagnostics_computed": false
+  },
+  "uncertainty": null
+}

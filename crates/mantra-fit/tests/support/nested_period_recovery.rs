@@ -55,7 +55,7 @@ impl Rng {
     }
 }
 
-fn one_compartment_package(
+pub fn one_compartment_package(
     id: &str,
     cl: f64,
     v: f64,
@@ -171,6 +171,17 @@ pub fn naive_plan(
 /// for a bias/recovery table, not the fixed no-RNG pattern `occasion_fit.rs`'s own regression
 /// fixture uses for a single convergence check.
 pub fn cohort(truth: &ExecutableModelPlan, seed: u64, n: usize, k: usize) -> SegmentedPopulation {
+    compile_events(&cohort_records(truth, seed, n, k)).unwrap()
+}
+
+/// The raw records `cohort` compiles, exposed separately so a fixture-writing caller can dump
+/// them to disk in `mantra.events/v1alpha5` shape without recompiling.
+pub fn cohort_records(
+    truth: &ExecutableModelPlan,
+    seed: u64,
+    n: usize,
+    k: usize,
+) -> Vec<EventRecord> {
     let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let omega = TRUTH.2.sqrt();
     let pi = TRUTH.3.sqrt();
@@ -252,7 +263,7 @@ pub fn cohort(truth: &ExecutableModelPlan, seed: u64, n: usize, k: usize) -> Seg
             });
         }
     }
-    compile_events(&records).unwrap()
+    records
 }
 
 pub struct Fitted {
