@@ -662,6 +662,29 @@ and `CarryOverCheck`'s two variants widen the period window to the same depth as
 for `FullWidthOneStep`). Production `block_elimination` itself stays at `period_lookahead = 0` —
 bit-for-bit unchanged cost — only the recheck passes widen it.
 
+**Group-level random effects (issue #81 axis 1).** A random-effect block may declare
+`"level": {"group": {"covariate": "...", "parent": "..."?}}` — a random effect shared *above*
+subject rather than nested below it, e.g. one draw per site or study in a meta-analysis.
+`covariate` must name a declared, time-invariant categorical covariate with forbidden
+missingness ([`data-binding.md`](data-binding.md)): the same declared-categorical-covariate
+mechanism issues #219/#220 built for "which group is this subject in," reused here rather than a
+new declaration kind — group membership is resolved once per subject, never inferred. `parent`,
+when present, names another declared `Group`-level block's own `covariate`, chaining tiers
+(subject → ... → this tier → parent tier → ...) to arbitrary depth — unlike `Occasion`/`Period`'s
+deliberate two-tier cap, a meta-analysis's own nesting (arm → site → study → ...) is not bounded
+in advance. Structural validation (`ScientificModel::group_blocks()`) requires every declared
+`Group` block to name a distinct covariate, every `parent` reference to resolve to another
+declared `Group` block (never itself, never undeclared), and the resulting parent graph to be
+acyclic.
+
+As of phase 1, a model declaring any `Group`-level block is **unconditionally rejected** at
+`compile()`/`validate()`, after that structural validation succeeds — no compiled-plan,
+execution, information, or fit support exists yet, mirroring exactly how `occasion_block()`
+rejected `Period` before Stage 2's `CompiledOccasionBlock`/`CompiledPeriodBlock` existed. See
+`validation/nested_random_effects/README.md`'s stage table for phase history and the motivating
+meta-analysis scenario (issue #206's MBMA biomarker worked example, extended with a genuine
+trial-level draw).
+
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an
 occasion-level random-effect block are mutually exclusive at compile time): `{"id", "classes":

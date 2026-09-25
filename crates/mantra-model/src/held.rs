@@ -192,6 +192,12 @@ pub fn resolve_held_parameters(
                     RandomEffectLevel::Occasion(_) => resolved.pi.push(group),
                     // Issue #81 Stage 2a phase 5e: held-Rho support, mirroring held-Pi exactly.
                     RandomEffectLevel::Period(_) => resolved.rho.push(group),
+                    // Issue #81 axis 1 phase 1: group_blocks() rejects every group-bearing model
+                    // before compile(), so this arm is unreachable until a later phase adds real
+                    // held-parameter support for a group-level block.
+                    RandomEffectLevel::Group { .. } => unreachable!(
+                        "group_blocks() rejects every group-bearing model before compile()"
+                    ),
                 }
             }
         }

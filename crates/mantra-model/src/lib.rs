@@ -383,6 +383,26 @@ pub enum RandomEffectLevel {
     /// `CarryOverCheck` cannot see it either (`lookahead` widens only the kappa window) — see
     /// `validation/nested_random_effects/README.md`'s stage table for the full phase history.
     Period(OccasionRule),
+    /// One draw per distinct resolved value of `covariate`, shared by every subject that resolves
+    /// to it (issue #81 axis 1) -- a random effect *above* subject rather than below it, e.g. one
+    /// draw per site or study in a meta-analysis. `covariate` must name a declared, time-invariant
+    /// categorical covariate with forbidden missingness (issues #219/#220): the existing
+    /// "which group is this subject in" mechanism, reused rather than a new declaration kind.
+    ///
+    /// `parent`, when set, names another declared `Group`-level block's own `covariate`, forming a
+    /// chain (subject -> ... -> this tier -> parent tier -> ...) of arbitrary depth -- unlike
+    /// `Occasion`/`Period`'s fixed two-tier cap, a meta-analysis's own nesting (arm -> site ->
+    /// study -> ...) is not bounded in advance. `group_blocks()` validates the chain is acyclic and
+    /// every parent reference resolves to another declared `Group` block.
+    ///
+    /// Still unconditionally rejected by `group_blocks()`/`compile()` (issue #81 axis 1 phase 1):
+    /// no compiled-plan, execution, information, or fit support exists yet. See
+    /// `validation/nested_random_effects/README.md`'s stage table for phase history.
+    Group {
+        covariate: SemanticId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<SemanticId>,
+    },
 }
 
 impl RandomEffectLevel {
@@ -392,6 +412,10 @@ impl RandomEffectLevel {
 
     pub fn is_period(&self) -> bool {
         matches!(self, Self::Period(_))
+    }
+
+    pub fn is_group(&self) -> bool {
+        matches!(self, Self::Group { .. })
     }
 }
 
@@ -11061,6 +11085,7 @@ impl ScientificModel {
     pub fn validate(&self) -> Result<()> {
         let occasion = self.occasion_block()?;
         self.period_block()?; // validated for its own sake; folded in below when present
+        self.group_blocks()?; // validated for its own sake; always errors in phase 1 (issue #81)
         match occasion {
             None => self.compile().map(|_| ()),
             Some(_) => self.occasion_validation_model()?.compile().map(|_| ()),
@@ -11139,6 +11164,88 @@ impl ScientificModel {
         Ok(Some(block))
     }
 
+    /// The group-level random-effect blocks (issue #81 axis 1), validated as a chain from the
+    /// tier nearest subject outward. Unlike `occasion_block()`/`period_block()`'s fixed two-tier
+    /// cap, `Group`'s `parent` field lets the chain go arbitrarily deep: this validates every
+    /// declared `Group` block has a distinct `covariate`, every `parent` reference resolves to
+    /// another declared `Group` block (never itself, never undeclared), and the resulting parent
+    /// graph is acyclic.
+    ///
+    /// Still unconditionally rejected after structural validation succeeds (issue #81 axis 1
+    /// phase 1): no compiled-plan, execution, information, or fit support exists yet. A later
+    /// phase replaces the unconditional rejection with real compiled-plan support, exactly as
+    /// `occasion_block()` did for `Occasion` before Stage 2's `CompiledOccasionBlock` existed.
+    pub fn group_blocks(&self) -> Result<Vec<&RandomEffectBlock>> {
+        let blocks: Vec<&RandomEffectBlock> = self
+            .random_effects
+            .iter()
+            .filter(|block| block.level.is_group())
+            .collect();
+        if blocks.is_empty() {
+            return Ok(blocks);
+        }
+        let mut by_covariate: BTreeMap<&str, &RandomEffectBlock> = BTreeMap::new();
+        for block in &blocks {
+            let RandomEffectLevel::Group { covariate, .. } = &block.level else {
+                unreachable!("filtered to group-level blocks");
+            };
+            if by_covariate.insert(covariate.0.as_str(), block).is_some() {
+                return Err(MantraError::Unsupported(format!(
+                    "at most one group-level random-effect block may declare covariate {}",
+                    covariate.0
+                )));
+            }
+        }
+        for block in &blocks {
+            let RandomEffectLevel::Group { covariate, parent } = &block.level else {
+                unreachable!("filtered to group-level blocks");
+            };
+            if let Some(parent) = parent {
+                if parent == covariate {
+                    return Err(MantraError::Unsupported(format!(
+                        "group-level random-effect block for covariate {} cannot name itself as \
+                         its own parent",
+                        covariate.0
+                    )));
+                }
+                if !by_covariate.contains_key(parent.0.as_str()) {
+                    return Err(MantraError::Unsupported(format!(
+                        "group-level random-effect block for covariate {} names parent covariate \
+                         {} which is not declared by any group-level block",
+                        covariate.0, parent.0
+                    )));
+                }
+            }
+            self.validate_block_effects_reachability(block, "group")?;
+        }
+        for block in &blocks {
+            let RandomEffectLevel::Group { covariate, .. } = &block.level else {
+                unreachable!("filtered to group-level blocks");
+            };
+            let mut seen: BTreeSet<&str> = BTreeSet::new();
+            seen.insert(covariate.0.as_str());
+            let mut current = &block.level;
+            loop {
+                let RandomEffectLevel::Group { parent, .. } = current else {
+                    unreachable!("filtered to group-level blocks");
+                };
+                let Some(parent) = parent else { break };
+                if !seen.insert(parent.0.as_str()) {
+                    return Err(MantraError::Unsupported(format!(
+                        "group-level random-effect block chain contains a cycle at covariate {}",
+                        parent.0
+                    )));
+                }
+                current = &by_covariate[parent.0.as_str()].level;
+            }
+        }
+        Err(MantraError::Unsupported(
+            "group-level random effects declare grammar only in this phase (issue #81 axis 1 \
+             phase 1); execution/information/fit support is pending"
+                .into(),
+        ))
+    }
+
     /// Shared structural validation for an occasion- or period-level random-effect block (issues
     /// #52, #81): rule validity, non-empty effects, covariance shape, and that no likelihood
     /// expression (directly or through an individual parameter) reaches one of its effects — such
@@ -11150,6 +11257,17 @@ impl ScientificModel {
         kind: &str,
     ) -> Result<()> {
         rule.validate()?;
+        self.validate_block_effects_reachability(block, kind)
+    }
+
+    /// The rule-independent half of `validate_nonsubject_block` (non-empty effects, covariance
+    /// shape, and that no likelihood expression reaches one of the block's effects), shared with
+    /// `group_blocks()` (issue #81 axis 1), whose blocks have no `OccasionRule` to validate.
+    fn validate_block_effects_reachability(
+        &self,
+        block: &RandomEffectBlock,
+        kind: &str,
+    ) -> Result<()> {
         if block.effects.is_empty() {
             return Err(MantraError::Validation(
                 "random-effect block cannot be empty".into(),
@@ -11844,6 +11962,10 @@ the endpoint's structural prediction would never enter the likelihood"
         // this is the single source of truth compile() also relies on below (issues #52, #81).
         let occasion = self.occasion_block()?;
         let period = self.period_block()?;
+        // `group_blocks()` always errs when any group-level block is declared (issue #81 axis 1
+        // phase 1); this is the single choke point that protects every downstream entry point
+        // from a group-bearing plan until a later phase replaces it with real compiled support.
+        self.group_blocks()?;
         let mut identifiers = BTreeSet::new();
         let mut fixed = BTreeMap::new();
         for parameter in &self.parameters {
@@ -19612,6 +19734,157 @@ mod tests {
                 .to_string()
                 .contains("at most one period-level random-effect block is supported"),
             "{error}"
+        );
+    }
+
+    /// Splices a fresh, unused group-level block chain into an existing fixture's scientific
+    /// model (issue #81 axis 1 phase 1), mirroring `with_synthetic_period_block`'s convention.
+    /// `tiers` is `(covariate, parent)` from the tier nearest subject outward; each gets its own
+    /// synthetic random-effect block.
+    fn with_synthetic_group_chain(
+        fixture_bytes: &[u8],
+        tiers: &[(&str, Option<&str>)],
+    ) -> serde_json::Value {
+        let mut value: serde_json::Value = serde_json::from_slice(fixture_bytes).unwrap();
+        let blocks = value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap();
+        for (covariate, parent) in tiers {
+            blocks.push(serde_json::json!({
+                "id": format!("IOG_{covariate}"),
+                "effects": [format!("KAPPA_{covariate}")],
+                "covariance": [[0.01]],
+                "level": {
+                    "group": {
+                        "covariate": covariate,
+                        "parent": parent,
+                    }
+                }
+            }));
+        }
+        value
+    }
+
+    #[test]
+    fn group_level_block_is_rejected_as_not_yet_supported() {
+        let value = with_synthetic_group_chain(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("SITE", None)],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error.to_string().contains("group-level") && error.to_string().contains("phase 1"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn group_level_block_chain_validates_its_structure_before_the_phase_1_rejection() {
+        // A two-tier chain (SITE -> STUDY) is structurally valid, but still unconditionally
+        // rejected in phase 1 -- the rejection message must be the "not yet supported" one, not a
+        // structural-validation error, proving the chain validation itself passed first.
+        let value = with_synthetic_group_chain(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("SITE", None), ("STUDY", Some("SITE"))],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error.to_string().contains("phase 1"),
+            "expected the phase-1 rejection, got: {error}"
+        );
+    }
+
+    #[test]
+    fn group_level_block_with_undeclared_parent_is_rejected() {
+        let value = with_synthetic_group_chain(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("SITE", Some("STUDY"))],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("which is not declared by any group-level block"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn group_level_block_naming_itself_as_parent_is_rejected() {
+        let value = with_synthetic_group_chain(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("SITE", Some("SITE"))],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("cannot name itself as its own parent"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn group_level_block_chain_cycle_is_rejected() {
+        let value = with_synthetic_group_chain(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("SITE", Some("STUDY")), ("STUDY", Some("SITE"))],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(error.to_string().contains("contains a cycle"), "{error}");
+    }
+
+    #[test]
+    fn a_second_group_level_block_for_the_same_covariate_is_rejected() {
+        let mut value = with_synthetic_group_chain(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("SITE", None)],
+        );
+        let mut second = value["scientific_model"]["random_effects"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .clone();
+        second["id"] = "IOG_SITE_2".into();
+        second["effects"] = serde_json::json!(["KAPPA_SITE_2"]);
+        value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(second);
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("at most one group-level random-effect block may declare covariate"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn group_level_random_effect_level_round_trips_through_serde() {
+        let level = RandomEffectLevel::Group {
+            covariate: SemanticId("SITE".into()),
+            parent: None,
+        };
+        assert!(level.is_group());
+        let value = serde_json::to_value(&level).unwrap();
+        assert_eq!(value, serde_json::json!({"group": {"covariate": "SITE"}}));
+        let round_tripped: RandomEffectLevel = serde_json::from_value(value).unwrap();
+        assert_eq!(round_tripped, level);
+
+        let chained = RandomEffectLevel::Group {
+            covariate: SemanticId("STUDY".into()),
+            parent: Some(SemanticId("SITE".into())),
+        };
+        let chained_value = serde_json::to_value(&chained).unwrap();
+        assert_eq!(
+            chained_value,
+            serde_json::json!({"group": {"covariate": "STUDY", "parent": "SITE"}})
+        );
+        assert_eq!(
+            serde_json::from_value::<RandomEffectLevel>(chained_value).unwrap(),
+            chained
         );
     }
 

@@ -216,7 +216,9 @@ pub struct OccasionScheduleReport {
 fn occasion_rule(block: &RandomEffectBlock) -> &OccasionRule {
     match &block.level {
         RandomEffectLevel::Occasion(rule) => rule,
-        RandomEffectLevel::Subject | RandomEffectLevel::Period(_) => {
+        RandomEffectLevel::Subject
+        | RandomEffectLevel::Period(_)
+        | RandomEffectLevel::Group { .. } => {
             unreachable!("occasion_block returns occasion-level blocks")
         }
     }
