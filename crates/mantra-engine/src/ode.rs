@@ -6042,7 +6042,7 @@ pub(crate) fn seed_joint_second_order(
     BTreeMap<SemanticId, SecondOrderDual>,
     BTreeMap<SemanticId, SecondOrderDual>,
 ) {
-    model.seed_joint_second_order(eta, None, &[])
+    model.seed_joint_second_order(eta, None, None, &[])
 }
 
 /// Seeds fixed effects and every eta as `SecondOrderDual` at dimension `q + 1` for the theta-

@@ -338,21 +338,25 @@ impl ExecutableModelPlan {
     }
 
     /// Seeds fixed effects and every eta as `SecondOrderDual` in the *joint* `[fixed_log; eta]`
-    /// coordinate (dimension `p + q`, or `p + q + r` with an occasion group's `kappa` appended).
-    /// `masked_indices` masks eta exactly as `seed_eta_second_order` does. Fixed effects carry the
-    /// log-positive chart's exact first- *and* second-order derivative at their own coordinate slot
-    /// (`d(exp(theta))/d(theta) = d²(exp(theta))/d(theta)² = parameter`).
+    /// coordinate (dimension `p + q`, or `p + q + r` with an occasion group's `kappa` appended, or
+    /// `p + q + r + s` with a period group's own kappa appended again after `kappa` — issue #81
+    /// Stage 2a phase 3b, the joint/Gate-B sibling of `seed_eta_second_order`'s own period
+    /// extension). `masked_indices` masks eta exactly as `seed_eta_second_order` does. Fixed
+    /// effects carry the log-positive chart's exact first- *and* second-order derivative at their
+    /// own coordinate slot (`d(exp(theta))/d(theta) = d²(exp(theta))/d(theta)² = parameter`).
     pub fn seed_joint_second_order(
         &self,
         eta: &[f64],
         kappa: Option<&[f64]>,
+        period: Option<&[f64]>,
         masked_indices: &[usize],
     ) -> (
         BTreeMap<SemanticId, SecondOrderDual>,
         BTreeMap<SemanticId, SecondOrderDual>,
     ) {
         let p = self.fixed_parameter_ids.len();
-        let dimension = p + self.eta_ids.len() + kappa.map_or(0, <[f64]>::len);
+        let dimension =
+            p + self.eta_ids.len() + kappa.map_or(0, <[f64]>::len) + period.map_or(0, <[f64]>::len);
         let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = self
             .model
             .parameters
@@ -404,6 +408,22 @@ impl ExecutableModelPlan {
                     )
                 },
             ));
+        }
+        if let (Some(period), Some(period_block)) = (period, &self.period_block) {
+            let offset = p + self.eta_ids.len() + kappa.map_or(0, <[f64]>::len);
+            random.extend(
+                period_block
+                    .kappa_ids
+                    .iter()
+                    .cloned()
+                    .enumerate()
+                    .map(|(index, id)| {
+                        (
+                            id,
+                            seeded_second_order_dual(period[index], offset + index, dimension),
+                        )
+                    }),
+            );
         }
         (fixed, random)
     }

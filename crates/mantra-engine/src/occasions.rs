@@ -1435,10 +1435,7 @@ mod tests {
         .unwrap();
         assert_eq!(period_schedule.by_occasion.len(), 3);
         assert_eq!(period_schedule.group_count(), 3);
-        assert_eq!(
-            period_schedule.record_period_group,
-            [0, 0, 1, 1, 2, 2]
-        );
+        assert_eq!(period_schedule.record_period_group, [0, 0, 1, 1, 2, 2]);
     }
 
     #[test]

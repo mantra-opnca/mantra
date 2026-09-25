@@ -365,14 +365,18 @@ pub enum RandomEffectLevel {
     /// NONMEM's unbounded `$LEVEL` chain — no cited use case in #81 needs a fourth tier, and the
     /// Stage 1 README's own non-goal is "not committing to arbitrary-depth nesting up front."
     /// Requires the model to also declare exactly one `Occasion`-level block; a `Period` block
-    /// with no parent `Occasion` block is rejected the same as a malformed chain.
+    /// with no parent `Occasion` block is rejected the same as a malformed chain
+    /// (`occasion_block()`).
     ///
-    /// As of this declaration, only the grammar and structural-validation surface exist —
-    /// `compile()`/`occasion_block()` reject any model containing a `Period`-level block with an
-    /// explicit `Unsupported` error (issue #81 Stage 2a phase 1). Kernel execution, information,
-    /// and fit-path support land in a later phase once the nested carry-over/second-order-pass
-    /// generalization this requires has feasibility evidence (a dedicated spike, mirroring how
-    /// issue #81's own axis 1 RQ2 was de-risked before any production commitment).
+    /// `compile()` builds a `CompiledPeriodBlock` for a `Period`-level block rather than rejecting
+    /// it (issue #81 Stage 2a phase 2); the per-record individual-value/initial-state evaluators
+    /// and the kernel-execution paths that thread a `SubjectPeriodSchedule` understand it (phases
+    /// 2-3b). Every remaining execution/information/fit path that does not yet extend its own
+    /// declared structure to a period tier must check `ExecutableModelPlan::period_block` and
+    /// reject explicitly (`occasion_information.rs`'s expected-information functions and the
+    /// experimental joint occasion fitter, pending phase 4; `block_elimination.rs`'s `Truncated`-
+    /// scope path, i.e. the default `Rtr` optimizer, pending phase 5) — see
+    /// `validation/nested_random_effects/README.md`'s stage table for the current phase boundary.
     Period(OccasionRule),
 }
 
@@ -5190,7 +5194,7 @@ fitter never touches"
         eta: &[f64],
     ) -> Result<IndividualValues<SecondOrderDual>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5207,7 +5211,7 @@ fitter never touches"
         masked_indices: &[usize],
     ) -> Result<IndividualValues<SecondOrderDual>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, masked_indices);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         self.with_transform_masked_definitions(masked_indices)
             .individual_values_forward(&fixed, &random)
@@ -5234,7 +5238,40 @@ fitter never touches"
                 self.kappa_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
+    /// Period-aware sibling of [`Self::joint_second_order_individual_values_with_kappa`] (issue #81
+    /// Stage 2a phase 3b, the Gate-B/fixed-effect-prefixed evaluator the period grammar previously
+    /// had no seeding path for): exact gradient and Hessian in the *local joint* `[fixed_log; eta;
+    /// kappa_local; period_local]` coordinate (dimension `p + q + r + s`) — one occasion group's
+    /// kappa *and* one period group's own kappa alongside eta, with fixed effects seeded exactly as
+    /// the occasion-only sibling seeds them. Callers embed the result into the subject's shared
+    /// global width via `mantra_engine::occasions::period_slot_map` and `SecondOrderDual::embed`.
+    pub fn joint_second_order_individual_values_with_kappa_and_period(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        if period.len() != self.period_dimension() {
+            return Err(MantraError::Validation(format!(
+                "period dimension {} does not match the compiled period-level block's dimension {}",
+                period.len(),
+                self.period_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), Some(period), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5633,6 +5670,26 @@ fitter never touches"
         Ok(())
     }
 
+    /// As [`Self::check_eta_kappa_dimensions`], plus a period dimension check (issue #81 Stage 2a
+    /// phase 3b) — the initial-state baselines' sibling of the per-record evaluators'
+    /// `kappa.len()`/`period.len()` pair of checks.
+    fn check_eta_kappa_period_dimensions(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<()> {
+        self.check_eta_kappa_dimensions(eta, kappa)?;
+        if period.len() != self.period_dimension() {
+            return Err(MantraError::Validation(format!(
+                "period dimension {} does not match the compiled period-level block's dimension {}",
+                period.len(),
+                self.period_dimension()
+            )));
+        }
+        Ok(())
+    }
+
     /// Initial-amount baseline (issue #105) for one occasion group, value style: eta and that
     /// group's own kappa are zero-derivative constants, mirroring
     /// [`Self::individual_values_with_kappa`]'s scope. A baseline that references a kappa is
@@ -5666,6 +5723,44 @@ fitter never touches"
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
         let (mut fixed, random) = self.seed_value(eta, Some(kappa), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
+    }
+
+    /// Period-aware sibling of [`Self::initial_state_with_kappa_value`] (issue #81 Stage 2a phase
+    /// 3b): one occasion group's kappa *and* one period group's own kappa are zero-derivative
+    /// constants alongside eta, mirroring [`Self::individual_values_with_kappa_and_period`]'s
+    /// scope. A baseline that references a period-level effect is re-drawn with the period group
+    /// active when it is (re)evaluated, exactly like the occasion-only baseline's own contract.
+    pub fn initial_state_with_kappa_and_period_value(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<Vec<Option<ForwardValue>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (fixed, random) = self.seeds_with_kappa_and_period_value(eta, kappa, period)?;
+        self.initial_state_forward(&fixed, &random, 0)
+    }
+
+    /// The fixed-effect and random-effect maps [`Self::individual_values_with_kappa_and_period`]'s
+    /// scope seeds, value style. Shared by the baseline above and by execution-time dose
+    /// resolution, so a period-aware event-scoped dose quantity sees exactly the parameters the
+    /// group's own individual values do.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_with_kappa_and_period_value(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    )> {
+        self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5704,6 +5799,42 @@ fitter never touches"
         Ok((fixed, random))
     }
 
+    /// Period-aware sibling of [`Self::initial_state_with_kappa_second_order`] (issue #81 Stage 2a
+    /// phase 3b), in the *local* `[eta; kappa_local; period_local]` coordinate (dimension `q + r +
+    /// s`) with fixed effects held constant — the baseline sibling of
+    /// [`Self::second_order_individual_values_with_kappa_and_period`].
+    pub fn initial_state_with_kappa_and_period_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<Vec<Option<SecondOrderDual>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (fixed, random) = self.seeds_with_kappa_and_period_second_order(eta, kappa, period)?;
+        let dimension = self.eta_ids.len() + kappa.len() + period.len();
+        self.initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// The maps [`Self::second_order_individual_values_with_kappa_and_period`] seeds: local `[eta;
+    /// kappa_local; period_local]` coordinate (dimension `q + r + s`), fixed effects held constant.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_with_kappa_and_period_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    )> {
+        self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
+        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), Some(period), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
+    }
+
     /// As [`Self::initial_state_with_kappa_second_order`] in the *local joint* `[fixed_log; eta;
     /// kappa_local]` coordinate (dimension `p + q + r`) — the baseline sibling of
     /// [`Self::joint_second_order_individual_values_with_kappa`].
@@ -5732,7 +5863,45 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
+    }
+
+    /// Period-aware sibling of [`Self::joint_initial_state_with_kappa_second_order`] (issue #81
+    /// Stage 2a phase 3b), in the *local joint* `[fixed_log; eta; kappa_local; period_local]`
+    /// coordinate (dimension `p + q + r + s`) — the baseline sibling of
+    /// [`Self::joint_second_order_individual_values_with_kappa_and_period`] (the Gate-B evaluator).
+    pub fn joint_initial_state_with_kappa_and_period_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<Vec<Option<SecondOrderDual>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (fixed, random) =
+            self.joint_seeds_with_kappa_and_period_second_order(eta, kappa, period)?;
+        let dimension =
+            self.fixed_parameter_ids.len() + self.eta_ids.len() + kappa.len() + period.len();
+        self.initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// The maps [`Self::joint_second_order_individual_values_with_kappa_and_period`] seeds: local
+    /// joint `[fixed_log; eta; kappa_local; period_local]` coordinate (dimension `p + q + r + s`).
+    #[allow(clippy::type_complexity)]
+    pub fn joint_seeds_with_kappa_and_period_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    )> {
+        self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
+        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), Some(period), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5833,7 +6002,7 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, masked_indices);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5996,7 +6165,7 @@ dose fractions must be positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.mammillary_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.mammillary_values_forward(&fixed, &random)
     }
@@ -6129,7 +6298,7 @@ positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.michaelis_menten_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.michaelis_menten_values_forward(&fixed, &random)
     }
@@ -6262,7 +6431,7 @@ positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.zero_order_elimination_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.zero_order_elimination_values_forward(&fixed, &random)
     }
@@ -6677,7 +6846,7 @@ matrix_exponential_values family instead (see issue #37)"
         eta: &[f64],
     ) -> Result<TransitAbsorptionValues<SecondOrderDual>> {
         self.transit_absorption_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.transit_absorption_values_forward(&fixed, &random)
     }
@@ -19488,6 +19657,111 @@ mod tests {
         assert!(plan
             .second_order_individual_values_with_kappa_and_period(&eta, &kappa, &[])
             .is_err());
+    }
+
+    #[test]
+    fn joint_second_order_individual_values_with_kappa_and_period_has_the_shared_exponential_fixed_point(
+    ) {
+        // CL_i = CL_pop * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD_SYNTHETIC), and the joint coordinate
+        // seeds CL_pop's own slot with the log-positive chart (theta = log(CL_pop)), so
+        // CL_i = exp(theta + eta_cl + kappa + period): a pure exponential of a sum. Every first and
+        // second partial derivative among {theta, eta_cl, kappa, period} therefore equals CL_i
+        // itself (the same "exponential fixed point" identity the plain second-order sibling's own
+        // test already exploits for kappa alone) — this is exactly the cross term a naive
+        // "reuse the occasion-only Gate-B seed and bolt period on separately" implementation would
+        // get wrong for the theta/period and kappa/period pairs, since `seed_joint_second_order`
+        // has to place period *after* kappa in one shared offset computation, not in a seed of its
+        // own (issue #81 Stage 2a phase 3b).
+        let plan = load_value(&with_synthetic_period_block_reaching_clearance(
+            include_bytes!("../../../fixtures/one_compartment_oral_iov_formulation.model.json"),
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let p = plan.fixed_parameter_ids.len();
+        let theta_index = plan
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "CL")
+            .expect("CL is an estimated fixed effect in this fixture");
+        let eta = [0.1, -0.2, 0.05];
+        let kappa = [0.15];
+        let period = [-0.07];
+        let dual = plan
+            .joint_second_order_individual_values_with_kappa_and_period(&eta, &kappa, &period)
+            .unwrap();
+        // dimension = p + q(3) + r(1) + s(1).
+        assert_eq!(dual.clearance.gradient.len(), p + 5);
+        let eta_cl_index = p;
+        let kappa_index = p + 3;
+        let period_index = p + 4;
+        let value = dual.clearance.value;
+        for &i in &[theta_index, eta_cl_index, kappa_index, period_index] {
+            assert!(
+                (dual.clearance.gradient[i] - value).abs() < 1e-9,
+                "gradient[{i}] = {}, expected {value}",
+                dual.clearance.gradient[i]
+            );
+            for &j in &[theta_index, eta_cl_index, kappa_index, period_index] {
+                assert!(
+                    (dual.clearance.hessian[i][j] - value).abs() < 1e-9,
+                    "hessian[{i}][{j}] = {}, expected {value}",
+                    dual.clearance.hessian[i][j]
+                );
+            }
+        }
+        // Rejects the wrong period shape, exactly like every other kappa/period evaluator does.
+        assert!(plan
+            .joint_second_order_individual_values_with_kappa_and_period(&eta, &kappa, &[])
+            .is_err());
+    }
+
+    #[test]
+    fn period_aware_initial_state_baselines_degenerate_to_an_empty_vec_with_no_initial_state_block()
+    {
+        // `one_compartment_oral_iov_formulation.model.json` (the fixture every other period test in
+        // this module uses) declares no `initial_state` block at all, exactly like its kappa-only
+        // siblings already degenerate on this fixture (issue #105's own early-return contract) —
+        // this locks in that the three new period-aware baselines (issue #81 Stage 2a phase 3b)
+        // share that same degenerate contract rather than erroring on a model with nothing to
+        // evaluate. A fixture exercising a *non-empty* initial_state alongside a period block, and
+        // the actual `EventKind::Reset` re-evaluation call sites, belongs to phase 3b's kernel-
+        // execution sub-phase in `mantra-engine`, not this crate's unit tests.
+        let plan = load_value(&with_synthetic_period_block_reaching_clearance(
+            include_bytes!("../../../fixtures/one_compartment_oral_iov_formulation.model.json"),
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let eta = [0.1, -0.2, 0.05];
+        let kappa = [0.15];
+        let period = [-0.07];
+        assert_eq!(
+            plan.initial_state_with_kappa_and_period_value(&eta, &kappa, &period)
+                .unwrap(),
+            Vec::new()
+        );
+        assert_eq!(
+            plan.initial_state_with_kappa_and_period_second_order(&eta, &kappa, &period)
+                .unwrap(),
+            Vec::new()
+        );
+        assert_eq!(
+            plan.joint_initial_state_with_kappa_and_period_second_order(&eta, &kappa, &period)
+                .unwrap(),
+            Vec::new()
+        );
+        // Still validates shapes even on the empty-initial-state fast path... no: the fast path
+        // returns before validation, matching the kappa-only baselines' own early return. Confirm
+        // that explicitly, since it is a real behavioral choice (not an oversight) shared with the
+        // existing kappa-only siblings.
+        assert_eq!(
+            plan.initial_state_with_kappa_and_period_value(&eta, &kappa, &[])
+                .unwrap(),
+            Vec::new()
+        );
     }
 
     #[test]
