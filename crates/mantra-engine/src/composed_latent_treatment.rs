@@ -1034,7 +1034,15 @@ fn block_path(
         });
     }
     let jacobian_search = |latent: &[f64]| {
-        truncated_gradient_jacobian_carrier(model, subject, schedule, latent, generic_ode_solver)
+        // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not yet landed).
+        truncated_gradient_jacobian_carrier(
+            model,
+            subject,
+            schedule,
+            None,
+            latent,
+            generic_ode_solver,
+        )
     };
     // Each direction keeps the merit its unscreened search uses (`block_elimination`): the Jacobian
     // direction needs a step lowering ‖F‖ or the NLL.

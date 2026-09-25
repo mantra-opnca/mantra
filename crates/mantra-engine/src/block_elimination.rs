@@ -113,8 +113,10 @@ pub(crate) fn washout_truncated_carrier(
 /// Hessian is arrow-shaped (issue #81 Stage 2a phase 5b: with a period block, one leaf per
 /// occasion group, each carrying its own nested period groups' rho slots too — see
 /// [`ArrowSchur::nested_with_period`]); at lookahead 1, for groups that never recur, it is
-/// block-tridiagonal in the kappa blocks with an eta border (period support there is phase 5c,
-/// not yet landed).
+/// block-tridiagonal in the kappa blocks with an eta border, with a period block's own rho slots
+/// nested exactly like the arrow-shaped case (issue #81 Stage 2a phase 5c) — the
+/// `EstimatingEquationJacobian` consuming it falls back to a dense solve for a period-block model
+/// rather than its own block-forward-substitution fast path (`Self::uniform`'s own doc comment).
 pub(crate) fn truncated_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -558,10 +560,12 @@ pub(crate) fn periods_nested_in_group(
 /// Runs `block_elimination` for one subject (issue #52 Stage 2): a Newton search for a zero of the
 /// washout-truncated gradient (gradient-norm merit, step from `direction`), then the Laplace value
 /// from the exact conditional NLL there and the truncated Hessian's Schur-complement `logdet`.
-/// `period_schedule` (issue #81 Stage 2a phase 5b) extends the `TruncatedHessian` direction to a
-/// period-block model, with one nested arrow leaf per occasion group ([`periods_nested_in_group`],
-/// [`ArrowSchur::nested_with_period`]); `LookaheadJacobian` stays occasion-only until phase 5c
-/// (`truncated_gradient_jacobian_carrier`'s own explicit rejection).
+/// `period_schedule` (issue #81 Stage 2a phase 5b/5c) extends both directions to a period-block
+/// model: `TruncatedHessian` with one nested arrow leaf per occasion group
+/// ([`periods_nested_in_group`], [`ArrowSchur::nested_with_period`]); `LookaheadJacobian` by
+/// falling back to `EstimatingEquationJacobian`'s dense solve rather than its block-forward-
+/// substitution fast path (`EstimatingEquationJacobian::uniform`'s own doc comment) — both solve
+/// the same system, so this is an interim cost, not correctness, limitation.
 #[allow(clippy::too_many_arguments)]
 pub fn evaluate_subject_occasion_aware_block_elimination(
     model: &ExecutableModelPlan,
@@ -608,6 +612,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
                     model,
                     subject,
                     schedule,
+                    period_schedule,
                     latent,
                     generic_ode_solver,
                 )
@@ -615,7 +620,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
             vec![0.0; n],
             tolerance,
             max_iterations,
-            &EstimatingEquationJacobian::uniform(schedule, q, r),
+            &EstimatingEquationJacobian::uniform(schedule, q, r, s > 0),
             LineSearchMerit::GradientNormOrObjectiveValue,
             Some(&trust_region),
         )?,
@@ -678,28 +683,21 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<SubjectModeCarrier> {
     crate::hidden_markov::reject_arrow_structured(model, "truncated_gradient_jacobian_carrier")?;
-    // See the matching guard in `truncated_carrier`: the kernel-execution rejection was lifted in
-    // phase 5a, but this carrier's own `EstimatingEquationJacobian` nesting (phase 5c) is not
-    // built yet.
-    if model.period_dimension() > 0 {
-        return Err(MantraError::Unsupported(
-            "block_elimination's lookahead-Jacobian carrier does not yet support a period-level \
-random-effect block (issue #81 Stage 2a phase 5c, in progress)"
-                .into(),
-        ));
-    }
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
+    let s = model.period_dimension();
+    let kappa_groups = schedule.group_count();
     let n = latent.len();
     let pass = occasion_aware_second_order_pass(
         model,
         subject,
         schedule,
-        None,
+        period_schedule,
         latent,
         generic_ode_solver,
         DerivativeScope::Truncated { lookahead: 1 },
@@ -710,9 +708,13 @@ random-effect block (issue #81 Stage 2a phase 5c, in progress)"
     let mut predictions = Vec::with_capacity(pass.records.len());
     for record in &pass.records {
         predictions.push(record.prediction.clone());
+        // The period tail (issue #81 Stage 2a phase 5c) always sits after the *entire* kappa
+        // window (both live positions), which is already `>= own_start` below — period never
+        // carries its own lookahead, so its own row is always "own", never "carried older",
+        // exactly like the newest kappa slot's.
         let own_start = q + r * record.live_groups.len().saturating_sub(1);
         let slots: Vec<(usize, usize)> = record
-            .global_slots(q, r, 0, schedule.group_count())
+            .global_slots(q, r, s, kappa_groups)
             .into_iter()
             .enumerate()
             .filter_map(|(local, global)| global.map(|global| (local, global)))
@@ -733,11 +735,8 @@ random-effect block (issue #81 Stage 2a phase 5c, in progress)"
             }
         }
     }
-    // Truncated scope is occasion-kappa-only until issue #81 Stage 2a phase 5; the guard in
-    // `occasion_aware_second_order_pass_with_fixed` already rejects `period_dimension() > 0`
-    // outside `DerivativeScope::Full`, so this carrier can never actually observe a period
-    // block reaching it — `m` stays `0` until phase 5 extends the Truncated path too.
-    let prior = LatentPrior::new(model, schedule.group_count(), 0)?;
+    let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let prior = LatentPrior::new(model, kappa_groups, m)?;
     let prior_nll = prior.nll(latent)?;
     for (g, p) in gradient.iter_mut().zip(prior.gradient(latent)?) {
         *g += p;
@@ -770,11 +769,24 @@ pub(crate) struct EstimatingEquationJacobian {
 }
 
 impl EstimatingEquationJacobian {
-    pub(crate) fn uniform(schedule: &SubjectOccasionSchedule, q: usize, r: usize) -> Self {
+    /// `has_period` (issue #81 Stage 2a phase 5c) forces the dense LU fallback
+    /// (`structured: false`) rather than the block-forward-substitution fast path: a period
+    /// group's own rho slots sit after the *entire* kappa window in true global storage, not
+    /// contiguous with their own nested occasion's kappa block, so the fast path's "earlier
+    /// columns are a contiguous range" assumption does not hold. The dense fallback solves
+    /// exactly the same system — see [`Self::solve_damped`]'s own doc comment — so this is an
+    /// interim cost limitation, not a correctness one; `false` reproduces the pre-phase-5c
+    /// behavior exactly.
+    pub(crate) fn uniform(
+        schedule: &SubjectOccasionSchedule,
+        q: usize,
+        r: usize,
+        has_period: bool,
+    ) -> Self {
         Self {
             q,
             block_sizes: vec![r; schedule.group_count()],
-            structured: segment_groups_increase(schedule),
+            structured: segment_groups_increase(schedule) && !has_period,
         }
     }
 
@@ -1042,6 +1054,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                     &plan,
                     &subject,
                     &schedule,
+                    None,
                     latent,
                     Default::default(),
                 )
@@ -1049,7 +1062,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             vec![0.0; q + r * k],
             1e-6,
             100,
-            &EstimatingEquationJacobian::uniform(&schedule, q, r),
+            &EstimatingEquationJacobian::uniform(&schedule, q, r, false),
             crate::occasion_execution::LineSearchMerit::GradientNormOrObjectiveValue,
             None,
         )
@@ -1503,6 +1516,87 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         );
     }
 
+    /// Issue #81 Stage 2a phase 5c: the `LookaheadJacobian` direction also converges on a
+    /// period-wired subject, via `EstimatingEquationJacobian`'s dense fallback
+    /// (`Self::uniform`'s own doc comment) rather than its block-forward-substitution fast path.
+    #[test]
+    fn block_elimination_converges_with_a_period_block_via_lookahead_jacobian() {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let subject = period_iv_subject(4, 12.0, 3);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        let result = evaluate_subject_occasion_aware_block_elimination(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            BlockSearchDirection::LookaheadJacobian,
+            1e-8,
+            200,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(result.converged, "{result:?}");
+        assert!(result.gradient_norm < 1e-6, "{}", result.gradient_norm);
+    }
+
+    /// Issue #81 Stage 2a phase 5c: [`truncated_gradient_jacobian_carrier`]'s conditional NLL and
+    /// gradient (both exact, never truncated) match [`washout_truncated_carrier`]'s own with a
+    /// genuine period block present — the direct analogue of
+    /// [`the_jacobian_carrier_keeps_the_truncated_nll_and_gradient`] one tier deeper.
+    #[test]
+    fn the_jacobian_carrier_with_period_keeps_the_truncated_nll_and_gradient() {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let subject = period_iv_subject(4, 12.0, 3);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        let latent = [0.1, 0.2, -0.1, 0.05, -0.08, 0.12, -0.06];
+        let jacobian = truncated_gradient_jacobian_carrier(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        let (arrow, _) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        assert_eq!(jacobian.conditional_nll, arrow.conditional_nll);
+        assert_eq!(jacobian.gradient, arrow.gradient);
+    }
+
     fn assert_carriers_match(
         truncated: &SubjectModeCarrier,
         full: &SubjectModeCarrier,
@@ -1937,6 +2031,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                 &plan,
                 &subject,
                 &schedule,
+                None,
                 &latent,
                 Default::default(),
             )
@@ -1980,6 +2075,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &plan,
             &two,
             &schedule,
+            None,
             &latent,
             Default::default(),
         )
@@ -2007,6 +2103,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &plan,
             &subject,
             &schedule,
+            None,
             &latent,
             Default::default(),
         )
@@ -2040,6 +2137,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &plan,
             &subject,
             &schedule,
+            None,
             &latent,
             Default::default(),
         )
@@ -2159,7 +2257,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         };
         let schedule = build_subject_schedule(&rule, &subject).unwrap();
         assert!(!segment_groups_increase(&schedule));
-        assert!(!EstimatingEquationJacobian::uniform(&schedule, 1, 1).structured);
+        assert!(!EstimatingEquationJacobian::uniform(&schedule, 1, 1, false).structured);
         let jacobian = block_along(
             &plan,
             &subject,
