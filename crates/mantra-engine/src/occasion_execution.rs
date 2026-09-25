@@ -2725,32 +2725,15 @@ pub(crate) fn subject_occasion_aware_data_fisher_information_with_period(
     Ok(information)
 }
 
-/// The two inputs occasion-level screening needs at `latent`, from a single second-order pass
-/// (issue #52 Stage 2): the diagonal of the data-only Fisher information, and the exact data
-/// gradient of the conditional NLL. Both sum over included records only, on the same convention as
-/// [`subject_occasion_aware_data_fisher_information`]; neither carries a prior term, so at
-/// `latent = 0` the gradient is also the *total* gradient of the conditional-mode objective (a
-/// mean-zero Gaussian prior contributes exactly zero there).
-pub(crate) fn subject_occasion_aware_screening_inputs(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    schedule: &SubjectOccasionSchedule,
-    latent: &[f64],
-    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
-) -> Result<(Vec<f64>, Vec<f64>)> {
-    subject_occasion_aware_screening_inputs_with_period(
-        model,
-        subject,
-        schedule,
-        None,
-        latent,
-        generic_ode_solver,
-    )
-}
-
-/// [`subject_occasion_aware_screening_inputs`], threading a period schedule (issue #81 Stage 2a
-/// phase 3b) — see [`subject_occasion_aware_data_fisher_information_with_period`]'s own doc
-/// comment for why no separate prior-tier math is needed here either.
+/// The two inputs occasion-level (and, issue #81 Stage 2a phase 5d, period-level) screening needs
+/// at `latent`, from a single second-order pass (issue #52 Stage 2): the diagonal of the data-only
+/// Fisher information, and the exact data gradient of the conditional NLL. Both sum over included
+/// records only, on the same convention as [`subject_occasion_aware_data_fisher_information`];
+/// neither carries a prior term, so at `latent = 0` the gradient is also the *total* gradient of
+/// the conditional-mode objective (a mean-zero Gaussian prior contributes exactly zero there) —
+/// see [`subject_occasion_aware_data_fisher_information_with_period`]'s own doc comment for why no
+/// separate prior-tier math is needed here either. `period_schedule = None` degenerates exactly to
+/// the pre-phase-3b occasion-only case.
 pub(crate) fn subject_occasion_aware_screening_inputs_with_period(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,

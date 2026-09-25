@@ -363,6 +363,7 @@ fn run_all(
             plan,
             subject,
             schedule,
+            None,
             &policy,
             TOLERANCE,
             MAX_ITERATIONS,

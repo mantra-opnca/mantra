@@ -24,14 +24,14 @@ use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, ExecutableModelPlan};
 use mantra_types::Result;
 
-use crate::block_elimination::{ArrowSchur, EstimatingEquationJacobian};
+use crate::block_elimination::{periods_nested_in_group, ArrowSchur, EstimatingEquationJacobian};
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
     laplace_nll_from, newton_mode_search, subject_occasion_aware_data_fisher_information,
     DenseDampedCholesky, KappaCoordinateProvenance, LineSearchMerit, ModeLinearAlgebra,
     SearchTermination, TrustRegion,
 };
-use crate::occasions::SubjectOccasionSchedule;
+use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::{solve_cholesky, SubjectModeCarrier};
 
 /// The `shrink_to_prior_mean` strategy's outcome for one subject (issue #52 Stage 2).
@@ -76,12 +76,20 @@ pub struct ShrinkToPriorMeanResult {
 /// The linear lift `latent = T · searched` from the identified coordinates to the full latent
 /// vector: identity rows for identified coordinates, conditional-mean rows for shrunk ones.
 ///
-/// `T` is block diagonal — the eta block is the identity, and each group's kappa block mixes only
-/// within that group — so it is stored per block. Projecting an arrow-shaped Hessian therefore
-/// yields an arrow-shaped one again, with block sizes [`Self::searched_block_sizes`].
+/// `T` is block diagonal — the eta block is the identity, each occasion group's kappa block mixes
+/// only within that group, and each period group's rho block mixes only within that group (issue
+/// #81 Stage 2a phase 5d extends this one tier: the prior `Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)` has no
+/// covariance across any of these blocks either) — so it is stored per block, in storage order
+/// `[eta, kappa_0, ..., kappa_{K-1}, period_0, ..., period_{M-1}]`, `blocks[1..=kappa_groups]` then
+/// `blocks[1+kappa_groups..]`. Projecting an arrow-shaped Hessian therefore yields an arrow-shaped
+/// one again, with block sizes [`Self::searched_block_sizes`] or, once a period block is nested
+/// inside an occasion block, the combined per-occasion leaves [`Self::searched_leaf_indices`]
+/// gives (the data Hessian's own kappa-rho coupling means the two tiers cannot stay independent
+/// leaves in the reduced space, even though they never couple in the *prior*).
 #[derive(Debug, Clone)]
 pub(crate) struct KappaShrinkProjection {
     blocks: Vec<LiftBlock>,
+    kappa_groups: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -104,14 +112,76 @@ impl LiftBlock {
 }
 
 impl KappaShrinkProjection {
-    /// `shrunk` are global latent indices, all of which must be kappa coordinates.
+    /// One block for a group of size `size` at full-storage `offset`, conditioning shrunk rows on
+    /// identified ones through `prior`, that group's own `size × size` prior covariance (`Π` for
+    /// an occasion group, `Ρ` for a period group, issue #81 Stage 2a phase 5d — the two never
+    /// couple in the prior, so this same per-group math applies unchanged to either tier).
+    fn block(
+        offset: usize,
+        searched_offset: usize,
+        size: usize,
+        prior: &[Vec<f64>],
+        shrunk: &[usize],
+    ) -> Result<LiftBlock> {
+        let local_identified: Vec<usize> = (0..size)
+            .filter(|local| !shrunk.contains(&(offset + local)))
+            .collect();
+        let mut lift = vec![vec![0.0; local_identified.len()]; size];
+        for (column, &a) in local_identified.iter().enumerate() {
+            lift[a][column] = 1.0;
+        }
+        let local_shrunk: Vec<usize> = (0..size)
+            .filter(|local| shrunk.contains(&(offset + local)))
+            .collect();
+        let mut prior_variance = vec![None; size];
+        // Nothing shrunk, or the whole group shrunk (its conditional mean is exactly 0): the
+        // lift is already complete. Otherwise shrunk rows get `Π_UA Π_AA⁻¹`.
+        if !local_shrunk.is_empty() && !local_identified.is_empty() {
+            let prior_aa: Vec<Vec<f64>> = local_identified
+                .iter()
+                .map(|&a| local_identified.iter().map(|&b| prior[a][b]).collect())
+                .collect();
+            let prior_aa_lower = cholesky(&prior_aa)?;
+            for &u in &local_shrunk {
+                let rhs: Vec<f64> = local_identified.iter().map(|&a| prior[u][a]).collect();
+                let x = solve_cholesky(&prior_aa_lower, &rhs)?;
+                // Π_UU - Π_UA Π_AA⁻¹ Π_AU, the conditional variance matching the conditional
+                // mean `lift[u] = Π_UA Π_AA⁻¹` just solved for (issue #52 Stage 3): `x` is
+                // `Π_AA⁻¹ Π_AU` (symmetric `Π_AU = Π_UAᵀ`), so `rhs · x = Π_UA Π_AA⁻¹ Π_AU`.
+                let coupled_variance: f64 = rhs.iter().zip(&x).map(|(pi_ua, x)| pi_ua * x).sum();
+                prior_variance[u] = Some((prior[u][u] - coupled_variance).max(0.0));
+                lift[u] = x;
+            }
+        } else if !local_shrunk.is_empty() {
+            // The whole group is shrunk: no coordinates to condition on, so the conditional
+            // variance is exactly the marginal prior variance.
+            for &u in &local_shrunk {
+                prior_variance[u] = Some(prior[u][u].max(0.0));
+            }
+        }
+        Ok(LiftBlock {
+            full_offset: offset,
+            searched_offset,
+            lift,
+            identified: local_identified,
+            prior_variance,
+        })
+    }
+
+    /// `shrunk` are global latent indices, drawn from occasion kappa and/or (issue #81 Stage 2a
+    /// phase 5d) period rho coordinates; `schedule`/`period_schedule` give the subject's own
+    /// group counts.
     pub(crate) fn new(
         model: &ExecutableModelPlan,
-        group_count: usize,
+        schedule: &SubjectOccasionSchedule,
+        period_schedule: Option<&SubjectPeriodSchedule>,
         shrunk: &[usize],
     ) -> Result<Self> {
         let q = model.eta_dimension();
         let r = model.kappa_dimension();
+        let s = model.period_dimension();
+        let kappa_groups = schedule.group_count();
+        let period_groups = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
         let identity = |size: usize| -> Vec<Vec<f64>> {
             (0..size)
                 .map(|i| (0..size).map(|j| if i == j { 1.0 } else { 0.0 }).collect())
@@ -125,77 +195,76 @@ impl KappaShrinkProjection {
             prior_variance: vec![None; q],
         }];
         let mut searched_offset = q;
-        for group in 0..group_count {
-            let offset = q + group * r;
-            let local_identified: Vec<usize> = (0..r)
-                .filter(|local| !shrunk.contains(&(offset + local)))
-                .collect();
-            let mut lift = vec![vec![0.0; local_identified.len()]; r];
-            for (column, &a) in local_identified.iter().enumerate() {
-                lift[a][column] = 1.0;
-            }
-            let local_shrunk: Vec<usize> = (0..r)
-                .filter(|local| shrunk.contains(&(offset + local)))
-                .collect();
-            let mut prior_variance = vec![None; r];
-            // Nothing shrunk, or the whole group shrunk (its conditional mean is exactly 0): the
-            // lift is already complete. Otherwise shrunk rows get `Π_UA Π_AA⁻¹`.
-            if !local_shrunk.is_empty() && !local_identified.is_empty() {
-                let pi = &model
-                    .occasion_block
-                    .as_ref()
-                    .expect("r > 0 implies an occasion block")
-                    .pi;
-                let pi_aa: Vec<Vec<f64>> = local_identified
-                    .iter()
-                    .map(|&a| local_identified.iter().map(|&b| pi[a][b]).collect())
-                    .collect();
-                let pi_aa_lower = cholesky(&pi_aa)?;
-                for &u in &local_shrunk {
-                    let rhs: Vec<f64> = local_identified.iter().map(|&a| pi[u][a]).collect();
-                    let x = solve_cholesky(&pi_aa_lower, &rhs)?;
-                    // Π_UU - Π_UA Π_AA⁻¹ Π_AU, the conditional variance matching the conditional
-                    // mean `lift[u] = Π_UA Π_AA⁻¹` just solved for (issue #52 Stage 3): `x` is
-                    // `Π_AA⁻¹ Π_AU` (symmetric `Π_AU = Π_UAᵀ`), so `rhs · x = Π_UA Π_AA⁻¹ Π_AU`.
-                    let coupled_variance: f64 =
-                        rhs.iter().zip(&x).map(|(pi_ua, x)| pi_ua * x).sum();
-                    prior_variance[u] = Some((pi[u][u] - coupled_variance).max(0.0));
-                    lift[u] = x;
-                }
-            } else if !local_shrunk.is_empty() {
-                // The whole group is shrunk: no coordinates to condition on, so the conditional
-                // variance is exactly the marginal prior variance.
-                let pi = &model
-                    .occasion_block
-                    .as_ref()
-                    .expect("r > 0 implies an occasion block")
-                    .pi;
-                for &u in &local_shrunk {
-                    prior_variance[u] = Some(pi[u][u].max(0.0));
-                }
-            }
-            let block = LiftBlock {
-                full_offset: offset,
-                searched_offset,
-                lift,
-                identified: local_identified,
-                prior_variance,
-            };
+        for group in 0..kappa_groups {
+            let pi = &model
+                .occasion_block
+                .as_ref()
+                .expect("kappa_groups > 0 implies an occasion block")
+                .pi;
+            let block = Self::block(q + group * r, searched_offset, r, pi, shrunk)?;
             searched_offset += block.searched_size();
             blocks.push(block);
         }
-        Ok(Self { blocks })
+        let period_base = q + r * kappa_groups;
+        for period_group in 0..period_groups {
+            let rho = &model
+                .period_block
+                .as_ref()
+                .expect("period_groups > 0 implies a period block")
+                .rho;
+            let block = Self::block(
+                period_base + period_group * s,
+                searched_offset,
+                s,
+                rho,
+                shrunk,
+            )?;
+            searched_offset += block.searched_size();
+            blocks.push(block);
+        }
+        Ok(Self {
+            blocks,
+            kappa_groups,
+        })
     }
 
     pub(crate) fn searched_dimension(&self) -> usize {
         self.blocks.iter().map(LiftBlock::searched_size).sum()
     }
 
-    /// Searched width of each kappa group's block, in group order (the eta block excluded).
+    /// Searched width of every kappa *and* period group's block, flat, in storage order (the eta
+    /// block excluded) — kept for `EstimatingEquationJacobian`'s block-forward-substitution fast
+    /// path, which never runs when a period block is present (issue #81 Stage 2a phase 5c/5d: its
+    /// caller forces the dense fallback instead, since kappa and period groups are not flatly
+    /// independent leaves in that case — see [`Self::searched_leaf_indices`]).
     pub(crate) fn searched_block_sizes(&self) -> Vec<usize> {
         self.blocks[1..]
             .iter()
             .map(LiftBlock::searched_size)
+            .collect()
+    }
+
+    /// For each occasion group, its own searched-space column indices combined with every period
+    /// group nested in it (issue #81 Stage 2a phase 5d) — the shape `ArrowSchur::nested_with_period`
+    /// needs, in *searched*-space coordinates: the data Hessian's kappa-rho coupling survives
+    /// `Tᵀ H T` (the prior has none, but the projection is over the *data* Hessian too), so the two
+    /// tiers cannot stay independent leaves here even though [`Self::new`] builds them as separate
+    /// blocks. `periods_in_group` is the same subject-derived nesting
+    /// `block_elimination::periods_nested_in_group` computes for the full-space arrow.
+    pub(crate) fn searched_leaf_indices(&self, periods_in_group: &[Vec<usize>]) -> Vec<Vec<usize>> {
+        let period_blocks = &self.blocks[1 + self.kappa_groups..];
+        (0..self.kappa_groups)
+            .map(|group| {
+                let kappa_block = &self.blocks[1 + group];
+                let mut indices: Vec<usize> = (0..kappa_block.searched_size())
+                    .map(|i| kappa_block.searched_offset + i)
+                    .collect();
+                for &period_group in periods_in_group.get(group).into_iter().flatten() {
+                    let block = &period_blocks[period_group];
+                    indices.extend((0..block.searched_size()).map(|i| block.searched_offset + i));
+                }
+                indices
+            })
             .collect()
     }
 
@@ -302,11 +371,12 @@ impl KappaShrinkProjection {
 /// truncated carrier); `project_curvature` does not care which.
 pub(crate) fn shrink_posterior_variance(
     model: &ExecutableModelPlan,
-    group_count: usize,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     shrunk: &[usize],
     full_hessian: &[Vec<f64>],
 ) -> Result<(Vec<f64>, Vec<KappaCoordinateProvenance>)> {
-    let projection = KappaShrinkProjection::new(model, group_count, shrunk)?;
+    let projection = KappaShrinkProjection::new(model, schedule, period_schedule, shrunk)?;
     let reduced_hessian = projection.project_curvature(full_hessian);
     let reduced_variance =
         crate::posterior_variance::dense_posterior_variance_diagonal(&reduced_hessian)?;
@@ -388,7 +458,8 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
     let fully_shrunk_groups = fully_shrunk_groups(model, group_count, &shrunk_coordinates);
     let search = shrunk_mode_search(
         model,
-        group_count,
+        schedule,
+        None,
         &shrunk_coordinates,
         |latent| {
             conditional_nll_occasion_aware_gradient_hessian(
@@ -412,7 +483,8 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
     // shared with the composed treatment unchanged.
     let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
         model,
-        group_count,
+        schedule,
+        None,
         &shrunk_coordinates,
         &search.carrier.hessian,
     )?;
@@ -435,7 +507,14 @@ pub fn evaluate_subject_occasion_aware_shrink_to_prior_mean(
     })
 }
 
-/// `<kappa id>@<group label>` for each global kappa coordinate index.
+/// `<kappa id>@<group label>` for each global kappa coordinate index in `shrunk`, or (issue #81
+/// Stage 2a phase 5d) `<rho id>@period_<global period group>` for a period coordinate — `shrunk`
+/// is no longer kappa-only now that periods can be screened too, and a period index numerically
+/// past the kappa tail must not be misread as one (the pre-phase-5d bug this guards:
+/// `(index - q) / r` landing on an out-of-range occasion group for a period index). The period
+/// label is the bare global group number, not `schedule`'s own per-occasion-instance label — no
+/// single `SubjectOccasionSchedule` names a period group that spans occasion instances the way
+/// `schedule.groups` names kappa groups.
 pub(crate) fn shrunk_coordinate_labels(
     model: &ExecutableModelPlan,
     schedule: &SubjectOccasionSchedule,
@@ -443,18 +522,33 @@ pub(crate) fn shrunk_coordinate_labels(
 ) -> Vec<String> {
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let Some(occasion_block) = model.occasion_block.as_ref() else {
-        return Vec::new();
-    };
+    let kappa_groups = schedule.group_count();
+    let period_base = q + r * kappa_groups;
     shrunk
         .iter()
         .map(|&index| {
-            let group = (index - q) / r;
-            let local = (index - q) % r;
-            format!(
-                "{}@{}",
-                occasion_block.kappa_ids[local].0, schedule.groups[group].label
-            )
+            if index < period_base {
+                let occasion_block = model
+                    .occasion_block
+                    .as_ref()
+                    .expect("a kappa-range shrunk index implies an occasion block");
+                let group = (index - q) / r;
+                let local = (index - q) % r;
+                format!(
+                    "{}@{}",
+                    occasion_block.kappa_ids[local].0, schedule.groups[group].label
+                )
+            } else {
+                let period_block = model
+                    .period_block
+                    .as_ref()
+                    .expect("an index past the kappa tail implies a period block");
+                let s = period_block.kappa_ids.len();
+                let period_offset = index - period_base;
+                let period_group = period_offset / s;
+                let local = period_offset % s;
+                format!("{}@period_{period_group}", period_block.kappa_ids[local].0)
+            }
         })
         .collect()
 }
@@ -513,7 +607,8 @@ pub(crate) type SearchCarrier<'a> = &'a dyn Fn(&[f64]) -> Result<SubjectModeCarr
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn shrunk_mode_search<F, X>(
     model: &ExecutableModelPlan,
-    group_count: usize,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     shrunk: &[usize],
     evaluate_full: F,
     evaluate_search: Option<SearchCarrier>,
@@ -530,24 +625,51 @@ where
 {
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let projection = KappaShrinkProjection::new(model, group_count, shrunk)?;
+    let s = model.period_dimension();
+    let kappa_groups = schedule.group_count();
+    let has_period = period_schedule.is_some_and(|p| p.group_count() > 0);
+    let periods_in_group = periods_nested_in_group(schedule, period_schedule, kappa_groups);
+    let projection = KappaShrinkProjection::new(model, schedule, period_schedule, shrunk)?;
     let reduced_latent_dimension = projection.searched_dimension();
     let (searched_algebra, full_algebra): (Box<dyn ModeLinearAlgebra>, Box<dyn ModeLinearAlgebra>) =
         match curvature {
             ShrinkCurvature::Dense => {
                 (Box::new(DenseDampedCholesky), Box::new(DenseDampedCholesky))
             }
+            // Issue #81 Stage 2a phase 5d: a period group's own searched-space columns are
+            // combined with its nested occasion group's rather than kept as an independent leaf
+            // — the data Hessian's kappa-rho coupling survives `Tᵀ H T`, unlike the prior's own
+            // block-diagonal structure.
             ShrinkCurvature::Arrow => (
-                Box::new(ArrowSchur::contiguous(q, projection.searched_block_sizes())),
-                Box::new(ArrowSchur::uniform(q, r, group_count)),
+                Box::new(ArrowSchur {
+                    q,
+                    block_indices: projection.searched_leaf_indices(&periods_in_group),
+                }),
+                Box::new(ArrowSchur::nested_with_period(
+                    q,
+                    r,
+                    kappa_groups,
+                    s,
+                    &periods_in_group,
+                )),
             ),
             ShrinkCurvature::ArrowWithJacobianSearch { structured } => (
                 Box::new(EstimatingEquationJacobian {
                     q,
                     block_sizes: projection.searched_block_sizes(),
-                    structured,
+                    // See `EstimatingEquationJacobian::uniform`'s own doc comment: the fast path's
+                    // "earlier columns are a contiguous range" assumption does not hold once a
+                    // period group's slots are not contiguous with their own nested occasion's;
+                    // the dense fallback solves the identical system.
+                    structured: structured && !has_period,
                 }),
-                Box::new(ArrowSchur::uniform(q, r, group_count)),
+                Box::new(ArrowSchur::nested_with_period(
+                    q,
+                    r,
+                    kappa_groups,
+                    s,
+                    &periods_in_group,
+                )),
             ),
         };
     let lift_for_trust_region = |searched: &[f64]| projection.lift(searched);

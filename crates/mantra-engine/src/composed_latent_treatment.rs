@@ -27,6 +27,24 @@
 //! Every field is still explicit at every call site; the constructor names one policy, it does not
 //! impose it. The evidence for each choice is in `validation/iov/README.md` §7 and the derivations
 //! in `validation/iov/STRATEGIES.md`.
+//!
+//! **Period-level random effects (issue #81 Stage 2a phase 5d).** A period group nested inside an
+//! occasion group can be screened exactly like a kappa coordinate can (`screen`'s combined,
+//! `subject_budget`-shared candidate pool covers both tiers at once — screening them
+//! independently would double a subject's budget), and structural marginalization trims a
+//! trailing occasion group's own nested periods along with it (the period schedule is rebuilt
+//! from the trimmed subject, since global period-group numbering shifts when trailing groups are
+//! cut away). **Known gap, not diagnosed:** unlike an occasion's own carry-over, a period's own
+//! washout truncation under `block_elimination` (a period never carries derivatives into the
+//! next period, at any `lookahead`, issue #81 Stage 2a phase 5a) has no `dropped_carry_over_
+//! sensitivity`-style diagnostic of its own — and, worse, `CarryOverCheck`'s nats/normalized-
+//! sensitivity checks cannot see it either: a deeper `lookahead` widens only the kappa window
+//! (`DerivativeScope::Truncated`'s own width formula has no `lookahead` dependence in its period
+//! term), so the "check" pass truncates period exactly as the block pass did. A subject with
+//! perfect kappa washout but real, uncaptured period-to-period carry-over reports a clean check
+//! regardless. A short inter-period gap is therefore a real, silently unreported approximation
+//! error today — exactly the failure mode occasion washout's own diagnostic exists to catch, with
+//! no period-tier analogue yet.
 
 use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, cholesky_with_damping_floor, ExecutableModelPlan};
@@ -40,12 +58,14 @@ use crate::block_elimination::{
     washout_truncated_carrier, BlockSearchDirection,
 };
 use crate::occasion_execution::{
-    conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
-    laplace_nll_from, subject_occasion_aware_screening_inputs, KappaCoordinateProvenance,
+    conditional_nll_occasion_aware_gradient_hessian_and_period,
+    evaluate_subject_occasion_aware_laplace_detailed_and_period, laplace_nll_from,
+    subject_occasion_aware_screening_inputs_with_period, KappaCoordinateProvenance,
     LineSearchMerit, SearchTermination, TrustRegion,
 };
 use crate::occasions::{
-    find_marginalizable_boundary, truncate_for_marginalization, SubjectOccasionSchedule,
+    build_subject_period_schedule, find_marginalizable_boundary, truncate_for_marginalization,
+    SubjectOccasionSchedule, SubjectPeriodSchedule,
 };
 use crate::shrink_to_prior_mean::{
     fully_shrunk_groups, shrink_posterior_variance, shrunk_coordinate_labels, shrunk_mode_search,
@@ -482,6 +502,7 @@ pub fn evaluate_subject_occasion_aware_composed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     policy: &ComposedLatentTreatmentPolicy,
     tolerance: f64,
     max_iterations: usize,
@@ -505,7 +526,10 @@ pub fn evaluate_subject_occasion_aware_composed(
     }
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let full_latent_dimension = q + r * schedule.group_count();
+    let s = model.period_dimension();
+    let full_kappa_groups = schedule.group_count();
+    let full_period_groups = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let full_latent_dimension = q + r * full_kappa_groups + s * full_period_groups;
 
     let mut marginalized_groups = Vec::new();
     let mut structural_marginalization_skipped = None;
@@ -533,8 +557,27 @@ pub fn evaluate_subject_occasion_aware_composed(
         Some((subject, schedule)) => (subject, schedule),
         None => (subject, schedule),
     };
-    let reduced_latent_dimension = q + r * schedule.group_count();
+    // A marginalized trailing occasion group's own nested periods are marginalized along with it
+    // (issue #81 Stage 2a phase 5d): trimming a group with zero informative records leaves zero
+    // informative records in every period nested inside it too, so this stays exactly zero-cost.
+    // The period schedule is rebuilt from the trimmed subject/schedule rather than reused, since
+    // its global group numbering shifts when trailing groups are cut away.
+    let rebuilt_period_schedule = match &model.period_block {
+        Some(period_block) if trimmed.is_some() => Some(build_subject_period_schedule(
+            schedule,
+            &period_block.rule,
+            subject,
+        )?),
+        _ => None,
+    };
+    let period_schedule = match &rebuilt_period_schedule {
+        Some(rebuilt) => Some(rebuilt),
+        None => period_schedule,
+    };
+    let reduced_period_groups = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let reduced_latent_dimension = q + r * schedule.group_count() + s * reduced_period_groups;
     let prior_precision = kappa_prior_precision_diagonal(model)?;
+    let period_prior_precision = period_prior_precision_diagonal(model)?;
 
     let mut fallback = None;
     let mut block_attempt = None;
@@ -549,16 +592,22 @@ pub fn evaluate_subject_occasion_aware_composed(
             model,
             subject,
             schedule,
+            period_schedule,
             direction,
             policy.screening,
             &prior_precision,
+            &period_prior_precision,
             tolerance,
             max_iterations,
             generic_ode_solver,
         ) {
             Ok(outcome) => {
-                let (distance, distance_group) =
-                    max_group_prior_distance(model, schedule.group_count(), &outcome.mode)?;
+                let (distance, distance_group) = max_group_prior_distance(
+                    model,
+                    schedule.group_count(),
+                    reduced_period_groups,
+                    &outcome.mode,
+                )?;
                 let mut attempt = BlockAttempt {
                     laplace_nll: Some(outcome.laplace_nll),
                     converged: outcome.converged,
@@ -596,9 +645,11 @@ pub fn evaluate_subject_occasion_aware_composed(
                         model,
                         subject,
                         schedule,
+                        period_schedule,
                         &outcome,
                         policy.screening,
                         &prior_precision,
+                        &period_prior_precision,
                         lookahead,
                         generic_ode_solver,
                     ) {
@@ -648,8 +699,10 @@ pub fn evaluate_subject_occasion_aware_composed(
                 model,
                 subject,
                 schedule,
+                period_schedule,
                 policy.screening,
                 &prior_precision,
+                &period_prior_precision,
                 tolerance,
                 max_iterations,
                 generic_ode_solver,
@@ -657,19 +710,46 @@ pub fn evaluate_subject_occasion_aware_composed(
         ),
     };
 
-    let mut mode = outcome.mode;
-    mode.resize(full_latent_dimension, 0.0);
     // A marginalized group's coordinates were never part of any evaluated problem (issue #52
-    // Stage 3): `mode` pads them to `0.0` (their forced value under the reduction), but no
-    // posterior variance is fabricated for them — `NaN` here, matching this module's own
-    // `max_group_prior_distance: f64::NAN` convention for "not applicable", never `0.0` (which
-    // would misread as "measured and certain") and never the marginal prior variance (which would
-    // misread as "estimated").
-    let mut posterior_variance = outcome.posterior_variance;
-    posterior_variance.resize(full_latent_dimension, f64::NAN);
-    let mut kappa_coordinate_provenance = outcome.kappa_coordinate_provenance;
-    kappa_coordinate_provenance.resize(
-        full_latent_dimension,
+    // Stage 3): pad them in with `fill`, but never fabricate a real value for them (`mode`'s own
+    // `0.0` is the forced value under the reduction, not a fit; posterior variance gets `NaN`,
+    // matching this module's own `max_group_prior_distance: f64::NAN` convention for "not
+    // applicable" — never `0.0`, which would misread as "measured and certain", and never the
+    // marginal prior variance, which would misread as "estimated").
+    //
+    // A flat trailing-zero resize is *not* enough once a period tier exists (issue #81 Stage 2a
+    // phase 5d): a marginalized *occasion* group is trailing only within the kappa tier, not
+    // within the subject's whole latent vector — the period tier still follows it. Each tier's
+    // own trailing gap is padded separately (`pad_by_tier`, below), then the tiers are
+    // concatenated in the model's own storage order `[eta; kappa; period]`.
+    let mode = pad_by_tier(
+        outcome.mode,
+        q,
+        r,
+        schedule.group_count(),
+        full_kappa_groups,
+        s,
+        full_period_groups,
+        0.0,
+    );
+    let posterior_variance = pad_by_tier(
+        outcome.posterior_variance,
+        q,
+        r,
+        schedule.group_count(),
+        full_kappa_groups,
+        s,
+        full_period_groups,
+        f64::NAN,
+    );
+    let kappa_coordinate_provenance = pad_by_tier(
+        outcome.kappa_coordinate_provenance,
+        q,
+        r,
+        schedule.group_count(),
+        full_kappa_groups,
+        s,
+        full_period_groups,
         KappaCoordinateProvenance::Marginalized,
     );
     Ok(ComposedLatentTreatmentResult {
@@ -696,11 +776,9 @@ pub fn evaluate_subject_occasion_aware_composed(
             ComposedCarrier::Joint => reduced_latent_dimension,
             ComposedCarrier::BlockElimination => match policy.carry_over {
                 CarryOverTreatment::BlockElimination { direction, .. } => {
-                    // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not
-                    // yet landed) — no period tail here.
-                    direction_sensitivity_width(direction, q, r, 0)
+                    direction_sensitivity_width(direction, q, r, s)
                 }
-                CarryOverTreatment::Joint => q + r,
+                CarryOverTreatment::Joint => q + r + s,
             },
         },
         iterations: outcome.iterations,
@@ -708,6 +786,37 @@ pub fn evaluate_subject_occasion_aware_composed(
         reduced_gradient_norm: outcome.reduced_gradient_norm,
         full_gradient_norm: outcome.full_gradient_norm,
     })
+}
+
+/// Pads a reduced-space (post-marginalization) per-coordinate vector back to full width, tier by
+/// tier (issue #81 Stage 2a phase 5d): `reduced` is `[eta (width q); kappa (width r ·
+/// reduced_kappa_groups); period (width period_dim · reduced_period_groups)]`, and each tier's
+/// own trailing gap — `full_kappa_groups - reduced_kappa_groups` kappa groups, likewise for
+/// period — is filled with `fill` before the tiers are concatenated. A flat trailing resize of
+/// the whole vector is wrong once a period tier exists: a marginalized occasion group is
+/// trailing only within the kappa tier, not within the subject's whole latent vector, since the
+/// period tier still follows kappa in true global storage.
+#[allow(clippy::too_many_arguments)]
+fn pad_by_tier<T: Clone>(
+    reduced: Vec<T>,
+    q: usize,
+    r: usize,
+    reduced_kappa_groups: usize,
+    full_kappa_groups: usize,
+    period_dim: usize,
+    full_period_groups: usize,
+    fill: T,
+) -> Vec<T> {
+    let mut reduced = reduced;
+    let period_part = reduced.split_off(q + r * reduced_kappa_groups);
+    let mut kappa_part = reduced.split_off(q);
+    kappa_part.resize(r * full_kappa_groups, fill.clone());
+    let mut period_part = period_part;
+    period_part.resize(period_dim * full_period_groups, fill);
+    let mut full = reduced;
+    full.extend(kappa_part);
+    full.extend(period_part);
+    full
 }
 
 /// A lookahead depth that keeps every occasion segment of `schedule` live, so the truncated pass is
@@ -740,20 +849,22 @@ fn estimate_carry_over_error(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     block: &PathOutcome,
     rule: ScreeningRule,
     prior_precision: &[f64],
+    period_prior_precision: &[f64],
     lookahead: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<CarryOverErrorEstimate> {
     let q = model.eta_dimension();
+    let r = model.kappa_dimension();
     let n = block.mode.len();
     let (carrier, diagnostics) = truncated_carrier(
         model,
         subject,
         schedule,
-        // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not yet landed).
-        None,
+        period_schedule,
         &block.mode,
         generic_ode_solver,
         lookahead,
@@ -769,7 +880,9 @@ fn estimate_carry_over_error(
     } else {
         let check_screened = screen(
             q,
+            r * schedule.group_count(),
             prior_precision,
+            period_prior_precision,
             &diagnostics.data_information_diagonal,
             &carrier.gradient,
             rule,
@@ -782,7 +895,7 @@ fn estimate_carry_over_error(
             .filter(|index| check_screened.contains(index))
             .collect()
     };
-    let projection = KappaShrinkProjection::new(model, schedule.group_count(), &pinned)?;
+    let projection = KappaShrinkProjection::new(model, schedule, period_schedule, &pinned)?;
     let free_gradient = projection.project_gradient(&carrier.gradient);
     let free_hessian = projection.project_curvature(&carrier.hessian);
     let mut damping = 0.0;
@@ -821,49 +934,107 @@ fn estimate_carry_over_error(
 /// Per occasion group of `mode`, `sqrt(κ_gᵀ Π⁻¹ κ_g)` — the group's distance from the prior mean in
 /// prior standard deviations — returned as the largest such distance and the group attaining it.
 /// `(0.0, 0)` without an occasion block or without groups.
-fn max_group_prior_distance(
-    model: &ExecutableModelPlan,
+/// The largest per-group prior distance over one tier's own groups, folded into `worst` — shared
+/// by the occasion (kappa/Π) and, since issue #81 Stage 2a phase 5d, period (rho/Ρ) tiers. Period
+/// groups are numbered `kappa_groups + period_group` in the combined `(distance, group)` result,
+/// a convention documented on [`max_group_prior_distance`] itself.
+fn fold_group_prior_distance(
+    prior: &[Vec<f64>],
     group_count: usize,
+    group_size: usize,
+    group_base: usize,
+    tail_offset: usize,
     mode: &[f64],
-) -> Result<(f64, usize)> {
-    let Some(block) = &model.occasion_block else {
-        return Ok((0.0, 0));
-    };
-    let q = model.eta_dimension();
-    let r = block.pi.len();
-    let lower = cholesky(&block.pi)?;
-    let mut worst = (0.0_f64, 0_usize);
+    worst: &mut (f64, usize),
+) -> Result<()> {
+    if group_count == 0 {
+        return Ok(());
+    }
+    let lower = cholesky(prior)?;
     for group in 0..group_count {
-        let kappa = &mode[q + group * r..q + (group + 1) * r];
+        let start = tail_offset + group * group_size;
+        let values = &mode[start..start + group_size];
         // `κᵀ Π⁻¹ κ = ‖L⁻¹κ‖²` with `Π = L Lᵀ`: forward substitution, no explicit inverse.
-        let mut solved = vec![0.0; r];
-        for i in 0..r {
+        let mut solved = vec![0.0; group_size];
+        for i in 0..group_size {
             let sum: f64 = (0..i).map(|j| lower[i][j] * solved[j]).sum();
-            solved[i] = (kappa[i] - sum) / lower[i][i];
+            solved[i] = (values[i] - sum) / lower[i][i];
         }
         let distance = solved.iter().map(|v| v * v).sum::<f64>().sqrt();
         // NaN never displaces a real distance, and is never hidden by one.
         if distance > worst.0 || distance.is_nan() {
-            worst = (distance, group);
+            *worst = (distance, group_base + group);
         }
+    }
+    Ok(())
+}
+
+/// Per occasion group of `mode`, `sqrt(κ_gᵀ Π⁻¹ κ_g)` — the group's distance from the prior mean in
+/// prior standard deviations — and, since issue #81 Stage 2a phase 5d, the same for every period
+/// group nested in any occasion, `sqrt(ρ_hᵀ Ρ⁻¹ ρ_h)` — returned as the largest such distance over
+/// *either* tier and the group attaining it. A period group's own reported index is
+/// `kappa_groups + period_group` (never ambiguous with an occasion group's own `0..kappa_groups`
+/// index) — a caller that needs to know which tier attained the worst distance recovers it by
+/// comparing the returned group index against `kappa_groups`. `(0.0, 0)` without an occasion
+/// block, without groups, or (issue #81 Stage 2a phase 5d) without a period block/period groups
+/// once the occasion tier's own distance is folded in.
+fn max_group_prior_distance(
+    model: &ExecutableModelPlan,
+    kappa_groups: usize,
+    period_groups: usize,
+    mode: &[f64],
+) -> Result<(f64, usize)> {
+    let Some(occasion_block) = &model.occasion_block else {
+        return Ok((0.0, 0));
+    };
+    let q = model.eta_dimension();
+    let r = occasion_block.pi.len();
+    let mut worst = (0.0_f64, 0_usize);
+    fold_group_prior_distance(&occasion_block.pi, kappa_groups, r, 0, q, mode, &mut worst)?;
+    if let Some(period_block) = &model.period_block {
+        let s = period_block.rho.len();
+        let period_tail_offset = q + r * kappa_groups;
+        fold_group_prior_distance(
+            &period_block.rho,
+            period_groups,
+            s,
+            kappa_groups,
+            period_tail_offset,
+            mode,
+            &mut worst,
+        )?;
     }
     Ok(worst)
 }
 
-/// `(Π⁻¹)_ll` for each kappa coordinate `l`; empty without an occasion block.
-fn kappa_prior_precision_diagonal(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
-    let Some(block) = &model.occasion_block else {
-        return Ok(Vec::new());
-    };
-    let r = block.pi.len();
-    let lower = cholesky(&block.pi)?;
-    (0..r)
+/// `(Prior⁻¹)_ll` for each coordinate `l` of one group's own `prior` covariance.
+fn prior_precision_diagonal(prior: &[Vec<f64>]) -> Result<Vec<f64>> {
+    let size = prior.len();
+    let lower = cholesky(prior)?;
+    (0..size)
         .map(|l| {
-            let mut unit = vec![0.0; r];
+            let mut unit = vec![0.0; size];
             unit[l] = 1.0;
             Ok(solve_cholesky(&lower, &unit)?[l])
         })
         .collect()
+}
+
+/// `(Π⁻¹)_ll` for each kappa coordinate `l`; empty without an occasion block.
+fn kappa_prior_precision_diagonal(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    match &model.occasion_block {
+        Some(block) => prior_precision_diagonal(&block.pi),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// `(Ρ⁻¹)_ll` for each period coordinate `l` (issue #81 Stage 2a phase 5d); empty without a
+/// period block.
+fn period_prior_precision_diagonal(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    match &model.period_block {
+        Some(block) => prior_precision_diagonal(&block.rho),
+        None => Ok(Vec::new()),
+    }
 }
 
 /// What screening decided for one (trimmed) subject: per kappa coordinate, its information
@@ -876,15 +1047,25 @@ struct Screening {
     shrunk: Vec<usize>,
 }
 
-/// Screens the kappa coordinates of a carrier evaluated at one latent point.
+/// Screens the kappa *and* (issue #81 Stage 2a phase 5d) period coordinates of a carrier
+/// evaluated at one latent point, as one combined candidate pool — not two independent
+/// `screen`-like passes, since `ScreeningRule::EstimatedNats`'s `subject_budget` is a *total*
+/// nats budget for the subject: screening the two tiers independently would let each spend the
+/// whole budget on its own, doubling it in effect.
 ///
 /// `information_diagonal` is the data-only Fisher diagonal and `gradient` the objective's gradient
-/// at that same point, both over the full latent vector; only the kappa tail (`q..`) is read. The
-/// two reported diagnostics are computed under every rule, so one run's report can be scored
-/// against the other rule without re-running the pass.
+/// at that same point, both over the full latent vector; only the tail from `q` on is read, split
+/// at `kappa_len = r · K` into the kappa segment (cycling through `kappa_prior_precision`, length
+/// `r`) and the period segment (cycling through `period_prior_precision`, length `s`) —
+/// `period_prior_precision` empty (no period block, or `kappa_len` reaching the tail's own end)
+/// degenerates exactly to the pre-phase-5d kappa-only screening. The two reported diagnostics are
+/// computed under every rule, so one run's report can be scored against the other rule without
+/// re-running the pass.
 fn screen(
     q: usize,
-    prior_precision: &[f64],
+    kappa_len: usize,
+    kappa_prior_precision: &[f64],
+    period_prior_precision: &[f64],
     information_diagonal: &[f64],
     gradient: &[f64],
     rule: ScreeningRule,
@@ -892,20 +1073,28 @@ fn screen(
     if rule.screens_nothing() {
         return Screening::default();
     }
-    let r = prior_precision.len();
+    let precision_at = |offset: usize| -> f64 {
+        if offset < kappa_len {
+            kappa_prior_precision[offset % kappa_prior_precision.len()]
+        } else {
+            let period_offset = offset - kappa_len;
+            period_prior_precision[period_offset % period_prior_precision.len()]
+        }
+    };
     let relative_information: Vec<f64> = information_diagonal[q..]
         .iter()
         .enumerate()
-        .map(|(offset, information)| information / prior_precision[offset % r])
+        .map(|(offset, information)| information / precision_at(offset))
         .collect();
-    // `gain_l = ½ g² / H + ½ log(1 + relative)`, with `H = I + (Π⁻¹)` the diagonal posterior
-    // precision. `H > 0` always, because `Π` is positive definite and `I` is a sum of squares, so
-    // the estimate needs no indefiniteness handling of its own.
+    // `gain_l = ½ g² / H + ½ log(1 + relative)`, with `H = I + (Π⁻¹)` (or `Ρ⁻¹` in the period
+    // segment) the diagonal posterior precision. `H > 0` always, because the prior covariance is
+    // positive definite and `I` is a sum of squares, so the estimate needs no indefiniteness
+    // handling of its own.
     let estimated_cost_nats: Vec<f64> = relative_information
         .iter()
         .enumerate()
         .map(|(offset, &relative)| {
-            let curvature = information_diagonal[q + offset] + prior_precision[offset % r];
+            let curvature = information_diagonal[q + offset] + precision_at(offset);
             let g = gradient[q + offset];
             0.5 * g * g / curvature + 0.5 * relative.ln_1p()
         })
@@ -964,33 +1153,39 @@ fn block_path(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     direction: BlockSearchDirection,
     rule: ScreeningRule,
     prior_precision: &[f64],
+    period_prior_precision: &[f64],
     tolerance: f64,
     max_iterations: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<PathOutcome> {
     let q = model.eta_dimension();
-    let n = q + model.kappa_dimension() * schedule.group_count();
+    let r = model.kappa_dimension();
+    let kappa_groups = schedule.group_count();
+    let period_groups = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let n = q + r * kappa_groups + model.period_dimension() * period_groups;
     let mut screening = Screening::default();
     if !rule.screens_nothing() {
-        // The block carrier's own pass: its information counts each kappa's own occasion only,
-        // which is what this carrier can use. At the zero latent the prior gradient vanishes, so
-        // the carrier's gradient is the data gradient the estimate needs.
+        // The block carrier's own pass: its information counts each kappa's own occasion (and
+        // each period's own period, issue #81 Stage 2a phase 5d) only, which is what this carrier
+        // can use. At the zero latent the prior gradient vanishes, so the carrier's gradient is
+        // the data gradient the estimate needs.
         let (carrier, diagnostics) = washout_truncated_carrier(
             model,
             subject,
             schedule,
-            // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not yet
-            // landed).
-            None,
+            period_schedule,
             &vec![0.0; n],
             generic_ode_solver,
         )?;
         screening = screen(
             q,
+            r * kappa_groups,
             prior_precision,
+            period_prior_precision,
             &diagnostics.data_information_diagonal,
             &carrier.gradient,
             rule,
@@ -1006,9 +1201,7 @@ fn block_path(
             model,
             subject,
             schedule,
-            // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not yet
-            // landed).
-            None,
+            period_schedule,
             direction,
             tolerance,
             max_iterations,
@@ -1034,12 +1227,11 @@ fn block_path(
         });
     }
     let jacobian_search = |latent: &[f64]| {
-        // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not yet landed).
         truncated_gradient_jacobian_carrier(
             model,
             subject,
             schedule,
-            None,
+            period_schedule,
             latent,
             generic_ode_solver,
         )
@@ -1060,21 +1252,30 @@ fn block_path(
     };
     let search = shrunk_mode_search(
         model,
-        schedule.group_count(),
+        schedule,
+        period_schedule,
         &shrunk,
         |latent| {
-            washout_truncated_carrier(model, subject, schedule, None, latent, generic_ode_solver)
+            washout_truncated_carrier(
+                model,
+                subject,
+                schedule,
+                period_schedule,
+                latent,
+                generic_ode_solver,
+            )
         },
         evaluate_search,
         curvature,
         merit,
         tolerance,
         max_iterations,
-        Some(TrustRegion::from_prior(model, schedule.group_count(), 0).caps),
+        Some(TrustRegion::from_prior(model, kappa_groups, period_groups).caps),
     )?;
     let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
         model,
-        schedule.group_count(),
+        schedule,
+        period_schedule,
         &shrunk,
         &search.carrier.hessian,
     )?;
@@ -1103,26 +1304,40 @@ fn joint_path(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     rule: ScreeningRule,
     prior_precision: &[f64],
+    period_prior_precision: &[f64],
     tolerance: f64,
     max_iterations: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<PathOutcome> {
     let q = model.eta_dimension();
-    let n = q + model.kappa_dimension() * schedule.group_count();
+    let r = model.kappa_dimension();
+    let kappa_groups = schedule.group_count();
+    let period_groups = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let n = q + r * kappa_groups + model.period_dimension() * period_groups;
     let mut screening = Screening::default();
     if !rule.screens_nothing() {
         // Full-width information: unlike the block carrier's pass this sees what a kappa reaches
         // through carry-over, so it can leave free what the truncated pass would pin.
-        let (information_diagonal, gradient) = subject_occasion_aware_screening_inputs(
+        let (information_diagonal, gradient) = subject_occasion_aware_screening_inputs_with_period(
             model,
             subject,
             schedule,
+            period_schedule,
             &vec![0.0; n],
             generic_ode_solver,
         )?;
-        screening = screen(q, prior_precision, &information_diagonal, &gradient, rule);
+        screening = screen(
+            q,
+            r * kappa_groups,
+            prior_precision,
+            period_prior_precision,
+            &information_diagonal,
+            &gradient,
+            rule,
+        );
     }
     let Screening {
         relative_information,
@@ -1130,46 +1345,46 @@ fn joint_path(
         shrunk,
     } = screening;
     if shrunk.is_empty() {
-        let joint = evaluate_subject_occasion_aware_laplace(
+        let joint = evaluate_subject_occasion_aware_laplace_detailed_and_period(
             model,
             subject,
             schedule,
+            period_schedule,
             tolerance,
             max_iterations,
             generic_ode_solver,
+            None,
         )?;
         return Ok(PathOutcome {
-            mode: joint.mode,
+            mode: joint.result.mode,
             kappa_coordinate_provenance: vec![KappaCoordinateProvenance::Estimated; n],
-            posterior_variance: joint.posterior_variance,
-            conditional_nll: joint.conditional_nll,
-            laplace_nll: joint.laplace_nll,
+            posterior_variance: joint.result.posterior_variance,
+            conditional_nll: joint.result.conditional_nll,
+            laplace_nll: joint.result.laplace_nll,
             shrunk,
             relative_information,
             estimated_screening_cost_nats: estimated_cost_nats,
             searched_dimension: n,
-            iterations: joint.iterations,
-            converged: joint.converged,
-            termination: if joint.converged {
-                SearchTermination::Converged
-            } else {
-                SearchTermination::IterationLimit
-            },
-            reduced_gradient_norm: joint.gradient_norm,
-            full_gradient_norm: joint.gradient_norm,
+            iterations: joint.result.iterations,
+            converged: joint.result.converged,
+            termination: joint.termination,
+            reduced_gradient_norm: joint.result.gradient_norm,
+            full_gradient_norm: joint.result.gradient_norm,
             dropped: Vec::new(),
             normalized_dropped: Vec::new(),
         });
     }
     let search = shrunk_mode_search(
         model,
-        schedule.group_count(),
+        schedule,
+        period_schedule,
         &shrunk,
         |latent| {
-            conditional_nll_occasion_aware_gradient_hessian(
+            conditional_nll_occasion_aware_gradient_hessian_and_period(
                 model,
                 subject,
                 schedule,
+                period_schedule,
                 latent,
                 generic_ode_solver,
             )
@@ -1192,11 +1407,12 @@ fn joint_path(
         // `validation/scripts/verify_iov_variance_components.py`, which is what found it. No
         // unit-scale fixture reproduces it: the geometry needs the simulated cohort's own eta
         // draws, and hand-built subjects at this π converge with or without the trust region.
-        Some(TrustRegion::from_prior(model, schedule.group_count(), 0).caps),
+        Some(TrustRegion::from_prior(model, kappa_groups, period_groups).caps),
     )?;
     let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
         model,
-        schedule.group_count(),
+        schedule,
+        period_schedule,
         &shrunk,
         &search.carrier.hessian,
     )?;
@@ -1226,8 +1442,8 @@ mod tests {
     use crate::block_elimination::{ArrowSchur, BlockEliminationResult};
     use crate::iov_test_support::*;
     use crate::occasion_execution::{
-        subject_occasion_aware_data_fisher_information, DenseDampedCholesky, ModeLinearAlgebra,
-        OccasionAwareLaplaceResult,
+        evaluate_subject_occasion_aware_laplace, subject_occasion_aware_data_fisher_information,
+        DenseDampedCholesky, ModeLinearAlgebra, OccasionAwareLaplaceResult,
     };
     use crate::occasions::{build_subject_schedule, OccasionInformativeness};
     use crate::shrink_to_prior_mean::{
@@ -1283,7 +1499,7 @@ mod tests {
         mode[q + 1] = 0.3;
         mode[q + 2] = 0.3;
         mode[q + 3] = -0.3;
-        let (distance, group) = max_group_prior_distance(&plan, group_count, &mode).unwrap();
+        let (distance, group) = max_group_prior_distance(&plan, group_count, 0, &mode).unwrap();
 
         // `Π⁻¹ = 1/(0.09² − 0.054²) · [[0.09, −0.054], [−0.054, 0.09]]`, computed here from the
         // definition rather than from the production Cholesky path.
@@ -1662,6 +1878,58 @@ mod tests {
         );
     }
 
+    /// Issue #81 Stage 2a phase 5d: `screen`'s `subject_budget` is a *total* budget across the
+    /// kappa and period tiers together, not two independent budgets — screening each tier with
+    /// its own separate `screen` call (the naive generalization) would let the subject spend the
+    /// budget twice over, doubling it in effect. Two occasion groups and two period groups, each
+    /// coordinate's own cost distinct, so a budget landing strictly between "cheapest one" and
+    /// "cheapest two" proves the selection draws from one combined, cost-sorted pool.
+    #[test]
+    fn the_subject_budget_is_shared_across_kappa_and_period_not_doubled() {
+        let q = 0;
+        let kappa_len = 2;
+        // Costs are driven entirely by the gradient term (`0.5 g²/H`) at zero relative
+        // information, so `estimated_cost_nats` is monotone in `gradient[i]²`.
+        let information_diagonal = vec![0.0; 4];
+        let gradient = vec![1.0, 2.0, 3.0, 4.0];
+        let kappa_precision = vec![1.0];
+        let period_precision = vec![1.0];
+        let unbudgeted = screen(
+            q,
+            kappa_len,
+            &kappa_precision,
+            &period_precision,
+            &information_diagonal,
+            &gradient,
+            ScreeningRule::EstimatedNats {
+                nats_threshold: f64::INFINITY,
+                subject_budget: None,
+            },
+        );
+        assert_eq!(unbudgeted.shrunk, vec![0, 1, 2, 3]);
+        let cheapest_cost = unbudgeted.estimated_cost_nats[0];
+        let cheapest_two_cost =
+            unbudgeted.estimated_cost_nats[0] + unbudgeted.estimated_cost_nats[1];
+        let budget = 0.5 * (cheapest_cost + cheapest_two_cost);
+        let budgeted = screen(
+            q,
+            kappa_len,
+            &kappa_precision,
+            &period_precision,
+            &information_diagonal,
+            &gradient,
+            ScreeningRule::EstimatedNats {
+                nats_threshold: f64::INFINITY,
+                subject_budget: Some(budget),
+            },
+        );
+        // If the two tiers were screened independently, each would keep its own cheapest
+        // coordinate under this same budget, pinning both tiers' cheapest — 2 coordinates, one
+        // from each tier — rather than the single globally cheapest coordinate a combined pool
+        // selects.
+        assert_eq!(budgeted.shrunk, vec![0], "{:?}", budgeted.shrunk);
+    }
+
     fn nats_check(check: CarryOverCheck) -> CarryOverTreatment {
         CarryOverTreatment::BlockElimination {
             check,
@@ -1734,6 +2002,7 @@ mod tests {
             plan,
             subject,
             schedule,
+            None,
             policy,
             1e-6,
             50,
@@ -1979,6 +2248,99 @@ mod tests {
         }
     }
 
+    /// Issue #81 Stage 2a phase 5d: structural marginalization trims a trailing occasion group
+    /// with zero informative records, and its own nested period group(s) go with it — the period
+    /// schedule is rebuilt from the *trimmed* subject/schedule rather than reused, so the trimmed
+    /// problem's period-group numbering is consistent, not stale. Two doses sampled (occasion 0,
+    /// periods 0-1, `every_nth: 2`/`"every dose"`), then two trailing unsampled doses (occasion 1,
+    /// periods 2-3) — the direct period-wired analogue of
+    /// `structural_then_block_matches_joint_laplace_under_washout`, on the same weekly (168 h)
+    /// spacing that test uses so the periods' *own* washout truncation (issue #81 Stage 2a phase
+    /// 5a: a period, unlike an occasion, never carries derivatives into the next period at any
+    /// lookahead, so a short inter-period gap is a real, undiagnosed approximation this test does
+    /// not intend to exercise — carry-over ≈ exp(-0.2·168) ≈ 1e-15 here, same as the occasion
+    /// case) stays negligible, isolating marginalization's own zero-cost claim.
+    #[test]
+    fn structural_marginalization_trims_a_trailing_periods_own_occasion_group() {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let records = [
+            (0.0, Some(100.0)),
+            (1.0, None),
+            (2.0, None),
+            (168.0, Some(100.0)),
+            (169.0, None),
+            (170.0, None),
+            (336.0, Some(100.0)),
+            (504.0, Some(100.0)),
+        ];
+        let subject = subject_from(&records, 1.0);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        assert_eq!(occasion_schedule.group_count(), 2);
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        assert_eq!(period_schedule.group_count(), 4);
+        // Screening off: this test isolates structural marginalization's own zero-cost claim,
+        // exactly as `structural_then_block_matches_joint_laplace_under_washout` does — with
+        // screening on, a period coordinate's own narrower information (one period sees fewer
+        // records than its whole parent occasion) could get pinned too, which is a real,
+        // deliberate approximation of its own, not this test's concern.
+        let result = evaluate_subject_occasion_aware_composed(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &policy(true, None, block_with(1e-6)),
+            1e-6,
+            50,
+            Default::default(),
+        )
+        .unwrap();
+        assert_eq!(result.marginalized_groups, vec![1]);
+        assert!(result.fallback.is_none(), "{:?}", result.fallback);
+        assert!(result.shrunk_coordinates.is_empty());
+        // q=1 (eta), r=1 (kappa), s=1 (period): full = 1 + 1*2 + 1*4 = 7; trimmed to one occasion
+        // group and its own two nested periods: reduced = 1 + 1*1 + 1*2 = 4.
+        assert_eq!(result.full_latent_dimension, 7);
+        assert_eq!(result.reduced_latent_dimension, 4);
+        let reference = evaluate_subject_occasion_aware_laplace_detailed_and_period(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            1e-6,
+            50,
+            Default::default(),
+            None,
+        )
+        .unwrap()
+        .result;
+        assert!(
+            relative_error(result.laplace_nll, reference.laplace_nll) < 1e-8,
+            "composed={} joint={}",
+            result.laplace_nll,
+            reference.laplace_nll
+        );
+        for (c, j) in result.mode.iter().zip(&reference.mode) {
+            assert!(
+                (c - j).abs() < 1e-6,
+                "{:?} vs {:?}",
+                result.mode,
+                reference.mode
+            );
+        }
+    }
+
     #[test]
     #[allow(clippy::needless_range_loop)]
     fn a_partial_group_shrink_keeps_the_arrow_algebra_exact() {
@@ -1997,7 +2359,7 @@ mod tests {
         )
         .unwrap();
         // KAPPA_V of group 0 (partial), all of group 1, nothing of group 2.
-        let projection = KappaShrinkProjection::new(&plan, 3, &[2, 3, 4]).unwrap();
+        let projection = KappaShrinkProjection::new(&plan, &schedule, None, &[2, 3, 4]).unwrap();
         assert_eq!(projection.searched_block_sizes(), vec![1, 0, 2]);
         let hessian = projection.project_curvature(&carrier.hessian);
         let gradient = projection.project_gradient(&carrier.gradient);
@@ -2185,6 +2547,7 @@ mod tests {
             &plan,
             &subject,
             &schedule,
+            None,
             &policy(false, None, block_with(f64::INFINITY)),
             1e-6,
             1,
@@ -2213,6 +2576,7 @@ mod tests {
                 &plan,
                 &subject,
                 &schedule,
+                None,
                 &policy(false, None, lookahead_one(0.01)),
                 1e-6,
                 100,
@@ -2261,6 +2625,7 @@ mod tests {
                 &plan,
                 &subject,
                 &schedule,
+                None,
                 &policy(false, None, jacobian_lookahead),
                 1e-6,
                 100,
@@ -2327,6 +2692,7 @@ mod tests {
                 &plan,
                 &subject,
                 &schedule,
+                None,
                 &policy(false, Some(0.01), jacobian_lookahead),
                 1e-6,
                 100,
@@ -2369,6 +2735,7 @@ mod tests {
                 &plan,
                 &subject,
                 &schedule,
+                None,
                 &policy(
                     true,
                     Some(0.01),
@@ -2432,6 +2799,7 @@ mod tests {
                 &plan,
                 &subject,
                 &schedule,
+                None,
                 &bad,
                 1e-6,
                 50,

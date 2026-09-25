@@ -240,10 +240,13 @@ struct ArrowFactors {
 impl ArrowSchur {
     /// One leaf per size in `block_sizes`, each occupying its own contiguous global range
     /// immediately after the previous leaf's own (starting right after eta at `q`) — the
-    /// pre-issue-#81-Stage-2a-phase-5b addressing, generalized to non-uniform leaf sizes for
-    /// `KappaShrinkProjection`'s reduced/searched space (issue #52 Stage 2 composition; that
-    /// projection stays occasion-only — issue #81 Stage 2a phase 5's own interim scope limit,
-    /// `composed_latent_treatment.rs`'s module doc).
+    /// pre-issue-#81-Stage-2a-phase-5b addressing, generalized to non-uniform leaf sizes. No
+    /// production path builds an `ArrowSchur` this way anymore (`KappaShrinkProjection`'s reduced
+    /// space nests period leaves into their own occasion's, `Self::nested_with_period`, even when
+    /// nothing is actually shrunk), but this is the reference shape
+    /// `schur_step_and_logdet_match_a_dense_cholesky_of_the_same_arrow_matrix` and friends check
+    /// the general (index-list) math against.
+    #[allow(dead_code)]
     pub(crate) fn contiguous(q: usize, block_sizes: Vec<usize>) -> Self {
         let mut offset = q;
         let block_indices = block_sizes
@@ -258,7 +261,11 @@ impl ArrowSchur {
     }
 
     /// `k` kappa blocks of size `r` each, occupying the contiguous global range right after eta
-    /// (`[q, q + r·k)`) — the pre-issue-#81-Stage-2a-phase-5b, occasion-only shape.
+    /// (`[q, q + r·k)`) — the pre-issue-#81-Stage-2a-phase-5b, occasion-only shape; exactly what
+    /// [`Self::nested_with_period`] degenerates to when every group's `periods_in_group` entry is
+    /// empty. Kept as the simple reference case tests check that degeneration against, since no
+    /// production path calls it directly anymore.
+    #[allow(dead_code)]
     pub(crate) fn uniform(q: usize, r: usize, k: usize) -> Self {
         Self::contiguous(q, vec![r; k])
     }

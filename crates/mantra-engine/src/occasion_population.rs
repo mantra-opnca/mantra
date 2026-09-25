@@ -184,11 +184,6 @@ fn evaluate_one(
         let group_count = schedule.group_count();
         match treatment {
             OccasionPopulationTreatment::JointLaplace => {
-                // Issue #81 Stage 2a phase 4: `JointLaplace` is the only treatment whose per-subject
-                // carrier (`conditional_nll_occasion_aware_gradient_hessian_and_period`, via
-                // `LatentPrior`'s Rho tier) is period-aware — `Composed`'s screened/truncated
-                // searches run in reduced coordinates and stay period-blind (phase-5-equivalent
-                // work), so a period schedule is built only on this arm.
                 let period_schedule = match &model.period_block {
                     Some(period_block) => Some(build_subject_period_schedule(
                         &schedule,
@@ -226,10 +221,22 @@ fn evaluate_one(
                 }
             }),
             OccasionPopulationTreatment::Composed(policy) => {
+                // Issue #81 Stage 2a phase 5d: `Composed`'s screening, structural
+                // marginalization, and block/joint carriers are all period-aware now; the period
+                // schedule is rebuilt per subject exactly as `JointLaplace`'s own arm does.
+                let period_schedule = match &model.period_block {
+                    Some(period_block) => Some(build_subject_period_schedule(
+                        &schedule,
+                        &period_block.rule,
+                        subject,
+                    )?),
+                    None => None,
+                };
                 evaluate_subject_occasion_aware_composed(
                     model,
                     subject,
                     &schedule,
+                    period_schedule.as_ref(),
                     &policy,
                     settings.tolerance,
                     settings.max_iterations,
@@ -332,24 +339,6 @@ pub fn evaluate_population_occasion_aware_with_cache(
             )
         })?
         .rule;
-    // Issue #81 Stage 2a phase 4: `LatentPrior`'s Rho tier makes `JointLaplace` period-aware; the
-    // `Composed` treatment's screened/truncated searches run in reduced coordinates and stay
-    // period-blind (phase-5-equivalent work), so a period-block model reaching `Composed` is still
-    // an explicit error rather than a silently occasion-kappa-only approximation.
-    if model.period_block.is_some()
-        && !matches!(
-            settings.treatment,
-            OccasionPopulationTreatment::JointLaplace
-        )
-    {
-        return Err(MantraError::Unsupported(
-            "evaluate_population_occasion_aware's Composed treatment does not support a \
-period-level random-effect block (issue #81 Stage 2a phase 4); its screened/truncated per-subject \
-searches run in reduced coordinates that have no Rho tier — use JointLaplace for a period-block \
-model"
-                .into(),
-        ));
-    }
     let mut ordered: Vec<_> = population.subjects.iter().collect();
     ordered.sort_by(|left, right| left.subject.cmp(&right.subject));
 
@@ -580,6 +569,7 @@ mod tests {
                             &plan,
                             subject,
                             &schedule,
+                            None,
                             &policy,
                             settings.tolerance,
                             settings.max_iterations,
@@ -963,20 +953,33 @@ mod tests {
         );
     }
 
-    /// Issue #81 Stage 2a phase 4: `Composed` still rejects a period-block model explicitly (its
-    /// screened/truncated searches run in reduced coordinates with no Rho tier), even though
-    /// `JointLaplace` now supports one.
+    /// Issue #81 Stage 2a phase 5d: `Composed` now genuinely supports a period-block model —
+    /// screening, structural marginalization, and the block/joint carriers are all period-aware
+    /// — landing every subject within a generous tolerance of `JointLaplace`'s own objective
+    /// (not bit-for-bit: `Composed` may fall a subject back to a screened/reduced search, or use
+    /// `block_elimination`'s washout-truncated approximation, either of which is a different path
+    /// to a nearby stationary point, not the identical one).
     #[test]
-    fn composed_still_rejects_a_period_block_model() {
+    fn composed_supports_a_period_block_model_and_lands_near_joint_laplace() {
         let plan = oral_ka_iov_period_plan(0.3, 0.2);
         let cohort = cohort();
-        let settings = settings(composed());
-        let error = evaluate_population_occasion_aware(&plan, &cohort, &settings).unwrap_err();
+        let composed_result =
+            evaluate_population_occasion_aware(&plan, &cohort, &settings(composed())).unwrap();
+        assert_eq!(composed_result.failed_subjects, 0);
+        let joint_result = evaluate_population_occasion_aware(
+            &plan,
+            &cohort,
+            &settings(OccasionPopulationTreatment::JointLaplace),
+        )
+        .unwrap();
+        assert_eq!(joint_result.failed_subjects, 0);
+        let composed_objective = composed_result.objective.unwrap();
+        let joint_objective = joint_result.objective.unwrap();
+        let relative =
+            (composed_objective - joint_objective).abs() / joint_objective.abs().max(1.0);
         assert!(
-            error
-                .to_string()
-                .contains("Composed treatment does not support"),
-            "{error}"
+            relative < 0.05,
+            "composed={composed_objective} joint={joint_objective}"
         );
     }
 }
