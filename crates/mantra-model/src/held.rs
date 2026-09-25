@@ -110,14 +110,16 @@ pub struct CompiledHeldGroup {
 }
 
 /// The fully resolved output of applying a [`HeldParameterRequest`] to a [`ScientificModel`]:
-/// structural/residual ids by [`SemanticId`], and Omega/Pi groups by index into the compiled
-/// plan's `eta_ids`/occasion `kappa_ids`.
+/// structural/residual ids by [`SemanticId`], and Omega/Pi/Rho groups by index into the compiled
+/// plan's `eta_ids`/occasion `kappa_ids`/period `kappa_ids`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct HeldParameters {
     pub structural: BTreeSet<SemanticId>,
     pub residual: BTreeSet<SemanticId>,
     pub omega: Vec<CompiledHeldGroup>,
     pub pi: Vec<CompiledHeldGroup>,
+    /// Period-level (Rho) held groups (issue #81 Stage 2a phase 5e).
+    pub rho: Vec<CompiledHeldGroup>,
 }
 
 const COVARIANCE_ZERO_TOLERANCE: f64 = 1e-12;
@@ -188,13 +190,8 @@ pub fn resolve_held_parameters(
                 match &random_effect_block.level {
                     RandomEffectLevel::Subject => resolved.omega.push(group),
                     RandomEffectLevel::Occasion(_) => resolved.pi.push(group),
-                    RandomEffectLevel::Period(_) => {
-                        return Err(MantraError::Unsupported(
-                            "held-parameter requests are not yet supported for period-level \
-random-effect blocks (issue #81 Stage 2a phase 1)"
-                                .into(),
-                        ));
-                    }
+                    // Issue #81 Stage 2a phase 5e: held-Rho support, mirroring held-Pi exactly.
+                    RandomEffectLevel::Period(_) => resolved.rho.push(group),
                 }
             }
         }
@@ -318,11 +315,22 @@ impl ExecutableModelPlan {
                 }
             }
         }
+        let period_n = self.period_dimension();
+        for group in &held.rho {
+            for &index in &group.indices {
+                if index >= period_n {
+                    return Err(MantraError::Validation(
+                        "held Rho group index out of bounds".into(),
+                    ));
+                }
+            }
+        }
         let mut plan = self.clone();
         plan.held_fixed_parameter_ids = held.structural.clone();
         plan.held_residual_parameter_ids = held.residual.clone();
         plan.omega_held = held.omega.clone();
         plan.pi_held = held.pi.clone();
+        plan.rho_held = held.rho.clone();
         Ok(plan)
     }
 
@@ -342,6 +350,7 @@ impl ExecutableModelPlan {
         recompiled.held_residual_parameter_ids = self.held_residual_parameter_ids.clone();
         recompiled.omega_held = self.omega_held.clone();
         recompiled.pi_held = self.pi_held.clone();
+        recompiled.rho_held = self.rho_held.clone();
         // A fresh `model.compile()` always starts with no resolved covariates (issue #60, Stage
         // 1) — carry the subject's own values across, exactly like the held-parameter fields
         // above, so a perturbed-coordinate plan built from `with_fixed_coordinates`/
@@ -630,6 +639,7 @@ impl ExecutableModelPlan {
             || !self.held_residual_parameter_ids.is_empty()
             || !self.omega_held.is_empty()
             || !self.pi_held.is_empty()
+            || !self.rho_held.is_empty()
     }
 
     /// Rejects a plan with *any* held parameter — structural, residual, or Omega/Pi, zero or
@@ -1072,6 +1082,48 @@ mod tests {
         model
     }
 
+    /// `occasion_model()` with a period-level (Rho) block nested inside it (issue #81 Stage 2a
+    /// phase 5e), reaching `CL_i` alongside the occasion etas.
+    fn period_model() -> ScientificModel {
+        let mut model = occasion_model();
+        model.individual_parameters[0].expression = Expression::Multiply {
+            args: vec![
+                fixed("CL"),
+                Expression::Exp {
+                    arg: Box::new(Expression::Add {
+                        args: vec![
+                            random("ETA_CL_OCC1"),
+                            random("ETA_CL_OCC2"),
+                            random("ETA_CL_OCC3"),
+                            random("KAPPA_PERIOD1"),
+                            random("KAPPA_PERIOD2"),
+                        ],
+                    }),
+                },
+            ],
+        };
+        model.random_effects.push(RandomEffectBlock {
+            id: SemanticId("RHO".into()),
+            effects: vec![
+                SemanticId("KAPPA_PERIOD1".into()),
+                SemanticId("KAPPA_PERIOD2".into()),
+            ],
+            covariance: vec![vec![0.05, 0.0], vec![0.0, 0.05]],
+            level: crate::RandomEffectLevel::Period(crate::OccasionRule {
+                trigger: crate::OccasionTrigger::Dose {
+                    every_nth: None,
+                    administration_change: false,
+                    tag_change: None,
+                },
+                sharing: crate::OccasionSharing::Independent,
+                before_first_boundary: crate::PreBoundaryPolicy::OwnOccasion,
+                missing_value: None,
+            }),
+            same: Vec::new(),
+        });
+        model
+    }
+
     #[test]
     fn resolves_and_reduces_a_held_pi_group() {
         let model = occasion_model();
@@ -1093,6 +1145,56 @@ mod tests {
         assert_eq!(expanded[0][0], 0.02); // held verbatim from the declared model
         assert_eq!(expanded[0][1], 0.0);
         assert_eq!(expanded[1][0], 0.0);
+    }
+
+    /// Issue #81 Stage 2a phase 5e: the period-level (Rho) analogue of
+    /// `resolves_and_reduces_a_held_pi_group`, one tier deeper.
+    #[test]
+    fn resolves_and_reduces_a_held_rho_group() {
+        let model = period_model();
+        let plan = model.compile().expect("period model compiles");
+        assert_eq!(plan.rho_free_dimension(), 2);
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("RHO".into()),
+            effects: vec![SemanticId("KAPPA_PERIOD1".into())],
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        assert_eq!(held.rho.len(), 1);
+        assert_eq!(held.rho[0].indices, vec![0]);
+        assert!(!held.rho[0].zero);
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+        assert_eq!(held_plan.rho_free_dimension(), 1);
+        assert_eq!(held_plan.rho_free_indices(), vec![1]);
+        let free = held_plan.free_rho_matrix();
+        let expanded = held_plan.expand_rho_like(&free);
+        assert_eq!(expanded[0][0], 0.05); // held verbatim from the declared model
+        assert_eq!(expanded[0][1], 0.0);
+        assert_eq!(expanded[1][0], 0.0);
+        // Holding Rho leaves Pi and Omega both fully free — the three tiers never couple.
+        assert_eq!(held_plan.pi_free_dimension(), 3);
+        assert_eq!(held_plan.omega_free_dimension(), 1);
+    }
+
+    /// Issue #81 Stage 2a phase 5g: a plan with *only* a held Rho group — nothing structural,
+    /// residual, Omega, or Pi — still trips `has_any_held_parameters`/`reject_any_held`. Before
+    /// this phase, `has_any_held_parameters` never consulted `rho_held` at all, so a held-Rho-
+    /// only model would have silently slipped past every consumer that relies on this guard to
+    /// know it must not touch a held model at all (issue #199's own boundary, extended one tier).
+    #[test]
+    fn a_held_rho_only_model_still_trips_the_blanket_held_guard() {
+        let model = period_model();
+        let plan = model.compile().unwrap();
+        assert!(!plan.has_any_held_parameters());
+        assert!(plan.reject_any_held("test").is_ok());
+
+        let request = HeldParameterRequest::new(vec![HeldTarget::RandomEffectGroup {
+            block: SemanticId("RHO".into()),
+            effects: vec![SemanticId("KAPPA_PERIOD1".into())],
+        }]);
+        let held = resolve_held_parameters(&model, &request).unwrap();
+        let held_plan = plan.with_held_parameters(&held).unwrap();
+        assert!(held_plan.has_any_held_parameters());
+        assert!(held_plan.reject_any_held("test").is_err());
     }
 
     /// `held_parameter_request()` must reconstruct a request that resolves (against the same

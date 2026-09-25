@@ -694,31 +694,28 @@ pub(crate) fn pi_from_free_coordinates(
     Ok(model.expand_pi_like(&free.matrix))
 }
 
-/// The period-level (Rho) analogue of [`pi_chart_point`] (issue #81 Stage 2a phase 4): unlike
-/// `Pi`, this is a plain, always-full-dimension chart — held/free Rho bookkeeping (the analogue of
-/// issue #199's `pi_held`/`pi_free_dimension`) is deferred alongside phase 5's Truncated-scope
-/// path, since production `Rtr`-path period support doesn't exist yet either. Every occasion-aware
-/// caller in this crate that could reach a period-block model already goes through
-/// `reject_any_held` upstream (`mantra_information::occasion_population_closure::
-/// subject_occasion_laplace_closure`), so a held-Rho model can never reach here regardless. Returns
-/// `None` for a model with no period block, matching `pi_chart_point`'s convention.
+/// The period-level (Rho) analogue of [`pi_chart_point`] (issue #81 Stage 2a phase 5f): held/free
+/// Rho bookkeeping (`rho_held`/`rho_free_dimension`, the analogue of issue #199's `pi_held`/
+/// `pi_free_dimension`) is now real, mirroring `pi_chart_point` exactly. Returns `None` for a
+/// model with no period block, matching `pi_chart_point`'s convention.
 pub(crate) fn rho_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPoint>> {
-    match &model.period_block {
-        Some(period_block) => Ok(Some(SpdPoint::new(period_block.rho.clone())?)),
-        None => Ok(None),
+    if model.period_block.is_none() {
+        return Ok(None);
     }
+    Ok(Some(SpdPoint::new(model.free_rho_matrix())?))
 }
 
-/// Inverse of [`rho_chart_point`]'s coordinates: retracts `coordinates` back to the full
-/// `period_dimension()`-square natural Rho matrix. No `expand_*_like` step, unlike
-/// `pi_from_free_coordinates` — there is no held-Rho replication to expand (see
-/// [`rho_chart_point`]'s own doc comment).
+/// Inverse of [`rho_chart_point`]'s coordinates: retracts `coordinates` (length
+/// `model.rho_coordinate_dimension()`) back to the full `period_dimension()`-square natural Rho
+/// matrix, expanding a held Rho group's cell verbatim from the model's own declared value via
+/// `expand_rho_like` (issue #81 Stage 2a phase 5f) — the period-level analogue of
+/// `pi_from_free_coordinates`.
 pub(crate) fn rho_from_free_coordinates(
     model: &ExecutableModelPlan,
     coordinates: &[f64],
 ) -> Result<Vec<Vec<f64>>> {
-    let point = SpdPoint::from_coordinates(model.period_dimension(), coordinates)?;
-    Ok(point.matrix)
+    let free = SpdPoint::from_coordinates(model.rho_free_dimension(), coordinates)?;
+    Ok(model.expand_rho_like(&free.matrix))
 }
 
 /// The `population_mixture` analogue of [`omega_chart_point`]/[`pi_chart_point`] (issue #175):
@@ -4087,6 +4084,58 @@ mod tests {
                 assert!((a - b).abs() < 1e-12, "Omega must be untouched: {a} vs {b}");
             }
         }
+    }
+
+    /// Issue #81 Stage 2a phase 5f: a held Rho coordinate is excluded from the chart exactly
+    /// like a held Pi coordinate is — `read_coordinates`/`apply_coordinates` round-trip only the
+    /// free period effect, and the held one stays exactly at its declared value, never moved by
+    /// `apply_coordinates`.
+    #[test]
+    fn a_held_rho_coordinate_is_excluded_from_the_chart_and_stays_at_its_declared_value() {
+        let iov = load_model_package(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let mut value = serde_json::to_value(&iov.model).unwrap();
+        value["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOP",
+                "effects": ["KAPPA_PERIOD1", "KAPPA_PERIOD2"],
+                "covariance": [[0.05, 0.0], [0.0, 0.07]],
+                "level": {"period": {
+                    "trigger": {"kind": "dose"},
+                    "sharing": {"mode": "independent"},
+                    "before_first_boundary": "own_occasion"
+                }}
+            }));
+        let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let period_plan = period_model.compile().unwrap();
+        let request = mantra_model::held::HeldParameterRequest::new(vec![
+            mantra_model::held::HeldTarget::RandomEffectGroup {
+                block: mantra_types::SemanticId("IOP".into()),
+                effects: vec![mantra_types::SemanticId("KAPPA_PERIOD1".into())],
+            },
+        ]);
+        let held = mantra_model::held::resolve_held_parameters(&period_model, &request).unwrap();
+        let held_plan = period_plan.with_held_parameters(&held).unwrap();
+        assert_eq!(held_plan.rho_free_dimension(), 1);
+
+        let coordinates = read_coordinates(&held_plan).unwrap();
+        assert_eq!(coordinates.rho.len(), 1);
+        let mut moved = coordinates.clone();
+        moved.rho[0] += 0.3;
+        let applied = apply_coordinates(&held_plan, &moved).unwrap();
+        let applied_rho = &applied.period_block.as_ref().unwrap().rho;
+        let declared_rho = &held_plan.period_block.as_ref().unwrap().rho;
+        // KAPPA_PERIOD1 (index 0) is held: exactly its declared value, untouched by the move.
+        assert_eq!(applied_rho[0][0], declared_rho[0][0]);
+        // KAPPA_PERIOD2 (index 1) is free: moved by the chart.
+        assert!((applied_rho[1][1] - declared_rho[1][1] * (0.6_f64).exp()).abs() < 1e-9);
     }
 
     #[test]

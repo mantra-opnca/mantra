@@ -3813,6 +3813,10 @@ pub struct ExecutableModelPlan {
     /// does not reach occasion-level blocks at all, so there is no replica case to be disjoint
     /// from here.
     pub pi_held: Vec<held::CompiledHeldGroup>,
+    /// Period-level (Rho) random-effect groups held at their declared covariance during
+    /// estimation (issue #81 Stage 2a phase 5e). Same shape and no-op-when-empty precedent as
+    /// `pi_held`; `same` does not reach period-level blocks either.
+    pub rho_held: Vec<held::CompiledHeldGroup>,
     /// A subject's resolved declared covariate values (issue #60, Stage 1), keyed by covariate id.
     /// Empty for every plan `compile()` produces — a provable no-op for every consumer, since
     /// nothing reads a `covariate` leaf unless the model declares one, and unresolved lookups are
@@ -4197,6 +4201,97 @@ impl ExecutableModelPlan {
         let n = self.kappa_dimension();
         let free_indices = self.pi_free_indices();
         let held = self.pi_held_indices();
+        let mut free_position = vec![None; n];
+        for (position, &index) in free_indices.iter().enumerate() {
+            free_position[index] = Some(position);
+        }
+        let mut expanded = vec![vec![0.0; n]; n];
+        for i in 0..n {
+            for j in 0..n {
+                expanded[i][j] = if held.contains(&i) || held.contains(&j) {
+                    held_cell(i, j)
+                } else {
+                    match (free_position[i], free_position[j]) {
+                        (Some(pi), Some(pj)) => free[pi][pj],
+                        _ => 0.0,
+                    }
+                };
+            }
+        }
+        expanded
+    }
+
+    /// Every index named by any `rho_held` group (issue #81 Stage 2a phase 5e) — the period-level
+    /// analogue of `pi_held_indices`, same "never derived from the current matrix's numeric
+    /// content" discipline. `same` does not reach period-level blocks either, so there is no
+    /// replica case here.
+    fn rho_held_indices(&self) -> BTreeSet<usize> {
+        self.rho_held
+            .iter()
+            .flat_map(|group| group.indices.iter().copied())
+            .collect()
+    }
+
+    /// Indices into the period block's `kappa_ids`/`rho` that are not any `rho_held` entry's
+    /// target — the period-level analogue of `pi_free_indices` (issue #81 Stage 2a phase 5e).
+    pub fn rho_free_indices(&self) -> Vec<usize> {
+        let held = self.rho_held_indices();
+        (0..self.period_dimension())
+            .filter(|index| !held.contains(index))
+            .collect()
+    }
+
+    /// The period-level analogue of `pi_free_dimension` (issue #81 Stage 2a phase 5e).
+    pub fn rho_free_dimension(&self) -> usize {
+        self.rho_free_indices().len()
+    }
+
+    /// The period-level analogue of `free_pi_matrix` (issue #81 Stage 2a phase 5e): the reduced
+    /// principal submatrix of the period block's `rho` restricted to `rho_free_indices()`.
+    /// Returns an empty matrix when the model has no period block.
+    pub fn free_rho_matrix(&self) -> Vec<Vec<f64>> {
+        let indices = self.rho_free_indices();
+        let Some(period_block) = self.period_block.as_ref() else {
+            return Vec::new();
+        };
+        indices
+            .iter()
+            .map(|&i| indices.iter().map(|&j| period_block.rho[i][j]).collect())
+            .collect()
+    }
+
+    /// The period-level analogue of `pi_coordinate_dimension` (issue #81 Stage 2a phase 5e).
+    pub fn rho_coordinate_dimension(&self) -> usize {
+        let n = self.rho_free_dimension();
+        n * (n + 1) / 2
+    }
+
+    /// The period-level analogue of `expand_pi_like` (issue #81 Stage 2a phase 5e). **Values
+    /// only** — see [`Self::expand_rho_derivative_like`] for the derivative-slice analogue.
+    pub fn expand_rho_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        let Some(period_block) = self.period_block.as_ref() else {
+            return Vec::new();
+        };
+        self.expand_rho_like_with(free, |i, j| period_block.rho[i][j])
+    }
+
+    /// The period-level analogue of `expand_pi_derivative_like` (issue #81 Stage 2a phase 5e): a
+    /// held cell's derivative is always exactly `0.0`.
+    pub fn expand_rho_derivative_like(&self, free: &[Vec<f64>]) -> Vec<Vec<f64>> {
+        if self.period_block.is_none() {
+            return Vec::new();
+        }
+        self.expand_rho_like_with(free, |_, _| 0.0)
+    }
+
+    fn expand_rho_like_with(
+        &self,
+        free: &[Vec<f64>],
+        held_cell: impl Fn(usize, usize) -> f64,
+    ) -> Vec<Vec<f64>> {
+        let n = self.period_dimension();
+        let free_indices = self.rho_free_indices();
+        let held = self.rho_held_indices();
         let mut free_position = vec![None; n];
         for (position, &index) in free_indices.iter().enumerate() {
             free_position[index] = Some(position);
@@ -12719,6 +12814,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             held_residual_parameter_ids: BTreeSet::new(),
             omega_held: Vec::new(),
             pi_held: Vec::new(),
+            rho_held: Vec::new(),
             resolved_covariates: BTreeMap::new(),
             resolved_mixture_class: BTreeMap::new(),
             series_backed_covariates: BTreeMap::new(),
