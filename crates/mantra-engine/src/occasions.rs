@@ -567,6 +567,94 @@ pub fn build_subject_schedule(
     })
 }
 
+/// A subject's period-level schedule, nested within its occasion schedule (issue #81 Stage 2a):
+/// one independent `SubjectOccasionSchedule` per *occasion instance* (ordinal, not pooled
+/// occasion group — a period boundary can only open inside one concrete occasion instance's own
+/// chronological span), built by re-running `build_subject_schedule` with the period rule against
+/// that instance's own contiguous record slice. This reuses the occasion-tier boundary-detection
+/// algorithm completely unchanged rather than writing new nested-detection logic: a period's
+/// `before_first_boundary`/`every_nth`/etc. are scoped fresh to each occasion instance, exactly as
+/// if that instance's own records were a whole subject on their own.
+///
+/// **Design choice, not yet reopened:** `PooledByKey` sharing for a period-level block pools
+/// within one occasion *instance* only, never across different occasion instances (each instance
+/// gets its own independent `group_by_key` accumulator via its own `build_subject_schedule` call)
+/// — unlike an occasion-level block's own `PooledByKey`, which pools across the whole subject.
+/// Cross-instance period pooling (e.g. "period 2 of every occasion shares one draw") is not
+/// requested by issue #81 and is not implemented.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SubjectPeriodSchedule {
+    pub subject: SubjectId,
+    /// One entry per occasion instance (ordinal order), `by_occasion[k]` built from occasion
+    /// instance `k`'s own contiguous record slice. An occasion instance with zero records (only
+    /// possible for a degenerate empty subject) gets an entry with an empty `groups`.
+    pub by_occasion: Vec<SubjectOccasionSchedule>,
+    /// The subject-global period-group index of each compiled record, parallel to
+    /// `subject.events` exactly like `SubjectOccasionSchedule::record_group` — each occasion
+    /// instance's own local group indices are offset by every earlier instance's own group count,
+    /// so no two occasion instances' period groups collide.
+    pub record_period_group: Vec<usize>,
+}
+
+impl SubjectPeriodSchedule {
+    /// The total number of period groups across every occasion instance — the subject's period
+    /// latent width divisor (`s` per group, `group_count()` groups total), summed rather than
+    /// multiplied because different occasion instances may produce different period-group counts.
+    pub fn group_count(&self) -> usize {
+        self.by_occasion.iter().map(|s| s.group_count()).sum()
+    }
+}
+
+/// Resolves one subject's period schedule, nested within an already-resolved occasion schedule
+/// (issue #81 Stage 2a). `occasion_schedule` must be `subject`'s own occasion schedule (built by
+/// `build_subject_schedule(occasion_rule, subject)`) — the caller's, not re-derived here, so a
+/// caller that already has it avoids rebuilding it.
+pub fn build_subject_period_schedule(
+    occasion_schedule: &SubjectOccasionSchedule,
+    period_rule: &OccasionRule,
+    subject: &SubjectEvents,
+) -> Result<SubjectPeriodSchedule> {
+    let occasion_count = occasion_schedule.occasions.len();
+    let mut by_occasion = Vec::with_capacity(occasion_count);
+    let mut record_period_group = vec![0usize; subject.events.len()];
+    let mut global_offset = 0usize;
+    for ordinal in 0..occasion_count {
+        let indices: Vec<usize> = (0..subject.events.len())
+            .filter(|&index| occasion_schedule.record_occasion[index] == ordinal)
+            .collect();
+        let local_schedule = if let (Some(&start), Some(&last)) = (indices.first(), indices.last())
+        {
+            let segment = SubjectEvents {
+                subject: subject.subject.clone(),
+                events: subject.events[start..=last].to_vec(),
+            };
+            let local_schedule = build_subject_schedule(period_rule, &segment)?;
+            for (local_index, global_index) in (start..=last).enumerate() {
+                record_period_group[global_index] =
+                    global_offset + local_schedule.record_group[local_index];
+            }
+            local_schedule
+        } else {
+            SubjectOccasionSchedule {
+                subject: subject.subject.clone(),
+                occasions: Vec::new(),
+                groups: Vec::new(),
+                record_group: Vec::new(),
+                record_occasion: Vec::new(),
+                unconsumed_series: BTreeMap::new(),
+            }
+        };
+        global_offset += local_schedule.group_count();
+        by_occasion.push(local_schedule);
+    }
+    Ok(SubjectPeriodSchedule {
+        subject: subject.subject.clone(),
+        by_occasion,
+        record_period_group,
+    })
+}
+
 /// Resolves the occasion schedule of every subject for a model's occasion-level block.
 pub fn build_occasion_schedule_report(
     model: &ScientificModel,
@@ -1008,6 +1096,67 @@ mod tests {
     }
 
     #[test]
+    fn build_subject_period_schedule_numbers_groups_independently_per_occasion_instance() {
+        use DoseAdministration::Iv;
+        // Two occasion instances, each with its own 2-dose, 2-period timeline (dose/observed,
+        // dose/observed) — period trigger is "every dose", so each occasion instance produces
+        // exactly 2 local period groups.
+        let events = subject(vec![
+            record(0, 0.0, None, dose(Iv, None)),
+            record(1, 0.5, None, observed()),
+            record(2, 1.0, None, dose(Iv, None)),
+            record(3, 1.5, None, observed()),
+            record(4, 12.0, None, dose(Iv, None)),
+            record(5, 12.5, None, observed()),
+            record(6, 13.0, None, dose(Iv, None)),
+            record(7, 13.5, None, observed()),
+        ]);
+        // Hand-built occasion schedule: two occasion instances, first 4 records in instance 0,
+        // last 4 in instance 1 — decoupled from `build_subject_schedule`'s own occasion-boundary
+        // detection (covered by its own tests) so this test targets only the period-nesting logic.
+        let occasion_schedule = SubjectOccasionSchedule {
+            subject: SubjectId("s1".into()),
+            occasions: vec![
+                Occasion {
+                    ordinal: 0,
+                    group: 0,
+                    label: "occasion 1".into(),
+                    trigger_source_row: Some(0),
+                    start_time: 0.0,
+                },
+                Occasion {
+                    ordinal: 1,
+                    group: 1,
+                    label: "occasion 2".into(),
+                    trigger_source_row: Some(4),
+                    start_time: 12.0,
+                },
+            ],
+            groups: Vec::new(),
+            record_group: Vec::new(),
+            record_occasion: vec![0, 0, 0, 0, 1, 1, 1, 1],
+            unconsumed_series: BTreeMap::new(),
+        };
+        let period_rule = rule(
+            every_dose(),
+            OccasionSharing::Independent,
+            PreBoundaryPolicy::Reject,
+        );
+        let period_schedule =
+            build_subject_period_schedule(&occasion_schedule, &period_rule, &events).unwrap();
+        assert_eq!(period_schedule.by_occasion.len(), 2);
+        assert_eq!(period_schedule.by_occasion[0].group_count(), 2);
+        assert_eq!(period_schedule.by_occasion[1].group_count(), 2);
+        // Independent per-instance numbering: total is the sum (2 + 2), not a product, and
+        // instance 1's local groups [0, 1] are offset by instance 0's own group count (2).
+        assert_eq!(period_schedule.group_count(), 4);
+        assert_eq!(
+            period_schedule.record_period_group,
+            [0, 0, 1, 1, 2, 2, 3, 3]
+        );
+    }
+
+    #[test]
     fn lower_for_execution_inserts_a_switch_before_the_second_groups_first_record_only() {
         use DoseAdministration::Iv;
         let compiled = subject(vec![
@@ -1243,6 +1392,53 @@ mod tests {
             record(4, 48.0, None, dose(Ev, Some("tablet"))),
             record(5, 49.0, None, observed()),
         ])
+    }
+
+    #[test]
+    fn period_schedule_nests_under_real_occasion_instances_independent_of_occasion_pooling() {
+        // `formulation_timeline()` produces 3 chronological occasion *instances* (tablet, solution,
+        // tablet) but, under PooledByKey sharing, only 2 distinct occasion *groups* (the two
+        // "tablet" instances share one draw). Period nesting is scoped to instances, not pooled
+        // groups: this end-to-end test (real `build_subject_schedule` for the occasion tier, not
+        // hand-built) checks the period schedule still produces one period group per instance (3
+        // total), not per occasion group (which would wrongly give 2).
+        let tag_change = OccasionTrigger::Dose {
+            every_nth: None,
+            administration_change: false,
+            tag_change: Some("formulation".into()),
+        };
+        let occasion_schedule = build_subject_schedule(
+            &rule(
+                tag_change,
+                OccasionSharing::PooledByKey {
+                    key: OccasionKey::DoseTag {
+                        tag: "formulation".into(),
+                    },
+                },
+                PreBoundaryPolicy::Reject,
+            ),
+            &formulation_timeline(),
+        )
+        .unwrap();
+        assert_eq!(occasion_schedule.occasions.len(), 3);
+        assert_eq!(occasion_schedule.group_count(), 2);
+        let period_rule = rule(
+            every_dose(),
+            OccasionSharing::Independent,
+            PreBoundaryPolicy::Reject,
+        );
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &period_rule,
+            &formulation_timeline(),
+        )
+        .unwrap();
+        assert_eq!(period_schedule.by_occasion.len(), 3);
+        assert_eq!(period_schedule.group_count(), 3);
+        assert_eq!(
+            period_schedule.record_period_group,
+            [0, 0, 1, 1, 2, 2]
+        );
     }
 
     #[test]
