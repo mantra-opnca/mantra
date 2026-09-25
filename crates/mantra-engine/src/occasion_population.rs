@@ -19,9 +19,9 @@ use crate::composed_latent_treatment::{
     ComposedLatentTreatmentPolicy, ComposedLatentTreatmentResult,
 };
 use crate::occasion_execution::{
-    evaluate_subject_occasion_aware_laplace_detailed, KappaCoordinateProvenance,
+    evaluate_subject_occasion_aware_laplace_detailed_and_period, KappaCoordinateProvenance,
 };
-use crate::occasions::build_subject_schedule;
+use crate::occasions::{build_subject_period_schedule, build_subject_schedule};
 use std::collections::BTreeMap;
 
 /// Warm-start seeds for each subject's occasion-aware mode search (issue #52 Stage 4): the last
@@ -184,10 +184,24 @@ fn evaluate_one(
         let group_count = schedule.group_count();
         match treatment {
             OccasionPopulationTreatment::JointLaplace => {
-                evaluate_subject_occasion_aware_laplace_detailed(
+                // Issue #81 Stage 2a phase 4: `JointLaplace` is the only treatment whose per-subject
+                // carrier (`conditional_nll_occasion_aware_gradient_hessian_and_period`, via
+                // `LatentPrior`'s Rho tier) is period-aware — `Composed`'s screened/truncated
+                // searches run in reduced coordinates and stay period-blind (phase-5-equivalent
+                // work), so a period schedule is built only on this arm.
+                let period_schedule = match &model.period_block {
+                    Some(period_block) => Some(build_subject_period_schedule(
+                        &schedule,
+                        &period_block.rule,
+                        subject,
+                    )?),
+                    None => None,
+                };
+                evaluate_subject_occasion_aware_laplace_detailed_and_period(
                     model,
                     subject,
                     &schedule,
+                    period_schedule.as_ref(),
                     settings.tolerance,
                     settings.max_iterations,
                     settings.generic_ode_solver,
@@ -318,12 +332,21 @@ pub fn evaluate_population_occasion_aware_with_cache(
             )
         })?
         .rule;
-    if model.period_block.is_some() {
+    // Issue #81 Stage 2a phase 4: `LatentPrior`'s Rho tier makes `JointLaplace` period-aware; the
+    // `Composed` treatment's screened/truncated searches run in reduced coordinates and stay
+    // period-blind (phase-5-equivalent work), so a period-block model reaching `Composed` is still
+    // an explicit error rather than a silently occasion-kappa-only approximation.
+    if model.period_block.is_some()
+        && !matches!(
+            settings.treatment,
+            OccasionPopulationTreatment::JointLaplace
+        )
+    {
         return Err(MantraError::Unsupported(
-            "evaluate_population_occasion_aware does not yet extend its per-subject mode search's \
-declared Omega/Pi prior (LatentPrior) to a period-level Rho block (issue #81 Stage 2a phase 4); a \
-model with a period-level random-effect block cannot yet be evaluated through the occasion-aware \
-population objective"
+            "evaluate_population_occasion_aware's Composed treatment does not support a \
+period-level random-effect block (issue #81 Stage 2a phase 4); its screened/truncated per-subject \
+searches run in reduced coordinates that have no Rho tier — use JointLaplace for a period-block \
+model"
                 .into(),
         ));
     }
@@ -727,6 +750,31 @@ mod tests {
         assert_eq!(run(1).to_bits(), run(4).to_bits());
     }
 
+    /// Issue #81 Stage 2a phase 4: the same bitwise thread-count invariance, under `JointLaplace`
+    /// on a period-bearing cohort.
+    #[test]
+    fn joint_laplace_objective_is_bitwise_identical_across_thread_counts_with_a_period_block() {
+        let plan = oral_ka_iov_period_plan(0.3, 0.2);
+        let cohort = cohort();
+        let run = |threads: usize| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap()
+                .install(|| {
+                    evaluate_population_occasion_aware(
+                        &plan,
+                        &cohort,
+                        &settings(OccasionPopulationTreatment::JointLaplace),
+                    )
+                    .unwrap()
+                    .objective
+                    .unwrap()
+                })
+        };
+        assert_eq!(run(1).to_bits(), run(4).to_bits());
+    }
+
     /// A subject whose evaluation errors stays in the denominators and leaves the objective
     /// undefined, instead of being skipped from the sum.
     #[test]
@@ -840,34 +888,94 @@ mod tests {
         ));
     }
 
-    /// Issue #81 Stage 2a: a period-block model is an explicit `Unsupported` error, not a Pi-only
-    /// approximation that silently drops the period-level random effect from each subject's own
-    /// `LatentPrior` (a period-level Rho tier lands in phase 4).
-    #[test]
-    fn evaluate_population_occasion_aware_rejects_a_period_block_model() {
-        let plan = oral_ka_iov_plan(0.3);
+    /// `oral_ka_iov_plan`'s model, with a genuinely-wired (not synthetic no-op) period-level block:
+    /// `KAPPA_PERIOD` is added alongside `KAPPA_KA` in `Ka_i`'s exponent. The period trigger is
+    /// "every dose" — the same as the occasion trigger — so each single-dose occasion instance
+    /// nests exactly one period group (`M == K` per subject): a non-trivial but structurally
+    /// simple case (issue #81 Stage 2a phase 4).
+    fn oral_ka_iov_period_plan(pi: f64, rho: f64) -> ExecutableModelPlan {
+        let plan = oral_ka_iov_plan(pi);
         let mut value = serde_json::to_value(&plan.model).unwrap();
         value["random_effects"]
             .as_array_mut()
             .unwrap()
             .push(serde_json::json!({
-                "id": "IOP_SYNTHETIC",
-                "effects": ["KAPPA_PERIOD_SYNTHETIC"],
-                "covariance": [[0.01]],
+                "id": "IOP",
+                "effects": ["KAPPA_PERIOD"],
+                "covariance": [[rho * rho]],
                 "level": {"period": {
                     "trigger": {"kind": "dose"},
                     "sharing": {"mode": "independent"},
                     "before_first_boundary": "own_occasion"
                 }}
             }));
+        let ka_i = &mut value["individual_parameters"][2];
+        assert_eq!(ka_i["id"], "Ka_i");
+        let exponent = ka_i["expression"]["args"][1]["arg"].clone();
+        ka_i["expression"]["args"][1]["arg"] = serde_json::json!({
+            "op": "add",
+            "args": [exponent, {"op": "random_effect", "id": "KAPPA_PERIOD"}]
+        });
         let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
-        let period_plan = period_model.compile().unwrap();
+        period_model.compile().unwrap()
+    }
+
+    /// Issue #81 Stage 2a phase 4: `JointLaplace` supports a period-block model, and its objective
+    /// equals the direct sum of `evaluate_subject_occasion_aware_laplace_detailed_and_period` over
+    /// subjects — a cross-check against the same period-aware carrier
+    /// `occasion_information.rs`/`occasion_population_closure.rs` also build on, independent of
+    /// this module's own dispatch/aggregation code.
+    #[test]
+    fn joint_laplace_supports_a_period_block_model_and_matches_the_carrier_directly() {
+        let plan = oral_ka_iov_period_plan(0.3, 0.2);
         let cohort = cohort();
         let settings = settings(OccasionPopulationTreatment::JointLaplace);
-        let error =
-            evaluate_population_occasion_aware(&period_plan, &cohort, &settings).unwrap_err();
+        let result = evaluate_population_occasion_aware(&plan, &cohort, &settings).unwrap();
+        assert_eq!(result.failed_subjects, 0);
+        let rule = &plan.occasion_block.as_ref().unwrap().rule;
+        let period_rule = &plan.period_block.as_ref().unwrap().rule;
+        let mut expected = 0.0;
+        for subject in &cohort.subjects {
+            let occasion_schedule = build_subject_schedule(rule, subject).unwrap();
+            let period_schedule =
+                build_subject_period_schedule(&occasion_schedule, period_rule, subject).unwrap();
+            assert_eq!(
+                period_schedule.group_count(),
+                occasion_schedule.group_count()
+            );
+            let detailed = crate::occasion_execution::evaluate_subject_occasion_aware_laplace_detailed_and_period(
+                &plan,
+                subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                settings.tolerance,
+                settings.max_iterations,
+                settings.generic_ode_solver,
+                None,
+            )
+            .unwrap();
+            expected += detailed.result.laplace_nll;
+        }
         assert!(
-            error.to_string().contains("period-level Rho block"),
+            (result.objective.unwrap() - expected).abs() < 1e-8,
+            "{:?} vs {expected}",
+            result.objective
+        );
+    }
+
+    /// Issue #81 Stage 2a phase 4: `Composed` still rejects a period-block model explicitly (its
+    /// screened/truncated searches run in reduced coordinates with no Rho tier), even though
+    /// `JointLaplace` now supports one.
+    #[test]
+    fn composed_still_rejects_a_period_block_model() {
+        let plan = oral_ka_iov_period_plan(0.3, 0.2);
+        let cohort = cohort();
+        let settings = settings(composed());
+        let error = evaluate_population_occasion_aware(&plan, &cohort, &settings).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("Composed treatment does not support"),
             "{error}"
         );
     }
