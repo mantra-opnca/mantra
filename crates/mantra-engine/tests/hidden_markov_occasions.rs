@@ -320,6 +320,7 @@ fn the_arrow_structured_block_elimination_path_rejects_a_hidden_chain() {
         &plan,
         &subject,
         &schedule,
+        None,
         BlockSearchDirection::TruncatedHessian,
         1e-8,
         20,

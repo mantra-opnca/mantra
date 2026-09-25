@@ -696,7 +696,9 @@ pub fn evaluate_subject_occasion_aware_composed(
             ComposedCarrier::Joint => reduced_latent_dimension,
             ComposedCarrier::BlockElimination => match policy.carry_over {
                 CarryOverTreatment::BlockElimination { direction, .. } => {
-                    direction_sensitivity_width(direction, q, r)
+                    // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not
+                    // yet landed) — no period tail here.
+                    direction_sensitivity_width(direction, q, r, 0)
                 }
                 CarryOverTreatment::Joint => q + r,
             },
@@ -750,6 +752,8 @@ fn estimate_carry_over_error(
         model,
         subject,
         schedule,
+        // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not yet landed).
+        None,
         &block.mode,
         generic_ode_solver,
         lookahead,
@@ -974,8 +978,16 @@ fn block_path(
         // The block carrier's own pass: its information counts each kappa's own occasion only,
         // which is what this carrier can use. At the zero latent the prior gradient vanishes, so
         // the carrier's gradient is the data gradient the estimate needs.
-        let (carrier, diagnostics) =
-            washout_truncated_carrier(model, subject, schedule, &vec![0.0; n], generic_ode_solver)?;
+        let (carrier, diagnostics) = washout_truncated_carrier(
+            model,
+            subject,
+            schedule,
+            // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not yet
+            // landed).
+            None,
+            &vec![0.0; n],
+            generic_ode_solver,
+        )?;
         screening = screen(
             q,
             prior_precision,
@@ -994,6 +1006,9 @@ fn block_path(
             model,
             subject,
             schedule,
+            // `Composed` stays occasion-only for now (issue #81 Stage 2a phase 5d, not yet
+            // landed).
+            None,
             direction,
             tolerance,
             max_iterations,
@@ -1039,13 +1054,15 @@ fn block_path(
         model,
         schedule.group_count(),
         &shrunk,
-        |latent| washout_truncated_carrier(model, subject, schedule, latent, generic_ode_solver),
+        |latent| {
+            washout_truncated_carrier(model, subject, schedule, None, latent, generic_ode_solver)
+        },
         evaluate_search,
         curvature,
         merit,
         tolerance,
         max_iterations,
-        Some(TrustRegion::from_prior(model, schedule.group_count()).caps),
+        Some(TrustRegion::from_prior(model, schedule.group_count(), 0).caps),
     )?;
     let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
         model,
@@ -1167,7 +1184,7 @@ fn joint_path(
         // `validation/scripts/verify_iov_variance_components.py`, which is what found it. No
         // unit-scale fixture reproduces it: the geometry needs the simulated cohort's own eta
         // draws, and hand-built subjects at this π converge with or without the trust region.
-        Some(TrustRegion::from_prior(model, schedule.group_count()).caps),
+        Some(TrustRegion::from_prior(model, schedule.group_count(), 0).caps),
     )?;
     let (posterior_variance, kappa_coordinate_provenance) = shrink_posterior_variance(
         model,
@@ -1744,6 +1761,7 @@ mod tests {
             plan,
             subject,
             schedule,
+            None,
             BlockSearchDirection::TruncatedHessian,
             1e-6,
             50,
@@ -1863,9 +1881,15 @@ mod tests {
             schedule.groups[0].informativeness,
             OccasionInformativeness::CarryOverOnly
         );
-        let (_, diagnostics) =
-            washout_truncated_carrier(&plan, &subject, &schedule, &[0.0; 3], Default::default())
-                .unwrap();
+        let (_, diagnostics) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &[0.0; 3],
+            Default::default(),
+        )
+        .unwrap();
         assert_eq!(diagnostics.data_information_diagonal[1], 0.0);
         assert!(diagnostics.data_information_diagonal[2] > 1.0);
         // The full-width information does see it.
@@ -1955,9 +1979,15 @@ mod tests {
         let subject = repeated_occasions_subject(3, 24.0, 4);
         let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
         let latent = [0.05, 0.1, -0.05, -0.2, 0.1, 0.15, -0.1];
-        let (carrier, _) =
-            washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
-                .unwrap();
+        let (carrier, _) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
         // KAPPA_V of group 0 (partial), all of group 1, nothing of group 2.
         let projection = KappaShrinkProjection::new(&plan, 3, &[2, 3, 4]).unwrap();
         assert_eq!(projection.searched_block_sizes(), vec![1, 0, 2]);
@@ -1970,10 +2000,7 @@ mod tests {
                 assert_eq!(hessian[b][a], 0.0);
             }
         }
-        let arrow = ArrowSchur {
-            q: 1,
-            block_sizes: projection.searched_block_sizes(),
-        };
+        let arrow = ArrowSchur::contiguous(1, projection.searched_block_sizes());
         let arrow_step = arrow.newton_step(&hessian, &gradient).unwrap();
         let dense_step = DenseDampedCholesky
             .newton_step(&hessian, &gradient)
@@ -2003,9 +2030,15 @@ mod tests {
 
     fn switch_diagnostics(plan: &ExecutableModelPlan, subject: &SubjectEvents) -> (f64, f64) {
         let schedule = build_subject_schedule(&every_dose_rule(), subject).unwrap();
-        let (_, diagnostics) =
-            washout_truncated_carrier(plan, subject, &schedule, &[0.0; 3], Default::default())
-                .unwrap();
+        let (_, diagnostics) = washout_truncated_carrier(
+            plan,
+            subject,
+            &schedule,
+            None,
+            &[0.0; 3],
+            Default::default(),
+        )
+        .unwrap();
         assert_eq!(diagnostics.dropped_carry_over_sensitivity.len(), 1);
         (
             diagnostics.dropped_carry_over_sensitivity[0],

@@ -538,10 +538,7 @@ where
                 (Box::new(DenseDampedCholesky), Box::new(DenseDampedCholesky))
             }
             ShrinkCurvature::Arrow => (
-                Box::new(ArrowSchur {
-                    q,
-                    block_sizes: projection.searched_block_sizes(),
-                }),
+                Box::new(ArrowSchur::contiguous(q, projection.searched_block_sizes())),
                 Box::new(ArrowSchur::uniform(q, r, group_count)),
             ),
             ShrinkCurvature::ArrowWithJacobianSearch { structured } => (

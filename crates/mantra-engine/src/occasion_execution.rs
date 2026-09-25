@@ -2440,8 +2440,14 @@ pub(crate) struct TrustRegion<'a> {
 }
 
 impl TrustRegion<'_> {
-    /// The prior standard deviation of every coordinate of `[eta; kappa_0; ...; kappa_{K-1}]`.
-    pub(crate) fn from_prior(model: &ExecutableModelPlan, group_count: usize) -> Self {
+    /// The prior standard deviation of every coordinate of `[eta; kappa_0; ...; kappa_{K-1};
+    /// period_kappa_0; ...; period_kappa_{M-1}]` (issue #81 Stage 2a phase 5b extends this one
+    /// tier; `period_group_count = 0` degenerates exactly to the pre-phase-5b caps).
+    pub(crate) fn from_prior(
+        model: &ExecutableModelPlan,
+        group_count: usize,
+        period_group_count: usize,
+    ) -> Self {
         let mut caps: Vec<f64> = (0..model.eta_dimension())
             .map(|i| PRIOR_TRUST_REGION_STANDARD_DEVIATIONS * model.omega[i][i].max(0.0).sqrt())
             .collect();
@@ -2449,6 +2455,13 @@ impl TrustRegion<'_> {
             for _ in 0..group_count {
                 caps.extend((0..model.kappa_dimension()).map(|i| {
                     PRIOR_TRUST_REGION_STANDARD_DEVIATIONS * block.pi[i][i].max(0.0).sqrt()
+                }));
+            }
+        }
+        if let Some(block) = model.period_block.as_ref() {
+            for _ in 0..period_group_count {
+                caps.extend((0..model.period_dimension()).map(|i| {
+                    PRIOR_TRUST_REGION_STANDARD_DEVIATIONS * block.rho[i][i].max(0.0).sqrt()
                 }));
             }
         }
@@ -2851,7 +2864,7 @@ mod tests {
     #[test]
     fn prior_trust_region_caps_are_the_prior_standard_deviations() {
         let plan = crate::iov_test_support::oral_ka_iov_plan(0.4);
-        let region = TrustRegion::from_prior(&plan, 3);
+        let region = TrustRegion::from_prior(&plan, 3, 0);
         let expected: Vec<f64> = vec![
             0.09_f64.sqrt(),
             0.04_f64.sqrt(),

@@ -326,6 +326,7 @@ fn run_all(
             plan,
             subject,
             schedule,
+            None,
             BlockSearchDirection::TruncatedHessian,
             TOLERANCE,
             MAX_ITERATIONS,

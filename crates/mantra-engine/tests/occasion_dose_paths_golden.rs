@@ -348,7 +348,7 @@ fn occasion_scenarios(out: &mut BTreeMap<String, String>) {
             put(
                 label,
                 fingerprint(evaluate_subject_occasion_aware_block_elimination(
-                    &model, &subject, &schedule, direction, 1e-8, 25, solver,
+                    &model, &subject, &schedule, None, direction, 1e-8, 25, solver,
                 )),
             );
         }

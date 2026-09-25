@@ -434,6 +434,7 @@ fn compare(
                 plan,
                 subject,
                 schedule,
+                None,
                 direction,
                 TOLERANCE,
                 MAX_ITERATIONS,

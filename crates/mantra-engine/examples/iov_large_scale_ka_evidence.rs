@@ -379,6 +379,7 @@ fn evaluate(
                 plan,
                 subject,
                 &schedule,
+                None,
                 direction,
                 TOLERANCE,
                 MAX_ITERATIONS,

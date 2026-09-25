@@ -149,6 +149,98 @@ pub(crate) fn iv_iov_plan(
     }))
 }
 
+/// As [`iv_iov_plan`], with a period-level block (`KAPPA_PERIOD`) nested inside the occasion-level
+/// block, both reaching `CL_i` (issue #81 Stage 2a phase 5b) — the occasion boundary fires every
+/// *other* dose (`every_nth: 2`) so an occasion instance can span more than one period, and the
+/// period boundary fires on every dose, so a genuine period-only switch (no occasion switch) is
+/// exercisable, exactly like `occasion_execution::tests::period_iov_plan`'s own fixture.
+pub(crate) fn iv_iov_period_plan(
+    kernel: Kernel,
+    omega: f64,
+    pi: f64,
+    rho: f64,
+    residual: Residual,
+) -> ExecutableModelPlan {
+    let (sigma_parameters, likelihood) = residual_json(residual);
+    let mut parameters = vec![
+        json!({"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"}),
+        json!({"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"}),
+    ];
+    match sigma_parameters {
+        serde_json::Value::Array(values) => parameters.extend(values),
+        value => parameters.push(value),
+    }
+    let (component, prediction) = match kernel {
+        Kernel::Analytical => (
+            json!({"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                   "clearance": "CL_i", "volume": "V_i"}),
+            json!("central_concentration"),
+        ),
+        Kernel::GenericOde => (
+            json!({"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                   "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                       {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
+                       {"op": "state", "id": "Central"}
+                   ]}}],
+                   "dosing": {"mode": "direct", "dose_compartment": "Central"}}),
+            json!({"compartment": {"id": "Central"}}),
+        ),
+    };
+    compile(json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "iov-test-support-period-iv",
+            "parameters": parameters,
+            "random_effects": [
+                {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega * omega]]},
+                {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[pi * pi]],
+                 "level": {"occasion": {
+                     "trigger": {"kind": "dose", "every_nth": 2},
+                     "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"}}},
+                {"id": "IOP", "effects": ["KAPPA_PERIOD"], "covariance": [[rho * rho]],
+                 "level": {"period": {
+                     "trigger": {"kind": "dose"},
+                     "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"}}}
+            ],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA_CL"},
+                            {"op": "random_effect", "id": "KAPPA_CL"}]},
+                        {"op": "random_effect", "id": "KAPPA_PERIOD"}]}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+            ],
+            "components": [component],
+            "endpoints": [
+                {"id": "DV", "component": "PK", "prediction": prediction, "likelihood": likelihood}
+            ]
+        },
+        "data_bindings": [],
+        "capability_requirements": [],
+        "extensions": {}
+    }))
+}
+
+/// A subject for [`iv_iov_period_plan`]: `doses` doses `spacing` apart, `observations` samples
+/// after each. With the plan's `every_nth: 2` occasion rule, occasion instances span two doses
+/// each, so every second dose is a period-only switch (no occasion switch) — the case a naive
+/// implementation would get wrong.
+pub(crate) fn period_iv_subject(doses: usize, spacing: f64, observations: usize) -> SubjectEvents {
+    let mut records = Vec::new();
+    for dose in 0..doses {
+        let start = dose as f64 * spacing;
+        records.push((start, Some(100.0)));
+        for i in 1..=observations {
+            records.push((start + i as f64 * spacing / (observations + 1) as f64, None));
+        }
+    }
+    subject_from(&records, 1.0)
+}
+
 /// `plan`'s model with a SHASH (`epsilon`, `delta`) declared on the occasion-level `effect`
 /// (issue #191), recompiled. The shape parameters are appended as `<effect>_EPSILON` (`real`) and
 /// `<effect>_DELTA` (`greater_than` 0.05, inside SHASH's monotone-admissible set).

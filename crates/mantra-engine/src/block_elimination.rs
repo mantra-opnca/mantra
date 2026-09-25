@@ -34,7 +34,7 @@ use crate::occasion_execution::{
     laplace_nll_from, newton_mode_search, occasion_aware_second_order_pass, LineSearchMerit,
     ModeLinearAlgebra, SearchTermination, TrustRegion,
 };
-use crate::occasions::SubjectOccasionSchedule;
+use crate::occasions::{SubjectOccasionSchedule, SubjectPeriodSchedule};
 use crate::ode::DerivativeScope;
 use crate::{
     logdet_from_cholesky, record_nll_derivatives, solve_cholesky, PredictionRecordState,
@@ -91,47 +91,50 @@ pub(crate) fn washout_truncated_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
-    truncated_carrier(model, subject, schedule, latent, generic_ode_solver, 0)
+    truncated_carrier(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        generic_ode_solver,
+        0,
+    )
 }
 
 /// Conditional NLL, gradient, and Hessian over the full latent vector from a truncated pass
 /// (`DerivativeScope::Truncated { lookahead }`), plus that pass's diagnostics. Each record's local
 /// slots map to global indices through its live segments; a pooled group appearing in two live
 /// segments accumulates both, which is the chain rule for a shared coordinate. At lookahead 0 the
-/// Hessian is arrow-shaped; at lookahead 1, for groups that never recur, it is block-tridiagonal
-/// in the kappa blocks with an eta border.
+/// Hessian is arrow-shaped (issue #81 Stage 2a phase 5b: with a period block, one leaf per
+/// occasion group, each carrying its own nested period groups' rho slots too — see
+/// [`ArrowSchur::nested_with_period`]); at lookahead 1, for groups that never recur, it is
+/// block-tridiagonal in the kappa blocks with an eta border (period support there is phase 5c,
+/// not yet landed).
 pub(crate) fn truncated_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     lookahead: usize,
 ) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
     crate::hidden_markov::reject_arrow_structured(model, "truncated_carrier")?;
-    // The kernel-execution guard against a period-block model reaching a `Truncated` pass was
-    // lifted in issue #81 Stage 2a phase 5's first sub-phase (5a); the nested arrow-Schur
-    // elimination this carrier's own `ArrowSchur` needs (phase 5b) is not built yet, so this
-    // carrier keeps its own explicit, defense-in-depth rejection until then rather than silently
-    // computing an arrow-shaped Hessian that ignores real kappa-rho coupling.
-    if model.period_dimension() > 0 {
-        return Err(MantraError::Unsupported(
-            "block_elimination's washout-truncated carrier does not yet support a period-level \
-random-effect block (issue #81 Stage 2a phase 5b, in progress)"
-                .into(),
-        ));
-    }
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
+    let s = model.period_dimension();
+    let kappa_groups = schedule.group_count();
     let n = latent.len();
     let pass = occasion_aware_second_order_pass(
         model,
         subject,
         schedule,
-        None,
+        period_schedule,
         latent,
         generic_ode_solver,
         DerivativeScope::Truncated { lookahead },
@@ -144,7 +147,7 @@ random-effect block (issue #81 Stage 2a phase 5b, in progress)"
     for record in &pass.records {
         predictions.push(record.prediction.clone());
         let slots: Vec<(usize, usize)> = record
-            .global_slots(q, r, 0, schedule.group_count())
+            .global_slots(q, r, s, kappa_groups)
             .into_iter()
             .enumerate()
             .filter_map(|(local, global)| global.map(|global| (local, global)))
@@ -185,11 +188,8 @@ random-effect block (issue #81 Stage 2a phase 5b, in progress)"
             }
         }
     }
-    // Truncated scope is occasion-kappa-only until issue #81 Stage 2a phase 5; the guard in
-    // `occasion_aware_second_order_pass_with_fixed` already rejects `period_dimension() > 0`
-    // outside `DerivativeScope::Full`, so this carrier can never actually observe a period
-    // block reaching it — `m` stays `0` until phase 5 extends the Truncated path too.
-    let prior = LatentPrior::new(model, schedule.group_count(), 0)?;
+    let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let prior = LatentPrior::new(model, kappa_groups, m)?;
     let prior_nll = prior.nll(latent)?;
     for (g, p) in gradient.iter_mut().zip(prior.gradient(latent)?) {
         *g += p;
@@ -211,14 +211,19 @@ random-effect block (issue #81 Stage 2a phase 5b, in progress)"
     ))
 }
 
-/// Schur-complement linear algebra for an arrow-shaped matrix: eta block of size `q` first, then
-/// one kappa block per group (sizes `block_sizes`, zero allowed) that couples only to the eta
-/// block. Entries coupling two different kappa blocks are never read — callers must supply a
-/// matrix where they are zero. Variable sizes let a shrink projection remove some coordinates of
-/// a group (issue #52 Stage 2 composition) without losing the arrow shape.
+/// Schur-complement linear algebra for an arrow-shaped matrix: eta block of size `q` (always the
+/// leading `[0, q)` global indices) first, then one leaf per group, each an explicit list of
+/// global column/row indices (`block_indices`, zero allowed) that couples only to the eta block.
+/// Entries coupling two different leaves are never read — callers must supply a matrix where they
+/// are zero. A leaf's indices need not be contiguous: issue #81 Stage 2a phase 5b uses this to let
+/// one occasion group's leaf carry its own kappa slots *and* every period group nested in it
+/// (scattered after the *entire* kappa block in true global storage, `period_slot_map`'s
+/// convention) as one dense block, without permuting the caller's own global latent order.
+/// Variable leaf sizes also let a shrink projection remove some coordinates of a group (issue #52
+/// Stage 2 composition) without losing the arrow shape.
 pub(crate) struct ArrowSchur {
     pub q: usize,
-    pub block_sizes: Vec<usize>,
+    pub block_indices: Vec<Vec<usize>>,
 }
 
 struct ArrowFactors {
@@ -231,20 +236,58 @@ struct ArrowFactors {
 }
 
 impl ArrowSchur {
-    /// `k` kappa blocks of size `r` each.
+    /// One leaf per size in `block_sizes`, each occupying its own contiguous global range
+    /// immediately after the previous leaf's own (starting right after eta at `q`) — the
+    /// pre-issue-#81-Stage-2a-phase-5b addressing, generalized to non-uniform leaf sizes for
+    /// `KappaShrinkProjection`'s reduced/searched space (issue #52 Stage 2 composition; that
+    /// projection stays occasion-only — issue #81 Stage 2a phase 5's own interim scope limit,
+    /// `composed_latent_treatment.rs`'s module doc).
+    pub(crate) fn contiguous(q: usize, block_sizes: Vec<usize>) -> Self {
+        let mut offset = q;
+        let block_indices = block_sizes
+            .into_iter()
+            .map(|size| {
+                let indices: Vec<usize> = (offset..offset + size).collect();
+                offset += size;
+                indices
+            })
+            .collect();
+        Self { q, block_indices }
+    }
+
+    /// `k` kappa blocks of size `r` each, occupying the contiguous global range right after eta
+    /// (`[q, q + r·k)`) — the pre-issue-#81-Stage-2a-phase-5b, occasion-only shape.
     pub(crate) fn uniform(q: usize, r: usize, k: usize) -> Self {
-        Self {
-            q,
-            block_sizes: vec![r; k],
-        }
+        Self::contiguous(q, vec![r; k])
+    }
+
+    /// One leaf per occasion group `g`: its own `r`-wide kappa range, extended with the `s`-wide
+    /// global range of every period group `periods_in_group[g]` names (issue #81 Stage 2a phase
+    /// 5b) — `q + r·kappa_groups + period_group·s .. + s`, `period_slot_map`'s own convention for
+    /// where a period group's slots sit in true global storage. `periods_in_group` all empty
+    /// degenerates to exactly [`Self::uniform`]'s leaves.
+    pub(crate) fn nested_with_period(
+        q: usize,
+        r: usize,
+        kappa_groups: usize,
+        s: usize,
+        periods_in_group: &[Vec<usize>],
+    ) -> Self {
+        let block_indices = (0..kappa_groups)
+            .map(|g| {
+                let mut indices: Vec<usize> = (q + g * r..q + (g + 1) * r).collect();
+                for &period_group in periods_in_group.get(g).into_iter().flatten() {
+                    let period_base = q + r * kappa_groups + period_group * s;
+                    indices.extend(period_base..period_base + s);
+                }
+                indices
+            })
+            .collect();
+        Self { q, block_indices }
     }
 
     fn dimension(&self) -> usize {
-        self.q + self.block_sizes.iter().sum::<usize>()
-    }
-
-    fn block_offset(&self, group: usize) -> usize {
-        self.q + self.block_sizes[..group].iter().sum::<usize>()
+        self.q + self.block_indices.iter().map(Vec::len).sum::<usize>()
     }
 
     /// Factors `matrix + damping·I` blockwise, falling back exactly as
@@ -293,7 +336,7 @@ impl ArrowSchur {
     /// `None` when `matrix + damping·I` is not positive definite.
     fn factor_damped(&self, matrix: &[Vec<f64>], damping: f64) -> Result<Option<ArrowFactors>> {
         let q = self.q;
-        let k = self.block_sizes.len();
+        let k = self.block_indices.len();
         let mut s: Vec<Vec<f64>> = (0..q).map(|i| matrix[i][..q].to_vec()).collect();
         for (i, row) in s.iter_mut().enumerate() {
             row[i] += damping;
@@ -301,31 +344,46 @@ impl ArrowSchur {
         let mut d_lower = Vec::with_capacity(k);
         let mut w = Vec::with_capacity(k);
         for group in 0..k {
-            let offset = self.block_offset(group);
-            let r = self.block_sizes[group];
+            let indices = &self.block_indices[group];
+            let r = indices.len();
             if r == 0 {
                 // A block screened away entirely: nothing to eliminate.
                 d_lower.push(Vec::new());
                 w.push(vec![Vec::new(); q]);
                 continue;
             }
-            let d: Vec<Vec<f64>> = (0..r)
-                .map(|a| {
-                    let mut row = matrix[offset + a][offset..offset + r].to_vec();
-                    row[a] += damping;
+            let d: Vec<Vec<f64>> = indices
+                .iter()
+                .enumerate()
+                .map(|(local_a, &global_a)| {
+                    let mut row: Vec<f64> = indices
+                        .iter()
+                        .map(|&global_b| matrix[global_a][global_b])
+                        .collect();
+                    row[local_a] += damping;
                     row
                 })
                 .collect();
             let Ok(lower) = mantra_model::cholesky(&d) else {
                 return Ok(None);
             };
-            // Column j of W_g solves D_g x = (column j of B_gᵀ) = row j of B_g.
+            // Column j of W_g solves D_g x = (column j of B_gᵀ) = row j of B_g, gathered at this
+            // leaf's own global indices.
             let columns: Vec<Vec<f64>> = (0..q)
-                .map(|j| solve_cholesky(&lower, &matrix[j][offset..offset + r]))
+                .map(|j| {
+                    let gathered: Vec<f64> = indices
+                        .iter()
+                        .map(|&global_a| matrix[j][global_a])
+                        .collect();
+                    solve_cholesky(&lower, &gathered)
+                })
                 .collect::<Result<_>>()?;
             for (i, row) in s.iter_mut().enumerate() {
                 for (j, cell) in row.iter_mut().enumerate() {
-                    let b_i = &matrix[i][offset..offset + r];
+                    let b_i: Vec<f64> = indices
+                        .iter()
+                        .map(|&global_a| matrix[i][global_a])
+                        .collect();
                     *cell -= b_i.iter().zip(&columns[j]).map(|(b, x)| b * x).sum::<f64>();
                 }
             }
@@ -349,21 +407,25 @@ impl ArrowSchur {
 }
 
 impl ModeLinearAlgebra for ArrowSchur {
+    /// Full global-order output (length `self.dimension()`), not a compact "eta then block 0 then
+    /// block 1..." vector: issue #81 Stage 2a phase 5b's nested leaves are not contiguous in true
+    /// global storage, so each leaf's own delta is scattered directly to its own global indices.
+    /// For every pre-phase-5b caller (contiguous leaves from [`Self::uniform`]) this is the same
+    /// vector the old compact form was, bit for bit.
     fn newton_step(&self, hessian: &[Vec<f64>], gradient: &[f64]) -> Result<Vec<f64>> {
         let q = self.q;
         let factors = self.factor(hessian)?;
         let mut rhs_eta = gradient[..q].to_vec();
-        let mut y = Vec::with_capacity(self.block_sizes.len());
-        for group in 0..self.block_sizes.len() {
-            let offset = self.block_offset(group);
-            let r = self.block_sizes[group];
-            let y_g = solve_cholesky(&factors.d_lower[group], &gradient[offset..offset + r])?;
+        let mut y: Vec<Vec<f64>> = Vec::with_capacity(self.block_indices.len());
+        for (group, indices) in self.block_indices.iter().enumerate() {
+            let gathered: Vec<f64> = indices.iter().map(|&global_a| gradient[global_a]).collect();
+            let y_g = solve_cholesky(&factors.d_lower[group], &gathered)?;
             for (i, value) in rhs_eta.iter_mut().enumerate() {
-                *value -= hessian[i][offset..offset + r]
+                let b_i: Vec<f64> = indices
                     .iter()
-                    .zip(&y_g)
-                    .map(|(b, x)| b * x)
-                    .sum::<f64>();
+                    .map(|&global_a| hessian[i][global_a])
+                    .collect();
+                *value -= b_i.iter().zip(&y_g).map(|(b, x)| b * x).sum::<f64>();
             }
             y.push(y_g);
         }
@@ -372,15 +434,16 @@ impl ModeLinearAlgebra for ArrowSchur {
         } else {
             solve_cholesky(&factors.s_lower, &rhs_eta)?
         };
-        let mut step = x_eta.clone();
-        for (group, y_g) in y.into_iter().enumerate() {
-            for (a, y_a) in y_g.into_iter().enumerate() {
+        let mut step = vec![0.0; self.dimension()];
+        step[..q].copy_from_slice(&x_eta);
+        for (group, indices) in self.block_indices.iter().enumerate() {
+            for (a, &global_a) in indices.iter().enumerate() {
                 let correction: f64 = factors.w[group]
                     .iter()
                     .zip(&x_eta)
                     .map(|(column, x)| column[a] * x)
                     .sum();
-                step.push(y_a - correction);
+                step[global_a] = y[group][a] - correction;
             }
         }
         Ok(step)
@@ -419,15 +482,19 @@ pub(crate) fn arrow_posterior_variance(
 ) -> Result<Vec<f64>> {
     let factors = arrow.factor(hessian)?;
     let q = arrow.q;
-    let mut variance =
+    let eta_variance =
         crate::posterior_variance::diagonal_of_inverse_from_cholesky(&factors.s_lower)?;
-    for (group, &r) in arrow.block_sizes.iter().enumerate() {
-        if r == 0 {
+    // Full global-order output, scattered at each leaf's own indices — see `newton_step`'s
+    // matching note (issue #81 Stage 2a phase 5b: nested leaves are not contiguous).
+    let mut variance = vec![0.0; arrow.dimension()];
+    variance[..q].copy_from_slice(&eta_variance);
+    for (group, indices) in arrow.block_indices.iter().enumerate() {
+        if indices.is_empty() {
             continue;
         }
         let d_inverse_diagonal =
             crate::posterior_variance::diagonal_of_inverse_from_cholesky(&factors.d_lower[group])?;
-        for (a, d_inverse) in d_inverse_diagonal.iter().enumerate().take(r) {
+        for (a, &global_a) in indices.iter().enumerate() {
             // Row `a` of `W_g` (length `q`): `factors.w[group]` stores `W_g` as `q` columns of
             // length `r`, so row `a` is column `j`'s `a`-th entry for every `j`.
             let w_row: Vec<f64> = (0..q).map(|j| factors.w[group][j][a]).collect();
@@ -437,7 +504,7 @@ pub(crate) fn arrow_posterior_variance(
                 let x = solve_cholesky(&factors.s_lower, &w_row)?;
                 w_row.iter().zip(&x).map(|(w, x)| w * x).sum::<f64>()
             };
-            variance.push((d_inverse + coupling_correction).max(0.0));
+            variance[global_a] = (d_inverse_diagonal[a] + coupling_correction).max(0.0);
         }
     }
     Ok(variance)
@@ -458,13 +525,49 @@ pub enum BlockSearchDirection {
     LookaheadJacobian,
 }
 
+/// For each occasion group `0..kappa_groups`, the sorted, deduplicated list of *global* period-
+/// group indices actually observed among this subject's own records (issue #81 Stage 2a phase
+/// 5b) — read directly off `(occasion_schedule.record_group, period_schedule.record_period_group)`
+/// rather than reasoned from occasion-instance/ordinal structure, so it is correct under
+/// `PooledByKey` sharing (where several ordinal occasion instances share one group) without its
+/// own separate case: an occasion group's own leaf, in [`ArrowSchur::nested_with_period`], must
+/// carry *every* period group any of its records ever belongs to. `period_schedule = None`
+/// returns `kappa_groups` empty lists.
+pub(crate) fn periods_nested_in_group(
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    kappa_groups: usize,
+) -> Vec<Vec<usize>> {
+    let mut periods_in_group: Vec<std::collections::BTreeSet<usize>> =
+        vec![std::collections::BTreeSet::new(); kappa_groups];
+    if let Some(period_schedule) = period_schedule {
+        for (&group, &period_group) in schedule
+            .record_group
+            .iter()
+            .zip(&period_schedule.record_period_group)
+        {
+            periods_in_group[group].insert(period_group);
+        }
+    }
+    periods_in_group
+        .into_iter()
+        .map(|set| set.into_iter().collect())
+        .collect()
+}
+
 /// Runs `block_elimination` for one subject (issue #52 Stage 2): a Newton search for a zero of the
 /// washout-truncated gradient (gradient-norm merit, step from `direction`), then the Laplace value
 /// from the exact conditional NLL there and the truncated Hessian's Schur-complement `logdet`.
+/// `period_schedule` (issue #81 Stage 2a phase 5b) extends the `TruncatedHessian` direction to a
+/// period-block model, with one nested arrow leaf per occasion group ([`periods_nested_in_group`],
+/// [`ArrowSchur::nested_with_period`]); `LookaheadJacobian` stays occasion-only until phase 5c
+/// (`truncated_gradient_jacobian_carrier`'s own explicit rejection).
+#[allow(clippy::too_many_arguments)]
 pub fn evaluate_subject_occasion_aware_block_elimination(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     direction: BlockSearchDirection,
     tolerance: f64,
     max_iterations: usize,
@@ -472,15 +575,25 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
 ) -> Result<BlockEliminationResult> {
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
+    let s = model.period_dimension();
     let k = schedule.group_count();
-    let n = q + r * k;
-    let arrow = ArrowSchur::uniform(q, r, k);
-    let trust_region = TrustRegion::from_prior(model, k);
+    let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let n = q + r * k + s * m;
+    let periods_in_group = periods_nested_in_group(schedule, period_schedule, k);
+    let arrow = ArrowSchur::nested_with_period(q, r, k, s, &periods_in_group);
+    let trust_region = TrustRegion::from_prior(model, k, m);
     let outcome = match direction {
         BlockSearchDirection::TruncatedHessian => newton_mode_search(
             |latent| {
-                washout_truncated_carrier(model, subject, schedule, latent, generic_ode_solver)
-                    .map(|(carrier, _)| carrier)
+                washout_truncated_carrier(
+                    model,
+                    subject,
+                    schedule,
+                    period_schedule,
+                    latent,
+                    generic_ode_solver,
+                )
+                .map(|(carrier, _)| carrier)
             },
             vec![0.0; n],
             tolerance,
@@ -509,8 +622,14 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     };
     // The Laplace value always pairs the exact NLL with the arrow `logdet` of the truncated Hessian,
     // re-evaluated at the mode (for `TruncatedHessian` this is the search's own last carrier).
-    let (carrier, diagnostics) =
-        washout_truncated_carrier(model, subject, schedule, &outcome.point, generic_ode_solver)?;
+    let (carrier, diagnostics) = washout_truncated_carrier(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        &outcome.point,
+        generic_ode_solver,
+    )?;
     let logdet = arrow.log_determinant(&carrier.hessian)?;
     let posterior_variance = arrow_posterior_variance(&carrier.hessian, &arrow)?;
     Ok(BlockEliminationResult {
@@ -522,7 +641,7 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
         converged: outcome.converged,
         termination: outcome.termination,
         gradient_norm: outcome.gradient_norm,
-        sensitivity_width: direction_sensitivity_width(direction, q, r),
+        sensitivity_width: direction_sensitivity_width(direction, q, r, s),
         full_latent_dimension: n,
         dropped_carry_over_sensitivity: diagnostics.dropped_carry_over_sensitivity,
         normalized_dropped_carry_over_sensitivity: diagnostics
@@ -530,15 +649,18 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
     })
 }
 
-/// The widest dual a block search with `direction` propagates.
+/// The widest dual a block search with `direction` propagates. `s` (issue #81 Stage 2a phase 5b)
+/// is the period tail's own width, not windowed by `direction` (see `DerivativeScope`'s doc
+/// comment) — `0` degenerates exactly to the pre-phase-5b widths.
 pub(crate) fn direction_sensitivity_width(
     direction: BlockSearchDirection,
     q: usize,
     r: usize,
+    s: usize,
 ) -> usize {
     match direction {
-        BlockSearchDirection::TruncatedHessian => q + r,
-        BlockSearchDirection::LookaheadJacobian => q + 2 * r,
+        BlockSearchDirection::TruncatedHessian => q + r + s,
+        BlockSearchDirection::LookaheadJacobian => q + 2 * r + s,
     }
 }
 
@@ -818,10 +940,11 @@ mod tests {
     use super::*;
     use crate::iov_test_support::*;
     use crate::occasion_execution::{
-        conditional_nll_occasion_aware_gradient_hessian, evaluate_subject_occasion_aware_laplace,
-        DenseDampedCholesky, OccasionAwareLaplaceResult,
+        conditional_nll_occasion_aware_gradient_hessian,
+        conditional_nll_occasion_aware_gradient_hessian_and_period,
+        evaluate_subject_occasion_aware_laplace, DenseDampedCholesky, OccasionAwareLaplaceResult,
     };
-    use crate::occasions::build_subject_schedule;
+    use crate::occasions::{build_subject_period_schedule, build_subject_schedule};
     use crate::ode::shift_kappa_blocks;
     use mantra_model::SecondOrderDual;
 
@@ -905,6 +1028,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &plan,
             &subject,
             &schedule,
+            None,
             BlockSearchDirection::LookaheadJacobian,
             1e-6,
             100,
@@ -971,6 +1095,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             plan,
             subject,
             schedule,
+            None,
             BlockSearchDirection::TruncatedHessian,
             1e-6,
             50,
@@ -1080,9 +1205,15 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         let subject = repeated_occasions_subject(1, 24.0, 6);
         let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
         let latent = [0.1, -0.2];
-        let (truncated, dropped) =
-            washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
-                .unwrap();
+        let (truncated, dropped) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
         let full = conditional_nll_occasion_aware_gradient_hessian(
             &plan,
             &subject,
@@ -1103,9 +1234,15 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         let subject = repeated_occasions_subject(3, 12.0, 4);
         let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
         let latent = [0.1, 0.2, -0.1, 0.05];
-        let (truncated, dropped) =
-            washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
-                .unwrap();
+        let (truncated, dropped) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
         let full = conditional_nll_occasion_aware_gradient_hessian(
             &plan,
             &subject,
@@ -1128,6 +1265,242 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         }
         // Values are never truncated.
         assert_eq!(truncated.conditional_nll, full.conditional_nll);
+    }
+
+    /// Issue #81 Stage 2a phase 5b: a single occasion holding a single period — no carry-over of
+    /// any kind is possible — makes `washout_truncated_carrier` exactly equal the full carrier,
+    /// one tier deeper than [`a_single_occasion_truncated_carrier_equals_the_full_carrier_bit_for_bit`].
+    #[test]
+    fn a_single_occasion_single_period_truncated_carrier_equals_the_full_carrier_bit_for_bit() {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let subject = period_iv_subject(1, 24.0, 6);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        assert_eq!(occasion_schedule.group_count(), 1);
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        assert_eq!(period_schedule.group_count(), 1);
+        let latent = [0.1, -0.2, 0.15];
+        let (truncated, dropped) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        let full = conditional_nll_occasion_aware_gradient_hessian_and_period(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(dropped.dropped_carry_over_sensitivity.is_empty());
+        assert_eq!(truncated.conditional_nll, full.conditional_nll);
+        assert_eq!(truncated.gradient, full.gradient);
+        assert_eq!(truncated.hessian, full.hessian);
+    }
+
+    /// Issue #81 Stage 2a phase 5b: the truncated Hessian's period-extended arrow shape holds
+    /// exactly — no cross-occasion kappa coupling, no cross-period rho coupling, and a genuine
+    /// nonzero kappa-rho coupling exactly where a period nests in an occasion, zero for every
+    /// other (occasion, period) pair — the direct analogue of
+    /// [`truncated_hessian_is_exactly_arrow_shaped_even_with_carry_over`] one tier deeper. Values
+    /// are never truncated, so the conditional NLL still matches the full pass exactly.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn truncated_hessian_with_period_has_kappa_rho_coupling_exactly_where_nested_and_zero_elsewhere(
+    ) {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let subject = period_iv_subject(4, 12.0, 3);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        assert_eq!(occasion_schedule.group_count(), 2);
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        assert_eq!(period_schedule.group_count(), 4);
+        let latent = [0.1, 0.2, -0.1, 0.05, -0.08, 0.12, -0.06];
+        let (truncated, _) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        let full = conditional_nll_occasion_aware_gradient_hessian_and_period(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        assert_eq!(truncated.conditional_nll, full.conditional_nll);
+        let q = plan.eta_dimension();
+        let r = plan.kappa_dimension();
+        let s = plan.period_dimension();
+        let k = occasion_schedule.group_count();
+        let periods_in_group =
+            periods_nested_in_group(&occasion_schedule, Some(&period_schedule), k);
+        let kappa_index = |g: usize| q + g * r;
+        let period_index = |h: usize| q + r * k + h * s;
+        // No cross-occasion kappa coupling.
+        for g1 in 0..k {
+            for g2 in 0..k {
+                if g1 != g2 {
+                    assert_eq!(
+                        truncated.hessian[kappa_index(g1)][kappa_index(g2)],
+                        0.0,
+                        "kappa {g1} vs {g2}"
+                    );
+                }
+            }
+        }
+        // No cross-period rho coupling.
+        for h1 in 0..period_schedule.group_count() {
+            for h2 in 0..period_schedule.group_count() {
+                if h1 != h2 {
+                    assert_eq!(
+                        truncated.hessian[period_index(h1)][period_index(h2)],
+                        0.0,
+                        "period {h1} vs {h2}"
+                    );
+                }
+            }
+        }
+        // kappa-rho coupling is nonzero exactly where a period nests in an occasion.
+        for g in 0..k {
+            for h in 0..period_schedule.group_count() {
+                let nested = periods_in_group[g].contains(&h);
+                let coupling = truncated.hessian[kappa_index(g)][period_index(h)];
+                if nested {
+                    assert!(coupling.abs() > 1e-8, "kappa {g} vs period {h}: {coupling}");
+                } else {
+                    assert_eq!(coupling, 0.0, "kappa {g} vs period {h}");
+                }
+            }
+        }
+    }
+
+    /// Issue #81 Stage 2a phase 5b: [`arrow_posterior_variance`] against dense inversion of the
+    /// same truncated Hessian, with a genuine period block present — the direct analogue of
+    /// [`arrow_posterior_variance_matches_dense_inversion_under_real_eta_kappa_coupling`] one tier
+    /// deeper, via [`ArrowSchur::nested_with_period`].
+    #[test]
+    fn arrow_with_period_posterior_variance_matches_dense_inversion() {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let subject = period_iv_subject(4, 12.0, 3);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        let latent = [0.1, 0.2, -0.1, 0.05, -0.08, 0.12, -0.06];
+        let (truncated, _) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        let q = plan.eta_dimension();
+        let r = plan.kappa_dimension();
+        let s = plan.period_dimension();
+        let k = occasion_schedule.group_count();
+        let periods_in_group =
+            periods_nested_in_group(&occasion_schedule, Some(&period_schedule), k);
+        let arrow = ArrowSchur::nested_with_period(q, r, k, s, &periods_in_group);
+        let arrow_variance = arrow_posterior_variance(&truncated.hessian, &arrow).unwrap();
+        let dense_variance = crate::posterior_variance::diagonal_of_inverse_from_cholesky(
+            &mantra_model::cholesky(&truncated.hessian).unwrap(),
+        )
+        .unwrap();
+        for (i, (a, d)) in arrow_variance.iter().zip(&dense_variance).enumerate() {
+            assert!(
+                (a - d).abs() <= 1e-8 * a.abs().max(*d).max(1.0),
+                "index {i}: arrow {a} vs dense {d}"
+            );
+        }
+    }
+
+    /// Issue #81 Stage 2a phase 5b: the default `Rtr` optimizer's own `TruncatedHessian` search
+    /// now converges on a genuinely period-wired subject instead of the explicit rejection every
+    /// prior phase left in place.
+    #[test]
+    fn block_elimination_converges_with_a_period_block() {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let subject = period_iv_subject(4, 12.0, 3);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        let result = evaluate_subject_occasion_aware_block_elimination(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            BlockSearchDirection::TruncatedHessian,
+            1e-8,
+            200,
+            Default::default(),
+        )
+        .unwrap();
+        assert!(result.converged, "{result:?}");
+        assert!(result.gradient_norm < 1e-6, "{}", result.gradient_norm);
+        assert_eq!(
+            result.full_latent_dimension,
+            plan.eta_dimension()
+                + plan.kappa_dimension() * occasion_schedule.group_count()
+                + plan.period_dimension() * period_schedule.group_count()
+        );
     }
 
     fn assert_carriers_match(
@@ -1249,6 +1622,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                     &plan,
                     &subject,
                     &schedule,
+                    None,
                     &latent,
                     Default::default(),
                     lookahead,
@@ -1322,13 +1696,29 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         let latent = [0.1, 0.25, -0.15];
         let full = full_carrier(&plan, &subject, &schedule, &latent);
         // Lookahead 2 keeps all three segments live; the tablet group owns two of them.
-        let (covering, _) =
-            truncated_carrier(&plan, &subject, &schedule, &latent, Default::default(), 2).unwrap();
+        let (covering, _) = truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+            2,
+        )
+        .unwrap();
         assert_carriers_match(&covering, &full, 1e-12, "pooled, lookahead 2");
         // Lookahead 1 drops the first tablet segment's carry-over into the last one, so the
         // tablet coordinate is visibly (not negligibly) different there.
-        let (short, _) =
-            truncated_carrier(&plan, &subject, &schedule, &latent, Default::default(), 1).unwrap();
+        let (short, _) = truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+            1,
+        )
+        .unwrap();
         assert!(
             (short.gradient[1] - full.gradient[1]).abs() > 1e-6,
             "short={} full={}",
@@ -1344,10 +1734,26 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
         let latent = [0.1, 0.2, -0.1, 0.05, 0.15];
         let full = full_carrier(&plan, &subject, &schedule, &latent);
-        let (arrow, _) =
-            truncated_carrier(&plan, &subject, &schedule, &latent, Default::default(), 0).unwrap();
-        let (banded, diagnostics) =
-            truncated_carrier(&plan, &subject, &schedule, &latent, Default::default(), 1).unwrap();
+        let (arrow, _) = truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+            0,
+        )
+        .unwrap();
+        let (banded, diagnostics) = truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+            1,
+        )
+        .unwrap();
         assert_eq!(diagnostics.dropped_carry_over_sensitivity.len(), 3);
         // The first switch has nothing old enough to drop; later ones drop two-segment carry-over.
         assert_eq!(diagnostics.dropped_carry_over_sensitivity[0], 0.0);
@@ -1392,8 +1798,16 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         let washout = repeated_occasions_subject(4, 168.0, 4);
         let schedule = build_subject_schedule(&every_dose_rule(), &washout).unwrap();
         let full = full_carrier(&plan, &washout, &schedule, &latent);
-        let (banded, _) =
-            truncated_carrier(&plan, &washout, &schedule, &latent, Default::default(), 1).unwrap();
+        let (banded, _) = truncated_carrier(
+            &plan,
+            &washout,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+            1,
+        )
+        .unwrap();
         assert_carriers_match(&banded, &full, 1e-10, "washout, lookahead 1");
     }
 
@@ -1467,6 +1881,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             plan,
             subject,
             schedule,
+            None,
             direction,
             tolerance,
             100,
@@ -1485,7 +1900,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         let n = latent.len();
         let h = 1e-5;
         let f = |point: &[f64]| {
-            washout_truncated_carrier(plan, subject, schedule, point, Default::default())
+            washout_truncated_carrier(plan, subject, schedule, None, point, Default::default())
                 .unwrap()
                 .0
                 .gradient
@@ -1526,9 +1941,15 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                 Default::default(),
             )
             .unwrap();
-            let (arrow, _) =
-                washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
-                    .unwrap();
+            let (arrow, _) = washout_truncated_carrier(
+                &plan,
+                &subject,
+                &schedule,
+                None,
+                &latent,
+                Default::default(),
+            )
+            .unwrap();
             let relative = match kernel {
                 Kernel::Analytical => 1e-12,
                 Kernel::GenericOde => 1e-8,
@@ -1591,9 +2012,15 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         )
         .unwrap()
         .hessian;
-        let (arrow, _) =
-            washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
-                .unwrap();
+        let (arrow, _) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
         let reference = finite_difference_jacobian(&plan, &subject, &schedule, &latent);
         let jacobian_error = max_abs_difference(&jacobian, &reference);
         let arrow_error = max_abs_difference(&arrow.hessian, &reference);
@@ -1617,9 +2044,15 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             Default::default(),
         )
         .unwrap();
-        let (arrow, _) =
-            washout_truncated_carrier(&plan, &subject, &schedule, &latent, Default::default())
-                .unwrap();
+        let (arrow, _) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &schedule,
+            None,
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
         // Carry-over is ~1e-14 of a dose; the largest entries are O(10²).
         assert_carriers_match(&jacobian, &arrow, 1e-8, "one-week washout");
     }
@@ -1783,6 +2216,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                 &plan,
                 &subject,
                 &schedule,
+                None,
                 &result.mode,
                 Default::default(),
             )
@@ -1922,8 +2356,13 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
     /// occasion-kappa-only approximation that drops the period-level random effect — locks in
     /// the "known residual gap phase 5 will close" behavior as a tested invariant rather than
     /// leaving it merely asserted in a doc comment.
+    /// A period-block model reaching `washout_truncated_carrier` with no period schedule supplied
+    /// is rejected explicitly (`split_latent`'s own validation, run before the pass) — genuinely
+    /// scheduled period support under `Truncated` scope landed in issue #81 Stage 2a phase 5b
+    /// (`a_single_occasion_single_period_truncated_carrier_equals_the_full_carrier_bit_for_bit`
+    /// and friends, below), so this is a missing-schedule guard now, not a blanket rejection.
     #[test]
-    fn truncated_carrier_rejects_a_period_block_model() {
+    fn truncated_carrier_rejects_a_period_block_model_with_no_period_schedule() {
         let plan = clearance_plan(Kernel::Analytical);
         let mut value = serde_json::to_value(&plan.model).unwrap();
         value["random_effects"]
@@ -1948,6 +2387,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &period_plan,
             &subject,
             &schedule,
+            None,
             &latent,
             Default::default(),
         )
