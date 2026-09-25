@@ -899,3 +899,65 @@ regimes (correlated multi-eta Omega + sparse per-subject sampling, ≤~3 observa
 documented as a known limitation where `Rtr` should be preferred. `LevenbergMarquardt` stays
 reachable only through the research harness (`calibration_ladder.rs`), never exposed at the
 `mantra fit` CLI surface.
+
+## 13. `population_mixture` support (issue #175)
+
+**Motivation.** Issue #175 (mixture models / N-cohort) reached every other `OptimizerKind` before
+this one; `JointSimultaneous` was the last holdout, previously written off as "structurally
+incompatible" (it takes joint `(theta, eta)` Newton steps and never profiles `eta` out, unlike the
+Louis'-identity combination `mixture_information.rs` builds for every other optimizer). Asked
+directly, the user rejected leaving this deferred and asked for it done.
+
+**The derivation.** `mixture_information.rs`'s combination — `sum_k P_ik*H_ik - sum_k
+P_ik*(g_ik-ḡ)(g_ik-ḡ)ᵀ` — is exactly the second derivative of `-logsumexp_k(ln w_k - f_ik)`,
+applied to *profiled* (theta-only, mode-converged) per-class quantities. The same identity applies
+one level earlier, to each class's own *unprofiled* `[theta; eta_ik]` quadratic model (`f_ik =
+conditional_nll_ik`, plus the Laplace merit's own logdet term), embedded in the enlarged per-subject
+state `[theta; eta_i1; ...; eta_iK]`. Full derivation, and the resulting dense per-subject block
+formulas (including the genuinely new `eta_ik`-`eta_il`, `k != l`, pure-responsibility-outer-product
+coupling term with no counterpart in the profiled path), are in `combine_mixture_classes`'s own doc
+comment (`crates/mantra-fit/src/joint_simultaneous.rs`). The arrow solver
+(`arrow_step`/`JointArrowOperator`/`BlockJacobiMetric`) needed no structural change — it already
+treated "this subject's own latent dimension" generically, so it accepts the enlarged `K*q` block
+directly. The per-subject-per-class SR1 secant model (`LogDetCurvature::Secant`) needed its own
+generalization: one `SecantLogDetModel` per class (each still `theta_dim + q`-dimensional, since
+the logdet term is exactly block-diagonal in class), not one joint model over the full `theta_dim +
+K*q` space — a single joint secant would introduce spurious cross-class curvature a generic SR1
+update has no reason to keep at zero.
+
+**Correctness evidence.** Two independent finite-difference oracle tests
+(`crates/mantra-fit/src/joint_simultaneous.rs`):
+`combine_mixture_classes_matches_finite_differences_off_mode` checks the combination formula in
+isolation, against hand-constructed exact-quadratic toy classes, at a genuinely off-mode point (no
+class at its own conditional mode) — both the gradient and the full Hessian, including the
+cross-class terms, match finite differences to `1e-6`/`1e-4`.
+`evaluate_mixture_matches_finite_differences_of_the_population_merit` and
+`evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms` check the
+same thing wired into a real PK model (`crates/mantra-fit/src/rtr.rs`'s own
+`mixture_recovery_fixture`), confirming `bind_mixture_class`/`subject_joint_blocks_at`/the logdet
+calls feed the formula the right per-class inputs. (One dead end on the way: an earlier version of
+the Hessian test used `LogDetCurvature::Excluded` and found a ~5% mismatch — not a bug, but
+`Excluded`'s own documented, intentional omission of the logdet term's curvature; switching the
+test to `LogDetCurvature::Exact`, which bakes that curvature in, matched to 8 significant figures.)
+
+**Recovery — a real, honest finding.** `fit_joint_simultaneous_recovers_separated_mixture_class_typical_clearances`
+(`crates/mantra-fit/src/rtr.rs`) is the primary evidence, on the same 2-class
+one-compartment-oral fixture `population_mixture_recovery.rs` uses. A `±0.2` start (this suite's
+own offset for `Lbfgs`/`Euclidean`/`Rbfgs`'s analogous recovery tests) leaves it stuck: the trust
+region collapses at a nonzero gradient (`~230-560`) well short of separating the two classes,
+independent of `PerSubjectSafeguard`/`LogDetCurvature` choice — confirmed via the two FD oracle
+tests above that this is not a derivation or wiring bug. This matches, rather than contradicts,
+`JointSimultaneous`'s own already-documented Tier-2-style convergence-budget gap (§10-12 above):
+mixture fitting's early-iteration class ambiguity (every subject's posterior responsibility near
+0.5/0.5 before separation starts) is exactly the near-degenerate regime this method already
+struggles with, non-mixture or not. A materially more informative `±2.5` start (still short of the
+exact truth) recovers cleanly, in well under 60 iterations, through the shipped production config.
+**The honest characterization is "works, but needs a better starting point than `Rtr`/`Lbfgs` do on
+this fixture," not "broken."**
+
+**Scope.** `MixtureWeights::Fit` is out of scope for this round — `theta_order_to_coordinates`
+has no weight-simplex chart wired into this module's joint state yet
+(`reject_population_mixture_fit_weights_for_joint_simultaneous` rejects it explicitly). This is
+flagged as a tractable follow-on (the weight simplex's own derivatives don't involve `eta`, so they
+need no change to `combine_mixture_classes`), not a permanent boundary — not attempted this round
+purely for scope.
