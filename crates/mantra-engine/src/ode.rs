@@ -2707,6 +2707,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
     latent: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
@@ -2714,11 +2715,28 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let k = schedule.group_count();
-    if latent.len() != q + r * k {
+    let s = model.period_dimension();
+    if s > 0 && period_schedule.is_none() {
+        return Err(MantraError::Validation(
+            "model declares a period-level random-effect block but no period schedule was \
+supplied to simulate_subject_ode_occasion_aware_forward"
+                .into(),
+        ));
+    }
+    if s > 0 && model.resolves_doses_at_execution() {
+        return Err(MantraError::Unsupported(
+            "occasion-aware execution-time dose resolution (issue #99) is not yet supported \
+together with a period-level random-effect block (issue #81 Stage 2a): dose contexts are keyed \
+per occasion group, not per (occasion, period) pair"
+                .into(),
+        ));
+    }
+    let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
+    let expected = q + r * k + s * m;
+    if latent.len() != expected {
         return Err(MantraError::Validation(format!(
-            "latent dimension {} does not match [eta; kappa] dimension {} (q={q}, r={r}, K={k})",
+            "latent dimension {} does not match [eta; kappa; period] dimension {expected} (q={q}, r={r}, K={k}, s={s}, M={m})",
             latent.len(),
-            q + r * k
         )));
     }
     let eta = &latent[..q];
@@ -2743,7 +2761,20 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             &latent[q + group * r..q + (group + 1) * r]
         }
     };
-    let seed_random = |group: usize| -> BTreeMap<SemanticId, ForwardValue> {
+    let period_base = q + r * k;
+    let empty_period: [f64; 0] = [];
+    let group_period_kappa = |period_group: usize| -> &[f64] {
+        if s == 0 || period_group >= m {
+            &empty_period
+        } else {
+            &latent[period_base + period_group * s..period_base + (period_group + 1) * s]
+        }
+    };
+    // Issue #81 Stage 2a phase 3b: `period_group` is a *global* period-group index (already
+    // resolved by `build_subject_period_schedule`'s own numbering), appended to the same flat
+    // `random` map after the occasion kappa block. `s == 0` (no period block) makes this chain
+    // empty, degenerating bit for bit.
+    let seed_random = |group: usize, period_group: usize| -> BTreeMap<SemanticId, ForwardValue> {
         model
             .eta_ids
             .iter()
@@ -2756,26 +2787,37 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
                     .flat_map(|occasion_block| occasion_block.kappa_ids.iter().cloned())
                     .zip(group_kappa(group).iter().copied()),
             )
+            .chain(
+                model
+                    .period_block
+                    .iter()
+                    .flat_map(|period_block| period_block.kappa_ids.iter().cloned())
+                    .zip(group_period_kappa(period_group).iter().copied()),
+            )
             .map(|(id, value)| (id, ForwardValue::constant(value, 0)))
             .collect()
     };
 
     // A model with `dose_values` keeps each dose at its nominal time and resolves its bolus against
-    // the pre-dose amounts under the parameters of the dose's own occasion group (issue #99).
+    // the pre-dose amounts under the parameters of the dose's own occasion group (issue #99). Dose
+    // contexts are keyed by occasion group only — safe because the guard above rejects a model
+    // that both resolves doses at execution time and declares a period block.
     let lowered = crate::occasions::grouped_execution_stream(model, subject, schedule)?;
+    let periods = crate::occasions::period_groups_for_stream(&lowered, subject, period_schedule)?;
     let contexts = crate::occasions::group_dose_contexts(k, |group| {
         Ok(crate::dose_events::styles::seeded(
             model,
             &fixed,
-            &seed_random(group),
+            &seed_random(group, 0),
         ))
     })?;
     let mut scheduler =
         crate::dose_events::EventScheduler::<ForwardValue>::for_groups(model, &lowered.events);
     let mut active_group = lowered.groups.first().copied().unwrap_or(0);
-    let mut random = seed_random(active_group);
-    // The baseline is re-evaluated with the active group's kappa at time zero and at every reset
-    // (issue #105), never carried from an earlier occasion.
+    let mut active_period_group = periods.first().copied().unwrap_or(0);
+    let mut random = seed_random(active_group, active_period_group);
+    // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
+    // and at every reset (issue #105), never carried from an earlier occasion or period.
     let initial = model.initial_state_forward(&fixed, &random, 0)?;
     let mut state = OdeState {
         compartments: (0..n)
@@ -2791,10 +2833,10 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
     let groups = &lowered.groups;
     let mut i = 0usize;
     while i < events.len() {
-        if groups[i] != active_group {
-            // The interval ending at the switch belongs to the *outgoing* group: integrate it
-            // under that group's parameters before reseeding (see the matching comment in
-            // `occasion_execution::simulate_subject_occasion_aware`).
+        if groups[i] != active_group || periods[i] != active_period_group {
+            // The interval ending at the switch belongs to the *outgoing* (occasion, period)
+            // pair: integrate it under that pair's parameters before reseeding (see the matching
+            // comment in `occasion_execution::simulate_subject_occasion_aware_with_period`).
             state = solve_ode_segment_value_only(
                 ode,
                 &plan,
@@ -2806,10 +2848,14 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
                 &BTreeMap::new(),
             )?;
             active_group = groups[i];
-            random = seed_random(active_group);
+            active_period_group = periods[i];
+            random = seed_random(active_group, active_period_group);
         }
         let run_start = i;
-        while i < events.len() && groups[i] == active_group && is_observation_like(&events[i].event)
+        while i < events.len()
+            && groups[i] == active_group
+            && periods[i] == active_period_group
+            && is_observation_like(&events[i].event)
         {
             i += 1;
         }
@@ -6500,6 +6546,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
     latent: &[f64],
     solver: GenericOdeSolverPolicy,
     order: telemetry::SolveOrder,
@@ -6507,15 +6554,20 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     fixed_dim: usize,
 ) -> Result<OccasionSecondOrderPass> {
     debug_assert!(fixed_dim == 0 || matches!(scope, DerivativeScope::Full));
+    // A period-block model reaching Truncated scope, or reaching this function without a period
+    // schedule at all, is rejected by `occasion_execution::occasion_aware_second_order_pass_with_fixed`
+    // (this function's only caller) before dispatch — both invariants hold here already.
     let ode = generic_ode_kernel(model)?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let k = schedule.group_count();
-    if latent.len() != q + r * k {
+    let s = model.period_dimension();
+    let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
+    if latent.len() != q + r * k + s * m {
         return Err(MantraError::Validation(format!(
-            "latent dimension {} does not match [eta; kappa] dimension {} (q={q}, r={r}, K={k})",
+            "latent dimension {} does not match [eta; kappa; period] dimension {} (q={q}, r={r}, K={k}, s={s}, M={m})",
             latent.len(),
-            q + r * k
+            q + r * k + s * m
         )));
     }
     let eta = &latent[..q];
@@ -6551,59 +6603,94 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
             &latent[q + group * r..q + (group + 1) * r]
         }
     };
-    let seed_random = |group: usize| -> BTreeMap<SemanticId, SecondOrderDual> {
-        let mut random = BTreeMap::new();
-        for (index, id) in model.eta_ids.iter().cloned().enumerate() {
-            let mut gradient = vec![0.0; width];
-            gradient[fixed_dim + index] = 1.0;
-            random.insert(
-                id,
-                SecondOrderDual {
-                    value: eta[index],
-                    gradient,
-                    hessian: vec![vec![0.0; width]; width],
-                },
-            );
+    let period_base = q + r * k;
+    let empty_period: [f64; 0] = [];
+    let group_period_kappa = |period_group: usize| -> &[f64] {
+        if s == 0 || period_group >= m {
+            &empty_period
+        } else {
+            &latent[period_base + period_group * s..period_base + (period_group + 1) * s]
         }
-        if let Some(occasion_block) = &model.occasion_block {
-            let kappa = group_kappa(group);
-            for (offset, id) in occasion_block.kappa_ids.iter().cloned().enumerate() {
-                let global_index = if let DerivativeScope::Truncated { lookahead } = scope {
-                    fixed_dim + q + lookahead * r + offset
-                } else {
-                    fixed_dim + q + group * r + offset
-                };
+    };
+    let seed_random =
+        |group: usize, period_group: usize| -> BTreeMap<SemanticId, SecondOrderDual> {
+            let mut random = BTreeMap::new();
+            for (index, id) in model.eta_ids.iter().cloned().enumerate() {
                 let mut gradient = vec![0.0; width];
-                gradient[global_index] = 1.0;
+                gradient[fixed_dim + index] = 1.0;
                 random.insert(
                     id,
                     SecondOrderDual {
-                        value: kappa[offset],
+                        value: eta[index],
                         gradient,
                         hessian: vec![vec![0.0; width]; width],
                     },
                 );
             }
-        }
-        random
-    };
+            if let Some(occasion_block) = &model.occasion_block {
+                let kappa = group_kappa(group);
+                for (offset, id) in occasion_block.kappa_ids.iter().cloned().enumerate() {
+                    let global_index = if let DerivativeScope::Truncated { lookahead } = scope {
+                        fixed_dim + q + lookahead * r + offset
+                    } else {
+                        fixed_dim + q + group * r + offset
+                    };
+                    let mut gradient = vec![0.0; width];
+                    gradient[global_index] = 1.0;
+                    random.insert(
+                        id,
+                        SecondOrderDual {
+                            value: kappa[offset],
+                            gradient,
+                            hessian: vec![vec![0.0; width]; width],
+                        },
+                    );
+                }
+            }
+            // Issue #81 Stage 2a phase 3b: appended after the entire occasion kappa block, one
+            // uniform-`s`-wide slot per *global* period group. Only ever reached with `s > 0` under
+            // `DerivativeScope::Full` (see this function's own guard note above), so no `Truncated`
+            // branch is needed here — the occasion-kappa `Truncated` arm above is unaffected.
+            if let Some(period_block) = &model.period_block {
+                let period = group_period_kappa(period_group);
+                for (offset, id) in period_block.kappa_ids.iter().cloned().enumerate() {
+                    let global_index = fixed_dim + period_base + period_group * s + offset;
+                    let mut gradient = vec![0.0; width];
+                    gradient[global_index] = 1.0;
+                    random.insert(
+                        id,
+                        SecondOrderDual {
+                            value: period[offset],
+                            gradient,
+                            hessian: vec![vec![0.0; width]; width],
+                        },
+                    );
+                }
+            }
+            random
+        };
 
     // Each group's dose context is seeded exactly like the group's own `random` map, already at
-    // this pass's global width (issue #99).
+    // this pass's global width (issue #99). Dose contexts are keyed by occasion group only, safe
+    // because this function's caller rejects a model that both resolves doses at execution time
+    // and declares a period block.
     let lowered = crate::occasions::grouped_execution_stream(model, subject, schedule)?;
+    let periods = crate::occasions::period_groups_for_stream(&lowered, subject, period_schedule)?;
     let contexts = crate::occasions::group_dose_contexts(k, |group| {
         Ok(crate::dose_events::styles::seeded(
             model,
             &fixed,
-            &seed_random(group),
+            &seed_random(group, 0),
         ))
     })?;
     let mut scheduler =
         crate::dose_events::EventScheduler::<SecondOrderDual>::for_groups(model, &lowered.events);
     let mut active_group = lowered.groups.first().copied().unwrap_or(0);
-    let mut random = seed_random(active_group);
-    // The baseline is re-evaluated with the active group's kappa at time zero and at every reset
-    // (issue #105). `random` is already at the pass's global width, so no embedding is needed.
+    let mut active_period_group = periods.first().copied().unwrap_or(0);
+    let mut random = seed_random(active_group, active_period_group);
+    // The baseline is re-evaluated with the active (occasion, period) pair's kappa at time zero
+    // and at every reset (issue #105). `random` is already at the pass's global width, so no
+    // embedding is needed.
     let initial = model.initial_state_forward(&fixed, &random, width)?;
     let mut state = OdeStateSecondOrder {
         compartments: (0..n_compartments)
@@ -6628,10 +6715,10 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     let groups = &lowered.groups;
     let mut i = 0usize;
     while i < events.len() {
-        if groups[i] != active_group {
-            // The interval ending at the switch belongs to the *outgoing* group: integrate it
-            // under that group's parameters before reseeding (see the matching comment in
-            // `occasion_execution::simulate_subject_occasion_aware`).
+        if groups[i] != active_group || periods[i] != active_period_group {
+            // The interval ending at the switch belongs to the *outgoing* (occasion, period)
+            // pair: integrate it under that pair's parameters before reseeding (see the matching
+            // comment in `occasion_execution::simulate_subject_occasion_aware_with_period`).
             state = solve_ode_segment_second_order(
                 ode,
                 &plan,
@@ -6653,10 +6740,14 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                 live.enter(groups[i]);
             }
             active_group = groups[i];
-            random = seed_random(active_group);
+            active_period_group = periods[i];
+            random = seed_random(active_group, active_period_group);
         }
         let run_start = i;
-        while i < events.len() && groups[i] == active_group && is_observation_like(&events[i].event)
+        while i < events.len()
+            && groups[i] == active_group
+            && periods[i] == active_period_group
+            && is_observation_like(&events[i].event)
         {
             i += 1;
         }

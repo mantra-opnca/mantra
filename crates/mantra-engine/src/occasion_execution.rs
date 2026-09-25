@@ -120,9 +120,7 @@ pub fn simulate_subject_occasion_aware(
 }
 
 /// [`simulate_subject_occasion_aware`], threading a period schedule (issue #81 Stage 2a phase
-/// 3b): the one-compartment analytical kernel is genuinely period-aware; `generic_ode` isn't yet
-/// (phase 3b-iv) and stays on its existing, period-blind entry point, which explicitly rejects a
-/// period-extended `latent` via its own dimension check rather than silently ignoring it.
+/// 3b): both the one-compartment analytical kernel and `generic_ode` are genuinely period-aware.
 ///
 /// **Known interim gap, not a silent one:** a model that both resolves doses at execution time
 /// (`dose_values`, issue #99) and declares a period-level block is rejected explicitly here —
@@ -410,6 +408,7 @@ extravascular dose"
                 model,
                 subject,
                 schedule,
+                period_schedule,
                 latent,
                 generic_ode_solver,
             )
@@ -1032,6 +1031,7 @@ extravascular dose"
                 model,
                 subject,
                 schedule,
+                period_schedule,
                 latent,
                 generic_ode_solver,
                 crate::telemetry::SolveOrder::Second,
@@ -4716,8 +4716,28 @@ mod tests {
     /// Issue #81 Stage 2a phase 3b: a period-level block (`KAPPA_PERIOD`) nested inside the
     /// occasion-level block (`KAPPA_CL`), both reaching `CL_i`, so kernel execution's period
     /// threading has a genuine, observable cross-derivative to get wrong. `cl_value` lets a caller
-    /// perturb the fixed effect's own log-chart coordinate for a finite-difference check.
-    fn period_iov_plan(cl_value: f64) -> ExecutableModelPlan {
+    /// perturb the fixed effect's own log-chart coordinate for a finite-difference check; `kernel`
+    /// picks the analytical kernel or an equivalent `generic_ode` (issue #81 Stage 2a phase 3b-iv).
+    fn period_iov_plan(
+        cl_value: f64,
+        kernel: crate::iov_test_support::Kernel,
+    ) -> ExecutableModelPlan {
+        let (component, prediction) = match kernel {
+            crate::iov_test_support::Kernel::Analytical => (
+                serde_json::json!({"kind": "one_compartment_linear", "id": "PK",
+                    "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}),
+                serde_json::json!("central_concentration"),
+            ),
+            crate::iov_test_support::Kernel::GenericOde => (
+                serde_json::json!({"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                    "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                        {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
+                        {"op": "state", "id": "Central"}
+                    ]}}],
+                    "dosing": {"mode": "direct", "dose_compartment": "Central"}}),
+                serde_json::json!({"compartment": {"id": "Central"}}),
+            ),
+        };
         let package = serde_json::json!({
             "schema_version": "mantra.model-package/v1alpha5",
             "scientific_model": {
@@ -4750,12 +4770,9 @@ mod tests {
                             {"op": "random_effect", "id": "KAPPA_PERIOD"}]}}]}},
                     {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
                 ],
-                "components": [
-                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
-                     "clearance": "CL_i", "volume": "V_i"}
-                ],
+                "components": [component],
                 "endpoints": [
-                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                    {"id": "DV", "component": "PK", "prediction": prediction,
                      "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
                 ]
             },
@@ -4860,60 +4877,91 @@ mod tests {
     #[test]
     fn occasion_aware_second_order_pass_with_period_matches_finite_differences_of_the_value_only_pass(
     ) {
-        let plan = period_iov_plan(4.0);
-        let subject = period_iov_subject();
-        let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
-        let latent = period_iov_latent();
-        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        // `step`/`tol` are looser for `generic_ode`: diffsol's own BDF solver tolerance, not exact
+        // arithmetic, is the limiting factor there (matches this file's other generic_ode/
+        // analytical FD-tolerance pairing convention).
+        for (kernel, step, tol) in [
+            (
+                crate::iov_test_support::Kernel::Analytical,
+                1e-6_f64,
+                1e-4_f64,
+            ),
+            (
+                crate::iov_test_support::Kernel::GenericOde,
+                1e-4_f64,
+                1e-3_f64,
+            ),
+        ] {
+            let plan = period_iov_plan(4.0, kernel);
+            let subject = period_iov_subject();
+            let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+            let latent = period_iov_latent();
+            let solver = mantra_model::GenericOdeSolverPolicy::default();
+            // `generic_ode`'s value-only and second-order passes each run their own independent
+            // diffsol BDF solve (`solver.value_only` vs `solver.second_order`), so even a
+            // conceptually identical quantity picks up a tiny, nonzero solver-tolerance difference
+            // between the two paths — the analytical kernel's closed form has no such gap.
+            let close = |a: f64, b: f64| {
+                if matches!(kernel, crate::iov_test_support::Kernel::Analytical) {
+                    a == b
+                } else {
+                    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+                }
+            };
 
-        let predict = |latent: &[f64]| -> Vec<f64> {
-            simulate_subject_occasion_aware_with_period(
-                &plan,
-                &subject,
-                &occasion_schedule,
-                Some(&period_schedule),
-                latent,
-                solver,
-            )
-            .unwrap()
-            .into_iter()
-            .map(|prediction| prediction.prediction)
-            .collect()
-        };
-        let baseline_predictions = predict(&latent);
-        assert_eq!(baseline_predictions.len(), 5); // 5 observation records.
+            let predict = |latent: &[f64]| -> Vec<f64> {
+                simulate_subject_occasion_aware_with_period(
+                    &plan,
+                    &subject,
+                    &occasion_schedule,
+                    Some(&period_schedule),
+                    latent,
+                    solver,
+                )
+                .unwrap()
+                .into_iter()
+                .map(|prediction| prediction.prediction)
+                .collect()
+            };
+            let baseline_predictions = predict(&latent);
+            assert_eq!(baseline_predictions.len(), 5, "{kernel:?}"); // 5 observation records.
 
-        let sensitivities =
-            simulate_subject_occasion_aware_with_second_order_sensitivities_and_period(
-                &plan,
-                &subject,
-                &occasion_schedule,
-                Some(&period_schedule),
-                &latent,
-                solver,
-            )
-            .unwrap();
-        assert_eq!(sensitivities.len(), 5);
-        for (row, sensitivity) in sensitivities.iter().enumerate() {
-            assert_eq!(sensitivity.eta_gradient.len(), latent.len());
-            assert_eq!(baseline_predictions[row], sensitivity.prediction.prediction);
-        }
-
-        let step = 1e-6;
-        for coordinate in 0..latent.len() {
-            let mut plus = latent.clone();
-            let mut minus = latent.clone();
-            plus[coordinate] += step;
-            minus[coordinate] -= step;
-            let predictions_plus = predict(&plus);
-            let predictions_minus = predict(&minus);
-            for row in 0..sensitivities.len() {
-                let fd = (predictions_plus[row] - predictions_minus[row]) / (2.0 * step);
-                let analytic = sensitivities[row].eta_gradient[coordinate];
+            let sensitivities =
+                simulate_subject_occasion_aware_with_second_order_sensitivities_and_period(
+                    &plan,
+                    &subject,
+                    &occasion_schedule,
+                    Some(&period_schedule),
+                    &latent,
+                    solver,
+                )
+                .unwrap();
+            assert_eq!(sensitivities.len(), 5, "{kernel:?}");
+            for (row, sensitivity) in sensitivities.iter().enumerate() {
+                assert_eq!(sensitivity.eta_gradient.len(), latent.len(), "{kernel:?}");
                 assert!(
-                    (analytic - fd).abs() < 1e-4 * fd.abs().max(1.0),
-                    "row {row}, coordinate {coordinate}: analytic {analytic} vs fd {fd}"
+                    close(baseline_predictions[row], sensitivity.prediction.prediction),
+                    "{kernel:?}: {} vs {}",
+                    baseline_predictions[row],
+                    sensitivity.prediction.prediction
                 );
+            }
+
+            for coordinate in 0..latent.len() {
+                let mut plus = latent.clone();
+                let mut minus = latent.clone();
+                plus[coordinate] += step;
+                minus[coordinate] -= step;
+                let predictions_plus = predict(&plus);
+                let predictions_minus = predict(&minus);
+                for row in 0..sensitivities.len() {
+                    let fd = (predictions_plus[row] - predictions_minus[row]) / (2.0 * step);
+                    let analytic = sensitivities[row].eta_gradient[coordinate];
+                    assert!(
+                        (analytic - fd).abs() < tol * fd.abs().max(1.0),
+                        "{kernel:?}: row {row}, coordinate {coordinate}: analytic {analytic} vs fd {fd}"
+                    );
+                }
             }
         }
     }
@@ -4928,51 +4976,35 @@ mod tests {
     #[test]
     fn simulate_subject_occasion_aware_with_joint_sensitivities_and_period_matches_the_plain_pass_and_finite_differences(
     ) {
-        let cl = 4.0;
-        let plan = period_iov_plan(cl);
-        let subject = period_iov_subject();
-        let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
-        let latent = period_iov_latent();
-        let solver = mantra_model::GenericOdeSolverPolicy::default();
+        for (kernel, step, tol) in [
+            (
+                crate::iov_test_support::Kernel::Analytical,
+                1e-6_f64,
+                1e-4_f64,
+            ),
+            (
+                crate::iov_test_support::Kernel::GenericOde,
+                1e-4_f64,
+                1e-3_f64,
+            ),
+        ] {
+            // See the matching `close` note in the sibling FD test above: `generic_ode`'s plain
+            // and joint passes each run their own independent diffsol solve.
+            let close = |a: f64, b: f64| {
+                if matches!(kernel, crate::iov_test_support::Kernel::Analytical) {
+                    a == b
+                } else {
+                    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+                }
+            };
+            let cl = 4.0;
+            let plan = period_iov_plan(cl, kernel);
+            let subject = period_iov_subject();
+            let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+            let latent = period_iov_latent();
+            let solver = mantra_model::GenericOdeSolverPolicy::default();
 
-        let plain = simulate_subject_occasion_aware_with_second_order_sensitivities_and_period(
-            &plan,
-            &subject,
-            &occasion_schedule,
-            Some(&period_schedule),
-            &latent,
-            solver,
-        )
-        .unwrap();
-        let joint = simulate_subject_occasion_aware_with_joint_sensitivities_and_period(
-            &plan,
-            &subject,
-            &occasion_schedule,
-            Some(&period_schedule),
-            &latent,
-            solver,
-        )
-        .unwrap();
-        assert_eq!(plain.len(), joint.len());
-        let p = plan.fixed_parameter_ids.len();
-        for (plain_record, joint_record) in plain.iter().zip(&joint) {
-            assert_eq!(joint_record.latent_gradient.len(), latent.len());
-            assert_eq!(joint_record.fixed_log_gradient.len(), p);
-            assert_eq!(plain_record.eta_gradient, joint_record.latent_gradient);
-        }
-
-        // Finite-difference `fixed_log_gradient` at the last prediction (row 9, after both the
-        // occasion switch at row 6 and the period switch at row 8) over CL's own log-chart
-        // coordinate: CL(+-eps) = CL * exp(+-eps).
-        let cl_index = plan
-            .fixed_parameter_ids
-            .iter()
-            .position(|id| id.0 == "CL")
-            .unwrap();
-        let step: f64 = 1e-6;
-        let predict_last = |cl_value: f64| -> f64 {
-            let plan = period_iov_plan(cl_value);
-            simulate_subject_occasion_aware_with_period(
+            let plain = simulate_subject_occasion_aware_with_second_order_sensitivities_and_period(
                 &plan,
                 &subject,
                 &occasion_schedule,
@@ -4980,19 +5012,66 @@ mod tests {
                 &latent,
                 solver,
             )
-            .unwrap()
-            .last()
-            .unwrap()
-            .prediction
-        };
-        let plus = predict_last(cl * step.exp());
-        let minus = predict_last(cl * (-step).exp());
-        let fd = (plus - minus) / (2.0 * step);
-        let analytic = joint.last().unwrap().fixed_log_gradient[cl_index];
-        assert!(
-            (analytic - fd).abs() < 1e-4 * fd.abs().max(1.0),
-            "analytic {analytic} vs fd {fd}"
-        );
+            .unwrap();
+            let joint = simulate_subject_occasion_aware_with_joint_sensitivities_and_period(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                solver,
+            )
+            .unwrap();
+            assert_eq!(plain.len(), joint.len(), "{kernel:?}");
+            let p = plan.fixed_parameter_ids.len();
+            for (plain_record, joint_record) in plain.iter().zip(&joint) {
+                assert_eq!(
+                    joint_record.latent_gradient.len(),
+                    latent.len(),
+                    "{kernel:?}"
+                );
+                assert_eq!(joint_record.fixed_log_gradient.len(), p, "{kernel:?}");
+                for (a, b) in plain_record
+                    .eta_gradient
+                    .iter()
+                    .zip(&joint_record.latent_gradient)
+                {
+                    assert!(close(*a, *b), "{kernel:?}: {a} vs {b}");
+                }
+            }
+
+            // Finite-difference `fixed_log_gradient` at the last prediction (row 9, after both
+            // the occasion switch at row 6 and the period switch at row 8) over CL's own
+            // log-chart coordinate: CL(+-eps) = CL * exp(+-eps).
+            let cl_index = plan
+                .fixed_parameter_ids
+                .iter()
+                .position(|id| id.0 == "CL")
+                .unwrap();
+            let predict_last = |cl_value: f64| -> f64 {
+                let plan = period_iov_plan(cl_value, kernel);
+                simulate_subject_occasion_aware_with_period(
+                    &plan,
+                    &subject,
+                    &occasion_schedule,
+                    Some(&period_schedule),
+                    &latent,
+                    solver,
+                )
+                .unwrap()
+                .last()
+                .unwrap()
+                .prediction
+            };
+            let plus = predict_last(cl * step.exp());
+            let minus = predict_last(cl * (-step).exp());
+            let fd = (plus - minus) / (2.0 * step);
+            let analytic = joint.last().unwrap().fixed_log_gradient[cl_index];
+            assert!(
+                (analytic - fd).abs() < tol * fd.abs().max(1.0),
+                "{kernel:?}: analytic {analytic} vs fd {fd}"
+            );
+        }
     }
 
     /// Issue #81 Stage 2a phase 3b: a period-blind model (no `Period` block at all) run through

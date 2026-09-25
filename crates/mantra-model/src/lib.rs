@@ -12809,10 +12809,11 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                             )
                         })
                         .collect();
-                    // Includes the occasion block's kappa ids at 0.0 too (issue #52 Stage 2), so a
-                    // generic_ode component whose derivatives reference kappa still gets the tape-
-                    // vs-tree-walk cross-check below — that check is orthogonal to Phase 3's real
-                    // derivative-width occasion plumbing, since it only evaluates values (width 0).
+                    // Includes the occasion block's kappa ids, and (issue #81 Stage 2a) the
+                    // period block's own kappa ids, at 0.0 too, so a generic_ode component whose
+                    // derivatives reference kappa or period still gets the tape-vs-tree-walk
+                    // cross-check below — that check is orthogonal to the real derivative-width
+                    // occasion/period plumbing, since it only evaluates values (width 0).
                     let random: BTreeMap<_, _> =
                         plan.eta_ids
                             .iter()
@@ -12820,6 +12821,11 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                             .chain(plan.occasion_block.iter().flat_map(|occasion_block| {
                                 occasion_block.kappa_ids.iter().cloned()
                             }))
+                            .chain(
+                                plan.period_block.iter().flat_map(|period_block| {
+                                    period_block.kappa_ids.iter().cloned()
+                                }),
+                            )
                             .map(|id| (id, ForwardValue::constant(0.0, 0)))
                             .collect();
                     let state: BTreeMap<_, _> = ode
