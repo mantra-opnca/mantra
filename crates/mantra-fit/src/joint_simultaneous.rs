@@ -1272,6 +1272,7 @@ pub fn fit_joint_simultaneous_experimental(
         trace.clone(),
         &empty_exclusions,
         None,
+        None,
     )?;
     let marginal_objective = marginal_fit.objective;
     let mut final_eta_distance_to_modes: f64 = 0.0;

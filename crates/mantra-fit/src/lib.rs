@@ -54,7 +54,7 @@ pub use uncertainty::{
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
     compute_population_diagnostics, evaluate_population, evaluate_population_with_cache,
-    evaluate_population_with_predicted_seed, solve_cholesky, DiagnosticsConfig,
+    evaluate_population_with_predicted_seed, solve_cholesky, DiagnosticsConfig, MixtureModeCache,
     PopulationDiagnostics, PopulationEvaluation, SubjectModeCache,
 };
 use mantra_information::{
@@ -66,6 +66,7 @@ use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     population_observed_hessian_decomposition, MonteCarloMetricBlocks, SubjectSensitivityMap,
 };
 use mantra_manifolds::{symmetric_eigenvalues, SpdPoint};
@@ -1410,13 +1411,18 @@ fn evaluate_cached_closure(
 /// closure evaluates at a single point, not perturbations of it.
 ///
 /// `cache`, when present, warm-starts each subject's conditional-mode search on a
-/// `CLOSURE_CACHE` miss (issue #118), instead of it restarting from zero.
+/// `CLOSURE_CACHE` miss (issue #118), instead of it restarting from zero. `mixture_cache`, when the
+/// plan is a `population_mixture` plan, gives each class's own conditional-mode search the same
+/// cross-outer-iteration warm start under `FullImplicitClosure` (issue #175 — previously always
+/// cold-started every class on every call, even outside the `eta_predictor` extension this
+/// threading was added for); unused under `ImplicitAdjoint`, which never accepts a cache at all.
 pub(crate) fn full_gradient(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
+    mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<JointCoordinates> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
@@ -1433,7 +1439,10 @@ pub(crate) fn full_gradient(
             LaplaceGradientBackend::FullImplicitClosure => {
                 let closure =
                     population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                        &candidate, population, policy, None,
+                        &candidate,
+                        population,
+                        policy,
+                        mixture_cache,
                     )?;
                 record_unconverged_closure_subjects(&closure.unconverged_subjects);
                 record_damped_closure_subjects(&closure.damped_subjects);
@@ -1500,15 +1509,59 @@ returned no weight block (issue #175)"
 /// `evaluate_cached_closure` would, so a same-iteration `omega_and_residual_diagonal_curvature`/
 /// `block_diagonal_curvature` call at the identical coordinate still hits the memo instead of
 /// redoing the third/fourth-order tensor assembly (see `CLOSURE_CACHE`'s doc comment).
+///
+/// Issue #175: for a `population_mixture` plan, returns [`SensitivityRecord::Mixture`] instead —
+/// each class's own `d(eta_hat)/d(theta)` from
+/// [`mantra_information::population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached`],
+/// mirroring `rtr::full_gradient_and_hessian_with_sensitivities`'s identical mixture branch (the
+/// two exist separately only because this crate's dense-Hessian-matrix order needs
+/// `coord_to_closure`'s permutation and RTR's own file does, while this function returns no
+/// Hessian at all). `MixtureWeights::Fit` is not supported on this path yet (issue #175's
+/// remaining scope) — `closure.weight.is_some()` is rejected explicitly rather than silently
+/// dropping the weight block, same as `rtr.rs`'s own check.
 fn full_gradient_with_sensitivities(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     base: &JointCoordinates,
     cache: Option<&SubjectModeCache>,
-) -> Result<(JointCoordinates, SubjectSensitivityMap)> {
+    mixture_cache: Option<&MixtureModeCache>,
+) -> Result<(JointCoordinates, SensitivityRecord)> {
     let candidate = apply_coordinates(model, base)?;
     let (p, r) = block_offsets(&candidate);
+    let o = base.omega.len();
+
+    if candidate.population_mixture.is_some() {
+        let (closure, sensitivities, eta_hat) =
+            population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached(
+                &candidate, population, policy, mixture_cache,
+            )?;
+        record_unconverged_closure_subjects(&closure.unconverged_subjects);
+        record_damped_closure_subjects(&closure.damped_subjects);
+        record_failed_closure_subjects(&closure.hessian.failed_subjects);
+        if closure.weight.is_some() {
+            return Err(MantraError::Unsupported(
+                "full_gradient_with_sensitivities: eta_predictor is not yet supported together \
+with MixtureWeights::Fit (issue #175) — only MixtureWeights::Fixed"
+                    .into(),
+            ));
+        }
+        let theta = closure.gradient.gradient.values;
+        return Ok((
+            JointCoordinates {
+                fixed: theta[..p].to_vec(),
+                residual: theta[p..p + r].to_vec(),
+                omega: theta[p + r..p + r + o].to_vec(),
+                pi: theta[p + r + o..].to_vec(),
+                weights: Vec::new(),
+            },
+            SensitivityRecord::Mixture {
+                sensitivities,
+                eta_hat,
+            },
+        ));
+    }
+
     let flat = base.to_vec();
     let (
         gradient_decomposition,
@@ -1530,7 +1583,6 @@ fn full_gradient_with_sensitivities(
         ));
     });
     let theta = gradient_decomposition.gradient.values;
-    let o = base.omega.len();
     Ok((
         JointCoordinates {
             fixed: theta[..p].to_vec(),
@@ -1541,8 +1593,69 @@ fn full_gradient_with_sensitivities(
             // explicitly rejected for a population_mixture plan (fit_rtr's own guard).
             weights: Vec::new(),
         },
-        sensitivities,
+        SensitivityRecord::Single(sensitivities),
     ))
+}
+
+/// Either the non-mixture per-subject `d(eta_hat)/d(theta)` sensitivity map, or (issue #175) its
+/// per-class analogue for a `population_mixture` plan — returned by
+/// [`full_gradient_with_sensitivities`]/`rtr::full_gradient_and_hessian_with_sensitivities` for
+/// every predictor-wired optimizer's accept-commit points to record into the right cache.
+pub(crate) enum SensitivityRecord {
+    Single(SubjectSensitivityMap),
+    Mixture {
+        sensitivities: std::collections::BTreeMap<SemanticId, SubjectSensitivityMap>,
+        eta_hat:
+            std::collections::BTreeMap<SemanticId, std::collections::BTreeMap<SubjectId, Vec<f64>>>,
+    },
+}
+
+/// Records a [`SensitivityRecord`] into the right cache(s) at an accept-commit point — the mixture
+/// analogue of `cache.record_predictor_state(theta_base, sensitivities)` also updates each class's
+/// own accepted `eta_hat` first, since (unlike the non-mixture path, which gets `eta_hat` from
+/// `cache.record_from_population(&current_eval)` on the trial-evaluation's own reporting path) the
+/// per-class `eta_hat` is only available from this same sensitivities closure call.
+///
+/// `weight_len` (issue #175, `MixtureWeights::Fit` + `eta_predictor`): `theta_base` is
+/// `coordinates.to_theta_order_vec()`, which appends the mixture weight simplex block after
+/// `[fixed; residual; omega]` whenever the plan fits its weights (`JointCoordinates::to_theta_order_vec`).
+/// Each class's own recorded sensitivity has no weight column — a class's conditional mode is
+/// independent of the mixture weight by the envelope theorem (`mixture_information.rs`'s own doc
+/// comment) — so the `Mixture` branch strips exactly `weight_len` trailing coordinates from
+/// `theta_base` before recording, keeping `SubjectModeCache::try_predict`'s own `target_theta.len()
+/// == theta_base.len()` check meaningful rather than accidentally satisfied by two mismatched
+/// lengths that happen to agree. Callers pass `coordinates.weights.len()` (always `0` outside a
+/// `MixtureWeights::Fit` plan, so this is a no-op everywhere else); the `Single` branch never has
+/// weight coordinates to strip regardless of what's passed.
+pub(crate) fn record_sensitivity(
+    record: SensitivityRecord,
+    theta_base: Vec<f64>,
+    weight_len: usize,
+    cache: &mut SubjectModeCache,
+    mixture_cache: &mut MixtureModeCache,
+) {
+    match record {
+        SensitivityRecord::Single(sensitivities) => {
+            cache.record_predictor_state(theta_base, sensitivities);
+        }
+        SensitivityRecord::Mixture {
+            sensitivities,
+            eta_hat,
+        } => {
+            for (class_id, class_eta_hat) in eta_hat {
+                let class_cache = mixture_cache.class_mut(&class_id);
+                for (subject, eta) in class_eta_hat {
+                    class_cache.record(subject, eta);
+                }
+            }
+            let theta_base_for_classes = &theta_base[..theta_base.len() - weight_len];
+            for (class_id, class_sensitivities) in sensitivities {
+                mixture_cache
+                    .class_mut(&class_id)
+                    .record_predictor_state(theta_base_for_classes.to_vec(), class_sensitivities);
+            }
+        }
+    }
 }
 
 /// Rejects `RuntimePolicy` combinations issue #138's predictor-corrector can't honor rather than
@@ -1561,6 +1674,33 @@ pub(crate) fn validate_eta_predictor_backend(policy: &RuntimePolicy) -> Result<(
              implicit_adjoint deliberately never forms d(eta_hat)/d(theta) (issue #138)"
                 .into(),
         ));
+    }
+    Ok(())
+}
+
+/// Rejects `eta_predictor != Off` combined with a `population_mixture` plan using
+/// `MixtureWeights::Fit` (issue #175) — the weight simplex block has no `d(eta_hat)/d(theta)`
+/// sensitivity of its own to predict from (a class's own conditional mode is independent of the
+/// mixture weight by the envelope theorem, but the weight block's own natural-gradient direction
+/// has no such closed form), so no optimizer has this wired yet. `MixtureWeights::Fixed` +
+/// `eta_predictor` is unrestricted by this check. Shared by every optimizer but `Rtr`, which
+/// supports the combination directly (see `rtr::full_gradient_and_hessian_with_sensitivities`'s
+/// own `d+w`-sized weight-block handling) and so does not call this.
+pub(crate) fn reject_population_mixture_fit_weights_with_eta_predictor(
+    initial: &ExecutableModelPlan,
+    policy: &RuntimePolicy,
+    caller: &str,
+) -> Result<()> {
+    if let Some(mixture) = initial.population_mixture.as_ref() {
+        if policy.eta_predictor != EtaPredictorMode::Off
+            && matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. })
+        {
+            return Err(MantraError::Unsupported(format!(
+                "{caller} does not yet support eta_predictor together with a population_mixture \
+model using MixtureWeights::Fit (issue #175) — only MixtureWeights::Fixed is supported with a \
+non-default eta_predictor"
+            )));
+        }
     }
     Ok(())
 }
@@ -2029,16 +2169,38 @@ pub(crate) fn finalize_result(
         mantra_engine::SubjectFailure,
     >,
     cache: Option<&SubjectModeCache>,
+    mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<FitResult> {
+    // Issue #175: this final re-evaluation of the fitted model, for the returned `FitResult`'s own
+    // reporting, must warm-start each mixture class from *its own* recorded mode too — `cache` (the
+    // flat, non-mixture `SubjectModeCache`) only ever holds each subject's *MAP*-class eta (the
+    // outer `SubjectEvaluation.eta` `record_from_population` records), which is a class-mismatched,
+    // sometimes numerically bad seed for every other class. Without `mixture_cache` here, a
+    // well-separated fitted mixture's non-MAP classes cold-started from that mismatched seed could
+    // fail to reach a positive-definite mode outright at this last, otherwise-unguarded evaluation.
     let (active_population, population_evaluation) = if !policy.capture_subject_failures
         || policy.retry_captured_subjects
         || permanently_excluded.is_empty()
     {
-        let eval = evaluate_population_with_cache(&model, population, policy, cache)?;
+        let eval = evaluate_population_with_predicted_seed(
+            &model,
+            population,
+            policy,
+            cache,
+            None,
+            mixture_cache,
+        )?;
         (population.clone(), eval)
     } else {
         let active = population.filter_subjects(|s| !permanently_excluded.contains_key(&s.subject));
-        let mut eval = evaluate_population_with_cache(&model, &active, policy, cache)?;
+        let mut eval = evaluate_population_with_predicted_seed(
+            &model,
+            &active,
+            policy,
+            cache,
+            None,
+            mixture_cache,
+        )?;
         eval.total_subjects = population.subjects.len();
         for failure in permanently_excluded.values() {
             eval.failures.push(failure.clone());
@@ -2259,8 +2421,12 @@ fn run_descent(
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
+    // Issue #175: shared by `fit_natural_gradient`/`fit_euclidean`/`fit_fisher` (all three call
+    // this one function) rather than three duplicated call-site checks.
+    reject_population_mixture_fit_weights_with_eta_predictor(initial, policy, "run_descent")?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
+    let mut mixture_cache = MixtureModeCache::new();
 
     // Omega's log-Cholesky block has eta_dimension * (eta_dimension + 1) / 2 free coordinates;
     // with fewer subjects than that, population covariance estimation is not well-posed (the
@@ -2324,8 +2490,15 @@ fn run_descent(
                 policy,
                 &coordinates,
                 Some(&cache),
+                Some(&mixture_cache),
             )?;
-            cache.record_predictor_state(coordinates.to_theta_order_vec(), sensitivities);
+            record_sensitivity(
+                sensitivities,
+                coordinates.to_theta_order_vec(),
+                coordinates.weights.len(),
+                &mut cache,
+                &mut mixture_cache,
+            );
             gradient
         } else {
             full_gradient(
@@ -2334,6 +2507,7 @@ fn run_descent(
                 policy,
                 &coordinates,
                 Some(&cache),
+                Some(&mixture_cache),
             )?
         };
         let norm = joint_norm(&gradient);
@@ -2413,6 +2587,7 @@ fn run_descent(
                     policy,
                     Some(&cache),
                     target_theta.as_deref(),
+                    Some(&mixture_cache),
                 ) {
                     if let Ok(candidate_objective) = candidate_eval.objective_value() {
                         let arm_threshold = current + c1 * alpha * g_dot_p;
@@ -2491,6 +2666,7 @@ fn run_descent(
         trace,
         &permanently_excluded,
         Some(&cache),
+        Some(&mixture_cache),
     )
 }
 
@@ -3340,7 +3516,7 @@ mod tests {
         );
         let coordinates = read_coordinates(&reconstructed).unwrap();
         let true_gradient =
-            full_gradient(&reconstructed, population, policy, &coordinates, None).unwrap();
+            full_gradient(&reconstructed, population, policy, &coordinates, None, None).unwrap();
         joint_norm(&true_gradient)
     }
 

@@ -62,18 +62,17 @@ use mantra_information::{
     population_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
-    SubjectSensitivityMap,
 };
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
-use mantra_types::{MantraError, Result, SemanticId, SubjectId};
+use mantra_types::{MantraError, Result};
 
 use crate::rbfgs::{assemble_metric, riemannian_inner_product};
 use crate::{
     apply_coordinates, block_offsets, clear_closure_cache, finalize_result, read_coordinates,
-    record_damped_closure_subjects, record_failed_closure_subjects,
+    record_damped_closure_subjects, record_failed_closure_subjects, record_sensitivity,
     record_unconverged_closure_subjects, validate_eta_predictor_policy, FitConfig, FitIteration,
-    FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind,
+    FitResult, IterationRejectionReason, JointCoordinates, OptimizerKind, SensitivityRecord,
 };
 
 /// Computes the exact population Laplace NLL gradient and Hessian in coordinate order
@@ -185,55 +184,6 @@ the closure returned no weight block (issue #175)"
     Ok((grad, hess))
 }
 
-/// Either the non-mixture per-subject `d(eta_hat)/d(theta)` sensitivity map, or (issue #175) its
-/// per-class analogue for a `population_mixture` plan — returned by
-/// [`full_gradient_and_hessian_with_sensitivities`] for `fit_rtr_with_hessian_action`'s
-/// accept-commit points to record into the right cache.
-enum SensitivityRecord {
-    Single(SubjectSensitivityMap),
-    Mixture {
-        sensitivities: std::collections::BTreeMap<SemanticId, SubjectSensitivityMap>,
-        eta_hat:
-            std::collections::BTreeMap<SemanticId, std::collections::BTreeMap<SubjectId, Vec<f64>>>,
-    },
-}
-
-/// Records a [`SensitivityRecord`] into the right cache(s) at an accept-commit point — the mixture
-/// analogue of `cache.record_predictor_state(theta_base, sensitivities)` also updates each class's
-/// own accepted `eta_hat` first, since (unlike the non-mixture path, which gets `eta_hat` from
-/// `cache.record_from_population(&current_eval)` on the trial-evaluation's own reporting path) the
-/// per-class `eta_hat` is only available from this same sensitivities closure call (issue #175: the
-/// rho-test's trial-candidate evaluation still uses one blended MAP-class seed for every class, a
-/// documented, deliberately deferred limitation — see `validation/population_mixture/README.md`).
-fn record_sensitivity(
-    record: SensitivityRecord,
-    theta_base: Vec<f64>,
-    cache: &mut SubjectModeCache,
-    mixture_cache: &mut MixtureModeCache,
-) {
-    match record {
-        SensitivityRecord::Single(sensitivities) => {
-            cache.record_predictor_state(theta_base, sensitivities);
-        }
-        SensitivityRecord::Mixture {
-            sensitivities,
-            eta_hat,
-        } => {
-            for (class_id, class_eta_hat) in eta_hat {
-                let class_cache = mixture_cache.class_mut(&class_id);
-                for (subject, eta) in class_eta_hat {
-                    class_cache.record(subject, eta);
-                }
-            }
-            for (class_id, class_sensitivities) in sensitivities {
-                mixture_cache
-                    .class_mut(&class_id)
-                    .record_predictor_state(theta_base.clone(), class_sensitivities);
-            }
-        }
-    }
-}
-
 /// Same as [`full_gradient_and_hessian`], but also returns each subject's `d(eta_hat)/d(theta)`
 /// mode sensitivity from the same closure evaluation (issue #142, extending issue #138's
 /// predictor-corrector to RTR; issue #175 extends it again to `population_mixture` plans, per
@@ -257,6 +207,9 @@ fn full_gradient_and_hessian_with_sensitivities(
     let o = base.omega.len();
     let k = base.pi.len();
     let d = p + o + k + r;
+    // Issue #175: same reasoning as `full_gradient_and_hessian`'s own `w` — always `0` unless
+    // `base` was built with a nonempty `weights` block (only ever true on this mixture branch).
+    let w = base.weights.len();
 
     // `[fixed; omega; pi; residual]` (this crate) -> `[fixed; residual; omega; pi]` (closure):
     // omega and pi are contiguous in both, so one shift covers them.
@@ -278,26 +231,46 @@ fn full_gradient_and_hessian_with_sensitivities(
         record_unconverged_closure_subjects(&closure.unconverged_subjects);
         record_damped_closure_subjects(&closure.damped_subjects);
         record_failed_closure_subjects(&closure.hessian.failed_subjects);
-        if closure.weight.is_some() {
-            return Err(MantraError::Unsupported(
-                "full_gradient_and_hessian_with_sensitivities: eta_predictor is not yet supported \
-together with MixtureWeights::Fit (issue #175) — only MixtureWeights::Fixed"
+        if w > 0 && closure.weight.is_none() {
+            return Err(MantraError::Numerical(
+                "full_gradient_and_hessian_with_sensitivities: JointCoordinates carries mixture \
+weight coordinates but the closure returned no weight block (issue #175)"
                     .into(),
             ));
         }
 
         let theta = &closure.gradient.gradient.values;
         let h_raw = &closure.hessian.information.values;
-        let mut grad = vec![0.0; d];
+        let mut grad = vec![0.0; d + w];
         for i in 0..d {
             grad[i] = theta[coord_to_closure(i)];
         }
-        let mut hess = vec![vec![0.0; d]; d];
+        let mut hess = vec![vec![0.0; d + w]; d + w];
         for i in 0..d {
             let ci = coord_to_closure(i);
             for j in 0..d {
                 let cj = coord_to_closure(j);
                 hess[i][j] = h_raw[ci][cj];
+            }
+        }
+        // Issue #175: the weight block's own `d(eta_hat)/d(theta)` sensitivity doesn't exist (a
+        // class's own conditional mode is independent of the mixture weight by the envelope
+        // theorem — see `mixture_information.rs`'s own doc comment) and isn't needed here: only
+        // `grad`/`hess`'s `d+w` sizing changes; `sensitivities`/`eta_hat` stay theta-only (`d`
+        // columns), exactly as `full_gradient_and_hessian`'s sibling never touches its own weight
+        // block's gradient/Hessian beyond what's appended below.
+        if let Some(weight) = &closure.weight {
+            for a in 0..w {
+                grad[d + a] = weight.gradient[a];
+                for b in 0..w {
+                    hess[d + a][d + b] = weight.hessian[a][b];
+                }
+                for i in 0..d {
+                    let ci = coord_to_closure(i);
+                    let cross = weight.theta_cross[a][ci];
+                    hess[d + a][i] = cross;
+                    hess[i][d + a] = cross;
+                }
             }
         }
         return Ok((
@@ -466,7 +439,8 @@ fn full_gradient_and_hessian_action(
         }
         mantra_model::LaplaceGradientBackend::ImplicitAdjoint => {
             let candidate = apply_coordinates(model, base)?;
-            let grad = crate::full_gradient(model, population, policy, base, cache)?.to_vec();
+            let grad = crate::full_gradient(model, population, policy, base, cache, mixture_cache)?
+                .to_vec();
             if candidate.population_mixture.is_some() {
                 let operator =
                     mantra_information::PopulationMixtureLaplaceHessianVectorOperator::new(
@@ -797,21 +771,12 @@ pub fn fit_rtr(
     // + eta_predictor is already rejected regardless of mixture by
     // `validate_eta_predictor_policy`/`validate_eta_predictor_backend` (it never forms
     // `d(eta_hat)/d(theta)` at all, issue #138) — nothing further needed here for that case.
-    // `MixtureWeights::Fit` + eta_predictor remains unsupported (no weight-block sensitivity
-    // design): reject explicitly here with a clear message rather than the more generic error
-    // `full_gradient_and_hessian_with_sensitivities` would otherwise raise.
-    if let Some(mixture) = initial.population_mixture.as_ref() {
-        if policy.eta_predictor != EtaPredictorMode::Off
-            && matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. })
-        {
-            return Err(MantraError::Unsupported(
-                "fit_rtr does not yet support eta_predictor together with a population_mixture \
-model using MixtureWeights::Fit (issue #175) — only MixtureWeights::Fixed is supported with a \
-non-default eta_predictor"
-                    .into(),
-            ));
-        }
-    }
+    // `MixtureWeights::Fit` + eta_predictor is also supported now (unlike every other optimizer,
+    // which still calls `reject_population_mixture_fit_weights_with_eta_predictor`):
+    // `full_gradient_and_hessian_with_sensitivities` carries the weight block's own `d+w`-sized
+    // gradient/Hessian, and `record_sensitivity`/this function's own rho-test call strip the
+    // weight coordinates before any per-class predictor lookup — see both call sites' doc
+    // comments.
     fit_rtr_with_hessian_action(initial, population, policy, config, false)
 }
 
@@ -955,6 +920,7 @@ fn fit_rtr_with_hessian_action(
         record_sensitivity(
             sensitivities,
             coordinates.to_theta_order_vec(),
+            coordinates.weights.len(),
             &mut cache,
             &mut mixture_cache,
         );
@@ -1048,8 +1014,17 @@ fn fit_rtr_with_hessian_action(
         // behaviorally identical here — both predict this single candidate's seed from the last
         // accepted base recorded above/at the previous accept-commit. There is no separate
         // "line-search continuation" scope to distinguish for a trust-region method.
-        let target_theta = (policy.eta_predictor != EtaPredictorMode::Off)
-            .then(|| candidate_coords.to_theta_order_vec());
+        // Issue #175: strip the trailing mixture-weight block before handing this to
+        // `evaluate_population_with_predicted_seed`'s per-class `mixture_cache` lookups — each
+        // class's own recorded sensitivity has no weight column (`record_sensitivity`'s identical
+        // `weight_len` stripping), so a full `d+w`-length `target_theta` would never match. A
+        // no-op outside `MixtureWeights::Fit` (`weights` is always empty there) and harmless for
+        // `cache`'s own (non-mixture) predictor state, which is never recorded for a mixture plan.
+        let target_theta = (policy.eta_predictor != EtaPredictorMode::Off).then(|| {
+            let theta = candidate_coords.to_theta_order_vec();
+            let w = candidate_coords.weights.len();
+            theta[..theta.len() - w].to_vec()
+        });
         let eval_trial = apply_coordinates(&model, &candidate_coords).and_then(|cand_model| {
             let cand_eval = evaluate_population_with_predicted_seed(
                 &cand_model,
@@ -1057,6 +1032,7 @@ fn fit_rtr_with_hessian_action(
                 policy,
                 Some(&cache),
                 target_theta.as_deref(),
+                Some(&mixture_cache),
             )?;
             let obj = cand_eval.objective_value()?;
             Ok((cand_model, obj, cand_eval))
@@ -1146,6 +1122,7 @@ fn fit_rtr_with_hessian_action(
                                 record_sensitivity(
                                     sensitivities,
                                     coordinates.to_theta_order_vec(),
+                                    coordinates.weights.len(),
                                     &mut cache,
                                     &mut mixture_cache,
                                 );
@@ -1273,6 +1250,7 @@ fn fit_rtr_with_hessian_action(
         trace,
         &permanently_excluded,
         Some(&cache),
+        Some(&mixture_cache),
     )
 }
 
@@ -2232,6 +2210,51 @@ near the degenerate shared starting point {midpoint}"
                     matrix_free_hv[i]
                 );
             }
+        }
+    }
+
+    /// Issue #175: `full_gradient_and_hessian_with_sensitivities`'s `MixtureWeights::Fit` branch
+    /// (its `d+w`-sized weight-block append, mirroring `full_gradient_and_hessian`'s own) should
+    /// change nothing about the returned gradient/Hessian relative to its non-sensitivities
+    /// sibling — the sensitivities are a pure side channel. A sizing/ordering bug in the new
+    /// weight-block append (e.g. writing to the wrong `d+a` offset, or a transposed cross term)
+    /// would plausibly show up as a mismatch here even though both functions independently re-derive
+    /// the same closure call.
+    #[test]
+    fn full_gradient_and_hessian_with_sensitivities_matches_non_sensitivities_sibling_fit_weights()
+    {
+        let initial = mixture_recovery_fixture(
+            MIXTURE_TRUTH_CL_SLOW,
+            MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fit {
+                initial: vec![0.35, 0.65],
+            },
+        );
+        let population = mixture_truth_population();
+        let coordinates = read_coordinates(&initial).unwrap();
+        let policy = RuntimePolicy {
+            eta_predictor: EtaPredictorMode::AcceptedStep,
+            ..RuntimePolicy::default()
+        };
+
+        let (dense_grad, dense_hess) =
+            full_gradient_and_hessian(&initial, &population, &policy, &coordinates, None, None)
+                .unwrap();
+        let (sens_grad, sens_hess, _sensitivities) = full_gradient_and_hessian_with_sensitivities(
+            &initial,
+            &population,
+            &policy,
+            &coordinates,
+            None,
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(dense_grad.len(), sens_grad.len());
+        assert_eq!(dense_grad, sens_grad, "gradient should match bit-for-bit");
+        assert_eq!(dense_hess.len(), sens_hess.len());
+        for (dense_row, sens_row) in dense_hess.iter().zip(&sens_hess) {
+            assert_eq!(dense_row, sens_row, "Hessian row should match bit-for-bit");
         }
     }
 

@@ -38,22 +38,23 @@ pub fn fit_rbfgs(
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rbfgs")?;
     // Issue #175: mirrors `fit_rtr`'s own restriction — the class-marginalized closure
     // `full_gradient`/`assemble_metric` dispatch to only covers the dense `FullImplicitClosure`
-    // backend with no eta-predictor warm start.
+    // backend, independent of `eta_predictor`.
     if initial.population_mixture.is_some()
-        && (policy.eta_predictor != EtaPredictorMode::Off
-            || policy.laplace_gradient_backend
-                != mantra_model::LaplaceGradientBackend::FullImplicitClosure)
+        && policy.laplace_gradient_backend
+            != mantra_model::LaplaceGradientBackend::FullImplicitClosure
     {
         return Err(MantraError::Unsupported(
             "fit_rbfgs does not yet support fitting a population_mixture model (issue #175) with \
-a non-default eta_predictor or laplace_gradient_backend policy — only the default \
-FullImplicitClosure backend with eta_predictor::Off is supported"
+a non-default laplace_gradient_backend — only the default FullImplicitClosure backend is \
+supported"
                 .into(),
         ));
     }
+    crate::reject_population_mixture_fit_weights_with_eta_predictor(initial, policy, "fit_rbfgs")?;
     validate_eta_predictor_policy(OptimizerKind::Rbfgs, policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
+    let mut mixture_cache = mantra_engine::MixtureModeCache::new();
 
     let omega_dimension = initial.omega_coordinate_dimension();
     if population.subjects.len() < omega_dimension {
@@ -110,8 +111,15 @@ FullImplicitClosure backend with eta_predictor::Off is supported"
             policy,
             &coordinates,
             Some(&cache),
+            Some(&mixture_cache),
         )?;
-        cache.record_predictor_state(coordinates.to_theta_order_vec(), sensitivities);
+        crate::record_sensitivity(
+            sensitivities,
+            coordinates.to_theta_order_vec(),
+            coordinates.weights.len(),
+            &mut cache,
+            &mut mixture_cache,
+        );
         gradient.to_vec()
     } else {
         full_gradient(
@@ -120,6 +128,7 @@ FullImplicitClosure backend with eta_predictor::Off is supported"
             policy,
             &coordinates,
             Some(&cache),
+            Some(&mixture_cache),
         )?
         .to_vec()
     };
@@ -205,6 +214,7 @@ FullImplicitClosure backend with eta_predictor::Off is supported"
                     policy,
                     Some(&cache),
                     target_theta.as_deref(),
+                    Some(&mixture_cache),
                 ) {
                     if let Ok(candidate_obj) = candidate_eval.objective_value() {
                         let arm_threshold = current_obj + c1 * alpha * g_dot_p;
@@ -270,16 +280,38 @@ FullImplicitClosure backend with eta_predictor::Off is supported"
 
         // Issue #142: `next_coords` is the newly accepted base — record its sensitivity for the
         // *next* outer iteration's line-search trials, same as the pre-loop computation above.
+        // Issue #175: like `assemble_metric`'s own fallback just below, a numerical failure
+        // recomputing the gradient at the just-accepted point is handled gracefully (accept the
+        // step, stop) rather than propagated — the accepted point itself already evaluated
+        // successfully (it passed the trial loop's own `evaluate_population_with_predicted_seed`
+        // above), so this is a re-derivative-at-an-already-good-point failure, not evidence the
+        // accepted step was bad. Previously unreachable for a `population_mixture` plan with
+        // `eta_predictor` on (blocked entirely by `fit_rbfgs`'s guard), so this failure mode was
+        // never exercised on this branch before.
         let next_grad_coords = if policy.eta_predictor != EtaPredictorMode::Off {
-            let (gradient, sensitivities) = full_gradient_with_sensitivities(
+            match full_gradient_with_sensitivities(
                 &next_model,
                 &active_population,
                 policy,
                 &next_coords,
                 Some(&cache),
-            )?;
-            cache.record_predictor_state(next_coords.to_theta_order_vec(), sensitivities);
-            gradient.to_vec()
+                Some(&mixture_cache),
+            ) {
+                Ok((gradient, sensitivities)) => {
+                    crate::record_sensitivity(
+                        sensitivities,
+                        next_coords.to_theta_order_vec(),
+                        next_coords.weights.len(),
+                        &mut cache,
+                        &mut mixture_cache,
+                    );
+                    gradient.to_vec()
+                }
+                Err(_) => {
+                    model = next_model;
+                    break;
+                }
+            }
         } else {
             full_gradient(
                 &next_model,
@@ -287,6 +319,7 @@ FullImplicitClosure backend with eta_predictor::Off is supported"
                 policy,
                 &next_coords,
                 Some(&cache),
+                Some(&mixture_cache),
             )?
             .to_vec()
         };
@@ -446,6 +479,7 @@ FullImplicitClosure backend with eta_predictor::Off is supported"
         trace,
         &permanently_excluded,
         Some(&cache),
+        Some(&mixture_cache),
     )
 }
 

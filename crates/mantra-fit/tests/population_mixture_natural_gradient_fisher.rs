@@ -10,7 +10,8 @@
 #[path = "support/population_mixture.rs"]
 mod support;
 
-use mantra_fit::OptimizerKind;
+use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_model::{EtaPredictorMode, LaplaceGradientBackend, RuntimePolicy};
 use serde_json::json;
 use support::{fit, fixed_value, two_class_mixture_model, CL_FAST, CL_SLOW};
 
@@ -78,6 +79,54 @@ fn population_mixture_recovery_weights_natural_gradient() {
     );
 }
 
+/// `NaturalGradient` + a non-default `eta_predictor`, `MixtureWeights::Fixed` (issue #175's
+/// extension of `eta_predictor` beyond `Rtr`) — same `±0.2` start as
+/// `population_mixture_recovery_natural_gradient`'s own predictor-`Off` test.
+#[test]
+fn population_mixture_recovery_natural_gradient_with_eta_predictor() {
+    let midpoint = 0.5 * (CL_SLOW + CL_FAST);
+    let slow_start = midpoint - 0.2;
+    let fast_start = midpoint + 0.2;
+    let initial = two_class_mixture_model(
+        slow_start,
+        fast_start,
+        json!({"kind": "fixed", "values": [0.5, 0.5]}),
+    );
+    let population = support::balanced_truth_population();
+    let policy = RuntimePolicy {
+        laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
+        eta_predictor: EtaPredictorMode::AcceptedStep,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 400,
+        ..FitConfig::default()
+    };
+
+    let result = fit_with_optimizer(
+        OptimizerKind::NaturalGradient,
+        &initial,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("the fit runs");
+    let cl_slow = fixed_value(&result, "CL_SLOW");
+    let cl_fast = fixed_value(&result, "CL_FAST");
+    let (low, high) = (cl_slow.min(cl_fast), cl_slow.max(cl_fast));
+
+    assert!(
+        (low - CL_SLOW).abs() < 0.5 * (slow_start - CL_SLOW).abs(),
+        "the lower class-typical clearance should move materially closer to {CL_SLOW}: started at \
+{slow_start}, fitted to {low}"
+    );
+    assert!(
+        (high - CL_FAST).abs() < 0.5 * (fast_start - CL_FAST).abs(),
+        "the higher class-typical clearance should move materially closer to {CL_FAST}: started \
+at {fast_start}, fitted to {high}"
+    );
+}
+
 /// `Fisher` separates `CL_SLOW`/`CL_FAST` from a slightly asymmetric start. A smaller offset than
 /// `NaturalGradient`'s own `±0.2`: `Fisher`'s dense omega/residual blocks are simulated Monte Carlo
 /// estimates (`monte_carlo_metric`'s mixture branch, since `uses_monte_carlo_information()` is
@@ -141,5 +190,53 @@ fn population_mixture_recovery_weights_fisher() {
     assert!(
         (w_slow + w_fast - 1.0).abs() < 1e-6,
         "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
+    );
+}
+
+/// `Fisher` + a non-default `eta_predictor`, `MixtureWeights::Fixed` (issue #175's extension of
+/// `eta_predictor` beyond `Rtr`) — same `±0.05` start as `population_mixture_recovery_fisher`'s
+/// own predictor-`Off` test, for the same Monte Carlo-metric instability reason documented there.
+#[test]
+fn population_mixture_recovery_fisher_with_eta_predictor() {
+    let midpoint = 0.5 * (CL_SLOW + CL_FAST);
+    let slow_start = midpoint - 0.05;
+    let fast_start = midpoint + 0.05;
+    let initial = two_class_mixture_model(
+        slow_start,
+        fast_start,
+        json!({"kind": "fixed", "values": [0.5, 0.5]}),
+    );
+    let population = support::balanced_truth_population();
+    let policy = RuntimePolicy {
+        laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
+        eta_predictor: EtaPredictorMode::AcceptedStep,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 400,
+        ..FitConfig::default()
+    };
+
+    let result = fit_with_optimizer(
+        OptimizerKind::Fisher,
+        &initial,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("the fit runs");
+    let cl_slow = fixed_value(&result, "CL_SLOW");
+    let cl_fast = fixed_value(&result, "CL_FAST");
+    let (low, high) = (cl_slow.min(cl_fast), cl_slow.max(cl_fast));
+
+    assert!(
+        (low - CL_SLOW).abs() < 0.5 * (slow_start - CL_SLOW).abs(),
+        "the lower class-typical clearance should move materially closer to {CL_SLOW}: started at \
+{slow_start}, fitted to {low}"
+    );
+    assert!(
+        (high - CL_FAST).abs() < 0.5 * (fast_start - CL_FAST).abs(),
+        "the higher class-typical clearance should move materially closer to {CL_FAST}: started \
+at {fast_start}, fitted to {high}"
     );
 }

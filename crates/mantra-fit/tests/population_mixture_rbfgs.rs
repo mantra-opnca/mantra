@@ -6,7 +6,8 @@
 #[path = "support/population_mixture.rs"]
 mod support;
 
-use mantra_fit::OptimizerKind;
+use mantra_fit::{fit_with_optimizer, FitConfig, OptimizerKind};
+use mantra_model::{EtaPredictorMode, LaplaceGradientBackend, RuntimePolicy};
 use serde_json::json;
 use support::{fit, fixed_value, two_class_mixture_model, CL_FAST, CL_SLOW};
 
@@ -77,5 +78,60 @@ fn population_mixture_recovery_weights_rbfgs() {
     assert!(
         (w_slow + w_fast - 1.0).abs() < 1e-6,
         "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
+    );
+}
+
+/// `Rbfgs` + a non-default `eta_predictor`, `MixtureWeights::Fixed` (issue #175's extension of
+/// `eta_predictor` beyond `Rtr`) — same `±0.05` start as
+/// `population_mixture_recovery_rbfgs`'s own predictor-`Off` test. Surfaced a genuine,
+/// pre-existing gap along the way: `finalize_result`'s own final re-evaluation of the fitted model
+/// warm-started every mixture class from the flat, non-mixture `SubjectModeCache` alone, which
+/// only ever holds each subject's *MAP*-class eta — a class-mismatched seed for every other class,
+/// occasionally bad enough to fail a positive-definite Hessian check outright once `eta_predictor`
+/// changed which fitted point this test's trajectory landed on. Fixed by threading `mixture_cache`
+/// into `finalize_result` too (`crates/mantra-fit/src/lib.rs`), not by choosing an offset that
+/// happens to avoid the fitted point that exposed it.
+#[test]
+fn population_mixture_recovery_rbfgs_with_eta_predictor() {
+    let midpoint = 0.5 * (CL_SLOW + CL_FAST);
+    let slow_start = midpoint - 0.05;
+    let fast_start = midpoint + 0.05;
+    let initial = two_class_mixture_model(
+        slow_start,
+        fast_start,
+        json!({"kind": "fixed", "values": [0.5, 0.5]}),
+    );
+    let population = support::balanced_truth_population();
+    let policy = RuntimePolicy {
+        laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
+        eta_predictor: EtaPredictorMode::AcceptedStep,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 60,
+        ..FitConfig::default()
+    };
+
+    let result = fit_with_optimizer(
+        OptimizerKind::Rbfgs,
+        &initial,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("the fit runs");
+    let cl_slow = fixed_value(&result, "CL_SLOW");
+    let cl_fast = fixed_value(&result, "CL_FAST");
+    let (low, high) = (cl_slow.min(cl_fast), cl_slow.max(cl_fast));
+
+    assert!(
+        (low - CL_SLOW).abs() < 0.5 * (slow_start - CL_SLOW).abs(),
+        "the lower class-typical clearance should move materially closer to {CL_SLOW}: started at \
+{slow_start}, fitted to {low}"
+    );
+    assert!(
+        (high - CL_FAST).abs() < 0.5 * (fast_start - CL_FAST).abs(),
+        "the higher class-typical clearance should move materially closer to {CL_FAST}: started \
+at {fast_start}, fitted to {high}"
     );
 }

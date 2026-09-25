@@ -5953,7 +5953,9 @@ pub fn evaluate_subject_seeded(
     // not loudly so, since it still returned a plausible-looking `SubjectEvaluation`.
     if let Some(mixture) = &model.population_mixture {
         if model.resolved_mixture_class.is_empty() {
-            return evaluate_subject_seeded_mixture(model, mixture, subject, policy, seed);
+            return evaluate_subject_seeded_mixture(
+                model, mixture, subject, policy, seed, None, None,
+            );
         }
     }
     evaluate_subject_detailed_seeded(model, subject, policy, seed).map_err(|failure| {
@@ -6006,27 +6008,49 @@ pub fn bind_mixture_class(
 /// used outside the accept/reject compare that assumes an accompanying gradient), but the fitters
 /// wired today drive their steps from a *separate* analytic gradient/Hessian path
 /// (`mantra-information`) that does not know about `population_mixture` at all.
+///
+/// `mixture_cache`/`target_theta` (issue #175's rho-test seeding fix): when present, each class
+/// warm-starts from *its own* predicted/last-accepted seed in `mixture_cache` rather than the
+/// flat `seed` every class previously shared — `seed` remains only the cold-start fallback for a
+/// class with no cache entry yet (mirroring `evaluate_population_with_predicted_seed`'s own
+/// `resolve_seed` fallback chain).
 fn evaluate_subject_seeded_mixture(
     model: &ExecutableModelPlan,
     mixture: &PopulationMixture,
     subject: &SubjectEvents,
     policy: &RuntimePolicy,
     seed: Option<&[f64]>,
+    mixture_cache: Option<&MixtureModeCache>,
+    target_theta: Option<&[f64]>,
 ) -> Result<SubjectEvaluation> {
     let weights = mixture.weights.values();
     let mut classes = Vec::with_capacity(mixture.classes.len());
     for (class, &weight) in mixture.classes.iter().zip(weights) {
         let class_model = bind_mixture_class(model, class)?;
-        let evaluation = evaluate_subject_detailed_seeded(&class_model, subject, policy, seed)
-            .map_err(|failure| {
-                MantraError::Numerical(format!(
-                    "subject {} failed evaluating mixture class {} during {:?}: {} (hint: to \
+        // Issue #175: each class has its own independent conditional mode, so it warm-starts from
+        // its own predicted/last-accepted seed in `mixture_cache` (when the caller has one),
+        // never from `seed` (a flat, blended value that previously served every class alike,
+        // fine as a cold-start fallback but wrong once a per-class cache exists).
+        let class_seed = mixture_cache
+            .and_then(|cache| cache.class(&class.id))
+            .and_then(|class_cache| {
+                target_theta
+                    .and_then(|theta| class_cache.predicted_seed_for(&subject.subject, theta))
+                    .or_else(|| class_cache.seed_for(&subject.subject).map(<[f64]>::to_vec))
+            });
+        let class_seed = class_seed.as_deref().or(seed);
+        let evaluation =
+            evaluate_subject_detailed_seeded(&class_model, subject, policy, class_seed).map_err(
+                |failure| {
+                    MantraError::Numerical(format!(
+                        "subject {} failed evaluating mixture class {} during {:?}: {} (hint: to \
 accept this failure and continue evaluating remaining subjects that support a stable model, \
 rerun with --capture-failures or RuntimePolicy.capture_subject_failures = true; note: opting in \
 does not fix the error, it accepts and reports it)",
-                    failure.subject.0, class.id.0, failure.stage, failure.message
-                ))
-            })?;
+                        failure.subject.0, class.id.0, failure.stage, failure.message
+                    ))
+                },
+            )?;
         classes.push((class.id.clone(), weight, evaluation));
     }
     let ln_terms: Vec<f64> = classes
@@ -6278,7 +6302,7 @@ pub fn evaluate_population_with_cache(
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
 ) -> Result<PopulationEvaluation> {
-    evaluate_population_with_predicted_seed(model, population, policy, cache, None)
+    evaluate_population_with_predicted_seed(model, population, policy, cache, None, None)
 }
 
 /// Same as [`evaluate_population_with_cache`], but each subject's seed is first attempted via
@@ -6291,12 +6315,19 @@ pub fn evaluate_population_with_cache(
 /// it, and by every optimizer that hasn't wired issue #138's predictor — for those, `cache` never
 /// has predictor state recorded into it either, so `predicted_seed_for` would return `None`
 /// regardless).
+///
+/// `mixture_cache` (issue #175's rho-test seeding fix): for a `population_mixture`-bearing plan,
+/// each class warm-starts from *its own* predicted/last-accepted seed in `mixture_cache`
+/// (`MixtureModeCache::class`) rather than one blended `cache`/`target_theta` shared by every
+/// class — see [`evaluate_subject_seeded_mixture`]'s own doc comment. Ignored for a non-mixture
+/// plan.
 pub fn evaluate_population_with_predicted_seed(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     cache: Option<&SubjectModeCache>,
     target_theta: Option<&[f64]>,
+    mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
@@ -6340,6 +6371,23 @@ pub fn evaluate_population_with_predicted_seed(
                 .par_iter()
                 .map(|subject| {
                     let seed = resolve_seed(&subject.subject);
+                    // Issue #175: `evaluate_subject_seeded`'s own dispatch has no `mixture_cache`/
+                    // `target_theta` parameters, so a mixture plan is special-cased here directly
+                    // rather than routed through it, exactly as `evaluate_subject_seeded` itself
+                    // special-cases mixture before ever reaching `evaluate_subject_detailed_seeded`.
+                    if let Some(mixture) = &model.population_mixture {
+                        if model.resolved_mixture_class.is_empty() {
+                            return evaluate_subject_seeded_mixture(
+                                model,
+                                mixture,
+                                subject,
+                                policy,
+                                seed.as_deref(),
+                                mixture_cache,
+                                target_theta,
+                            );
+                        }
+                    }
                     evaluate_subject_seeded(model, subject, policy, seed.as_deref())
                 })
                 .collect()
@@ -8594,6 +8642,7 @@ mod tests {
             &policy_1,
             Some(&cache),
             Some(&theta_base),
+            None,
         )
         .unwrap();
         let predicted_4 = evaluate_population_with_predicted_seed(
@@ -8602,6 +8651,7 @@ mod tests {
             &policy_4,
             Some(&cache),
             Some(&theta_base),
+            None,
         )
         .unwrap();
 
@@ -10251,6 +10301,118 @@ mod tests {
         );
     }
 
+    /// Issue #175's rho-test seeding fix: each mixture class should warm-start from *its own*
+    /// recorded conditional mode in a `MixtureModeCache`, not a seed shared/mismatched across
+    /// classes. Seeding each class from its own already-converged mode (`matched`) should need
+    /// strictly fewer Newton iterations than seeding it from the *other* class's converged mode
+    /// (`swapped`) — a plausible wrong implementation that shares one flat seed across every
+    /// class, or that indexes a class's cache entry by anything other than its own `class.id`,
+    /// would not show this gap. Both scenarios must still reconverge to the same correct mode
+    /// regardless of seed quality — this fix is efficiency-only, never a correctness change.
+    #[test]
+    fn evaluate_subject_seeded_mixture_uses_each_classs_own_cache_entry() {
+        let model = mixture_fixture();
+        let subject = mixture_fixture_subject();
+        let policy = RuntimePolicy::default();
+
+        let slow_id = SemanticId("SLOW".into());
+        let fast_id = SemanticId("FAST".into());
+        let slow_model = model.with_mixture_class(&slow_id).unwrap();
+        let fast_model = model.with_mixture_class(&fast_id).unwrap();
+        let slow_opt = evaluate_subject_detailed_seeded(&slow_model, &subject, &policy, None)
+            .expect("slow class converges cold");
+        let fast_opt = evaluate_subject_detailed_seeded(&fast_model, &subject, &policy, None)
+            .expect("fast class converges cold");
+
+        let population = SegmentedPopulation {
+            total_records: subject.events.len(),
+            subjects: vec![subject.clone()],
+            declarations: Default::default(),
+        };
+
+        let mut matched_cache = MixtureModeCache::new();
+        matched_cache
+            .class_mut(&slow_id)
+            .record(subject.subject.clone(), slow_opt.eta.clone());
+        matched_cache
+            .class_mut(&fast_id)
+            .record(subject.subject.clone(), fast_opt.eta.clone());
+
+        let mut swapped_cache = MixtureModeCache::new();
+        swapped_cache
+            .class_mut(&slow_id)
+            .record(subject.subject.clone(), fast_opt.eta.clone());
+        swapped_cache
+            .class_mut(&fast_id)
+            .record(subject.subject.clone(), slow_opt.eta.clone());
+
+        let matched_eval = evaluate_population_with_predicted_seed(
+            &model,
+            &population,
+            &policy,
+            None,
+            None,
+            Some(&matched_cache),
+        )
+        .expect("matched-cache population evaluates");
+        let swapped_eval = evaluate_population_with_predicted_seed(
+            &model,
+            &population,
+            &policy,
+            None,
+            None,
+            Some(&swapped_cache),
+        )
+        .expect("swapped-cache population evaluates");
+
+        let matched_mixture = matched_eval.subjects[0]
+            .mixture
+            .as_ref()
+            .expect("matched evaluation carries mixture detail");
+        let swapped_mixture = swapped_eval.subjects[0]
+            .mixture
+            .as_ref()
+            .expect("swapped evaluation carries mixture detail");
+
+        let matched_total: usize = matched_mixture
+            .classes
+            .iter()
+            .map(|c| c.evaluation.iterations)
+            .sum();
+        let swapped_total: usize = swapped_mixture
+            .classes
+            .iter()
+            .map(|c| c.evaluation.iterations)
+            .sum();
+        assert!(
+            matched_total < swapped_total,
+            "each class warm-started from its own converged mode should need strictly fewer \
+Newton iterations than warm-started from the other class's mode (matched={matched_total}, \
+swapped={swapped_total})"
+        );
+
+        for (class_id, expected) in [(&slow_id, &slow_opt), (&fast_id, &fast_opt)] {
+            let matched_class = matched_mixture
+                .classes
+                .iter()
+                .find(|c| &c.class == class_id)
+                .unwrap();
+            assert!(
+                matched_class
+                    .evaluation
+                    .eta
+                    .iter()
+                    .zip(&expected.eta)
+                    .all(|(a, b)| (a - b).abs() < 1e-6),
+                "class {} should reconverge to the same conditional mode regardless of seed \
+quality: got {:?}, expected {:?}",
+                class_id.0,
+                matched_class.evaluation.eta,
+                expected.eta
+            );
+        }
+    }
+
     #[test]
     fn evaluate_population_with_predicted_seed_sums_mixture_marginal_laplace_nll() {
         let model = mixture_fixture();
@@ -10262,7 +10424,7 @@ mod tests {
         };
         let policy = RuntimePolicy::default();
         let evaluation =
-            evaluate_population_with_predicted_seed(&model, &population, &policy, None, None)
+            evaluate_population_with_predicted_seed(&model, &population, &policy, None, None, None)
                 .expect("mixture population evaluates");
         assert_eq!(evaluation.status, PopulationStatus::Converged);
         let expected: f64 = evaluation.subjects.iter().map(|s| s.laplace_nll).sum();
@@ -10290,6 +10452,7 @@ mod tests {
             &model,
             &population,
             &RuntimePolicy::default(),
+            None,
             None,
             None,
         )
@@ -10320,7 +10483,7 @@ mod tests {
         };
         let policy = RuntimePolicy::default();
         let evaluation =
-            evaluate_population_with_predicted_seed(&model, &population, &policy, None, None)
+            evaluate_population_with_predicted_seed(&model, &population, &policy, None, None, None)
                 .unwrap();
         let error = diagnostics::compute_population_diagnostics(
             &model,

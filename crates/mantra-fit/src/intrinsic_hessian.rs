@@ -378,6 +378,7 @@ pub fn fit_rtr_intrinsic_experimental(
                 policy,
                 Some(&cache),
                 None,
+                None,
             )?;
             let obj = cand_eval.objective_value()?;
             Ok((cand_model, obj, cand_eval))
@@ -567,6 +568,7 @@ pub fn fit_rtr_intrinsic_experimental(
         trace,
         &permanently_excluded,
         Some(&cache),
+        None,
     )
 }
 

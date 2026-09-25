@@ -6,11 +6,13 @@
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
     full_gradient_with_sensitivities, is_step_acceptable_armijo, read_coordinates,
+    record_sensitivity, reject_population_mixture_fit_weights_with_eta_predictor,
     validate_eta_predictor_backend, FitConfig, FitIteration, FitResult,
 };
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
-    evaluate_population_with_cache, evaluate_population_with_predicted_seed, SubjectModeCache,
+    evaluate_population_with_cache, evaluate_population_with_predicted_seed, MixtureModeCache,
+    SubjectModeCache,
 };
 use mantra_model::{EtaPredictorMode, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result};
@@ -127,31 +129,6 @@ pub fn compute_lbfgs_direction(g: &[f64], history: &[(Vec<f64>, Vec<f64>, f64)])
     res.iter().map(|v| -v).collect()
 }
 
-/// Issue #175: `fit_bfgs`/`fit_lbfgs` are wired for `population_mixture` fitting via
-/// `full_gradient`'s mixture branch, under either `LaplaceGradientBackend` — `FullImplicitClosure`
-/// (dense, via `population_mixture_laplace_nll_implicit_function_theorem_closure_cached`) and now
-/// also `ImplicitAdjoint` (gradient-only, via
-/// `population_mixture_laplace_nll_implicit_adjoint_gradient_cached`; `run_quasi_newton` needs only
-/// a gradient, so the missing Hessian is no loss here, unlike `Rtr`'s own matrix-free Hessian-
-/// vector path, which still requires `FullImplicitClosure` for a mixture plan). Still reject
-/// `eta_predictor` combined with mixture: `full_gradient_with_sensitivities` needs a
-/// `d(eta_hat)/d(theta)` sensitivity warm-start design across outer iterations while the posterior
-/// class weights also shift, which is new work with no existing derivation to extend — out of
-/// scope for now regardless of backend.
-fn reject_population_mixture_for_quasi_newton(
-    initial: &ExecutableModelPlan,
-    policy: &RuntimePolicy,
-    caller: &str,
-) -> Result<()> {
-    if initial.population_mixture.is_some() && policy.eta_predictor != EtaPredictorMode::Off {
-        return Err(MantraError::Unsupported(format!(
-            "{caller} does not yet support fitting a population_mixture model (issue #175) with a \
-non-default eta_predictor policy — only eta_predictor::Off is supported"
-        )));
-    }
-    Ok(())
-}
-
 /// Runs quasi-Newton optimization (either dense BFGS or limited-memory L-BFGS with Powell damping).
 pub(crate) fn run_quasi_newton(
     initial: &ExecutableModelPlan,
@@ -163,8 +140,10 @@ pub(crate) fn run_quasi_newton(
     history_size: usize,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
+    reject_population_mixture_fit_weights_with_eta_predictor(initial, policy, "run_quasi_newton")?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
+    let mut mixture_cache = MixtureModeCache::new();
 
     let omega_dimension = initial.omega_coordinate_dimension();
     if population.subjects.len() < omega_dimension {
@@ -228,8 +207,15 @@ pub(crate) fn run_quasi_newton(
             policy,
             &coordinates,
             Some(&cache),
+            Some(&mixture_cache),
         )?;
-        cache.record_predictor_state(coordinates.to_theta_order_vec(), sensitivities);
+        record_sensitivity(
+            sensitivities,
+            coordinates.to_theta_order_vec(),
+            coordinates.weights.len(),
+            &mut cache,
+            &mut mixture_cache,
+        );
         gradient
     } else {
         full_gradient(
@@ -238,6 +224,7 @@ pub(crate) fn run_quasi_newton(
             policy,
             &coordinates,
             Some(&cache),
+            Some(&mixture_cache),
         )?
     };
     let mut g_k = current_grad_coords.to_vec();
@@ -299,6 +286,7 @@ pub(crate) fn run_quasi_newton(
                     policy,
                     Some(&cache),
                     target_theta.as_deref(),
+                    Some(&mixture_cache),
                 ) {
                     if let Ok(candidate_obj) = candidate_eval.objective_value() {
                         let arm_threshold = current_obj + c1 * alpha * g_dot_p;
@@ -376,8 +364,15 @@ pub(crate) fn run_quasi_newton(
                     policy,
                     &next_coords,
                     Some(&cache),
+                    Some(&mixture_cache),
                 )?;
-                cache.record_predictor_state(next_coords.to_theta_order_vec(), sensitivities);
+                record_sensitivity(
+                    sensitivities,
+                    next_coords.to_theta_order_vec(),
+                    next_coords.weights.len(),
+                    &mut cache,
+                    &mut mixture_cache,
+                );
                 gradient
             } else {
                 full_gradient(
@@ -386,6 +381,7 @@ pub(crate) fn run_quasi_newton(
                     policy,
                     &next_coords,
                     Some(&cache),
+                    Some(&mixture_cache),
                 )?
             };
             let next_g = next_grad_coords.to_vec();
@@ -456,6 +452,7 @@ pub(crate) fn run_quasi_newton(
         trace,
         &permanently_excluded,
         Some(&cache),
+        Some(&mixture_cache),
     )
 }
 
@@ -468,7 +465,6 @@ pub fn fit_bfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_bfgs")?;
-    reject_population_mixture_for_quasi_newton(initial, policy, "fit_bfgs")?;
     crate::validate_fixed_effect_metric("fit_bfgs", config)?;
     run_quasi_newton(
         initial,
@@ -493,7 +489,6 @@ pub fn fit_lbfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_lbfgs")?;
-    reject_population_mixture_for_quasi_newton(initial, policy, "fit_lbfgs")?;
     crate::validate_fixed_effect_metric("fit_lbfgs", config)?;
     run_quasi_newton(
         initial,
