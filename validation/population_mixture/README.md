@@ -21,8 +21,10 @@ does and does not claim.
 | Point evaluation/reporting (class-marginalized `evaluate_subject_seeded`, `mantra classify`, simulation) | Complete |
 | Fitting: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, `Rbfgs`, `NaturalGradient`, `Fisher` (`FullImplicitClosure` backend, `eta_predictor::Off` only) | Complete |
 | Fitting: `Bfgs`/`Lbfgs`/`Rtr` under the `ImplicitAdjoint` gradient backend | Complete (`Bfgs`/`Lbfgs` gradient-only; `Rtr` additionally via `PopulationMixtureLaplaceHessianVectorOperator`, a Louis'-identity rank-K matrix-free Hessian-vector operator — complete this session) |
-| Fitting: `eta_predictor` (`AcceptedStep`/`AcceptedStepAndLineSearch`) + `Rtr`/`FullImplicitClosure`, `MixtureWeights::Fixed` | Complete — this session (each class's own already-computed `d(eta_hat)/d(theta)` is reused independently per class, plus a new cross-outer-iteration per-class mode cache — see `mixture_information.rs`'s own doc comment) |
-| Fitting: `eta_predictor` + any optimizer other than `Rtr`, `eta_predictor` + `MixtureWeights::Fit` (any optimizer), or `JointSimultaneous` | Not done — explicit rejection stands (deferred; see issue #175) |
+| Fitting: `eta_predictor` (`AcceptedStep`/`AcceptedStepAndLineSearch`) + `Rtr`/`Bfgs`/`Lbfgs`/`Euclidean`/`Rbfgs`/`NaturalGradient`/`Fisher` (`FullImplicitClosure` backend), `MixtureWeights::Fixed` | Complete (each class's own already-computed `d(eta_hat)/d(theta)` is reused independently per class, plus a cross-outer-iteration per-class mode cache — see `mixture_information.rs`'s own doc comment; extended from `Rtr`-only to all seven optimizers via one shared closure branch, `full_gradient_with_sensitivities`) |
+| Fitting: `eta_predictor` + `MixtureWeights::Fit`, `Rtr` only | Complete (the weight block's own `d(eta_hat)/d(theta)` doesn't exist by the envelope theorem, but its `d+w`-sized gradient/Hessian is still carried through `full_gradient_and_hessian_with_sensitivities`, and the weight coordinates are stripped before any per-class predictor lookup) |
+| Rho-test per-class seeding: each mixture class's trial-candidate evaluation warm-starts from its own predicted/last-accepted mode, not one seed blended across classes | Complete (`MixtureModeCache` threaded into `evaluate_population_with_predicted_seed`/`evaluate_subject_seeded_mixture` and every optimizer's rho-test/line-search call site, plus `finalize_result`'s own final re-evaluation) |
+| Fitting: `eta_predictor` + `MixtureWeights::Fit`, any optimizer other than `Rtr`; or `JointSimultaneous` | Not done — explicit rejection stands (deferred; see issue #175) |
 | Fisher/expected-information for `MixtureWeights::Fit`'s weight block | Complete — this session (BHHH/empirical-score metric, `mixture_weight_bhhh_metric`) |
 | Uncertainty-aware simulation for a fitted mixture (`ObservedLaplaceHessian` metric) | Complete — this session |
 | `ExpectedBlockProduct` uncertainty metric for a mixture plan | Not done — explicit rejection stands (deliberate scope boundary; no expected-info derivation for this variant) |
@@ -165,21 +167,17 @@ gap, each with reasoning recorded on [issue #175](https://github.com/jprybylski/
   profiled/marginalized closure the rest of this suite's fitting support is built on, so there is
   no existing derivation to extend — it would need its own from-scratch mixture treatment. Already
   `#[doc(hidden)]`/opt-in/experimental with known convergence gaps even without mixtures.
-- **`eta_predictor` + `MixtureWeights::Fit` (any optimizer), or `eta_predictor` + any optimizer
-  other than `Rtr`.** This session's `Rtr`/`FullImplicitClosure` extension (stage table above)
-  covers only the `theta` block's per-class sensitivity, reusing each class's own
-  already-computed `d(eta_hat)/d(theta)` independently (no coupling to the posterior class weight
-  `P_ik(theta)` is needed there — it is a pure downstream aggregation weight, never a Newton
-  corrector input, by the envelope theorem). `MixtureWeights::Fit`'s weight block has no such
-  sensitivity/prediction design, and no other optimizer has been wired to the new per-class
-  `MixtureModeCache` yet — both are plumbing extensions of the same shape, not new derivations,
-  deferred for scope rather than difficulty.
-- **The rho-test's trial-candidate objective evaluation still uses one blended, MAP-class-derived
-  seed for every class**, rather than per-class predicted seeds from the new `MixtureModeCache`
-  (`mantra_engine::evaluate_subject_seeded_mixture`, unchanged this session). This is a
-  Newton-reconvergence-cost/consistency question, not a correctness gap: Newton reconverges to the
-  same per-class stationary point regardless of seed quality, so the accepted fit is unaffected —
-  only outer-iteration efficiency at the margin.
+- **`eta_predictor` + `MixtureWeights::Fit` for any optimizer other than `Rtr`.** `Rtr` carries the
+  weight block's `d+w`-sized gradient/Hessian through its own sensitivities closure call
+  (`full_gradient_and_hessian_with_sensitivities`); the other six optimizers share
+  `full_gradient_with_sensitivities`, which still explicitly rejects `closure.weight.is_some()`
+  rather than silently dropping it — extending them is the same shape of plumbing
+  (`full_gradient_and_hessian_with_sensitivities`'s own `d+w` sizing, mirrored) applied five more
+  times, not a new derivation, deferred for scope rather than difficulty. `MixtureWeights::Fixed` +
+  `eta_predictor` already works for all seven optimizers (stage table above); no coupling to the
+  posterior class weight `P_ik(theta)` is needed for the *theta* block's own per-class sensitivity
+  either way — it is a pure downstream aggregation weight, never a Newton corrector input, by the
+  envelope theorem (`mixture_information.rs`'s own doc comment).
 - **`ExpectedBlockProduct` uncertainty metric + `population_mixture`.** No expected-information
   derivation exists for a K-way class marginal in general (the same reason `population_mixture` is
   already declared `ExpectedInformationSupport::MonteCarloScore`); `ObservedLaplaceHessian` covers
