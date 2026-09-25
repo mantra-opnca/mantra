@@ -24,9 +24,9 @@
 
 use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord, SubjectEvents};
 use mantra_model::{
-    Endpoint, ExecutableModelPlan, Expression, IndividualParameter, ObservationLikelihood,
-    ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
-    ScientificModel, StructuralComponent,
+    Endpoint, ExecutableModelPlan, Expression, GenericOdeDosing, IndividualParameter,
+    ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter, PredictionSource,
+    RandomEffectBlock, ScientificModel, StructuralComponent,
 };
 use mantra_types::{SemanticId, SubjectId, Unit};
 
@@ -359,7 +359,9 @@ pub fn synthetic_chain_model_with_residual(
             id: sid("PK"),
             compartments: compartment_ids.clone(),
             derivatives,
-            dose_compartment: compartment_ids[0].clone(),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: compartment_ids[0].clone(),
+            },
         }],
         endpoints: vec![Endpoint {
             id: sid("DV"),

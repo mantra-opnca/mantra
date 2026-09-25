@@ -84,7 +84,7 @@ fn document(generic_ode: bool) -> Value {
                     {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
                      "denominator": {"op": "individual", "id": "V_i"}},
                     {"op": "state", "id": "Central"}]}}],
-                "dose_compartment": "Central"}),
+                "dosing": {"mode": "direct", "dose_compartment": "Central"}}),
             json!({"compartment": {"id": "Central"}}),
         )
     } else {

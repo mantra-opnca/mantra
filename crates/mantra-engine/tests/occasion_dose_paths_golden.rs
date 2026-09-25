@@ -164,7 +164,7 @@ fn occasion_document(kernel: &str, route: &str) -> Value {
                 {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
                  "denominator": {"op": "individual", "id": "V_i"}},
                 {"op": "state", "id": "Central"}]}}],
-            "dose_compartment": "Central"
+            "dosing": {"mode": "direct", "dose_compartment": "Central"}
         }),
     };
     let prediction = match kernel {

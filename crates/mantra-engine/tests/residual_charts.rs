@@ -61,7 +61,7 @@ fn document() -> Value {
                 "kind": "generic_ode", "id": "PK", "compartments": ["Central"],
                 "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
                     {"op": "individual", "id": "K_i"}, {"op": "state", "id": "Central"}]}}],
-                "dose_compartment": "Central"
+                "dosing": {"mode": "direct", "dose_compartment": "Central"}
             }],
             "endpoints": [{
                 "id": "Y", "component": "PK",

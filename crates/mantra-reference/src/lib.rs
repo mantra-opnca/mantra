@@ -2,6 +2,7 @@
 
 pub mod diagnostics;
 pub mod distributions;
+pub mod generic_ode_transit;
 pub mod jet;
 pub mod likelihood;
 pub mod manifolds;

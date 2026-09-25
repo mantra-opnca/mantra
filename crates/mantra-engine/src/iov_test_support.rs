@@ -108,7 +108,7 @@ pub(crate) fn iv_iov_plan(
                        {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
                        {"op": "state", "id": "Central"}
                    ]}}],
-                   "dose_compartment": "Central"}),
+                   "dosing": {"mode": "direct", "dose_compartment": "Central"}}),
             json!({"compartment": {"id": "Central"}}),
         ),
     };
@@ -226,7 +226,7 @@ pub(crate) fn linear_ramp_plan(omega: f64, pi: f64, sigma_add: f64) -> Executabl
             "components": [
                 {"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
                  "derivatives": [{"op": "individual", "id": "RATE_i"}],
-                 "dose_compartment": "Central"}
+                 "dosing": {"mode": "direct", "dose_compartment": "Central"}}
             ],
             "endpoints": [
                 {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}},

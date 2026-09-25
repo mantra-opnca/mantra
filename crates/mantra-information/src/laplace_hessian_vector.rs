@@ -1203,10 +1203,10 @@ mod tests {
     use crate::subject_laplace_implicit_function_theorem_closure;
     use mantra_data::compile_events;
     use mantra_model::{
-        load_model_package, Endpoint, EtaOptimizerMode, Expression, GenericOdeSolverMethod,
-        GenericOdeSolverPolicy, IndividualParameter, ObservationLikelihood, ParameterDomain,
-        ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, ScientificModel,
-        StructuralComponent,
+        load_model_package, Endpoint, EtaOptimizerMode, Expression, GenericOdeDosing,
+        GenericOdeSolverMethod, GenericOdeSolverPolicy, IndividualParameter, ObservationLikelihood,
+        ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+        ScientificModel, StructuralComponent,
     };
     use mantra_types::{SemanticId, Unit};
 
@@ -1311,7 +1311,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: sid("S1"),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: sid("S1"),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: sid("DV"),

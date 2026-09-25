@@ -32,9 +32,10 @@ use mantra_data::{compile_events, EventKind, EventRecord, SegmentedPopulation};
 use mantra_engine::telemetry;
 use mantra_fit::{fit_natural_gradient, FitConfig};
 use mantra_model::{
-    Endpoint, Expression, GenericOdeSolverMethod, GenericOdeSolverPolicy, IndividualParameter,
-    ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter, PredictionSource,
-    RandomEffectBlock, RuntimePolicy, ScientificModel, StructuralComponent,
+    Endpoint, Expression, GenericOdeDosing, GenericOdeSolverMethod, GenericOdeSolverPolicy,
+    IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
+    PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy, ScientificModel,
+    StructuralComponent,
 };
 use mantra_types::{SemanticId, SubjectId, Unit};
 use serde::Serialize;
@@ -133,7 +134,9 @@ fn wide_carrier_model() -> ScientificModel {
                     ],
                 }),
             }],
-            dose_compartment: SemanticId("Central".into()),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: SemanticId("Central".into()),
+            },
         }],
         endpoints: vec![Endpoint {
             id: SemanticId("DV".into()),

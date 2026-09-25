@@ -43,9 +43,10 @@ use mantra_engine::{evaluate_population, telemetry};
 use mantra_fit::{fit_natural_gradient, FitConfig};
 use mantra_information::population_laplace_nll_implicit_function_theorem_closure;
 use mantra_model::{
-    AdministrationRoute, Endpoint, ExecutableModelPlan, Expression, IndividualParameter,
-    ObservationLikelihood, ParameterDomain, ParameterRole, PopulationParameter, PredictionSource,
-    RandomEffectBlock, RuntimePolicy, ScientificModel, StructuralComponent,
+    AdministrationRoute, Endpoint, ExecutableModelPlan, Expression, GenericOdeDosing,
+    IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
+    PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy, ScientificModel,
+    StructuralComponent,
 };
 use mantra_types::{SemanticId, SubjectId, Unit};
 use serde::Serialize;
@@ -161,7 +162,9 @@ fn generic_ode_model(cl: f64, omega: f64, sigma_add: f64) -> ExecutableModelPlan
                 ],
             }),
         }],
-        dose_compartment: SemanticId("Central".into()),
+        dosing: GenericOdeDosing::Direct {
+            dose_compartment: SemanticId("Central".into()),
+        },
     }];
     model.compile().expect("generic_ode twin compiles")
 }

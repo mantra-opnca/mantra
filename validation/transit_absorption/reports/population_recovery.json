@@ -1,0 +1,63 @@
+{
+  "subjects": 30,
+  "failed_subjects": 2,
+  "converged": true,
+  "iterations": 37,
+  "objective": 818.1868014014476,
+  "parameters": [
+    {
+      "parameter": "K",
+      "truth": 0.2,
+      "estimate": 0.20685068293909958,
+      "se": 0.010037672795271301,
+      "z": 0.6824971364205951,
+      "relative_error": 0.034253414695497864
+    },
+    {
+      "parameter": "KTR",
+      "truth": 1.0,
+      "estimate": 0.9868194225307726,
+      "se": 0.02274953648466796,
+      "z": -0.5793778470216503,
+      "relative_error": -0.013180577469227406
+    },
+    {
+      "parameter": "N",
+      "truth": 2.2,
+      "estimate": 2.1696096937954903,
+      "se": 0.03284507568241855,
+      "z": -0.9252621762347571,
+      "relative_error": -0.013813775547504493
+    },
+    {
+      "parameter": "SIGMA_ADD",
+      "truth": 0.05,
+      "estimate": 0.05172197089152856,
+      "se": 0.01710357071888106,
+      "z": 0.10067902894847733,
+      "relative_error": 0.03443941783057111
+    },
+    {
+      "parameter": "SIGMA_PROP",
+      "truth": 0.08,
+      "estimate": 0.07874188701759273,
+      "se": 0.003139812987006164,
+      "z": -0.4006967891444047,
+      "relative_error": -0.015726412280090904
+    }
+  ],
+  "omega_diagonal": [
+    {
+      "eta": "ETA_K",
+      "truth": 0.09,
+      "estimate": 0.07030103401875044,
+      "ratio": 0.7811226002083383
+    }
+  ],
+  "control": {
+    "description": "naive control: N fixed at 1 (plain first-order absorption), same cohort",
+    "converged": true,
+    "objective": 1179.4088354516348,
+    "delta_objective": 361.2220340501872
+  }
+}

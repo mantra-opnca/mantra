@@ -49,10 +49,10 @@ use mantra_information::{
     subject_laplace_implicit_function_theorem_closure_with_precomputed, OmegaPrecomputedDerivatives,
 };
 use mantra_model::{
-    Endpoint, ExecutableModelPlan, Expression, GenericOdeSolverMethod, GenericOdeSolverPolicy,
-    GradingPolicy, IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
-    PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy, ScientificModel,
-    StructuralComponent,
+    Endpoint, ExecutableModelPlan, Expression, GenericOdeDosing, GenericOdeSolverMethod,
+    GenericOdeSolverPolicy, GradingPolicy, IndividualParameter, ObservationLikelihood,
+    ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+    RuntimePolicy, ScientificModel, StructuralComponent,
 };
 use mantra_types::{SemanticId, SubjectId, Unit};
 use serde::Serialize;
@@ -223,7 +223,9 @@ fn wide_carrier_fixture() -> (ExecutableModelPlan, SubjectEvents) {
                     ],
                 }),
             }],
-            dose_compartment: SemanticId("Central".into()),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: SemanticId("Central".into()),
+            },
         }],
         endpoints: vec![Endpoint {
             id: SemanticId("DV".into()),
@@ -334,7 +336,9 @@ fn mm_stiff_fixture() -> (ExecutableModelPlan, SubjectEvents) {
                     }),
                 }),
             }],
-            dose_compartment: SemanticId("Central".into()),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: SemanticId("Central".into()),
+            },
         }],
         endpoints: vec![Endpoint {
             id: SemanticId("DV".into()),

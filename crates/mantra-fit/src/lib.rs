@@ -2864,7 +2864,8 @@ mod tests {
     use super::*;
     use mantra_data::{compile_events, EventKind, EventRecord};
     use mantra_model::{
-        load_model_package, AdministrationRoute, ObservationLikelihood, StructuralComponent,
+        load_model_package, AdministrationRoute, GenericOdeDosing, ObservationLikelihood,
+        StructuralComponent,
     };
     use mantra_types::SubjectId;
 
@@ -4361,7 +4362,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -4480,7 +4483,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),

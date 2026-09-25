@@ -42,7 +42,7 @@
             }
           }
         ],
-        "dose_compartment": "Depot"
+        "dosing": {"mode": "direct", "dose_compartment": "Depot"}
       }
     ],
     "endpoints": [

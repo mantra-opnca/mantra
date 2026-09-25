@@ -1207,17 +1207,20 @@ pub enum StructuralComponent {
     },
     /// A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side
     /// expression for `d(compartments[i])/dt`, evaluated with `Expression::State` references
-    /// bound to the current state vector. No `administration` field: a bolus adds instantaneously
-    /// to `dose_compartment`'s state, an infusion adds a constant inflow term to
-    /// `dose_compartment`'s derivative for the infusion window — both handled by the engine's
-    /// event machinery, never as a builtin route. There is no builtin "extravascular" case; a
-    /// modeler declares a depot compartment with its own transfer-rate expression instead, which is
-    /// strictly more general. See `docs/model-ir.md` and issue #29.
+    /// bound to the current state vector. `dosing` selects exactly one of two mutually exclusive
+    /// dose-routing modes — see `GenericOdeDosing`: `Direct` (today's only historical behavior: a
+    /// bolus adds instantaneously to `dose_compartment`'s state, an infusion adds a constant
+    /// inflow term to its derivative for the infusion window — both handled by the engine's event
+    /// machinery, never as a builtin route; a modeler wanting first-order absorption declares a
+    /// depot compartment with its own transfer-rate expression instead, which is strictly more
+    /// general) or `Transit` (issue #93: builtin fitted-N Savic/fixed-N Erlang transit absorption
+    /// feeding one compartment's derivative as a closed-form forcing term — see `GenericOdeDosing`
+    /// and `docs/model-ir.md`). See also issue #29.
     GenericOde {
         id: SemanticId,
         compartments: Vec<SemanticId>,
         derivatives: Vec<Expression>,
-        dose_compartment: SemanticId,
+        dosing: GenericOdeDosing,
         /// Declared starting amounts keyed by compartment name (issue #105); see
         /// `InitialValueSource`. Compartments not named start at zero.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1415,6 +1418,41 @@ pub enum AbsorptionModel {
         duration: DoseValueSource,
         lag: DoseValueSource,
         bioavailability: DoseValueSource,
+    },
+}
+
+/// How a `StructuralComponent::GenericOde` component routes an administered dose (issue #93).
+/// Exactly one mode applies — mirroring `MammillaryDosing`'s tagged union (issue #101): a tagged
+/// union makes the illegal "both direct and transit dosing" state inexpressible rather than
+/// runtime-rejected.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
+pub enum GenericOdeDosing {
+    /// The historical (pre-issue-#93) behavior: no builtin absorption route. A bolus adds
+    /// instantaneously to `dose_compartment`'s state; an infusion adds a constant inflow term to
+    /// its derivative for the infusion window; `ExtravascularDose` is rejected (declare a depot
+    /// compartment with its own transfer-rate expression instead — strictly more general for
+    /// every absorption shape except fitted/fractional-N transit, which has no finite ODE-state
+    /// realization).
+    Direct { dose_compartment: SemanticId },
+    /// Issue #93: `ExtravascularDose` events resolve into a dose history exactly like
+    /// `transit_absorption_linear`'s own absorption-history kernel (amount/lag via the top-level
+    /// `dose_values` block, resolved once per dose at its nominal time), and the Gamma/Erlang
+    /// transit input rate `R_in(t)` is added as a state-independent forcing term to
+    /// `target_compartment`'s derivative — a closed form with no finite ODE-state realization for
+    /// fractional (Savic-fitted) `n`, so it cannot be expressed as an ordinary depot compartment.
+    /// `rate`/`n`/`bioavailability` are ordinary individual parameters (ktr, N, F), evaluated
+    /// once per subject exactly like `AbsorptionModel::Transit`'s fields — not per-dose. Bolus and
+    /// infusion events are rejected here (route those doses through a separate `Direct`-dosed
+    /// component, or a depot compartment, instead); reset supports only the empty-list (full)
+    /// form (the dose history is pure superposition with no persistent state, exactly like
+    /// `transit_absorption_linear`).
+    Transit {
+        target_compartment: SemanticId,
+        rate: SemanticId,
+        n: TransitShape,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bioavailability: Option<SemanticId>,
     },
 }
 
@@ -3187,13 +3225,45 @@ pub struct CompiledOdeComponent {
     pub id: SemanticId,
     pub compartments: Vec<SemanticId>,
     pub derivatives: Vec<Expression>,
-    pub dose_compartment: SemanticId,
+    pub dosing: CompiledGenericOdeDosing,
     /// Issue #136: a pre-lowered, indexed evaluation tape for `derivatives`, built once at
     /// compile time by `build_generic_ode_tape` and executed by `ExecutableModelPlan::
     /// ode_tape_forward`/`ode_tape_compartment` — see those functions' doc comments. Not
     /// serialized (this type has no `Serialize`/`JsonSchema` impl); a pure runtime artifact
     /// recomputed from `derivatives` on every model load.
     pub(crate) tape: GenericOdeTape,
+}
+
+/// The compiled form of `GenericOdeDosing` (issue #93).
+#[derive(Debug, Clone, PartialEq)]
+pub enum CompiledGenericOdeDosing {
+    Direct {
+        dose_compartment: SemanticId,
+    },
+    Transit {
+        target_compartment: SemanticId,
+        rate: SemanticId,
+        n: CompiledTransitShape,
+        bioavailability: Option<SemanticId>,
+        /// The event-scoped parameter that supplies each dose's bioavailability (issue #99 Part
+        /// B), mirroring `CompiledTransitAbsorptionLinear::event_scoped_bioavailability`. The
+        /// compiled `bioavailability` above is then `None`, so no up-front individual-value
+        /// evaluation reads it; the engine resolves it per dose instead.
+        event_scoped_bioavailability: Option<SemanticId>,
+    },
+}
+
+impl CompiledGenericOdeDosing {
+    /// The declared `dose_compartment` (`Direct`) or `target_compartment` (`Transit`) — the one
+    /// compartment either mode ever writes to.
+    pub fn dosed_compartment(&self) -> &SemanticId {
+        match self {
+            Self::Direct { dose_compartment } => dose_compartment,
+            Self::Transit {
+                target_compartment, ..
+            } => target_compartment,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -3396,6 +3466,16 @@ pub struct TransitAbsorptionValues<T> {
     pub central_clearance: T,
     pub central_volume: T,
     pub peripherals: Vec<(T, T)>,
+    pub transit_rate: T,
+    pub transit_shape: T,
+    pub bioavailability: Option<T>,
+}
+
+/// Individual parameter values and forward derivatives for a `generic_ode` component's
+/// `Transit` dosing mode (issue #93) — the `rate`/`n`/`bioavailability` analogue of
+/// `TransitAbsorptionValues`, evaluated once per subject exactly like that type's fields.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GenericOdeTransitValues<T> {
     pub transit_rate: T,
     pub transit_shape: T,
     pub bioavailability: Option<T>,
@@ -6343,6 +6423,98 @@ matrix_exponential_values family instead (see issue #37)"
             transit_rate,
             transit_shape,
             bioavailability,
+        })
+    }
+
+    /// The compiled `generic_ode` kernel, or an explicit `Unsupported` error otherwise.
+    fn generic_ode_kernel(&self) -> Result<&CompiledOdeComponent> {
+        match &self.kernel {
+            CompiledComponent::GenericOde(kernel) => Ok(kernel),
+            _ => Err(MantraError::Unsupported(
+                "this function requires a generic_ode component".into(),
+            )),
+        }
+    }
+
+    /// Evaluates `rate`/`n`/`bioavailability` for a `generic_ode` component's `Transit` dosing
+    /// mode (issue #93) — generic over derivative order via `T: DualNumber`, one body serving
+    /// every order, mirroring `transit_absorption_values_forward` exactly (these fields are
+    /// evaluated once per subject, not per dose, exactly like that function's own fields).
+    pub fn generic_ode_transit_values_forward<T: DualNumber>(
+        &self,
+        fixed: &BTreeMap<SemanticId, T>,
+        random: &BTreeMap<SemanticId, T>,
+    ) -> Result<GenericOdeTransitValues<T>> {
+        let kernel = self.generic_ode_kernel()?;
+        let CompiledGenericOdeDosing::Transit {
+            rate,
+            n,
+            bioavailability,
+            ..
+        } = &kernel.dosing
+        else {
+            return Err(MantraError::Unsupported(
+                "this function requires a generic_ode component with Transit dosing".into(),
+            ));
+        };
+        let definitions = &self.individual_parameter_definitions;
+        let state = BTreeMap::new();
+        let mut cache = BTreeMap::new();
+        let mut visiting = BTreeSet::new();
+
+        let transit_rate = evaluate_individual_forward(
+            rate,
+            definitions,
+            fixed,
+            random,
+            &state,
+            &mut cache,
+            &mut visiting,
+        )?;
+        let dimension = transit_rate.dimension();
+        let transit_shape = match n {
+            CompiledTransitShape::Fixed(val) => T::constant(*val, dimension),
+            CompiledTransitShape::Parameter(param_id) => evaluate_individual_forward(
+                param_id,
+                definitions,
+                fixed,
+                random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?,
+        };
+        let bio = match bioavailability {
+            Some(bio_id) => Some(evaluate_individual_forward(
+                bio_id,
+                definitions,
+                fixed,
+                random,
+                &state,
+                &mut cache,
+                &mut visiting,
+            )?),
+            None => None,
+        };
+
+        if !transit_rate.value().is_finite()
+            || transit_rate.value() <= 0.0
+            || !transit_shape.value().is_finite()
+            || transit_shape.value() <= 0.0
+            || bio
+                .as_ref()
+                .is_some_and(|b| !b.value().is_finite() || b.value() <= 0.0)
+        {
+            return Err(MantraError::Numerical(
+                "generic_ode transit dosing individual parameters must be positive and finite"
+                    .into(),
+            ));
+        }
+
+        Ok(GenericOdeTransitValues {
+            transit_rate,
+            transit_shape,
+            bioavailability: bio,
         })
     }
 
@@ -10632,8 +10804,24 @@ impl ScientificModel {
         }
         // The transit model declares neither an amount nor a lag, so the top-level block may
         // source those two (issue #99 Part B); its bioavailability is the model's own field, and
-        // it has no rate or duration of a dose. A mammillary `absorption` model declares every
-        // slot itself.
+        // it has no rate or duration of a dose. A `generic_ode` component with `Transit` dosing
+        // (issue #93) is the same absorption-history shape, but this landing does not resolve
+        // doses against `dose_values` for it at all (`crate::dose_events`'s resolving path is not
+        // wired up there yet) — an explicit, narrower rejection than `transit_absorption_linear`'s
+        // own amount/lag allowance, tracked as a future, additive extension.
+        let is_transit_dosed_generic_ode = matches!(
+            kernel,
+            CompiledComponent::GenericOde(ode) if matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. })
+        );
+        if is_transit_dosed_generic_ode {
+            if let Some((name, _)) = declared.first() {
+                return Err(MantraError::Unsupported(format!(
+                    "dose_values.{name} is not supported for a transit-dosed generic_ode (issue \
+#93): its doses resolve straight from their event record, exactly like \
+transit_absorption_linear's own static (non-resolving) path"
+                )));
+            }
+        }
         if matches!(kernel, CompiledComponent::TransitAbsorptionLinear(_)) {
             if let Some((name, _)) = declared
                 .iter()
@@ -10641,8 +10829,8 @@ impl ScientificModel {
             {
                 return Err(MantraError::Validation(format!(
                     "dose_values.{name} cannot be combined with the transit_absorption_linear \
-component: only amount and lag may be model-sourced (its bioavailability is the transit model's own \
-field, and a transit input has no rate or duration of a dose)"
+component: only amount and lag may be model-sourced (its bioavailability is the transit model's \
+own field, and a transit input has no rate or duration of a dose)"
                 )));
             }
         }
@@ -10666,15 +10854,16 @@ coverage)",
                 kernel_kind_name(kernel)
             )));
         }
-        if matches!(kernel, CompiledComponent::GenericOde(_)) {
+        if matches!(kernel, CompiledComponent::GenericOde(_)) && !is_transit_dosed_generic_ode {
             if let Some((name, _)) = declared
                 .iter()
                 .find(|(name, _)| matches!(*name, "lag" | "rate" | "duration"))
             {
                 return Err(MantraError::Unsupported(format!(
-                    "dose_values.{name} is not supported for generic_ode: its dose jumps are \
-instantaneous boluses (a model-sourced amount or bioavailability is supported; lag, rate and \
-duration would change event timing or the infusion terms inside the right-hand side)"
+                    "dose_values.{name} is not supported for a directly-dosed generic_ode: its \
+dose jumps are instantaneous boluses (a model-sourced amount or bioavailability is supported; \
+lag, rate and duration would change event timing or the infusion terms inside the right-hand \
+side)"
                 )));
             }
         }
@@ -11332,7 +11521,7 @@ masking to the active one; pick one IOV representation"
                 id,
                 compartments,
                 derivatives,
-                dose_compartment,
+                dosing,
                 initial_state: _,
             } => {
                 require_unique(&mut identifiers, id, "component")?;
@@ -11356,12 +11545,82 @@ masking to the active one; pick one IOV representation"
                             .into(),
                     ));
                 }
-                if !compartment_set.contains(dose_compartment) {
-                    return Err(MantraError::Validation(format!(
-                        "generic_ode dose_compartment {} is not a declared compartment",
-                        dose_compartment.0
-                    )));
-                }
+                let compiled_dosing = match dosing {
+                    GenericOdeDosing::Direct { dose_compartment } => {
+                        if !compartment_set.contains(dose_compartment) {
+                            return Err(MantraError::Validation(format!(
+                                "generic_ode dose_compartment {} is not a declared compartment",
+                                dose_compartment.0
+                            )));
+                        }
+                        CompiledGenericOdeDosing::Direct {
+                            dose_compartment: dose_compartment.clone(),
+                        }
+                    }
+                    GenericOdeDosing::Transit {
+                        target_compartment,
+                        rate,
+                        n,
+                        bioavailability,
+                    } => {
+                        if !compartment_set.contains(target_compartment) {
+                            return Err(MantraError::Validation(format!(
+                                "generic_ode transit target_compartment {} is not a declared compartment",
+                                target_compartment.0
+                            )));
+                        }
+                        if !definitions.contains_key(rate) {
+                            return Err(MantraError::Validation(format!(
+                                "transit absorption rate references unresolved individual parameter {}",
+                                rate.0
+                            )));
+                        }
+                        let compiled_n = match n {
+                            TransitShape::Fixed(v) => {
+                                if !v.is_finite() || *v <= 0.0 {
+                                    return Err(MantraError::Validation(format!(
+                                        "fixed transit compartment count n must be positive and finite; got {v}"
+                                    )));
+                                }
+                                CompiledTransitShape::Fixed(*v)
+                            }
+                            TransitShape::Parameter(param_id) => {
+                                if !definitions.contains_key(param_id) {
+                                    return Err(MantraError::Validation(format!(
+                                        "transit compartment shape n references unresolved individual parameter {}",
+                                        param_id.0
+                                    )));
+                                }
+                                CompiledTransitShape::Parameter(param_id.clone())
+                            }
+                        };
+                        if let Some(ref bio) = bioavailability {
+                            if !definitions.contains_key(bio) {
+                                return Err(MantraError::Validation(format!(
+                                    "transit absorption bioavailability references unresolved individual parameter {}",
+                                    bio.0
+                                )));
+                            }
+                        }
+                        // An event-scoped bioavailability is read once per dose, so it is kept out
+                        // of the compiled model that up-front value evaluation walks (issue #99),
+                        // exactly mirroring `transit_absorption_linear`'s own handling.
+                        let event_scoped_bio = bioavailability
+                            .clone()
+                            .filter(|id| event_scoped_parameters.contains(id));
+                        CompiledGenericOdeDosing::Transit {
+                            target_compartment: target_compartment.clone(),
+                            rate: rate.clone(),
+                            n: compiled_n,
+                            bioavailability: if event_scoped_bio.is_some() {
+                                None
+                            } else {
+                                bioavailability.clone()
+                            },
+                            event_scoped_bioavailability: event_scoped_bio,
+                        }
+                    }
+                };
                 validate_ode_component_references(
                     &compartment_set,
                     derivatives,
@@ -11392,7 +11651,7 @@ masking to the active one; pick one IOV representation"
                     id: id.clone(),
                     compartments: compartments.clone(),
                     derivatives: derivatives.clone(),
-                    dose_compartment: dose_compartment.clone(),
+                    dosing: compiled_dosing,
                     tape,
                 })
             }
@@ -18066,6 +18325,40 @@ enum LegacyResidualError {
     LogNormal { sigma_log: f64 },
 }
 
+/// Rewraps a v1alpha3/v1alpha4 `generic_ode` component's old bare `dose_compartment` field into
+/// the current `dosing: {"mode": "direct", "dose_compartment": ...}` tagged union (issue #93). A
+/// mechanical, semantics-preserving 1:1 rewrap — unlike the v1alpha2/v1alpha3 `mammillary_linear`
+/// `administration`/`depots`/`absorption` trio (issue #101), which was a genuine shape change and
+/// does not migrate, `dose_compartment` maps to exactly one `GenericOdeDosing` variant with no
+/// ambiguity, so this stays a supported read-only migration input. A no-op wherever `dosing` is
+/// already present or the component has no `dose_compartment` key (nothing to rewrap).
+fn rewrap_legacy_generic_ode_dose_compartment(document: &mut serde_json::Value) {
+    let Some(components) = document
+        .get_mut("scientific_model")
+        .and_then(|model| model.get_mut("components"))
+        .and_then(|components| components.as_array_mut())
+    else {
+        return;
+    };
+    for component in components {
+        let Some(object) = component.as_object_mut() else {
+            continue;
+        };
+        if object.get("kind").and_then(serde_json::Value::as_str) != Some("generic_ode") {
+            continue;
+        }
+        if object.contains_key("dosing") {
+            continue;
+        }
+        if let Some(dose_compartment) = object.remove("dose_compartment") {
+            object.insert(
+                "dosing".into(),
+                serde_json::json!({"mode": "direct", "dose_compartment": dose_compartment}),
+            );
+        }
+    }
+}
+
 pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
     let value: serde_json::Value =
         serde_json::from_slice(bytes).map_err(|e| MantraError::Serialization(e.to_string()))?;
@@ -18087,6 +18380,7 @@ pub fn load_model_package(bytes: &[u8]) -> Result<ModelLoadResult> {
             let from_schema = version.to_owned();
             let mut migrated = value;
             migrated["schema_version"] = serde_json::Value::String(MODEL_PACKAGE_SCHEMA.into());
+            rewrap_legacy_generic_ode_dose_compartment(&mut migrated);
             let package: ModelPackage = serde_json::from_value(migrated)
                 .map_err(|e| MantraError::Serialization(e.to_string()))?;
             if package
@@ -18513,6 +18807,30 @@ mod tests {
         let migration = loaded.migration.as_ref().unwrap();
         assert_eq!(migration.from_schema, V1ALPHA4_MODEL_PACKAGE_SCHEMA);
         assert_eq!(migration.applied_steps, ["upgrade_document_version"]);
+        assert_eq!(loaded.package, current);
+        assert_eq!(
+            loaded.package.semantic_hash().unwrap(),
+            current.semantic_hash().unwrap()
+        );
+    }
+
+    /// Issue #93: a v1alpha4 `generic_ode` component's old bare `dose_compartment` field
+    /// rewraps into `dosing: {"mode": "direct", "dose_compartment": ...}` — a mechanical 1:1
+    /// migration, unlike the documented `mammillary_linear` exception, so the migrated package
+    /// matches the current v1alpha5 document byte-for-semantics and shares its semantic hash.
+    #[test]
+    fn v1alpha4_generic_ode_dose_compartment_rewraps_into_direct_dosing() {
+        let current_bytes = include_bytes!("../../../fixtures/two_compartment_iv_bolus.model.json");
+        let current = load_model_package(current_bytes).unwrap().package;
+        let mut previous: serde_json::Value = serde_json::from_slice(current_bytes).unwrap();
+        previous["schema_version"] = V1ALPHA4_MODEL_PACKAGE_SCHEMA.into();
+        let component = &mut previous["scientific_model"]["components"][0];
+        let dosing = component.as_object_mut().unwrap().remove("dosing").unwrap();
+        let dose_compartment = dosing["dose_compartment"].clone();
+        component["dose_compartment"] = dose_compartment;
+        let loaded = load_model_package(&serde_json::to_vec(&previous).unwrap()).unwrap();
+        let migration = loaded.migration.as_ref().unwrap();
+        assert_eq!(migration.from_schema, V1ALPHA4_MODEL_PACKAGE_SCHEMA);
         assert_eq!(loaded.package, current);
         assert_eq!(
             loaded.package.semantic_hash().unwrap(),
@@ -19066,7 +19384,9 @@ mod tests {
                         }),
                     },
                 ],
-                dose_compartment: SemanticId("Depot".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Depot".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -19173,7 +19493,9 @@ mod tests {
                         )),
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -20062,7 +20384,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -20280,7 +20604,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),

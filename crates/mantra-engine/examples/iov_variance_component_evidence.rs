@@ -244,7 +244,7 @@ fn linear_ramp_plan(omega: f64, pi: f64, sigma_add: f64) -> ExecutableModelPlan 
             "components": [
                 {"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
                  "derivatives": [{"op": "individual", "id": "RATE_i"}],
-                 "dose_compartment": "Central"}
+                 "dosing": {"mode": "direct", "dose_compartment": "Central"}}
             ],
             "endpoints": [
                 {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}},

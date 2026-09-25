@@ -68,7 +68,13 @@ validation:
     ./target/release/examples/zero_order_elimination_independent_oracle_validation
     ./target/release/examples/zero_order_elimination_second_order_independent_oracle_validation
     ./target/release/examples/transit_absorption_independent_oracle_validation
+    ./target/release/examples/generic_ode_transit_independent_oracle_validation
     python3 validation/scripts/plot_transit_absorption_diagnostics.py .
+    python3 validation/scripts/generate_transit_population.py .
+    ./target/release/mantra fit validation/transit_absorption/fixtures/transit_population_initial.model.json validation/transit_absorption/fixtures/transit_population.events.json --max-iterations 150 --output validation/transit_absorption/reports/population_fit.json
+    ./target/release/mantra uncertainty validation/transit_absorption/fixtures/transit_population_initial.model.json validation/transit_absorption/fixtures/transit_population.events.json --fit-result validation/transit_absorption/reports/population_fit.json --output validation/transit_absorption/reports/population_uncertainty.json
+    ./target/release/mantra fit validation/transit_absorption/fixtures/transit_population_control.model.json validation/transit_absorption/fixtures/transit_population.events.json --max-iterations 150 --output validation/transit_absorption/reports/population_control_fit.json
+    python3 validation/scripts/verify_transit_population_recovery.py .
     ./target/release/examples/matrix_exponential_validation
     ./target/release/examples/matrix_exponential_benchmark
     python3 validation/scripts/verify_matrix_exponential_oracle.py

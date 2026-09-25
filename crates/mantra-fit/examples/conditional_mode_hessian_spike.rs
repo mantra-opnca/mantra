@@ -37,10 +37,10 @@ use std::path::Path;
 use mantra_data::{compile_events, EventKind, EventRecord, SegmentedPopulation, SubjectEvents};
 use mantra_engine::{conditional_nll_gradient_hessian, evaluate_subject_detailed_seeded};
 use mantra_model::{
-    Endpoint, EtaOptimizerMode, ExecutableModelPlan, Expression, GenericOdeSolverPolicy,
-    IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
-    PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy, ScientificModel,
-    StructuralComponent,
+    Endpoint, EtaOptimizerMode, ExecutableModelPlan, Expression, GenericOdeDosing,
+    GenericOdeSolverPolicy, IndividualParameter, ObservationLikelihood, ParameterDomain,
+    ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy,
+    ScientificModel, StructuralComponent,
 };
 use mantra_reference::finite_difference_gradient_hessian;
 use mantra_types::{SemanticId, SubjectId, Unit};
@@ -143,7 +143,9 @@ fn mm_stiff_model() -> ScientificModel {
                     }),
                 }),
             }],
-            dose_compartment: SemanticId("Central".into()),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: SemanticId("Central".into()),
+            },
         }],
         endpoints: vec![Endpoint {
             id: SemanticId("DV".into()),

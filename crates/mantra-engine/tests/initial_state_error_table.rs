@@ -205,7 +205,8 @@ fn model_document(kernel: Kernel, zero_baseline: bool) -> Value {
                                times(rate("K21_i"), state(peripheral_name))]},
                            {"op": "subtract", "left": times(rate("K12_i"), state(central)),
                             "right": times(rate("K21_i"), state(peripheral_name))}],
-                       "dose_compartment": central, "initial_state": initial})
+                       "dosing": {"mode": "direct", "dose_compartment": central},
+                       "initial_state": initial})
             };
             (component, json!({"compartment": {"id": central}}))
         }

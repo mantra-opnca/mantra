@@ -158,7 +158,7 @@ def sex_package(identifier, values, omega, categorical, kernel):
                 "id": "PK",
                 "compartments": ["Central"],
                 "derivatives": [{"op": "negate", "arg": rate}],
-                "dose_compartment": "Central",
+                "dosing": {"mode": "direct", "dose_compartment": "Central"},
             }
         ]
         prediction = {"compartment": {"id": "Central"}}

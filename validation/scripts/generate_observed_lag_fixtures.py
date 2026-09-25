@@ -139,7 +139,7 @@ def seizure_model(rho):
                     {"op": "individual", "id": "K_i"},
                     {"op": "subtract", "left": {"op": "state", "id": "Rate"},
                      "right": {"op": "individual", "id": "RINF_i"}}]}}],
-                "dose_compartment": "Rate",
+                "dosing": {"mode": "direct", "dose_compartment": "Rate"},
                 "initial_state": {"Rate": {"source": "individual", "id": "R0_i"}},
             }],
             "endpoints": [{"id": "SEIZURES", "component": "TREND", "prediction": {"compartment": {"id": "Rate"}},

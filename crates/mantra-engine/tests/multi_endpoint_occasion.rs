@@ -135,7 +135,7 @@ fn chain(endpoints: Vec<Value>, sigmas: &[&str]) -> ExecutableModelPlan {
                      "left": {"op": "multiply", "args": [individual("k12"), state("Parent")]},
                      "right": {"op": "multiply", "args": [individual("km"), state("Metabolite")]}}
                 ],
-                "dose_compartment": "Parent"
+                "dosing": {"mode": "direct", "dose_compartment": "Parent"}
             }],
             "endpoints": endpoints
         },

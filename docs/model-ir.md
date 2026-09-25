@@ -1055,14 +1055,46 @@ needed.
 
 A `generic_ode` component names its state vector (`compartments`, an ordered list of
 ids), one right-hand-side `derivatives[i]` expression per compartment (aligned 1:1,
-evaluated with `state` references bound to the current state vector), and a
-`dose_compartment` that bolus/infusion events target. There is no `administration`
-field and no builtin "extravascular" case: a bolus adds instantaneously to
-`dose_compartment`'s state, an infusion adds a constant inflow term to
-`dose_compartment`'s derivative for the infusion window, and a modeler who wants
-first-order absorption declares a depot compartment with its own transfer-rate
-expression — strictly more general than the analytical kernels' builtin route. An
-endpoint's `prediction` is `central_concentration` (legal for the analytical kernels:
+evaluated with `state` references bound to the current state vector), and a `dosing`
+tagged union selecting exactly one of two mutually exclusive dose-routing modes,
+mirroring `mammillary_linear`'s own `dosing` union (issue #101):
+
+- `{"mode": "direct", "dose_compartment": ...}` — the historical behavior: no
+  `administration` field and no builtin "extravascular" case. A bolus adds
+  instantaneously to `dose_compartment`'s state, an infusion adds a constant inflow
+  term to `dose_compartment`'s derivative for the infusion window, and a modeler who
+  wants first-order absorption declares a depot compartment with its own
+  transfer-rate expression — strictly more general than the analytical kernels'
+  builtin route, for every absorption shape except fitted/fractional-N transit (see
+  below), which has no finite ODE-state realization.
+- `{"mode": "transit", "target_compartment": ..., "rate": ..., "n": ..., "bioavailability": ...}`
+  (issue #93) — the Gamma/Erlang transit absorption kernel `transit_absorption_linear`
+  already gives a linear mammillary disposition, now feeding an arbitrary `generic_ode`
+  disposition instead. `rate`/`n`/`bioavailability` are ordinary individual parameters
+  (ktr, N, F), evaluated once per subject exactly like `AbsorptionModel::Transit`'s own
+  fields — not per-dose — and `n` is the same `TransitShape` (`Fixed(f64)` fixed-integer
+  Erlang, never entering theta; or `Parameter(id)` continuous Savic, fully differentiable).
+  `ExtravascularDose` and `BolusDose` events both resolve into a dose history exactly
+  like `transit_absorption_linear`'s own absorption-history kernel (docs above); `Dose`
+  (model-sourced `dose_values`) and `InfusionStart`/`InfusionStop` are compile/runtime
+  errors here — a transit-dosed `generic_ode` does not resolve doses against
+  `dose_values` in this landing (an explicit, narrower rejection than
+  `transit_absorption_linear`'s own amount/lag allowance, tracked as a future,
+  additive extension), and transit dosing has no continuous-infusion input. The input
+  rate $R_{\mathrm{in}}(t)$ — the bare Gamma density, not the convolution integral
+  `transit_absorption_linear`'s closed form needs against a *linear* disposition — is
+  added as a state-independent forcing term to `target_compartment`'s derivative; see
+  `validation/transit_absorption/README.md`'s "generic_ode" section for the exact
+  formula, the pruning-cutoff simplification, and the checkpointed-adjoint tolerance
+  note. `reset` supports only the empty-list (full) form, discarding the whole dose
+  history, exactly like `transit_absorption_linear`'s own reset rule — a reset naming
+  `target_compartment` (or any other compartment) is an explicit error. Every one of
+  `generic_ode`'s four solve orders (value, first-order forward, second-/third-/
+  fourth-order forward-over-forward, and the checkpointed adjoint, issue #129) supports
+  `Transit` dosing; the matrix-free directional/JVP path (issue #128) and occasion-aware
+  execution stay `Direct`-only for this landing, an explicit capability boundary.
+
+An endpoint's `prediction` is `central_concentration` (legal for the analytical kernels:
 `one_compartment_linear`, `mammillary_linear`, the Michaelis-Menten and zero-order
 elimination kernels, and `transit_absorption_linear`) or `{"compartment": {"id": ...}}`
 (legal only for `generic_ode` and `matrix_exponential`, naming one of that component's
@@ -1090,7 +1122,11 @@ explicitly-called-out exception: a v1alpha2/v1alpha3 `mammillary_linear` compone
 using the old `administration`/`depots`/`absorption` field trio is not migrated to
 the new `dosing` tagged union — issue #101's schema restructuring is a genuine
 shape change for that one component kind, not an additive one, so such a document
-must be re-authored rather than loaded as-is.
+must be re-authored rather than loaded as-is. A `generic_ode` component's own bare
+`dose_compartment` field (pre-issue-#93) *does* migrate: it is a mechanical 1:1
+rewrap into `dosing: {"mode": "direct", "dose_compartment": ...}`, with no ambiguity
+and no shape change, so it stays a supported read-only migration input rather than
+joining the `mammillary_linear` exception above.
 
 The retained `data_bindings` array is a deprecated, non-executable wire-compatibility
 placeholder. Current packages must leave it empty. A nonempty array is rejected with an

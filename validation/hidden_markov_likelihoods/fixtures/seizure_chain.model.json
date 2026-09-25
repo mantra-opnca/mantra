@@ -34,7 +34,7 @@
             "op": "negate"
           }
         ],
-        "dose_compartment": "Rate",
+        "dosing": {"mode": "direct", "dose_compartment": "Rate"},
         "id": "TREND",
         "initial_state": {
           "Rate": {

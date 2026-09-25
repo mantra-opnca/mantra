@@ -426,7 +426,7 @@ def model(values, likelihood=None):
                             ),
                         ),
                     ],
-                    "dose_compartment": "Drug",
+                    "dosing": {"mode": "direct", "dose_compartment": "Drug"},
                     "initial_state": {"Biomarker": {"source": "individual", "id": "R0_i"}},
                 }
             ],

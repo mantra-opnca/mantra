@@ -2075,6 +2075,61 @@
       ],
       "type": "object"
     },
+    "GenericOdeDosing": {
+      "description": "How a `StructuralComponent::GenericOde` component routes an administered dose (issue #93).\nExactly one mode applies — mirroring `MammillaryDosing`'s tagged union (issue #101): a tagged\nunion makes the illegal \"both direct and transit dosing\" state inexpressible rather than\nruntime-rejected.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The historical (pre-issue-#93) behavior: no builtin absorption route. A bolus adds\ninstantaneously to `dose_compartment`'s state; an infusion adds a constant inflow term to\nits derivative for the infusion window; `ExtravascularDose` is rejected (declare a depot\ncompartment with its own transfer-rate expression instead — strictly more general for\nevery absorption shape except fitted/fractional-N transit, which has no finite ODE-state\nrealization).",
+          "properties": {
+            "dose_compartment": {
+              "type": "string"
+            },
+            "mode": {
+              "const": "direct",
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "dose_compartment"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Issue #93: `ExtravascularDose` events resolve into a dose history exactly like\n`transit_absorption_linear`'s own absorption-history kernel (amount/lag via the top-level\n`dose_values` block, resolved once per dose at its nominal time), and the Gamma/Erlang\ntransit input rate `R_in(t)` is added as a state-independent forcing term to\n`target_compartment`'s derivative — a closed form with no finite ODE-state realization for\nfractional (Savic-fitted) `n`, so it cannot be expressed as an ordinary depot compartment.\n`rate`/`n`/`bioavailability` are ordinary individual parameters (ktr, N, F), evaluated\nonce per subject exactly like `AbsorptionModel::Transit`'s fields — not per-dose. Bolus and\ninfusion events are rejected here (route those doses through a separate `Direct`-dosed\ncomponent, or a depot compartment, instead); reset supports only the empty-list (full)\nform (the dose history is pure superposition with no persistent state, exactly like\n`transit_absorption_linear`).",
+          "properties": {
+            "bioavailability": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "mode": {
+              "const": "transit",
+              "type": "string"
+            },
+            "n": {
+              "$ref": "#/$defs/TransitShape"
+            },
+            "rate": {
+              "type": "string"
+            },
+            "target_compartment": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "target_compartment",
+            "rate",
+            "n"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "HiddenEmission": {
       "description": "What a hidden state emits.",
       "oneOf": [
@@ -4358,7 +4413,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side\nexpression for `d(compartments[i])/dt`, evaluated with `Expression::State` references\nbound to the current state vector. No `administration` field: a bolus adds instantaneously\nto `dose_compartment`'s state, an infusion adds a constant inflow term to\n`dose_compartment`'s derivative for the infusion window — both handled by the engine's\nevent machinery, never as a builtin route. There is no builtin \"extravascular\" case; a\nmodeler declares a depot compartment with its own transfer-rate expression instead, which is\nstrictly more general. See `docs/model-ir.md` and issue #29.",
+          "description": "A general (possibly nonlinear) ODE component: `derivatives[i]` is the right-hand side\nexpression for `d(compartments[i])/dt`, evaluated with `Expression::State` references\nbound to the current state vector. `dosing` selects exactly one of two mutually exclusive\ndose-routing modes — see `GenericOdeDosing`: `Direct` (today's only historical behavior: a\nbolus adds instantaneously to `dose_compartment`'s state, an infusion adds a constant\ninflow term to its derivative for the infusion window — both handled by the engine's event\nmachinery, never as a builtin route; a modeler wanting first-order absorption declares a\ndepot compartment with its own transfer-rate expression instead, which is strictly more\ngeneral) or `Transit` (issue #93: builtin fitted-N Savic/fixed-N Erlang transit absorption\nfeeding one compartment's derivative as a closed-form forcing term — see `GenericOdeDosing`\nand `docs/model-ir.md`). See also issue #29.",
           "properties": {
             "compartments": {
               "items": {
@@ -4372,8 +4427,8 @@
               },
               "type": "array"
             },
-            "dose_compartment": {
-              "type": "string"
+            "dosing": {
+              "$ref": "#/$defs/GenericOdeDosing"
             },
             "id": {
               "type": "string"
@@ -4395,7 +4450,7 @@
             "id",
             "compartments",
             "derivatives",
-            "dose_compartment"
+            "dosing"
           ],
           "type": "object"
         },

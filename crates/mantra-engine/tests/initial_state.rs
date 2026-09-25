@@ -447,7 +447,7 @@ fn ode_model(initial_state: Value) -> Result<ExecutableModelPlan, String> {
         "kind": "generic_ode", "id": "PK", "compartments": ["Central"],
         "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
             {"op": "individual", "id": "K_i"}, {"op": "state", "id": "Central"}]}}],
-        "dose_compartment": "Central", "initial_state": initial_state
+        "dosing": {"mode": "direct", "dose_compartment": "Central"}, "initial_state": initial_state
     }]);
     scientific["endpoints"][0]["prediction"] = json!({"compartment": {"id": "Central"}});
     let package = load_model_package(&serde_json::to_vec(&document).unwrap())
@@ -693,7 +693,7 @@ fn matrix_and_ode_pair() -> (ExecutableModelPlan, ExecutableModelPlan) {
                 times(rate("K21_i"), state("Peripheral"))]},
             {"op": "subtract", "left": times(rate("K12_i"), state("Central")),
              "right": times(rate("K21_i"), state("Peripheral"))}],
-        "dose_compartment": "Central", "initial_state": initial
+        "dosing": {"mode": "direct", "dose_compartment": "Central"}, "initial_state": initial
     }]);
     let build = |document: &Value| {
         load_model_package(&serde_json::to_vec(document).unwrap())
@@ -841,7 +841,7 @@ fn two_compartment_document(prediction: &str) -> Value {
                 times(rate("K21_i"), state("Peripheral"))]},
             {"op": "subtract", "left": times(rate("K12_i"), state("Central")),
              "right": times(rate("K21_i"), state("Peripheral"))}],
-        "dose_compartment": "Central",
+        "dosing": {"mode": "direct", "dose_compartment": "Central"},
         "initial_state": {"Central": {"source": "individual", "id": "A0C_i"},
                           "Peripheral": {"source": "individual", "id": "A0P_i"}}
     }]);
@@ -1390,7 +1390,7 @@ fn michaelis_menten_baseline_matches_the_diffsol_generic_ode(zero_valued: bool) 
                 {"op": "state", "id": "Central"}]},
             "denominator": {"op": "add", "args": [expr_individual("Km_i"),
                 {"op": "state", "id": "Central"}]}}}],
-        "dose_compartment": "Central",
+        "dosing": {"mode": "direct", "dose_compartment": "Central"},
         "initial_state": {"Central": {"source": "individual", "id": "A0_i"}}
     }]);
     ode["scientific_model"]["endpoints"][0]["prediction"] =

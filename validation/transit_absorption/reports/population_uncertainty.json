@@ -1,0 +1,726 @@
+{
+  "schema_version": "mantra.parameter-uncertainty-report/v1alpha1",
+  "status": "warning",
+  "diagnostics": [
+    {
+      "code": "parameter_uncertainty_unqualified",
+      "status": "warning",
+      "message": "parameter uncertainty did not satisfy every enabled fit, draw, and dOFV qualification condition",
+      "context": {}
+    }
+  ],
+  "source_model_hash": "0d7677f03a9a8d5df9f15f2b7e86bed779cb8ff755518d9e249792e39f3b1e27",
+  "fitted_model_hash": "9d29a3f71cf13b910b76698bdd708cc9d3b0cfb7c5060861450175d803d99bda",
+  "request": {
+    "schema_version": "mantra.parameter-uncertainty-request/v1alpha1",
+    "provider": "geometry",
+    "metric_operator": "full_observed_laplace_hessian",
+    "chart": "model_declared_product",
+    "finite_difference_step": 0.0001,
+    "regularization": {
+      "initial_relative_ridge": 1e-6,
+      "multiplier": 10.0,
+      "maximum_attempts": 14
+    },
+    "draws": null,
+    "d_ofv": null
+  },
+  "runtime_policy": {
+    "deterministic": true,
+    "eta_tolerance": 0.00001,
+    "eta_max_iterations": 200,
+    "eta_optimizer": "damped_newton",
+    "laplace_gradient_backend": "full_implicit_closure",
+    "eta_predictor": "off",
+    "capture_subject_failures": false,
+    "retry_captured_subjects": true,
+    "unidentifiable_eta_policy": "ignore",
+    "identifiability_threshold": 0.01,
+    "generic_ode_solver": {
+      "value_only": "bdf",
+      "first_order": "bdf",
+      "second_order": "bdf",
+      "higher_order": "bdf"
+    },
+    "occasion_latent_treatment": "production"
+  },
+  "fitted_point": {
+    "coordinates": [
+      -1.5757580844649888,
+      -0.013268212183000783,
+      0.7745472867644161,
+      -2.96187261885309,
+      -2.5415800285823478,
+      -1.3274843858071828
+    ],
+    "natural_values": [
+      0.20685068293909958,
+      0.9868194225307726,
+      2.1696096937954903,
+      0.05172197089152856,
+      0.07874188701759273,
+      0.07030103401875044
+    ],
+    "natural_jacobian": [
+      [
+        0.20685068293909958,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.9868194225307726,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        2.1696096937954903,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.05172197089152856,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.07874188701759273,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.1406020680375009
+      ]
+    ],
+    "log_abs_natural_jacobian_determinant": -8.279753248373432
+  },
+  "parameters": [
+    {
+      "parameter": "K",
+      "coordinate_parameter": "coordinate_K",
+      "kind": "fixed_positive",
+      "chart": "log_positive",
+      "lower_bound": 0.0,
+      "upper_bound": null,
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
+    },
+    {
+      "parameter": "KTR",
+      "coordinate_parameter": "coordinate_KTR",
+      "kind": "fixed_positive",
+      "chart": "log_positive",
+      "lower_bound": 0.0,
+      "upper_bound": null,
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
+    },
+    {
+      "parameter": "N",
+      "coordinate_parameter": "coordinate_N",
+      "kind": "fixed_positive",
+      "chart": "log_positive",
+      "lower_bound": 0.0,
+      "upper_bound": null,
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
+    },
+    {
+      "parameter": "SIGMA_ADD",
+      "coordinate_parameter": "coordinate_SIGMA_ADD",
+      "kind": "residual_scale",
+      "chart": "log_positive",
+      "lower_bound": 0.0,
+      "upper_bound": null,
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
+    },
+    {
+      "parameter": "SIGMA_PROP",
+      "coordinate_parameter": "coordinate_SIGMA_PROP",
+      "kind": "residual_scale",
+      "chart": "log_positive",
+      "lower_bound": 0.0,
+      "upper_bound": null,
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
+    },
+    {
+      "parameter": "omega_variance[ETA_K]",
+      "coordinate_parameter": "omega_log_cholesky_0_0",
+      "kind": "omega_variance",
+      "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+      "lower_bound": 0.0,
+      "upper_bound": null,
+      "percent_rse_meaningful": true,
+      "derivation": {
+        "kind": "independent"
+      }
+    }
+  ],
+  "metric": {
+    "parameters": [
+      "log_K",
+      "log_KTR",
+      "log_N",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0"
+    ],
+    "values": [
+      [
+        425.51150433503426,
+        53.84779035800563,
+        -23.857468178313134,
+        -0.3384523744577272,
+        -1.4699581136882074,
+        0.050686257765427345
+      ],
+      [
+        53.84779035800563,
+        19995.758400598435,
+        -28961.823794027838,
+        6.721276415658273,
+        161.82837510917454,
+        7.466809915140097
+      ],
+      [
+        -23.857468178313134,
+        -28961.823794027838,
+        46337.023640194966,
+        2.7321724982470794,
+        -230.4763098840035,
+        -1.119726140357061
+      ],
+      [
+        -0.3384523744577272,
+        6.721276415658273,
+        2.7321724982470794,
+        9.253094438535946,
+        6.722952647626715,
+        0.0952254372475566
+      ],
+      [
+        -1.4699581136882074,
+        161.82837510917454,
+        -230.4763098840035,
+        6.722952647626715,
+        635.0611569400445,
+        0.13959665092906687
+      ],
+      [
+        0.050686257765427345,
+        7.466809915140097,
+        -1.119726140357061,
+        0.0952254372475566,
+        0.13959665092906687,
+        59.559969747314476
+      ]
+    ],
+    "log_determinant": 37.092863457032074
+  },
+  "provenance": {
+    "provider": "geometry",
+    "metric": {
+      "kind": "observed_laplace_hessian",
+      "objective": "LaplaceContinuous",
+      "expectation": "none: realized-data observed Hessian",
+      "chart": "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky",
+      "random_effect_treatment": "conditional eta modes profiled per subject; Laplace log-determinant included exactly",
+      "block_treatment": "full dense cross-block curvature",
+      "ridge": 1e-6
+    },
+    "chart": "declared fixed-effect domains; declared residual domains; Omega row-major log-Cholesky",
+    "covariance_approximation": "coordinate covariance is the inverse selected metric; natural covariance is its first-order Jacobian delta-method pushforward",
+    "draw_construction": null,
+    "draw_approximation": null,
+    "sampling_stream": null,
+    "d_ofv_assessment": "disabled: no per-draw LaplaceContinuous objective evaluations",
+    "effective_relative_ridge": 1e-6
+  },
+  "counts": {
+    "requested": 0,
+    "evaluated": 0,
+    "successful": 0,
+    "failed": 0
+  },
+  "draws": [],
+  "parameter_summaries": [
+    {
+      "descriptor": {
+        "parameter": "K",
+        "coordinate_parameter": "coordinate_K",
+        "kind": "fixed_positive",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
+      },
+      "coordinate": {
+        "estimate": -1.5757580844649888,
+        "variance": 0.002354789827208871,
+        "standard_deviation": 0.04852617672152702,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "natural": {
+        "estimate": 0.20685068293909958,
+        "variance": 0.00010075487514492958,
+        "standard_deviation": 0.010037672795271301,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "relative_standard_error_percent": 4.852617672152703,
+      "relative_standard_error_status": "reported_for_natural_ratio_scale"
+    },
+    {
+      "descriptor": {
+        "parameter": "KTR",
+        "coordinate_parameter": "coordinate_KTR",
+        "kind": "fixed_positive",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
+      },
+      "coordinate": {
+        "estimate": -0.013268212183000783,
+        "variance": 0.0005314589529695844,
+        "standard_deviation": 0.02305339352393882,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "natural": {
+        "estimate": 0.9868194225307726,
+        "variance": 0.0005175414102672386,
+        "standard_deviation": 0.02274953648466796,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "relative_standard_error_percent": 2.305339352393882,
+      "relative_standard_error_status": "reported_for_natural_ratio_scale"
+    },
+    {
+      "descriptor": {
+        "parameter": "N",
+        "coordinate_parameter": "coordinate_N",
+        "kind": "fixed_positive",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
+      },
+      "coordinate": {
+        "estimate": 0.7745472867644161,
+        "variance": 0.00022918031320114657,
+        "standard_deviation": 0.015138702493977037,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "natural": {
+        "estimate": 2.1696096937954903,
+        "variance": 0.001078798996583802,
+        "standard_deviation": 0.03284507568241855,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "relative_standard_error_percent": 1.5138702493977036,
+      "relative_standard_error_status": "reported_for_natural_ratio_scale"
+    },
+    {
+      "descriptor": {
+        "parameter": "SIGMA_ADD",
+        "coordinate_parameter": "coordinate_SIGMA_ADD",
+        "kind": "residual_scale",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
+      },
+      "coordinate": {
+        "estimate": -2.96187261885309,
+        "variance": 0.10935117256202775,
+        "standard_deviation": 0.3306828882207662,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "natural": {
+        "estimate": 0.05172197089152856,
+        "variance": 0.00029253213133576564,
+        "standard_deviation": 0.01710357071888106,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "relative_standard_error_percent": 33.06828882207662,
+      "relative_standard_error_status": "reported_for_natural_ratio_scale"
+    },
+    {
+      "descriptor": {
+        "parameter": "SIGMA_PROP",
+        "coordinate_parameter": "coordinate_SIGMA_PROP",
+        "kind": "residual_scale",
+        "chart": "log_positive",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
+      },
+      "coordinate": {
+        "estimate": -2.5415800285823478,
+        "variance": 0.0015899956142881072,
+        "standard_deviation": 0.03987474908119307,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "natural": {
+        "estimate": 0.07874188701759273,
+        "variance": 9.858425593372569e-6,
+        "standard_deviation": 0.003139812987006164,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "relative_standard_error_percent": 3.987474908119307,
+      "relative_standard_error_status": "reported_for_natural_ratio_scale"
+    },
+    {
+      "descriptor": {
+        "parameter": "omega_variance[ETA_K]",
+        "coordinate_parameter": "omega_log_cholesky_0_0",
+        "kind": "omega_variance",
+        "chart": "row_major_log_cholesky_to_omega_lower_triangle",
+        "lower_bound": 0.0,
+        "upper_bound": null,
+        "percent_rse_meaningful": true,
+        "derivation": {
+          "kind": "independent"
+        }
+      },
+      "coordinate": {
+        "estimate": -1.3274843858071828,
+        "variance": 0.016796761795382874,
+        "standard_deviation": 0.12960232172065003,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "natural": {
+        "estimate": 0.07030103401875044,
+        "variance": 0.0003320542019341312,
+        "standard_deviation": 0.018222354456384916,
+        "median": null,
+        "quantiles": [],
+        "minimum_lower_boundary_distance": null,
+        "minimum_upper_boundary_distance": null
+      },
+      "relative_standard_error_percent": 25.920464344130007,
+      "relative_standard_error_status": "reported_for_natural_ratio_scale"
+    }
+  ],
+  "coordinate_matrix_summary": {
+    "parameters": [
+      "log_K",
+      "log_KTR",
+      "log_N",
+      "log_SIGMA_ADD",
+      "log_SIGMA_PROP",
+      "omega_log_cholesky_0_0"
+    ],
+    "method": "inverse selected metric in the declared coordinate chart",
+    "covariance": [
+      [
+        0.002354789827208871,
+        -0.00004904110569762345,
+        -0.00002941736728837294,
+        0.00012609294525426517,
+        5.935633820423289e-6,
+        3.375587418507387e-6
+      ],
+      [
+        -0.000049041105697623465,
+        0.0005314589529695844,
+        0.00033212752551037484,
+        -0.00047807445651000866,
+        -9.931823389948609e-6,
+        -0.000059553658501845104
+      ],
+      [
+        -0.000029417367288372953,
+        0.0003321275255103749,
+        0.00022918031320114657,
+        -0.0003109059917587581,
+        1.7716053794726336e-6,
+        -0.00003681103293429053
+      ],
+      [
+        0.0001260929452542652,
+        -0.0004780744565100086,
+        -0.00031090599175875806,
+        0.10935117256202775,
+        -0.0011483167477861008,
+        -0.00011815892002732357
+      ],
+      [
+        5.93563382042329e-6,
+        -9.931823389948612e-6,
+        1.7716053794726332e-6,
+        -0.0011483167477861008,
+        0.0015899956142881072,
+        -6.173140004004147e-7
+      ],
+      [
+        3.3755874185073886e-6,
+        -0.00005955365850184511,
+        -0.00003681103293429053,
+        -0.00011815892002732357,
+        -6.173140004004147e-7,
+        0.016796761795382874
+      ]
+    ],
+    "correlation": [
+      [
+        1.0,
+        -0.043837856843475145,
+        -0.04004414940794622,
+        0.007857836559339394,
+        0.0030675599714265465,
+        0.000536735724509597
+      ],
+      [
+        -0.04383785684347515,
+        1.0,
+        0.9516589837291823,
+        -0.0627117548974804,
+        -0.010804288223175952,
+        -0.019932455390319327
+      ],
+      [
+        -0.04004414940794624,
+        0.9516589837291825,
+        1.0,
+        -0.062105307347695766,
+        0.0029348125857245728,
+        -0.018761889256516142
+      ],
+      [
+        0.007857836559339396,
+        -0.0627117548974804,
+        -0.06210530734769575,
+        1.0,
+        -0.08708673599959314,
+        -0.0027570332838145156
+      ],
+      [
+        0.003067559971426547,
+        -0.010804288223175956,
+        0.002934812585724572,
+        -0.08708673599959314,
+        1.0,
+        -0.00011945253806383509
+      ],
+      [
+        0.0005367357245095973,
+        -0.019932455390319327,
+        -0.018761889256516142,
+        -0.0027570332838145156,
+        -0.00011945253806383509,
+        1.0
+      ]
+    ]
+  },
+  "natural_matrix_summary": {
+    "parameters": [
+      "K",
+      "KTR",
+      "N",
+      "SIGMA_ADD",
+      "SIGMA_PROP",
+      "omega_variance[ETA_K]"
+    ],
+    "method": "first-order Jacobian delta-method pushforward of inverse selected metric",
+    "covariance": [
+      [
+        0.00010075487514492958,
+        -0.000010010479973496246,
+        -0.000013202080440862867,
+        1.3490337459510948e-6,
+        9.667849432975418e-8,
+        9.817434832695192e-8
+      ],
+      [
+        -0.000010010479973496248,
+        0.0005175414102672386,
+        0.0007110893448429296,
+        -0.000024401037602370516,
+        -7.71742637848916e-7,
+        -8.26300172495915e-6
+      ],
+      [
+        -0.000013202080440862872,
+        0.0007110893448429299,
+        0.001078798996583802,
+        -0.000034888778937444204,
+        3.026595773273828e-7,
+        -0.000011229264854338208
+      ],
+      [
+        1.349033745951095e-6,
+        -0.000024401037602370513,
+        -0.0000348887789374442,
+        0.00029253213133576564,
+        -4.676733069475188e-6,
+        -8.592771970748709e-7
+      ],
+      [
+        9.66784943297542e-8,
+        -7.717426378489164e-7,
+        3.0265957732738277e-7,
+        -4.676733069475189e-6,
+        9.858425593372569e-6,
+        -6.834451304048734e-9
+      ],
+      [
+        9.817434832695196e-8,
+        -8.263001724959152e-6,
+        -0.00001122926485433821,
+        -8.592771970748708e-7,
+        -6.834451304048734e-9,
+        0.0003320542019341312
+      ]
+    ],
+    "correlation": [
+      [
+        1.0,
+        -0.043837856843475145,
+        -0.040044149407946227,
+        0.007857836559339396,
+        0.0030675599714265465,
+        0.000536735724509597
+      ],
+      [
+        -0.04383785684347515,
+        1.0,
+        0.9516589837291823,
+        -0.0627117548974804,
+        -0.01080428822317595,
+        -0.019932455390319324
+      ],
+      [
+        -0.04004414940794624,
+        0.9516589837291827,
+        1.0,
+        -0.06210530734769576,
+        0.0029348125857245728,
+        -0.018761889256516142
+      ],
+      [
+        0.007857836559339398,
+        -0.06271175489748039,
+        -0.062105307347695746,
+        1.0,
+        -0.08708673599959312,
+        -0.002757033283814516
+      ],
+      [
+        0.003067559971426547,
+        -0.010804288223175956,
+        0.0029348125857245723,
+        -0.08708673599959314,
+        1.0,
+        -0.00011945253806383509
+      ],
+      [
+        0.0005367357245095972,
+        -0.019932455390319327,
+        -0.018761889256516145,
+        -0.0027570332838145156,
+        -0.00011945253806383509,
+        1.0
+      ]
+    ]
+  },
+  "draw_coordinate_matrix_summary": null,
+  "draw_natural_matrix_summary": null,
+  "qualification": {
+    "qualified": false,
+    "fit": {
+      "converged": true,
+      "total_subjects": 30,
+      "evaluated_subjects": 30,
+      "failed_subjects": 2,
+      "all_subjects_evaluated": true,
+      "no_subject_failures": false,
+      "no_boundary_diagnostics": false,
+      "failures": [],
+      "boundary_diagnostics": [
+        "2 of 30 subjects' conditional mode did not converge at the fitted point; Omega, residual, and their uncertainty may reflect an unstable region rather than a stable optimum",
+        "27 subject(s) had at least one unconverged conditional-mode solve during an intermediate gradient/Hessian evaluation while fitting (transit-01, transit-02, transit-03, transit-04, transit-05, transit-06, transit-07, transit-08, transit-09, transit-10, transit-11, transit-12, transit-13, transit-15, transit-16, transit-18, transit-19, transit-20, transit-21, transit-22, transit-24, transit-25, transit-26, transit-27, transit-28, transit-29, transit-30); step directions computed from those evaluations may be inexact even where the final point above converged"
+      ]
+    },
+    "draws": null,
+    "d_ofv": null
+  }
+}

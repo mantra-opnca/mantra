@@ -137,7 +137,7 @@ fn generic_ode_plan(omega: f64, pi: f64) -> ExecutableModelPlan {
                      {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
                      {"op": "state", "id": "Central"}
                  ]}}],
-                 "dose_compartment": "Central"}
+                 "dosing": {"mode": "direct", "dose_compartment": "Central"}}
             ],
             "endpoints": [
                 {"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}

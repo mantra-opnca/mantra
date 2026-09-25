@@ -30,7 +30,7 @@
             ]
           }
         ],
-        "dose_compartment": "Y"
+        "dosing": {"mode": "direct", "dose_compartment": "Y"}
       }
     ],
     "endpoints": [

@@ -60,6 +60,70 @@ pub(crate) fn dose_pruning_cutoff(mu_min: f64, ktr: f64, n: f64) -> f64 {
     disposition.max(transit)
 }
 
+/// The age beyond which a dose's remaining transit *input-rate* contribution is below `1e-15`
+/// (issue #93) — the `transit` branch of [`dose_pruning_cutoff`] alone: a `generic_ode`
+/// component's `Transit` dosing has no single known disposition decay rate (`mu_min`) to bound
+/// the other branch with, since the receiving system is arbitrary. An approximation used only to
+/// bound the *active dose-history list*, not the math itself: a slightly loose bound just keeps a
+/// already-negligible dose in the list a little longer, never a correctness issue.
+pub(crate) fn generic_ode_transit_dose_pruning_cutoff(ktr: f64, n: f64) -> f64 {
+    const LOG_TOLERANCE: f64 = 34.538_776_394_910_684; // -ln(1e-15)
+    if !(ktr > 0.0 && ktr.is_finite() && n > 0.0) {
+        return f64::INFINITY;
+    }
+    let exponent = |x: f64| x - n - n * (x / n).ln();
+    let mut high = n + 2.0 * LOG_TOLERANCE + 2.0 * (n * LOG_TOLERANCE).sqrt() + 1.0;
+    while exponent(high) < LOG_TOLERANCE {
+        high *= 2.0;
+    }
+    let mut low = n;
+    for _ in 0..200 {
+        let middle = 0.5 * (low + high);
+        if exponent(middle) < LOG_TOLERANCE {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    high / ktr
+}
+
+/// $R_{\mathrm{in}}(\Delta t)$ for one resolved dose feeding a `generic_ode` component's
+/// `Transit` dosing (issue #93): the bare Gamma/Erlang transit *density*, not
+/// [`transit_mode_convolution`]'s convolution integral (which only applies when the receiving
+/// disposition is itself linear/closed-form — see that function's module doc). Fed into an
+/// arbitrary ODE, no convolution is needed: the input rate is a plain, directly-evaluable
+/// function of elapsed time,
+/// $$R_{\mathrm{in}}(\Delta t) = D \cdot F \cdot \frac{k_{\mathrm{tr}}^N}{\Gamma(N)} \Delta t^{N-1} e^{-k_{\mathrm{tr}} \Delta t},$$
+/// evaluated on log scale (no catastrophic cancellation: every term is either a sum inside the
+/// exponent or a single `exp` at the end). Zero for `elapsed <= 1e-15`, mirroring
+/// `transit_mode_convolution`'s own boundary convention. `dose_amount` is plain `f64`: this
+/// landing's `Transit` dosing does not resolve doses against model-sourced `dose_values` (issue
+/// #99), so a dose amount always comes straight from its event record, exactly like
+/// `transit_absorption_linear`'s own static (non-resolving) path.
+pub(crate) fn transit_input_rate<T: DualNumber>(
+    ktr: &T,
+    n: &T,
+    bioavailability: Option<&T>,
+    dose_amount: f64,
+    elapsed: f64,
+) -> Result<T> {
+    let dimension = ktr.dimension();
+    if elapsed <= 1e-15 || dose_amount == 0.0 {
+        return Ok(T::constant(0.0, dimension));
+    }
+    let log_density = n
+        .multiply(&ktr.log()?)
+        .subtract(&n.lgamma()?)
+        .add(&n.clone().add_scalar_owned(-1.0).scale(elapsed.ln()))
+        .subtract(&ktr.scale(elapsed));
+    let density = log_density.exp();
+    let f_bio = bioavailability
+        .cloned()
+        .unwrap_or_else(|| T::constant(1.0, dimension));
+    Ok(density.multiply(&f_bio).scale(dose_amount))
+}
+
 /// Evaluates the scalar mode convolution:
 /// $$\mathcal{I}(\Delta t; \mu_j) = \frac{(k_{\mathrm{tr}}\Delta t)^N}{\Gamma(N+1)} \int_0^{\Delta t} \dots$$
 /// using the branch-selected positive-term series expansion on combined log scale.
@@ -1519,6 +1583,108 @@ mod tests {
         }
         // Boundary: nothing has been absorbed at the start.
         assert_eq!(q(2.5, 0.0), 1.0);
+    }
+
+    /// Issue #93: the bare transit input-rate density `transit_input_rate` integrates (over
+    /// elapsed time) to exactly `dose_amount * bioavailability` — total mass conservation, the
+    /// same property `transit-absorption-trajectories` visualizes for the convolution kernel —
+    /// and its derivatives in `ktr`/`n` match central finite differences of the value. Wrong
+    /// normalization (a missing `1/Γ(N)` or a stray `N` vs `N-1` power) fails the mass check;
+    /// a dropped chain-rule term in the log-scale formula fails the derivative check.
+    #[test]
+    fn transit_input_rate_integrates_to_the_dosed_amount_and_matches_finite_differences() {
+        use super::transit_input_rate;
+        use mantra_model::{DualNumber, ForwardValue};
+        let dose_amount = 80.0_f64;
+        // n >= 1 only: for n < 1 the density is singular (though integrably so) at dt = 0, which
+        // breaks plain Simpson quadrature's smoothness assumption near the boundary — a
+        // quadrature artifact, not a claim that transit_input_rate rejects n < 1.
+        for ktr in [0.05_f64, 0.3, 1.0, 3.5] {
+            for n in [1.0_f64, 1.5, 2.5, 5.0] {
+                let bio = ForwardValue::constant(0.75, 0);
+                let g = |dt: f64| -> f64 {
+                    transit_input_rate(
+                        &ForwardValue::constant(ktr, 0),
+                        &ForwardValue::constant(n, 0),
+                        Some(&bio),
+                        dose_amount,
+                        dt,
+                    )
+                    .unwrap()
+                    .value
+                };
+                // Upper bound chosen well past the pruning cutoff for every (ktr, n) here.
+                let upper = super::generic_ode_transit_dose_pruning_cutoff(ktr, n).min(5_000.0);
+                let mass = mantra_reference::adaptive_simpson(&g, 0.0, upper, 1e-12, 60);
+                let expected = dose_amount * 0.75;
+                assert!(
+                    (mass - expected).abs() < 1e-6 * expected,
+                    "ktr={ktr}, n={n}: integrated mass {mass}, expected {expected}"
+                );
+
+                // Derivatives in ktr and n against central finite differences of the value, at a
+                // representative elapsed time near each density's mode (n / ktr).
+                let dt = (n / ktr).max(1e-3);
+                let seeded = |value: f64, index: usize| {
+                    let mut derivatives = vec![0.0; 2];
+                    derivatives[index] = 1.0;
+                    ForwardValue { value, derivatives }
+                };
+                let dual = transit_input_rate(
+                    &seeded(ktr, 0),
+                    &seeded(n, 1),
+                    Some(&ForwardValue::constant(0.75, 2)),
+                    dose_amount,
+                    dt,
+                )
+                .unwrap();
+                let h = 1e-6;
+                let g_ktr = |ktr: f64| -> f64 {
+                    transit_input_rate(
+                        &ForwardValue::constant(ktr, 0),
+                        &ForwardValue::constant(n, 0),
+                        Some(&ForwardValue::constant(0.75, 0)),
+                        dose_amount,
+                        dt,
+                    )
+                    .unwrap()
+                    .value
+                };
+                let g_n = |n: f64| -> f64 {
+                    transit_input_rate(
+                        &ForwardValue::constant(ktr, 0),
+                        &ForwardValue::constant(n, 0),
+                        Some(&ForwardValue::constant(0.75, 0)),
+                        dose_amount,
+                        dt,
+                    )
+                    .unwrap()
+                    .value
+                };
+                let d_ktr = (g_ktr(ktr + h) - g_ktr(ktr - h)) / (2.0 * h);
+                let d_n = (g_n(n + h) - g_n(n - h)) / (2.0 * h);
+                assert!(
+                    (dual.derivatives[0] - d_ktr).abs() < 1e-6 * (1.0 + d_ktr.abs()),
+                    "d(R_in)/d(ktr) at ktr={ktr}, n={n}, dt={dt}: got {}, fd {d_ktr}",
+                    dual.derivatives[0]
+                );
+                assert!(
+                    (dual.derivatives[1] - d_n).abs() < 1e-6 * (1.0 + d_n.abs()),
+                    "d(R_in)/dn at ktr={ktr}, n={n}, dt={dt}: got {}, fd {d_n}",
+                    dual.derivatives[1]
+                );
+            }
+        }
+        // Boundary: no input rate before/at the dose's nominal time.
+        let zero = transit_input_rate(
+            &ForwardValue::constant(1.0, 0),
+            &ForwardValue::constant(2.0, 0),
+            None,
+            dose_amount,
+            0.0,
+        )
+        .unwrap();
+        assert_eq!(zero.value, 0.0);
     }
 
     /// Issue #196: a dose at the pruning cutoff age contributes less than 1e-12 of its amount to

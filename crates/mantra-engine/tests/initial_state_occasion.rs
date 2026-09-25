@@ -37,7 +37,7 @@ fn document(kernel: &str, cl: f64, v: f64, a0: f64) -> Value {
                 {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
                  "denominator": {"op": "individual", "id": "V_i"}},
                 {"op": "state", "id": "Central"}]}}],
-            "dose_compartment": "Central",
+            "dosing": {"mode": "direct", "dose_compartment": "Central"},
             "initial_state": {"Central": {"source": "individual", "id": "A0_i"}}
         }),
     };

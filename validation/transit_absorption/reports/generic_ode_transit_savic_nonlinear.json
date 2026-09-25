@@ -1,0 +1,100 @@
+{
+  "description": "generic_ode_transit_savic_nonlinear (single generic_ode compartment, dCentral/dt = R_in(t) - Vmax*Central/(Km+Central), a genuinely nonlinear Michaelis-Menten disposition dosed via GenericOdeDosing::Transit with continuous Savic N=2.5) production state across 3 doses over 30 hours, checked against an independent RK4 integration oracle -- the capability transit_absorption_linear cannot express at all, since its closed form requires a linear receiving system.",
+  "dose_count": 3,
+  "fixture": "fixtures/generic_ode_transit_savic_nonlinear.model.json + fixtures/generic_ode_transit_nonlinear.events.json",
+  "observation_count": 12,
+  "parameters": {
+    "KM": 30.0,
+    "KTR": 1.2,
+    "N": 2.5,
+    "VMAX": 40.0
+  },
+  "rows": [
+    {
+      "abs_error": 8.075636959148369e-8,
+      "production_amount": 2.739240594646645,
+      "rel_error": 2.9481297615297094e-8,
+      "rk4_oracle_amount": 2.7392406754030145,
+      "time": 0.5
+    },
+    {
+      "abs_error": 8.514048488450499e-8,
+      "production_amount": 8.795216495088402,
+      "rel_error": 9.680317034590782e-9,
+      "rk4_oracle_amount": 8.795216580228887,
+      "time": 1.0
+    },
+    {
+      "abs_error": 8.475542401242819e-8,
+      "production_amount": 17.316502432579696,
+      "rel_error": 4.894488639218605e-9,
+      "rk4_oracle_amount": 17.316502347824272,
+      "time": 2.0
+    },
+    {
+      "abs_error": 1.7956345033098842e-7,
+      "production_amount": 11.047977364485789,
+      "rel_error": 1.625306129126032e-8,
+      "rk4_oracle_amount": 11.047977184922338,
+      "time": 4.0
+    },
+    {
+      "abs_error": 2.8078789959806727e-8,
+      "production_amount": 2.4220569981681916,
+      "rel_error": 1.1592951902683898e-8,
+      "rk4_oracle_amount": 2.4220569700894017,
+      "time": 6.0
+    },
+    {
+      "abs_error": 8.561618702884743e-8,
+      "production_amount": 2.956776742943645,
+      "rel_error": 2.8955917877153017e-8,
+      "rk4_oracle_amount": 2.956776828559832,
+      "time": 8.5
+    },
+    {
+      "abs_error": 8.204402845990444e-8,
+      "production_amount": 17.41713389262081,
+      "rel_error": 4.7105355767596005e-9,
+      "rk4_oracle_amount": 17.417133810576782,
+      "time": 10.0
+    },
+    {
+      "abs_error": 6.833579124787548e-8,
+      "production_amount": 2.428188757870703,
+      "rel_error": 2.8142702230016694e-8,
+      "rk4_oracle_amount": 2.428188689534912,
+      "time": 14.0
+    },
+    {
+      "abs_error": 8.751670987905413e-8,
+      "production_amount": 2.95707663722183,
+      "rel_error": 2.9595684530908556e-8,
+      "rk4_oracle_amount": 2.9570767247385397,
+      "time": 16.5
+    },
+    {
+      "abs_error": 1.9848240562225783e-7,
+      "production_amount": 11.085301929837115,
+      "rel_error": 1.7905007047381626e-8,
+      "rk4_oracle_amount": 11.08530173135471,
+      "time": 20.0
+    },
+    {
+      "abs_error": 2.8122640438610347e-8,
+      "production_amount": 0.3482413587591692,
+      "rel_error": 8.075616942151379e-8,
+      "rk4_oracle_amount": 0.3482413868818096,
+      "time": 24.0
+    },
+    {
+      "abs_error": 3.624232740090036e-10,
+      "production_amount": 0.0006962664970799942,
+      "rel_error": 5.205240582147356e-7,
+      "rk4_oracle_amount": 0.0006962661346567202,
+      "time": 30.0
+    }
+  ],
+  "state_max_abs_error": 1.9848240562225783e-7,
+  "state_max_rel_error": 5.205240582147356e-7
+}

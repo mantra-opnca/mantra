@@ -1046,7 +1046,7 @@ fn ode_document() -> Value {
         "kind": "generic_ode", "id": "PK", "compartments": ["central"],
         "derivatives": [{"op": "negate", "arg": divide(
             multiply(vec![individual("CL_i"), state("central")]), individual("V_i"))}],
-        "dose_compartment": "central"
+        "dosing": {"mode": "direct", "dose_compartment": "central"}
     });
     scientific["endpoints"][0]["prediction"] = json!({"compartment": {"id": "central"}});
     push_parameters(

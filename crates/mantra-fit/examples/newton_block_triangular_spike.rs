@@ -40,9 +40,10 @@ use mantra_engine::{
     simulate_subject_with_joint_second_order_sensitivities, telemetry,
 };
 use mantra_model::{
-    Endpoint, ExecutableModelPlan, Expression, GenericOdeSolverMethod, GenericOdeSolverPolicy,
-    GradingPolicy, IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
-    PopulationParameter, PredictionSource, RandomEffectBlock, ScientificModel, StructuralComponent,
+    Endpoint, ExecutableModelPlan, Expression, GenericOdeDosing, GenericOdeSolverMethod,
+    GenericOdeSolverPolicy, GradingPolicy, IndividualParameter, ObservationLikelihood,
+    ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+    ScientificModel, StructuralComponent,
 };
 use mantra_types::{SemanticId, SubjectId, Unit};
 use serde::Serialize;
@@ -218,7 +219,9 @@ fn linear_twin_fixture() -> Fixture {
                     ],
                 }),
             }],
-            dose_compartment: SemanticId("Central".into()),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: SemanticId("Central".into()),
+            },
         }],
         endpoints: vec![Endpoint {
             id: SemanticId("DV".into()),
@@ -330,7 +333,9 @@ fn mm_stiff_fixture() -> Fixture {
                     }),
                 }),
             }],
-            dose_compartment: SemanticId("Central".into()),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: SemanticId("Central".into()),
+            },
         }],
         endpoints: vec![Endpoint {
             id: SemanticId("DV".into()),
@@ -434,7 +439,9 @@ fn wide_carrier_fixture() -> Fixture {
                     ],
                 }),
             }],
-            dose_compartment: SemanticId("Central".into()),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: SemanticId("Central".into()),
+            },
         }],
         endpoints: vec![Endpoint {
             id: SemanticId("DV".into()),
@@ -640,7 +647,9 @@ fn mammillary_carrier_fixture() -> Fixture {
                     neg(mul(vec![individual("K31_i"), state("P2")])),
                 ]),
             ],
-            dose_compartment: SemanticId("Central".into()),
+            dosing: GenericOdeDosing::Direct {
+                dose_compartment: SemanticId("Central".into()),
+            },
         }],
         endpoints: vec![Endpoint {
             id: SemanticId("DV".into()),

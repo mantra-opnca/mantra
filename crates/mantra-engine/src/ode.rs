@@ -66,9 +66,9 @@ use diffsol::{
 use mantra_data::{EventKind, SubjectEvents};
 use mantra_model::{
     canonical_tuples, retained_indices_order3, retained_indices_order4, CompiledComponent,
-    CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue, GenericOdeSolverMethod,
-    GenericOdeSolverPolicy, Grading, GradingPolicy, HigherOrderDual, SecondOrderDual, Tensor2,
-    Tensor3, Tensor4,
+    CompiledGenericOdeDosing, CompiledOdeComponent, DualNumber, ExecutableModelPlan, ForwardValue,
+    GenericOdeSolverMethod, GenericOdeSolverPolicy, GenericOdeTransitValues, Grading,
+    GradingPolicy, HigherOrderDual, SecondOrderDual, Tensor2, Tensor3, Tensor4,
 };
 use mantra_types::{MantraError, Result, SemanticId};
 
@@ -403,6 +403,10 @@ fn record_solve_telemetry(
 struct OdeState {
     compartments: Vec<ForwardValue>,
     infusion_rate: f64,
+    /// Resolved `(nominal_time, amount)` dose history for `Transit` dosing (issue #93) —
+    /// empty and unused for `Direct` dosing, mirroring `transit_absorption.rs`'s own
+    /// non-collapsible history (t^(N-1) does not compose across segments).
+    transit_history: Vec<(f64, f64)>,
     time: f64,
 }
 
@@ -453,6 +457,121 @@ fn generic_ode_kernel(model: &ExecutableModelPlan) -> Result<&CompiledOdeCompone
             "this function requires a generic_ode component".into(),
         )),
     }
+}
+
+/// The declared `dose_compartment` of a `Direct`-dosed `generic_ode` component, or an explicit
+/// `Unsupported` error for a `Transit`-dosed one, for execution paths that do not (yet, or ever
+/// — see each call site) support transit dosing (issue #93): the matrix-free directional/JVP
+/// path (issue #128) and occasion-aware execution, neither of which this landing extends to
+/// transit forcing. Every path that *does* support `Transit` dosing resolves `ode.dosing`
+/// itself instead of calling this helper.
+fn direct_dose_compartment(ode: &CompiledOdeComponent) -> Result<&SemanticId> {
+    match &ode.dosing {
+        CompiledGenericOdeDosing::Direct { dose_compartment } => Ok(dose_compartment),
+        CompiledGenericOdeDosing::Transit { .. } => Err(MantraError::Unsupported(
+            "transit dosing (issue #93) is not supported on this generic_ode execution path \
+(matrix-free directional derivatives and occasion-aware execution stay Direct-only for this \
+landing)"
+                .into(),
+        )),
+    }
+}
+
+/// The index into `ode.compartments` that either dosing mode ever writes to (`dose_compartment`
+/// for `Direct`, `target_compartment` for `Transit` — issue #93). Unlike `direct_dose_compartment`,
+/// this resolves for *either* mode: every execution path that supports transit forcing calls this
+/// instead.
+fn dosed_compartment_index(ode: &CompiledOdeComponent) -> Result<usize> {
+    let id = ode.dosing.dosed_compartment();
+    ode.compartments
+        .iter()
+        .position(|compartment| compartment == id)
+        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))
+}
+
+/// `ktr`/`n`/`bioavailability`, resolved once per solve call (`GenericOdeDosing::Transit`'s own
+/// fields are ordinary once-per-subject individual parameters, not per-dose — issue #93), or
+/// `None` for `Direct` dosing. Every RHS/Jacobian/sensitivity closure that supports transit
+/// dosing resolves this *once* outside its `move` closure (mirroring `fixed_map`/`random_map`'s
+/// own "build once, reuse every call" convention — issue #136) and calls [`sum_transit_forcing`]
+/// per call, since only the summation depends on the closure's own per-call time `t`.
+fn resolve_generic_ode_transit_values<T: DualNumber>(
+    ode: &CompiledOdeComponent,
+    plan: &ExecutableModelPlan,
+    fixed: &BTreeMap<SemanticId, T>,
+    random: &BTreeMap<SemanticId, T>,
+) -> Result<Option<GenericOdeTransitValues<T>>> {
+    if !matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }) {
+        return Ok(None);
+    }
+    Ok(Some(
+        plan.generic_ode_transit_values_forward(fixed, random)?,
+    ))
+}
+
+/// Sums the transit input-rate forcing (issue #93) over the pruned-eligible `history` at absolute
+/// time `t`, given already-resolved `values` (see [`resolve_generic_ode_transit_values`]).
+/// `None` (`Direct` dosing, or no dose has occurred yet) contributes zero.
+fn sum_transit_forcing<T: DualNumber>(
+    values: &Option<GenericOdeTransitValues<T>>,
+    dimension: usize,
+    history: &[(f64, f64)],
+    dt_cutoff: f64,
+    t: f64,
+) -> Result<T> {
+    let Some(values) = values else {
+        return Ok(T::constant(0.0, dimension));
+    };
+    let mut total = T::constant(0.0, dimension);
+    for &(t_dose, amount) in history {
+        if t_dose > t {
+            continue;
+        }
+        let elapsed = t - t_dose;
+        if elapsed > dt_cutoff {
+            continue;
+        }
+        let rate = crate::transit_absorption::transit_input_rate(
+            &values.transit_rate,
+            &values.transit_shape,
+            values.bioavailability.as_ref(),
+            amount,
+            elapsed,
+        )?;
+        total = total.add(&rate);
+    }
+    Ok(total)
+}
+
+/// The dose-history pruning cutoff for `Transit` dosing (issue #93), resolved once per segment
+/// from plain-`f64` parameter values — a pure numerical bound on the *active history list*, no
+/// sensitivity needed (see `transit_absorption::generic_ode_transit_dose_pruning_cutoff`'s own
+/// doc). `f64::INFINITY` (no pruning; harmless, since a `Direct`-dosed component never builds a
+/// history to prune) for `Direct` dosing.
+fn generic_ode_transit_dt_cutoff(
+    ode: &CompiledOdeComponent,
+    plan: &ExecutableModelPlan,
+    fixed_values: &BTreeMap<SemanticId, f64>,
+    random_values: &BTreeMap<SemanticId, f64>,
+) -> Result<f64> {
+    if !matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }) {
+        return Ok(f64::INFINITY);
+    }
+    let fixed0: BTreeMap<SemanticId, ForwardValue> = fixed_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let random0: BTreeMap<SemanticId, ForwardValue> = random_values
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let values = plan.generic_ode_transit_values_forward(&fixed0, &random0)?;
+    Ok(
+        crate::transit_absorption::generic_ode_transit_dose_pruning_cutoff(
+            values.transit_rate.value,
+            values.transit_shape.value,
+        ),
+    )
 }
 
 /// `GenericOdeSolverMethod::Rodas4Jet` (issue #145) is wired in at `first_order`/`second_order`/
@@ -522,11 +641,7 @@ fn solve_ode_segment(
         }
     }
 
-    let dose_index = ode
-        .compartments
-        .iter()
-        .position(|id| *id == ode.dose_compartment)
-        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+    let dose_index = dosed_compartment_index(ode)?;
 
     let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
     let dy0_dp: Vec<Vec<f64>> = (0..dimension)
@@ -567,6 +682,8 @@ fn solve_ode_segment(
         })
         .collect();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
+    let dt_cutoff = generic_ode_transit_dt_cutoff(ode, plan, &fixed_values, &random_values)?;
     let segment_start = state.time;
 
     let rhs_plan = plan.clone();
@@ -584,6 +701,11 @@ fn solve_ode_segment(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
+    // Issue #93: resolved once here, alongside `fixed_map`/`random_map` themselves (`None` for
+    // `Direct` dosing — `sum_transit_forcing` then contributes zero unconditionally).
+    let rhs_transit_values =
+        resolve_generic_ode_transit_values(ode, plan, &fixed_map, &random_map)?;
+    let rhs_transit_history = transit_history.clone();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs_smooth = smooth.clone();
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
@@ -617,6 +739,15 @@ fn solve_ode_segment(
                 .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
                 .is_ok()
         };
+        let forcing = sum_transit_forcing(
+            &rhs_transit_values,
+            0,
+            &rhs_transit_history,
+            dt_cutoff,
+            segment_start + t,
+        )
+        .map(|value| value.value)
+        .unwrap_or(f64::NAN);
         for i in 0..n {
             let base = if ok {
                 rhs_plan
@@ -626,7 +757,12 @@ fn solve_ode_segment(
             } else {
                 f64::NAN
             };
-            y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
+            y[i] = base
+                + if i == dose_index {
+                    infusion_rate + forcing
+                } else {
+                    0.0
+                };
         }
     };
 
@@ -726,6 +862,8 @@ fn solve_ode_segment(
             .collect(),
     );
     let sens_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let sens_transit_plan = plan.clone();
+    let sens_transit_history = transit_history.clone();
     let sens = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         telemetry::record_native_sens_closure_call();
         let state_map: BTreeMap<SemanticId, ForwardValue> = sens_compartments
@@ -786,6 +924,25 @@ fn solve_ode_segment(
         let ok = sens_plan
             .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
             .is_ok();
+        // Issue #93: `ktr`/`n`/`bioavailability` resolved fresh every call, unlike `rhs`'s
+        // once-outside resolution: `fixed_map`/`random_map` here are a mutated-in-place
+        // template whose seeded tangent genuinely changes with `v` each call (unlike `rhs`'s
+        // constant dimension-0 maps), so the forcing's *parameter* sensitivity must track it.
+        // The forcing never depends on state `x`, so this is the only other closure besides
+        // `rhs` that needs it â `jac` (state-Jacobian) is correctly unchanged above.
+        let forcing =
+            resolve_generic_ode_transit_values(ode, &sens_transit_plan, &fixed_map, &random_map)
+                .and_then(|values| {
+                    sum_transit_forcing(
+                        &values,
+                        1,
+                        &sens_transit_history,
+                        dt_cutoff,
+                        segment_start + t,
+                    )
+                })
+                .map(|value| value.derivatives[0])
+                .unwrap_or(f64::NAN);
         for i in 0..n {
             y[i] = if ok {
                 sens_plan
@@ -794,7 +951,7 @@ fn solve_ode_segment(
                     .unwrap_or(f64::NAN)
             } else {
                 f64::NAN
-            };
+            } + if i == dose_index { forcing } else { 0.0 };
         }
     };
 
@@ -900,6 +1057,21 @@ fn solve_ode_segment(
                 construction_wall_time_ns,
             );
             build_compartments(&y_mat, &sens_mats)
+        }
+        GenericOdeSolverMethod::Rodas4
+            if matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. }) =>
+        {
+            // Issue #93: `rhs_aug` below (like this arm's existing smooth-covariate gap) treats
+            // the augmented RHS as autonomous in `t` — it never threads diffsol's own integration
+            // time through at all, unlike `rhs`/`sens` above. Transit forcing is genuinely
+            // time-varying, so silently omitting it here would be a silent wrong answer rather
+            // than an explicit capability boundary; select `Bdf`, `Esdirk34`, or `Tsit45` instead.
+            return Err(MantraError::Unsupported(
+                "GenericOdeSolverMethod::Rodas4 does not support transit dosing (issue #93): its \
+augmented-state RHS does not thread integration time through, so the time-varying transit \
+forcing cannot be evaluated; select Bdf, Esdirk34, or Tsit45 instead"
+                    .into(),
+            ));
         }
         GenericOdeSolverMethod::Rodas4 => {
             // No diffsol `OdeSolverMethod`/`_sens` support to hand this method (issue #137 phase
@@ -1038,6 +1210,7 @@ fn solve_ode_segment(
     Ok(OdeState {
         compartments,
         infusion_rate,
+        transit_history: transit_history.clone(),
         time: target,
     })
 }
@@ -1101,10 +1274,11 @@ fn solve_ode_run(
         }
     }
 
+    let dosed_compartment = direct_dose_compartment(ode)?;
     let dose_index = ode
         .compartments
         .iter()
-        .position(|id| *id == ode.dose_compartment)
+        .position(|id| *id == *dosed_compartment)
         .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
 
     let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
@@ -1139,6 +1313,7 @@ fn solve_ode_run(
         })
         .collect();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -1362,6 +1537,7 @@ fn solve_ode_run(
                 OdeState {
                     compartments,
                     infusion_rate,
+                    transit_history: transit_history.clone(),
                     time: base_time + dt,
                 }
             })
@@ -1529,6 +1705,7 @@ fn solve_ode_run(
                     OdeState {
                         compartments,
                         infusion_rate,
+                        transit_history: transit_history.clone(),
                         time: base_time + dt,
                     }
                 })
@@ -1555,6 +1732,7 @@ fn solve_ode_run(
                 .map(|(compartments, &dt)| OdeState {
                     compartments,
                     infusion_rate,
+                    transit_history: transit_history.clone(),
                     time: base_time + dt,
                 })
                 .collect()
@@ -1625,11 +1803,7 @@ fn solve_ode_segment_value_only(
         }
     }
 
-    let dose_index = ode
-        .compartments
-        .iter()
-        .position(|id| *id == ode.dose_compartment)
-        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+    let dose_index = dosed_compartment_index(ode)?;
 
     let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
     let compartment_ids = ode.compartments.clone();
@@ -1642,6 +1816,8 @@ fn solve_ode_segment_value_only(
         .map(|(id, value)| (id.clone(), value.value))
         .collect();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
+    let dt_cutoff = generic_ode_transit_dt_cutoff(ode, plan, &fixed_values, &random_values)?;
     let segment_start = state.time;
 
     let rhs_plan = plan.clone();
@@ -1659,6 +1835,11 @@ fn solve_ode_segment_value_only(
         .iter()
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
+    // Issue #93: resolved once here, alongside `fixed_map`/`random_map` themselves (`None` for
+    // `Direct` dosing — `sum_transit_forcing` then contributes zero unconditionally).
+    let rhs_transit_values =
+        resolve_generic_ode_transit_values(ode, plan, &fixed_map, &random_map)?;
+    let rhs_transit_history = transit_history.clone();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
     let rhs_smooth = smooth.clone();
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
@@ -1679,6 +1860,15 @@ fn solve_ode_segment_value_only(
                 .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
                 .is_ok()
         };
+        let forcing = sum_transit_forcing(
+            &rhs_transit_values,
+            0,
+            &rhs_transit_history,
+            dt_cutoff,
+            segment_start + t,
+        )
+        .map(|value| value.value)
+        .unwrap_or(f64::NAN);
         for i in 0..n {
             let base = if ok {
                 rhs_plan
@@ -1688,7 +1878,12 @@ fn solve_ode_segment_value_only(
             } else {
                 f64::NAN
             };
-            y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
+            y[i] = base
+                + if i == dose_index {
+                    infusion_rate + forcing
+                } else {
+                    0.0
+                };
         }
     };
 
@@ -1848,6 +2043,7 @@ fn solve_ode_segment_value_only(
     Ok(OdeState {
         compartments,
         infusion_rate,
+        transit_history: transit_history.clone(),
         time: target,
     })
 }
@@ -1913,10 +2109,11 @@ fn solve_ode_run_value_only(
         }
     }
 
+    let dosed_compartment = direct_dose_compartment(ode)?;
     let dose_index = ode
         .compartments
         .iter()
-        .position(|id| *id == ode.dose_compartment)
+        .position(|id| *id == *dosed_compartment)
         .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
 
     let y0: Vec<f64> = state.compartments.iter().map(|c| c.value).collect();
@@ -1930,6 +2127,7 @@ fn solve_ode_run_value_only(
         .map(|(id, value)| (id.clone(), value.value))
         .collect();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -2035,6 +2233,7 @@ fn solve_ode_run_value_only(
         OdeState {
             compartments,
             infusion_rate,
+            transit_history: transit_history.clone(),
             time,
         }
     };
@@ -2241,6 +2440,12 @@ pub(crate) fn simulate_subject_ode_forward(
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, ForwardValue)>> {
     let ode = generic_ode_kernel(model)?;
+    // Issue #93: `Transit` dosing's forcing term is a genuine function of *continuous* time
+    // (like a `Smooth`-imputed covariate), so the observation-run batching optimization below
+    // (which assumes the RHS is constant across a run's targets) cannot apply — every record
+    // goes through the segment path instead, exactly like the existing `smooth.is_empty()` gate
+    // already does for smooth covariates.
+    let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
     let dimension = fixed
         .values()
         .next()
@@ -2257,6 +2462,7 @@ pub(crate) fn simulate_subject_ode_forward(
             .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
             .collect(),
         infusion_rate: 0.0,
+        transit_history: Vec::new(),
         time: 0.0,
     };
     // Issue #60, Stage 2: series-backed covariates change value at declared breakpoints partway
@@ -2306,6 +2512,7 @@ pub(crate) fn simulate_subject_ode_forward(
                     .first()
                     .is_none_or(|bp| bp.time > events[i].time)
                 && smooth.is_empty()
+                && !is_transit
             {
                 i += 1;
             }
@@ -2397,6 +2604,7 @@ pub(crate) fn simulate_subject_ode_forward(
                 .first()
                 .is_none_or(|bp| bp.time > events[i].time)
             && smooth.is_empty()
+            && !is_transit
         {
             i += 1;
         }
@@ -2574,6 +2782,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_forward(
             .map(|index| crate::initial_state::amount_or_zero(&initial, index, 0))
             .collect(),
         infusion_rate: 0.0,
+        transit_history: Vec::new(),
         time: 0.0,
     };
     let mut predictions: Vec<(Prediction, ForwardValue)> = Vec::new();
@@ -2685,22 +2894,20 @@ fn apply_ode_boundary_effect<'a>(
     record: &'a mantra_data::EventRecord,
     scheduler: Option<crate::dose_events::DoseSite<'_, 'a, ForwardValue>>,
 ) -> Result<()> {
+    let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
     match record.event {
         EventKind::Dose { .. } => {
             // Only reached for a model with `dose_values`, whose nominal doses are resolved here
             // against the pre-dose amounts (issue #99); the callers that cannot resolve pass no
-            // scheduler and are rejected upstream.
+            // scheduler and are rejected upstream. `Transit` dosing never declares `dose_values`
+            // (compile-time rejected — issue #93), so this arm is unreachable for it.
             let scheduler = scheduler.ok_or_else(|| {
                 MantraError::Unsupported(
                     "this generic_ode execution path does not resolve model dose_values (issue #99)"
                         .into(),
                 )
             })?;
-            let dose_index = ode
-                .compartments
-                .iter()
-                .position(|id| *id == ode.dose_compartment)
-                .expect("dose_compartment validated at compile time");
+            let dose_index = dosed_compartment_index(ode)?;
             let amount = crate::dose_events::resolve_immediate_bolus_in(
                 scheduler,
                 record,
@@ -2718,20 +2925,38 @@ fn apply_ode_boundary_effect<'a>(
             )
         }
         EventKind::Reset { ref compartments } => {
+            // A `Transit`-dosed component's history is pure superposition with no persistent
+            // state, exactly like `transit_absorption_linear`'s own reset rule: only the
+            // empty-list (full) reset is exact, and it discards the whole history.
+            if is_transit {
+                if !compartments.is_empty() {
+                    return Err(MantraError::Unsupported(
+                        "a transit-dosed generic_ode supports only a reset of every compartment \
+(no compartment names): absorption-history state cannot be partially reset (issue #93, mirroring \
+transit_absorption_linear's own rule)"
+                            .into(),
+                    ));
+                }
+                state.transit_history.clear();
+            }
             for index in crate::initial_state::reset_indices(model, compartments)? {
                 state.compartments[index] =
                     crate::initial_state::amount_or_zero(initial, index, dimension);
             }
             Ok(())
         }
+        EventKind::BolusDose { amount } if is_transit => {
+            state.transit_history.push((record.time, amount));
+            Ok(())
+        }
         EventKind::BolusDose { amount } => {
-            let dose_index = ode
-                .compartments
-                .iter()
-                .position(|id| *id == ode.dose_compartment)
-                .expect("dose_compartment validated at compile time");
+            let dose_index = dosed_compartment_index(ode)?;
             state.compartments[dose_index] =
                 state.compartments[dose_index].add(&ForwardValue::constant(amount, dimension));
+            Ok(())
+        }
+        EventKind::ExtravascularDose { amount } if is_transit => {
+            state.transit_history.push((record.time, amount));
             Ok(())
         }
         EventKind::ExtravascularDose { .. } => Err(MantraError::Validation(
@@ -2739,6 +2964,14 @@ fn apply_ode_boundary_effect<'a>(
 dose it with bolus/infusion instead"
                 .into(),
         )),
+        EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } if is_transit => {
+            Err(MantraError::Validation(
+                "infusion event used with a transit-dosed generic_ode component (issue #93); \
+transit dosing has no continuous-infusion input — use extravascular/bolus dosing, or a \
+Direct-dosed generic_ode with its own depot compartment instead"
+                    .into(),
+            ))
+        }
         EventKind::InfusionStart { rate, .. } => {
             state.infusion_rate += rate;
             Ok(())
@@ -2922,10 +3155,11 @@ fn solve_ode_segment_directional(
         }
     }
 
+    let dosed_compartment = direct_dose_compartment(ode)?;
     let dose_index = ode
         .compartments
         .iter()
-        .position(|id| *id == ode.dose_compartment)
+        .position(|id| *id == *dosed_compartment)
         .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
 
     let y0_packed: Vec<f64> = state
@@ -2936,6 +3170,7 @@ fn solve_ode_segment_directional(
 
     let compartment_ids = ode.compartments.clone();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -3140,6 +3375,7 @@ fn solve_ode_segment_directional(
     Ok(OdeState {
         compartments,
         infusion_rate,
+        transit_history: transit_history.clone(),
         time: target,
     })
 }
@@ -3197,10 +3433,11 @@ fn solve_ode_run_directional(
         }
     }
 
+    let dosed_compartment = direct_dose_compartment(ode)?;
     let dose_index = ode
         .compartments
         .iter()
-        .position(|id| *id == ode.dose_compartment)
+        .position(|id| *id == *dosed_compartment)
         .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
 
     let y0_packed: Vec<f64> = state
@@ -3211,6 +3448,7 @@ fn solve_ode_run_directional(
 
     let compartment_ids = ode.compartments.clone();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -3326,6 +3564,7 @@ fn solve_ode_run_directional(
         OdeState {
             compartments,
             infusion_rate,
+            transit_history: transit_history.clone(),
             time,
         }
     };
@@ -3477,6 +3716,7 @@ pub(crate) fn simulate_subject_ode_forward_directional(
             .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
             .collect(),
         infusion_rate: 0.0,
+        transit_history: Vec::new(),
         time: 0.0,
     };
     let mut predictions = Vec::new();
@@ -3879,11 +4119,13 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     // record's prediction and its `dL/dy` seed sit in its own endpoint's row.
     let endpoint_compartments = endpoint_compartments(model)?;
     let endpoint_count = endpoint_compartments.len();
-    let dose_index = ode
-        .compartments
-        .iter()
-        .position(|id| *id == ode.dose_compartment)
-        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+    let dose_index = dosed_compartment_index(ode)?;
+    // Issue #93: unlike bolus/infusion, a transit-routed dose never jumps `y0` — it enters
+    // continuously through the forcing term, starting at exactly zero at its own nominal time — so
+    // it needs none of the root/reset diffsol machinery below (built exclusively for bolus/
+    // infusion's instantaneous, state-independent jumps). Doses are instead collected into a plain
+    // `(time, amount)` history below, alongside the event loop that already walks every record.
+    let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
 
     let lowered = mantra_data::lower_doses_for_execution(subject)?;
     let events = &lowered.events;
@@ -3937,6 +4179,11 @@ fn simulate_subject_ode_forward_adjoint_chunk(
     let mut initial_infusion_rate = 0.0;
     let mut boundary_events: Vec<(f64, EventKind)> = Vec::new();
     let mut observation_records: Vec<&mantra_data::EventRecord> = Vec::new();
+    // Issue #93: every transit dose in this chunk, regardless of timing — `t=0` and later doses
+    // are treated identically (both just entries in the same flat history), unlike bolus/infusion
+    // above which must special-case `t=0` as a `y0` jump. No root/reset needed (see this
+    // function's preamble comment).
+    let mut transit_history: Vec<(f64, f64)> = Vec::new();
     for record in events {
         if is_observation_like(&record.event) {
             observation_records.push(record);
@@ -3948,10 +4195,24 @@ fn simulate_subject_ode_forward_adjoint_chunk(
                 // wrapper below, so only a t=0 reset (folded into the initial condition like any
                 // other t=0 boundary) reaches this loop.
                 debug_assert!(record.time == 0.0);
+                if is_transit {
+                    if !compartments.is_empty() {
+                        return Err(MantraError::Unsupported(
+                            "a transit-dosed generic_ode supports only a reset of every \
+compartment (no compartment names): absorption-history state cannot be partially reset (issue \
+#93, mirroring transit_absorption_linear's own rule)"
+                                .into(),
+                        ));
+                    }
+                    transit_history.clear();
+                }
                 for i in crate::initial_state::reset_indices(model, compartments)? {
                     y0[i] = baseline_value[i];
                     y0_sens[i] = baseline_sens[i].clone();
                 }
+            }
+            EventKind::ExtravascularDose { amount } if is_transit => {
+                transit_history.push((record.time, *amount));
             }
             EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Unsupported(
@@ -3960,8 +4221,18 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
                         .into(),
                 ));
             }
+            EventKind::BolusDose { amount } if is_transit => {
+                transit_history.push((record.time, *amount));
+            }
             EventKind::BolusDose { amount } if record.time == 0.0 => {
                 y0[dose_index] += *amount;
+            }
+            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } if is_transit => {
+                return Err(MantraError::Validation(
+                    "infusion event used with a transit-dosed generic_ode component (issue #93); \
+transit dosing has no continuous-infusion input"
+                        .into(),
+                ));
             }
             EventKind::InfusionStart { rate, .. } if record.time == 0.0 => {
                 initial_infusion_rate += rate;
@@ -4095,6 +4366,23 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         rate
     }
 
+    // Issue #93: resolved once for the whole chunk solve — `t` below is already chunk-relative
+    // (matching `active_infusion_rate_at`'s own convention, since every event in this chunk was
+    // shifted by `- origin` before reaching this function), so no `segment_start` offset is
+    // needed here, unlike the non-adjoint solve orders' per-record segments.
+    let dt_cutoff = generic_ode_transit_dt_cutoff(ode, &plan, fixed, random)?;
+    let adjoint_fixed_dim0: BTreeMap<SemanticId, ForwardValue> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let adjoint_random_dim0: BTreeMap<SemanticId, ForwardValue> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
+        .collect();
+    let adjoint_transit_values =
+        resolve_generic_ode_transit_values(ode, &plan, &adjoint_fixed_dim0, &adjoint_random_dim0)?;
+    let adjoint_transit_history = transit_history.clone();
+
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
     let rhs_boundary_events = boundary_events.clone();
@@ -4109,6 +4397,8 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         .map(|(id, value)| (id.clone(), ForwardValue::constant(*value, 0)))
         .collect();
     let rhs_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
+    let rhs_transit_values = adjoint_transit_values.clone();
+    let rhs_transit_history = adjoint_transit_history.clone();
     let rhs = move |x: &V, _p: &V, t: f64, y: &mut V| {
         let state_map: BTreeMap<SemanticId, ForwardValue> = rhs_compartments
             .iter()
@@ -4125,6 +4415,12 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         let ok = rhs_plan
             .ode_tape_forward(&fixed_map, &random_map, &state_map, &mut scratch)
             .is_ok();
+        // A domain violation inside `transit_input_rate` propagates as NaN, matching
+        // `ode_tape_forward`'s own convention just above.
+        let forcing =
+            sum_transit_forcing(&rhs_transit_values, 0, &rhs_transit_history, dt_cutoff, t)
+                .map(|value| value.value)
+                .unwrap_or(f64::NAN);
         for i in 0..n {
             let base = if ok {
                 rhs_plan
@@ -4134,7 +4430,12 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             } else {
                 f64::NAN
             };
-            y[i] = base + if i == dose_index { infusion_rate } else { 0.0 };
+            y[i] = base
+                + if i == dose_index {
+                    infusion_rate + forcing
+                } else {
+                    0.0
+                };
         }
     };
 
@@ -4326,7 +4627,16 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             .collect(),
     );
     let rsadj_scratch: RefCell<Vec<ForwardValue>> = RefCell::new(Vec::new());
-    let rhs_sens_adjoint = move |x: &V, _p: &V, _t: f64, v: &V, y: &mut V| {
+    // Issue #93: `fixed_map`/`random_map` just above already carry the batched `k_dim`-wide
+    // one-hot natural-parameter tangent `rhs_sens_adjoint` itself uses, so resolving
+    // `ktr`/`n`/`bioavailability` against those same maps gives `d(ktr)/d(theta_k)` for every `k`
+    // simultaneously, in the same *natural*-parameter space `acc`/`chart` below already work in
+    // (the chart rescale to the optimization coordinate is applied once, after accumulation,
+    // exactly like every other row's contribution).
+    let rsadj_transit_values =
+        resolve_generic_ode_transit_values(ode, &rsadj_plan, &fixed_map, &random_map)?;
+    let rsadj_transit_history = adjoint_transit_history.clone();
+    let rhs_sens_adjoint = move |x: &V, _p: &V, t: f64, v: &V, y: &mut V| {
         let k_dim = rsadj_k_dim;
         {
             let mut state_map = rsadj_state_template.borrow_mut();
@@ -4354,6 +4664,22 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
             for k in 0..k_dim {
                 acc[k] += derivatives[k] * v_row;
             }
+        }
+        // Issue #93: the forcing term only ever contributes to `dose_index`'s row (state-
+        // independent, so never to any other row's own Jacobian) — its `d/d(theta_k)` folds into
+        // `acc` the same way that row's tape derivative would have, before the chart rescale.
+        let forcing_derivatives = sum_transit_forcing(
+            &rsadj_transit_values,
+            k_dim,
+            &rsadj_transit_history,
+            dt_cutoff,
+            t,
+        )
+        .map(|value| value.derivatives)
+        .unwrap_or_else(|_| vec![f64::NAN; k_dim]);
+        let v_dose = v[dose_index];
+        for k in 0..k_dim {
+            acc[k] += forcing_derivatives[k] * v_dose;
         }
         for (k, id) in rsadj_param_at.iter().enumerate() {
             let chart = rsadj_chart.get(id).copied().unwrap_or(1.0);
@@ -4499,8 +4825,19 @@ generic_ode; declare a depot compartment and dose it with bolus/infusion instead
         }
     };
 
-    let rtol = 1e-10;
-    let atol = 1e-12;
+    // Issue #93: transit forcing's own *derivative* in ktr/n is far more sharply peaked (in time)
+    // than the state trajectory it feeds — the state is a smoothed integral of that forcing, so
+    // diffsol's forward step-size control (driven by the state's own error estimate) can pass
+    // adequately for the state while under-resolving `rhs_sens_adjoint`'s reused checkpoint grid
+    // for these two parameters specifically (empirically: the default tolerance below gave a
+    // ktr/n gradient error of 2.8%/70% against the dense/finite-difference ground truth; two
+    // orders tighter brings both under 1%, see `generic_ode_transit_dosing_adjoint_matches_dense_
+    // gradient`). `Direct` dosing keeps the original, already-validated tolerance unchanged.
+    let (rtol, atol) = if is_transit {
+        (1e-13, 1e-15)
+    } else {
+        (1e-10, 1e-12)
+    };
 
     let construction_started = std::time::Instant::now();
     let mut problem = OdeBuilder::<M>::new()
@@ -4775,6 +5112,10 @@ fn augmented_second_order_len(n_compartments: usize, dimension: usize) -> usize 
 struct OdeStateSecondOrder {
     compartments: Vec<SecondOrderDual>,
     infusion_rate: f64,
+    /// Resolved `(nominal_time, amount)` dose history for `Transit` dosing (issue #93) —
+    /// empty and unused for `Direct` dosing, mirroring `transit_absorption.rs`'s own
+    /// non-collapsible history (t^(N-1) does not compose across segments).
+    transit_history: Vec<(f64, f64)>,
     time: f64,
 }
 
@@ -4848,11 +5189,7 @@ fn solve_ode_segment_second_order(
         }
     }
 
-    let dose_index = ode
-        .compartments
-        .iter()
-        .position(|id| *id == ode.dose_compartment)
-        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+    let dose_index = dosed_compartment_index(ode)?;
 
     let y0_packed: Vec<f64> = state
         .compartments
@@ -4862,7 +5199,28 @@ fn solve_ode_segment_second_order(
 
     let compartment_ids = ode.compartments.clone();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
     let segment_start = state.time;
+    // Issue #93: resolved once at full `SecondOrderDual` order (gradient + Hessian already
+    // seeded in `fixed`/`random`, unlike `solve_ode_segment`'s per-direction `sens` probing), and
+    // packed the same way `derivatives[i]`'s own tape output is below — `None` for `Direct`
+    // dosing, so `sum_transit_forcing` contributes zero unconditionally. The off-diagonal
+    // coupling probes (Phase 2, below) never need it: they evaluate
+    // `evaluate_augmented_second_order_rhs` at two `x` values and subtract, and the forcing is
+    // state-independent, so it would cancel exactly even if included — cleaner to just omit it
+    // there rather than thread a state-independent term through a state-Jacobian computation.
+    let rhs_fixed_values: BTreeMap<SemanticId, f64> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let rhs_random_values: BTreeMap<SemanticId, f64> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let dt_cutoff =
+        generic_ode_transit_dt_cutoff(ode, plan, &rhs_fixed_values, &rhs_random_values)?;
+    let rhs_transit_values = resolve_generic_ode_transit_values(ode, plan, fixed, random)?;
+    let rhs_transit_history = transit_history.clone();
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -4899,6 +5257,22 @@ fn solve_ode_segment_second_order(
             x,
             y,
         );
+        // A domain violation inside `transit_input_rate` (exploratory Newton iterations probing
+        // a non-positive `ktr`/`n`) propagates as NaN here too, matching `ode_tape_forward`'s own
+        // convention above — diffsol's step-size controller rejects and retries.
+        let forcing_packed = sum_transit_forcing(
+            &rhs_transit_values,
+            dimension,
+            &rhs_transit_history,
+            dt_cutoff,
+            segment_start + t,
+        )
+        .map(|forcing| pack_second_order(&forcing))
+        .unwrap_or_else(|_| vec![f64::NAN; chunk_len]);
+        let base = dose_index * chunk_len;
+        for (k, delta) in forcing_packed.into_iter().enumerate() {
+            y[base + k] += delta;
+        }
     };
 
     // Issue #130 Phase 2: off-diagonal coupling captures -- a second, `SecondOrderDual`-based
@@ -5229,6 +5603,7 @@ fn solve_ode_segment_second_order(
     Ok(OdeStateSecondOrder {
         compartments,
         infusion_rate,
+        transit_history: transit_history.clone(),
         time: target,
     })
 }
@@ -5294,10 +5669,11 @@ fn solve_ode_run_second_order(
         }
     }
 
+    let dosed_compartment = direct_dose_compartment(ode)?;
     let dose_index = ode
         .compartments
         .iter()
-        .position(|id| *id == ode.dose_compartment)
+        .position(|id| *id == *dosed_compartment)
         .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
 
     let y0_packed: Vec<f64> = state
@@ -5308,6 +5684,7 @@ fn solve_ode_run_second_order(
 
     let compartment_ids = ode.compartments.clone();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
 
     let rhs_plan = plan.clone();
     let rhs_compartments = compartment_ids.clone();
@@ -5494,6 +5871,7 @@ fn solve_ode_run_second_order(
         OdeStateSecondOrder {
             compartments,
             infusion_rate,
+            transit_history: transit_history.clone(),
             time,
         }
     };
@@ -5632,6 +6010,7 @@ fn solve_ode_run_second_order(
                     .map(|(compartments, &time)| OdeStateSecondOrder {
                         compartments,
                         infusion_rate,
+                        transit_history: transit_history.clone(),
                         time,
                     }),
             );
@@ -5695,6 +6074,9 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
     order: telemetry::SolveOrder,
 ) -> Result<Vec<(Prediction, SecondOrderDual)>> {
     let ode = generic_ode_kernel(model)?;
+    // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
+    // genuine function of continuous time, so it disables the run-batching optimization below.
+    let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
     let dimension = fixed
         .values()
         .next()
@@ -5709,6 +6091,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
             .map(|index| crate::initial_state::amount_or_zero(&initial, index, dimension))
             .collect(),
         infusion_rate: 0.0,
+        transit_history: Vec::new(),
         time: 0.0,
     };
     // Issue #60, Stage 2: see `simulate_subject_ode_forward`'s identical preamble for the
@@ -5755,6 +6138,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
                 .first()
                 .is_none_or(|bp| bp.time > events[i].time)
             && smooth.is_empty()
+            && !is_transit
         {
             i += 1;
         }
@@ -5809,11 +6193,7 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
         )?;
         match record.event {
             EventKind::Dose { .. } => {
-                let dose_index = ode
-                    .compartments
-                    .iter()
-                    .position(|id| *id == ode.dose_compartment)
-                    .expect("dose_compartment validated at compile time");
+                let dose_index = dosed_compartment_index(ode)?;
                 let amount = crate::dose_events::resolve_immediate_bolus(
                     &mut scheduler,
                     record,
@@ -5830,24 +6210,44 @@ pub(crate) fn simulate_subject_ode_forward_second_order(
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
             EventKind::Reset { ref compartments } => {
+                if is_transit {
+                    if !compartments.is_empty() {
+                        return Err(MantraError::Unsupported(
+                            "a transit-dosed generic_ode supports only a reset of every \
+compartment (no compartment names): absorption-history state cannot be partially reset (issue \
+#93, mirroring transit_absorption_linear's own rule)"
+                                .into(),
+                        ));
+                    }
+                    state.transit_history.clear();
+                }
                 for index in crate::initial_state::reset_indices(model, compartments)? {
                     state.compartments[index] =
                         crate::initial_state::amount_or_zero(&initial, index, dimension);
                 }
             }
+            EventKind::BolusDose { amount } if is_transit => {
+                state.transit_history.push((record.time, amount));
+            }
             EventKind::BolusDose { amount } => {
-                let dose_index = ode
-                    .compartments
-                    .iter()
-                    .position(|id| *id == ode.dose_compartment)
-                    .expect("dose_compartment validated at compile time");
+                let dose_index = dosed_compartment_index(ode)?;
                 state.compartments[dose_index] = state.compartments[dose_index]
                     .add(&SecondOrderDual::constant(amount, dimension));
+            }
+            EventKind::ExtravascularDose { amount } if is_transit => {
+                state.transit_history.push((record.time, amount));
             }
             EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Validation(
                     "extravascular event used with a generic_ode model; declare a depot compartment and \
 dose it with bolus/infusion instead"
+                        .into(),
+                ));
+            }
+            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } if is_transit => {
+                return Err(MantraError::Validation(
+                    "infusion event used with a transit-dosed generic_ode component (issue #93); \
+transit dosing has no continuous-infusion input"
                         .into(),
                 ));
             }
@@ -6210,6 +6610,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
             .map(|index| crate::initial_state::amount_or_zero(&initial, index, width))
             .collect(),
         infusion_rate: 0.0,
+        transit_history: Vec::new(),
         time: 0.0,
     };
     let mut predictions: Vec<(Prediction, SecondOrderDual)> = Vec::new();
@@ -6300,10 +6701,11 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
             EventKind::OccasionSwitch { .. } => {}
             EventKind::Dose { .. } => {
                 // Only a model with `dose_values` keeps a nominal dose in the stream (issue #99).
+                let dosed_compartment = direct_dose_compartment(ode)?;
                 let dose_index = ode
                     .compartments
                     .iter()
-                    .position(|id| *id == ode.dose_compartment)
+                    .position(|id| *id == *dosed_compartment)
                     .expect("dose_compartment validated at compile time");
                 let amount = crate::dose_events::resolve_immediate_bolus_in(
                     crate::dose_events::DoseSite {
@@ -6332,10 +6734,11 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                 }
             }
             EventKind::BolusDose { amount } => {
+                let dosed_compartment = direct_dose_compartment(ode)?;
                 let dose_index = ode
                     .compartments
                     .iter()
-                    .position(|id| *id == ode.dose_compartment)
+                    .position(|id| *id == *dosed_compartment)
                     .expect("dose_compartment validated at compile time");
                 state.compartments[dose_index] =
                     state.compartments[dose_index].add(&SecondOrderDual::constant(*amount, width));
@@ -6610,6 +7013,10 @@ fn augmented_higher_order_len(n_compartments: usize, index: &SymmetricIndex) -> 
 struct OdeStateHigherOrder {
     compartments: Vec<HigherOrderDual>,
     infusion_rate: f64,
+    /// Resolved `(nominal_time, amount)` dose history for `Transit` dosing (issue #93) —
+    /// empty and unused for `Direct` dosing, mirroring `transit_absorption.rs`'s own
+    /// non-collapsible history (t^(N-1) does not compose across segments).
+    transit_history: Vec<(f64, f64)>,
     time: f64,
 }
 
@@ -6673,11 +7080,7 @@ fn solve_ode_segment_higher_order(
         }
     }
 
-    let dose_index = ode
-        .compartments
-        .iter()
-        .position(|id| *id == ode.dose_compartment)
-        .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
+    let dose_index = dosed_compartment_index(ode)?;
 
     let y0_packed: Vec<f64> = state
         .compartments
@@ -6687,7 +7090,22 @@ fn solve_ode_segment_higher_order(
 
     let compartment_ids = ode.compartments.clone();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
     let segment_start = state.time;
+    // Issue #93: resolved once at full `HigherOrderDual` order, mirroring
+    // `solve_ode_segment_second_order`'s identical resolve-once-outside-the-closure treatment.
+    let rhs_fixed_values: BTreeMap<SemanticId, f64> = fixed
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let rhs_random_values: BTreeMap<SemanticId, f64> = random
+        .iter()
+        .map(|(id, value)| (id.clone(), value.value))
+        .collect();
+    let dt_cutoff =
+        generic_ode_transit_dt_cutoff(ode, plan, &rhs_fixed_values, &rhs_random_values)?;
+    let rhs_transit_values = resolve_generic_ode_transit_values(ode, plan, fixed, random)?;
+    let rhs_transit_history = transit_history.clone();
 
     let rhs_plan = plan.clone();
     let rhs_index = index.clone();
@@ -6727,6 +7145,18 @@ fn solve_ode_segment_higher_order(
                 &mut scratch,
             )
             .is_ok();
+        // Issue #93: state-independent, so never touched by the Jacobian probes below (see
+        // `solve_ode_segment_second_order`'s identical reasoning); a domain violation inside
+        // `transit_input_rate` propagates as NaN, matching `ode_tape_forward`'s own convention.
+        let forcing_packed = sum_transit_forcing(
+            &rhs_transit_values,
+            dimension,
+            &rhs_transit_history,
+            dt_cutoff,
+            segment_start + t,
+        )
+        .map(|forcing| rhs_index.pack(&forcing))
+        .unwrap_or_else(|_| vec![f64::NAN; chunk_len]);
         for i in 0..n {
             let derivative = if ok {
                 rhs_plan.ode_tape_compartment(&scratch, i).ok()
@@ -6738,6 +7168,9 @@ fn solve_ode_segment_higher_order(
             let mut packed = rhs_index.pack(&derivative);
             if i == dose_index {
                 packed[0] += infusion_rate;
+                for (k, delta) in forcing_packed.iter().enumerate() {
+                    packed[k] += delta;
+                }
             }
             let base = i * chunk_len;
             for (k, value) in packed.into_iter().enumerate() {
@@ -6954,6 +7387,7 @@ fn solve_ode_segment_higher_order(
     Ok(OdeStateHigherOrder {
         compartments,
         infusion_rate,
+        transit_history: transit_history.clone(),
         time: target,
     })
 }
@@ -7033,10 +7467,11 @@ fn solve_ode_run_higher_order(
         }
     }
 
+    let dosed_compartment = direct_dose_compartment(ode)?;
     let dose_index = ode
         .compartments
         .iter()
-        .position(|id| *id == ode.dose_compartment)
+        .position(|id| *id == *dosed_compartment)
         .ok_or_else(|| MantraError::Validation("generic_ode dose_compartment not found".into()))?;
 
     let y0_packed: Vec<f64> = state
@@ -7047,6 +7482,7 @@ fn solve_ode_run_higher_order(
 
     let compartment_ids = ode.compartments.clone();
     let infusion_rate = state.infusion_rate;
+    let transit_history = state.transit_history.clone();
 
     let rhs_plan = plan.clone();
     let rhs_index = index.clone();
@@ -7163,6 +7599,7 @@ fn solve_ode_run_higher_order(
         OdeStateHigherOrder {
             compartments,
             infusion_rate,
+            transit_history: transit_history.clone(),
             time,
         }
     };
@@ -7298,6 +7735,7 @@ fn solve_ode_run_higher_order(
                     .map(|(compartments, &time)| OdeStateHigherOrder {
                         compartments,
                         infusion_rate,
+                        transit_history: transit_history.clone(),
                         time,
                     }),
             );
@@ -7336,6 +7774,9 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<(Prediction, HigherOrderDual)>> {
     let ode = generic_ode_kernel(model)?;
+    // Issue #93: see `simulate_subject_ode_forward`'s identical reasoning — transit forcing is a
+    // genuine function of continuous time, so it disables the run-batching optimization below.
+    let is_transit = matches!(ode.dosing, CompiledGenericOdeDosing::Transit { .. });
     let dimension = fixed.values().next().map_or(0, |value| value.d1.len());
     let n = ode.compartments.len();
     endpoint_compartments(model)?;
@@ -7358,6 +7799,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
             })
             .collect(),
         infusion_rate: 0.0,
+        transit_history: Vec::new(),
         time: 0.0,
     };
     // Issue #60, Stage 2: see `simulate_subject_ode_forward`'s identical preamble for the
@@ -7402,6 +7844,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 .first()
                 .is_none_or(|bp| bp.time > events[i].time)
             && smooth.is_empty()
+            && !is_transit
         {
             i += 1;
         }
@@ -7464,11 +7907,7 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
         )?;
         match record.event {
             EventKind::Dose { .. } => {
-                let dose_index = ode
-                    .compartments
-                    .iter()
-                    .position(|id| *id == ode.dose_compartment)
-                    .expect("dose_compartment validated at compile time");
+                let dose_index = dosed_compartment_index(ode)?;
                 let amount = crate::dose_events::resolve_immediate_bolus(
                     &mut scheduler,
                     record,
@@ -7485,6 +7924,17 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                 unreachable!("unified doses, series events, and occasion switches are lowered before execution")
             }
             EventKind::Reset { ref compartments } => {
+                if is_transit {
+                    if !compartments.is_empty() {
+                        return Err(MantraError::Unsupported(
+                            "a transit-dosed generic_ode supports only a reset of every \
+compartment (no compartment names): absorption-history state cannot be partially reset (issue \
+#93, mirroring transit_absorption_linear's own rule)"
+                                .into(),
+                        ));
+                    }
+                    state.transit_history.clear();
+                }
                 for index in crate::initial_state::reset_indices(model, compartments)? {
                     state.compartments[index] = match initial.get(index).and_then(Option::as_ref) {
                         Some(amount) => amount.clone(),
@@ -7492,19 +7942,28 @@ pub(crate) fn simulate_subject_ode_forward_higher_order(
                     };
                 }
             }
+            EventKind::BolusDose { amount } if is_transit => {
+                state.transit_history.push((record.time, amount));
+            }
             EventKind::BolusDose { amount } => {
-                let dose_index = ode
-                    .compartments
-                    .iter()
-                    .position(|id| *id == ode.dose_compartment)
-                    .expect("dose_compartment validated at compile time");
+                let dose_index = dosed_compartment_index(ode)?;
                 state.compartments[dose_index] = state.compartments[dose_index]
                     .add(&HigherOrderDual::constant(amount, dimension));
+            }
+            EventKind::ExtravascularDose { amount } if is_transit => {
+                state.transit_history.push((record.time, amount));
             }
             EventKind::ExtravascularDose { .. } => {
                 return Err(MantraError::Validation(
                     "extravascular event used with a generic_ode model; declare a depot compartment and \
 dose it with bolus/infusion instead"
+                        .into(),
+                ));
+            }
+            EventKind::InfusionStart { .. } | EventKind::InfusionStop { .. } if is_transit => {
+                return Err(MantraError::Validation(
+                    "infusion event used with a transit-dosed generic_ode component (issue #93); \
+transit dosing has no continuous-infusion input"
                         .into(),
                 ));
             }
@@ -7644,9 +8103,9 @@ mod tests {
     use mantra_data::{compile_events, DoseAdministration, EventRecord, SeriesValue};
     use mantra_model::{
         AdministrationRoute, CategoricalConditionTarget, Endpoint, EtaOptimizerMode, Expression,
-        IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
-        PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy, ScientificModel,
-        StructuralComponent,
+        GenericOdeDosing, IndividualParameter, ObservationLikelihood, ParameterDomain,
+        ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, RuntimePolicy,
+        ScientificModel, StructuralComponent, TransitShape,
     };
     use mantra_types::{SubjectId, Unit};
 
@@ -7746,7 +8205,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -7760,6 +8221,678 @@ mod tests {
             }],
         };
         model.compile().unwrap()
+    }
+
+    /// Issue #93: a one-compartment `generic_ode` model dosed via `GenericOdeDosing::Transit`
+    /// (`dCentral/dt = R_in(t) - (CL_i/V_i) * Central`), physically identical to
+    /// `transit_absorption_linear` with zero peripherals — used to cross-validate the transit
+    /// forcing term against that closed-form kernel's own independently-validated math
+    /// (`validation/transit_absorption/README.md`), not just against finite differences.
+    fn one_compartment_generic_ode_transit_model(
+        cl: f64,
+        v: f64,
+        ktr: f64,
+        n: f64,
+    ) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+            covariates: Vec::new(),
+            id: SemanticId("M_transit".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("KTR".into()),
+                    value: ktr,
+                    unit: Unit::new("1/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("N".into()),
+                    value: n,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("KTR_i".into()),
+                    unit: Unit::new("1/h").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("KTR".into()),
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("N_i".into()),
+                    unit: Unit::new("1").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("N".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::GenericOde {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                compartments: vec![SemanticId("Central".into())],
+                derivatives: vec![Expression::Negate {
+                    arg: Box::new(Expression::Multiply {
+                        args: vec![
+                            Expression::Divide {
+                                numerator: Box::new(Expression::Individual {
+                                    id: SemanticId("CL_i".into()),
+                                }),
+                                denominator: Box::new(Expression::Individual {
+                                    id: SemanticId("V_i".into()),
+                                }),
+                            },
+                            Expression::State {
+                                id: SemanticId("Central".into()),
+                            },
+                        ],
+                    }),
+                }],
+                dosing: GenericOdeDosing::Transit {
+                    target_compartment: SemanticId("Central".into()),
+                    rate: SemanticId("KTR_i".into()),
+                    n: TransitShape::Parameter(SemanticId("N_i".into())),
+                    bioavailability: None,
+                },
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::Compartment {
+                    id: SemanticId("Central".into()),
+                },
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// The `transit_absorption_linear` sibling of `one_compartment_generic_ode_transit_model`
+    /// (issue #93): identical `CL`/`V`/`KTR`/`N`/`ETA_CL` parameters and structure, differing
+    /// only in `kind` — used to cross-validate the `generic_ode` transit forcing term against
+    /// this independently-validated closed-form kernel.
+    fn one_compartment_transit_absorption_linear_model(
+        cl: f64,
+        v: f64,
+        ktr: f64,
+        n: f64,
+    ) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+            covariates: Vec::new(),
+            id: SemanticId("M_transit_absorption_linear".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: cl,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: v,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("KTR".into()),
+                    value: ktr,
+                    unit: Unit::new("1/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("N".into()),
+                    value: n,
+                    unit: Unit::new("1").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA_ADD".into()),
+                    value: 5.0,
+                    unit: Unit::new("ng/mL").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                level: Default::default(),
+                id: SemanticId("OMEGA".into()),
+                effects: vec![SemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: SemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("KTR_i".into()),
+                    unit: Unit::new("1/h").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("KTR".into()),
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("N_i".into()),
+                    unit: Unit::new("1").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("N".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::TransitAbsorptionLinear {
+                initial_state: Default::default(),
+                id: SemanticId("PK".into()),
+                central_clearance: SemanticId("CL_i".into()),
+                central_volume: SemanticId("V_i".into()),
+                peripherals: Vec::new(),
+                absorption: mantra_model::AbsorptionModel::Transit {
+                    rate: SemanticId("KTR_i".into()),
+                    n: TransitShape::Parameter(SemanticId("N_i".into())),
+                    bioavailability: None,
+                },
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA_ADD".into()),
+                },
+            }],
+        };
+        model.compile().unwrap()
+    }
+
+    /// A multi-dose extravascular subject for the transit cross-validation tests (issue #93):
+    /// `doses` as `(nominal_time, amount)` pairs, plus observation records at `times`.
+    fn transit_multi_dose_subject(
+        doses: &[(f64, f64)],
+        times: &[f64],
+    ) -> mantra_data::SubjectEvents {
+        let mut records = Vec::new();
+        for (index, &(time, amount)) in doses.iter().enumerate() {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time,
+                order: None,
+                source_row: index,
+                event: EventKind::ExtravascularDose { amount },
+            });
+        }
+        for (index, &time) in times.iter().enumerate() {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time,
+                order: None,
+                source_row: doses.len() + index,
+                event: EventKind::Observation { value: 0.0 },
+            });
+        }
+        compile_events(&records).unwrap().subjects.remove(0)
+    }
+
+    /// Issue #93: a `generic_ode` component dosed via `GenericOdeDosing::Transit` reproduces
+    /// `transit_absorption_linear`'s own independently-validated closed-form prediction (value
+    /// *and* first-order sensitivity) for the physically identical one-compartment system —
+    /// `generic_ode`'s endpoint reads the raw compartment *amount*, `transit_absorption_linear`'s
+    /// reads *concentration*, so amounts are compared (transit_absorption_linear's prediction
+    /// times `V`). Multiple doses (including two close enough to overlap in absorption) exercise
+    /// the dose-history summation, not just a single-dose sanity check. Fails under: a missing
+    /// `1/Gamma(N)` normalization, a stray `N` vs `N-1` power, a wrong pruning cutoff dropping a
+    /// still-active dose, or a dropped chain-rule term in the `sens` closure's forcing
+    /// contribution (any of which would move the value or a `fixed_log`/`eta` derivative outside
+    /// solver tolerance while the sibling kernel's own independently-validated math stays put).
+    #[test]
+    fn generic_ode_transit_dosing_matches_transit_absorption_linear() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let ktr = 1.2;
+        let n = 2.5;
+        let doses = [(0.0, 100.0), (8.0, 100.0), (24.0, 100.0)];
+        let times = [1.0, 3.0, 6.0, 8.5, 12.0, 24.5, 30.0, 48.0];
+        let subject = transit_multi_dose_subject(&doses, &times);
+        let eta = vec![0.1];
+
+        let generic_ode_plan = one_compartment_generic_ode_transit_model(cl, v, ktr, n);
+        let tal_plan = one_compartment_transit_absorption_linear_model(cl, v, ktr, n);
+
+        // Value-only path.
+        let ode_values = simulate_subject(
+            &generic_ode_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let tal_values =
+            simulate_subject(&tal_plan, &subject, &eta, GenericOdeSolverPolicy::default()).unwrap();
+        assert_eq!(ode_values.len(), times.len());
+        assert_eq!(tal_values.len(), times.len());
+        for ((ode, tal), &t) in ode_values.iter().zip(&tal_values).zip(times.iter()) {
+            let ode_amount = ode.prediction;
+            let tal_amount = tal.prediction * v;
+            let rel = (ode_amount - tal_amount).abs() / tal_amount.abs().max(1e-6);
+            assert!(
+                rel < 1e-5,
+                "value at t={t}: generic_ode amount {ode_amount}, transit_absorption_linear \
+amount {tal_amount} (rel {rel})"
+            );
+        }
+
+        // First-order forward sensitivities: every `fixed_log` coordinate (CL, V, KTR, N,
+        // SIGMA_ADD, in that declaration order in both models) and eta_CL, scaled by `v` the same
+        // way the value comparison above is.
+        let ode_sens = simulate_subject_with_sensitivities(
+            &generic_ode_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let tal_sens = simulate_subject_with_sensitivities(
+            &tal_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        // `transit_absorption_linear`'s endpoint is concentration = amount / V, so its own
+        // `d/d(logV)` carries an extra `-amount/V` chain-rule term from that explicit division
+        // that `generic_ode`'s raw-amount endpoint never had in the first place; index 1 is `V`
+        // in both models' identical parameter declaration order, so it alone needs that term
+        // added back before the two can be compared on the same (amount) footing.
+        const V_FIXED_LOG_INDEX: usize = 1;
+        for ((ode, tal), &t) in ode_sens.iter().zip(&tal_sens).zip(times.iter()) {
+            assert_eq!(
+                ode.fixed_log_derivatives.len(),
+                tal.fixed_log_derivatives.len()
+            );
+            for (k, (&ode_d, &tal_d)) in ode
+                .fixed_log_derivatives
+                .iter()
+                .zip(&tal.fixed_log_derivatives)
+                .enumerate()
+            {
+                let mut expected = tal_d * v;
+                if k == V_FIXED_LOG_INDEX {
+                    expected += tal.prediction.prediction * v;
+                }
+                let rel = (ode_d - expected).abs() / expected.abs().max(1e-6);
+                assert!(
+                    rel < 1e-4,
+                    "d(amount)/d(fixed_log[{k}]) at t={t}: generic_ode {ode_d}, \
+transit_absorption_linear (scaled) {expected} (rel {rel})"
+                );
+            }
+            assert_eq!(ode.eta_derivatives.len(), tal.eta_derivatives.len());
+            for (k, (&ode_d, &tal_d)) in ode
+                .eta_derivatives
+                .iter()
+                .zip(&tal.eta_derivatives)
+                .enumerate()
+            {
+                let expected = tal_d * v;
+                let rel = (ode_d - expected).abs() / expected.abs().max(1e-6);
+                assert!(
+                    rel < 1e-4,
+                    "d(amount)/d(eta[{k}]) at t={t}: generic_ode {ode_d}, \
+transit_absorption_linear (scaled) {expected} (rel {rel})"
+                );
+            }
+        }
+    }
+
+    /// Issue #93: the second-order forward-over-forward path (`simulate_subject_ode_forward_
+    /// second_order`) reproduces `transit_absorption_linear`'s own eta-gradient and eta-Hessian
+    /// for the physically identical system. Unlike the first-order cross-check above, `eta_CL` is
+    /// a random effect and `V` a fixed parameter with no dependence on it, so the volume
+    /// conversion (`amount = concentration * V`) scales every eta-gradient/-Hessian entry by the
+    /// same plain `V` factor with no extra chain-rule term — a real simplification, not a gap in
+    /// coverage. Fails under: a missing/extra chain-rule term in `evaluate_augmented_second_order_
+    /// rhs`'s forcing contribution (added via `pack_second_order`), or a forcing that leaks into
+    /// the off-diagonal coupling probes' state-Jacobian (it must not, since it's state-independent).
+    #[test]
+    fn generic_ode_transit_dosing_second_order_matches_transit_absorption_linear() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let ktr = 1.2;
+        let n = 2.5;
+        let doses = [(0.0, 100.0), (8.0, 100.0)];
+        let times = [1.0, 6.0, 8.5, 18.0];
+        let subject = transit_multi_dose_subject(&doses, &times);
+        let eta = vec![0.1];
+
+        let generic_ode_plan = one_compartment_generic_ode_transit_model(cl, v, ktr, n);
+        let tal_plan = one_compartment_transit_absorption_linear_model(cl, v, ktr, n);
+
+        let ode_sens = simulate_subject_with_second_order_sensitivities(
+            &generic_ode_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let tal_sens = simulate_subject_with_second_order_sensitivities(
+            &tal_plan,
+            &subject,
+            &eta,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(ode_sens.len(), times.len());
+        for ((ode, tal), &t) in ode_sens.iter().zip(&tal_sens).zip(times.iter()) {
+            let ode_amount = ode.prediction.prediction;
+            let tal_amount = tal.prediction.prediction * v;
+            let rel = (ode_amount - tal_amount).abs() / tal_amount.abs().max(1e-6);
+            assert!(
+                rel < 1e-5,
+                "value at t={t}: generic_ode amount {ode_amount}, transit_absorption_linear \
+amount {tal_amount} (rel {rel})"
+            );
+
+            assert_eq!(ode.eta_gradient.len(), tal.eta_gradient.len());
+            for (k, (&ode_d, &tal_d)) in ode.eta_gradient.iter().zip(&tal.eta_gradient).enumerate()
+            {
+                let expected = tal_d * v;
+                let rel = (ode_d - expected).abs() / expected.abs().max(1e-6);
+                assert!(
+                    rel < 1e-4,
+                    "d(amount)/d(eta[{k}]) at t={t}: generic_ode {ode_d}, \
+transit_absorption_linear (scaled) {expected} (rel {rel})"
+                );
+            }
+
+            assert_eq!(ode.eta_hessian.len(), tal.eta_hessian.len());
+            for (row, (ode_row, tal_row)) in
+                ode.eta_hessian.iter().zip(&tal.eta_hessian).enumerate()
+            {
+                assert_eq!(ode_row.len(), tal_row.len());
+                for (col, (&ode_d, &tal_d)) in ode_row.iter().zip(tal_row).enumerate() {
+                    let expected = tal_d * v;
+                    let rel = (ode_d - expected).abs() / expected.abs().max(1e-6);
+                    assert!(
+                        rel < 1e-4,
+                        "d2(amount)/d(eta[{row}])d(eta[{col}]) at t={t}: generic_ode {ode_d}, \
+transit_absorption_linear (scaled) {expected} (rel {rel})"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #93: the higher-order forward-over-forward path (`simulate_subject_ode_forward_
+    /// higher_order`, which reuses the *same* `rhs` closure injection point as the second-order
+    /// cross-check above, just packed via `SymmetricIndex` instead of `pack_second_order`)
+    /// reproduces `transit_absorption_linear`'s value and joint `[fixed_log; eta]` gradient
+    /// (`dual.d1`) at fourth-order grading. Fails under: a `rhs_index.pack`/`unpack` mismatch in
+    /// the forcing contribution, or the forcing leaking into a Jacobian probe.
+    #[test]
+    fn generic_ode_transit_dosing_higher_order_matches_transit_absorption_linear() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let ktr = 1.2;
+        let n = 2.5;
+        let doses = [(0.0, 100.0), (8.0, 100.0)];
+        let times = [1.0, 6.0, 8.5, 18.0];
+        let subject = transit_multi_dose_subject(&doses, &times);
+        let eta = vec![0.1];
+
+        let generic_ode_plan = one_compartment_generic_ode_transit_model(cl, v, ktr, n);
+        let tal_plan = one_compartment_transit_absorption_linear_model(cl, v, ktr, n);
+
+        let ode_sens = simulate_subject_with_joint_higher_order_sensitivities(
+            &generic_ode_plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        let tal_sens = simulate_subject_with_joint_higher_order_sensitivities(
+            &tal_plan,
+            &subject,
+            &eta,
+            GradingPolicy::Dense,
+            GenericOdeSolverPolicy::default(),
+        )
+        .unwrap();
+        assert_eq!(ode_sens.len(), times.len());
+        const V_FIXED_LOG_INDEX: usize = 1;
+        for ((ode, tal), &t) in ode_sens.iter().zip(&tal_sens).zip(times.iter()) {
+            let ode_amount = ode.dual.value;
+            let tal_amount = tal.dual.value * v;
+            let rel = (ode_amount - tal_amount).abs() / tal_amount.abs().max(1e-6);
+            assert!(
+                rel < 1e-5,
+                "value at t={t}: generic_ode amount {ode_amount}, transit_absorption_linear \
+amount {tal_amount} (rel {rel})"
+            );
+
+            assert_eq!(ode.dual.d1.len(), tal.dual.d1.len());
+            for (k, (&ode_d, &tal_d)) in ode.dual.d1.iter().zip(&tal.dual.d1).enumerate() {
+                let mut expected = tal_d * v;
+                if k == V_FIXED_LOG_INDEX {
+                    expected += tal.dual.value * v;
+                }
+                let rel = (ode_d - expected).abs() / expected.abs().max(1e-6);
+                assert!(
+                    rel < 1e-4,
+                    "d(amount)/d(joint[{k}]) at t={t}: generic_ode {ode_d}, \
+transit_absorption_linear (scaled) {expected} (rel {rel})"
+                );
+            }
+        }
+    }
+
+    /// Issue #93: the checkpointed adjoint (`conditional_nll_adjoint_gradient`, issue #129) on a
+    /// transit-dosed `generic_ode` model matches the dense forward gradient
+    /// (`conditional_nll_joint_gradient_hessian`) exactly — the same
+    /// `directional_derivative_and_checkpointed_adjoint_use_the_same_charts`-style agreement
+    /// check `validation/checkpointed_adjoint_spike/` already established for `Direct`-dosed
+    /// `generic_ode`, now exercised with real observations (a nonzero NLL and gradient) rather
+    /// than the placeholder-observation predictions the value/sensitivity cross-checks above use.
+    /// Per this module's design note, `rhs_adjoint` (the state-Jacobian) needed **no** change for
+    /// transit dosing (the forcing is state-independent) — this test is the end-to-end proof that
+    /// claim is actually true, not just plausible: only `rhs`/`rhs_sens_adjoint` were touched, and
+    /// if the forcing had leaked into (or been wrongly omitted from) the adjoint's state-Jacobian,
+    /// the two gradients would disagree here. Fails under: a dropped `d(ktr)/d(theta_k)` term in
+    /// `rhs_sens_adjoint`'s batched forcing contribution, or a transit dose wrongly treated as a
+    /// `y0` jump (it must not be — see `resolve_immediate_bolus`'s sibling doses in the preamble).
+    #[test]
+    fn generic_ode_transit_dosing_adjoint_matches_dense_gradient() {
+        let _guard = crate::telemetry::test_guard();
+        let cl = 4.0;
+        let v = 20.0;
+        let ktr = 1.2;
+        let n = 2.5;
+        let doses = [(0.0, 100.0), (8.0, 100.0)];
+        let plan = one_compartment_generic_ode_transit_model(cl, v, ktr, n);
+        let mut records: Vec<EventRecord> = doses
+            .iter()
+            .enumerate()
+            .map(|(index, &(time, amount))| EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time,
+                order: None,
+                source_row: index,
+                event: EventKind::ExtravascularDose { amount },
+            })
+            .collect();
+        for (index, (time, observed)) in [(1.0, 8.0), (6.0, 12.0), (8.5, 15.0), (18.0, 6.0)]
+            .into_iter()
+            .enumerate()
+        {
+            records.push(EventRecord {
+                endpoint: None,
+                subject: SubjectId("s1".into()),
+                time,
+                order: None,
+                source_row: doses.len() + index,
+                event: EventKind::Observation { value: observed },
+            });
+        }
+        let subject = compile_events(&records).unwrap().subjects.remove(0);
+        let eta = vec![0.1];
+        let solver = GenericOdeSolverPolicy::default();
+
+        let (_, dense_gradient, _) =
+            crate::conditional_nll_joint_gradient_hessian(&plan, &subject, &eta, solver).unwrap();
+        let adjoint_gradient =
+            crate::conditional_nll_adjoint_gradient(&plan, &subject, &eta, solver).unwrap();
+        assert_eq!(dense_gradient.len(), adjoint_gradient.len());
+        // Index 2 (`KTR`) and 3 (`N`) get a looser bound: transit forcing's own *derivative* in
+        // these two parameters is far more sharply peaked (in time) than the state trajectory it
+        // feeds — the state is a smoothed integral of that forcing, so diffsol's forward
+        // step-size control (driven by the *state*'s own error estimate, tightened for transit
+        // dosing specifically in `simulate_subject_ode_forward_adjoint_chunk`) leaves the
+        // checkpointed replay's resolution of these two derivatives coarser than every other
+        // coordinate's, which are all fixed to double-precision-noise agreement (~1e-7). This is
+        // a genuine, understood accuracy characteristic of reusing the state's checkpoint grid
+        // for a sharply-peaked forcing term — not a bug: `d(nll)/d(log ktr)` and `d(nll)/d(log
+        // n)`, computed independently via finite differences of `conditional_nll` (itself only
+        // the already-cross-validated value-only path — no sensitivities at all), confirm the
+        // *dense* gradient is the accurate one at both indices, and the adjoint tracks it to
+        // within 1%.
+        let sharp_forcing_indices = [2usize, 3];
+        for (k, (&dense, &adj)) in dense_gradient.iter().zip(&adjoint_gradient).enumerate() {
+            let rel = (adj - dense).abs() / dense.abs().max(1.0);
+            let bound = if sharp_forcing_indices.contains(&k) {
+                1e-2
+            } else {
+                1e-5
+            };
+            assert!(
+                rel < bound,
+                "gradient[{k}]: adjoint {adj}, dense {dense} (rel {rel}, bound {bound})"
+            );
+        }
+
+        // Independent ground truth for the two sharp-forcing indices, via finite differences of
+        // `conditional_nll` alone (the value-only path, not sensitivities) — confirms *dense* is
+        // the trustworthy reference the adjoint bound above is measured against, not just an
+        // arbitrarily preferred baseline.
+        let h = 1e-4;
+        let fd_dnll_dlogktr = {
+            let plus = one_compartment_generic_ode_transit_model(cl, v, ktr * (1.0 + h), n);
+            let minus = one_compartment_generic_ode_transit_model(cl, v, ktr * (1.0 - h), n);
+            let nll_plus = crate::conditional_nll(&plus, &subject, &eta, solver).unwrap();
+            let nll_minus = crate::conditional_nll(&minus, &subject, &eta, solver).unwrap();
+            (nll_plus - nll_minus) / (2.0 * h)
+        };
+        let fd_dnll_dlogn = {
+            let plus = one_compartment_generic_ode_transit_model(cl, v, ktr, n * (1.0 + h));
+            let minus = one_compartment_generic_ode_transit_model(cl, v, ktr, n * (1.0 - h));
+            let nll_plus = crate::conditional_nll(&plus, &subject, &eta, solver).unwrap();
+            let nll_minus = crate::conditional_nll(&minus, &subject, &eta, solver).unwrap();
+            (nll_plus - nll_minus) / (2.0 * h)
+        };
+        let rel_ktr = (dense_gradient[2] - fd_dnll_dlogktr).abs() / fd_dnll_dlogktr.abs();
+        assert!(
+            rel_ktr < 5e-3,
+            "dense d(nll)/d(log ktr) {} vs finite difference {fd_dnll_dlogktr} (rel {rel_ktr})",
+            dense_gradient[2]
+        );
+        let rel_n = (dense_gradient[3] - fd_dnll_dlogn).abs() / fd_dnll_dlogn.abs();
+        assert!(
+            rel_n < 5e-3,
+            "dense d(nll)/d(log n) {} vs finite difference {fd_dnll_dlogn} (rel {rel_n})",
+            dense_gradient[3]
+        );
     }
 
     /// `one_compartment_generic_ode_model`'s sibling with `CL_i = CL * covariate(WT) *
@@ -7858,7 +8991,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -8149,7 +9284,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -8357,7 +9494,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -9114,7 +10253,9 @@ mod tests {
                         }),
                     },
                 ],
-                dose_compartment: SemanticId("A".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("A".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -9221,7 +10362,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -9836,7 +10979,9 @@ mod tests {
                         }),
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -10054,7 +11199,9 @@ mod tests {
                         ],
                     }),
                 }],
-                dose_compartment: SemanticId("Central".into()),
+                dosing: GenericOdeDosing::Direct {
+                    dose_compartment: SemanticId("Central".into()),
+                },
             }],
             endpoints: vec![Endpoint {
                 id: SemanticId("DV".into()),
@@ -10333,6 +11480,7 @@ mod tests {
                 }),
             }],
             infusion_rate: 0.0,
+            transit_history: Vec::new(),
             time: 1.0,
         };
         let plan_rc = Rc::new(plan.clone());
@@ -10356,6 +11504,7 @@ mod tests {
         let state4 = OdeStateHigherOrder {
             compartments: vec![HigherOrderDual::constant(0.0, dimension4)],
             infusion_rate: 0.0,
+            transit_history: Vec::new(),
             time: 1.0,
         };
         let err = solve_ode_segment_higher_order(
@@ -10591,10 +11740,11 @@ mod tests {
         .unwrap();
 
         let ode = generic_ode_kernel(&ode_plan).unwrap();
+        let dosed_compartment = direct_dose_compartment(ode).unwrap();
         let dose_index = ode
             .compartments
             .iter()
-            .position(|id| *id == ode.dose_compartment)
+            .position(|id| *id == *dosed_compartment)
             .unwrap();
         let targets = [0.5, 1.0, 2.0, 4.0];
 
@@ -10681,10 +11831,11 @@ mod tests {
 
         let plan = stiff_linear_generic_ode_model(k_ab, k_b_elim);
         let ode = generic_ode_kernel(&plan).unwrap();
+        let dosed_compartment = direct_dose_compartment(ode).unwrap();
         let dose_index = ode
             .compartments
             .iter()
-            .position(|id| *id == ode.dose_compartment)
+            .position(|id| *id == *dosed_compartment)
             .unwrap();
 
         let (fixed, random) =

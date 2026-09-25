@@ -216,7 +216,7 @@ def generic_ode_package(identifier, values, imputation=None, omega=None):
                         ],
                     },
                 }],
-                "dose_compartment": "Central",
+                "dosing": {"mode": "direct", "dose_compartment": "Central"},
             }],
             "endpoints": [{"id": "DV", "component": "PK", "prediction": {"compartment": {"id": "Central"}}, "likelihood": {"kind": "combined_normal", "sigma_add": "SIGMA_ADD", "sigma_prop": "SIGMA_PROP"}}],
             **covariate_imputation_declaration(imputation),

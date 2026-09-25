@@ -45,7 +45,7 @@ fn model(kernel: &str) -> ExecutableModelPlan {
                     {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"},
                      "denominator": {"op": "individual", "id": "V_i"}},
                     {"op": "state", "id": "Central"}]}}],
-                "dose_compartment": "Central",
+                "dosing": {"mode": "direct", "dose_compartment": "Central"},
                 "initial_state": {"Central": {"source": "individual", "id": "A0_i"}}
             }),
             json!({"compartment": {"id": "Central"}}),

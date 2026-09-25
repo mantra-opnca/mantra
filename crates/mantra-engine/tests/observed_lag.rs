@@ -145,7 +145,7 @@ fn document(kernel: Kernel, likelihood: Value, residuals: Vec<Value>) -> Value {
             "kind": "generic_ode", "id": "PK", "compartments": ["Central"],
             "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
                 {"op": "individual", "id": "K_i"}, {"op": "state", "id": "Central"}]}}],
-            "dose_compartment": "Central"
+            "dosing": {"mode": "direct", "dose_compartment": "Central"}
         }]);
         science["endpoints"][0]["prediction"] = json!({"compartment": {"id": "Central"}});
     }
