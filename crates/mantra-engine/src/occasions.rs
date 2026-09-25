@@ -1383,9 +1383,17 @@ mod tests {
             record_period_group: Vec::new(),
         };
         assert_eq!(period_schedule.group_count(), 3);
+        let (fixed_dim, eta_dim, kappa_dim, period_dim) = (4, 3, 2, 1);
         assert_eq!(
-            subject_period_latent_width(&occasion_schedule, &period_schedule, 4, 3, 2, 1),
-            (4 + 3 + 2 * 2) + 1 * 3
+            subject_period_latent_width(
+                &occasion_schedule,
+                &period_schedule,
+                fixed_dim,
+                eta_dim,
+                kappa_dim,
+                period_dim
+            ),
+            fixed_dim + eta_dim + kappa_dim * 2 + period_dim * 3
         );
     }
 

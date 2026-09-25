@@ -153,10 +153,13 @@ fn linearized_marginal(
     let r = model.kappa_dimension();
     let m = kappa_reference.len();
     let latent: Vec<f64> = eta.iter().chain(kappa_reference).copied().collect();
+    // `linearized_kappa` has no period-level extension of its own closed-form kappa integral
+    // (issue #81 Stage 2a); a period-block model is rejected explicitly by `split_latent`.
     let pass = occasion_aware_second_order_pass(
         model,
         subject,
         schedule,
+        None,
         &latent,
         generic_ode_solver,
         crate::ode::DerivativeScope::Full,

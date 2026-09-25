@@ -115,10 +115,13 @@ pub(crate) fn truncated_carrier(
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let n = latent.len();
+    // Truncated scope is occasion-kappa-only until issue #81 Stage 2a phase 5; a period-block
+    // model reaching this path is rejected explicitly by the pass itself.
     let pass = occasion_aware_second_order_pass(
         model,
         subject,
         schedule,
+        None,
         latent,
         generic_ode_solver,
         DerivativeScope::Truncated { lookahead },
@@ -546,10 +549,13 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     let n = latent.len();
+    // Truncated scope is occasion-kappa-only until issue #81 Stage 2a phase 5; a period-block
+    // model reaching this path is rejected explicitly by the pass itself.
     let pass = occasion_aware_second_order_pass(
         model,
         subject,
         schedule,
+        None,
         latent,
         generic_ode_solver,
         DerivativeScope::Truncated { lookahead: 1 },
