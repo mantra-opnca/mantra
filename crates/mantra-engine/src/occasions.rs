@@ -133,6 +133,52 @@ pub fn kappa_slot_map(
     slots
 }
 
+/// As [`subject_latent_width`], with a period-level block's own tier appended after the *entire*
+/// kappa block (issue #81 Stage 2a phase 3b): `p + q + r*K + s*M`, where `M =
+/// period_schedule.group_count()` is the subject's total *global* period-group count (summed, not
+/// multiplied, across occasion instances — `SubjectPeriodSchedule::group_count()`'s own contract).
+/// Appending after the whole kappa block rather than interleaving per occasion group keeps every
+/// existing [`kappa_slot_map`] index untouched: this is a strictly additive extension of the
+/// occasion-only layout, not a re-layout.
+pub fn subject_period_latent_width(
+    occasion_schedule: &SubjectOccasionSchedule,
+    period_schedule: &SubjectPeriodSchedule,
+    fixed_dim: usize,
+    eta_dim: usize,
+    kappa_dim: usize,
+    period_dim: usize,
+) -> usize {
+    subject_latent_width(occasion_schedule, fixed_dim, eta_dim, kappa_dim)
+        + period_dim * period_schedule.group_count()
+}
+
+/// The local-to-global slot map for one occasion group's kappa *and* one period group's own kappa
+/// together (issue #81 Stage 2a phase 3b): a segment is evaluated at local width `fixed_dim +
+/// eta_dim + kappa_dim + period_dim` (`[fixed; eta; kappa_local; period_local]`, period trailing
+/// kappa like kappa trails eta — the same local-coordinate order
+/// `seed_eta_second_order`/`seed_joint_second_order` already build), then `.embed(&slot_map,
+/// subject_period_latent_width(...), theta_count)`-ed into the subject's shared, period-extended
+/// global width. `occasion_group_index`'s kappa slots land exactly where [`kappa_slot_map`] already
+/// puts them; `period_group_index` is the subject-*global* period-group index (already resolved by
+/// [`SubjectPeriodSchedule::record_period_group`] / `build_subject_period_schedule`, not a
+/// per-occasion-instance-local one) and lands after the *entire* kappa block, at
+/// `fixed_dim + eta_dim + kappa_dim*kappa_groups + period_group_index*period_dim`.
+pub fn period_slot_map(
+    occasion_group_index: usize,
+    period_group_index: usize,
+    fixed_dim: usize,
+    eta_dim: usize,
+    kappa_dim: usize,
+    kappa_groups: usize,
+    period_dim: usize,
+) -> Vec<usize> {
+    let mut slots = kappa_slot_map(occasion_group_index, fixed_dim, eta_dim, kappa_dim);
+    let period_offset =
+        fixed_dim + eta_dim + kappa_dim * kappa_groups + period_group_index * period_dim;
+    slots.extend(period_offset..period_offset + period_dim);
+    slots
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DesignWarning {
@@ -917,6 +963,14 @@ pub fn lower_for_execution(
 pub(crate) struct OccasionFeed<'a, T: mantra_model::DualNumber> {
     scheduler: crate::dose_events::EventScheduler<'a, T>,
     group_by_source_row: BTreeMap<usize, usize>,
+    /// The subject-global period group of each source row (issue #81 Stage 2a phase 3b), attached
+    /// separately via [`Self::with_period_schedule`] rather than threaded through [`Self::new`] —
+    /// every existing caller of `new`/`pop`/`group_of` is unaffected by a model gaining a period
+    /// block until it opts in. `None` when the feed was never given a period schedule, which
+    /// [`Self::period_group_of`] treats exactly like "no period-level block" (always group `0`).
+    // Wired in starting Stage 2a phase 3b-iii (`occasion_execution.rs`); unread until then.
+    #[allow(dead_code)]
+    period_by_source_row: Option<BTreeMap<usize, usize>>,
     subject: SubjectId,
 }
 
@@ -946,8 +1000,41 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
         Ok(Self {
             scheduler: crate::dose_events::EventScheduler::for_groups(model, stream),
             group_by_source_row,
+            period_by_source_row: None,
             subject: subject.subject.clone(),
         })
+    }
+
+    /// Attaches a period schedule to an already-built feed (issue #81 Stage 2a phase 3b), so
+    /// [`Self::period_group_of`]/[`Self::first_period_group`] resolve real period groups instead
+    /// of degenerating to `0`. `subject` must be the same compiled record list `period_schedule`
+    /// was resolved from (its own `record_period_group`'s own contract) — separate from
+    /// [`Self::new`]'s own `subject`/`schedule` pair so a caller with no period-level block never
+    /// has to pass anything new at all.
+    // Wired in starting Stage 2a phase 3b-iii; unread until then.
+    #[allow(dead_code)]
+    pub fn with_period_schedule(
+        mut self,
+        subject: &SubjectEvents,
+        period_schedule: &SubjectPeriodSchedule,
+    ) -> Result<Self> {
+        if subject.events.len() != period_schedule.record_period_group.len() {
+            return Err(MantraError::Validation(format!(
+                "subject {}: period schedule was not resolved from this exact compiled record list ({} records vs {} schedule entries)",
+                subject.subject.0,
+                subject.events.len(),
+                period_schedule.record_period_group.len()
+            )));
+        }
+        self.period_by_source_row = Some(
+            subject
+                .events
+                .iter()
+                .zip(period_schedule.record_period_group.iter())
+                .map(|(record, &group)| (record.source_row, group))
+                .collect(),
+        );
+        Ok(self)
     }
 
     fn group_of(&self, source_row: usize) -> Result<usize> {
@@ -962,6 +1049,23 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
             })
     }
 
+    /// The period group of `source_row` (issue #81 Stage 2a phase 3b): `0` when no period schedule
+    /// was ever attached (period-blind degeneration, mirroring `kappa_dimension() == 0`'s own
+    /// contract elsewhere), else the same lookup [`Self::group_of`] does for the occasion tier.
+    // Wired in starting Stage 2a phase 3b-iii; unread until then.
+    #[allow(dead_code)]
+    pub fn period_group_of(&self, source_row: usize) -> Result<usize> {
+        match &self.period_by_source_row {
+            None => Ok(0),
+            Some(map) => map.get(&source_row).copied().ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "subject {}: execution record at source row {source_row} has no period schedule entry",
+                    self.subject.0
+                ))
+            }),
+        }
+    }
+
     /// The group of the first step, i.e. the occasion active at time zero (`0` for an empty
     /// stream, which the caller has already returned early for).
     pub fn first_group(&self) -> Result<usize> {
@@ -971,6 +1075,26 @@ impl<'a, T: mantra_model::DualNumber> OccasionFeed<'a, T> {
         }
     }
 
+    /// As [`Self::first_group`], for the period tier (issue #81 Stage 2a phase 3b).
+    // Wired in starting Stage 2a phase 3b-iii; unread until then.
+    #[allow(dead_code)]
+    pub fn first_period_group(&self) -> Result<usize> {
+        match self.scheduler.peek_source_row() {
+            Some(row) => self.period_group_of(row),
+            None => Ok(0),
+        }
+    }
+
+    /// Pops the next occasion-aware step. A caller that also carries a period schedule (issue #81
+    /// Stage 2a phase 3b) looks up `period_group_of(step.source_row)` immediately after — the
+    /// combined reseed rule every kernel-execution loop applies is: **reseed whenever
+    /// `occasion_group != active_occasion_group OR period_group != active_period_group`**. A period
+    /// sub-schedule is rebuilt fresh per occasion *instance* (`build_subject_period_schedule`), so
+    /// every occasion-group change forces a new period-group index too (an occasion switch always
+    /// implies a period switch), but a period switch does not imply an occasion switch (a period
+    /// boundary firing mid-instance changes only the period group) — the OR condition covers both
+    /// directions correctly. On any boundary, integrate the outgoing interval under the **old**
+    /// `(occasion_group, period_group)` pair exactly as today, then reseed with the **new** pair.
     pub fn pop(&mut self) -> Result<Option<(crate::dose_events::Step<'a, T>, usize)>> {
         let Some(step) = self.scheduler.pop() else {
             return Ok(None);
@@ -1040,6 +1164,56 @@ pub(crate) fn grouped_execution_stream(
     Ok(GroupedStream { events, groups })
 }
 
+/// The period group of every record in `stream` (issue #81 Stage 2a phase 3b), index-aligned with
+/// `stream.groups`/`stream.events.events` — the `generic_ode`-kernel sibling of
+/// [`OccasionFeed::period_group_of`], added separately from [`GroupedStream`] itself (rather than
+/// as one more field `grouped_execution_stream` always populates) so every existing caller of
+/// `grouped_execution_stream` is unaffected by a model gaining a period block until it opts in.
+/// `subject` must be the same compiled record list `period_schedule` was resolved from. Returns all
+/// zeros (period-blind degeneration) when `period_schedule` is `None`, without erroring — a model
+/// with no period-level block never needs to call this at all, but doing so anyway is harmless.
+// Wired in starting Stage 2a phase 3b-iv (`ode.rs`); unread until then.
+#[allow(dead_code)]
+pub(crate) fn period_groups_for_stream(
+    stream: &GroupedStream,
+    subject: &SubjectEvents,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+) -> Result<Vec<usize>> {
+    let Some(period_schedule) = period_schedule else {
+        return Ok(vec![0; stream.events.events.len()]);
+    };
+    if subject.events.len() != period_schedule.record_period_group.len() {
+        return Err(MantraError::Validation(format!(
+            "subject {}: period schedule was not resolved from this exact compiled record list ({} records vs {} schedule entries)",
+            subject.subject.0,
+            subject.events.len(),
+            period_schedule.record_period_group.len()
+        )));
+    }
+    let period_by_source_row: BTreeMap<usize, usize> = subject
+        .events
+        .iter()
+        .zip(period_schedule.record_period_group.iter())
+        .map(|(record, &group)| (record.source_row, group))
+        .collect();
+    stream
+        .events
+        .events
+        .iter()
+        .map(|record| {
+            period_by_source_row
+                .get(&record.source_row)
+                .copied()
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "subject {}: execution record at source row {} has no period schedule entry",
+                        subject.subject.0, record.source_row
+                    ))
+                })
+        })
+        .collect()
+}
+
 /// One dose context per occasion group, built with `build`, or none at all for a model that
 /// resolves no doses at execution time (those keep the static lowering's arithmetic exactly).
 pub(crate) fn group_dose_contexts<T: mantra_model::DualNumber>(
@@ -1070,6 +1244,41 @@ mod tests {
     }
 
     #[test]
+    fn period_slot_map_matches_kappa_slot_map_on_its_shared_prefix_and_adds_a_disjoint_period_block(
+    ) {
+        let (fixed_dim, eta_dim, kappa_dim, kappa_groups, period_dim) = (2, 3, 2, 2, 1);
+        let kappa_only = kappa_slot_map(1, fixed_dim, eta_dim, kappa_dim);
+        let joint = period_slot_map(
+            1,
+            2,
+            fixed_dim,
+            eta_dim,
+            kappa_dim,
+            kappa_groups,
+            period_dim,
+        );
+        // The shared fixed/eta/kappa prefix is byte-for-byte identical to the occasion-only slot
+        // map (issue #81 Stage 2a phase 3b: appending after the whole kappa block must not
+        // perturb a single existing kappa slot index).
+        assert_eq!(&joint[..kappa_only.len()], &kappa_only[..]);
+        // The period block is appended after the *entire* kappa block (kappa_dim * kappa_groups),
+        // not interleaved per occasion group.
+        let period_offset = fixed_dim + eta_dim + kappa_dim * kappa_groups + 2 * period_dim;
+        assert_eq!(&joint[kappa_only.len()..], [period_offset]);
+        // A different period group's own slot is disjoint from this one's.
+        let other_period = period_slot_map(
+            1,
+            0,
+            fixed_dim,
+            eta_dim,
+            kappa_dim,
+            kappa_groups,
+            period_dim,
+        );
+        assert_ne!(joint[kappa_only.len()], other_period[kappa_only.len()]);
+    }
+
+    #[test]
     fn subject_latent_width_matches_fixed_plus_eta_plus_kappa_times_group_count() {
         let schedule = build_subject_schedule(
             &OccasionRule {
@@ -1093,6 +1302,91 @@ mod tests {
         .unwrap();
         assert_eq!(schedule.group_count(), 2);
         assert_eq!(subject_latent_width(&schedule, 4, 3, 2), 4 + 3 + 2 * 2);
+    }
+
+    #[test]
+    fn subject_period_latent_width_adds_period_dim_times_period_group_count() {
+        let occasion_schedule = build_subject_schedule(
+            &OccasionRule {
+                trigger: OccasionTrigger::Dose {
+                    every_nth: None,
+                    administration_change: false,
+                    tag_change: None,
+                },
+                sharing: OccasionSharing::Independent,
+                before_first_boundary: PreBoundaryPolicy::Reject,
+                missing_value: None,
+            },
+            &SubjectEvents {
+                subject: SubjectId("s1".into()),
+                events: vec![
+                    record(0, 0.0, None, dose(DoseAdministration::Iv, None)),
+                    record(1, 12.0, None, dose(DoseAdministration::Iv, None)),
+                ],
+            },
+        )
+        .unwrap();
+        assert_eq!(occasion_schedule.group_count(), 2);
+        // A period schedule with 3 total (summed, across both occasion instances) period groups —
+        // built by hand rather than via `build_subject_period_schedule`, since only `group_count()`
+        // matters for this function.
+        let period_schedule = SubjectPeriodSchedule {
+            subject: SubjectId("s1".into()),
+            by_occasion: vec![
+                SubjectOccasionSchedule {
+                    subject: SubjectId("s1".into()),
+                    occasions: Vec::new(),
+                    groups: vec![
+                        OccasionGroup {
+                            index: 0,
+                            key: None,
+                            label: String::new(),
+                            occasions: Vec::new(),
+                            record_count: 0,
+                            dose_count: 0,
+                            included_observation_count: 0,
+                            informativeness: OccasionInformativeness::DirectlyObserved,
+                        },
+                        OccasionGroup {
+                            index: 1,
+                            key: None,
+                            label: String::new(),
+                            occasions: Vec::new(),
+                            record_count: 0,
+                            dose_count: 0,
+                            included_observation_count: 0,
+                            informativeness: OccasionInformativeness::DirectlyObserved,
+                        },
+                    ],
+                    record_group: Vec::new(),
+                    record_occasion: Vec::new(),
+                    unconsumed_series: BTreeMap::new(),
+                },
+                SubjectOccasionSchedule {
+                    subject: SubjectId("s1".into()),
+                    occasions: Vec::new(),
+                    groups: vec![OccasionGroup {
+                        index: 0,
+                        key: None,
+                        label: String::new(),
+                        occasions: Vec::new(),
+                        record_count: 0,
+                        dose_count: 0,
+                        included_observation_count: 0,
+                        informativeness: OccasionInformativeness::DirectlyObserved,
+                    }],
+                    record_group: Vec::new(),
+                    record_occasion: Vec::new(),
+                    unconsumed_series: BTreeMap::new(),
+                },
+            ],
+            record_period_group: Vec::new(),
+        };
+        assert_eq!(period_schedule.group_count(), 3);
+        assert_eq!(
+            subject_period_latent_width(&occasion_schedule, &period_schedule, 4, 3, 2, 1),
+            (4 + 3 + 2 * 2) + 1 * 3
+        );
     }
 
     #[test]
@@ -1153,6 +1447,23 @@ mod tests {
         assert_eq!(
             period_schedule.record_period_group,
             [0, 0, 1, 1, 2, 2, 3, 3]
+        );
+        // `period_groups_for_stream` resolves the same global period groups by source row, for a
+        // hand-built `GroupedStream` over the identical record list (issue #81 Stage 2a phase
+        // 3b-ii) — the `generic_ode`-kernel sibling of `OccasionFeed::period_group_of`.
+        let stream = GroupedStream {
+            events: events.clone(),
+            groups: occasion_schedule.record_occasion.clone(),
+        };
+        assert_eq!(
+            period_groups_for_stream(&stream, &events, Some(&period_schedule)).unwrap(),
+            period_schedule.record_period_group
+        );
+        // Period-blind degeneration: no period schedule at all resolves to all zeros, never an
+        // error, exactly like `OccasionFeed::period_group_of`'s own contract.
+        assert_eq!(
+            period_groups_for_stream(&stream, &events, None).unwrap(),
+            vec![0; events.events.len()]
         );
     }
 
