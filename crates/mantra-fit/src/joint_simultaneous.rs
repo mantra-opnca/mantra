@@ -49,14 +49,15 @@
 use std::collections::BTreeMap;
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population, solve_cholesky};
+use mantra_engine::{bind_mixture_class, evaluate_population, solve_cholesky};
 use mantra_information::{
     subject_half_logdet_and_gradient_at, subject_half_logdet_jet_at, subject_joint_blocks_at,
     OmegaPrecomputedDerivatives, SubjectJointBlocks,
 };
 use mantra_manifolds::MatrixFreeOperator;
 use mantra_model::{
-    cholesky, cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy, ScientificModel,
+    cholesky, cholesky_with_damping_floor, ExecutableModelPlan, MixtureWeights, RuntimePolicy,
+    ScientificModel,
 };
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
@@ -346,6 +347,7 @@ pub struct JointSimultaneousResult {
 
 /// The quadratic model's curvature blocks for one subject: `J`'s exact blocks plus whatever
 /// log-determinant curvature the configuration adds. What [`arrow_step`] factors.
+#[derive(Clone)]
 struct ModelBlocks {
     theta_hessian: Vec<Vec<f64>>,
     cross: Vec<Vec<f64>>,
@@ -380,21 +382,61 @@ impl ModelBlocks {
     }
 }
 
+/// One `population_mixture` class's own contribution to a subject's combined arrow block (issue
+/// #175): carried alongside the already-combined [`SubjectEvaluation::model`] so `assemble_model`
+/// can re-run the responsibility-weighted (Louis'-identity-shaped) combination with the running
+/// per-class secant model's own correction added to `raw_blocks` first when
+/// [`LogDetCurvature::Secant`] is in effect. The secant curvature must be added to each class's
+/// own reduced `[theta; eta_k]` Hessian *before* combining across classes — the combination's
+/// cross-class terms are a genuine function of each class's own full curvature and gradient, so
+/// re-deriving them downstream of an already-combined Hessian is not equivalent. See
+/// `combine_mixture_classes`'s own doc comment for the exact formulas.
+#[derive(Clone)]
+struct MixtureClassState {
+    /// `w_k` (`MixtureWeights::Fixed` only; `Fit` is out of scope for `JointSimultaneous` for
+    /// now).
+    weight: f64,
+    /// `P_ik = w_k exp(-f_ik) / sum_l w_l exp(-f_il)`, the posterior class responsibility at the
+    /// point this state was evaluated at (not necessarily a conditional mode).
+    responsibility: f64,
+    /// `d(f_ik)/d(theta)`: `blocks_ik`'s own `theta_gradient`, plus the log-determinant term's
+    /// theta gradient under [`SimultaneousMerit::LaplaceAtCurrentEta`]. `theta_dim`.
+    theta_gradient: Vec<f64>,
+    /// `d(f_ik)/d(eta_ik)`, `q` (this class's own per-subject random-effect dimension).
+    eta_gradient: Vec<f64>,
+    /// This class's own `[theta; eta_ik]` Hessian: `blocks_ik`'s own (from `subject_joint_blocks_at`
+    /// on the class-bound plan), plus the log-determinant Hessian under
+    /// [`LogDetCurvature::Exact`]. `Excluded`/`Secant` leave the log-determinant term out here —
+    /// `Secant`'s own approximation is added by `assemble_model` from the per-subject-per-class
+    /// secant model, mirroring the non-mixture path's own `Excluded`-then-`assemble_model`-adds-
+    /// secant shape.
+    raw_blocks: ModelBlocks,
+}
+
 /// A trial point's evaluation: the merit, its exact joint gradient, and the model's curvature.
 struct Evaluation {
     merit: f64,
     theta_gradient: Vec<f64>,
     /// Per subject, `d(merit)/d(eta_i)` (differs from `J`'s eta gradient under the Laplace
-    /// merit).
+    /// merit). For a `population_mixture` plan, `eta_i` is the concatenation of every class's own
+    /// `eta_ik`, so this is `K*q`-dimensional per subject rather than `q`.
     eta_gradients: Vec<Vec<f64>>,
     /// Per subject, the quadratic model's curvature blocks (`J`'s, plus the exact log-determinant
-    /// blocks under `LogDetCurvature::Exact`; the secant model is added by the caller).
+    /// blocks under `LogDetCurvature::Exact`; the secant model is added by the caller). For a
+    /// `population_mixture` plan, this is already the responsibility-weighted combination across
+    /// classes (`combine_mixture_classes`) — `mixture_classes` below carries what's needed to
+    /// redo that combination with secant corrections.
     model: Vec<ModelBlocks>,
     /// Per subject, the log-determinant term's own gradient over `[theta; eta_i]` (zeros under
-    /// the joint penalized merit) — what the secant model differences.
+    /// the joint penalized merit) — what the secant model differences. For a `population_mixture`
+    /// plan, the concatenation of every class's own `[theta; eta_ik]`-sized logdet gradient (each
+    /// class's own secant model differences its own slice, never the marginal/combined one).
     logdet_gradients: Vec<Vec<f64>>,
     /// Largest per-subject Cholesky damping the Laplace merit's log-determinant needed.
     logdet_damping: f64,
+    /// `Some` only for a `population_mixture` plan: each subject's own per-class state, in
+    /// declared class order — `None` for an ordinary single-class plan.
+    mixture_classes: Option<Vec<Vec<MixtureClassState>>>,
 }
 
 /// One subject's contribution to an [`Evaluation`].
@@ -405,6 +447,7 @@ struct SubjectEvaluation {
     model: ModelBlocks,
     logdet_gradient: Vec<f64>,
     logdet_damping: f64,
+    mixture_classes: Option<Vec<MixtureClassState>>,
 }
 
 fn theta_order_to_coordinates(base: &JointCoordinates, theta: &[f64]) -> JointCoordinates {
@@ -417,6 +460,8 @@ fn theta_order_to_coordinates(base: &JointCoordinates, theta: &[f64]) -> JointCo
     base.with_vec(&chart)
 }
 
+/// Dispatches to [`evaluate_mixture`] for a `population_mixture` plan (issue #175), or the
+/// ordinary single-class evaluation below otherwise.
 fn evaluate(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -425,6 +470,9 @@ fn evaluate(
     logdet_curvature: LogDetCurvature,
     etas: &[Vec<f64>],
 ) -> Result<Evaluation> {
+    if model.population_mixture.is_some() {
+        return evaluate_mixture(model, population, policy, merit, logdet_curvature, etas);
+    }
     let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
     let q = model.eta_dimension() as f64;
     let per_subject: Vec<Result<SubjectEvaluation>> = population
@@ -498,6 +546,7 @@ fn evaluate(
                     .copied()
                     .collect(),
                 logdet_damping: damping,
+                mixture_classes: None,
             })
         })
         .collect();
@@ -527,6 +576,299 @@ fn evaluate(
         model: models,
         logdet_gradients,
         logdet_damping,
+        mixture_classes: None,
+    })
+}
+
+/// Combines each class's own [`MixtureClassState`] into one subject's dense responsibility-
+/// weighted arrow block (issue #175) — the second derivative of `-logsumexp_k(ln w_k - f_ik)`,
+/// applied to each class's own *unprofiled* `[theta; eta_ik]` quadratic model (`raw_blocks`)
+/// rather than `mixture_information.rs`'s profiled, mode-converged one (that module's Louis'-
+/// identity combination assumes `eta` sits at a converged mode and drops it as a live
+/// coordinate — this does not). Derived directly by differentiating `M = -logsumexp_k(a_k)`,
+/// `a_k = ln(w_k) - f_k(theta, eta_k)`, twice: with `G_k` each class's own full gradient embedded
+/// in `z = [theta; eta_i1; ...; eta_iK]` (nonzero only in its own `theta`/`eta_k` slots) and
+/// `Ḡ = sum_k P_k G_k` (`M`'s own joint gradient, `P_k` the softmax responsibility),
+///
+/// `dM/dz = sum_k P_k G_k`,
+/// `d²M/dz² = sum_k P_k H_k_full − sum_k P_k (G_k − Ḡ)(G_k − Ḡ)ᵀ`,
+///
+/// where `H_k_full` is class `k`'s own Hessian embedded the same way (block-diagonal in class:
+/// class `k`'s quadratic model never touches class `l`'s `eta`). Expanding per block (theta shared
+/// across all classes, `q` each class's own per-subject random-effect dimension):
+///
+/// - `theta`-`theta`: `sum_k P_k*H_tt_k − sum_k P_k*(g_k^theta−ḡ)(g_k^theta−ḡ)ᵀ`, `ḡ = sum_k P_k*g_k^theta`.
+/// - `theta`-`eta_k` (class `k`'s own slice): `P_k*H_te_k − P_k*(g_k^theta−ḡ)⊗g_k^eta`.
+/// - `eta_k`-`eta_k` (diagonal): `P_k*H_ee_k − P_k*(1−P_k)*g_k^eta⊗g_k^eta`.
+/// - `eta_k`-`eta_l`, `k != l`: `+P_k*P_l*g_k^eta⊗g_l^eta` — pure responsibility-outer-product
+///   coupling (the only source of dense cross-class structure here, since `H_k_full` itself never
+///   couples two classes); no counterpart in `mixture_information.rs`, which never carries more
+///   than one class's contribution as a live coordinate at once.
+///
+/// Verified against finite differences of the merit directly at a genuinely off-mode `eta`
+/// (`joint_simultaneous::tests::combine_mixture_classes_matches_finite_differences_off_mode`) —
+/// the correctness gate for this derivation, since the entire point of a joint method is to
+/// evaluate away from the conditional modes.
+fn combine_mixture_classes(classes: &[MixtureClassState]) -> ModelBlocks {
+    let theta_dim = classes[0].theta_gradient.len();
+    let q = classes[0].eta_gradient.len();
+    let total_eta_dim = classes.len() * q;
+
+    let mut theta_bar = vec![0.0; theta_dim];
+    for class in classes {
+        for (t, g) in theta_bar.iter_mut().zip(&class.theta_gradient) {
+            *t += class.responsibility * g;
+        }
+    }
+
+    let mut theta_hessian = vec![vec![0.0; theta_dim]; theta_dim];
+    let mut cross = vec![vec![0.0; total_eta_dim]; theta_dim];
+    let mut eta_hessian = vec![vec![0.0; total_eta_dim]; total_eta_dim];
+
+    for (k, class) in classes.iter().enumerate() {
+        let p = class.responsibility;
+        let theta_dev: Vec<f64> = class
+            .theta_gradient
+            .iter()
+            .zip(&theta_bar)
+            .map(|(g, bar)| g - bar)
+            .collect();
+        for c in 0..theta_dim {
+            for e in 0..theta_dim {
+                theta_hessian[c][e] +=
+                    p * class.raw_blocks.theta_hessian[c][e] - p * theta_dev[c] * theta_dev[e];
+            }
+        }
+        for c in 0..theta_dim {
+            for m in 0..q {
+                cross[c][k * q + m] +=
+                    p * class.raw_blocks.cross[c][m] - p * theta_dev[c] * class.eta_gradient[m];
+            }
+        }
+        for m in 0..q {
+            for n in 0..q {
+                eta_hessian[k * q + m][k * q + n] += p * class.raw_blocks.eta_hessian[m][n]
+                    - p * (1.0 - p) * class.eta_gradient[m] * class.eta_gradient[n];
+            }
+        }
+        for (l, other) in classes.iter().enumerate() {
+            if l == k {
+                continue;
+            }
+            let coupling = p * other.responsibility;
+            for m in 0..q {
+                for n in 0..q {
+                    eta_hessian[k * q + m][l * q + n] +=
+                        coupling * class.eta_gradient[m] * other.eta_gradient[n];
+                }
+            }
+        }
+    }
+
+    ModelBlocks {
+        theta_hessian,
+        cross,
+        eta_hessian,
+    }
+}
+
+/// The `population_mixture` analogue of [`evaluate`] (issue #175): each subject's `eta` is the
+/// concatenation of every class's own `eta_ik` (`K*q`-dimensional rather than `q`), and the merit
+/// is `sum_i -logsumexp_k(ln w_k - f_ik)` in place of the single-class `sum_i f_i`. Each class,
+/// once bound via `bind_mixture_class`, is an ordinary non-mixture plan whose own
+/// `subject_joint_blocks_at`/`subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`
+/// calls are exactly what the non-mixture path already uses — nothing in those kernels rejects or
+/// even notices `population_mixture` on a class-bound plan. `combine_mixture_classes` does the
+/// only genuinely new part: the responsibility-weighted combination across classes.
+///
+/// `MixtureWeights::Fit` is out of scope here (mirrors `theta_order_to_coordinates`'s own
+/// no-weight-block chart) — rejected explicitly by
+/// [`reject_population_mixture_fit_weights_for_joint_simultaneous`], called once by the entry
+/// point before any evaluation, not on every call here.
+fn evaluate_mixture(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    merit: SimultaneousMerit,
+    logdet_curvature: LogDetCurvature,
+    etas: &[Vec<f64>],
+) -> Result<Evaluation> {
+    let mixture = model.population_mixture.as_ref().ok_or_else(|| {
+        MantraError::Numerical("evaluate_mixture called without a population_mixture".into())
+    })?;
+    let weights = mixture.weights.values().to_vec();
+    let q = model.eta_dimension();
+    let class_models: Vec<ExecutableModelPlan> = mixture
+        .classes
+        .iter()
+        .map(|class| bind_mixture_class(model, class))
+        .collect::<Result<_>>()?;
+    let precomputed: Vec<OmegaPrecomputedDerivatives> = class_models
+        .iter()
+        .map(OmegaPrecomputedDerivatives::for_omega)
+        .collect::<Result<_>>()?;
+
+    let per_subject: Vec<Result<SubjectEvaluation>> = population
+        .subjects
+        .par_iter()
+        .zip(etas.par_iter())
+        .map(|(subject, eta)| {
+            let mut classes = Vec::with_capacity(class_models.len());
+            let mut theta_dim = 0usize;
+            let mut logdet_damping_max = 0.0_f64;
+            for (k, (class_model, precomputed)) in class_models.iter().zip(&precomputed).enumerate()
+            {
+                let eta_k = &eta[k * q..(k + 1) * q];
+                let blocks = subject_joint_blocks_at(
+                    class_model,
+                    subject,
+                    eta_k,
+                    precomputed,
+                    policy.generic_ode_solver,
+                )?;
+                theta_dim = blocks.theta_gradient.len();
+                let mut raw_blocks = ModelBlocks::from_joint(&blocks);
+                let (logdet_value, logdet_theta_gradient, logdet_eta_gradient, damping) =
+                    match merit {
+                        SimultaneousMerit::JointPenalized => {
+                            (0.0, vec![0.0; theta_dim], vec![0.0; q], 0.0)
+                        }
+                        SimultaneousMerit::LaplaceAtCurrentEta => match logdet_curvature {
+                            LogDetCurvature::Excluded | LogDetCurvature::Secant => {
+                                subject_half_logdet_and_gradient_at(
+                                    class_model,
+                                    subject,
+                                    eta_k,
+                                    &blocks.eta_hessian,
+                                    precomputed,
+                                    policy.generic_ode_solver,
+                                )?
+                            }
+                            LogDetCurvature::Exact => {
+                                let jet = subject_half_logdet_jet_at(
+                                    class_model,
+                                    subject,
+                                    eta_k,
+                                    &blocks.eta_hessian,
+                                    precomputed,
+                                    policy.generic_ode_solver,
+                                )?;
+                                raw_blocks.add(&jet.theta_hessian, &jet.cross, &jet.eta_hessian);
+                                (jet.value, jet.theta_gradient, jet.eta_gradient, jet.damping)
+                            }
+                        },
+                    };
+                logdet_damping_max = logdet_damping_max.max(damping);
+                let f_k = blocks.conditional_nll
+                    + match merit {
+                        SimultaneousMerit::JointPenalized => 0.0,
+                        SimultaneousMerit::LaplaceAtCurrentEta => {
+                            logdet_value - 0.5 * (q as f64) * (2.0 * std::f64::consts::PI).ln()
+                        }
+                    };
+                let theta_gradient: Vec<f64> = blocks
+                    .theta_gradient
+                    .iter()
+                    .zip(&logdet_theta_gradient)
+                    .map(|(a, b)| a + b)
+                    .collect();
+                let eta_gradient: Vec<f64> = blocks
+                    .eta_gradient
+                    .iter()
+                    .zip(&logdet_eta_gradient)
+                    .map(|(a, b)| a + b)
+                    .collect();
+                let logdet_gradient: Vec<f64> = logdet_theta_gradient
+                    .into_iter()
+                    .chain(logdet_eta_gradient)
+                    .collect();
+                classes.push((
+                    f_k,
+                    MixtureClassState {
+                        weight: weights[k],
+                        // Filled in below once every class's `f_k` is known.
+                        responsibility: 0.0,
+                        theta_gradient,
+                        eta_gradient,
+                        raw_blocks,
+                    },
+                    logdet_gradient,
+                ));
+            }
+            // Numerically stable `-logsumexp_k(ln w_k - f_k)` and its softmax responsibilities.
+            let log_weighted: Vec<f64> = classes
+                .iter()
+                .map(|(f_k, class, _)| class.weight.ln() - f_k)
+                .collect();
+            let m = log_weighted
+                .iter()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+            let merit_value = -(m + sum_exp.ln());
+            let mut theta_gradient = vec![0.0; theta_dim];
+            let mut eta_gradient = Vec::with_capacity(class_models.len() * q);
+            let mut logdet_gradient = Vec::with_capacity(class_models.len() * (theta_dim + q));
+            let mut mixture_classes = Vec::with_capacity(class_models.len());
+            for ((f_k, mut class, class_logdet_gradient), a_k) in
+                classes.into_iter().zip(&log_weighted)
+            {
+                let responsibility = (a_k - m).exp() / sum_exp;
+                class.responsibility = responsibility;
+                for (t, g) in theta_gradient.iter_mut().zip(&class.theta_gradient) {
+                    *t += responsibility * g;
+                }
+                eta_gradient.extend(class.eta_gradient.iter().map(|g| responsibility * g));
+                logdet_gradient.extend(class_logdet_gradient);
+                let _ = f_k;
+                mixture_classes.push(class);
+            }
+            let model_blocks = combine_mixture_classes(&mixture_classes);
+            Ok(SubjectEvaluation {
+                merit: merit_value,
+                theta_gradient,
+                eta_gradient,
+                model: model_blocks,
+                logdet_gradient,
+                logdet_damping: logdet_damping_max,
+                mixture_classes: Some(mixture_classes),
+            })
+        })
+        .collect();
+
+    let n = population.subjects.len();
+    let mut merit_value = 0.0;
+    let mut theta_gradient: Option<Vec<f64>> = None;
+    let mut eta_gradients = Vec::with_capacity(n);
+    let mut models = Vec::with_capacity(n);
+    let mut logdet_gradients = Vec::with_capacity(n);
+    let mut logdet_damping = 0.0_f64;
+    let mut mixture_classes = Vec::with_capacity(n);
+    for entry in per_subject {
+        let subject = entry?;
+        merit_value += subject.merit;
+        let total = theta_gradient.get_or_insert_with(|| vec![0.0; subject.theta_gradient.len()]);
+        for (t, a) in total.iter_mut().zip(&subject.theta_gradient) {
+            *t += a;
+        }
+        logdet_damping = logdet_damping.max(subject.logdet_damping);
+        eta_gradients.push(subject.eta_gradient);
+        models.push(subject.model);
+        logdet_gradients.push(subject.logdet_gradient);
+        mixture_classes.push(subject.mixture_classes.ok_or_else(|| {
+            MantraError::Numerical(
+                "evaluate_mixture: subject unexpectedly not mixture-typed".into(),
+            )
+        })?);
+    }
+    Ok(Evaluation {
+        merit: merit_value,
+        theta_gradient: theta_gradient.unwrap_or_default(),
+        eta_gradients,
+        model: models,
+        logdet_gradients,
+        logdet_damping,
+        mixture_classes: Some(mixture_classes),
     })
 }
 
@@ -917,6 +1259,29 @@ fn joint_gradient_norm(evaluation: &Evaluation) -> (f64, f64) {
     ((theta + eta_total).sqrt(), eta_max)
 }
 
+/// `JointSimultaneous` supports `population_mixture` fitting (issue #175) only for
+/// `MixtureWeights::Fixed` for now — mirrors `theta_order_to_coordinates`'s own lack of a
+/// weight-block chart (`JointCoordinates`'s simplex tail, which the profiled optimizers'
+/// `MixtureWeights::Fit` support already uses, is not wired into this module's `theta`/coordinate
+/// handling). `Fit` would need its own weight-simplex derivatives added to the joint state (the
+/// same additive-log-ratio chart formulas `mixture_information.rs` already has for the profiled
+/// path, since they don't involve `eta` and so need no change to `combine_mixture_classes`) — a
+/// real, tractable follow-on, not attempted this round.
+fn reject_population_mixture_fit_weights_for_joint_simultaneous(
+    initial: &ExecutableModelPlan,
+) -> Result<()> {
+    if let Some(mixture) = initial.population_mixture.as_ref() {
+        if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
+            return Err(MantraError::Unsupported(
+                "fit_joint_simultaneous_experimental does not yet support MixtureWeights::Fit \
+(issue #175) — only MixtureWeights::Fixed is supported for a population_mixture plan"
+                    .into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Fits an eta-only model by the simultaneous joint step (see the module doc).
 pub fn fit_joint_simultaneous_experimental(
     initial: &ExecutableModelPlan,
@@ -928,10 +1293,7 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         "fit_joint_simultaneous_experimental",
     )?;
-    mantra_engine::reject_population_mixture_for_fitting(
-        initial,
-        "fit_joint_simultaneous_experimental",
-    )?;
+    reject_population_mixture_fit_weights_for_joint_simultaneous(initial)?;
     // Issue #210: this optimizer's own theta assembly (`subject_joint_blocks_at`,
     // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) is now fully
     // free-coordinate-aware, closing out the #199 follow-up for `JointSimultaneous`. A held-zero
@@ -951,29 +1313,76 @@ pub fn fit_joint_simultaneous_experimental(
         ));
     }
     let fit = &config.fit;
-    let q = initial.eta_dimension();
+    let q_per_class = initial.eta_dimension();
+    // Issue #175: `num_classes` is `1` (and `q == q_per_class`) for every non-mixture plan — the
+    // rest of this function's `q`-sized per-subject `eta`/secant/etc. sizing is unchanged from
+    // before this session for that case. For a `population_mixture` plan, each subject's carried
+    // `eta` is the concatenation of every class's own `eta_ik` (`combine_mixture_classes`'s own
+    // doc comment).
+    let num_classes = initial
+        .population_mixture
+        .as_ref()
+        .map_or(1, |mixture| mixture.classes.len());
+    let q = q_per_class * num_classes;
     let mut counters = JointSimultaneousCounters::default();
     let mut model = initial.clone();
     let mut coordinates = read_coordinates(&model)?;
     let mut theta = coordinates.to_theta_order_vec();
     let mut etas: Vec<Vec<f64>> = match config.eta_initialization {
         EtaInitialization::Zero => vec![vec![0.0; q]; population.subjects.len()],
-        EtaInitialization::ConditionalModes => {
-            let evaluation = evaluate_population(&model, population, policy)?;
-            counters.mode_searches += population.subjects.len();
-            population
-                .subjects
-                .iter()
-                .map(|subject| {
-                    evaluation
-                        .subjects
-                        .iter()
-                        .find(|s| s.subject == subject.subject)
-                        .map(|s| s.eta.clone())
-                        .unwrap_or_else(|| vec![0.0; q])
-                })
-                .collect()
-        }
+        EtaInitialization::ConditionalModes => match &model.population_mixture {
+            None => {
+                let evaluation = evaluate_population(&model, population, policy)?;
+                counters.mode_searches += population.subjects.len();
+                population
+                    .subjects
+                    .iter()
+                    .map(|subject| {
+                        evaluation
+                            .subjects
+                            .iter()
+                            .find(|s| s.subject == subject.subject)
+                            .map(|s| s.eta.clone())
+                            .unwrap_or_else(|| vec![0.0; q])
+                    })
+                    .collect()
+            }
+            // Issue #175: seed each class's own slice at *that class's own* conditional mode
+            // (one population evaluation per class, on the class-bound plan via
+            // `bind_mixture_class`) — a single blended mode across classes has no meaning here,
+            // since each class is its own conditional-mode search on its own bound plan.
+            Some(mixture) => {
+                let mut per_class_modes: Vec<std::collections::BTreeMap<SubjectId, Vec<f64>>> =
+                    Vec::with_capacity(mixture.classes.len());
+                for class in &mixture.classes {
+                    let class_model = bind_mixture_class(&model, class)?;
+                    let evaluation = evaluate_population(&class_model, population, policy)?;
+                    counters.mode_searches += population.subjects.len();
+                    per_class_modes.push(
+                        evaluation
+                            .subjects
+                            .iter()
+                            .map(|s| (s.subject.clone(), s.eta.clone()))
+                            .collect(),
+                    );
+                }
+                population
+                    .subjects
+                    .iter()
+                    .map(|subject| {
+                        per_class_modes
+                            .iter()
+                            .flat_map(|modes| {
+                                modes
+                                    .get(&subject.subject)
+                                    .cloned()
+                                    .unwrap_or_else(|| vec![0.0; q_per_class])
+                            })
+                            .collect()
+                    })
+                    .collect()
+            }
+        },
     };
 
     let mut current = evaluate(
@@ -987,31 +1396,72 @@ pub fn fit_joint_simultaneous_experimental(
     counters.trial_evaluations += 1;
     let (mut grad_norm, mut eta_grad_max) = joint_gradient_norm(&current);
     let theta_dim = theta.len();
-    let mut secant: Option<Vec<SecantLogDetModel>> = match (config.merit, config.logdet_curvature) {
-        (SimultaneousMerit::LaplaceAtCurrentEta, LogDetCurvature::Secant) => Some(
-            (0..population.subjects.len())
-                .map(|_| SecantLogDetModel::zeros(theta_dim + q))
-                .collect(),
-        ),
-        _ => None,
-    };
+    // Issue #175: for a `population_mixture` plan, one `SecantLogDetModel` per subject *per
+    // class* (`theta_dim + q_per_class`-dimensional each), not one per subject over the full
+    // `theta_dim + q` — the secant model approximates the logdet term's own curvature, and that
+    // term is exactly block-diagonal in class (`f_k`'s logdet piece is a function of `(theta,
+    // eta_k)` only, never `eta_l`), so a single joint `(theta_dim+q)`-dimensional secant would
+    // introduce spurious cross-class curvature a generic SR1 update has no reason to keep at
+    // zero. `num_classes == 1` for a non-mixture plan, so this is a strict generalization of the
+    // previous one-model-per-subject shape.
+    let mut secant: Option<Vec<Vec<SecantLogDetModel>>> =
+        match (config.merit, config.logdet_curvature) {
+            (SimultaneousMerit::LaplaceAtCurrentEta, LogDetCurvature::Secant) => Some(
+                (0..population.subjects.len())
+                    .map(|_| {
+                        (0..num_classes)
+                            .map(|_| SecantLogDetModel::zeros(theta_dim + q_per_class))
+                            .collect()
+                    })
+                    .collect(),
+            ),
+            _ => None,
+        };
     let mut secant_updates = 0usize;
-    let assemble_model = |evaluation: &Evaluation, secant: &Option<Vec<SecantLogDetModel>>| {
-        let mut model: Vec<ModelBlocks> = evaluation
-            .model
-            .iter()
-            .map(|b| ModelBlocks {
-                theta_hessian: b.theta_hessian.clone(),
-                cross: b.cross.clone(),
-                eta_hessian: b.eta_hessian.clone(),
-            })
-            .collect();
-        if let Some(secant) = secant {
-            for (blocks, s) in model.iter_mut().zip(secant) {
-                s.add_to(blocks, theta_dim);
-            }
+    let assemble_model = |evaluation: &Evaluation,
+                          secant: &Option<Vec<Vec<SecantLogDetModel>>>|
+     -> Vec<ModelBlocks> {
+        match &evaluation.mixture_classes {
+            None => evaluation
+                .model
+                .iter()
+                .enumerate()
+                .map(|(i, b)| {
+                    let mut blocks = b.clone();
+                    if let Some(secant) = secant {
+                        secant[i][0].add_to(&mut blocks, theta_dim);
+                    }
+                    blocks
+                })
+                .collect(),
+            // Issue #175: the secant curvature must be added to each class's own raw
+            // `[theta; eta_k]` block *before* the responsibility-weighted combination — the
+            // combination's cross-class terms are a genuine function of each class's own full
+            // curvature, so redoing it from `evaluation.model[i]` (already combined, without
+            // secant) would not be equivalent. Without a running secant model yet (`Excluded`/
+            // `Exact`, or the very first iteration under `Secant`), `evaluation.model[i]` is
+            // already exactly right and is reused rather than recomputed.
+            Some(per_subject_classes) => per_subject_classes
+                .iter()
+                .zip(&evaluation.model)
+                .enumerate()
+                .map(|(i, (classes, combined))| match secant {
+                    None => combined.clone(),
+                    Some(secant) => {
+                        let corrected: Vec<MixtureClassState> = classes
+                            .iter()
+                            .enumerate()
+                            .map(|(k, class)| {
+                                let mut class = class.clone();
+                                secant[i][k].add_to(&mut class.raw_blocks, theta_dim);
+                                class
+                            })
+                            .collect();
+                        combine_mixture_classes(&corrected)
+                    }
+                })
+                .collect(),
         }
-        model
     };
     let mut lambda = 1e-3_f64;
     let mut delta = fit.initial_step.max(1.0);
@@ -1116,17 +1566,28 @@ pub fn fit_joint_simultaneous_experimental(
             Ok((candidate_model, candidate)) if candidate.merit.is_finite() => {
                 // The secant model learns from every finite trial, accepted or not: the exact
                 // log-determinant gradient at the trial point is already paid for.
+                // Issue #175: one secant update per subject *per class* — for a non-mixture plan
+                // `num_classes == 1` and both ranges below span the whole vector, exactly
+                // reproducing the previous single-secant-per-subject update.
                 if let Some(secant) = secant.as_mut() {
-                    for (i, s) in secant.iter_mut().enumerate() {
-                        let step: Vec<f64> =
-                            delta_theta.iter().chain(&delta_etas[i]).copied().collect();
-                        let y: Vec<f64> = candidate.logdet_gradients[i]
-                            .iter()
-                            .zip(&current.logdet_gradients[i])
-                            .map(|(a, b)| a - b)
-                            .collect();
-                        if s.update(&step, &y) {
-                            secant_updates += 1;
+                    for (i, subject_secants) in secant.iter_mut().enumerate() {
+                        for (k, s) in subject_secants.iter_mut().enumerate() {
+                            let eta_range = k * q_per_class..(k + 1) * q_per_class;
+                            let logdet_range =
+                                k * (theta_dim + q_per_class)..(k + 1) * (theta_dim + q_per_class);
+                            let step: Vec<f64> = delta_theta
+                                .iter()
+                                .chain(&delta_etas[i][eta_range.clone()])
+                                .copied()
+                                .collect();
+                            let y: Vec<f64> = candidate.logdet_gradients[i][logdet_range.clone()]
+                                .iter()
+                                .zip(&current.logdet_gradients[i][logdet_range])
+                                .map(|(a, b)| a - b)
+                                .collect();
+                            if s.update(&step, &y) {
+                                secant_updates += 1;
+                            }
                         }
                     }
                 }
@@ -1795,6 +2256,479 @@ mod tests {
         let mut fresh = SecantLogDetModel::zeros(3);
         assert!(!fresh.update(&[1.0, 0.0, 0.0], &[0.0, 1.0, 0.0]));
         assert!(fresh.matrix.iter().flatten().all(|v| *v == 0.0));
+    }
+
+    /// Wiring-level correctness gate for [`evaluate_mixture`] (issue #175), on a real PK model —
+    /// `combine_mixture_classes_matches_finite_differences_off_mode` above validates the
+    /// combination *formula* in isolation; this validates that `evaluate_mixture` feeds it the
+    /// right per-class inputs (`bind_mixture_class`, `subject_joint_blocks_at`'s per-class
+    /// `eta_k` slice, the logdet terms) by finite-differencing the whole population merit it
+    /// returns, at a genuinely off-mode `eta` (every class's own conditional-nll gradient nonzero
+    /// there) — the two tests together are the full correctness gate for this session's addition.
+    #[test]
+    fn evaluate_mixture_matches_finite_differences_of_the_population_merit() {
+        let model = crate::rtr::tests::mixture_recovery_fixture(
+            crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
+            crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.4, 0.6],
+            },
+        );
+        let population = crate::rtr::tests::mixture_truth_population();
+        let policy = RuntimePolicy::default();
+        let q = model.eta_dimension();
+        let num_classes = model.population_mixture.as_ref().unwrap().classes.len();
+        // Off-mode: every subject's every class gets the same small nonzero eta, deliberately not
+        // at any conditional mode.
+        let etas: Vec<Vec<f64>> = (0..population.subjects.len())
+            .map(|_| {
+                (0..num_classes * q)
+                    .map(|i| 0.05 * (i as f64 + 1.0))
+                    .collect()
+            })
+            .collect();
+
+        let coordinates = read_coordinates(&model).unwrap();
+        let theta0 = coordinates.to_theta_order_vec();
+        let theta_dim = theta0.len();
+
+        let merit_at = |theta: &[f64], etas: &[Vec<f64>]| -> f64 {
+            let candidate = theta_order_to_coordinates(&coordinates, theta);
+            let candidate_model = apply_coordinates(&model, &candidate).unwrap();
+            evaluate(
+                &candidate_model,
+                &population,
+                &policy,
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                LogDetCurvature::Excluded,
+                etas,
+            )
+            .unwrap()
+            .merit
+        };
+
+        let base = evaluate(
+            &model,
+            &population,
+            &policy,
+            SimultaneousMerit::LaplaceAtCurrentEta,
+            LogDetCurvature::Excluded,
+            &etas,
+        )
+        .unwrap();
+        assert!(base.mixture_classes.is_some());
+
+        let h = 1e-4;
+        for c in 0..theta_dim {
+            let mut plus = theta0.clone();
+            let mut minus = theta0.clone();
+            plus[c] += h;
+            minus[c] -= h;
+            let fd = (merit_at(&plus, &etas) - merit_at(&minus, &etas)) / (2.0 * h);
+            assert!(
+                (base.theta_gradient[c] - fd).abs() < 1e-3 * (1.0 + fd.abs()),
+                "d(theta_{c}): analytic {} vs FD {}",
+                base.theta_gradient[c],
+                fd
+            );
+        }
+        for i in 0..population.subjects.len().min(2) {
+            for k in 0..(num_classes * q) {
+                let mut plus = etas.clone();
+                let mut minus = etas.clone();
+                plus[i][k] += h;
+                minus[i][k] -= h;
+                let fd = (merit_at(&theta0, &plus) - merit_at(&theta0, &minus)) / (2.0 * h);
+                assert!(
+                    (base.eta_gradients[i][k] - fd).abs() < 1e-3 * (1.0 + fd.abs()),
+                    "subject {i}, d(eta_{k}): analytic {} vs FD {}",
+                    base.eta_gradients[i][k],
+                    fd
+                );
+            }
+        }
+    }
+
+    /// Hessian-level companion to `evaluate_mixture_matches_finite_differences_of_the_population_merit`:
+    /// that test only checks the gradient it returns; this checks a representative sample of
+    /// [`Evaluation::model`]'s entries — including a *cross-class* `eta_ik`-`eta_il` (`k != l`)
+    /// entry, the structurally novel piece `combine_mixture_classes`'s own doc comment identifies
+    /// as having no counterpart in `mixture_information.rs` — against finite differences of the
+    /// gradient itself, on the same real PK model and off-mode point.
+    #[test]
+    fn evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms() {
+        let model = crate::rtr::tests::mixture_recovery_fixture(
+            crate::rtr::tests::MIXTURE_TRUTH_CL_SLOW,
+            crate::rtr::tests::MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fixed {
+                values: vec![0.4, 0.6],
+            },
+        );
+        // Issue #175 test bug found and fixed: `Evaluation::theta_gradient` is the
+        // *population-summed* theta gradient, not subject 0's own — finite-differencing it while
+        // perturbing only subject 0's `eta` while comparing against `subject0_block` (subject 0's
+        // *own* arrow block) is an apples-to-oranges mismatch when other subjects are present
+        // (they still respond to a `theta` perturbation). Filtering to one subject makes the
+        // population sum and subject 0's own contribution identical.
+        let population = crate::rtr::tests::mixture_truth_population()
+            .filter_subjects(|s| s.subject.0 == "subject-00");
+        assert_eq!(population.subjects.len(), 1, "exactly one subject isolated");
+        let policy = RuntimePolicy::default();
+        let q = model.eta_dimension();
+        let num_classes = model.population_mixture.as_ref().unwrap().classes.len();
+        let etas: Vec<Vec<f64>> = (0..population.subjects.len())
+            .map(|_| {
+                (0..num_classes * q)
+                    .map(|i| 0.05 * (i as f64 + 1.0))
+                    .collect()
+            })
+            .collect();
+
+        let coordinates = read_coordinates(&model).unwrap();
+        let theta0 = coordinates.to_theta_order_vec();
+
+        // Subject 0's own full gradient `[theta; eta_i0]`, at any `(theta, eta_i0)`.
+        let gradient_at = |theta: &[f64], eta0: &[f64]| -> Vec<f64> {
+            let candidate = theta_order_to_coordinates(&coordinates, theta);
+            let candidate_model = apply_coordinates(&model, &candidate).unwrap();
+            let etas_trial = vec![eta0.to_vec()];
+            let evaluation = evaluate(
+                &candidate_model,
+                &population,
+                &policy,
+                SimultaneousMerit::LaplaceAtCurrentEta,
+                LogDetCurvature::Exact,
+                &etas_trial,
+            )
+            .unwrap();
+            evaluation
+                .theta_gradient
+                .iter()
+                .chain(&evaluation.eta_gradients[0])
+                .copied()
+                .collect()
+        };
+
+        let base = evaluate(
+            &model,
+            &population,
+            &policy,
+            SimultaneousMerit::LaplaceAtCurrentEta,
+            LogDetCurvature::Exact,
+            &etas,
+        )
+        .unwrap();
+        let subject0_block = &base.model[0];
+        let theta_dim = base.theta_gradient.len();
+        let eta_dim = num_classes * q;
+        let d = theta_dim + eta_dim;
+
+        let h = 1e-5;
+        let grad_plus_minus = |c: usize| -> (Vec<f64>, Vec<f64>) {
+            let mut theta_plus = theta0.clone();
+            let mut theta_minus = theta0.clone();
+            let mut eta_plus = etas[0].clone();
+            let mut eta_minus = etas[0].clone();
+            if c < theta_dim {
+                theta_plus[c] += h;
+                theta_minus[c] -= h;
+            } else {
+                eta_plus[c - theta_dim] += h;
+                eta_minus[c - theta_dim] -= h;
+            }
+            (
+                gradient_at(&theta_plus, &eta_plus),
+                gradient_at(&theta_minus, &eta_minus),
+            )
+        };
+
+        // A representative sample, not the full `d x d` matrix (each column costs 2 real
+        // population evaluations): both theta-theta diagonal entries, one theta-eta_k cross entry
+        // per class, every within-class eta diagonal entry, and — the structurally new piece —
+        // every cross-class `eta_ik`-`eta_il` entry.
+        let mut columns_to_check: Vec<usize> = (0..theta_dim).collect();
+        columns_to_check.extend(theta_dim..d);
+        for c in columns_to_check {
+            let (g_plus, g_minus) = grad_plus_minus(c);
+            for r in 0..d {
+                let fd = (g_plus[r] - g_minus[r]) / (2.0 * h);
+                let analytic = if r < theta_dim && c < theta_dim {
+                    subject0_block.theta_hessian[r][c]
+                } else if r < theta_dim {
+                    subject0_block.cross[r][c - theta_dim]
+                } else if c < theta_dim {
+                    subject0_block.cross[c][r - theta_dim]
+                } else {
+                    subject0_block.eta_hessian[r - theta_dim][c - theta_dim]
+                };
+                assert!(
+                    (analytic - fd).abs() < 1e-2 * (1.0 + fd.abs()),
+                    "H[{r}][{c}] (theta_dim={theta_dim}, eta_dim={eta_dim}): analytic {analytic} vs FD {fd}"
+                );
+            }
+        }
+    }
+
+    /// Pure math correctness gate for [`combine_mixture_classes`] (issue #175), independent of any
+    /// PK model: each class `k`'s own `f_k(theta, eta_k)` is an arbitrary hand-picked quadratic
+    /// form (so its own gradient/Hessian at any point is known exactly, in closed form — no
+    /// approximation), and `M(z) = -logsumexp_k(ln w_k - f_k(z))` is evaluated directly from that
+    /// same closed form. Checks `combine_mixture_classes`'s analytic gradient/Hessian (fed the
+    /// classes' own exact `raw_blocks`/gradients/responsibilities at `z0`) against a central
+    /// finite difference of `M` itself at `z0` — a genuinely off-mode point (every class's own
+    /// gradient is nonzero there), since the entire point of a joint method is to evaluate away
+    /// from the conditional modes, unlike `mixture_information.rs`'s Louis' identity, which only
+    /// ever needs this at a converged mode.
+    #[test]
+    fn combine_mixture_classes_matches_finite_differences_off_mode() {
+        let theta_dim = 2;
+        let q = 1;
+        let num_classes = 3;
+        // Arbitrary, deliberately asymmetric per-class quadratic forms: `f_k(theta, eta_k) =
+        // 0.5*(theta-c_k)'A_k(theta-c_k) + e_k'(theta-c_k)*(eta_k-d_k) + 0.5*b_k*(eta_k-d_k)^2`.
+        struct Toy {
+            a: [[f64; 2]; 2],
+            e: [f64; 2],
+            b: f64,
+            c: [f64; 2],
+            d: f64,
+            weight: f64,
+        }
+        let toys = [
+            Toy {
+                a: [[3.0, 0.4], [0.4, 2.0]],
+                e: [0.3, -0.2],
+                b: 1.5,
+                c: [0.5, -0.3],
+                d: 0.2,
+                weight: 0.5,
+            },
+            Toy {
+                a: [[2.0, -0.1], [-0.1, 4.0]],
+                e: [-0.4, 0.1],
+                b: 2.0,
+                c: [-0.2, 0.4],
+                d: -0.3,
+                weight: 0.3,
+            },
+            Toy {
+                a: [[5.0, 0.2], [0.2, 1.0]],
+                e: [0.1, 0.3],
+                b: 0.8,
+                c: [0.1, 0.1],
+                d: 0.1,
+                weight: 0.2,
+            },
+        ];
+        assert_eq!(toys.len(), num_classes);
+        assert!((toys.iter().map(|t| t.weight).sum::<f64>() - 1.0).abs() < 1e-12);
+
+        // `f_k`'s value, `[theta;eta_k]` gradient, and (constant, since `f_k` is exactly
+        // quadratic) Hessian, all in closed form.
+        let f = |toy: &Toy, theta: &[f64], eta_k: f64| -> f64 {
+            let dt = [theta[0] - toy.c[0], theta[1] - toy.c[1]];
+            let de = eta_k - toy.d;
+            0.5 * (dt[0] * (toy.a[0][0] * dt[0] + toy.a[0][1] * dt[1])
+                + dt[1] * (toy.a[1][0] * dt[0] + toy.a[1][1] * dt[1]))
+                + (toy.e[0] * dt[0] + toy.e[1] * dt[1]) * de
+                + 0.5 * toy.b * de * de
+        };
+        let f_theta_gradient = |toy: &Toy, theta: &[f64], eta_k: f64| -> Vec<f64> {
+            let dt = [theta[0] - toy.c[0], theta[1] - toy.c[1]];
+            let de = eta_k - toy.d;
+            vec![
+                toy.a[0][0] * dt[0] + toy.a[0][1] * dt[1] + toy.e[0] * de,
+                toy.a[1][0] * dt[0] + toy.a[1][1] * dt[1] + toy.e[1] * de,
+            ]
+        };
+        let f_eta_gradient = |toy: &Toy, theta: &[f64], eta_k: f64| -> f64 {
+            let dt = [theta[0] - toy.c[0], theta[1] - toy.c[1]];
+            let de = eta_k - toy.d;
+            toy.e[0] * dt[0] + toy.e[1] * dt[1] + toy.b * de
+        };
+
+        // The off-mode evaluation point: `theta0` and each class's own `eta_k` all away from
+        // every `c_k`/`d_k`, so every class's own gradient above is genuinely nonzero.
+        let theta0 = [0.9, -0.6];
+        let etas0 = [0.7, -0.5, 0.3];
+
+        let merit_at = |theta: &[f64], etas: &[f64]| -> f64 {
+            let log_weighted: Vec<f64> = toys
+                .iter()
+                .zip(etas)
+                .map(|(toy, &eta_k)| toy.weight.ln() - f(toy, theta, eta_k))
+                .collect();
+            let m = log_weighted
+                .iter()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+            -(m + sum_exp.ln())
+        };
+
+        // `combine_mixture_classes`'s own inputs at `z0`, built from the toy `f_k`'s exact
+        // closed-form quantities (mirroring what `evaluate_mixture` would assemble from
+        // `subject_joint_blocks_at` for a real model).
+        let f_values: Vec<f64> = toys
+            .iter()
+            .zip(&etas0)
+            .map(|(toy, &eta_k)| f(toy, &theta0, eta_k))
+            .collect();
+        let log_weighted: Vec<f64> = toys
+            .iter()
+            .zip(&f_values)
+            .map(|(toy, f_k)| toy.weight.ln() - f_k)
+            .collect();
+        let m = log_weighted
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max);
+        let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+        let classes: Vec<MixtureClassState> = toys
+            .iter()
+            .zip(&etas0)
+            .zip(&log_weighted)
+            .map(|((toy, &eta_k), a_k)| {
+                let responsibility = (a_k - m).exp() / sum_exp;
+                MixtureClassState {
+                    weight: toy.weight,
+                    responsibility,
+                    theta_gradient: f_theta_gradient(toy, &theta0, eta_k),
+                    eta_gradient: vec![f_eta_gradient(toy, &theta0, eta_k)],
+                    raw_blocks: ModelBlocks {
+                        theta_hessian: vec![
+                            vec![toy.a[0][0], toy.a[0][1]],
+                            vec![toy.a[1][0], toy.a[1][1]],
+                        ],
+                        cross: vec![vec![toy.e[0]], vec![toy.e[1]]],
+                        eta_hessian: vec![vec![toy.b]],
+                    },
+                }
+            })
+            .collect();
+
+        let combined = combine_mixture_classes(&classes);
+
+        // Analytic gradient: `dM/d(theta) = sum_k P_k g_k^theta`, `dM/d(eta_k) = P_k g_k^eta`.
+        let mut theta_gradient = vec![0.0; theta_dim];
+        let mut eta_gradient = vec![0.0; num_classes * q];
+        for (k, class) in classes.iter().enumerate() {
+            for (t, g) in theta_gradient.iter_mut().zip(&class.theta_gradient) {
+                *t += class.responsibility * g;
+            }
+            eta_gradient[k] = class.responsibility * class.eta_gradient[0];
+        }
+
+        // Central finite differences of `merit_at` at `z0 = [theta0; etas0]`.
+        let h = 1e-5;
+        let mut fd_theta_gradient = vec![0.0; theta_dim];
+        for i in 0..theta_dim {
+            let mut plus = theta0;
+            let mut minus = theta0;
+            plus[i] += h;
+            minus[i] -= h;
+            fd_theta_gradient[i] = (merit_at(&plus, &etas0) - merit_at(&minus, &etas0)) / (2.0 * h);
+        }
+        let mut fd_eta_gradient = vec![0.0; num_classes];
+        for k in 0..num_classes {
+            let mut plus = etas0;
+            let mut minus = etas0;
+            plus[k] += h;
+            minus[k] -= h;
+            fd_eta_gradient[k] = (merit_at(&theta0, &plus) - merit_at(&theta0, &minus)) / (2.0 * h);
+        }
+        for i in 0..theta_dim {
+            assert!(
+                (theta_gradient[i] - fd_theta_gradient[i]).abs() < 1e-6,
+                "d(theta_{i}): analytic {} vs FD {}",
+                theta_gradient[i],
+                fd_theta_gradient[i]
+            );
+        }
+        for k in 0..num_classes {
+            assert!(
+                (eta_gradient[k] - fd_eta_gradient[k]).abs() < 1e-6,
+                "d(eta_{k}): analytic {} vs FD {}",
+                eta_gradient[k],
+                fd_eta_gradient[k]
+            );
+        }
+
+        // Central finite differences of the *gradient* (theta then eta, concatenated) at `z0`,
+        // for the full `(theta_dim + num_classes*q) x (theta_dim + num_classes*q)` Hessian.
+        let grad_at = |theta: &[f64; 2], etas: &[f64; 3]| -> Vec<f64> {
+            let log_weighted: Vec<f64> = toys
+                .iter()
+                .zip(etas)
+                .map(|(toy, &eta_k)| toy.weight.ln() - f(toy, theta, eta_k))
+                .collect();
+            let m = log_weighted
+                .iter()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+            let responsibilities: Vec<f64> = log_weighted
+                .iter()
+                .map(|a| (a - m).exp() / sum_exp)
+                .collect();
+            let mut g = vec![0.0; theta_dim + num_classes];
+            for (k, (toy, &eta_k)) in toys.iter().zip(etas).enumerate() {
+                let p = responsibilities[k];
+                for (t, v) in g[..theta_dim]
+                    .iter_mut()
+                    .zip(f_theta_gradient(toy, theta, eta_k))
+                {
+                    *t += p * v;
+                }
+                g[theta_dim + k] = p * f_eta_gradient(toy, theta, eta_k);
+            }
+            g
+        };
+        let d = theta_dim + num_classes * q;
+        let mut fd_hessian = vec![vec![0.0; d]; d];
+        for j in 0..d {
+            let mut theta_plus = theta0;
+            let mut etas_plus = etas0;
+            let mut theta_minus = theta0;
+            let mut etas_minus = etas0;
+            if j < theta_dim {
+                theta_plus[j] += h;
+                theta_minus[j] -= h;
+            } else {
+                etas_plus[j - theta_dim] += h;
+                etas_minus[j - theta_dim] -= h;
+            }
+            let g_plus = grad_at(&theta_plus, &etas_plus);
+            let g_minus = grad_at(&theta_minus, &etas_minus);
+            for i in 0..d {
+                fd_hessian[i][j] = (g_plus[i] - g_minus[i]) / (2.0 * h);
+            }
+        }
+        let mut analytic_hessian = vec![vec![0.0; d]; d];
+        for i in 0..theta_dim {
+            for j in 0..theta_dim {
+                analytic_hessian[i][j] = combined.theta_hessian[i][j];
+            }
+            for j in 0..num_classes {
+                analytic_hessian[i][theta_dim + j] = combined.cross[i][j];
+                analytic_hessian[theta_dim + j][i] = combined.cross[i][j];
+            }
+        }
+        for i in 0..num_classes {
+            for j in 0..num_classes {
+                analytic_hessian[theta_dim + i][theta_dim + j] = combined.eta_hessian[i][j];
+            }
+        }
+        for i in 0..d {
+            for j in 0..d {
+                assert!(
+                    (analytic_hessian[i][j] - fd_hessian[i][j]).abs() < 1e-4,
+                    "H[{i}][{j}]: analytic {} vs FD {}",
+                    analytic_hessian[i][j],
+                    fd_hessian[i][j]
+                );
+            }
+        }
     }
 
     fn parameter(model: &ScientificModel, id: &str) -> f64 {

@@ -14,7 +14,7 @@ use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
     MetricTensor, SpdPoint,
 };
-use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
+use mantra_model::{ExecutableModelPlan, MixtureWeights, ParameterDomain, RuntimePolicy};
 use mantra_types::{MantraError, Result};
 use serde::{Deserialize, Serialize};
 
@@ -258,6 +258,18 @@ impl<'a> PopulationMetricField<'a> {
         }
         let resolved = match self.kind {
             ExperimentalMetricKind::ObservedLaplaceHessian => FixedEffectMetric::EtaZeroExpected,
+            // Issue #175: a `population_mixture` plan's fixed block routes through the Monte
+            // Carlo score metric instead (`metric_at`'s own mixture branch below) — the eta=0
+            // expected-FIM/degeneracy decision this resolves doesn't apply, and evaluating
+            // `expected_fim_eta_zero` here would itself reject a mixture plan. The returned
+            // variant is never consumed by `metric_at`'s mixture branch; kept `EtaZeroExpected`
+            // only so `provenance()`'s own mixture-aware branch (not this generic match) is what
+            // actually decides the reported wording.
+            ExperimentalMetricKind::ExpectedBlockProduct
+                if self.model.population_mixture.is_some() =>
+            {
+                FixedEffectMetric::EtaZeroExpected
+            }
             ExperimentalMetricKind::ExpectedBlockProduct => {
                 let eta_zero = expected_fim_eta_zero(
                     self.model,
@@ -321,6 +333,23 @@ impl<'a> PopulationMetricField<'a> {
 
     pub fn provenance(&self) -> Result<ExperimentalMetricProvenance> {
         Ok(match self.kind {
+            // Issue #175: `population_mixture` is always `uses_monte_carlo_information()` — no
+            // closed-form expected information exists for a K-way class marginal in general — so
+            // every block here is a `MonteCarloScore`-family estimator, not the eta=0/conditional
+            // Gauss-Newton expected FIM `fixed_block()`'s generic match decides between.
+            ExperimentalMetricKind::ExpectedBlockProduct
+                if self.model.population_mixture.is_some() =>
+            {
+                ExperimentalMetricProvenance {
+                    kind: self.kind,
+                    objective: "none: optimization-style metric evaluated around a LaplaceContinuous fit".into(),
+                    expectation: "blockwise Monte Carlo score-outer-product expected information (issue #175): fixed/Omega/residual via the simulated-replicate score outer product `monte_carlo_score_information` already uses for this plan's own fitting metric; mixture weight block (MixtureWeights::Fit only) via the observed-data BHHH/empirical-score estimator (mixture_weight_bhhh_metric) — no closed-form expected information exists for a K-way class marginal in general".into(),
+                    chart: "declared fixed-effect domain charts; residual log-positive; Omega log-Cholesky; mixture weight simplex additive-log-ratio".into(),
+                    random_effect_treatment: "heterogeneous by declared block provider; no claim of a single exact marginal Fisher metric".into(),
+                    block_treatment: "block diagonal across fixed, residual, Omega, and (if MixtureWeights::Fit) the mixture weight simplex; within-block dense".into(),
+                    ridge: self.ridge,
+                }
+            }
             ExperimentalMetricKind::ExpectedBlockProduct => ExperimentalMetricProvenance {
                 kind: self.kind,
                 objective: "none: optimization-style metric evaluated around a LaplaceContinuous fit".into(),
@@ -442,6 +471,35 @@ impl<'a> PopulationMetricField<'a> {
                 .1
                 .information
                 .values
+            }
+            // Issue #175: for a `population_mixture` plan, the fixed/Omega/residual blocks route
+            // through `crate::monte_carlo_metric` — the exact same Monte Carlo score-outer-product
+            // estimator every profiled optimizer's own fitting metric already uses for a mixture
+            // plan (`uses_monte_carlo_information()` is always true for one) — instead of the raw
+            // `expected_fim_eta_zero`/`expected_information_residual_log_positive`/
+            // `expected_information_omega_log_cholesky` functions below, which are not mixture-
+            // aware and would reject via `reject_population_mixture_for_information`. The mixture
+            // weight block (`MixtureWeights::Fit` only) is appended as a fourth diagonal block via
+            // `crate::mixture_weight_bhhh_metric` (the same observed-data BHHH estimator `Rbfgs`'s
+            // own `assemble_metric` already uses) — `coordinates()`/`parameter_names()` already
+            // count this block, so omitting it here would be a dimension mismatch.
+            ExperimentalMetricKind::ExpectedBlockProduct
+                if candidate.population_mixture.is_some() =>
+            {
+                let blocks = crate::monte_carlo_metric(&candidate, self.population, self.policy)?;
+                let mut blocks = vec![blocks.fixed, blocks.residual, blocks.omega];
+                if candidate
+                    .population_mixture
+                    .as_ref()
+                    .is_some_and(|mixture| matches!(mixture.weights, MixtureWeights::Fit { .. }))
+                {
+                    blocks.push(crate::mixture_weight_bhhh_metric(
+                        &candidate,
+                        self.population,
+                        self.policy,
+                    )?);
+                }
+                block_diagonal(&blocks)
             }
             ExperimentalMetricKind::ExpectedBlockProduct => {
                 let fixed = match self.fixed_block()? {

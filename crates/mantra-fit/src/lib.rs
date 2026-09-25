@@ -331,22 +331,13 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    // Issue #175: `Rtr`, `Bfgs`, `Lbfgs`, `Euclidean`, `Rbfgs`, `NaturalGradient`, and `Fisher` are
-    // the optimizers wired for `population_mixture` fitting so far (and even then, only the
-    // default `FullImplicitClosure`/`eta_predictor::Off` policy combination — each of their own
-    // entry points rejects the rest); `JointSimultaneous` still needs the blanket reject here.
-    if !matches!(
-        optimizer,
-        OptimizerKind::Rtr
-            | OptimizerKind::Bfgs
-            | OptimizerKind::Lbfgs
-            | OptimizerKind::Euclidean
-            | OptimizerKind::Rbfgs
-            | OptimizerKind::NaturalGradient
-            | OptimizerKind::Fisher
-    ) {
-        mantra_engine::reject_population_mixture_for_fitting(initial, "fit_with_optimizer")?;
-    }
+    // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting.
+    // `JointSimultaneous` supports only `MixtureWeights::Fixed` (its own entry point rejects
+    // `Fit` explicitly, `reject_population_mixture_fit_weights_for_joint_simultaneous`); the
+    // other seven support the default `FullImplicitClosure`/`eta_predictor::Off` policy
+    // combination with either weight kind (each of their own entry points rejects the rest).
+    // The blanket `reject_population_mixture_for_fitting` this used to call for
+    // `JointSimultaneous` has no remaining callers reaching it through this function.
     // Issues #199/#210: held-nonzero structural/residual/Omega/Pi parameters are supported end to
     // end for every `OptimizerKind` below, including `JointSimultaneous` (routing through the
     // free-coordinate-aware exact closure in `mantra-information`); a held-zero Omega group, and
@@ -1516,9 +1507,12 @@ returned no weight block (issue #175)"
 /// mirroring `rtr::full_gradient_and_hessian_with_sensitivities`'s identical mixture branch (the
 /// two exist separately only because this crate's dense-Hessian-matrix order needs
 /// `coord_to_closure`'s permutation and RTR's own file does, while this function returns no
-/// Hessian at all). `MixtureWeights::Fit` is not supported on this path yet (issue #175's
-/// remaining scope) — `closure.weight.is_some()` is rejected explicitly rather than silently
-/// dropping the weight block, same as `rtr.rs`'s own check.
+/// Hessian at all). `MixtureWeights::Fit`'s weight block has no `d(eta_hat)/d(theta)` sensitivity
+/// of its own (a class's own conditional mode is independent of the mixture weight by the
+/// envelope theorem — `mixture_information.rs`'s own doc comment); it is carried through exactly
+/// like `full_gradient`'s own `weight` handling, appended as `JointCoordinates.weights`, with no
+/// sensitivity recorded for it (`record_sensitivity` already strips exactly this many trailing
+/// coordinates before recording into `mixture_cache`).
 fn full_gradient_with_sensitivities(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -1539,13 +1533,14 @@ fn full_gradient_with_sensitivities(
         record_unconverged_closure_subjects(&closure.unconverged_subjects);
         record_damped_closure_subjects(&closure.damped_subjects);
         record_failed_closure_subjects(&closure.hessian.failed_subjects);
-        if closure.weight.is_some() {
-            return Err(MantraError::Unsupported(
-                "full_gradient_with_sensitivities: eta_predictor is not yet supported together \
-with MixtureWeights::Fit (issue #175) — only MixtureWeights::Fixed"
+        if !base.weights.is_empty() && closure.weight.is_none() {
+            return Err(MantraError::Numerical(
+                "full_gradient_with_sensitivities: JointCoordinates carries mixture weight \
+coordinates but the closure returned no weight block (issue #175)"
                     .into(),
             ));
         }
+        let weight = closure.weight.map(|w| w.gradient);
         let theta = closure.gradient.gradient.values;
         return Ok((
             JointCoordinates {
@@ -1553,7 +1548,7 @@ with MixtureWeights::Fit (issue #175) — only MixtureWeights::Fixed"
                 residual: theta[p..p + r].to_vec(),
                 omega: theta[p + r..p + r + o].to_vec(),
                 pi: theta[p + r + o..].to_vec(),
-                weights: Vec::new(),
+                weights: weight.unwrap_or_default(),
             },
             SensitivityRecord::Mixture {
                 sensitivities,
@@ -1674,33 +1669,6 @@ pub(crate) fn validate_eta_predictor_backend(policy: &RuntimePolicy) -> Result<(
              implicit_adjoint deliberately never forms d(eta_hat)/d(theta) (issue #138)"
                 .into(),
         ));
-    }
-    Ok(())
-}
-
-/// Rejects `eta_predictor != Off` combined with a `population_mixture` plan using
-/// `MixtureWeights::Fit` (issue #175) — the weight simplex block has no `d(eta_hat)/d(theta)`
-/// sensitivity of its own to predict from (a class's own conditional mode is independent of the
-/// mixture weight by the envelope theorem, but the weight block's own natural-gradient direction
-/// has no such closed form), so no optimizer has this wired yet. `MixtureWeights::Fixed` +
-/// `eta_predictor` is unrestricted by this check. Shared by every optimizer but `Rtr`, which
-/// supports the combination directly (see `rtr::full_gradient_and_hessian_with_sensitivities`'s
-/// own `d+w`-sized weight-block handling) and so does not call this.
-pub(crate) fn reject_population_mixture_fit_weights_with_eta_predictor(
-    initial: &ExecutableModelPlan,
-    policy: &RuntimePolicy,
-    caller: &str,
-) -> Result<()> {
-    if let Some(mixture) = initial.population_mixture.as_ref() {
-        if policy.eta_predictor != EtaPredictorMode::Off
-            && matches!(mixture.weights, mantra_model::MixtureWeights::Fit { .. })
-        {
-            return Err(MantraError::Unsupported(format!(
-                "{caller} does not yet support eta_predictor together with a population_mixture \
-model using MixtureWeights::Fit (issue #175) — only MixtureWeights::Fixed is supported with a \
-non-default eta_predictor"
-            )));
-        }
     }
     Ok(())
 }
@@ -2421,9 +2389,6 @@ fn run_descent(
     ) -> Result<JointCoordinates>,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
-    // Issue #175: shared by `fit_natural_gradient`/`fit_euclidean`/`fit_fisher` (all three call
-    // this one function) rather than three duplicated call-site checks.
-    reject_population_mixture_fit_weights_with_eta_predictor(initial, policy, "run_descent")?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
     let mut mixture_cache = MixtureModeCache::new();

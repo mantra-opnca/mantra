@@ -6,8 +6,7 @@
 use crate::{
     apply_coordinates, clear_closure_cache, finalize_result, full_gradient,
     full_gradient_with_sensitivities, is_step_acceptable_armijo, read_coordinates,
-    record_sensitivity, reject_population_mixture_fit_weights_with_eta_predictor,
-    validate_eta_predictor_backend, FitConfig, FitIteration, FitResult,
+    record_sensitivity, validate_eta_predictor_backend, FitConfig, FitIteration, FitResult,
 };
 use mantra_data::SegmentedPopulation;
 use mantra_engine::{
@@ -140,7 +139,6 @@ pub(crate) fn run_quasi_newton(
     history_size: usize,
 ) -> Result<FitResult> {
     validate_eta_predictor_backend(policy)?;
-    reject_population_mixture_fit_weights_with_eta_predictor(initial, policy, "run_quasi_newton")?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();
     let mut mixture_cache = MixtureModeCache::new();

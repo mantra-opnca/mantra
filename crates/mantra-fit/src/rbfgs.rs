@@ -50,7 +50,6 @@ supported"
                 .into(),
         ));
     }
-    crate::reject_population_mixture_fit_weights_with_eta_predictor(initial, policy, "fit_rbfgs")?;
     validate_eta_predictor_policy(OptimizerKind::Rbfgs, policy)?;
     clear_closure_cache();
     let mut cache = SubjectModeCache::new();

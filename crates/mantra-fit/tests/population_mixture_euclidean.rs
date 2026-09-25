@@ -124,3 +124,51 @@ fn population_mixture_recovery_euclidean_with_eta_predictor() {
 at {fast_start}, fitted to {high}"
     );
 }
+
+/// `Euclidean` + `MixtureWeights::Fit` combined with a non-default `eta_predictor` (issue #175's
+/// further extension, beyond `Rtr`) — same unbalanced-split recovery as
+/// `population_mixture_recovery_weights_euclidean`'s own predictor-`Off` test.
+#[test]
+fn population_mixture_recovery_weights_euclidean_with_eta_predictor() {
+    let initial = two_class_mixture_model(
+        CL_SLOW,
+        CL_FAST,
+        json!({"kind": "fit", "initial": [0.5, 0.5]}),
+    );
+    let population = support::truth_population(3);
+    let policy = RuntimePolicy {
+        laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
+        eta_predictor: EtaPredictorMode::AcceptedStep,
+        ..RuntimePolicy::default()
+    };
+    let config = FitConfig {
+        max_iterations: 400,
+        ..FitConfig::default()
+    };
+
+    let result = fit_with_optimizer(
+        OptimizerKind::Euclidean,
+        &initial,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("the fit runs");
+    let fitted_mixture = result
+        .model
+        .population_mixture
+        .as_ref()
+        .expect("fitted model keeps its population_mixture");
+    let weights = fitted_mixture.weights.values();
+    let (w_slow, w_fast) = (weights[0], weights[1]);
+
+    let true_w_slow = 0.3_f64;
+    assert!(
+        (w_slow - true_w_slow).abs() < 0.5 * (0.5 - true_w_slow).abs(),
+        "w_slow should move materially closer to {true_w_slow}: fitted to {w_slow}"
+    );
+    assert!(
+        (w_slow + w_fast - 1.0).abs() < 1e-6,
+        "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
+    );
+}

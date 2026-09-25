@@ -342,43 +342,60 @@ fn rtr_recovers_population_mixture_fit_weights_with_nondefault_eta_predictor() {
     );
 }
 
-/// `MixtureWeights::Fit` combined with a non-default `eta_predictor` is still explicitly rejected
-/// for every optimizer other than `Rtr` (issue #175: `Rtr` alone gained the weight block's own
-/// `d+w`-sized sensitivity-free gradient/Hessian handling above; the other six share one guard,
-/// `reject_population_mixture_fit_weights_with_eta_predictor`, rather than six duplicated checks —
-/// this confirms all six actually call it. `MixtureWeights::Fixed` + `eta_predictor` for these six
-/// is exercised positively in each optimizer's own test file instead).
+/// `Lbfgs` + `MixtureWeights::Fit` combined with a non-default `eta_predictor` **now recovers**
+/// too (issue #175's further extension, beyond `Rtr`): `full_gradient_with_sensitivities`
+/// (`crates/mantra-fit/src/lib.rs`, the shared gradient-only closure `Bfgs`/`Lbfgs`/`Euclidean`/
+/// `Rbfgs`/`NaturalGradient`/`Fisher` all route through) now carries the weight block's gradient
+/// through into `JointCoordinates.weights` exactly like `full_gradient`'s own predictor-`Off`
+/// mixture branch already did, rather than rejecting whenever `closure.weight.is_some()`. Same
+/// unbalanced-split recovery as `population_mixture_recovery_weights_lbfgs_implicit_adjoint`
+/// above, but under `FullImplicitClosure` with the predictor on. `Bfgs` shares the identical
+/// `run_quasi_newton` code path, so is not tested separately here, matching this file's own
+/// `MixtureWeights::Fixed` + `eta_predictor` convention (`lbfgs_recovers_population_mixture_with_nondefault_eta_predictor`
+/// above, likewise `Lbfgs`-only).
 #[test]
-fn every_non_rtr_optimizer_still_rejects_population_mixture_fit_weights_with_nondefault_eta_predictor(
-) {
+fn lbfgs_recovers_population_mixture_fit_weights_with_nondefault_eta_predictor() {
     let initial = two_class_mixture_model(
         CL_SLOW,
         CL_FAST,
         json!({"kind": "fit", "initial": [0.5, 0.5]}),
     );
-    let population = support::balanced_truth_population();
+    let population = support::truth_population(3);
     let policy = RuntimePolicy {
         laplace_gradient_backend: LaplaceGradientBackend::FullImplicitClosure,
         eta_predictor: EtaPredictorMode::AcceptedStep,
         ..RuntimePolicy::default()
     };
-    let config = FitConfig::default();
+    let config = FitConfig {
+        max_iterations: 60,
+        ..FitConfig::default()
+    };
 
-    for optimizer in [
-        OptimizerKind::Bfgs,
+    let result = fit_with_optimizer(
         OptimizerKind::Lbfgs,
-        OptimizerKind::Euclidean,
-        OptimizerKind::Rbfgs,
-        OptimizerKind::NaturalGradient,
-        OptimizerKind::Fisher,
-    ] {
-        let error =
-            fit_with_optimizer(optimizer, &initial, &population, &policy, &config).unwrap_err();
-        assert!(
-            matches!(&error, mantra_types::MantraError::Unsupported(m) if m.contains("issue #175")),
-            "{optimizer:?}: {error}"
-        );
-    }
+        &initial,
+        &population,
+        &policy,
+        &config,
+    )
+    .expect("the fit runs");
+    let fitted_mixture = result
+        .model
+        .population_mixture
+        .as_ref()
+        .expect("fitted model keeps its population_mixture");
+    let weights = fitted_mixture.weights.values();
+    let (w_slow, w_fast) = (weights[0], weights[1]);
+
+    let true_w_slow = 0.3_f64;
+    assert!(
+        (w_slow - true_w_slow).abs() < 0.5 * (0.5 - true_w_slow).abs(),
+        "w_slow should move materially closer to {true_w_slow}: fitted to {w_slow}"
+    );
+    assert!(
+        (w_slow + w_fast - 1.0).abs() < 1e-6,
+        "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
+    );
 }
 
 /// `Rtr` + `ImplicitAdjoint` + a non-default `eta_predictor` is rejected too, just by the more

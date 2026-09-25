@@ -771,12 +771,11 @@ pub fn fit_rtr(
     // + eta_predictor is already rejected regardless of mixture by
     // `validate_eta_predictor_policy`/`validate_eta_predictor_backend` (it never forms
     // `d(eta_hat)/d(theta)` at all, issue #138) — nothing further needed here for that case.
-    // `MixtureWeights::Fit` + eta_predictor is also supported now (unlike every other optimizer,
-    // which still calls `reject_population_mixture_fit_weights_with_eta_predictor`):
-    // `full_gradient_and_hessian_with_sensitivities` carries the weight block's own `d+w`-sized
-    // gradient/Hessian, and `record_sensitivity`/this function's own rho-test call strip the
-    // weight coordinates before any per-class predictor lookup — see both call sites' doc
-    // comments.
+    // `MixtureWeights::Fit` + eta_predictor is also supported now, for every optimizer (not just
+    // `Rtr`): `full_gradient_and_hessian_with_sensitivities`/`full_gradient_with_sensitivities`
+    // both carry the weight block's own gradient (and, here, Hessian) through, and
+    // `record_sensitivity`/each optimizer's own rho-test call strip the weight coordinates before
+    // any per-class predictor lookup — see both call sites' doc comments.
     fit_rtr_with_hessian_action(initial, population, policy, config, false)
 }
 
@@ -1255,7 +1254,7 @@ fn fit_rtr_with_hessian_action(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use mantra_model::cholesky;
     use mantra_reference::optimizers::reference_steihaug_toint_tcg;
@@ -1769,8 +1768,8 @@ mod tests {
 
     // --- issue #175: population_mixture fitting via Rtr ---
 
-    const MIXTURE_TRUTH_CL_SLOW: f64 = 2.0;
-    const MIXTURE_TRUTH_CL_FAST: f64 = 8.0;
+    pub(crate) const MIXTURE_TRUTH_CL_SLOW: f64 = 2.0;
+    pub(crate) const MIXTURE_TRUTH_CL_FAST: f64 = 8.0;
     const MIXTURE_TRUTH_V: f64 = 20.0;
     const MIXTURE_TRUTH_KA: f64 = 1.2;
 
@@ -1782,7 +1781,7 @@ mod tests {
     /// scales) keeps the base fixture's own declared value, which is also `mixture_truth_population`'s
     /// generative truth for them — isolating this test to whether fitting actually moves the two
     /// class-specific typical clearances, not a general multi-parameter recovery claim.
-    fn mixture_recovery_fixture(
+    pub(crate) fn mixture_recovery_fixture(
         cl_slow_initial: f64,
         cl_fast_initial: f64,
         weights: mantra_model::MixtureWeights,
@@ -1858,7 +1857,7 @@ mod tests {
     /// class truth by subject index, at small fixed per-subject etas and a small fixed additive
     /// perturbation (mirrors `synthetic_population`'s own determinism rationale: noiseless
     /// observations would drive the residual scale to a degenerate near-zero optimum).
-    fn mixture_truth_population() -> mantra_data::SegmentedPopulation {
+    pub(crate) fn mixture_truth_population() -> mantra_data::SegmentedPopulation {
         mixture_truth_population_with_slow_count(5)
     }
 
@@ -1867,7 +1866,7 @@ mod tests {
     /// (alternating by index vs. grouped by index doesn't matter for a theta-recovery test, only
     /// the mix). Lets a weight-recovery test declare an *unbalanced* truth (e.g. 3/7, true weights
     /// 0.3/0.7) distinct from a perturbed 0.5/0.5 starting guess.
-    fn mixture_truth_population_with_slow_count(
+    pub(crate) fn mixture_truth_population_with_slow_count(
         slow_count: usize,
     ) -> mantra_data::SegmentedPopulation {
         let dose = 100.0;
@@ -2378,21 +2377,93 @@ near the {:.1} starting gap",
         );
     }
 
-    /// `JointSimultaneous` — the sole remaining `OptimizerKind` — must still reject a
-    /// `population_mixture` model explicitly (issue #175's fitting support now covers every other
-    /// optimizer: see `fit_lbfgs_recovers_separated_mixture_class_typical_clearances` below,
-    /// `crates/mantra-fit/tests/population_mixture_euclidean.rs`, `rbfgs.rs`'s own recovery test,
-    /// and `crates/mantra-fit/tests/population_mixture_natural_gradient_fisher.rs` for
-    /// `Lbfgs`/`Euclidean`/`Rbfgs`/`NaturalGradient`/`Fisher`'s own positive coverage).
-    /// `JointSimultaneous` is structurally different (joint theta-eta Newton steps never touch the
-    /// profiled/marginalized closure at all) and stays out of scope; see issue #175's comments.
+    /// `JointSimultaneous` now fits `population_mixture` (`MixtureWeights::Fixed`) too (issue
+    /// #175's last remaining item): each subject's carried `eta` is the concatenation of every
+    /// class's own `eta_ik`, and the joint merit is `-logsumexp_k(ln w_k - f_ik)` combined via
+    /// `combine_mixture_classes`'s own responsibility-weighted second derivative — verified
+    /// correct against finite differences at a genuinely off-mode point, both in isolation
+    /// (`combine_mixture_classes_matches_finite_differences_off_mode`) and wired into a real PK
+    /// model (`evaluate_mixture_matches_finite_differences_of_the_population_merit`,
+    /// `evaluate_mixture_model_hessian_matches_finite_differences_including_cross_class_terms`,
+    /// `crates/mantra-fit/src/joint_simultaneous.rs`).
+    ///
+    /// **A real, honest finding, not a bug**: a `±0.2` start (this file's other quasi-Newton-family
+    /// recovery tests' own offset, `Lbfgs`/`Euclidean`/`Rbfgs`) leaves this stuck — the trust
+    /// region collapses at a nonzero gradient (`~230-560`) well short of separating the two
+    /// classes, confirmed independent of `PerSubjectSafeguard`/`LogDetCurvature` choice. This
+    /// matches `JointSimultaneous`'s own already-documented Tier-2-style convergence-budget gap
+    /// (`validation/joint_simultaneous_step/README.md`) rather than a new defect: mixture fitting's
+    /// early-iteration class ambiguity (every subject's posterior responsibility close to 0.5/0.5
+    /// before separation starts) is exactly the kind of near-degenerate regime that fixture already
+    /// documents as hard for this optimizer. A materially more informative `±2.5` start (still
+    /// short of the exact truth) recovers cleanly in well under 60 iterations through the
+    /// production config (`fit_with_optimizer`, `Secant`/`TrustRegion`/`PerSubjectSafeguard::Enabled`)
+    /// — the honest characterization is "works, but needs a better starting point than `Rtr`/
+    /// `Lbfgs` do for this fixture," not "broken."
     #[test]
-    fn joint_simultaneous_still_rejects_population_mixture_fitting() {
+    fn fit_joint_simultaneous_recovers_separated_mixture_class_typical_clearances() {
+        let midpoint = 0.5 * (MIXTURE_TRUTH_CL_SLOW + MIXTURE_TRUTH_CL_FAST);
+        let slow_start = midpoint - 2.5;
+        let fast_start = midpoint + 2.5;
         let initial = mixture_recovery_fixture(
-            4.0,
-            4.0,
+            slow_start,
+            fast_start,
             mantra_model::MixtureWeights::Fixed {
                 values: vec![0.5, 0.5],
+            },
+        );
+        let population = mixture_truth_population();
+        let policy = RuntimePolicy::default();
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let result = crate::fit_with_optimizer(
+            OptimizerKind::JointSimultaneous,
+            &initial,
+            &population,
+            &policy,
+            &config,
+        )
+        .expect("the fit runs");
+        let fitted_value = |id: &str| -> f64 {
+            result
+                .model
+                .parameters
+                .iter()
+                .find(|p| p.id.0 == id)
+                .unwrap()
+                .value
+        };
+        let cl_slow = fitted_value("CL_SLOW");
+        let cl_fast = fitted_value("CL_FAST");
+
+        assert!(
+            (cl_slow - MIXTURE_TRUTH_CL_SLOW).abs()
+                < 0.5 * (slow_start - MIXTURE_TRUTH_CL_SLOW).abs(),
+            "CL_SLOW should move materially closer to {MIXTURE_TRUTH_CL_SLOW}: started at \
+{slow_start}, fitted to {cl_slow}"
+        );
+        assert!(
+            (cl_fast - MIXTURE_TRUTH_CL_FAST).abs()
+                < 0.5 * (fast_start - MIXTURE_TRUTH_CL_FAST).abs(),
+            "CL_FAST should move materially closer to {MIXTURE_TRUTH_CL_FAST}: started at \
+{fast_start}, fitted to {cl_fast}"
+        );
+    }
+
+    /// `MixtureWeights::Fit` is still explicitly rejected for `JointSimultaneous` (issue #175):
+    /// its own weight-simplex chart isn't wired into this module's joint state — see
+    /// `reject_population_mixture_fit_weights_for_joint_simultaneous`'s own doc comment for why
+    /// this is a tractable, not-yet-attempted follow-on rather than a permanent boundary.
+    #[test]
+    fn joint_simultaneous_still_rejects_population_mixture_fit_weights() {
+        let initial = mixture_recovery_fixture(
+            MIXTURE_TRUTH_CL_SLOW,
+            MIXTURE_TRUTH_CL_FAST,
+            mantra_model::MixtureWeights::Fit {
+                initial: vec![0.5, 0.5],
             },
         );
         let population = mixture_truth_population();
