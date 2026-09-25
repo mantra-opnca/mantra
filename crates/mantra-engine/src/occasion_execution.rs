@@ -1097,7 +1097,7 @@ pub(crate) fn conditional_nll_occasion_aware_gradient_hessian(
             hessian[i][j] += chain_hessian[i][j];
         }
     }
-    let prior = LatentPrior::new(model, schedule.group_count())?;
+    let prior = LatentPrior::new(model, schedule.group_count(), 0)?;
     let prior_nll = prior.nll(latent)?;
     let prior_gradient = prior.gradient(latent)?;
     for (g, p) in gradient.iter_mut().zip(&prior_gradient) {
@@ -1221,7 +1221,7 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian(
             hessian[i][j] += chain_hessian[i][j];
         }
     }
-    let prior = LatentPrior::new(model, schedule.group_count())?;
+    let prior = LatentPrior::new(model, schedule.group_count(), 0)?;
     let prior_nll = prior.nll(latent)?;
     let prior_gradient = prior.gradient(latent)?;
     for (k, value) in prior_gradient.into_iter().enumerate() {

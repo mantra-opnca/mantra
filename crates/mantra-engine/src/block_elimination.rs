@@ -175,7 +175,11 @@ pub(crate) fn truncated_carrier(
             }
         }
     }
-    let prior = LatentPrior::new(model, schedule.group_count())?;
+    // Truncated scope is occasion-kappa-only until issue #81 Stage 2a phase 5; the guard in
+    // `occasion_aware_second_order_pass_with_fixed` already rejects `period_dimension() > 0`
+    // outside `DerivativeScope::Full`, so this carrier can never actually observe a period
+    // block reaching it — `m` stays `0` until phase 5 extends the Truncated path too.
+    let prior = LatentPrior::new(model, schedule.group_count(), 0)?;
     let prior_nll = prior.nll(latent)?;
     for (g, p) in gradient.iter_mut().zip(prior.gradient(latent)?) {
         *g += p;
@@ -589,7 +593,11 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
             }
         }
     }
-    let prior = LatentPrior::new(model, schedule.group_count())?;
+    // Truncated scope is occasion-kappa-only until issue #81 Stage 2a phase 5; the guard in
+    // `occasion_aware_second_order_pass_with_fixed` already rejects `period_dimension() > 0`
+    // outside `DerivativeScope::Full`, so this carrier can never actually observe a period
+    // block reaching it — `m` stays `0` until phase 5 extends the Truncated path too.
+    let prior = LatentPrior::new(model, schedule.group_count(), 0)?;
     let prior_nll = prior.nll(latent)?;
     for (g, p) in gradient.iter_mut().zip(prior.gradient(latent)?) {
         *g += p;

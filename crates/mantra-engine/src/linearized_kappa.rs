@@ -267,7 +267,7 @@ observation",
         row[i] += variance[i];
     }
 
-    let prior = LatentPrior::new(model, 0)?;
+    let prior = LatentPrior::new(model, 0, 0)?;
     let prior_nll = prior.nll(eta)?;
     let mut gradient = prior.gradient(eta)?;
     let mut hessian = vec![vec![0.0; q]; q];

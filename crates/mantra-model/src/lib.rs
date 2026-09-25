@@ -4504,7 +4504,9 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
 
     /// Replaces the occasion-level random-effect block's Π covariance with `matrix` and
     /// recompiles, mirroring `with_omega` exactly (issue #52 Stage 2). Errs if the model has no
-    /// occasion-level block.
+    /// occasion-level block. Matches specifically on `RandomEffectLevel::Occasion(_)` (not "any
+    /// non-subject block") so a model that also carries a period-level block (issue #81 Stage 2a)
+    /// is never ambiguous about which block this mutates.
     pub fn with_pi(&self, matrix: &[Vec<f64>]) -> Result<Self> {
         if matrix.len() != self.kappa_dimension() {
             return Err(MantraError::Validation(
@@ -4516,9 +4518,28 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         let occasion = model
             .random_effects
             .iter_mut()
-            .find(|block| !block.level.is_subject())
+            .find(|block| matches!(block.level, RandomEffectLevel::Occasion(_)))
             .ok_or_else(|| MantraError::Validation("model has no occasion-level block".into()))?;
         occasion.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        Ok(self.carry_held_into(model.compile()?))
+    }
+
+    /// Replaces the period-level random-effect block's Ρ covariance with `matrix` and recompiles,
+    /// mirroring `with_pi` one tier deeper (issue #81 Stage 2a phase 4). Errs if the model has no
+    /// period-level block.
+    pub fn with_rho(&self, matrix: &[Vec<f64>]) -> Result<Self> {
+        if matrix.len() != self.period_dimension() {
+            return Err(MantraError::Validation(
+                "rho dimension does not match the compiled period-level random-effect block".into(),
+            ));
+        }
+        let mut model = self.model.clone();
+        let period = model
+            .random_effects
+            .iter_mut()
+            .find(|block| block.level.is_period())
+            .ok_or_else(|| MantraError::Validation("model has no period-level block".into()))?;
+        period.covariance = matrix.iter().map(|row| row.to_vec()).collect();
         Ok(self.carry_held_into(model.compile()?))
     }
 
@@ -19841,6 +19862,61 @@ mod tests {
         .compile()
         .unwrap();
         assert!(no_occasion.with_pi(&[vec![0.09]]).is_err());
+    }
+
+    #[test]
+    fn with_pi_and_with_rho_each_touch_only_their_own_block_on_a_model_carrying_both() {
+        // Issue #81 Stage 2a phase 4: `with_pi` used to find its target block via
+        // `!block.level.is_subject()`, which is ambiguous once a model carries both an
+        // occasion-level and a period-level block — this pins down that `with_pi` and `with_rho`
+        // each mutate exactly their own block and leave the other, and omega, untouched.
+        let value = with_synthetic_period_block(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ));
+        let plan = load_value(&value).unwrap().package.compile().unwrap();
+        assert_eq!(plan.occasion_block.as_ref().unwrap().pi, vec![vec![0.04]]);
+        assert_eq!(plan.period_block.as_ref().unwrap().rho, vec![vec![0.01]]);
+
+        let pi_updated = plan.with_pi(&[vec![0.09]]).unwrap();
+        assert_eq!(
+            pi_updated.occasion_block.as_ref().unwrap().pi,
+            vec![vec![0.09]]
+        );
+        assert_eq!(
+            pi_updated.period_block.as_ref().unwrap().rho,
+            vec![vec![0.01]],
+            "with_pi must not touch rho"
+        );
+        assert_eq!(pi_updated.omega, plan.omega, "with_pi must not touch omega");
+
+        let rho_updated = plan.with_rho(&[vec![0.02]]).unwrap();
+        assert_eq!(
+            rho_updated.period_block.as_ref().unwrap().rho,
+            vec![vec![0.02]]
+        );
+        assert_eq!(
+            rho_updated.occasion_block.as_ref().unwrap().pi,
+            vec![vec![0.04]],
+            "with_rho must not touch pi"
+        );
+        assert_eq!(
+            rho_updated.omega, plan.omega,
+            "with_rho must not touch omega"
+        );
+
+        assert!(plan.with_rho(&[vec![0.02], vec![0.0, 0.02]]).is_err());
+        assert!(
+            plan.with_rho(&[vec![-0.02]]).is_err(),
+            "must revalidate SPD"
+        );
+
+        // A model with no period block has no Rho to replace.
+        let no_period = load_value(&iov_fixture())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert!(no_period.with_rho(&[vec![0.02]]).is_err());
     }
 
     #[test]
