@@ -193,6 +193,8 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_shrinkage.py . --mode smoke
     ./target/release/mantra diagnostics fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/kappa_shrinkage_diagnostics_smoke.json
     python3 validation/scripts/verify_iov_kappa_shrinkage_cli.py .
+    ./target/release/examples/nested_period_recovery_evidence --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_period_recovery.py . --mode smoke
     ./target/release/examples/bounded_variability_validation
     python3 validation/scripts/verify_bounded_variability_oracle.py .
     python3 validation/scripts/plot_bounded_variability.py .
@@ -556,6 +558,14 @@ iov-variance-components-full:
 iov-variance-components-cohort:
     cargo run -q --release -p mantra-engine --example iov_variance_component_evidence -- --mode cohort --output validation/iov/reports/variance_components_cohort.json
     python3 validation/scripts/verify_iov_variance_components.py . --mode cohort
+
+# Fuller issue #81 Stage 2a phase 6 evidence: more recovery replicates and a finer 3D oracle grid
+# than the inline smoke slice. `just validation` runs `--mode smoke` inline instead; the full
+# recovery replicates and the 96-interval-per-axis 3D oracle grid need several CPU-minutes, so this
+# stays on demand.
+nested-period-recovery-full:
+    cargo run -q --release -p mantra-fit --example nested_period_recovery_evidence -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_period_recovery.py . --mode full
 
 # Shrinkage/EBE diagnostic comparison for issue #52 Stage 3 (toward Decision Gate 2): all five
 # candidates over the IOV-rich design at full subject count. `just validation` runs a fast smoke
