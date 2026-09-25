@@ -3608,6 +3608,17 @@ pub struct CompiledOccasionBlock {
     pub rule: OccasionRule,
 }
 
+/// The compiled period-level random-effect block (issue #81 Stage 2a): the occasion-level
+/// sibling's own structure, one tier deeper. `rho` (mirroring `pi`'s naming) is the period
+/// block's own covariance. Requires a parent `CompiledOccasionBlock` to also be present on the
+/// owning plan — a period block never exists alone.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledPeriodBlock {
+    pub kappa_ids: Vec<SemanticId>,
+    pub rho: Vec<Vec<f64>>,
+    pub rule: OccasionRule,
+}
+
 /// A compiled "same" covariance replication (issues #98/#186): index positions into the owning
 /// `ExecutableModelPlan.eta_ids`/`omega` of one free source sub-block and one replica sub-block
 /// that mirrors it exactly. A `CovarianceReplicationGroup` with k replicas produces k
@@ -3706,6 +3717,14 @@ pub struct ExecutableModelPlan {
     /// check this and reject explicitly rather than silently ignoring it — see
     /// `mantra_engine::occasion_execution` for the kernels that do understand it.
     pub occasion_block: Option<CompiledOccasionBlock>,
+    /// The period-level random-effect block, nested within `occasion_block` (issue #81 Stage 2a).
+    /// Always `None` when `occasion_block` is `None` — `compile()` requires a parent occasion
+    /// block whenever a period-level block is declared. As of Stage 2a phase 2, only the
+    /// per-record individual-value evaluators (`individual_values_with_kappa_and_period` and its
+    /// second-order sibling) understand this field; every other execution/information/fit path
+    /// that does not yet understand periods must check this and reject explicitly, exactly like
+    /// `occasion_block`'s own precedent above.
+    pub period_block: Option<CompiledPeriodBlock>,
     /// The compiled population mixture (issue #175), resolved from either a directly authored
     /// `population_mixture` or a desugared `gauss_hermite_cohort`. Unlike `model.
     /// population_mixture` (which is `None` whenever the *original* model used
@@ -4085,6 +4104,14 @@ impl ExecutableModelPlan {
         self.occasion_block
             .as_ref()
             .map_or(0, |occasion_block| occasion_block.kappa_ids.len())
+    }
+
+    /// The number of period-level random effects `s` per period group; `0` when the model has no
+    /// period-level block (issue #81 Stage 2a).
+    pub fn period_dimension(&self) -> usize {
+        self.period_block
+            .as_ref()
+            .map_or(0, |period_block| period_block.kappa_ids.len())
     }
 
     /// Every index named by any `pi_held` group (issue #199) — the occasion-level analogue of
@@ -4844,7 +4871,7 @@ fitter never touches"
     /// Value-only (`T = ForwardValue` at dimension 0) convenience wrapper.
     pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues<ForwardValue>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -4866,7 +4893,39 @@ fitter never touches"
                 self.kappa_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_value(eta, Some(kappa), &[]);
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
+    /// Period-aware sibling of `individual_values_with_kappa` (issue #81 Stage 2a phase 2):
+    /// evaluates clearance, volume, and absorption rate with one occasion group's kappa *and* one
+    /// period group's own kappa in scope alongside eta. `kappa` must match `kappa_dimension()`
+    /// and `period` must match `period_dimension()` exactly — there is no partial or
+    /// default-kappa evaluation, matching `individual_values_with_kappa`'s own contract. `period`
+    /// must be empty when the model has no period-level block.
+    pub fn individual_values_with_kappa_and_period(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<IndividualValues<ForwardValue>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        if period.len() != self.period_dimension() {
+            return Err(MantraError::Validation(format!(
+                "period dimension {} does not match the compiled period-level block's dimension {}",
+                period.len(),
+                self.period_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -4984,7 +5043,7 @@ fitter never touches"
         eta: &[f64],
     ) -> Result<IndividualValues<SecondOrderDual>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5053,7 +5112,7 @@ fitter never touches"
         masked_indices: &[usize],
     ) -> Result<IndividualValues<SecondOrderDual>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, masked_indices);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         self.with_transform_masked_definitions(masked_indices)
             .individual_values_forward(&fixed, &random)
@@ -5081,7 +5140,38 @@ fitter never touches"
                 self.kappa_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
+    /// Period-aware sibling of `second_order_individual_values_with_kappa` (issue #81 Stage 2a
+    /// phase 2): exact gradient and Hessian in the *local* `[eta; kappa_local; period_local]`
+    /// coordinate (dimension `q + r + s`) — one occasion group's kappa *and* one period group's
+    /// own kappa alongside eta, mirroring `individual_values_with_kappa_and_period`'s scope
+    /// exactly. Fixed effects are held constant, matching the occasion-only sibling's own scope.
+    pub fn second_order_individual_values_with_kappa_and_period(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        if period.len() != self.period_dimension() {
+            return Err(MantraError::Validation(format!(
+                "period dimension {} does not match the compiled period-level block's dimension {}",
+                period.len(),
+                self.period_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), Some(period), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5575,7 +5665,7 @@ fitter never touches"
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let (mut fixed, random) = self.seed_value(eta, Some(kappa), &[]);
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5609,7 +5699,7 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5678,7 +5768,7 @@ fitter never touches"
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let (mut fixed, random) = self.seed_value(eta, None, masked_indices);
+        let (mut fixed, random) = self.seed_value(eta, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5710,7 +5800,7 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, masked_indices);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5874,7 +5964,7 @@ dose fractions must be positive and finite"
     /// analogue of `individual_values`.
     pub fn mammillary_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
         self.mammillary_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.mammillary_values_forward(&fixed, &random)
     }
@@ -5893,7 +5983,7 @@ dose fractions must be positive and finite"
     /// and eta-Hessian of each value `mammillary_values` returns, in the same fixed order.
     pub fn second_order_mammillary_values(&self, eta: &[f64]) -> Result<Vec<SecondOrderDual>> {
         self.mammillary_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.mammillary_values_forward(&fixed, &random)
     }
@@ -6003,7 +6093,7 @@ positive and finite"
     /// `one_compartment_michaelis_menten` analogue of `individual_values`.
     pub fn michaelis_menten_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
         self.michaelis_menten_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.michaelis_menten_values_forward(&fixed, &random)
     }
@@ -6026,7 +6116,7 @@ positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.michaelis_menten_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.michaelis_menten_values_forward(&fixed, &random)
     }
@@ -6132,7 +6222,7 @@ positive and finite"
     /// `one_compartment_zero_order_elimination` analogue of `individual_values`.
     pub fn zero_order_elimination_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
         self.zero_order_elimination_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.zero_order_elimination_values_forward(&fixed, &random)
     }
@@ -6158,7 +6248,7 @@ positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.zero_order_elimination_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.zero_order_elimination_values_forward(&fixed, &random)
     }
@@ -6554,7 +6644,7 @@ matrix_exponential_values family instead (see issue #37)"
         eta: &[f64],
     ) -> Result<TransitAbsorptionValues<ForwardValue>> {
         self.transit_absorption_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.transit_absorption_values_forward(&fixed, &random)
     }
@@ -6576,7 +6666,7 @@ matrix_exponential_values family instead (see issue #37)"
         eta: &[f64],
     ) -> Result<TransitAbsorptionValues<SecondOrderDual>> {
         self.transit_absorption_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.transit_absorption_values_forward(&fixed, &random)
     }
@@ -10679,7 +10769,9 @@ fn rewrite_categorical_select_to_equality_json(value: &mut serde_json::Value) {
 
 impl ScientificModel {
     pub fn validate(&self) -> Result<()> {
-        match self.occasion_block()? {
+        let occasion = self.occasion_block()?;
+        self.period_block()?; // validated for its own sake; folded in below when present
+        match occasion {
             None => self.compile().map(|_| ()),
             Some(_) => self.occasion_validation_model()?.compile().map(|_| ()),
         }
@@ -10688,29 +10780,25 @@ impl ScientificModel {
     /// The occasion-level random-effect block, after validating its grammar (issue #52). At most
     /// one occasion-level block is supported.
     ///
-    /// A `Period`-level block (issue #81 Stage 2a) is rejected outright here, whether or not an
-    /// `Occasion` block is also present — Stage 2a phase 1 declares the grammar but does not yet
-    /// implement period-aware execution, information, or fitting. This keeps every caller of
-    /// `occasion_block()` (which all predate `Period`) exhaustive over exactly `{None, occasion}`
-    /// without a silent drop or a panic.
+    /// A `Period`-level block (issue #81 Stage 2a) with no parent occasion block is rejected here
+    /// — see `period_block()` for the period block itself, which requires this function to have
+    /// returned `Some` first.
     pub fn occasion_block(&self) -> Result<Option<&RandomEffectBlock>> {
-        if self
-            .random_effects
-            .iter()
-            .any(|block| block.level.is_period())
-        {
-            return Err(MantraError::Unsupported(
-                "period-level random-effect blocks are not yet supported (issue #81 Stage 2a \
-phase 1 declares the grammar only; execution/information/fit support is pending a feasibility \
-spike)"
-                    .into(),
-            ));
-        }
         let mut occasion_blocks = self
             .random_effects
             .iter()
             .filter(|block| matches!(block.level, RandomEffectLevel::Occasion(_)));
         let Some(block) = occasion_blocks.next() else {
+            if self
+                .random_effects
+                .iter()
+                .any(|block| block.level.is_period())
+            {
+                return Err(MantraError::Unsupported(
+                    "a period-level random-effect block requires a parent occasion-level block"
+                        .into(),
+                ));
+            }
             return Ok(None);
         };
         if occasion_blocks.next().is_some() {
@@ -10721,6 +10809,50 @@ spike)"
         let RandomEffectLevel::Occasion(rule) = &block.level else {
             unreachable!("filtered to occasion-level blocks");
         };
+        self.validate_nonsubject_block(block, rule, "occasion")?;
+        Ok(Some(block))
+    }
+
+    /// The period-level random-effect block nested within `occasion_block()`, after validating
+    /// its grammar (issue #81 Stage 2a). At most one period-level block is supported, and it
+    /// requires a parent occasion-level block — `occasion_block()` itself rejects an orphaned
+    /// period block, so this function never needs to repeat that check.
+    ///
+    /// As of Stage 2a phase 2, only the per-record individual-value evaluators
+    /// (`ExecutableModelPlan::individual_values_with_kappa_and_period` and its second-order
+    /// sibling) understand a period block; every other execution/information/fit path must check
+    /// `ExecutableModelPlan::period_block` and reject explicitly.
+    pub fn period_block(&self) -> Result<Option<&RandomEffectBlock>> {
+        self.occasion_block()?;
+        let mut period_blocks = self
+            .random_effects
+            .iter()
+            .filter(|block| block.level.is_period());
+        let Some(block) = period_blocks.next() else {
+            return Ok(None);
+        };
+        if period_blocks.next().is_some() {
+            return Err(MantraError::Unsupported(
+                "at most one period-level random-effect block is supported".into(),
+            ));
+        }
+        let RandomEffectLevel::Period(rule) = &block.level else {
+            unreachable!("filtered to period-level blocks");
+        };
+        self.validate_nonsubject_block(block, rule, "period")?;
+        Ok(Some(block))
+    }
+
+    /// Shared structural validation for an occasion- or period-level random-effect block (issues
+    /// #52, #81): rule validity, non-empty effects, covariance shape, and that no likelihood
+    /// expression (directly or through an individual parameter) reaches one of its effects — such
+    /// effects vary within a subject's record and have no defined single value there.
+    fn validate_nonsubject_block(
+        &self,
+        block: &RandomEffectBlock,
+        rule: &OccasionRule,
+        kind: &str,
+    ) -> Result<()> {
         rule.validate()?;
         if block.effects.is_empty() {
             return Err(MantraError::Validation(
@@ -10728,8 +10860,6 @@ spike)"
             ));
         }
         validate_covariance(&block.covariance, block.effects.len(), false)?;
-        // Occasion effects vary within a subject's record, so a likelihood expression that reaches
-        // one (directly or through individual parameters) has no defined single value; reject it.
         let kappa: BTreeSet<String> = block.effects.iter().map(|id| id.0.clone()).collect();
         let mut dependent: BTreeSet<String> = BTreeSet::new();
         loop {
@@ -10764,23 +10894,25 @@ spike)"
                 .find(|id| kappa.contains(*id) || dependent.contains(*id))
             {
                 return Err(MantraError::Unsupported(format!(
-                    "endpoint {} likelihood reaches occasion-level random effect through {id}; occasion effects are not defined inside likelihood expressions",
+                    "endpoint {} likelihood reaches {kind}-level random effect through {id}; {kind} effects are not defined inside likelihood expressions",
                     endpoint.id.0
                 )));
             }
         }
-        Ok(Some(block))
+        Ok(())
     }
 
-    /// A validation-only view of a model with an occasion-level block: the occasion effects are
-    /// appended to the subject block with a block-diagonal covariance, so every reference,
-    /// uniqueness, covariance, and zero-point evaluation check runs through the ordinary compiler.
-    /// This is never executed; occasion effects are not subject effects.
+    /// A validation-only view of a model with an occasion-level block (and, when present, a
+    /// nested period-level block, issue #81 Stage 2a): the occasion effects, then the period
+    /// effects, are appended to the subject block with a block-diagonal covariance, so every
+    /// reference, uniqueness, covariance, and zero-point evaluation check runs through the
+    /// ordinary compiler. This is never executed; occasion/period effects are not subject effects.
     fn occasion_validation_model(&self) -> Result<ScientificModel> {
         let occasion = self
             .occasion_block()?
             .expect("called only for models with an occasion block")
             .clone();
+        let period = self.period_block()?.cloned();
         let mut model = self.clone();
         model
             .random_effects
@@ -10791,35 +10923,55 @@ spike)"
                     .into(),
             ));
         }
-        let colliding_id = self
-            .parameters
-            .iter()
-            .map(|parameter| &parameter.id)
-            .chain(
-                self.individual_parameters
-                    .iter()
-                    .map(|parameter| &parameter.id),
-            )
-            .chain(std::iter::once(&model.random_effects[0].id))
-            .chain(model.random_effects[0].effects.iter())
-            .any(|id| *id == occasion.id);
-        if colliding_id {
+        let base_ids = || {
+            self.parameters
+                .iter()
+                .map(|parameter| &parameter.id)
+                .chain(
+                    self.individual_parameters
+                        .iter()
+                        .map(|parameter| &parameter.id),
+                )
+                .chain(std::iter::once(&model.random_effects[0].id))
+                .chain(model.random_effects[0].effects.iter())
+        };
+        if base_ids().any(|id| *id == occasion.id) {
             return Err(MantraError::Validation(format!(
                 "duplicate identifier {}",
                 occasion.id.0
             )));
         }
+        if let Some(period) = &period {
+            if base_ids()
+                .chain(std::iter::once(&occasion.id))
+                .any(|id| *id == period.id)
+            {
+                return Err(MantraError::Validation(format!(
+                    "duplicate identifier {}",
+                    period.id.0
+                )));
+            }
+        }
         let subject = &mut model.random_effects[0];
         let q = subject.effects.len();
         let r = occasion.effects.len();
-        let mut covariance = vec![vec![0.0; q + r]; q + r];
+        let s = period.as_ref().map_or(0, |period| period.effects.len());
+        let mut covariance = vec![vec![0.0; q + r + s]; q + r + s];
         for (i, row) in subject.covariance.iter().enumerate() {
             covariance[i][..row.len()].copy_from_slice(row);
         }
         for (i, row) in occasion.covariance.iter().enumerate() {
             covariance[q + i][q..q + row.len()].copy_from_slice(row);
         }
+        if let Some(period) = &period {
+            for (i, row) in period.covariance.iter().enumerate() {
+                covariance[q + r + i][q + r..q + r + row.len()].copy_from_slice(row);
+            }
+        }
         subject.effects.extend(occasion.effects);
+        if let Some(period) = period {
+            subject.effects.extend(period.effects);
+        }
         subject.covariance = covariance;
         Ok(model)
     }
@@ -11391,10 +11543,11 @@ the endpoint's structural prediction would never enter the likelihood"
     /// composition by `desugar_random_effect_transforms`, so this body — otherwise identical to
     /// `compile()` prior to issue #110 — never needs to know the feature exists.
     fn compile_desugared(&self) -> Result<ExecutableModelPlan> {
-        // `occasion_block()` fully validates an occasion-level block (rule consistency, empty/
-        // duplicate effects, covariance, and that no likelihood expression reaches it); this is
-        // the single source of truth compile() also relies on below (issue #52 Stage 2).
+        // `occasion_block()`/`period_block()` fully validate their own block (rule consistency,
+        // empty/duplicate effects, covariance, and that no likelihood expression reaches it);
+        // this is the single source of truth compile() also relies on below (issues #52, #81).
         let occasion = self.occasion_block()?;
+        let period = self.period_block()?;
         let mut identifiers = BTreeSet::new();
         let mut fixed = BTreeMap::new();
         for parameter in &self.parameters {
@@ -11459,10 +11612,28 @@ the endpoint's structural prediction would never enter the likelihood"
                 ));
             }
         }
+        // The period block's own id/effects are registered for global uniqueness the same way
+        // (issue #81 Stage 2a).
+        let mut rho_set = BTreeSet::new();
+        if let Some(period_block) = period {
+            require_unique(&mut identifiers, &period_block.id, "random-effect block")?;
+            for effect in &period_block.effects {
+                require_unique(&mut identifiers, effect, "random effect")?;
+                if !rho_set.insert(effect.clone()) {
+                    return Err(MantraError::Validation("duplicate random effect".into()));
+                }
+            }
+            if !period_block.same.is_empty() {
+                return Err(MantraError::Unsupported(
+                    "covariance replication ('same') is not yet supported on period-level random-effect blocks — issues #98/#186/#81".into(),
+                ));
+            }
+        }
         let random_set: BTreeSet<SemanticId> = eta_set
             .iter()
             .cloned()
             .chain(kappa_set.iter().cloned())
+            .chain(rho_set.iter().cloned())
             .collect();
         let mut definitions = BTreeMap::new();
         for parameter in &self.individual_parameters {
@@ -12102,6 +12273,19 @@ one-compartment analytical and generic_ode kernels (issue #52 Stage 2); this pac
                 kernel_kind_name(&kernel)
             )));
         }
+        if period.is_some()
+            && !matches!(
+                kernel,
+                CompiledComponent::OneCompartmentLinear(_) | CompiledComponent::GenericOde(_)
+            )
+        {
+            return Err(MantraError::Unsupported(format!(
+                "period-level random-effect execution is only supported for the \
+one-compartment analytical and generic_ode kernels (issue #81 Stage 2a); this package compiles a \
+{} kernel",
+                kernel_kind_name(&kernel)
+            )));
+        }
         let mut compiled_endpoints = Vec::with_capacity(self.endpoints.len());
         let mut residual_owner: BTreeMap<SemanticId, SemanticId> = BTreeMap::new();
         let mut residual_offset = 0;
@@ -12207,6 +12391,16 @@ greater_than with lower >= 0 or bounded with lower >= 0",
             CompiledOccasionBlock {
                 kappa_ids: occasion_block.effects.clone(),
                 pi: occasion_block.covariance.clone(),
+                rule: rule.clone(),
+            }
+        });
+        let period_block = period.map(|period_block| {
+            let RandomEffectLevel::Period(rule) = &period_block.level else {
+                unreachable!("period_block() returns only period-level blocks")
+            };
+            CompiledPeriodBlock {
+                kappa_ids: period_block.effects.clone(),
+                rho: period_block.covariance.clone(),
                 rule: rule.clone(),
             }
         });
@@ -12318,6 +12512,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             // model, once this desugared plan's `eta_ids` are known (issue #110).
             random_effect_transforms: Vec::new(),
             occasion_block,
+            period_block,
             population_mixture: self.population_mixture.clone(),
             initial_state,
             endpoints: compiled_endpoints,
@@ -19024,16 +19219,11 @@ mod tests {
     }
 
     /// Splices a fresh, unused period-level block into an existing fixture's scientific model
-    /// (issue #81 Stage 2a phase 1), mirroring `with_synthetic_occasion_block`'s convention. When
-    /// `with_occasion` is true, a synthetic occasion-level block is also spliced in first, so the
-    /// period block has a structurally valid parent to nest under — Stage 2a phase 1 rejects the
-    /// period block regardless, but this exercises both the "orphaned" and "parented" shapes.
-    fn with_synthetic_period_block(fixture_bytes: &[u8], with_occasion: bool) -> serde_json::Value {
-        let mut value = if with_occasion {
-            with_synthetic_occasion_block(fixture_bytes)
-        } else {
-            serde_json::from_slice(fixture_bytes).unwrap()
-        };
+    /// (issue #81 Stage 2a), mirroring `with_synthetic_occasion_block`'s convention. The caller
+    /// picks a base fixture with or without its own occasion-level block, to exercise the
+    /// "orphaned" and "parented" shapes respectively.
+    fn with_synthetic_period_block(fixture_bytes: &[u8]) -> serde_json::Value {
+        let mut value: serde_json::Value = serde_json::from_slice(fixture_bytes).unwrap();
         value["scientific_model"]["random_effects"]
             .as_array_mut()
             .unwrap()
@@ -19054,23 +19244,72 @@ mod tests {
 
     #[test]
     fn period_level_block_is_rejected_with_no_parent_occasion_block() {
-        let value = with_synthetic_period_block(
-            include_bytes!("../../../fixtures/one_compartment_oral_iov_formulation.model.json"),
-            false,
-        );
+        // `one_compartment_oral` declares no occasion-level block at all, so the synthetic period
+        // block is orphaned.
+        let value = with_synthetic_period_block(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ));
         // `load_model_package` validates at load time, so the rejection surfaces here already.
         let error = load_value(&value).unwrap_err();
-        assert!(error.to_string().contains("period-level"), "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("requires a parent occasion-level block"),
+            "{error}"
+        );
     }
 
     #[test]
-    fn period_level_block_is_rejected_alongside_a_parent_occasion_block() {
-        let value = with_synthetic_period_block(
-            include_bytes!("../../../fixtures/one_compartment_oral_iov_formulation.model.json"),
-            true,
+    fn period_level_block_nested_under_its_parent_occasion_block_compiles_and_populates_the_plan() {
+        // `iov_fixture()` already declares exactly one occasion-level block (IOV/KAPPA_CL) on a
+        // Stage 2-supported kernel; the synthetic period block nests under it, the valid shape
+        // (issue #81 Stage 2a phase 2).
+        let value = with_synthetic_period_block(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ));
+        let package = load_value(&value).unwrap().package;
+        let period = package.scientific_model.period_block().unwrap().unwrap();
+        assert_eq!(
+            period.effects,
+            [SemanticId("KAPPA_PERIOD_SYNTHETIC".into())]
         );
+        let plan = package.compile().unwrap();
+        let occasion_block = plan.occasion_block.as_ref().unwrap();
+        assert_eq!(occasion_block.kappa_ids, [SemanticId("KAPPA_CL".into())]);
+        let period_block = plan.period_block.as_ref().unwrap();
+        assert_eq!(
+            period_block.kappa_ids,
+            [SemanticId("KAPPA_PERIOD_SYNTHETIC".into())]
+        );
+        assert_eq!(period_block.rho, vec![vec![0.01]]);
+        assert_eq!(plan.kappa_dimension(), 1);
+        assert_eq!(plan.period_dimension(), 1);
+    }
+
+    #[test]
+    fn a_second_period_level_block_is_rejected() {
+        let mut value = with_synthetic_period_block(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ));
+        let mut second = value["scientific_model"]["random_effects"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()
+            .clone();
+        second["id"] = "IOP_SYNTHETIC_2".into();
+        second["effects"] = serde_json::json!(["KAPPA_PERIOD_SYNTHETIC_2"]);
+        value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(second);
         let error = load_value(&value).unwrap_err();
-        assert!(error.to_string().contains("period-level"), "{error}");
+        assert!(
+            error
+                .to_string()
+                .contains("at most one period-level random-effect block is supported"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -19145,6 +19384,109 @@ mod tests {
         // Rejects the wrong kappa shape, exactly like the plain (f64) sibling.
         assert!(plan
             .second_order_individual_values_with_kappa(&eta, &[])
+            .is_err());
+    }
+
+    /// As `with_synthetic_period_block`, but also wires `KAPPA_PERIOD_SYNTHETIC` into `CL_i`'s own
+    /// expression (`CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD_SYNTHETIC)`) so the period
+    /// effect actually reaches clearance, exercising the seeding path rather than adding an inert
+    /// declared-but-unused effect.
+    fn with_synthetic_period_block_reaching_clearance(fixture_bytes: &[u8]) -> serde_json::Value {
+        let mut value = with_synthetic_period_block(fixture_bytes);
+        value["scientific_model"]["individual_parameters"][0]["expression"]["args"][1]["arg"]
+            ["args"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"op": "random_effect", "id": "KAPPA_PERIOD_SYNTHETIC"}));
+        value
+    }
+
+    #[test]
+    fn second_order_individual_values_with_kappa_and_period_matches_finite_differences() {
+        let plan = load_value(&with_synthetic_period_block_reaching_clearance(
+            include_bytes!("../../../fixtures/one_compartment_oral_iov_formulation.model.json"),
+        ))
+        .unwrap()
+        .package
+        .compile()
+        .unwrap();
+        let eta = [0.1, -0.2, 0.05];
+        let kappa = [0.15];
+        let period = [-0.07];
+        let dual = plan
+            .second_order_individual_values_with_kappa_and_period(&eta, &kappa, &period)
+            .unwrap();
+        // dimension = q(3) + r(1) + s(1) = 5; the last two coordinates are kappa, then period.
+        assert_eq!(dual.clearance.gradient.len(), 5);
+        let step = 1e-6;
+        let clearance_at = |eta: &[f64], kappa: &[f64], period: &[f64]| {
+            plan.individual_values_with_kappa_and_period(eta, kappa, period)
+                .unwrap()
+                .clearance
+                .value
+        };
+        // Finite-difference the joint [eta; kappa; period] gradient against the plain f64
+        // evaluator, an independent check that never touches SecondOrderDual at all.
+        #[derive(Clone, Copy)]
+        enum Coordinate {
+            Eta(usize),
+            Kappa(usize),
+            Period(usize),
+        }
+        let coordinates = [
+            Coordinate::Eta(0),
+            Coordinate::Eta(1),
+            Coordinate::Eta(2),
+            Coordinate::Kappa(0),
+            Coordinate::Period(0),
+        ];
+        for (i, coordinate) in coordinates.iter().enumerate() {
+            let mut eta_plus = eta;
+            let mut eta_minus = eta;
+            let mut kappa_plus = kappa;
+            let mut kappa_minus = kappa;
+            let mut period_plus = period;
+            let mut period_minus = period;
+            match *coordinate {
+                Coordinate::Eta(index) => {
+                    eta_plus[index] += step;
+                    eta_minus[index] -= step;
+                }
+                Coordinate::Kappa(index) => {
+                    kappa_plus[index] += step;
+                    kappa_minus[index] -= step;
+                }
+                Coordinate::Period(index) => {
+                    period_plus[index] += step;
+                    period_minus[index] -= step;
+                }
+            }
+            let fd = (clearance_at(&eta_plus, &kappa_plus, &period_plus)
+                - clearance_at(&eta_minus, &kappa_minus, &period_minus))
+                / (2.0 * step);
+            assert!(
+                (dual.clearance.gradient[i] - fd).abs() < 1e-4,
+                "coordinate {i}: {} vs fd {fd}",
+                dual.clearance.gradient[i]
+            );
+        }
+        // CL_i = CL*exp(eta_cl + kappa + period), so every second cross/own derivative among the
+        // last two (kappa, period) coordinates equals CL_i itself (exponential fixed point) —
+        // including the *cross* term, which is exactly what a naive "extend kappa's own block,
+        // forget the cross term with period" implementation would get wrong.
+        for i in 3..5 {
+            for j in 3..5 {
+                assert!(
+                    (dual.clearance.hessian[i][j] - dual.clearance.value).abs() < 1e-9,
+                    "hessian[{i}][{j}] = {}, expected {}",
+                    dual.clearance.hessian[i][j],
+                    dual.clearance.value
+                );
+            }
+        }
+        // Rejects the wrong period shape, exactly like the occasion-only sibling does for kappa.
+        assert!(plan
+            .second_order_individual_values_with_kappa_and_period(&eta, &kappa, &[])
             .is_err());
     }
 

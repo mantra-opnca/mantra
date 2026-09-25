@@ -6030,7 +6030,7 @@ pub(crate) fn seed_eta_second_order(
     BTreeMap<SemanticId, SecondOrderDual>,
     BTreeMap<SemanticId, SecondOrderDual>,
 ) {
-    model.seed_eta_second_order(eta, None, &[])
+    model.seed_eta_second_order(eta, None, None, &[])
 }
 
 /// Seeds fixed effects and every eta as `SecondOrderDual` in the joint `[fixed_log; eta]`

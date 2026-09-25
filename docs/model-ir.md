@@ -612,6 +612,28 @@ Series and dose-tag declarations live in `mantra.events/v1alpha5` event document
 ([`data-binding.md`](data-binding.md)); `{"op": "covariate", "id": "..."}` reads a per-subject
 value that may resolve against either kind of declaration — see below.
 
+**Period-level random effects (issue #81 Stage 2a).** A random-effect block may declare
+`"level": {"period": {...}}`, using the exact same `OccasionRule` shape (`trigger`/`sharing`/
+`before_first_boundary`/`missing_value`) as an occasion-level block, one tier deeper: a period
+group is a boundary-rule-detected group nested *within* an occasion group, not within the whole
+subject. A period-level block requires the model to also declare exactly one occasion-level
+block — an orphaned period block (no occasion block present) is rejected — and at most one
+period-level block is supported, bounding nesting at exactly three tiers (subject, occasion,
+period) rather than NONMEM's unbounded `$LEVEL` chain (no cited use case needs a fourth tier).
+Period effects are referenced by the ordinary `random_effect` expression leaf exactly like
+occasion effects, and are subject to the same likelihood-non-reachability rule.
+
+As of Stage 2a phase 2, a model declaring a period-level block on a Stage 2-supported kernel
+(one-compartment analytical, `generic_ode`) compiles successfully and its
+`ExecutableModelPlan::period_block`/`period_dimension()` are populated, and the per-record
+individual-value evaluators (`individual_values_with_kappa_and_period` and its second-order
+sibling `second_order_individual_values_with_kappa_and_period`) understand the nested
+`[eta; kappa; period]` coordinate. Execution over a subject's actual period schedule
+(`mantra_engine::occasion_execution`), the period-level information block, and fit-path support
+are later phases — every consumer that does not yet understand a period block must check
+`ExecutableModelPlan::period_block` and reject explicitly, the same discipline the occasion block
+established for issue #52.
+
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an
 occasion-level random-effect block are mutually exclusive at compile time): `{"id", "classes":

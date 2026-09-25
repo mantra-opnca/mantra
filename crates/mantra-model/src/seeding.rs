@@ -43,6 +43,8 @@ impl ExecutableModelPlan {
     /// Value-only seeding: every fixed parameter and eta as a dimension-0 `ForwardValue` (no
     /// derivative coordinates at all), matching `matrix_exponential_values`'s existing convention
     /// for its own value-only wrapper. `kappa`, when present, is seeded the same way alongside eta.
+    /// `period`, when present, is seeded the same way again, alongside `kappa` (issue #81 Stage
+    /// 2a) — a period-level random effect's own kappa, nested within an occasion group's.
     /// `masked_indices` (issue #183) seeds those eta indices as the constant `0.0` instead of
     /// their real value — at dimension 0 there is no derivative to zero, so this is simply "use
     /// 0.0 instead of eta[index]", unlike the derivative-carrying orders' masking.
@@ -50,6 +52,7 @@ impl ExecutableModelPlan {
         &self,
         eta: &[f64],
         kappa: Option<&[f64]>,
+        period: Option<&[f64]>,
         masked_indices: &[usize],
     ) -> (
         BTreeMap<SemanticId, ForwardValue>,
@@ -88,6 +91,15 @@ impl ExecutableModelPlan {
                     .iter()
                     .cloned()
                     .zip(kappa.iter().map(|&k| ForwardValue::constant(k, 0))),
+            );
+        }
+        if let (Some(period), Some(period_block)) = (period, &self.period_block) {
+            random.extend(
+                period_block
+                    .kappa_ids
+                    .iter()
+                    .cloned()
+                    .zip(period.iter().map(|&k| ForwardValue::constant(k, 0))),
             );
         }
         (fixed, random)
@@ -255,16 +267,20 @@ impl ExecutableModelPlan {
     /// index has a declared transform (issue #110): this seeding alone is exactly correct for a
     /// masked eta with no transform, but not sufficient for one whose transform's zero-point isn't
     /// itself zero.
+    /// `period`, when present alongside a period-level block (issue #81 Stage 2a), is seeded at
+    /// its own coordinate range, appended after `kappa`'s: `[eta; kappa; period]`.
     pub fn seed_eta_second_order(
         &self,
         eta: &[f64],
         kappa: Option<&[f64]>,
+        period: Option<&[f64]>,
         masked_indices: &[usize],
     ) -> (
         BTreeMap<SemanticId, SecondOrderDual>,
         BTreeMap<SemanticId, SecondOrderDual>,
     ) {
-        let dimension = self.eta_ids.len() + kappa.map_or(0, <[f64]>::len);
+        let dimension =
+            self.eta_ids.len() + kappa.map_or(0, <[f64]>::len) + period.map_or(0, <[f64]>::len);
         let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = self
             .model
             .parameters
@@ -301,6 +317,22 @@ impl ExecutableModelPlan {
                     )
                 },
             ));
+        }
+        if let (Some(period), Some(period_block)) = (period, &self.period_block) {
+            let offset = self.eta_ids.len() + kappa.map_or(0, <[f64]>::len);
+            random.extend(
+                period_block
+                    .kappa_ids
+                    .iter()
+                    .cloned()
+                    .enumerate()
+                    .map(|(index, id)| {
+                        (
+                            id,
+                            seeded_second_order_dual(period[index], offset + index, dimension),
+                        )
+                    }),
+            );
         }
         (fixed, random)
     }
