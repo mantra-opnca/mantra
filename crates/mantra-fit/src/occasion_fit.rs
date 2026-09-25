@@ -795,6 +795,12 @@ impl JointCoordinates {
             self.residual.len(),
         )
     }
+
+    /// The `MixtureWeights::Fit` additive-log-ratio block's length (`K - 1`); `0` for `Fixed`
+    /// weights or no mixture at all (issue #175, `JointSimultaneous`'s weight-simplex hub).
+    pub(crate) fn weight_len(&self) -> usize {
+        self.weights.len()
+    }
 }
 
 #[cfg(test)]

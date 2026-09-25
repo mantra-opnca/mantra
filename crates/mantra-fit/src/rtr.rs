@@ -2453,12 +2453,15 @@ near the {:.1} starting gap",
         );
     }
 
-    /// `MixtureWeights::Fit` is still explicitly rejected for `JointSimultaneous` (issue #175):
-    /// its own weight-simplex chart isn't wired into this module's joint state — see
-    /// `reject_population_mixture_fit_weights_for_joint_simultaneous`'s own doc comment for why
-    /// this is a tractable, not-yet-attempted follow-on rather than a permanent boundary.
+    /// Issue #175: `JointSimultaneous` must actually move `MixtureWeights::Fit`'s mixing
+    /// proportions from a misspecified shared 0.5/0.5 starting guess towards the true, unbalanced
+    /// 0.3/0.7 SLOW/FAST split — the `JointSimultaneous` analogue of
+    /// `fit_rtr_recovers_unbalanced_mixture_weights`, exercising the weight-simplex hub block
+    /// (`combine_mixture_classes_with_weight_block`) end to end through the production config
+    /// (`fit_with_optimizer`). `CL_SLOW`/`CL_FAST` start at their true values (unperturbed), like
+    /// the RTR test, so this isolates weight recovery specifically.
     #[test]
-    fn joint_simultaneous_still_rejects_population_mixture_fit_weights() {
+    fn fit_joint_simultaneous_recovers_unbalanced_mixture_weights() {
         let initial = mixture_recovery_fixture(
             MIXTURE_TRUTH_CL_SLOW,
             MIXTURE_TRUTH_CL_FAST,
@@ -2466,20 +2469,47 @@ near the {:.1} starting gap",
                 initial: vec![0.5, 0.5],
             },
         );
-        let population = mixture_truth_population();
+        let population = mixture_truth_population_with_slow_count(3);
         let policy = RuntimePolicy::default();
-        let config = FitConfig::default();
-        let error = crate::fit_with_optimizer(
+        let config = FitConfig {
+            max_iterations: 60,
+            ..FitConfig::default()
+        };
+
+        let result = crate::fit_with_optimizer(
             OptimizerKind::JointSimultaneous,
             &initial,
             &population,
             &policy,
             &config,
         )
-        .unwrap_err();
+        .expect("the fit runs");
+        let fitted_mixture = result
+            .model
+            .population_mixture
+            .as_ref()
+            .expect("fitted model keeps its population_mixture");
+        let fitted_weights = fitted_mixture.weights.values();
+        let (w_slow, w_fast) = (fitted_weights[0], fitted_weights[1]);
+
+        let true_w_slow = 0.3_f64;
+        let initial_error = (0.5 - true_w_slow).abs();
+        let fitted_error = (w_slow - true_w_slow).abs();
         assert!(
-            matches!(&error, MantraError::Unsupported(m) if m.contains("issue #175")),
-            "{error}"
+            fitted_error < 0.5 * initial_error,
+            "w_slow should move materially closer to {true_w_slow}: started at 0.5, fitted to \
+{w_slow}"
+        );
+        assert!(
+            (w_slow + w_fast - 1.0).abs() < 1e-6,
+            "weights must still sum to 1: w_slow={w_slow}, w_fast={w_fast}"
+        );
+        // Naive control: an optimizer that ignored the weight block entirely would leave it at
+        // the initial 0.5/0.5 point rather than genuinely moving it.
+        assert!(
+            (w_slow - 0.5).abs() > 0.05,
+            "w_slow ({w_slow}) should move materially away from the misspecified starting point \
+0.5"
         );
     }
 }

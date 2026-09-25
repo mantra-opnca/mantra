@@ -331,13 +331,14 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
-    // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting.
-    // `JointSimultaneous` supports only `MixtureWeights::Fixed` (its own entry point rejects
-    // `Fit` explicitly, `reject_population_mixture_fit_weights_for_joint_simultaneous`); the
-    // other seven support the default `FullImplicitClosure`/`eta_predictor::Off` policy
-    // combination with either weight kind (each of their own entry points rejects the rest).
-    // The blanket `reject_population_mixture_for_fitting` this used to call for
-    // `JointSimultaneous` has no remaining callers reaching it through this function.
+    // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting, under
+    // both `MixtureWeights::Fixed` and `Fit` — `JointSimultaneous`'s own weight-simplex hub
+    // block is `combine_mixture_classes_with_weight_block`'s own doc comment
+    // (`crates/mantra-fit/src/joint_simultaneous.rs`); the other seven support the default
+    // `FullImplicitClosure`/`eta_predictor::Off` policy combination with either weight kind
+    // (each of their own entry points rejects the rest). The blanket
+    // `reject_population_mixture_for_fitting` this used to call for `JointSimultaneous` has no
+    // remaining callers reaching it through this function.
     // Issues #199/#210: held-nonzero structural/residual/Omega/Pi parameters are supported end to
     // end for every `OptimizerKind` below, including `JointSimultaneous` (routing through the
     // free-coordinate-aware exact closure in `mantra-information`); a held-zero Omega group, and

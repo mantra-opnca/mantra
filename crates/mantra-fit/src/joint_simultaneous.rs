@@ -393,8 +393,9 @@ impl ModelBlocks {
 /// `combine_mixture_classes`'s own doc comment for the exact formulas.
 #[derive(Clone)]
 struct MixtureClassState {
-    /// `w_k` (`MixtureWeights::Fixed` only; `Fit` is out of scope for `JointSimultaneous` for
-    /// now).
+    /// `w_k`: the current natural (pre-simplex-chart) class weight, for `Fixed` or `Fit`
+    /// weights alike — `combine_mixture_classes_with_weight_block` reads it to build `Fit`'s own
+    /// weight-simplex hub block (issue #175).
     weight: f64,
     /// `P_ik = w_k exp(-f_ik) / sum_l w_l exp(-f_il)`, the posterior class responsibility at the
     /// point this state was evaluated at (not necessarily a conditional mode).
@@ -453,10 +454,12 @@ struct SubjectEvaluation {
 fn theta_order_to_coordinates(base: &JointCoordinates, theta: &[f64]) -> JointCoordinates {
     let (p, o, k, r) = base.block_lengths();
     debug_assert_eq!(k, 0);
-    let mut chart = Vec::with_capacity(p + o + r);
+    let w = base.weight_len();
+    let mut chart = Vec::with_capacity(p + o + r + w);
     chart.extend_from_slice(&theta[..p]);
     chart.extend_from_slice(&theta[p + r..p + r + o]);
     chart.extend_from_slice(&theta[p..p + r]);
+    chart.extend_from_slice(&theta[p + r + o..p + r + o + w]);
     base.with_vec(&chart)
 }
 
@@ -672,6 +675,187 @@ fn combine_mixture_classes(classes: &[MixtureClassState]) -> ModelBlocks {
     }
 }
 
+/// The `MixtureWeights::Fit` additive-log-ratio simplex chart's Jacobian/Hessian tensor at one
+/// natural weight point (issue #175's `JointSimultaneous` weight-block extension) — a
+/// population-level quantity, built once per evaluation (never per subject), mirroring
+/// `mixture_information.rs`'s own "one jacobian applies to every subject" comment.
+struct SimplexChart {
+    /// `dw_k/d(phi_a)`, `K x (K-1)`.
+    jacobian: Vec<Vec<f64>>,
+    /// `d²w_k/d(phi_a)d(phi_b)`, `K x (K-1) x (K-1)`.
+    second_derivatives: Vec<Vec<Vec<f64>>>,
+}
+
+impl SimplexChart {
+    fn new(weights: &[f64]) -> Result<Self> {
+        let simplex = mantra_manifolds::ProbabilitySimplexPoint::new(weights.to_vec())?;
+        Ok(Self {
+            jacobian: simplex.coordinate_jacobian()?,
+            second_derivatives: simplex.second_coordinate_derivatives()?,
+        })
+    }
+}
+
+/// Extends [`combine_mixture_classes`]'s output with `MixtureWeights::Fit`'s weight-simplex hub
+/// block (issue #175), for one subject. Returns `(augmented ModelBlocks, gradient tail)` — the
+/// tail is appended to the subject's own `theta_gradient` by the caller. `chart = None`
+/// reproduces `combine_mixture_classes`'s output verbatim with an empty tail (`Fixed` weights or
+/// no mixture), so every existing non-weight-fitting call site is unaffected bit for bit.
+///
+/// `combine_mixture_classes`'s own theta-theta/theta-eta/eta-eta blocks have no weight
+/// dependence (`w_k` never appears in that function), so they are reused verbatim. Only new
+/// terms are added, and only when `chart.is_some()`:
+///
+/// `M = -logsumexp_k(ln w_k - f_k(theta, eta_k))`, `P_k` the softmax responsibility. In *natural*
+/// (unconstrained, pre-chart) `w_k` coordinates, by the same quotient-rule derivation
+/// `mixture_information.rs`'s own doc comment already uses for the profiled (mode-converged)
+/// path:
+///
+/// - `d(M)/d(w_k) = -P_k/w_k`
+/// - `d²(M)/d(w_k)d(w_l) = (P_k/w_k)*(P_l/w_l)`
+/// - `d²(M)/d(w_k)d(theta_c) = (P_k/w_k)*(g_k^theta[c] - g_bar^theta[c])`, `g_bar = sum_k P_k g_k^theta`
+///
+/// — identical in form to the profiled path (the weight derivative never touches `f_k` itself,
+/// so this part of the derivation doesn't care whether `f_k` is a profiled marginal NLL or, as
+/// here, an unprofiled per-class joint objective). The fourth term is genuinely new — it has no
+/// counterpart in `mixture_information.rs`, which profiles `eta` out before this point (a
+/// previous session's doc comment claimed the weight block "doesn't involve eta"; this term is
+/// the counterexample, confirmed by finite differences on a hand-built toy example before this
+/// was written and again by the committed oracle below):
+///
+/// - `d²(M)/d(w_k)d(eta_j) = dP_j/dw_k * g_j^eta`, where
+///   `dP_j/dw_k = delta_{jk}*(P_j/w_j) - P_j*P_k/w_k` (standard softmax-derivative identity).
+///
+/// Each natural quantity is chained through `chart`'s `jacobian`/`second_derivatives` exactly
+/// like `mixture_information.rs`'s own `phi_gradient`/`phi_hessian`/`phi_theta_cross`
+/// construction (ordinary multivariable chain rule; `phi_hessian` needs the second-derivative
+/// correction because the natural-to-chart map is nonlinear, `phi_theta_cross`/`phi_eta_cross`
+/// don't, since `theta`/`eta` don't themselves route through the chart) — verified end to end
+/// against finite differences in
+/// [`tests::combine_mixture_classes_with_weight_block_matches_finite_differences`]. The embedded
+/// `ModelBlocks` places the `K-1`-dimensional weight block after `theta`: `theta_hessian` grows
+/// to `(theta_dim + K - 1)²`, `cross` gains `K - 1` new rows (`phi_eta_cross`); `eta_hessian` is
+/// untouched (weight never enters an eta-eta second derivative).
+fn combine_mixture_classes_with_weight_block(
+    classes: &[MixtureClassState],
+    chart: Option<&SimplexChart>,
+) -> (ModelBlocks, Vec<f64>) {
+    let base = combine_mixture_classes(classes);
+    let Some(chart) = chart else {
+        return (base, Vec::new());
+    };
+    let theta_dim = base.theta_hessian.len();
+    let q = classes[0].eta_gradient.len();
+    let num_classes = classes.len();
+    let free_dim = num_classes - 1;
+
+    let mut theta_bar = vec![0.0; theta_dim];
+    for class in classes {
+        for (t, g) in theta_bar.iter_mut().zip(&class.theta_gradient) {
+            *t += class.responsibility * g;
+        }
+    }
+
+    let mut weight_gradient_natural = vec![0.0; num_classes];
+    let mut weight_hessian_natural = vec![vec![0.0; num_classes]; num_classes];
+    let mut weight_theta_cross_natural = vec![vec![0.0; theta_dim]; num_classes];
+    for (k, class_k) in classes.iter().enumerate() {
+        weight_gradient_natural[k] = -class_k.responsibility / class_k.weight;
+        for (l, class_l) in classes.iter().enumerate() {
+            weight_hessian_natural[k][l] = (class_k.responsibility / class_k.weight)
+                * (class_l.responsibility / class_l.weight);
+        }
+        for c in 0..theta_dim {
+            weight_theta_cross_natural[k][c] = (class_k.responsibility / class_k.weight)
+                * (class_k.theta_gradient[c] - theta_bar[c]);
+        }
+    }
+
+    // `d²M/d(w_k)d(eta_j)`, `K x (K*q)` — see this function's own doc comment.
+    let mut weight_eta_cross_natural = vec![vec![0.0; num_classes * q]; num_classes];
+    for (k, class_k) in classes.iter().enumerate() {
+        for (j, class_j) in classes.iter().enumerate() {
+            let coefficient = if j == k {
+                (class_k.responsibility / class_k.weight) * (1.0 - class_k.responsibility)
+            } else {
+                -(class_j.responsibility * class_k.responsibility) / class_k.weight
+            };
+            for m in 0..q {
+                weight_eta_cross_natural[k][j * q + m] = coefficient * class_j.eta_gradient[m];
+            }
+        }
+    }
+
+    // Chain through the ALR chart (mirrors `mixture_information.rs`'s own construction).
+    let mut phi_gradient = vec![0.0; free_dim];
+    for k in 0..num_classes {
+        for a in 0..free_dim {
+            phi_gradient[a] += weight_gradient_natural[k] * chart.jacobian[k][a];
+        }
+    }
+    let mut phi_hessian = vec![vec![0.0; free_dim]; free_dim];
+    for a in 0..free_dim {
+        for b in 0..free_dim {
+            let mut value = 0.0;
+            for k in 0..num_classes {
+                for l in 0..num_classes {
+                    value +=
+                        weight_hessian_natural[k][l] * chart.jacobian[k][a] * chart.jacobian[l][b];
+                }
+                value += weight_gradient_natural[k] * chart.second_derivatives[k][a][b];
+            }
+            phi_hessian[a][b] = value;
+        }
+    }
+    let mut phi_theta_cross = vec![vec![0.0; theta_dim]; free_dim];
+    for a in 0..free_dim {
+        for c in 0..theta_dim {
+            let mut value = 0.0;
+            for k in 0..num_classes {
+                value += weight_theta_cross_natural[k][c] * chart.jacobian[k][a];
+            }
+            phi_theta_cross[a][c] = value;
+        }
+    }
+    let eta_dim = num_classes * q;
+    let mut phi_eta_cross = vec![vec![0.0; eta_dim]; free_dim];
+    for a in 0..free_dim {
+        for idx in 0..eta_dim {
+            let mut value = 0.0;
+            for k in 0..num_classes {
+                value += weight_eta_cross_natural[k][idx] * chart.jacobian[k][a];
+            }
+            phi_eta_cross[a][idx] = value;
+        }
+    }
+
+    // Embed into a `(theta_dim + free_dim)`-sized ModelBlocks.
+    let hub_dim = theta_dim + free_dim;
+    let mut theta_hessian = vec![vec![0.0; hub_dim]; hub_dim];
+    for (c, row) in base.theta_hessian.iter().enumerate() {
+        theta_hessian[c][..theta_dim].copy_from_slice(row);
+    }
+    for a in 0..free_dim {
+        for c in 0..theta_dim {
+            theta_hessian[theta_dim + a][c] = phi_theta_cross[a][c];
+            theta_hessian[c][theta_dim + a] = phi_theta_cross[a][c];
+        }
+        for b in 0..free_dim {
+            theta_hessian[theta_dim + a][theta_dim + b] = phi_hessian[a][b];
+        }
+    }
+    let cross: Vec<Vec<f64>> = base.cross.into_iter().chain(phi_eta_cross).collect();
+
+    (
+        ModelBlocks {
+            theta_hessian,
+            cross,
+            eta_hessian: base.eta_hessian,
+        },
+        phi_gradient,
+    )
+}
+
 /// The `population_mixture` analogue of [`evaluate`] (issue #175): each subject's `eta` is the
 /// concatenation of every class's own `eta_ik` (`K*q`-dimensional rather than `q`), and the merit
 /// is `sum_i -logsumexp_k(ln w_k - f_ik)` in place of the single-class `sum_i f_i`. Each class,
@@ -681,10 +865,9 @@ fn combine_mixture_classes(classes: &[MixtureClassState]) -> ModelBlocks {
 /// even notices `population_mixture` on a class-bound plan. `combine_mixture_classes` does the
 /// only genuinely new part: the responsibility-weighted combination across classes.
 ///
-/// `MixtureWeights::Fit` is out of scope here (mirrors `theta_order_to_coordinates`'s own
-/// no-weight-block chart) — rejected explicitly by
-/// [`reject_population_mixture_fit_weights_for_joint_simultaneous`], called once by the entry
-/// point before any evaluation, not on every call here.
+/// `MixtureWeights::Fit` (issue #175) adds its own weight-simplex hub block via
+/// [`combine_mixture_classes_with_weight_block`] — built once per call (`chart` below), not per
+/// subject, since it depends only on the population-level weight values.
 fn evaluate_mixture(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -697,6 +880,11 @@ fn evaluate_mixture(
         MantraError::Numerical("evaluate_mixture called without a population_mixture".into())
     })?;
     let weights = mixture.weights.values().to_vec();
+    let chart = if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
+        Some(SimplexChart::new(&weights)?)
+    } else {
+        None
+    };
     let q = model.eta_dimension();
     let class_models: Vec<ExecutableModelPlan> = mixture
         .classes
@@ -823,7 +1011,9 @@ fn evaluate_mixture(
                 let _ = f_k;
                 mixture_classes.push(class);
             }
-            let model_blocks = combine_mixture_classes(&mixture_classes);
+            let (model_blocks, weight_gradient_tail) =
+                combine_mixture_classes_with_weight_block(&mixture_classes, chart.as_ref());
+            theta_gradient.extend(weight_gradient_tail);
             Ok(SubjectEvaluation {
                 merit: merit_value,
                 theta_gradient,
@@ -1259,30 +1449,10 @@ fn joint_gradient_norm(evaluation: &Evaluation) -> (f64, f64) {
     ((theta + eta_total).sqrt(), eta_max)
 }
 
-/// `JointSimultaneous` supports `population_mixture` fitting (issue #175) only for
-/// `MixtureWeights::Fixed` for now — mirrors `theta_order_to_coordinates`'s own lack of a
-/// weight-block chart (`JointCoordinates`'s simplex tail, which the profiled optimizers'
-/// `MixtureWeights::Fit` support already uses, is not wired into this module's `theta`/coordinate
-/// handling). `Fit` would need its own weight-simplex derivatives added to the joint state (the
-/// same additive-log-ratio chart formulas `mixture_information.rs` already has for the profiled
-/// path, since they don't involve `eta` and so need no change to `combine_mixture_classes`) — a
-/// real, tractable follow-on, not attempted this round.
-fn reject_population_mixture_fit_weights_for_joint_simultaneous(
-    initial: &ExecutableModelPlan,
-) -> Result<()> {
-    if let Some(mixture) = initial.population_mixture.as_ref() {
-        if matches!(mixture.weights, MixtureWeights::Fit { .. }) {
-            return Err(MantraError::Unsupported(
-                "fit_joint_simultaneous_experimental does not yet support MixtureWeights::Fit \
-(issue #175) — only MixtureWeights::Fixed is supported for a population_mixture plan"
-                    .into(),
-            ));
-        }
-    }
-    Ok(())
-}
-
-/// Fits an eta-only model by the simultaneous joint step (see the module doc).
+/// Fits an eta-only model by the simultaneous joint step (see the module doc). Supports
+/// `population_mixture` fitting (issue #175) under both `MixtureWeights::Fixed` and `Fit` — the
+/// latter's weight-simplex hub block is `combine_mixture_classes_with_weight_block`'s own doc
+/// comment.
 pub fn fit_joint_simultaneous_experimental(
     initial: &ExecutableModelPlan,
     population: &SegmentedPopulation,
@@ -1293,7 +1463,6 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         "fit_joint_simultaneous_experimental",
     )?;
-    reject_population_mixture_fit_weights_for_joint_simultaneous(initial)?;
     // Issue #210: this optimizer's own theta assembly (`subject_joint_blocks_at`,
     // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) is now fully
     // free-coordinate-aware, closing out the #199 follow-up for `JointSimultaneous`. A held-zero
@@ -1395,7 +1564,16 @@ pub fn fit_joint_simultaneous_experimental(
     )?;
     counters.trial_evaluations += 1;
     let (mut grad_norm, mut eta_grad_max) = joint_gradient_norm(&current);
-    let theta_dim = theta.len();
+    // Issue #175: `theta.len()` (via `coordinates.to_theta_order_vec()`) includes the trailing
+    // `MixtureWeights::Fit` weight-simplex block when one is present; `theta_dim` here stays
+    // MODEL-only (fixed+residual+omega) — what the secant model's own `[theta; eta_k]` block and
+    // every `SecantLogDetModel::add_to` call site need, since the log-determinant term never
+    // depends on the mixture weight. Everything arrow-related (`arrow_step`/`trust_region_step`/
+    // `JointArrowOperator`/`BlockJacobiMetric`) derives its own working dimension from
+    // `evaluation.theta_gradient.len()`/`blocks.theta_hessian.len()` instead, which is correctly
+    // hub-sized (`theta_dim + weight_len`) via `combine_mixture_classes_with_weight_block`.
+    let weight_len = coordinates.weight_len();
+    let theta_dim = theta.len() - weight_len;
     // Issue #175: for a `population_mixture` plan, one `SecantLogDetModel` per subject *per
     // class* (`theta_dim + q_per_class`-dimensional each), not one per subject over the full
     // `theta_dim + q` — the secant model approximates the logdet term's own curvature, and that
@@ -1418,11 +1596,14 @@ pub fn fit_joint_simultaneous_experimental(
             _ => None,
         };
     let mut secant_updates = 0usize;
+    // Issue #175: whether `MixtureWeights::Fit`'s weight-simplex hub block is present at all —
+    // `weight_len` is `0` for `Fixed` weights or a non-mixture plan.
+    let fit_weights = weight_len > 0;
     let assemble_model = |evaluation: &Evaluation,
                           secant: &Option<Vec<Vec<SecantLogDetModel>>>|
-     -> Vec<ModelBlocks> {
+     -> Result<Vec<ModelBlocks>> {
         match &evaluation.mixture_classes {
-            None => evaluation
+            None => Ok(evaluation
                 .model
                 .iter()
                 .enumerate()
@@ -1433,7 +1614,7 @@ pub fn fit_joint_simultaneous_experimental(
                     }
                     blocks
                 })
-                .collect(),
+                .collect()),
             // Issue #175: the secant curvature must be added to each class's own raw
             // `[theta; eta_k]` block *before* the responsibility-weighted combination — the
             // combination's cross-class terms are a genuine function of each class's own full
@@ -1441,26 +1622,44 @@ pub fn fit_joint_simultaneous_experimental(
             // secant) would not be equivalent. Without a running secant model yet (`Excluded`/
             // `Exact`, or the very first iteration under `Secant`), `evaluation.model[i]` is
             // already exactly right and is reused rather than recomputed.
-            Some(per_subject_classes) => per_subject_classes
-                .iter()
-                .zip(&evaluation.model)
-                .enumerate()
-                .map(|(i, (classes, combined))| match secant {
-                    None => combined.clone(),
-                    Some(secant) => {
-                        let corrected: Vec<MixtureClassState> = classes
-                            .iter()
-                            .enumerate()
-                            .map(|(k, class)| {
-                                let mut class = class.clone();
-                                secant[i][k].add_to(&mut class.raw_blocks, theta_dim);
-                                class
-                            })
-                            .collect();
-                        combine_mixture_classes(&corrected)
-                    }
-                })
-                .collect(),
+            Some(per_subject_classes) => {
+                // The weight-simplex chart is a population-level quantity (built once here, not
+                // per subject) — every subject's own `MixtureClassState.weight` agrees, so the
+                // first subject's classes suffice to read it.
+                let chart = if fit_weights {
+                    let weights: Vec<f64> =
+                        per_subject_classes[0].iter().map(|c| c.weight).collect();
+                    Some(SimplexChart::new(&weights)?)
+                } else {
+                    None
+                };
+                per_subject_classes
+                    .iter()
+                    .zip(&evaluation.model)
+                    .enumerate()
+                    .map(|(i, (classes, combined))| -> Result<ModelBlocks> {
+                        match secant {
+                            None => Ok(combined.clone()),
+                            Some(secant) => {
+                                let corrected: Vec<MixtureClassState> = classes
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(k, class)| {
+                                        let mut class = class.clone();
+                                        secant[i][k].add_to(&mut class.raw_blocks, theta_dim);
+                                        class
+                                    })
+                                    .collect();
+                                Ok(combine_mixture_classes_with_weight_block(
+                                    &corrected,
+                                    chart.as_ref(),
+                                )
+                                .0)
+                            }
+                        }
+                    })
+                    .collect()
+            }
         }
     };
     let mut lambda = 1e-3_f64;
@@ -1498,7 +1697,7 @@ pub fn fit_joint_simultaneous_experimental(
             eta_gradient_norms.push(eta_grad_max);
             break;
         }
-        let curvature = assemble_model(&current, &secant);
+        let curvature = assemble_model(&current, &secant)?;
         let radius_this_iteration = delta;
         let (delta_theta, delta_etas, predicted, hit_boundary, metric_step_norm) = match config
             .step_control
@@ -1575,7 +1774,12 @@ pub fn fit_joint_simultaneous_experimental(
                             let eta_range = k * q_per_class..(k + 1) * q_per_class;
                             let logdet_range =
                                 k * (theta_dim + q_per_class)..(k + 1) * (theta_dim + q_per_class);
-                            let step: Vec<f64> = delta_theta
+                            // Issue #175: the log-determinant secant model's own `[theta; eta_k]`
+                            // block is MODEL-only — slice off `delta_theta`'s trailing
+                            // `MixtureWeights::Fit` weight coordinates (a no-op when
+                            // `weight_len == 0`), since the logdet term never depends on the
+                            // mixture weight.
+                            let step: Vec<f64> = delta_theta[..theta_dim]
                                 .iter()
                                 .chain(&delta_etas[i][eta_range.clone()])
                                 .copied()
@@ -2723,6 +2927,329 @@ mod tests {
             for j in 0..d {
                 assert!(
                     (analytic_hessian[i][j] - fd_hessian[i][j]).abs() < 1e-4,
+                    "H[{i}][{j}]: analytic {} vs FD {}",
+                    analytic_hessian[i][j],
+                    fd_hessian[i][j]
+                );
+            }
+        }
+    }
+
+    /// Pure math correctness gate for [`combine_mixture_classes_with_weight_block`] (issue #175,
+    /// `MixtureWeights::Fit`'s weight-simplex hub block) — the weight-aware analogue of
+    /// [`combine_mixture_classes_matches_finite_differences_off_mode`], reusing the same
+    /// off-mode toy-quadratic-class fixture (every class's own gradient nonzero, so every cross
+    /// term this checks is genuinely exercised) but additionally treating the natural class
+    /// weights as free coordinates through the additive-log-ratio chart, exactly as
+    /// `JointSimultaneous`'s own outer Newton iteration does. Checks the *full* chain in one
+    /// shot — natural weight-derivative formulas, chart chaining, and hub embedding together —
+    /// against central finite differences of `M(theta, etas, w(phi))` taken directly over
+    /// `[theta; eta_1..eta_K; phi_1..phi_{K-1}]`, including the new `d²/d(w)d(eta)` block this
+    /// function's own doc comment derives (previously believed not to exist).
+    #[test]
+    fn combine_mixture_classes_with_weight_block_matches_finite_differences_off_mode() {
+        let theta_dim = 2;
+        let q = 1;
+        let num_classes = 3;
+        struct Toy {
+            a: [[f64; 2]; 2],
+            e: [f64; 2],
+            b: f64,
+            c: [f64; 2],
+            d: f64,
+        }
+        let toys = [
+            Toy {
+                a: [[3.0, 0.4], [0.4, 2.0]],
+                e: [0.3, -0.2],
+                b: 1.5,
+                c: [0.5, -0.3],
+                d: 0.2,
+            },
+            Toy {
+                a: [[2.0, -0.1], [-0.1, 4.0]],
+                e: [-0.4, 0.1],
+                b: 2.0,
+                c: [-0.2, 0.4],
+                d: -0.3,
+            },
+            Toy {
+                a: [[5.0, 0.2], [0.2, 1.0]],
+                e: [0.1, 0.3],
+                b: 0.8,
+                c: [0.1, 0.1],
+                d: 0.1,
+            },
+        ];
+        assert_eq!(toys.len(), num_classes);
+        let weights0 = [0.5_f64, 0.3, 0.2];
+        assert!((weights0.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+
+        let f = |toy: &Toy, theta: &[f64], eta_k: f64| -> f64 {
+            let dt = [theta[0] - toy.c[0], theta[1] - toy.c[1]];
+            let de = eta_k - toy.d;
+            0.5 * (dt[0] * (toy.a[0][0] * dt[0] + toy.a[0][1] * dt[1])
+                + dt[1] * (toy.a[1][0] * dt[0] + toy.a[1][1] * dt[1]))
+                + (toy.e[0] * dt[0] + toy.e[1] * dt[1]) * de
+                + 0.5 * toy.b * de * de
+        };
+        let f_theta_gradient = |toy: &Toy, theta: &[f64], eta_k: f64| -> Vec<f64> {
+            let dt = [theta[0] - toy.c[0], theta[1] - toy.c[1]];
+            let de = eta_k - toy.d;
+            vec![
+                toy.a[0][0] * dt[0] + toy.a[0][1] * dt[1] + toy.e[0] * de,
+                toy.a[1][0] * dt[0] + toy.a[1][1] * dt[1] + toy.e[1] * de,
+            ]
+        };
+        let f_eta_gradient = |toy: &Toy, theta: &[f64], eta_k: f64| -> f64 {
+            let dt = [theta[0] - toy.c[0], theta[1] - toy.c[1]];
+            let de = eta_k - toy.d;
+            toy.e[0] * dt[0] + toy.e[1] * dt[1] + toy.b * de
+        };
+
+        let theta0 = [0.9_f64, -0.6];
+        let etas0 = [0.7_f64, -0.5, 0.3];
+
+        // `M(theta, etas, weights)` directly from the toy closed forms, weights taken as free
+        // (not necessarily normalized-by-construction — `w(phi)` always renormalizes them, but
+        // the natural-space quotient-rule derivation this checks holds for any positive weights).
+        let merit_natural = |theta: &[f64], etas: &[f64], weights: &[f64]| -> f64 {
+            let log_weighted: Vec<f64> = toys
+                .iter()
+                .zip(etas)
+                .zip(weights)
+                .map(|((toy, &eta_k), w)| w.ln() - f(toy, theta, eta_k))
+                .collect();
+            let m = log_weighted
+                .iter()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+            -(m + sum_exp.ln())
+        };
+        let w_from_phi = |phi: &[f64]| -> Vec<f64> {
+            mantra_manifolds::ProbabilitySimplexPoint::from_coordinates(num_classes, phi)
+                .unwrap()
+                .probabilities
+        };
+        let merit_phi = |theta: &[f64], etas: &[f64], phi: &[f64]| -> f64 {
+            merit_natural(theta, etas, &w_from_phi(phi))
+        };
+        let phi0 = mantra_manifolds::ProbabilitySimplexPoint::new(weights0.to_vec())
+            .unwrap()
+            .coordinates()
+            .unwrap();
+        let free_dim = num_classes - 1;
+        assert_eq!(phi0.len(), free_dim);
+
+        // `combine_mixture_classes_with_weight_block`'s own inputs at `[theta0; etas0; weights0]`.
+        let f_values: Vec<f64> = toys
+            .iter()
+            .zip(&etas0)
+            .map(|(toy, &eta_k)| f(toy, &theta0, eta_k))
+            .collect();
+        let log_weighted: Vec<f64> = toys
+            .iter()
+            .zip(&f_values)
+            .zip(&weights0)
+            .map(|((_toy, f_k), w)| w.ln() - f_k)
+            .collect();
+        let m = log_weighted
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max);
+        let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+        let classes: Vec<MixtureClassState> = toys
+            .iter()
+            .zip(&etas0)
+            .zip(&log_weighted)
+            .zip(&weights0)
+            .map(|(((toy, &eta_k), a_k), &weight)| {
+                let responsibility = (a_k - m).exp() / sum_exp;
+                MixtureClassState {
+                    weight,
+                    responsibility,
+                    theta_gradient: f_theta_gradient(toy, &theta0, eta_k),
+                    eta_gradient: vec![f_eta_gradient(toy, &theta0, eta_k)],
+                    raw_blocks: ModelBlocks {
+                        theta_hessian: vec![
+                            vec![toy.a[0][0], toy.a[0][1]],
+                            vec![toy.a[1][0], toy.a[1][1]],
+                        ],
+                        cross: vec![vec![toy.e[0]], vec![toy.e[1]]],
+                        eta_hessian: vec![vec![toy.b]],
+                    },
+                }
+            })
+            .collect();
+
+        let chart = SimplexChart::new(&weights0).unwrap();
+        let (hub, phi_gradient) = combine_mixture_classes_with_weight_block(&classes, Some(&chart));
+        assert_eq!(hub.theta_hessian.len(), theta_dim + free_dim);
+        assert_eq!(phi_gradient.len(), free_dim);
+
+        // theta/eta gradient (unaffected by the weight block, same formula as the non-weight
+        // test) for the combined `d = theta_dim + num_classes*q + free_dim` gradient vector.
+        let mut theta_gradient = vec![0.0; theta_dim];
+        let mut eta_gradient = vec![0.0; num_classes * q];
+        for (k, class) in classes.iter().enumerate() {
+            for (t, g) in theta_gradient.iter_mut().zip(&class.theta_gradient) {
+                *t += class.responsibility * g;
+            }
+            eta_gradient[k] = class.responsibility * class.eta_gradient[0];
+        }
+        let analytic_gradient: Vec<f64> = theta_gradient
+            .iter()
+            .chain(&eta_gradient)
+            .chain(&phi_gradient)
+            .copied()
+            .collect();
+
+        let d = theta_dim + num_classes * q + free_dim;
+        let h = 1e-5;
+        let grad_at = |theta: &[f64], etas: &[f64], phi: &[f64]| -> Vec<f64> {
+            let weights = w_from_phi(phi);
+            let log_weighted: Vec<f64> = toys
+                .iter()
+                .zip(etas)
+                .zip(&weights)
+                .map(|((toy, &eta_k), w)| w.ln() - f(toy, theta, eta_k))
+                .collect();
+            let m = log_weighted
+                .iter()
+                .copied()
+                .fold(f64::NEG_INFINITY, f64::max);
+            let sum_exp: f64 = log_weighted.iter().map(|a| (a - m).exp()).sum();
+            let responsibilities: Vec<f64> = log_weighted
+                .iter()
+                .map(|a| (a - m).exp() / sum_exp)
+                .collect();
+            let mut g = vec![0.0; d];
+            for (k, (toy, &eta_k)) in toys.iter().zip(etas).enumerate() {
+                let p = responsibilities[k];
+                for (t, v) in g[..theta_dim]
+                    .iter_mut()
+                    .zip(f_theta_gradient(toy, theta, eta_k))
+                {
+                    *t += p * v;
+                }
+                g[theta_dim + k] = p * f_eta_gradient(toy, theta, eta_k);
+            }
+            // `d(merit)/d(phi_a)` at this exact `(theta, etas, phi)` point, via a nested central
+            // difference (no closed form is used here — reusing the analytic `dM/d(w_k)`/chart
+            // chaining under test would make this circular for the phi-phi block).
+            for a in 0..free_dim {
+                let mut phi_plus = phi.to_vec();
+                let mut phi_minus = phi.to_vec();
+                phi_plus[a] += h;
+                phi_minus[a] -= h;
+                g[theta_dim + num_classes * q + a] = (merit_phi(theta, etas, &phi_plus)
+                    - merit_phi(theta, etas, &phi_minus))
+                    / (2.0 * h);
+            }
+            g
+        };
+
+        let mut fd_gradient = vec![0.0; d];
+        for j in 0..d {
+            let mut theta_plus = theta0;
+            let mut etas_plus = etas0;
+            let mut phi_plus = phi0.clone();
+            let mut theta_minus = theta0;
+            let mut etas_minus = etas0;
+            let mut phi_minus = phi0.clone();
+            if j < theta_dim {
+                theta_plus[j] += h;
+                theta_minus[j] -= h;
+            } else if j < theta_dim + num_classes * q {
+                etas_plus[j - theta_dim] += h;
+                etas_minus[j - theta_dim] -= h;
+            } else {
+                phi_plus[j - theta_dim - num_classes * q] += h;
+                phi_minus[j - theta_dim - num_classes * q] -= h;
+            }
+            fd_gradient[j] = (merit_phi(&theta_plus, &etas_plus, &phi_plus)
+                - merit_phi(&theta_minus, &etas_minus, &phi_minus))
+                / (2.0 * h);
+        }
+        for i in 0..d {
+            assert!(
+                (analytic_gradient[i] - fd_gradient[i]).abs() < 1e-6,
+                "gradient[{i}]: analytic {} vs FD {}",
+                analytic_gradient[i],
+                fd_gradient[i]
+            );
+        }
+
+        let mut fd_hessian = vec![vec![0.0; d]; d];
+        for j in 0..d {
+            let mut theta_plus = theta0;
+            let mut etas_plus = etas0;
+            let mut phi_plus = phi0.clone();
+            let mut theta_minus = theta0;
+            let mut etas_minus = etas0;
+            let mut phi_minus = phi0.clone();
+            if j < theta_dim {
+                theta_plus[j] += h;
+                theta_minus[j] -= h;
+            } else if j < theta_dim + num_classes * q {
+                etas_plus[j - theta_dim] += h;
+                etas_minus[j - theta_dim] -= h;
+            } else {
+                phi_plus[j - theta_dim - num_classes * q] += h;
+                phi_minus[j - theta_dim - num_classes * q] -= h;
+            }
+            let g_plus = grad_at(&theta_plus, &etas_plus, &phi_plus);
+            let g_minus = grad_at(&theta_minus, &etas_minus, &phi_minus);
+            for i in 0..d {
+                fd_hessian[i][j] = (g_plus[i] - g_minus[i]) / (2.0 * h);
+            }
+        }
+
+        // Assemble the analytic `d x d` Hessian from `hub` (theta/phi hub, indices
+        // `[0..theta_dim)` and `[theta_dim + num_classes*q .. d)`) and `hub.eta_hessian`
+        // (indices `[theta_dim .. theta_dim + num_classes*q)`), mapping `hub`'s own internal
+        // `[theta; phi]` layout (`theta_hessian`/`cross` sized `(theta_dim+free_dim)`) into this
+        // test's `[theta; eta; phi]` layout.
+        let eta_dim = num_classes * q;
+        let mut analytic_hessian = vec![vec![0.0; d]; d];
+        for i in 0..theta_dim {
+            for j in 0..theta_dim {
+                analytic_hessian[i][j] = hub.theta_hessian[i][j];
+            }
+            for k in 0..eta_dim {
+                analytic_hessian[i][theta_dim + k] = hub.cross[i][k];
+                analytic_hessian[theta_dim + k][i] = hub.cross[i][k];
+            }
+            for a in 0..free_dim {
+                analytic_hessian[i][theta_dim + eta_dim + a] = hub.theta_hessian[i][theta_dim + a];
+                analytic_hessian[theta_dim + eta_dim + a][i] = hub.theta_hessian[i][theta_dim + a];
+            }
+        }
+        for k in 0..eta_dim {
+            for l in 0..eta_dim {
+                analytic_hessian[theta_dim + k][theta_dim + l] = hub.eta_hessian[k][l];
+            }
+            // The new `d²/d(w)d(eta)` block, chained through the chart: `hub.cross`'s rows
+            // `theta_dim..theta_dim+free_dim` are the `phi` rows.
+            for a in 0..free_dim {
+                let value = hub.cross[theta_dim + a][k];
+                analytic_hessian[theta_dim + eta_dim + a][theta_dim + k] = value;
+                analytic_hessian[theta_dim + k][theta_dim + eta_dim + a] = value;
+            }
+        }
+        for a in 0..free_dim {
+            for b in 0..free_dim {
+                analytic_hessian[theta_dim + eta_dim + a][theta_dim + eta_dim + b] =
+                    hub.theta_hessian[theta_dim + a][theta_dim + b];
+            }
+        }
+
+        for i in 0..d {
+            for j in 0..d {
+                assert!(
+                    (analytic_hessian[i][j] - fd_hessian[i][j]).abs()
+                        < 1e-4 * (1.0 + fd_hessian[i][j].abs()),
                     "H[{i}][{j}]: analytic {} vs FD {}",
                     analytic_hessian[i][j],
                     fd_hessian[i][j]
