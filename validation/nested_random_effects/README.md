@@ -21,7 +21,7 @@ existing `Occasion` level) is in progress; see the stage table for its own sub-p
 | 2a phase 3b-iii | Axis 2 kernel execution, analytical kernel: `simulate_subject_occasion_aware_with_period`/`occasion_aware_second_order_pass_with_fixed` genuinely period-aware (value-only, second-order, Gate B), combined occasion-OR-period reseed rule, Truncated scope and execution-time dose resolution explicitly rejected together with a period block | **Complete** — `f48cfe5` |
 | 2a phase 3b-iv | Axis 2 kernel execution, `generic_ode`: same three derivative orders threaded through `ode.rs`'s hand-inlined `random` map; fixed a pre-existing compile-time gap (the tape-vs-tree-walk cross-check's synthetic seed included occasion kappa but not period kappa, so any such model failed to compile at all) | **Complete** — `5307881` |
 | 2a phase 3b-v | Axis 2 downstream: CLI `simulate` threads a real period schedule (pure simulation); `evaluate_population_occasion_aware`, `occasion_information.rs`'s two entry points, the experimental joint fitter's closure, and stochastic simulation's latent draw all gained an explicit named rejection instead, since each depends on the occasion-only `LatentPrior`/`Sigma_latent` structure phase 4 generalizes | **Complete** — `cade412` |
-| 2a phase 4 | Axis 2 information: a period-level `Sigma_latent` block (3-way, mirroring `occasion_information.rs`'s Omega×Pi structure one tier deeper), replacing phase 3b-v's explicit rejections in `occasion_information.rs`, `occasion_population_closure.rs`, `occasion_fit.rs`, and `occasion_population.rs`'s per-subject mode search | Not started |
+| 2a phase 4 | Axis 2 information: a period-level `Sigma_latent` block (3-way, mirroring `occasion_information.rs`'s Omega×Pi structure one tier deeper), replacing phase 3b-v's explicit rejections in `occasion_information.rs`, `occasion_population_closure.rs`, `occasion_fit.rs`, and `occasion_population.rs`'s per-subject mode search | **Complete** — `2ee7c60`, `513510b`, `7a9f064`, `478c014`, `00142b6`, `61e960a` |
 | 2a phase 5 | Axis 2 fit-path: real Truncated-scope support for `block_elimination.rs` (the default `Rtr` optimizer), replacing phase 3b-iii's explicit rejection — `Full` scope only was never the goal, mirroring axis 1's `JointSimultaneous`-only scope limit as the interim state, not the end state | Not started |
 | 2a phase 6 | Axis 2 validation evidence: parameter recovery for a 3-tier synthetic model against an independent oracle, plus a naive (2-tier-collapsed) control | Not started |
 | 2b | Axis 1: group-level random effect above subject | Not started |
@@ -54,6 +54,56 @@ Six execution paths (value/second-order/Gate-B × 2 kernels) were threaded acros
 verified by finite-difference checks of the full latent gradient (including carry-over across a
 mid-occasion period switch and a reset) against the value-only pass, plus a Gate-B latent-block
 regression and a period-blind bit-for-bit regression.
+
+**Phase 4 completion note.** `LatentPrior` gained a third `Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)` tier
+(4-i), period-aware `_and_period` siblings for the per-subject carrier/mode-search functions
+(4-ii), a Rho sandwich in `occasion_information.rs`'s two expected-information entry points
+(4-iii), a `rho_log_cholesky` chart block threaded through `theta_parameter_names` and the
+occasion Laplace closure (4-iv), `JointLaplace` support in the population evaluator (4-vi, landed
+*before* 4-v — see below), and a Rho coordinate in `mantra-fit`'s shared `JointCoordinates` plus
+the experimental fitter's metric/chart-index mapping (4-v). Six commits, each independently
+`just check`-clean. Two things surfaced only during implementation, not visible from the stage
+table's own phase boundaries:
+
+- **A real ordering dependency between 4-v and 4-vi, not just a suggested one.** The experimental
+  fitter's own recovery test (`fit_trust_region_occasion_experimental`) calls
+  `evaluate_population_occasion_aware_with_cache` internally, so a genuine period-block recovery
+  test for 4-v cannot pass until 4-vi's rejection is lifted. Discovered when the fitter's converted
+  rejection test kept passing for the wrong reason (a different, still-existing rejection layer
+  downstream) — the two sub-phases were implemented and committed in the reverse order
+  (4-vi, then 4-v) to keep every commit's own test suite honestly passing at that commit, contrary
+  to the stage table's listed i–vi order.
+- **A coincident-boundary synthetic cohort leaves Pi and Rho statistically unidentifiable from each
+  other.** The first period-wired recovery-test cohort gave the occasion and period blocks the
+  identical "every dose" trigger, so occasion and period group boundaries coincided exactly and
+  `KAPPA_CL`/`KAPPA_PERIOD` became the same linear combination as far as the data could tell —
+  the fit made real progress but never converged. Fixed by genuinely nesting period within occasion
+  (`every_nth: 2` occasion boundaries, "every dose" period boundaries, matching `occasion_
+  information.rs`'s and `occasion_population_closure.rs`'s own period-wired fixtures), which also
+  converges more slowly than the occasion-only case from an equally-perturbed start (one more
+  variance-component block to move) and needed a larger iteration budget and looser gradient
+  tolerance than `moves_every_block_toward_truth`'s own defaults.
+
+Every phase-4-touched entry point stays `DerivativeScope::Full` only, confirmed to be unrelated to
+`OptimizerKind::JointSimultaneous` (a framing correction from a prior session's exploration: the
+stage table's "mirroring axis 1's `JointSimultaneous`-only scope limit" phrase was a forward-looking
+design analogy to axis 1's not-yet-built fitting path, not a real precedent — nothing in phase 4
+touches `joint_simultaneous.rs`). `block_elimination.rs`'s `Truncated`-scope path stays untouched
+and rejected, deferred to phase 5 as planned; its two `LatentPrior::new` call sites now pass an
+explicit `m = 0` with a comment noting they can never observe `m > 0` in practice.
+`LogdetGradientCandidate::OccasionBlockDirectionalContraction` (non-default, not validated as a
+production replacement) has no period-tier awareness at all and gets its own explicit rejection,
+separate from the default `CentralFiniteDifference` candidate's real support. Held-Rho (the
+analogue of issue #199's `pi_held`/`pi_free_dimension`) is explicitly out of scope, deferred
+alongside phase 5: no phase-4-touched path can reach a held-Rho model anyway
+(`reject_any_held` already guards every one of them), and production `Rtr`-path period support —
+held-Rho's only plausible consumer — doesn't exist until phase 5. A previously-unguarded gap
+surfaced along the way: `geometric_uncertainty_occasion.rs`'s `OccasionMetricField` relied
+transitively on `occasion_information.rs`'s now-removed blanket rejection and had none of its own;
+it gained a small defense-in-depth rejection instead of a silent Rho-less uncertainty metric.
+`crates/mantra-engine/src/simulate.rs`'s stochastic-simulation latent-draw rejection (issue #81
+Stage 2a, flagged already in the phase 3b-v note) is untouched and remains open — drawing from Rho
+was never phase-4-scoped work, a distinct concern from fitting/information.
 
 ## Why "nested etas and residuals" is not one thing
 

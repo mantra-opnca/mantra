@@ -623,16 +623,22 @@ period) rather than NONMEM's unbounded `$LEVEL` chain (no cited use case needs a
 Period effects are referenced by the ordinary `random_effect` expression leaf exactly like
 occasion effects, and are subject to the same likelihood-non-reachability rule.
 
-As of Stage 2a phase 2, a model declaring a period-level block on a Stage 2-supported kernel
-(one-compartment analytical, `generic_ode`) compiles successfully and its
-`ExecutableModelPlan::period_block`/`period_dimension()` are populated, and the per-record
-individual-value evaluators (`individual_values_with_kappa_and_period` and its second-order
-sibling `second_order_individual_values_with_kappa_and_period`) understand the nested
-`[eta; kappa; period]` coordinate. Execution over a subject's actual period schedule
-(`mantra_engine::occasion_execution`), the period-level information block, and fit-path support
-are later phases — every consumer that does not yet understand a period block must check
-`ExecutableModelPlan::period_block` and reject explicitly, the same discipline the occasion block
-established for issue #52.
+As of Stage 2a phase 4, a model declaring a period-level block on a Stage 2-supported kernel
+(one-compartment analytical, `generic_ode`) compiles successfully; its
+`ExecutableModelPlan::period_block`/`period_dimension()` are populated; kernel execution
+(`mantra_engine::occasion_execution`, all three derivative orders, over a subject's real nested
+`SubjectPeriodSchedule`) is genuinely period-aware; the declared prior
+`Sigma_latent = Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)` (`mantra_engine::latent_prior::LatentPrior`) covers the
+period-level `Ρ` tier; `occasion_information.rs`'s expected-information entry points sandwich a Rho
+block the same way they already sandwich Pi; and the `OccasionPopulationTreatment::JointLaplace`
+population objective/closure/experimental fitter (`mantra-fit`'s `occasion_fit.rs`, not part of the
+production optimizer surface) all support a period block. This is all `DerivativeScope::Full`
+only: the `Truncated`-scope path `block_elimination.rs` uses (the eventual default `Rtr` route) and
+the `OccasionPopulationTreatment::Composed` treatment's screened/truncated searches still reject a
+period block explicitly — real Truncated-scope support is Stage 2a phase 5, not yet landed. Held-Rho
+(fixing a period-level covariance cell, the analogue of issue #199's held-Pi) is also deferred to
+phase 5, since production `Rtr`-path period support — its only plausible consumer — does not exist
+yet either.
 
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an

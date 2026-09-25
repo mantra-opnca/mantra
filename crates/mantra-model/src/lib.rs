@@ -369,13 +369,14 @@ pub enum RandomEffectLevel {
     /// (`occasion_block()`).
     ///
     /// `compile()` builds a `CompiledPeriodBlock` for a `Period`-level block rather than rejecting
-    /// it (issue #81 Stage 2a phase 2); the per-record individual-value/initial-state evaluators
-    /// and the kernel-execution paths that thread a `SubjectPeriodSchedule` understand it (phases
-    /// 2-3b). Every remaining execution/information/fit path that does not yet extend its own
-    /// declared structure to a period tier must check `ExecutableModelPlan::period_block` and
-    /// reject explicitly (`occasion_information.rs`'s expected-information functions and the
-    /// experimental joint occasion fitter, pending phase 4; `block_elimination.rs`'s `Truncated`-
-    /// scope path, i.e. the default `Rtr` optimizer, pending phase 5) — see
+    /// it (issue #81 Stage 2a phase 2); the per-record individual-value/initial-state evaluators,
+    /// the kernel-execution paths that thread a `SubjectPeriodSchedule` (phases 2-3b), the declared
+    /// prior `Sigma_latent`'s Rho tier, `occasion_information.rs`'s expected-information functions,
+    /// and the `OccasionPopulationTreatment::JointLaplace` population objective/closure/
+    /// experimental fitter (phase 4) all understand it. The one remaining gap is
+    /// `DerivativeScope::Truncated` — `block_elimination.rs`'s path (the eventual default `Rtr`
+    /// optimizer) and `OccasionPopulationTreatment::Composed`'s screened/truncated searches still
+    /// check `ExecutableModelPlan::period_block` and reject explicitly, pending phase 5 — see
     /// `validation/nested_random_effects/README.md`'s stage table for the current phase boundary.
     Period(OccasionRule),
 }
