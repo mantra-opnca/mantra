@@ -349,7 +349,8 @@ pub struct IovLumpedDeclaration {
     pub group_etas: Vec<SemanticId>,
 }
 
-/// The level at which a random-effect block is drawn (issue #52).
+/// The level at which a random-effect block is drawn (issue #52; `Period` added for issue #81
+/// Stage 2a).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum RandomEffectLevel {
@@ -359,11 +360,29 @@ pub enum RandomEffectLevel {
     /// One draw per occasion group within a subject (inter-occasion variability), where occasions
     /// are defined by an event-triggered rule rather than a dataset occasion column.
     Occasion(OccasionRule),
+    /// One draw per period group nested *within* an occasion group (issue #81 Stage 2a):
+    /// bounds nesting depth at exactly three tiers (subject, occasion, period) rather than
+    /// NONMEM's unbounded `$LEVEL` chain — no cited use case in #81 needs a fourth tier, and the
+    /// Stage 1 README's own non-goal is "not committing to arbitrary-depth nesting up front."
+    /// Requires the model to also declare exactly one `Occasion`-level block; a `Period` block
+    /// with no parent `Occasion` block is rejected the same as a malformed chain.
+    ///
+    /// As of this declaration, only the grammar and structural-validation surface exist —
+    /// `compile()`/`occasion_block()` reject any model containing a `Period`-level block with an
+    /// explicit `Unsupported` error (issue #81 Stage 2a phase 1). Kernel execution, information,
+    /// and fit-path support land in a later phase once the nested carry-over/second-order-pass
+    /// generalization this requires has feasibility evidence (a dedicated spike, mirroring how
+    /// issue #81's own axis 1 RQ2 was de-risked before any production commitment).
+    Period(OccasionRule),
 }
 
 impl RandomEffectLevel {
     pub fn is_subject(&self) -> bool {
         matches!(self, Self::Subject)
+    }
+
+    pub fn is_period(&self) -> bool {
+        matches!(self, Self::Period(_))
     }
 }
 
@@ -10668,11 +10687,29 @@ impl ScientificModel {
 
     /// The occasion-level random-effect block, after validating its grammar (issue #52). At most
     /// one occasion-level block is supported.
+    ///
+    /// A `Period`-level block (issue #81 Stage 2a) is rejected outright here, whether or not an
+    /// `Occasion` block is also present — Stage 2a phase 1 declares the grammar but does not yet
+    /// implement period-aware execution, information, or fitting. This keeps every caller of
+    /// `occasion_block()` (which all predate `Period`) exhaustive over exactly `{None, occasion}`
+    /// without a silent drop or a panic.
     pub fn occasion_block(&self) -> Result<Option<&RandomEffectBlock>> {
+        if self
+            .random_effects
+            .iter()
+            .any(|block| block.level.is_period())
+        {
+            return Err(MantraError::Unsupported(
+                "period-level random-effect blocks are not yet supported (issue #81 Stage 2a \
+phase 1 declares the grammar only; execution/information/fit support is pending a feasibility \
+spike)"
+                    .into(),
+            ));
+        }
         let mut occasion_blocks = self
             .random_effects
             .iter()
-            .filter(|block| !block.level.is_subject());
+            .filter(|block| matches!(block.level, RandomEffectLevel::Occasion(_)));
         let Some(block) = occasion_blocks.next() else {
             return Ok(None);
         };
@@ -18984,6 +19021,78 @@ mod tests {
         ));
         let plan = load_value(&ode_value).unwrap().package.compile().unwrap();
         assert_eq!(plan.kappa_dimension(), 1);
+    }
+
+    /// Splices a fresh, unused period-level block into an existing fixture's scientific model
+    /// (issue #81 Stage 2a phase 1), mirroring `with_synthetic_occasion_block`'s convention. When
+    /// `with_occasion` is true, a synthetic occasion-level block is also spliced in first, so the
+    /// period block has a structurally valid parent to nest under — Stage 2a phase 1 rejects the
+    /// period block regardless, but this exercises both the "orphaned" and "parented" shapes.
+    fn with_synthetic_period_block(fixture_bytes: &[u8], with_occasion: bool) -> serde_json::Value {
+        let mut value = if with_occasion {
+            with_synthetic_occasion_block(fixture_bytes)
+        } else {
+            serde_json::from_slice(fixture_bytes).unwrap()
+        };
+        value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOP_SYNTHETIC",
+                "effects": ["KAPPA_PERIOD_SYNTHETIC"],
+                "covariance": [[0.01]],
+                "level": {
+                    "period": {
+                        "trigger": {"kind": "dose"},
+                        "sharing": {"mode": "independent"},
+                        "before_first_boundary": "own_occasion"
+                    }
+                }
+            }));
+        value
+    }
+
+    #[test]
+    fn period_level_block_is_rejected_with_no_parent_occasion_block() {
+        let value = with_synthetic_period_block(
+            include_bytes!("../../../fixtures/one_compartment_oral_iov_formulation.model.json"),
+            false,
+        );
+        // `load_model_package` validates at load time, so the rejection surfaces here already.
+        let error = load_value(&value).unwrap_err();
+        assert!(error.to_string().contains("period-level"), "{error}");
+    }
+
+    #[test]
+    fn period_level_block_is_rejected_alongside_a_parent_occasion_block() {
+        let value = with_synthetic_period_block(
+            include_bytes!("../../../fixtures/one_compartment_oral_iov_formulation.model.json"),
+            true,
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(error.to_string().contains("period-level"), "{error}");
+    }
+
+    #[test]
+    fn period_level_block_round_trips_through_serde_without_being_reachable_from_compile() {
+        // The grammar itself is real and schema-checkable even though Stage 2a phase 1 rejects
+        // every attempt to compile or validate a model that uses it.
+        let level = RandomEffectLevel::Period(OccasionRule {
+            trigger: OccasionTrigger::Dose {
+                every_nth: None,
+                administration_change: false,
+                tag_change: None,
+            },
+            sharing: OccasionSharing::Independent,
+            before_first_boundary: PreBoundaryPolicy::OwnOccasion,
+            missing_value: None,
+        });
+        assert!(!level.is_subject());
+        assert!(level.is_period());
+        let serialized = serde_json::to_value(&level).unwrap();
+        assert_eq!(serialized["period"]["sharing"]["mode"], "independent");
+        let round_tripped: RandomEffectLevel = serde_json::from_value(serialized).unwrap();
+        assert_eq!(round_tripped, level);
     }
 
     #[test]

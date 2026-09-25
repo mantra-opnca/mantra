@@ -188,6 +188,13 @@ pub fn resolve_held_parameters(
                 match &random_effect_block.level {
                     RandomEffectLevel::Subject => resolved.omega.push(group),
                     RandomEffectLevel::Occasion(_) => resolved.pi.push(group),
+                    RandomEffectLevel::Period(_) => {
+                        return Err(MantraError::Unsupported(
+                            "held-parameter requests are not yet supported for period-level \
+random-effect blocks (issue #81 Stage 2a phase 1)"
+                                .into(),
+                        ));
+                    }
                 }
             }
         }
