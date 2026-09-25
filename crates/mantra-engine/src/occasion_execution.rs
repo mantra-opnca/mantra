@@ -29,8 +29,8 @@ use crate::occasions::{
     SubjectPeriodSchedule,
 };
 use crate::ode::{
-    shift_kappa_blocks, zero_trailing_derivatives, CarryOverTracker, DerivativeScope, LiveSegments,
-    OccasionSecondOrderPass, OccasionSecondOrderRecord,
+    shift_kappa_blocks, CarryOverTracker, DerivativeScope, LiveSegments, OccasionSecondOrderPass,
+    OccasionSecondOrderRecord,
 };
 use crate::{
     propagate, record_nll_derivatives, record_nll_dual,
@@ -660,21 +660,25 @@ per occasion group, not per (occasion, period) pair"
             let embed_local = |local: SecondOrderDual, slot_map: &[usize]| match scope {
                 DerivativeScope::Full => local.embed(slot_map, width),
                 DerivativeScope::Truncated { .. } if local.gradient.len() == width => local,
-                DerivativeScope::Truncated { lookahead } => {
+                DerivativeScope::Truncated {
+                    lookahead,
+                    period_lookahead,
+                } => {
                     // `local`'s own width tells us what it carries: `q + r` for a kappa-only local
                     // (e.g. a dose context, deliberately period-blind — issue #99's dose-context
                     // keying stays occasion-group-only) or `q + r + s` for a period-aware
                     // individual-parameter/baseline seed (`period_slot_map`'s local layout,
                     // kappa then period). Kappa always lands at the *newest* kappa-window
-                    // position; a period tail, if present, always lands at the single fixed
-                    // position right after the *whole* kappa window (issue #81 Stage 2a phase 5 —
-                    // period never carries its own lookahead here).
+                    // position; a period tail, if present, always lands at the *last* block of the
+                    // (possibly windowed) period window, right after the whole kappa window
+                    // (issue #81 Stage 2a phase 7; `period_lookahead = 0` degenerates exactly to
+                    // the pre-phase-7 single fixed tail position).
                     let local_width = local.gradient.len();
                     let mut active: Vec<usize> = (0..q)
                         .chain(q + lookahead * r..q + (lookahead + 1) * r)
                         .collect();
                     if local_width > q + r {
-                        let period_tail = q + (lookahead + 1) * r;
+                        let period_tail = q + (lookahead + 1) * r + period_lookahead * s;
                         active.extend(period_tail..period_tail + (local_width - q - r));
                     }
                     local.embed(&active, width)
@@ -788,15 +792,20 @@ per occasion group, not per (occasion, period) pair"
             let mut sensitivities = Vec::new();
             let mut dropped_carry_over_sensitivity = Vec::new();
             let mut carry_over = CarryOverTracker::default();
-            let lookahead = match scope {
-                DerivativeScope::Full => 0,
-                DerivativeScope::Truncated { lookahead } => lookahead,
+            let (lookahead, period_lookahead) = match scope {
+                DerivativeScope::Full => (0, 0),
+                DerivativeScope::Truncated {
+                    lookahead,
+                    period_lookahead,
+                } => (lookahead, period_lookahead),
             };
             let kappa_window_width = (lookahead + 1) * r;
+            let period_window_width = (period_lookahead + 1) * s;
             let mut live = match scope {
                 DerivativeScope::Full => None,
                 DerivativeScope::Truncated { .. } => Some(LiveSegments::new(
                     lookahead,
+                    period_lookahead,
                     active_group,
                     active_period_group,
                 )),
@@ -832,7 +841,10 @@ per occasion group, not per (occasion, period) pair"
                         .as_ref()
                         .map(|live| live.groups.clone())
                         .unwrap_or_default(),
-                    live_period_group: live.as_ref().map(|live| live.period_group),
+                    live_period_groups: live
+                        .as_ref()
+                        .map(|live| live.period_groups.clone())
+                        .unwrap_or_default(),
                 });
                 Ok(())
             };
@@ -843,42 +855,53 @@ per occasion group, not per (occasion, period) pair"
                     // period) pair: integrate it under that pair's parameters before reseeding
                     // (issue #81 Stage 2a phase 3b's combined reseed rule — see
                     // `OccasionFeed::pop`'s own doc comment). The carry-over/live-segment
-                    // bookkeeping below is Truncated-scope-only (issue #81 Stage 2a phase 5): the
-                    // kappa window shifts, and is dropped from, only on a genuine occasion switch
-                    // — a period-only switch (occasion unchanged) leaves it untouched and only
-                    // resets the trailing period slot, since periods nest *inside* an occasion and
-                    // never carry their own lookahead here.
+                    // bookkeeping below is Truncated-scope-only: the kappa window shifts, and is
+                    // dropped from, only on a genuine occasion switch (issue #81 Stage 2a phase 5)
+                    // — a period-only switch (occasion unchanged) leaves it untouched. The period
+                    // window shifts on a period-only switch exactly like the kappa window's own
+                    // mechanism, but resets to a single fresh block on an occasion switch, since a
+                    // period group never spans two occasions (issue #81 Stage 2a phase 7).
                     propagate(&mut state, step.time.value, &cl, &v, ka.as_ref())?;
                     carry_over.observe([&state.gut, &state.central]);
                     let occasion_changed = group != active_group;
                     if let Some(live) = &mut live {
                         if occasion_changed {
-                            let dropped = carry_over.drop_at_switch(
+                            let mut dropped = carry_over.drop_at_switch(
                                 [&mut state.gut, &mut state.central],
                                 q,
                                 r,
                                 kappa_window_width,
                             );
-                            dropped_carry_over_sensitivity.push(dropped);
                             shift_kappa_blocks(&mut state.infusion_rate, q, r, kappa_window_width);
                             if s > 0 {
-                                zero_trailing_derivatives(&mut state.gut, q + kappa_window_width);
-                                zero_trailing_derivatives(
-                                    &mut state.central,
+                                let period_dropped = carry_over.merge_period_reset(
+                                    [&mut state.gut, &mut state.central],
                                     q + kappa_window_width,
+                                    period_window_width,
                                 );
-                                zero_trailing_derivatives(
+                                dropped = dropped.max(period_dropped);
+                                shift_kappa_blocks(
                                     &mut state.infusion_rate,
                                     q + kappa_window_width,
+                                    period_window_width,
+                                    period_window_width,
                                 );
                             }
+                            dropped_carry_over_sensitivity.push(dropped);
                             live.enter(group, period_group);
                         } else if s > 0 {
-                            zero_trailing_derivatives(&mut state.gut, q + kappa_window_width);
-                            zero_trailing_derivatives(&mut state.central, q + kappa_window_width);
-                            zero_trailing_derivatives(
+                            let dropped = carry_over.drop_period_at_switch(
+                                [&mut state.gut, &mut state.central],
+                                q + kappa_window_width,
+                                s,
+                                period_window_width,
+                            );
+                            dropped_carry_over_sensitivity.push(dropped);
+                            shift_kappa_blocks(
                                 &mut state.infusion_rate,
                                 q + kappa_window_width,
+                                s,
+                                period_window_width,
                             );
                             live.enter_period_only(period_group);
                         }
@@ -5259,7 +5282,10 @@ mod tests {
                 Some(&period_schedule),
                 &latent,
                 solver,
-                DerivativeScope::Truncated { lookahead: 0 },
+                DerivativeScope::Truncated {
+                    lookahead: 0,
+                    period_lookahead: 0,
+                },
                 0,
             )
             .unwrap();
@@ -5633,7 +5659,10 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
             None,
             &latent,
             solver,
-            DerivativeScope::Truncated { lookahead: 0 },
+            DerivativeScope::Truncated {
+                lookahead: 0,
+                period_lookahead: 0,
+            },
         )
         .unwrap();
         // Observation records: t = 1, 25, 31, 40, 51, 60 -> groups 0, 1, 1, 1, 2, 2. The records
@@ -5799,7 +5828,10 @@ outside the active segment and lookahead 0 keeps no carry-over, so it must be ex
             None,
             &latent,
             solver,
-            DerivativeScope::Truncated { lookahead: 0 },
+            DerivativeScope::Truncated {
+                lookahead: 0,
+                period_lookahead: 0,
+            },
         )
         .unwrap();
         // Observations at t = 1 (occasion 0), 9 and 12 (occasion 1, after the reset and the dose).

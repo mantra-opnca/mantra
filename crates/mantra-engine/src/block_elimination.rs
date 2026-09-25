@@ -103,20 +103,29 @@ pub(crate) fn washout_truncated_carrier(
         latent,
         generic_ode_solver,
         0,
+        0,
     )
 }
 
 /// Conditional NLL, gradient, and Hessian over the full latent vector from a truncated pass
-/// (`DerivativeScope::Truncated { lookahead }`), plus that pass's diagnostics. Each record's local
-/// slots map to global indices through its live segments; a pooled group appearing in two live
-/// segments accumulates both, which is the chain rule for a shared coordinate. At lookahead 0 the
-/// Hessian is arrow-shaped (issue #81 Stage 2a phase 5b: with a period block, one leaf per
-/// occasion group, each carrying its own nested period groups' rho slots too — see
-/// [`ArrowSchur::nested_with_period`]); at lookahead 1, for groups that never recur, it is
-/// block-tridiagonal in the kappa blocks with an eta border, with a period block's own rho slots
-/// nested exactly like the arrow-shaped case (issue #81 Stage 2a phase 5c) — the
-/// `EstimatingEquationJacobian` consuming it falls back to a dense solve for a period-block model
-/// rather than its own block-forward-substitution fast path (`Self::uniform`'s own doc comment).
+/// (`DerivativeScope::Truncated { lookahead, period_lookahead }`), plus that pass's
+/// `WashoutDiagnostics`. Each record's local slots map to global indices through its live
+/// segments; a pooled group appearing in two live segments accumulates both, which is the chain
+/// rule for a shared coordinate. At `lookahead = 0` the Hessian is arrow-shaped (issue #81 Stage
+/// 2a phase 5b: with a period block, one leaf per occasion group, each carrying its own nested
+/// period groups' rho slots too — see [`ArrowSchur::nested_with_period`]) *regardless of
+/// `period_lookahead`*, since a period window never straddles an occasion boundary (issue #81
+/// Stage 2a phase 7) and so never introduces coupling between two leaves; at `lookahead = 1`, for
+/// groups that never recur, it is block-tridiagonal in the kappa blocks with an eta border, with a
+/// period block's own rho slots nested exactly like the arrow-shaped case (issue #81 Stage 2a
+/// phase 5c) — the `EstimatingEquationJacobian` consuming it falls back to a dense solve for a
+/// period-block model rather than its own block-forward-substitution fast path (`Self::uniform`'s
+/// own doc comment). `period_lookahead > 0` (issue #81 Stage 2a phase 7) widens the period window
+/// the same way `lookahead > 0` widens the kappa window one tier up — every production call site
+/// still passes `0` (bit-for-bit unchanged); only `composed_latent_treatment`'s `CarryOverCheck`
+/// recheck pass uses a nonzero value, to see period-to-period carry-over the block pass itself
+/// truncates away.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn truncated_carrier(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -125,6 +134,7 @@ pub(crate) fn truncated_carrier(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
     lookahead: usize,
+    period_lookahead: usize,
 ) -> Result<(SubjectModeCarrier, WashoutDiagnostics)> {
     crate::hidden_markov::reject_arrow_structured(model, "truncated_carrier")?;
     let q = model.eta_dimension();
@@ -139,7 +149,10 @@ pub(crate) fn truncated_carrier(
         period_schedule,
         latent,
         generic_ode_solver,
-        DerivativeScope::Truncated { lookahead },
+        DerivativeScope::Truncated {
+            lookahead,
+            period_lookahead,
+        },
     )?;
     let mut observation_nll = 0.0;
     let mut gradient = vec![0.0; n];
@@ -662,8 +675,11 @@ pub fn evaluate_subject_occasion_aware_block_elimination(
 }
 
 /// The widest dual a block search with `direction` propagates. `s` (issue #81 Stage 2a phase 5b)
-/// is the period tail's own width, not windowed by `direction` (see `DerivativeScope`'s doc
-/// comment) — `0` degenerates exactly to the pre-phase-5b widths.
+/// is the period tail's own width at `period_lookahead = 0` — every production block search stays
+/// at that default (issue #81 Stage 2a phase 7 only widens the period window in
+/// `composed_latent_treatment`'s own recheck passes, which report their width separately), so this
+/// reported number is unaffected by the period window's now-real ability to widen. `0` degenerates
+/// exactly to the pre-phase-5b widths.
 pub(crate) fn direction_sensitivity_width(
     direction: BlockSearchDirection,
     q: usize,
@@ -707,7 +723,10 @@ pub(crate) fn truncated_gradient_jacobian_carrier(
         period_schedule,
         latent,
         generic_ode_solver,
-        DerivativeScope::Truncated { lookahead: 1 },
+        DerivativeScope::Truncated {
+            lookahead: 1,
+            period_lookahead: 0,
+        },
     )?;
     let mut observation_nll = 0.0;
     let mut gradient = vec![0.0; n];
@@ -1335,6 +1354,75 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         assert_eq!(truncated.hessian, full.hessian);
     }
 
+    /// Issue #81 Stage 2a phase 7: before this phase, a period-only switch contributed *no* entry
+    /// at all to `dropped_carry_over_sensitivity` — the exact gap `composed_latent_treatment`'s
+    /// module doc named ("a subject with real, uncaptured period-to-period carry-over reports a
+    /// clean check"). Four doses an hour apart (much shorter than this model's ~3.5 h half-life,
+    /// so real carry-over survives every switch) give one occasion switch (dose 2) and two
+    /// period-only switches (doses 1 and 3, issue #81's own `every_nth: 2` occasion / every-dose
+    /// period fixture). At the production default (`washout_truncated_carrier`, `lookahead =
+    /// period_lookahead = 0`) every one of the three switches now reports its own dropped-
+    /// sensitivity entry, and the two period-only ones are genuinely nonzero — not just present,
+    /// but actually flagging the carry-over a naive "period never needs a check" reading would
+    /// miss.
+    #[test]
+    fn a_period_only_switch_reports_its_own_nonzero_dropped_carry_over_sensitivity() {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let subject = period_iv_subject(4, 1.0, 3);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        assert_eq!(occasion_schedule.group_count(), 2);
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        assert_eq!(period_schedule.group_count(), 4);
+        let latent = [0.1, -0.15, 0.2, 0.1, -0.2, 0.15, -0.1];
+        let (_, diagnostics) = washout_truncated_carrier(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &latent,
+            Default::default(),
+        )
+        .unwrap();
+        // Before issue #81 Stage 2a phase 7 this vector held exactly 1 entry (the occasion switch
+        // at dose 2 only) — the two period-only switches (doses 1 and 3) were invisible to it.
+        assert_eq!(
+            diagnostics.dropped_carry_over_sensitivity.len(),
+            3,
+            "expected one entry per switch (occasion or period-only): {:?}",
+            diagnostics.dropped_carry_over_sensitivity
+        );
+        assert_eq!(
+            diagnostics.normalized_dropped_carry_over_sensitivity.len(),
+            3
+        );
+        // Every switch, including both period-only ones, reports a genuinely nonzero normalized
+        // sensitivity: with a 1 h redosing interval against a ~3.5 h half-life, the state truly
+        // still depends on the outgoing period's own rho when it gets dropped.
+        for (switch, &normalized) in diagnostics
+            .normalized_dropped_carry_over_sensitivity
+            .iter()
+            .enumerate()
+        {
+            assert!(
+                normalized.is_finite() && normalized > 1e-6,
+                "switch {switch}: normalized dropped sensitivity {normalized} should be clearly \
+nonzero under real carry-over"
+            );
+        }
+    }
+
     /// Issue #81 Stage 2a phase 5b: the truncated Hessian's period-extended arrow shape holds
     /// exactly — no cross-occasion kappa coupling, no cross-period rho coupling, and a genuine
     /// nonzero kappa-rho coupling exactly where a period nests in an occasion, zero for every
@@ -1727,6 +1815,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
                     &latent,
                     Default::default(),
                     lookahead,
+                    0,
                 )
                 .unwrap();
                 let full = full_carrier(&plan, &subject, &schedule, &latent);
@@ -1805,6 +1894,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &latent,
             Default::default(),
             2,
+            0,
         )
         .unwrap();
         assert_carriers_match(&covering, &full, 1e-12, "pooled, lookahead 2");
@@ -1818,6 +1908,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &latent,
             Default::default(),
             1,
+            0,
         )
         .unwrap();
         assert!(
@@ -1843,6 +1934,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &latent,
             Default::default(),
             0,
+            0,
         )
         .unwrap();
         let (banded, diagnostics) = truncated_carrier(
@@ -1853,6 +1945,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &latent,
             Default::default(),
             1,
+            0,
         )
         .unwrap();
         assert_eq!(diagnostics.dropped_carry_over_sensitivity.len(), 3);
@@ -1907,6 +2000,7 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             &latent,
             Default::default(),
             1,
+            0,
         )
         .unwrap();
         assert_carriers_match(&banded, &full, 1e-10, "washout, lookahead 1");

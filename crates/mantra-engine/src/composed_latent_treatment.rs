@@ -34,17 +34,22 @@
 //! independently would double a subject's budget), and structural marginalization trims a
 //! trailing occasion group's own nested periods along with it (the period schedule is rebuilt
 //! from the trimmed subject, since global period-group numbering shifts when trailing groups are
-//! cut away). **Known gap, not diagnosed:** unlike an occasion's own carry-over, a period's own
-//! washout truncation under `block_elimination` (a period never carries derivatives into the
-//! next period, at any `lookahead`, issue #81 Stage 2a phase 5a) has no `dropped_carry_over_
-//! sensitivity`-style diagnostic of its own — and, worse, `CarryOverCheck`'s nats/normalized-
-//! sensitivity checks cannot see it either: a deeper `lookahead` widens only the kappa window
-//! (`DerivativeScope::Truncated`'s own width formula has no `lookahead` dependence in its period
-//! term), so the "check" pass truncates period exactly as the block pass did. A subject with
-//! perfect kappa washout but real, uncaptured period-to-period carry-over reports a clean check
-//! regardless. A short inter-period gap is therefore a real, silently unreported approximation
-//! error today — exactly the failure mode occasion washout's own diagnostic exists to catch, with
-//! no period-tier analogue yet.
+//! cut away).
+//!
+//! **Period carry-over (issue #81 Stage 2a phase 7).** Every occasion switch still resets the
+//! period window to a single fresh block (a period never spans two occasions), but a period-only
+//! switch now genuinely windows and reports its own drop, the period-tier analogue of an
+//! occasion's own `dropped_carry_over_sensitivity`/`CarryOverTracker::drop_at_switch` mechanism
+//! (see `crate::ode::DerivativeScope::Truncated`'s doc and
+//! `CarryOverTracker::drop_period_at_switch`/`merge_period_reset`). `CarryOverCheck`'s two
+//! variants widen the period window to the same depth as their own kappa `lookahead` (`period_
+//! lookahead = 1` for `LookaheadOneStep`, covering every period group of the subject's largest
+//! single occasion for `FullWidthOneStep` — see `covering_period_lookahead`), so a subject with
+//! real, uncaptured period-to-period carry-over is no longer invisible to either check: before
+//! this phase, a period-only switch contributed *no* entry at all to `dropped_carry_over_
+//! sensitivity`, the exact failure mode occasion washout's own diagnostic exists to catch, with no
+//! period-tier analogue. Production `block_elimination` itself stays at `period_lookahead = 0`
+//! (bit-for-bit unchanged cost) — only the recheck passes above widen it.
 
 use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, cholesky_with_damping_floor, ExecutableModelPlan};
@@ -54,8 +59,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::block_elimination::{
     direction_sensitivity_width, evaluate_subject_occasion_aware_block_elimination,
-    segment_groups_increase, truncated_carrier, truncated_gradient_jacobian_carrier,
-    washout_truncated_carrier, BlockSearchDirection,
+    periods_nested_in_group, segment_groups_increase, truncated_carrier,
+    truncated_gradient_jacobian_carrier, washout_truncated_carrier, BlockSearchDirection,
 };
 use crate::occasion_execution::{
     conditional_nll_occasion_aware_gradient_hessian_and_period,
@@ -323,6 +328,11 @@ pub struct CarryOverErrorEstimate {
     /// Lookahead depth of the check carrier; covering every occasion segment for the full-width
     /// check, 1 for the lookahead check.
     pub lookahead: usize,
+    /// Period-lookahead depth of the check carrier (issue #81 Stage 2a phase 7), the period-tier
+    /// analogue of `lookahead` one tier deeper: covering every period group of the subject's
+    /// largest single occasion for the full-width check, 1 for the lookahead check. `0` for a
+    /// model with no period block.
+    pub period_lookahead: usize,
     /// `½ gᵀH⁻¹g` over the free coordinates.
     pub newton_decrement_nats: f64,
     /// `½ (logdet H₀ − logdet H)`, both full-width.
@@ -621,10 +631,17 @@ pub fn evaluate_subject_occasion_aware_composed(
                     error: None,
                 };
                 let max_normalized = attempt.max_normalized_dropped_carry_over_sensitivity();
+                // Issue #81 Stage 2a phase 7: the recheck's period-window depth pairs with its own
+                // kappa depth — full-width covers every period group of a subject's largest single
+                // occasion, exactly as it covers every occasion segment; lookahead-1 sees one
+                // period group of carry-over, symmetric with occasion.
                 let estimate_depth = match check {
                     CarryOverCheck::NormalizedSensitivity { .. } => None,
-                    CarryOverCheck::FullWidthOneStep { .. } => Some(covering_lookahead(schedule)),
-                    CarryOverCheck::LookaheadOneStep { .. } => Some(1),
+                    CarryOverCheck::FullWidthOneStep { .. } => Some((
+                        covering_lookahead(schedule),
+                        covering_period_lookahead(schedule, period_schedule),
+                    )),
+                    CarryOverCheck::LookaheadOneStep { .. } => Some((1, 1)),
                 };
                 // One entry per occasion switch the truncation dropped carry-over at.
                 let tolerance = check.resolve_tolerance(outcome.dropped.len());
@@ -640,7 +657,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                         group: distance_group,
                         prior_standard_deviations: distance,
                     });
-                } else if let Some(lookahead) = estimate_depth {
+                } else if let Some((lookahead, period_lookahead)) = estimate_depth {
                     match estimate_carry_over_error(
                         model,
                         subject,
@@ -651,6 +668,7 @@ pub fn evaluate_subject_occasion_aware_composed(
                         &prior_precision,
                         &period_prior_precision,
                         lookahead,
+                        period_lookahead,
                         generic_ode_solver,
                     ) {
                         Ok(estimate) => {
@@ -825,6 +843,23 @@ fn covering_lookahead(schedule: &SubjectOccasionSchedule) -> usize {
     schedule.occasions.len().saturating_sub(1)
 }
 
+/// A period-lookahead depth that keeps every period group of any single occasion group live at
+/// once (issue #81 Stage 2a phase 7) — the period-tier analogue of [`covering_lookahead`], one
+/// tier deeper. A period window never straddles an occasion boundary (`DerivativeScope::
+/// Truncated`'s own doc), so covering the *largest* single occasion's own period-group count is
+/// enough to make the period tail exact for every occasion, not just the largest one: a smaller
+/// occasion's period window still only ever holds real (non-`None`) entries up to its own count.
+fn covering_period_lookahead(
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+) -> usize {
+    periods_nested_in_group(schedule, period_schedule, schedule.group_count())
+        .iter()
+        .map(|periods| periods.len().saturating_sub(1))
+        .max()
+        .unwrap_or(0)
+}
+
 /// Why a nats-scale estimate rejects the block result, if it does. An estimate whose curvature
 /// needed damping is never trusted, whatever the tolerance.
 fn estimate_rejection(estimate: &CarryOverErrorEstimate, tolerance: f64) -> Option<FallbackReason> {
@@ -855,6 +890,7 @@ fn estimate_carry_over_error(
     prior_precision: &[f64],
     period_prior_precision: &[f64],
     lookahead: usize,
+    period_lookahead: usize,
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<CarryOverErrorEstimate> {
     let q = model.eta_dimension();
@@ -868,6 +904,7 @@ fn estimate_carry_over_error(
         &block.mode,
         generic_ode_solver,
         lookahead,
+        period_lookahead,
     )?;
     // The block's own logdet, recovered from its Laplace value: `L = f + ½logdet − ½n·ln 2π`.
     let block_logdet = 2.0 * (block.laplace_nll - block.conditional_nll)
@@ -912,6 +949,7 @@ fn estimate_carry_over_error(
     let logdet_nats = 0.5 * (block_logdet - logdet_from_cholesky(&full_lower));
     Ok(CarryOverErrorEstimate {
         lookahead,
+        period_lookahead,
         newton_decrement_nats,
         logdet_nats,
         estimated_nats_error: newton_decrement_nats + logdet_nats,
@@ -2255,11 +2293,12 @@ mod tests {
     /// periods 0-1, `every_nth: 2`/`"every dose"`), then two trailing unsampled doses (occasion 1,
     /// periods 2-3) — the direct period-wired analogue of
     /// `structural_then_block_matches_joint_laplace_under_washout`, on the same weekly (168 h)
-    /// spacing that test uses so the periods' *own* washout truncation (issue #81 Stage 2a phase
-    /// 5a: a period, unlike an occasion, never carries derivatives into the next period at any
-    /// lookahead, so a short inter-period gap is a real, undiagnosed approximation this test does
-    /// not intend to exercise — carry-over ≈ exp(-0.2·168) ≈ 1e-15 here, same as the occasion
-    /// case) stays negligible, isolating marginalization's own zero-cost claim.
+    /// spacing that test uses so the periods' *own* washout truncation (at the production default
+    /// `period_lookahead = 0`, issue #81 Stage 2a phase 7) stays negligible by genuine washout —
+    /// carry-over ≈ exp(-0.2·168) ≈ 1e-15 here, same as the occasion case — isolating
+    /// marginalization's own zero-cost claim rather than exercising period carry-over itself (see
+    /// `a_period_only_switch_reports_its_own_nonzero_dropped_carry_over_sensitivity` in
+    /// `block_elimination` for that).
     #[test]
     fn structural_marginalization_trims_a_trailing_periods_own_occasion_group() {
         let plan = iv_iov_period_plan(
@@ -2339,6 +2378,65 @@ mod tests {
                 reference.mode
             );
         }
+    }
+
+    /// Issue #81 Stage 2a phase 7, end to end through `evaluate_subject_occasion_aware_composed`
+    /// (the entry point `mantra diagnostics` uses): `LookaheadOneStep`'s recheck carrier now widens
+    /// the period window to `period_lookahead = 1` alongside its existing kappa `lookahead = 1`,
+    /// and the returned `CarryOverErrorEstimate` reports it. Same fast-redosing (1 h) period-block
+    /// subject as `a_period_only_switch_reports_its_own_nonzero_dropped_carry_over_sensitivity`
+    /// (`block_elimination`'s own kernel-level proof), so real period-to-period carry-over is
+    /// present for the estimate to react to, not just structurally reachable. Uses
+    /// `LookaheadJacobian` rather than the default `TruncatedHessian` direction: this fixture's
+    /// strong carry-over makes `TruncatedHessian`'s line search exhaust on the first step from a
+    /// zero start, a block-search robustness question unrelated to this phase's own fix.
+    #[test]
+    fn lookahead_recheck_widens_the_period_window_too() {
+        let plan = iv_iov_period_plan(
+            Kernel::Analytical,
+            0.2,
+            0.3,
+            0.25,
+            Residual::Proportional(0.1),
+        );
+        let subject = period_iv_subject(4, 1.0, 3);
+        let occasion_schedule =
+            build_subject_schedule(&plan.occasion_block.as_ref().unwrap().rule, &subject).unwrap();
+        let period_schedule = build_subject_period_schedule(
+            &occasion_schedule,
+            &plan.period_block.as_ref().unwrap().rule,
+            &subject,
+        )
+        .unwrap();
+        let treatment = CarryOverTreatment::BlockElimination {
+            check: CarryOverCheck::LookaheadOneStep {
+                tolerance: CarryOverTolerance::Absolute { nats: 1e6 },
+            },
+            direction: BlockSearchDirection::LookaheadJacobian,
+            mode_guard: None,
+        };
+        let result = evaluate_subject_occasion_aware_composed(
+            &plan,
+            &subject,
+            &occasion_schedule,
+            Some(&period_schedule),
+            &policy(false, None, treatment),
+            1e-4,
+            300,
+            Default::default(),
+        )
+        .unwrap();
+        let estimate = estimate_of(&result);
+        assert_eq!(estimate.lookahead, 1);
+        assert_eq!(estimate.period_lookahead, 1);
+        assert!(estimate.estimated_nats_error.is_finite());
+        assert!(estimate
+            .tail_normalized_dropped_carry_over_sensitivity
+            .is_finite());
+        assert_eq!(
+            estimate.damping, 0.0,
+            "recheck curvature should be positive definite here"
+        );
     }
 
     #[test]
@@ -3073,6 +3171,7 @@ mod tests {
     fn an_estimate_needing_damping_is_never_trusted() {
         let estimate = |damping: f64, error: f64| CarryOverErrorEstimate {
             lookahead: 1,
+            period_lookahead: 0,
             newton_decrement_nats: error,
             logdet_nats: 0.0,
             estimated_nats_error: error,

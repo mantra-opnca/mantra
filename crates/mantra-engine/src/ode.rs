@@ -6341,19 +6341,20 @@ pub(crate) struct OccasionSecondOrderRecord {
     /// the active group last (`lookahead + 1` entries; `None` before that many segments exist).
     /// Empty for the full pass, whose duals are already indexed globally.
     pub live_groups: Vec<Option<usize>>,
-    /// The period group owning `dual`'s single trailing period slot block (issue #81 Stage 2a
-    /// phase 5) — period never carries its own lookahead (see `DerivativeScope`'s doc comment), so
-    /// unlike `live_groups` there is exactly one of these, not one per window position. `None` for
-    /// the full pass (already indexed globally) or wherever the model has no period block.
-    pub live_period_group: Option<usize>,
+    /// The active occasion's live period groups owning `dual`'s trailing period slot blocks,
+    /// oldest first (issue #81 Stage 2a phase 7: a window, like `live_groups`, rather than the
+    /// pre-phase-7 single entry). `None` for the full pass (already indexed globally) or wherever
+    /// the model has no period block.
+    pub live_period_groups: Vec<Option<usize>>,
 }
 
 impl OccasionSecondOrderRecord {
     /// For a truncated pass's record: the global latent index of each local dual slot, or `None`
-    /// for a kappa slot with no segment yet (its derivatives are exactly zero). `s == 0` (no
-    /// period block) degenerates exactly to the pre-phase-5 kappa-only mapping — `kappa_groups` is
-    /// the subject's total occasion-group count `K`, needed to place the period slot after the
-    /// *entire* kappa block, mirroring `period_slot_map`'s global-storage convention.
+    /// for a kappa or period slot with no segment yet (its derivatives are exactly zero). `s == 0`
+    /// (no period block) degenerates exactly to the pre-phase-5 kappa-only mapping —
+    /// `kappa_groups` is the subject's total occasion-group count `K`, needed to place a period
+    /// slot after the *entire* kappa block, mirroring `period_slot_map`'s global-storage
+    /// convention.
     pub(crate) fn global_slots(
         &self,
         q: usize,
@@ -6366,10 +6367,12 @@ impl OccasionSecondOrderRecord {
             slots.extend((0..r).map(|offset| group.map(|group| q + group * r + offset)));
         }
         if s > 0 {
-            slots.extend((0..s).map(|offset| {
-                self.live_period_group
-                    .map(|period_group| q + r * kappa_groups + period_group * s + offset)
-            }));
+            for period_group in &self.live_period_groups {
+                slots.extend((0..s).map(|offset| {
+                    period_group
+                        .map(|period_group| q + r * kappa_groups + period_group * s + offset)
+                }));
+            }
         }
         slots
     }
@@ -6381,64 +6384,94 @@ pub(crate) enum DerivativeScope {
     /// Every dual at the subject's global width `q + r·K` (`+ s·M` with a period block, issue #81
     /// Stage 2a phase 5): exact carry-over.
     Full,
-    /// Every dual at local width `q + (lookahead + 1)·r + s`: `[eta; kappa of the last
-    /// lookahead + 1 occasion segments; the single active period's own period-kappa]`. The kappa
-    /// window behaves exactly as it did before issue #81 Stage 2a phase 5 (unaffected by a period
-    /// switch that isn't also an occasion switch — periods nest *inside* an occasion, so kappa
-    /// does not change until the occasion does); the trailing period block is always exactly the
-    /// *current* period's own slots, reset at every period switch regardless of whether the
-    /// occasion also switched (period never carries its own lookahead — a period is the fine-
-    /// grained tier here, and phase 5 does not extend carry-over to it). `s = 0` degenerates
-    /// exactly to the pre-phase-5 `q + (lookahead + 1)·r`. At an occasion switch the oldest kappa
-    /// block is dropped (and reported) and the rest shift one block older, the entering group
-    /// taking the last one, and the period tail is also reset (an occasion switch always starts a
-    /// fresh period sub-schedule too); at a period-only switch only the period tail resets. See
-    /// `CarryOverTracker::drop_at_switch` and `LiveSegments::enter`/`enter_period_only`.
-    Truncated { lookahead: usize },
+    /// Every dual at local width `q + (lookahead + 1)·r + (period_lookahead + 1)·s`: `[eta; kappa
+    /// of the last lookahead + 1 occasion segments; period-kappa of the last period_lookahead + 1
+    /// period groups within the *current* occasion]`. The kappa window behaves exactly as it did
+    /// before issue #81 Stage 2a phase 5 (unaffected by a period switch that isn't also an
+    /// occasion switch — periods nest *inside* an occasion, so kappa does not change until the
+    /// occasion does). The period window (issue #81 Stage 2a phase 7) genuinely widens with
+    /// `period_lookahead` across a *period-only* switch, exactly mirroring the kappa window one
+    /// tier deeper — but it is reset to a single fresh block at every *occasion* switch rather than
+    /// shifted, never straddling an occasion boundary: a period group belongs to exactly one
+    /// occasion group by construction (`periods_nested_in_group`), and `ArrowSchur::nested_with_
+    /// period`'s leaf structure assumes every live period slot at any time belongs to the single
+    /// current occasion's own leaf, which a period window confined within one occasion preserves
+    /// exactly. `s = 0` degenerates exactly to the pre-phase-5 `q + (lookahead + 1)·r`;
+    /// `period_lookahead = 0` degenerates exactly to the pre-phase-7 single-block-always-reset
+    /// period tail. At an occasion switch the oldest kappa block is dropped (and reported) and the
+    /// rest shift one block older, the entering group taking the last one, and the period window is
+    /// reset fresh (an occasion switch always starts a new period sub-schedule too); at a
+    /// period-only switch the period window's oldest block is dropped (and reported) and the rest
+    /// shift one block older, exactly like the kappa window's own mechanism. See
+    /// `CarryOverTracker::drop_at_switch`/`drop_period_at_switch` and
+    /// `LiveSegments::enter`/`enter_period_only`.
+    Truncated {
+        lookahead: usize,
+        period_lookahead: usize,
+    },
 }
 
 impl DerivativeScope {
     pub(crate) fn width(self, q: usize, r: usize, s: usize, n: usize) -> usize {
         match self {
             DerivativeScope::Full => n,
-            DerivativeScope::Truncated { lookahead } => q + (lookahead + 1) * r + s,
+            DerivativeScope::Truncated {
+                lookahead,
+                period_lookahead,
+            } => q + (lookahead + 1) * r + (period_lookahead + 1) * s,
         }
     }
 }
 
 /// The (occasion, period) pairs owning a truncated pass's kappa/period slot blocks, oldest first
-/// (issue #52 Stage 2, extended by issue #81 Stage 2a phase 5). `period_groups` is always the
-/// same length as `groups`; its entries are unread wherever `s == 0`.
+/// (issue #52 Stage 2, extended by issue #81 Stage 2a phases 5 and 7). `period_groups` is a
+/// separate window from `groups` (issue #81 Stage 2a phase 7: it can hold more than one live
+/// period group, confined to the current occasion — see `DerivativeScope::Truncated`'s doc); its
+/// entries are unread wherever `s == 0`.
 #[derive(Debug, Clone)]
 pub(crate) struct LiveSegments {
     pub groups: Vec<Option<usize>>,
-    /// The single active period's own group index (issue #81 Stage 2a phase 5) — not windowed by
-    /// `lookahead` like `groups` is, since period never carries its own carry-over here.
-    pub period_group: usize,
+    /// The active occasion's live period groups, oldest first, the active one last (issue #81
+    /// Stage 2a phase 7) — reset to a single fresh entry at every occasion switch, shifted like
+    /// `groups` at every period-only switch.
+    pub period_groups: Vec<Option<usize>>,
+    period_lookahead: usize,
 }
 
 impl LiveSegments {
-    pub(crate) fn new(lookahead: usize, first_group: usize, first_period_group: usize) -> Self {
+    pub(crate) fn new(
+        lookahead: usize,
+        period_lookahead: usize,
+        first_group: usize,
+        first_period_group: usize,
+    ) -> Self {
         let mut groups = vec![None; lookahead];
         groups.push(Some(first_group));
+        let mut period_groups = vec![None; period_lookahead];
+        period_groups.push(Some(first_period_group));
         Self {
             groups,
-            period_group: first_period_group,
+            period_groups,
+            period_lookahead,
         }
     }
 
-    /// An occasion switch: shifts the kappa window exactly as before issue #81 Stage 2a phase 5
-    /// and also takes the entering pair's period group, since an occasion switch always starts a
-    /// fresh period sub-schedule too.
+    /// An occasion switch: shifts the kappa window exactly as before issue #81 Stage 2a phase 5,
+    /// and resets the period window to a single fresh entry (issue #81 Stage 2a phase 7) — an
+    /// occasion switch always starts a new period sub-schedule, so nothing from the outgoing
+    /// occasion's own period window carries into it.
     pub(crate) fn enter(&mut self, group: usize, period_group: usize) {
         self.groups.remove(0);
         self.groups.push(Some(group));
-        self.period_group = period_group;
+        self.period_groups = vec![None; self.period_lookahead];
+        self.period_groups.push(Some(period_group));
     }
 
-    /// A period-only switch (occasion unchanged): the kappa window is untouched.
+    /// A period-only switch (occasion unchanged): the kappa window is untouched; the period window
+    /// shifts exactly like the kappa window's own mechanism (issue #81 Stage 2a phase 7).
     pub(crate) fn enter_period_only(&mut self, period_group: usize) {
-        self.period_group = period_group;
+        self.period_groups.remove(0);
+        self.period_groups.push(Some(period_group));
     }
 }
 
@@ -6488,25 +6521,25 @@ impl CarryOverTracker {
         }
     }
 
-    /// Records the switch's dropped derivatives — the oldest kappa slot block `q..q + r` — and
-    /// shifts the remaining kappa blocks one block older, leaving the last block zero for the
-    /// entering group ([`shift_kappa_blocks`]), within the kappa window's own extent
-    /// `kappa_window_width = (lookahead + 1)·r` (issue #81 Stage 2a phase 5: a trailing period
-    /// slot beyond that extent, if any, is untouched — a separate concern the caller handles with
-    /// [`zero_trailing_derivatives`]). Returns the largest raw dropped *gradient* norm
-    /// (`dropped_carry_over_sensitivity`'s established meaning).
-    pub(crate) fn drop_at_switch<'a>(
-        &mut self,
+    /// Shared by every axis/caller below (issue #81 Stage 2a phase 7 sets aside this file's own
+    /// "duplicate rather than genericize" convention here, since the kappa and period axes — and an
+    /// occasion switch's full-window period reset — are now the identical computation over
+    /// different windows): the largest raw dropped *gradient* norm and the per-compartment "both
+    /// orders" (gradient-or-Hessian) norm for the block `[prefix, prefix + block)`, judged against
+    /// the window `[prefix, prefix + window_width)`, then shifts that window one block older via
+    /// [`shift_kappa_blocks`] (`block == window_width` drops the *entire* window at once, exactly
+    /// [`zero_trailing_derivatives`]`(dual, prefix)`'s effect — an occasion switch's period reset).
+    fn block_drop_metric<'a>(
         compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
-        q: usize,
-        r: usize,
-        kappa_window_width: usize,
-    ) -> f64 {
-        let oldest = |i: usize| i >= q && i < q + r;
+        prefix: usize,
+        block: usize,
+        window_width: usize,
+    ) -> (f64, Vec<f64>) {
+        let oldest = |i: usize| i >= prefix && i < prefix + block;
         let mut first_order = Vec::new();
         let mut both_orders = Vec::new();
         for compartment in compartments {
-            let gradient_norm = compartment.gradient[q..q + r]
+            let gradient_norm = compartment.gradient[prefix..prefix + block]
                 .iter()
                 .map(|g| g * g)
                 .sum::<f64>()
@@ -6525,10 +6558,76 @@ impl CarryOverTracker {
                 .sqrt();
             first_order.push(gradient_norm);
             both_orders.push(gradient_norm.max(hessian_norm));
-            shift_kappa_blocks(compartment, q, r, kappa_window_width);
+            shift_kappa_blocks(compartment, prefix, block, window_width);
         }
+        (first_order.into_iter().fold(0.0_f64, f64::max), both_orders)
+    }
+
+    /// Records the switch's dropped derivatives — the oldest kappa slot block `q..q + r` — and
+    /// shifts the remaining kappa blocks one block older, leaving the last block zero for the
+    /// entering group, within the kappa window's own extent `kappa_window_width =
+    /// (lookahead + 1)·r` (issue #81 Stage 2a phase 5: a trailing period window beyond that extent,
+    /// if any, is untouched — a separate concern the caller handles with
+    /// [`Self::drop_period_at_switch`]/[`Self::merge_period_reset`], issue #81 Stage 2a phase 7).
+    /// Returns the largest raw dropped *gradient* norm (`dropped_carry_over_sensitivity`'s
+    /// established meaning) and pushes this switch's own per-compartment entry.
+    pub(crate) fn drop_at_switch<'a>(
+        &mut self,
+        compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
+        q: usize,
+        r: usize,
+        kappa_window_width: usize,
+    ) -> f64 {
+        let (max_first_order, both_orders) =
+            Self::block_drop_metric(compartments, q, r, kappa_window_width);
         self.per_switch.push(both_orders);
-        first_order.into_iter().fold(0.0_f64, f64::max)
+        max_first_order
+    }
+
+    /// A period-only switch (issue #81 Stage 2a phase 7): drops the period window's oldest block
+    /// and shifts the rest, exactly mirroring [`Self::drop_at_switch`]'s kappa mechanism one tier
+    /// deeper. A period-only switch has no occasion-switch counterpart for this same subject
+    /// timestep, so this pushes its own new per-switch entry.
+    pub(crate) fn drop_period_at_switch<'a>(
+        &mut self,
+        compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
+        period_prefix: usize,
+        s: usize,
+        period_window_width: usize,
+    ) -> f64 {
+        let (max_first_order, both_orders) =
+            Self::block_drop_metric(compartments, period_prefix, s, period_window_width);
+        self.per_switch.push(both_orders);
+        max_first_order
+    }
+
+    /// An occasion switch's period-window reset (issue #81 Stage 2a phase 7): the *entire* period
+    /// window, not just its oldest block, is discarded (occasion switches never carry a period
+    /// window across the boundary — see `DerivativeScope::Truncated`'s doc). Merges this drop,
+    /// compartment by compartment, into the entry [`Self::drop_at_switch`] just pushed for this
+    /// same switch (element-wise max) rather than appending a new one, so one switch still produces
+    /// exactly one `dropped_carry_over_sensitivity` entry.
+    pub(crate) fn merge_period_reset<'a>(
+        &mut self,
+        compartments: impl IntoIterator<Item = &'a mut SecondOrderDual>,
+        period_prefix: usize,
+        period_window_width: usize,
+    ) -> f64 {
+        let (max_first_order, both_orders) = Self::block_drop_metric(
+            compartments,
+            period_prefix,
+            period_window_width,
+            period_window_width,
+        );
+        match self.per_switch.last_mut() {
+            Some(last) => {
+                for (existing, new) in last.iter_mut().zip(&both_orders) {
+                    *existing = existing.max(*new);
+                }
+            }
+            None => self.per_switch.push(both_orders),
+        }
+        max_first_order
     }
 
     /// The normalized per-switch values. A compartment with zero peak can only have dropped a zero
@@ -6578,19 +6677,22 @@ impl CarryOverTracker {
 /// *outgoing* group's `random` map, and only then is the map rebuilt for the entering group, so
 /// the interval ending at the switch belongs to the group whose occasion it is.
 ///
-/// With `DerivativeScope::Truncated { lookahead }` this is instead issue #52 Stage 2's truncated
-/// pass, which departs from (2): it seeds every dual at local width `q + (lookahead + 1)·r + s` —
-/// eta in slots `0..q`, the last `lookahead + 1` occasion segments' own kappa after it, the
-/// *active* occasion's last, then the single active period's own period-kappa in a fixed tail
-/// slot that is *not* windowed by `lookahead` (issue #81 Stage 2a phase 5 generalizes this one
-/// tier: `s = 0` degenerates exactly to the pre-phase-5 `q + (lookahead + 1)·r`) — and at each
-/// switch, after advancing under the outgoing pair, drops every compartment's derivatives in the
-/// oldest kappa block and shifts the rest one block older before the entering group takes the
-/// last block, *if* the occasion changed; the period tail resets at every switch that changes the
-/// period (including one caused by an occasion switch), independent of whether the kappa window
-/// itself moved. With `lookahead = 0` (`block_elimination`) that drops exactly the carried-over
-/// state's dependence on the earlier occasion's kappa and the earlier period's period-kappa: exact
-/// once each has washed out, an approximation (reported per occasion switch) otherwise.
+/// With `DerivativeScope::Truncated { lookahead, period_lookahead }` this is instead issue #52
+/// Stage 2's truncated pass, which departs from (2): it seeds every dual at local width
+/// `q + (lookahead + 1)·r + (period_lookahead + 1)·s` — eta in slots `0..q`, the last
+/// `lookahead + 1` occasion segments' own kappa after it (the *active* occasion's last), then the
+/// last `period_lookahead + 1` period groups *within the active occasion* (issue #81 Stage 2a
+/// phase 5 introduced this tier at a fixed single-block width; phase 7 gave it the same genuine
+/// window `lookahead` already had: `s = 0` and `period_lookahead = 0` each degenerate exactly to
+/// their own pre-phase width) — and at each switch, after advancing under the outgoing pair, drops
+/// every compartment's derivatives in the oldest kappa block and shifts the rest one block older
+/// before the entering group takes the last block, *if* the occasion changed (the period window
+/// resets to a single fresh block at the same time, since a period group never spans two
+/// occasions); at a period-only switch the period window's own oldest block drops and the rest
+/// shift, exactly mirroring the kappa mechanism one tier deeper. With `lookahead =
+/// period_lookahead = 0` (`block_elimination`'s production default) that drops exactly the
+/// carried-over state's dependence on the earlier occasion's kappa and the earlier period's
+/// period-kappa: exact once each has washed out, an approximation (reported per switch) otherwise.
 /// `fixed_dim` (issue #52 Stage 4) prepends that many live fixed-effect coordinates, seeded
 /// through their domain charts exactly like `seed_joint_second_order`, so every dual runs at
 /// width `fixed_dim + q + r·K` in the order `[fixed_log; eta; kappa_group_0; ...]`; `0` is the
@@ -6688,7 +6790,7 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                 for (offset, id) in occasion_block.kappa_ids.iter().cloned().enumerate() {
                     // The kappa window is unaffected by a period-only switch (issue #81 Stage 2a
                     // phase 5) — same window-position formula as before phase 5.
-                    let global_index = if let DerivativeScope::Truncated { lookahead } = scope {
+                    let global_index = if let DerivativeScope::Truncated { lookahead, .. } = scope {
                         fixed_dim + q + lookahead * r + offset
                     } else {
                         fixed_dim + q + group * r + offset
@@ -6707,14 +6809,19 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
             }
             // Under `Full` scope: appended after the entire occasion kappa block, one uniform-`s`-
             // wide slot per *global* period group (issue #81 Stage 2a phase 3b). Under `Truncated`
-            // scope (phase 5): the single fixed tail position right after the *whole* kappa
-            // window (`q + (lookahead+1)*r`), regardless of which window position the active
-            // occasion's own kappa sits in — period never carries its own lookahead here.
+            // scope: the *last* block of the period window, right after the whole kappa window
+            // (`q + (lookahead+1)*r + period_lookahead*s`) — the period-tier analogue of the
+            // kappa branch above, one tier deeper (issue #81 Stage 2a phase 7; `period_lookahead
+            // = 0` degenerates exactly to the pre-phase-7 single fixed tail position).
             if let Some(period_block) = &model.period_block {
                 let period = group_period_kappa(period_group);
                 for (offset, id) in period_block.kappa_ids.iter().cloned().enumerate() {
-                    let global_index = if let DerivativeScope::Truncated { lookahead } = scope {
-                        fixed_dim + q + (lookahead + 1) * r + offset
+                    let global_index = if let DerivativeScope::Truncated {
+                        lookahead,
+                        period_lookahead,
+                    } = scope
+                    {
+                        fixed_dim + q + (lookahead + 1) * r + period_lookahead * s + offset
                     } else {
                         fixed_dim + period_base + period_group * s + offset
                     };
@@ -6765,18 +6872,23 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     };
     let mut predictions: Vec<(Prediction, SecondOrderDual)> = Vec::new();
     let mut prediction_live_groups: Vec<Vec<Option<usize>>> = Vec::new();
-    let mut prediction_live_period_groups: Vec<Option<usize>> = Vec::new();
+    let mut prediction_live_period_groups: Vec<Vec<Option<usize>>> = Vec::new();
     let mut dropped_carry_over_sensitivity = Vec::new();
     let mut carry_over = CarryOverTracker::default();
-    let lookahead = match scope {
-        DerivativeScope::Full => 0,
-        DerivativeScope::Truncated { lookahead } => lookahead,
+    let (lookahead, period_lookahead) = match scope {
+        DerivativeScope::Full => (0, 0),
+        DerivativeScope::Truncated {
+            lookahead,
+            period_lookahead,
+        } => (lookahead, period_lookahead),
     };
     let kappa_window_width = (lookahead + 1) * r;
+    let period_window_width = (period_lookahead + 1) * s;
     let mut live = match scope {
         DerivativeScope::Full => None,
         DerivativeScope::Truncated { .. } => Some(LiveSegments::new(
             lookahead,
+            period_lookahead,
             active_group,
             active_period_group,
         )),
@@ -6808,23 +6920,30 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
             let occasion_changed = groups[i] != active_group;
             if let Some(live) = &mut live {
                 if occasion_changed {
-                    let dropped = carry_over.drop_at_switch(
+                    let mut dropped = carry_over.drop_at_switch(
                         &mut state.compartments,
                         q,
                         r,
                         kappa_window_width,
                     );
-                    dropped_carry_over_sensitivity.push(dropped);
                     if s > 0 {
-                        for compartment in &mut state.compartments {
-                            zero_trailing_derivatives(compartment, q + kappa_window_width);
-                        }
+                        let period_dropped = carry_over.merge_period_reset(
+                            &mut state.compartments,
+                            q + kappa_window_width,
+                            period_window_width,
+                        );
+                        dropped = dropped.max(period_dropped);
                     }
+                    dropped_carry_over_sensitivity.push(dropped);
                     live.enter(groups[i], periods[i]);
                 } else if s > 0 {
-                    for compartment in &mut state.compartments {
-                        zero_trailing_derivatives(compartment, q + kappa_window_width);
-                    }
+                    let dropped = carry_over.drop_period_at_switch(
+                        &mut state.compartments,
+                        q + kappa_window_width,
+                        s,
+                        period_window_width,
+                    );
+                    dropped_carry_over_sensitivity.push(dropped);
                     live.enter_period_only(periods[i]);
                 }
             }
@@ -6861,7 +6980,11 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                         .map(|live| live.groups.clone())
                         .unwrap_or_default(),
                 );
-                prediction_live_period_groups.push(live.as_ref().map(|live| live.period_group));
+                prediction_live_period_groups.push(
+                    live.as_ref()
+                        .map(|live| live.period_groups.clone())
+                        .unwrap_or_default(),
+                );
             }
             continue;
         }
@@ -6964,12 +7087,12 @@ and dose it with bolus/infusion instead"
             .into_iter()
             .zip(prediction_live_groups)
             .zip(prediction_live_period_groups)
-            .map(|(((prediction, dual), live_groups), live_period_group)| {
+            .map(|(((prediction, dual), live_groups), live_period_groups)| {
                 OccasionSecondOrderRecord {
                     prediction,
                     dual,
                     live_groups,
-                    live_period_group,
+                    live_period_groups,
                 }
             })
             .collect(),
@@ -7019,10 +7142,15 @@ pub(crate) fn shift_kappa_blocks(
 }
 
 /// Zeroes `dual`'s gradient entries and Hessian rows/columns at indices `>= keep`: the washout
-/// truncation's original single-block drop ([`shift_kappa_blocks`]'s single-kappa-block special
-/// case), reused directly by issue #81 Stage 2a phase 5 to reset the trailing period slot (always
-/// the last block, so "drop everything from `keep` onward" is exactly right for it) at every
-/// period switch.
+/// truncation's original single-block drop, and [`shift_kappa_blocks`]'s single-kappa-block
+/// special case. Issue #81 Stage 2a phase 7 replaced its two production callers (the period tail's
+/// unconditional per-switch reset) with genuine windowed shifting via `CarryOverTracker::
+/// drop_period_at_switch`/`merge_period_reset`, so no production path calls this anymore — kept as
+/// the independent reference shape `block_elimination`'s own
+/// `shifting_kappa_blocks_is_the_explicit_block_permutation_and_reduces_to_zeroing_one_block`
+/// checks the general (windowed) math against, this file's own "keep the simple case as a test
+/// oracle" convention (see `ArrowSchur::contiguous`/`uniform`).
+#[allow(dead_code)]
 pub(crate) fn zero_trailing_derivatives(dual: &mut SecondOrderDual, keep: usize) {
     for g in &mut dual.gradient[keep..] {
         *g = 0.0;
