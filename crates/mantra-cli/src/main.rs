@@ -1210,16 +1210,33 @@ fn run(cli: Cli) -> Result<()> {
                     for subject in &population.subjects {
                         let schedule = engine::occasions::build_subject_schedule(rule, subject)
                             .map_err(anyhow::Error::msg)?;
+                        // Issue #81 Stage 2a phase 3b: a period-level block widens the zero-eta
+                        // template's latent vector with one more zero per global period group.
+                        let period_schedule = match &plan.period_block {
+                            Some(period_block) => Some(
+                                engine::occasions::build_subject_period_schedule(
+                                    &schedule,
+                                    &period_block.rule,
+                                    subject,
+                                )
+                                .map_err(anyhow::Error::msg)?,
+                            ),
+                            None => None,
+                        };
+                        let period_groups =
+                            period_schedule.as_ref().map_or(0, |ps| ps.group_count());
                         let latent = vec![
                             0.0;
                             plan.eta_dimension()
                                 + plan.kappa_dimension() * schedule.group_count()
+                                + plan.period_dimension() * period_groups
                         ];
                         rows.extend(
-                            engine::occasion_execution::simulate_subject_occasion_aware(
+                            engine::occasion_execution::simulate_subject_occasion_aware_with_period(
                                 &plan,
                                 subject,
                                 &schedule,
+                                period_schedule.as_ref(),
                                 &latent,
                                 generic_ode_solver,
                             )

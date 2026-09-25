@@ -517,6 +517,15 @@ pub fn population_occasion_laplace_nll_closure(
             "population_occasion_laplace_nll_closure needs an occasion-level block".into(),
         )
     })?;
+    if model.period_block.is_some() {
+        return Err(MantraError::Unsupported(
+            "population_occasion_laplace_nll_closure does not yet extend its Omega/Pi Laplace \
+prior blocks to a period-level Rho block (issue #81 Stage 2a phase 4); a model with a \
+period-level random-effect block cannot yet be fit through the experimental joint occasion \
+fitter"
+                .into(),
+        ));
+    }
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
     let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
@@ -955,5 +964,41 @@ mod tests {
         {
             assert!((a - b).abs() < 1e-6 * a.abs().max(1.0), "{a} vs {b}");
         }
+    }
+
+    /// Issue #81 Stage 2a: a period-block model is an explicit `Unsupported` error, not a
+    /// Laplace prior that silently omits the period-level random effect's own SPD prior block
+    /// (a period-level Rho tier lands in phase 4, alongside `occasion_information`'s own).
+    #[test]
+    fn population_occasion_laplace_nll_closure_rejects_a_period_block_model() {
+        let (model, population) = fixture();
+        let mut value = serde_json::to_value(&model.model).unwrap();
+        value["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOP_SYNTHETIC",
+                "effects": ["KAPPA_PERIOD_SYNTHETIC"],
+                "covariance": [[0.01]],
+                "level": {"period": {
+                    "trigger": {"kind": "dose"},
+                    "sharing": {"mode": "independent"},
+                    "before_first_boundary": "own_occasion"
+                }}
+            }));
+        let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let plan = period_model.compile().unwrap();
+        let error = population_occasion_laplace_nll_closure(
+            &plan,
+            &population,
+            &policy(),
+            &OccasionClosureSettings::default(),
+            None,
+        )
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("period-level Rho block"),
+            "{error}"
+        );
     }
 }

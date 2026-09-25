@@ -821,6 +821,19 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                     .into(),
             ));
         }
+        // Issue #81 Stage 2a: `simulate_subject_occasion_aware_stochastic`'s own latent draw is
+        // `[eta; kappa_group_0; ...]` only — it does not yet draw a period-level Rho block at
+        // all, so a period-block model here would have its period-level random effect silently
+        // contribute nothing to every draw. Reject explicitly instead; drawing from Rho is
+        // unscoped work, not part of phase 3b's kernel-execution threading.
+        if model.period_block.is_some() {
+            return Err(MantraError::Unsupported(
+                "simulate_population_occasion_aware_stochastic does not yet draw a period-level \
+                 random effect (issue #81 Stage 2a): a model with a period-level random-effect \
+                 block cannot yet be stochastically simulated"
+                    .into(),
+            ));
+        }
     }
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));

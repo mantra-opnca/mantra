@@ -318,6 +318,15 @@ pub fn evaluate_population_occasion_aware_with_cache(
             )
         })?
         .rule;
+    if model.period_block.is_some() {
+        return Err(MantraError::Unsupported(
+            "evaluate_population_occasion_aware does not yet extend its per-subject mode search's \
+declared Omega/Pi prior (LatentPrior) to a period-level Rho block (issue #81 Stage 2a phase 4); a \
+model with a period-level random-effect block cannot yet be evaluated through the occasion-aware \
+population objective"
+                .into(),
+        ));
+    }
     let mut ordered: Vec<_> = population.subjects.iter().collect();
     ordered.sort_by(|left, right| left.subject.cmp(&right.subject));
 
@@ -829,5 +838,37 @@ mod tests {
             &mixed.subjects[0],
             OccasionSubjectOutcome::Failed(failure) if failure.subject.0 == "a" && failure.message.contains("latent width")
         ));
+    }
+
+    /// Issue #81 Stage 2a: a period-block model is an explicit `Unsupported` error, not a Pi-only
+    /// approximation that silently drops the period-level random effect from each subject's own
+    /// `LatentPrior` (a period-level Rho tier lands in phase 4).
+    #[test]
+    fn evaluate_population_occasion_aware_rejects_a_period_block_model() {
+        let plan = oral_ka_iov_plan(0.3);
+        let mut value = serde_json::to_value(&plan.model).unwrap();
+        value["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOP_SYNTHETIC",
+                "effects": ["KAPPA_PERIOD_SYNTHETIC"],
+                "covariance": [[0.01]],
+                "level": {"period": {
+                    "trigger": {"kind": "dose"},
+                    "sharing": {"mode": "independent"},
+                    "before_first_boundary": "own_occasion"
+                }}
+            }));
+        let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let period_plan = period_model.compile().unwrap();
+        let cohort = cohort();
+        let settings = settings(OccasionPopulationTreatment::JointLaplace);
+        let error =
+            evaluate_population_occasion_aware(&period_plan, &cohort, &settings).unwrap_err();
+        assert!(
+            error.to_string().contains("period-level Rho block"),
+            "{error}"
+        );
     }
 }

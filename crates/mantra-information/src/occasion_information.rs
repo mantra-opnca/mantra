@@ -56,6 +56,23 @@ use std::collections::BTreeMap;
 
 use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
 
+/// Issue #81 Stage 2a phase 4 (not yet landed) generalizes this module's declared `Sigma_latent =
+/// blockdiag(Omega, Pi, ..., Pi)` structure to a third, period-level `Rho` tier; until then, a
+/// period-block model reaching an expected-information entry point here is an explicit error, not
+/// a Pi-only approximation that silently drops the period-level random effect (`AGENTS.md`: never
+/// call a quantity "the FIM" when its random-effect treatment is not declared).
+fn reject_period_block(model: &ExecutableModelPlan, context: &str) -> Result<()> {
+    if model.period_block.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{context} does not yet extend the declared occasion-level Sigma_latent = \
+blockdiag(Omega, Pi, ..., Pi) structure to a period-level Rho block (issue #81 Stage 2a phase 4); \
+occasion-aware expected information for a model with a period-level random-effect block is not \
+yet supported"
+        )));
+    }
+    Ok(())
+}
+
 /// One subject's occasion-aware linearization at its joint `(eta, kappa)` conditional mode: the
 /// occasion-aware analogue of `crate::SubjectLinearization` (private to `lib.rs`), widened to the
 /// full latent vector.
@@ -283,6 +300,7 @@ pub fn occasion_fixed_information_at_conditional_modes(
                 .into(),
         )
     })?;
+    reject_period_block(model, "occasion_fixed_information_at_conditional_modes")?;
     let p = model.fixed_parameter_ids.len();
     let mut values = vec![vec![0.0; p]; p];
     for subject in &population.subjects {
@@ -347,6 +365,7 @@ pub fn occasion_expected_information_blocks_cached(
                 .into(),
         )
     })?;
+    reject_period_block(model, "occasion_expected_information_blocks_cached")?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
     // Issues #98/#186: as in `expected_information_omega_log_cholesky_decomposition_cached`, the
@@ -847,5 +866,51 @@ mod tests {
             blocks.omega[0][0], blocks.pi[0][0]
         );
         assert!(relative.is_finite());
+    }
+
+    /// `iov_plan`'s model, with a synthetic period-level block (`KAPPA_PERIOD`, unreferenced by
+    /// any expression) nested inside the occasion block (issue #81 Stage 2a).
+    fn with_period_block(plan: &ExecutableModelPlan) -> ExecutableModelPlan {
+        let mut value = serde_json::to_value(&plan.model).unwrap();
+        value["random_effects"].as_array_mut().unwrap().push(json!({
+            "id": "IOP_SYNTHETIC",
+            "effects": ["KAPPA_PERIOD_SYNTHETIC"],
+            "covariance": [[0.01]],
+            "level": {"period": {
+                "trigger": {"kind": "dose"},
+                "sharing": {"mode": "independent"},
+                "before_first_boundary": "own_occasion"
+            }}
+        }));
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        model.compile().unwrap()
+    }
+
+    /// Issue #81 Stage 2a: a period-block model is an explicit `Unsupported` error at both
+    /// expected-information entry points, not a Pi-only approximation that silently drops the
+    /// period-level random effect (Sigma_latent's Rho tier lands in phase 4).
+    #[test]
+    fn expected_information_entry_points_reject_a_period_block_model() {
+        let plan = with_period_block(&iov_plan(4.0, 20.0, 0.09, 0.04, 0.2));
+        let population = mantra_data::SegmentedPopulation {
+            subjects: Vec::new(),
+            total_records: 0,
+            declarations: Default::default(),
+        };
+        let policy = policy();
+        let error =
+            occasion_fixed_information_at_conditional_modes(&plan, &population, &policy, None)
+                .unwrap_err();
+        assert!(
+            error.to_string().contains("period-level Rho block"),
+            "{error}"
+        );
+        let error =
+            occasion_expected_information_blocks_cached(&plan, &population, &policy, 1e-4, None)
+                .unwrap_err();
+        assert!(
+            error.to_string().contains("period-level Rho block"),
+            "{error}"
+        );
     }
 }

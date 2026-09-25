@@ -10987,10 +10987,14 @@ impl ScientificModel {
     /// requires a parent occasion-level block — `occasion_block()` itself rejects an orphaned
     /// period block, so this function never needs to repeat that check.
     ///
-    /// As of Stage 2a phase 2, only the per-record individual-value evaluators
-    /// (`ExecutableModelPlan::individual_values_with_kappa_and_period` and its second-order
-    /// sibling) understand a period block; every other execution/information/fit path must check
-    /// `ExecutableModelPlan::period_block` and reject explicitly.
+    /// As of Stage 2a phase 3b, kernel execution (simulation, sensitivities, and the per-subject
+    /// data-only Fisher information/screening helpers) genuinely understands a period block for
+    /// both the analytical and `generic_ode` kernels. Anything built on the declared occasion-only
+    /// `Sigma_latent = blockdiag(Omega, Pi, ..., Pi)` prior structure does not yet: the occasion-
+    /// aware expected-information functions, the experimental joint occasion fitter, and the
+    /// default `Rtr` optimizer's Truncated-scope path all check `ExecutableModelPlan::period_block`
+    /// and reject explicitly rather than silently treating a period-block model as occasion-kappa-
+    /// only (phase 4 generalizes the prior; phase 5 generalizes the Truncated path).
     pub fn period_block(&self) -> Result<Option<&RandomEffectBlock>> {
         self.occasion_block()?;
         let mut period_blocks = self

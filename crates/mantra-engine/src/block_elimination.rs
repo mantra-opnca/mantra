@@ -1890,4 +1890,47 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
             );
         }
     }
+
+    /// Issue #81 Stage 2a phase 5 (not yet landed): a period-block model reaching the default
+    /// `Rtr` optimizer's Truncated-scope carrier is an explicit `Err`, not a silently
+    /// occasion-kappa-only approximation that drops the period-level random effect — locks in
+    /// the "known residual gap phase 5 will close" behavior as a tested invariant rather than
+    /// leaving it merely asserted in a doc comment.
+    #[test]
+    fn truncated_carrier_rejects_a_period_block_model() {
+        let plan = clearance_plan(Kernel::Analytical);
+        let mut value = serde_json::to_value(&plan.model).unwrap();
+        value["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOP_SYNTHETIC",
+                "effects": ["KAPPA_PERIOD_SYNTHETIC"],
+                "covariance": [[0.01]],
+                "level": {"period": {
+                    "trigger": {"kind": "dose"},
+                    "sharing": {"mode": "independent"},
+                    "before_first_boundary": "own_occasion"
+                }}
+            }));
+        let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let period_plan = period_model.compile().unwrap();
+        let subject = repeated_occasions_subject(1, 24.0, 6);
+        let schedule = build_subject_schedule(&every_dose_rule(), &subject).unwrap();
+        let latent = [0.1, -0.2];
+        let error = washout_truncated_carrier(
+            &period_plan,
+            &subject,
+            &schedule,
+            &latent,
+            Default::default(),
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("period-level random-effect block"),
+            "{error}"
+        );
+    }
 }

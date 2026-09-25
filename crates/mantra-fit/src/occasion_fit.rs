@@ -426,6 +426,18 @@ pub fn fit_trust_region_occasion_experimental(
         ));
     }
     initial.reject_any_held("fit_trust_region_occasion_experimental")?;
+    // Defense in depth alongside `population_occasion_laplace_nll_closure`'s own rejection (issue
+    // #81 Stage 2a phase 4 generalizes both together): fire here too so the rejection carries a
+    // fitter-level message even if some future caller reaches the closure a different way.
+    if initial.period_block.is_some() {
+        return Err(MantraError::Unsupported(
+            "fit_trust_region_occasion_experimental does not yet extend its Omega/Pi Laplace \
+prior blocks to a period-level Rho block (issue #81 Stage 2a phase 4); a model with a \
+period-level random-effect block cannot yet be fit through the experimental joint occasion \
+fitter"
+                .into(),
+        ));
+    }
     let fit = &config.fit;
     crate::clear_closure_cache();
     let use_cache = !matches!(config.inner, OccasionInnerTreatment::ColdStart);
@@ -1370,6 +1382,39 @@ pub(crate) mod tests {
             "auto {} vs latent=0 {}",
             auto.objective,
             zero.objective
+        );
+    }
+
+    /// Issue #81 Stage 2a: a period-block model is an explicit `Unsupported` error, defense in
+    /// depth alongside `population_occasion_laplace_nll_closure`'s own rejection (a period-level
+    /// Rho tier lands in phase 4).
+    #[test]
+    fn fit_trust_region_occasion_experimental_rejects_a_period_block_model() {
+        let truth = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let mut value = serde_json::to_value(&truth.model).unwrap();
+        value["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOP_SYNTHETIC",
+                "effects": ["KAPPA_PERIOD_SYNTHETIC"],
+                "covariance": [[0.01]],
+                "level": {"period": {
+                    "trigger": {"kind": "dose"},
+                    "sharing": {"mode": "independent"},
+                    "before_first_boundary": "own_occasion"
+                }}
+            }));
+        let period_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let plan = period_model.compile().unwrap();
+        let population = synthetic_cohort(&truth, 4);
+        let policy = policy();
+        let config = fit_config(OccasionInnerTreatment::WarmStartWithPredictor);
+        let error = fit_trust_region_occasion_experimental(&plan, &population, &policy, &config)
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("period-level Rho block"),
+            "{error}"
         );
     }
 }
