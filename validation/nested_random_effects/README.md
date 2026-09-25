@@ -16,25 +16,44 @@ existing `Occasion` level) is in progress; see the stage table for its own sub-p
 | 2a phase 1 | Axis 2 grammar: `RandomEffectLevel::Period(OccasionRule)`, explicit rejection everywhere execution/information/fit don't yet support it | **Complete** — `644b18a` |
 | 2a phase 2 | Axis 2 compiled-plan structure (`CompiledPeriodBlock`/`period_block`/`period_dimension()`), seeding (`seed_value`/`seed_eta_second_order` extended with a period coordinate range), and per-record evaluators (`individual_values_with_kappa_and_period` + second-order sibling), verified against finite differences including the kappa/period cross-Hessian term | **Complete** — `8ec1c96` |
 | 2a phase 3a | Axis 2 nested schedule construction: `SubjectPeriodSchedule`/`build_subject_period_schedule`, one independent period sub-schedule per occasion *instance* (not pooled occasion group), reusing `build_subject_schedule` unchanged | **Complete** — `2a071ed` |
-| 2a phase 3b | Axis 2 kernel execution: thread the period schedule through `OccasionFeed`/`simulate_subject_occasion_aware` (value-only, then second-order, then the fixed-effect-prefixed Gate B variant) for both the one-compartment analytical kernel and `generic_ode` | Not started — scoped below |
-| 2a phase 4 | Axis 2 information: a period-level `Sigma_latent` block (3-way, mirroring `occasion_information.rs`'s Omega×Pi structure one tier deeper) and an explicit named rejection everywhere not yet extended | Not started |
-| 2a phase 5 | Axis 2 fit-path: explicit rejection for `block_elimination.rs`'s `DerivativeScope::Truncated` path (the default `Rtr` optimizer) until a later optimization phase — `Full` scope only, mirroring axis 1's `JointSimultaneous`-only scope limit | Not started |
+| 2a phase 3b-i | Axis 2 kernel-execution prerequisite: period-aware Gate-B evaluator (`joint_second_order_individual_values_with_kappa_and_period`, widening `seed_joint_second_order`) and three period-aware initial-state baselines in `mantra-model` | **Complete** — `37b2eab` |
+| 2a phase 3b-ii | Axis 2 latent layout: `subject_period_latent_width`/`period_slot_map` (period appended after the whole kappa block), `OccasionFeed`/`GroupedStream` gain an additive period-group lookup, all unused until 3b-iii/iv wire them in | **Complete** — `848b753` |
+| 2a phase 3b-iii | Axis 2 kernel execution, analytical kernel: `simulate_subject_occasion_aware_with_period`/`occasion_aware_second_order_pass_with_fixed` genuinely period-aware (value-only, second-order, Gate B), combined occasion-OR-period reseed rule, Truncated scope and execution-time dose resolution explicitly rejected together with a period block | **Complete** — `f48cfe5` |
+| 2a phase 3b-iv | Axis 2 kernel execution, `generic_ode`: same three derivative orders threaded through `ode.rs`'s hand-inlined `random` map; fixed a pre-existing compile-time gap (the tape-vs-tree-walk cross-check's synthetic seed included occasion kappa but not period kappa, so any such model failed to compile at all) | **Complete** — `5307881` |
+| 2a phase 3b-v | Axis 2 downstream: CLI `simulate` threads a real period schedule (pure simulation); `evaluate_population_occasion_aware`, `occasion_information.rs`'s two entry points, the experimental joint fitter's closure, and stochastic simulation's latent draw all gained an explicit named rejection instead, since each depends on the occasion-only `LatentPrior`/`Sigma_latent` structure phase 4 generalizes | **Complete** — `cade412` |
+| 2a phase 4 | Axis 2 information: a period-level `Sigma_latent` block (3-way, mirroring `occasion_information.rs`'s Omega×Pi structure one tier deeper), replacing phase 3b-v's explicit rejections in `occasion_information.rs`, `occasion_population_closure.rs`, `occasion_fit.rs`, and `occasion_population.rs`'s per-subject mode search | Not started |
+| 2a phase 5 | Axis 2 fit-path: real Truncated-scope support for `block_elimination.rs` (the default `Rtr` optimizer), replacing phase 3b-iii's explicit rejection — `Full` scope only was never the goal, mirroring axis 1's `JointSimultaneous`-only scope limit as the interim state, not the end state | Not started |
 | 2a phase 6 | Axis 2 validation evidence: parameter recovery for a 3-tier synthetic model against an independent oracle, plus a naive (2-tier-collapsed) control | Not started |
 | 2b | Axis 1: group-level random effect above subject | Not started |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
 
-**Phase 3b scope note.** Reading `occasion_execution.rs`'s actual kernel-execution loop
-(`simulate_subject_occasion_aware`, ~250 lines for the one-compartment analytical kernel alone) and
-`OccasionFeed` (its scheduler, `crates/mantra-engine/src/occasions.rs`) shows the boundary-switching
-state machine is *not* marker-based for this path — `OccasionFeed` looks up each popped step's group
-via a direct `source_row -> group` map built once, so a parallel `source_row -> period_group` map is
-additive and low-risk to attach. The larger cost is that every derivative order needs its own
-threading: value-only, second-order (`occasion_aware_second_order_pass_with_fixed`, shared by both
-kernels), and the fixed-effect-prefixed Gate B variant, each for both the analytical kernel
-(`occasion_execution.rs`) and `generic_ode` (`ode.rs`) — six execution paths in total, several call
-sites deep (`occasion_fit.rs`, `occasion_information.rs`, the CLI, diagnostics). This phase is
-comparable in size to phases 1-3a combined and touches the engine's most correctness-sensitive code;
-it is deliberately its own phase rather than folded into 3a.
+**Phase 3b completion note.** The additive design anticipated above worked: `OccasionFeed`/
+`GroupedStream` gained a period-group lookup that every existing (period-blind) caller is unaffected
+by (3b-ii), and the widely-called top-level simulation entry points (`simulate_subject_occasion_
+aware`, its second-order and Gate-B siblings) each gained a `_with_period`/`_and_period` sibling
+rather than a breaking signature change, so the ~20-30 existing call sites across the workspace's
+test suites and examples needed zero edits. Two things surfaced only once the kernel loops were
+actually threaded, not visible from reading the loop structure alone:
+
+- **The declared-prior boundary is deeper than "kernel execution."** `evaluate_subject_occasion_
+  aware_laplace`'s conditional-mode search, `conditional_nll_occasion_aware_gradient_hessian`/`_joint_
+  gradient_hessian`, and the population objective/expected-information/experimental-fitter layers
+  built on them all depend on `LatentPrior`'s declared `Ω ⊕ (I_K ⊗ Π)` structure — the same
+  `Sigma_latent` object `occasion_information.rs`'s module doc already names. None of those could
+  become genuinely period-aware without `LatentPrior` gaining a Rho tier first, which is exactly
+  phase 4's job — so 3b-v's "downstream" work turned out to be almost entirely explicit rejections,
+  not real threading, apart from the CLI's pure-simulation zero-eta template branch.
+- **`generic_ode` had a latent, unrelated compile-time bug.** The tape-vs-tree-walk cross-check
+  `compile()` runs for every `generic_ode` component seeded occasion kappa at 0.0 into its synthetic
+  smoke-test `random` map but never period kappa, so *any* `generic_ode` model with a period-level
+  effect reaching an individual parameter failed to compile at all, with "unresolved random effect" —
+  discovered only when writing phase 3b-iv's own generic_ode test fixture, fixed as part of that
+  phase since it blocked the capability outright.
+
+Six execution paths (value/second-order/Gate-B × 2 kernels) were threaded across 3b-iii/3b-iv, each
+verified by finite-difference checks of the full latent gradient (including carry-over across a
+mid-occasion period switch and a reset) against the value-only pass, plus a Gate-B latent-block
+regression and a period-blind bit-for-bit regression.
 
 ## Why "nested etas and residuals" is not one thing
 
