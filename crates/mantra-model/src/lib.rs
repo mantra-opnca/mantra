@@ -372,12 +372,16 @@ pub enum RandomEffectLevel {
     /// it (issue #81 Stage 2a phase 2); the per-record individual-value/initial-state evaluators,
     /// the kernel-execution paths that thread a `SubjectPeriodSchedule` (phases 2-3b), the declared
     /// prior `Sigma_latent`'s Rho tier, `occasion_information.rs`'s expected-information functions,
-    /// and the `OccasionPopulationTreatment::JointLaplace` population objective/closure/
-    /// experimental fitter (phase 4) all understand it. The one remaining gap is
-    /// `DerivativeScope::Truncated` — `block_elimination.rs`'s path (the eventual default `Rtr`
-    /// optimizer) and `OccasionPopulationTreatment::Composed`'s screened/truncated searches still
-    /// check `ExecutableModelPlan::period_block` and reject explicitly, pending phase 5 — see
-    /// `validation/nested_random_effects/README.md`'s stage table for the current phase boundary.
+    /// the `OccasionPopulationTreatment::JointLaplace` population objective/closure/experimental
+    /// fitter (phase 4), `DerivativeScope::Truncated` (`block_elimination.rs`, both
+    /// `BlockSearchDirection`s), the `OccasionPopulationTreatment::Composed` treatment's screening/
+    /// marginalization/both carriers, and held-Rho (phase 5) all understand it — `mantra
+    /// diagnostics`'s default occasion-aware path supports a period block end to end. **Still does
+    /// not reach `mantra fit`**: `fit_with_optimizer` rejects every occasion-level model outright,
+    /// period or not, a separate pre-existing limitation. **Known gap:** a period's own washout
+    /// truncation under `Truncated` scope has no dropped-carry-over-sensitivity diagnostic, and
+    /// `CarryOverCheck` cannot see it either (`lookahead` widens only the kappa window) — see
+    /// `validation/nested_random_effects/README.md`'s stage table for the full phase history.
     Period(OccasionRule),
 }
 
@@ -11104,14 +11108,16 @@ impl ScientificModel {
     /// requires a parent occasion-level block — `occasion_block()` itself rejects an orphaned
     /// period block, so this function never needs to repeat that check.
     ///
-    /// As of Stage 2a phase 3b, kernel execution (simulation, sensitivities, and the per-subject
-    /// data-only Fisher information/screening helpers) genuinely understands a period block for
-    /// both the analytical and `generic_ode` kernels. Anything built on the declared occasion-only
-    /// `Sigma_latent = blockdiag(Omega, Pi, ..., Pi)` prior structure does not yet: the occasion-
-    /// aware expected-information functions, the experimental joint occasion fitter, and the
-    /// default `Rtr` optimizer's Truncated-scope path all check `ExecutableModelPlan::period_block`
-    /// and reject explicitly rather than silently treating a period-block model as occasion-kappa-
-    /// only (phase 4 generalizes the prior; phase 5 generalizes the Truncated path).
+    /// As of Stage 2a phase 5, kernel execution, the declared prior `Sigma_latent = Ω ⊕
+    /// (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)`, the occasion-aware expected-information functions, the experimental
+    /// joint occasion fitter, the default `Rtr` optimizer's `Truncated`-scope path
+    /// (`block_elimination.rs`, both `BlockSearchDirection`s), the `Composed` treatment's
+    /// screening/marginalization, and held-Rho all genuinely understand a period block, for both
+    /// the analytical and `generic_ode` kernels — `mantra diagnostics`'s default occasion-aware
+    /// path supports one end to end. This still does not reach `mantra fit`, which rejects every
+    /// occasion-level model outright regardless of period (a separate, pre-existing limitation).
+    /// A period's own washout truncation under `Truncated` scope has no dropped-carry-over-
+    /// sensitivity diagnostic of its own, and `CarryOverCheck` cannot see it either.
     pub fn period_block(&self) -> Result<Option<&RandomEffectBlock>> {
         self.occasion_block()?;
         let mut period_blocks = self

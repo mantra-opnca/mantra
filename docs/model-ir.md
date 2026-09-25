@@ -632,13 +632,26 @@ As of Stage 2a phase 4, a model declaring a period-level block on a Stage 2-supp
 period-level `Ρ` tier; `occasion_information.rs`'s expected-information entry points sandwich a Rho
 block the same way they already sandwich Pi; and the `OccasionPopulationTreatment::JointLaplace`
 population objective/closure/experimental fitter (`mantra-fit`'s `occasion_fit.rs`, not part of the
-production optimizer surface) all support a period block. This is all `DerivativeScope::Full`
-only: the `Truncated`-scope path `block_elimination.rs` uses (the eventual default `Rtr` route) and
-the `OccasionPopulationTreatment::Composed` treatment's screened/truncated searches still reject a
-period block explicitly — real Truncated-scope support is Stage 2a phase 5, not yet landed. Held-Rho
-(fixing a period-level covariance cell, the analogue of issue #199's held-Pi) is also deferred to
-phase 5, since production `Rtr`-path period support — its only plausible consumer — does not exist
-yet either.
+production optimizer surface) all support a period block. That phase was `DerivativeScope::Full`
+only.
+
+Stage 2a phase 5 extended `DerivativeScope::Truncated` (`block_elimination.rs`, both
+`BlockSearchDirection`s) and the `OccasionPopulationTreatment::Composed` treatment (screening,
+structural marginalization, and both carriers) to a period block too, so `mantra diagnostics`'s
+default occasion-aware path now supports one end to end — `ArrowSchur::nested_with_period`
+combines an occasion group's own kappa with its nested periods' rho as one dense leaf, since the
+data Hessian's kappa-rho coupling survives even though the prior itself has none.
+`EstimatingEquationJacobian`'s `LookaheadJacobian` direction falls back to a dense solve for a
+period-block model rather than its own block-forward-substitution fast path (the same system, an
+interim cost rather than correctness limitation). Held-Rho (the analogue of issue #199's held-Pi)
+is real too, mirroring held-Pi's own substrate and chart exactly. **This still does not reach
+`mantra fit`**: `fit_with_optimizer` rejects every occasion-level model outright, period or not —
+a separate, pre-existing limitation, not one this phase addresses. **Known gap, not diagnosed:**
+unlike an occasion's own carry-over, a period's own washout truncation under `Truncated` scope has
+no `dropped_carry_over_sensitivity`-style diagnostic, and `CarryOverCheck`'s own nats/normalized-
+sensitivity checks cannot see it either (a deeper `lookahead` widens only the kappa window, never
+the period tail) — a short inter-period gap is a real, silently unreported approximation error
+today.
 
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an
@@ -876,8 +889,9 @@ second copy of the number.
 
 A request names either a scalar structural or residual `Parameter`, or a `RandomEffectGroup`: a
 whole random-effect block, or a *diagonal sub-block* of one (a named subset of its own `effects`,
-held at their own covariance among each other) — covering both subject-level (Omega) and
-occasion-level (Pi) blocks. Cross-covariance from a held group to anything outside it (a still-free
+held at their own covariance among each other) — covering subject-level (Omega), occasion-level
+(Pi), and period-level (Rho, issue #81 Stage 2a phase 5e) blocks alike, since `RandomEffectGroup`
+names a block generically by id and needed no grammar change to reach the period tier. Cross-covariance from a held group to anything outside it (a still-free
 effect, another held group, a `same` replica) must already be exactly `0` in the model, or the
 request is rejected, mirroring `same`'s own cross-block validation; a group whose named effects
 conflict with a `same` source/replica declaration is rejected too (holding and tying are mutually
@@ -892,7 +906,8 @@ is rejected as an ambiguous boundary case) — the two need materially different
 treatment. A held-nonzero entry only excludes a coordinate from the fitting chart, exactly like a
 `same` replica's own exclusion (`omega_free_indices`/`expand_omega_like`, generalized to a
 three-way free/replica/held selection; the analogous `pi_free_indices`/`expand_pi_like` pair is new
-for Pi, which `same` itself does not reach): the natural `Omega`/`Pi` matrix stays genuinely
+for Pi, and `rho_free_indices`/`expand_rho_like` (issue #81 Stage 2a phase 5e) mirrors it again
+for Rho, neither of which `same` reaches at all): the natural `Omega`/`Pi`/`Rho` matrix stays genuinely
 positive definite and is inverted whole, so every consumer of that matrix needs no change beyond
 the chart reduction — including the exact population Laplace closure
 (`OmegaPrecomputedDerivatives::for_omega`, `subject_joint_blocks_at` and the theta-space assembly

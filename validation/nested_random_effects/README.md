@@ -22,7 +22,11 @@ existing `Occasion` level) is in progress; see the stage table for its own sub-p
 | 2a phase 3b-iv | Axis 2 kernel execution, `generic_ode`: same three derivative orders threaded through `ode.rs`'s hand-inlined `random` map; fixed a pre-existing compile-time gap (the tape-vs-tree-walk cross-check's synthetic seed included occasion kappa but not period kappa, so any such model failed to compile at all) | **Complete** — `5307881` |
 | 2a phase 3b-v | Axis 2 downstream: CLI `simulate` threads a real period schedule (pure simulation); `evaluate_population_occasion_aware`, `occasion_information.rs`'s two entry points, the experimental joint fitter's closure, and stochastic simulation's latent draw all gained an explicit named rejection instead, since each depends on the occasion-only `LatentPrior`/`Sigma_latent` structure phase 4 generalizes | **Complete** — `cade412` |
 | 2a phase 4 | Axis 2 information: a period-level `Sigma_latent` block (3-way, mirroring `occasion_information.rs`'s Omega×Pi structure one tier deeper), replacing phase 3b-v's explicit rejections in `occasion_information.rs`, `occasion_population_closure.rs`, `occasion_fit.rs`, and `occasion_population.rs`'s per-subject mode search | **Complete** — `2ee7c60`, `513510b`, `7a9f064`, `478c014`, `00142b6`, `61e960a` |
-| 2a phase 5 | Axis 2 fit-path: real Truncated-scope support for `block_elimination.rs` (the default `Rtr` optimizer), replacing phase 3b-iii's explicit rejection — `Full` scope only was never the goal, mirroring axis 1's `JointSimultaneous`-only scope limit as the interim state, not the end state | Not started |
+| 2a phase 5a | Axis 2 kernel execution: `DerivativeScope::Truncated` genuinely period-aware in both kernels — the kappa window is unaffected by a period-only switch (periods nest inside an occasion), while the period tail is a single flat slot reset on any switch that changes it | **Complete** — `251472f` |
+| 2a phase 5b | Axis 2 fit-path: `ArrowSchur` generalized from contiguous per-group ranges to explicit `block_indices` per leaf (`ArrowSchur::nested_with_period`), giving `BlockSearchDirection::TruncatedHessian` (the default `Rtr` optimizer's fast path) real period support, replacing phase 3b-iii's explicit rejection | **Complete** — `eb21cc4` |
+| 2a phase 5c | Axis 2 fit-path: `BlockSearchDirection::LookaheadJacobian` period support via `EstimatingEquationJacobian`'s existing dense-LU fallback (forced whenever a period block is present — its fast path's contiguous-columns assumption doesn't hold once periods aren't contiguous with their own nested occasion; the dense fallback solves the identical system, a cost tradeoff not a correctness one) | **Complete** — `e51c4e7` |
+| 2a phase 5d | Axis 2 fit-path: `OccasionPopulationTreatment::Composed` (screening, structural marginalization, both carriers) genuinely period-aware — `mantra diagnostics`'s default occasion-aware path now supports a period block end to end (not `mantra fit`, which rejects every occasion-level model outright regardless of period, a separate pre-existing limitation) | **Complete** — `3507edf` |
+| 2a phase 5e/5f/5g | Held-Rho (the analogue of issue #199's held-Pi), mirroring held-Pi's substrate (`mantra-model::held`) and chart (`mantra-fit`'s `rho_chart_point`) exactly, plus a `reject_any_held` audit that found and fixed a real gap (`has_any_held_parameters` never consulted `rho_held`) | **Complete** — `1e04bd6` |
 | 2a phase 6 | Axis 2 validation evidence: parameter recovery for a 3-tier synthetic model against an independent oracle, plus a naive (2-tier-collapsed) control | Not started |
 | 2b | Axis 1: group-level random effect above subject | Not started |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
@@ -104,6 +108,54 @@ it gained a small defense-in-depth rejection instead of a silent Rho-less uncert
 `crates/mantra-engine/src/simulate.rs`'s stochastic-simulation latent-draw rejection (issue #81
 Stage 2a, flagged already in the phase 3b-v note) is untouched and remains open — drawing from Rho
 was never phase-4-scoped work, a distinct concern from fitting/information.
+
+**Phase 5 completion note.** All five sub-phases landed, each its own commit:
+`ArrowSchur` generalized from contiguous per-group ranges to explicit `block_indices` per leaf
+(`ArrowSchur::nested_with_period`), so one occasion group's leaf can combine its own kappa with
+every period group nested in it as one dense block — the data Hessian's kappa-rho coupling
+survives even though the prior itself never couples the two tiers (5b); `EstimatingEquationJacobian`
+falls back to its existing dense-LU solve whenever a period block is present, since its own
+block-forward-substitution fast path assumes columns earlier than the current block are a
+contiguous range, which does not hold once a period group's slots are not contiguous with their
+own nested occasion's — the dense fallback solves the identical system, so this is a cost tradeoff,
+not a correctness gap (5c); `OccasionPopulationTreatment::Composed`'s screening
+(`ScreeningRule::EstimatedNats`'s `subject_budget` is a combined pool across both tiers, not two
+independent budgets — screening them separately would double it in effect), structural
+marginalization (the period schedule is rebuilt from the trimmed subject, since global period-group
+numbering shifts when trailing groups are cut away), and both carriers are all genuinely
+period-aware now (5d); held-Rho mirrors held-Pi's substrate and chart exactly (5e/5f), and a
+`reject_any_held` audit found and fixed a real gap — `has_any_held_parameters` never consulted
+`rho_held`, so a held-Rho-only model would have silently slipped past every consumer that relies on
+that one shared check (5g).
+
+Testing this against `joint_laplace` on a genuinely nested subject surfaced two real bugs, not
+caught by the phase 5b/5c unit-level tests alone: `shrunk_coordinate_labels` panicked on a period
+index (it assumed every screened coordinate was kappa), and the post-marginalization
+mode/posterior-variance/provenance reconstruction did a flat trailing-zero resize — wrong once a
+period tier exists, since a marginalized occasion group is trailing only within the kappa tier,
+not within the subject's whole latent vector, as the period tier still follows kappa in true
+global storage. Fixed with a tier-aware `pad_by_tier`.
+
+**Correction, not a new gap.** Phase 5's own motivation was framed as "the default `Rtr` optimizer
+doesn't support period models" — checking `mantra-cli`'s actual `Command::Fit` handler (rather than
+a `ComposedLatentTreatmentPolicy::production()` wiring snippet found elsewhere in `main.rs`, which
+turned out to belong to `Command::Diagnostics`) shows `fit_with_optimizer` rejects *every*
+occasion-level model outright, period or not — unrelated to #81, predating it entirely. What phase
+5 actually unlocked, verified with a real CLI smoke test, is `mantra diagnostics`'s default
+occasion-aware path, which now runs a period-block population end to end where it previously
+raised "Composed treatment does not support a period-level random-effect block."
+
+**Known gap, not diagnosed.** Unlike an occasion's own carry-over, a period's own washout
+truncation under `Truncated` scope has no `dropped_carry_over_sensitivity`-style diagnostic of its
+own, and worse, `CarryOverCheck`'s nats/normalized-sensitivity checks cannot see it either — a
+deeper `lookahead` widens only the kappa window, never the period tail, so the "check" pass
+truncates period exactly as the block pass did. A subject with perfect kappa washout but real,
+uncaptured period-to-period carry-over reports a clean check regardless. A short inter-period gap
+is therefore a real, silently unreported approximation error today.
+
+Phase 6 (validation evidence: parameter recovery for a 3-tier synthetic model against an
+independent oracle, plus a naive 2-tier-collapsed control) remains not started, deferred by
+explicit user choice rather than self-scoped.
 
 ## Why "nested etas and residuals" is not one thing
 

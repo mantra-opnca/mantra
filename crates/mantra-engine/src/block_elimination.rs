@@ -2456,11 +2456,6 @@ naive {naive_kappa_variance:?} vs reference {coupled_kappa_reference:?} (gap {ma
         }
     }
 
-    /// Issue #81 Stage 2a phase 5 (not yet landed): a period-block model reaching the default
-    /// `Rtr` optimizer's Truncated-scope carrier is an explicit `Err`, not a silently
-    /// occasion-kappa-only approximation that drops the period-level random effect — locks in
-    /// the "known residual gap phase 5 will close" behavior as a tested invariant rather than
-    /// leaving it merely asserted in a doc comment.
     /// A period-block model reaching `washout_truncated_carrier` with no period schedule supplied
     /// is rejected explicitly (`split_latent`'s own validation, run before the pass) — genuinely
     /// scheduled period support under `Truncated` scope landed in issue #81 Stage 2a phase 5b
