@@ -955,9 +955,41 @@ exact truth) recovers cleanly, in well under 60 iterations, through the shipped 
 **The honest characterization is "works, but needs a better starting point than `Rtr`/`Lbfgs` do on
 this fixture," not "broken."**
 
-**Scope.** `MixtureWeights::Fit` is out of scope for this round — `theta_order_to_coordinates`
-has no weight-simplex chart wired into this module's joint state yet
-(`reject_population_mixture_fit_weights_for_joint_simultaneous` rejects it explicitly). This is
-flagged as a tractable follow-on (the weight simplex's own derivatives don't involve `eta`, so they
-need no change to `combine_mixture_classes`), not a permanent boundary — not attempted this round
-purely for scope.
+**`MixtureWeights::Fit` (a later session).** The weight-simplex hub block is now wired in:
+`theta_order_to_coordinates` appends/extracts the `JointCoordinates` weight block (already shared
+with the profiled optimizers, via `mantra_manifolds::ProbabilitySimplexPoint`'s additive-log-ratio
+chart) after `[fixed; residual; omega]`, and `evaluate_mixture`/`assemble_model` build a
+`(theta_dim + K - 1)`-sized `ModelBlocks` via `combine_mixture_classes_with_weight_block`. The
+arrow solver again needed no structural change — extending `SubjectEvaluation.theta_gradient` and
+`ModelBlocks.theta_hessian`/`.cross` to the hub-augmented size once, at construction, is enough:
+`arrow_step`/`JointArrowOperator`/`BlockJacobiMetric` already derive their own working dimension
+from those vectors' lengths rather than a hardcoded size.
+
+The derivation itself found a genuine gap in how this was scoped in an earlier session: the
+natural (pre-chart) weight gradient/Hessian/theta-cross terms are identical in form to
+`mixture_information.rs`'s own profiled-path formulas (the weight derivative never touches `f_ik`
+itself, so it doesn't matter whether `f_ik` is a profiled marginal NLL or, as here, an unprofiled
+per-class joint objective) — but a previous session's claim that the weight block's derivatives
+"don't involve `eta`" was not quite right. A new `d²(merit)/d(w_k)d(eta_ij) = dP_j/dw_k * g_ij^eta`
+cross-block (`dP_j/dw_k = delta_{jk}*(P_j/w_j) - P_j*P_k/w_k`, the standard softmax-derivative
+identity) is required for an exact joint Hessian — it has no counterpart in the profiled path,
+which profiles `eta` out before this point. Verified both independently (a standalone numerical
+check against a hand-built toy example, before any Rust code was written) and as a committed
+FD oracle test end to end — natural formulas, ALR chart chaining, and hub embedding together —
+against central finite differences of the merit taken directly over `[theta; eta_1..eta_K;
+phi_1..phi_{K-1}]` (`combine_mixture_classes_with_weight_block_matches_finite_differences_off_mode`,
+`crates/mantra-fit/src/joint_simultaneous.rs`; max relative error ~1.4e-6 against a `1e-4`
+tolerance gate). Full formulas are in `combine_mixture_classes_with_weight_block`'s own doc
+comment.
+
+**Recovery.** `fit_joint_simultaneous_recovers_unbalanced_mixture_weights`
+(`crates/mantra-fit/src/rtr.rs`) is the weight-block analogue of the recovery test above, mirroring
+every other optimizer's own `MixtureWeights::Fit` recovery test: class-typical clearances start at
+their true values (isolating weight recovery specifically), the mixing weight starts misspecified
+at 0.5/0.5 against a true 0.3/0.7 split. Unlike the class-separation recovery test above, this one
+needed **no** more-informative starting point — it converges cleanly within the same 60-iteration
+budget the Fixed-weight class-separation test uses, through the unmodified production config. This
+is consistent with, not in tension with, this optimizer's own convergence-budget characteristic:
+that gap is specifically about early-iteration *class* ambiguity (every subject's posterior
+responsibility near 0.5/0.5 before separation starts), not about the weight simplex itself, and
+this test's classes are separated from the first iteration.

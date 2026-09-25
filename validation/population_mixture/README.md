@@ -24,7 +24,7 @@ does and does not claim.
 | Fitting: `eta_predictor` (`AcceptedStep`/`AcceptedStepAndLineSearch`) + `Rtr`/`Bfgs`/`Lbfgs`/`Euclidean`/`Rbfgs`/`NaturalGradient`/`Fisher` (`FullImplicitClosure` backend), `MixtureWeights::Fixed` | Complete (each class's own already-computed `d(eta_hat)/d(theta)` is reused independently per class, plus a cross-outer-iteration per-class mode cache — see `mixture_information.rs`'s own doc comment; extended from `Rtr`-only to all seven optimizers via one shared closure branch, `full_gradient_with_sensitivities`) |
 | Fitting: `eta_predictor` + `MixtureWeights::Fit`, all seven profiled optimizers | Complete (the weight block's own `d(eta_hat)/d(theta)` doesn't exist by the envelope theorem, but its `d+w`-sized gradient/Hessian is carried through `full_gradient_and_hessian_with_sensitivities`/`full_gradient_with_sensitivities`, and the weight coordinates are stripped before any per-class predictor lookup — extended from `Rtr`-only to all seven this session) |
 | Rho-test per-class seeding: each mixture class's trial-candidate evaluation warm-starts from its own predicted/last-accepted mode, not one seed blended across classes | Complete (`MixtureModeCache` threaded into `evaluate_population_with_predicted_seed`/`evaluate_subject_seeded_mixture` and every optimizer's rho-test/line-search call site, plus `finalize_result`'s own final re-evaluation) |
-| Fitting: `JointSimultaneous` (`MixtureWeights::Fixed`) | Complete — this session. `MixtureWeights::Fit` stays out of scope for `JointSimultaneous` specifically (no weight-simplex chart wired into its joint state yet); see `validation/joint_simultaneous_step/README.md` §13 for the derivation, correctness evidence, and an honest recovery-robustness finding (needs a more informative starting point than the profiled optimizers on this fixture — not a bug, matches this optimizer's own already-documented convergence characteristics) |
+| Fitting: `JointSimultaneous`, `MixtureWeights::Fixed` and `Fit` | Complete. `Fit`'s weight-simplex hub block (`combine_mixture_classes_with_weight_block`, `crates/mantra-fit/src/joint_simultaneous.rs`) chains the same natural-weight quotient-rule derivatives `mixture_information.rs` uses for the profiled path through the additive-log-ratio chart, plus a genuinely new `d²/d(w)d(eta)` cross-block the profiled path has no counterpart for (it profiles `eta` out before this point; `JointSimultaneous` carries it as a live joint coordinate) — FD-oracle-verified end to end (natural formulas, chart chaining, and hub embedding together), `combine_mixture_classes_with_weight_block_matches_finite_differences_off_mode`. See `validation/joint_simultaneous_step/README.md` §13 for the Fixed-weight derivation/correctness evidence and its honest recovery-robustness finding (needs a more informative starting point than the profiled optimizers on this fixture when class separation itself is being fit — not a bug, matches this optimizer's own already-documented convergence characteristics); the weight-only recovery case (class-typical clearances already at truth) converges cleanly within the same iteration budget as the other seven optimizers' own `MixtureWeights::Fit` recovery tests. |
 | Fisher/expected-information for `MixtureWeights::Fit`'s weight block | Complete (BHHH/empirical-score metric, `mixture_weight_bhhh_metric`) |
 | Uncertainty-aware simulation for a fitted mixture (`ObservedLaplaceHessian` metric) | Complete |
 | `ExpectedBlockProduct` uncertainty metric for a mixture plan | Complete — this session (fixed/Omega/residual via the same Monte Carlo score-outer-product estimator `monte_carlo_metric` every profiled optimizer's own fitting metric already used for a mixture plan; weight block via `mixture_weight_bhhh_metric` — see "Uncertainty reporting" below) |
@@ -193,27 +193,25 @@ FAST's larger 0.700 share.
 
 ## Known limitations
 
-Every item previously listed here has been resolved — see the stage table above.
-`eta_predictor` + `MixtureWeights::Fit` now works for all seven profiled optimizers (not
-just `Rtr`; `full_gradient_with_sensitivities`'s mixture branch now carries the weight block's
-gradient through exactly like `full_gradient`'s own predictor-`Off` branch always did, rather than
-rejecting `closure.weight.is_some()`), `ExpectedBlockProduct` now supports a `population_mixture`
-plan (its fixed/Omega/residual blocks route through the same `monte_carlo_metric` Monte Carlo
-score-outer-product estimator every profiled optimizer's own fitting metric already used for a
-mixture plan, and its weight block through the same observed-data BHHH estimator `Rbfgs`'s
-`assemble_metric` already used — see "Uncertainty reporting" above), and `JointSimultaneous` now
-fits a `population_mixture` plan too.
+Every capability item previously listed here has been resolved — see the stage table above.
+`eta_predictor` + `MixtureWeights::Fit` works for all seven profiled optimizers,
+`ExpectedBlockProduct` supports a `population_mixture` plan, and `JointSimultaneous` fits a
+`population_mixture` plan under both `MixtureWeights::Fixed` and `Fit`. A previous session's own
+scoping note claimed the weight-simplex block's derivatives "don't involve `eta`" — that turned
+out not to be quite right: a genuinely new `d²/d(w)d(eta)` cross-block was required (see the
+stage table row above and `combine_mixture_classes_with_weight_block`'s own doc comment for the
+derivation), not merely a chart-chaining exercise over the existing theta/eta blocks.
 
-Two narrower, honestly-scoped items remain, both documented rather than silently left as gaps:
+One item remains, documented rather than silently left as a gap — a measured numerical
+characteristic, not an implementation gap:
 
-- **`JointSimultaneous` + `MixtureWeights::Fit`.** Its own `theta_order_to_coordinates` has no
-  weight-simplex chart wired into the joint state yet — `MixtureWeights::Fixed` only for now
-  (`reject_population_mixture_fit_weights_for_joint_simultaneous`). Flagged as a tractable
-  follow-on (the weight simplex's derivatives don't involve `eta`, so `combine_mixture_classes`
-  needs no change to support it), not a permanent boundary.
 - **`JointSimultaneous`'s mixture recovery needs a more informative starting point than the
-  profiled optimizers do on this fixture.** Verified as a genuine convergence characteristic, not
-  a derivation or wiring bug (two independent finite-difference oracle tests confirm the math is
-  exact, including the novel cross-class Hessian terms) — see
-  `validation/joint_simultaneous_step/README.md` §13 for the full finding. Consistent with, not
-  contradicting, that optimizer's own already-documented Tier-2-style convergence-budget gap.
+  profiled optimizers do on this fixture, when class separation itself is being fit.** Verified as
+  a genuine convergence characteristic, not a derivation or wiring bug (independent
+  finite-difference oracle tests confirm the math is exact, including the novel cross-class and
+  weight-eta Hessian terms) — see `validation/joint_simultaneous_step/README.md` §13 for the full
+  finding. Consistent with, not contradicting, that optimizer's own already-documented
+  Tier-2-style convergence-budget gap. This does not block `MixtureWeights::Fit` specifically: the
+  weight-only recovery case (class-typical clearances already at truth,
+  `fit_joint_simultaneous_recovers_unbalanced_mixture_weights`) converges cleanly within the same
+  iteration budget the other seven optimizers' own `MixtureWeights::Fit` recovery tests use.
