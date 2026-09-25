@@ -39,14 +39,24 @@
 //! subject-independent point (`latent = 0`, i.e. `eta = 0` and every `kappa_g = 0`) rather than
 //! each subject's own conditional mode — the same reasoning `expected_fim_eta_zero`'s own doc
 //! comment gives for the eta-only path, extended to include the occasion-level latent block.
+//!
+//! **The period-level Rho tier (issue #81 Stage 2a phase 4).** A period-level random-effect block
+//! generalizes `Sigma_latent` one tier deeper: `blockdiag(Omega, Pi, ..., Pi, Rho, ..., Rho)` (`M`
+//! copies of the *same* Rho, one per subject's own global period group, exactly mirroring how `K`
+//! copies of `Pi` are one per occasion group). `Rho`'s own cross-information with Omega, Pi, and
+//! residual is not presumed zero either, for the same reason Omega x Pi isn't: Rho enters `V`
+//! additively through the same kind of quadratic-form sandwich as Omega/Pi, over the period block's
+//! own columns of the latent Jacobian.
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_engine::occasion_execution::{
-    evaluate_subject_occasion_aware_laplace_detailed,
-    simulate_subject_occasion_aware_with_joint_sensitivities, JointOccasionSensitivity,
+    evaluate_subject_occasion_aware_laplace_detailed_and_period,
+    simulate_subject_occasion_aware_with_joint_sensitivities_and_period, JointOccasionSensitivity,
 };
 use mantra_engine::occasion_population::OccasionSubjectModeCache;
-use mantra_engine::occasions::{build_subject_schedule, SubjectOccasionSchedule};
+use mantra_engine::occasions::{
+    build_subject_schedules_with_period, SubjectOccasionSchedule, SubjectPeriodSchedule,
+};
 use mantra_engine::PredictionRecordState;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, RuntimePolicy};
@@ -55,23 +65,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
-
-/// Issue #81 Stage 2a phase 4 (not yet landed) generalizes this module's declared `Sigma_latent =
-/// blockdiag(Omega, Pi, ..., Pi)` structure to a third, period-level `Rho` tier; until then, a
-/// period-block model reaching an expected-information entry point here is an explicit error, not
-/// a Pi-only approximation that silently drops the period-level random effect (`AGENTS.md`: never
-/// call a quantity "the FIM" when its random-effect treatment is not declared).
-fn reject_period_block(model: &ExecutableModelPlan, context: &str) -> Result<()> {
-    if model.period_block.is_some() {
-        return Err(MantraError::Unsupported(format!(
-            "{context} does not yet extend the declared occasion-level Sigma_latent = \
-blockdiag(Omega, Pi, ..., Pi) structure to a period-level Rho block (issue #81 Stage 2a phase 4); \
-occasion-aware expected information for a model with a period-level random-effect block is not \
-yet supported"
-        )));
-    }
-    Ok(())
-}
 
 /// One subject's occasion-aware linearization at its joint `(eta, kappa)` conditional mode: the
 /// occasion-aware analogue of `crate::SubjectLinearization` (private to `lib.rs`), widened to the
@@ -84,11 +77,14 @@ struct OccasionSubjectLinearization {
     included_lags: Vec<Option<ObservedLag>>,
     /// Each included record's declared summary statistics (issue #206).
     included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>>,
-    /// `records x (q + r*K)`, `[eta; kappa_group_0; ...]` order.
+    /// `records x (q + r*K + s*M)`, `[eta; kappa_group_0; ...; period_group_0; ...]` order.
     latent_jacobian: Vec<Vec<f64>>,
     /// `V = J * Sigma_latent * J^T + R`.
     covariance: Vec<Vec<f64>>,
     group_count: usize,
+    /// This subject's own global period-group count `M` (issue #81 Stage 2a phase 4); `0` for a
+    /// model with no period-level block.
+    period_group_count: usize,
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -96,10 +92,12 @@ fn occasion_linearization_from_sensitivities(
     model: &ExecutableModelPlan,
     sensitivities: &[JointOccasionSensitivity],
     group_count: usize,
+    period_group_count: usize,
 ) -> Result<OccasionSubjectLinearization> {
     model.require_expected_information("the occasion-level linearization")?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
+    let s = model.period_dimension();
     let included: Vec<&JointOccasionSensitivity> = sensitivities
         .iter()
         .filter(|s| {
@@ -122,6 +120,8 @@ fn occasion_linearization_from_sensitivities(
     let latent_jacobian: Vec<Vec<f64>> =
         included.iter().map(|s| s.latent_gradient.clone()).collect();
     let pi = model.occasion_block.as_ref().map(|block| &block.pi);
+    let rho = model.period_block.as_ref().map(|block| &block.rho);
+    let period_base = q + r * group_count;
     let m = included.len();
     let mut covariance = vec![vec![0.0; m]; m];
     for row in 0..m {
@@ -139,6 +139,18 @@ fn occasion_linearization_from_sensitivities(
                         for l in 0..r {
                             value += latent_jacobian[row][base + k]
                                 * pi[k][l]
+                                * latent_jacobian[col][base + l];
+                        }
+                    }
+                }
+            }
+            if let Some(rho) = rho {
+                for g in 0..period_group_count {
+                    let base = period_base + g * s;
+                    for k in 0..s {
+                        for l in 0..s {
+                            value += latent_jacobian[row][base + k]
+                                * rho[k][l]
                                 * latent_jacobian[col][base + l];
                         }
                     }
@@ -164,6 +176,7 @@ fn occasion_linearization_from_sensitivities(
         latent_jacobian,
         covariance,
         group_count,
+        period_group_count,
     })
 }
 
@@ -173,27 +186,35 @@ fn subject_linearization_at_occasion_conditional_mode(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
     policy: &RuntimePolicy,
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<OccasionSubjectLinearization> {
     let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-    let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+    let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
         model,
         subject,
         schedule,
+        period_schedule,
         policy.eta_tolerance,
         policy.eta_max_iterations,
         policy.generic_ode_solver,
         seed,
     )?;
-    let sensitivities = simulate_subject_occasion_aware_with_joint_sensitivities(
+    let sensitivities = simulate_subject_occasion_aware_with_joint_sensitivities_and_period(
         model,
         subject,
         schedule,
+        period_schedule,
         &detailed.result.mode,
         policy.generic_ode_solver,
     )?;
-    occasion_linearization_from_sensitivities(model, &sensitivities, schedule.group_count())
+    occasion_linearization_from_sensitivities(
+        model,
+        &sensitivities,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )
 }
 
 fn sub_matrix(
@@ -244,27 +265,33 @@ fn accumulate_fixed_information(
 /// The fixed-effect block at `latent = 0` (see the module doc): the standard Gauss-Newton
 /// contraction `sum weight * d(prediction)/d(fixed_a) * d(prediction)/d(fixed_b)`, the occasion-
 /// aware analogue of `weighted_jacobian_decomposition`'s own accumulation for
-/// `expected_fim_eta_zero`.
+/// `expected_fim_eta_zero`. `latent = 0` widens the same way with a period block present (every
+/// period kappa is also `0`) — the fixed block's own evaluation point is unaffected by Rho.
 fn occasion_fixed_information_at_zero(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
 ) -> Result<Vec<Vec<f64>>> {
-    let block = model.occasion_block.as_ref().ok_or_else(|| {
-        MantraError::Validation(
+    if model.occasion_block.is_none() {
+        return Err(MantraError::Validation(
             "occasion_fixed_information_at_zero needs an occasion-level random-effect block".into(),
-        )
-    })?;
+        ));
+    }
     let p = model.fixed_parameter_ids.len();
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
+    let s = model.period_dimension();
     let mut values = vec![vec![0.0; p]; p];
     for subject in &population.subjects {
-        let schedule = build_subject_schedule(&block.rule, subject)?;
-        let latent_zero = vec![0.0; q + r * schedule.group_count()];
-        let sensitivities = simulate_subject_occasion_aware_with_joint_sensitivities(
+        let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
+        let m = period_schedule
+            .as_ref()
+            .map_or(0, SubjectPeriodSchedule::group_count);
+        let latent_zero = vec![0.0; q + r * schedule.group_count() + s * m];
+        let sensitivities = simulate_subject_occasion_aware_with_joint_sensitivities_and_period(
             model,
             subject,
             &schedule,
+            period_schedule.as_ref(),
             &latent_zero,
             RuntimePolicy::default().generic_ode_solver,
         )?;
@@ -293,32 +320,33 @@ pub fn occasion_fixed_information_at_conditional_modes(
     policy: &RuntimePolicy,
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
-    let block = model.occasion_block.as_ref().ok_or_else(|| {
-        MantraError::Validation(
+    if model.occasion_block.is_none() {
+        return Err(MantraError::Validation(
             "occasion_fixed_information_at_conditional_modes needs an occasion-level \
              random-effect block"
                 .into(),
-        )
-    })?;
-    reject_period_block(model, "occasion_fixed_information_at_conditional_modes")?;
+        ));
+    }
     let p = model.fixed_parameter_ids.len();
     let mut values = vec![vec![0.0; p]; p];
     for subject in &population.subjects {
-        let schedule = build_subject_schedule(&block.rule, subject)?;
+        let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
         let seed = cache.and_then(|c| c.seed_for(&subject.subject));
-        let detailed = evaluate_subject_occasion_aware_laplace_detailed(
+        let detailed = evaluate_subject_occasion_aware_laplace_detailed_and_period(
             model,
             subject,
             &schedule,
+            period_schedule.as_ref(),
             policy.eta_tolerance,
             policy.eta_max_iterations,
             policy.generic_ode_solver,
             seed,
         )?;
-        let sensitivities = simulate_subject_occasion_aware_with_joint_sensitivities(
+        let sensitivities = simulate_subject_occasion_aware_with_joint_sensitivities_and_period(
             model,
             subject,
             &schedule,
+            period_schedule.as_ref(),
             &detailed.result.mode,
             policy.generic_ode_solver,
         )?;
@@ -328,18 +356,23 @@ pub fn occasion_fixed_information_at_conditional_modes(
 }
 
 /// Every expected-information block an occasion-aware fitter's metric needs, plus every pairwise
-/// cross block between the sandwich-derived ones (Omega, Pi, residual) — see the module doc for
-/// why the Omega x Pi cross term is not presumed zero and is always computed rather than
-/// approximated away silently.
+/// cross block between the sandwich-derived ones (Omega, Pi, Rho, residual) — see the module doc
+/// for why cross terms among them are not presumed zero and are always computed rather than
+/// approximated away silently. Every `rho*` field is an empty matrix (`m_rho == 0`) for a model
+/// with no period-level block — additive and bit-for-bit-safe for a caller that ignores them.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OccasionExpectedInformationBlocks {
     pub fixed: Vec<Vec<f64>>,
     pub omega: Vec<Vec<f64>>,
     pub pi: Vec<Vec<f64>>,
+    pub rho: Vec<Vec<f64>>,
     pub residual: Vec<Vec<f64>>,
     pub omega_pi_cross: Vec<Vec<f64>>,
     pub omega_residual_cross: Vec<Vec<f64>>,
     pub pi_residual_cross: Vec<Vec<f64>>,
+    pub omega_rho_cross: Vec<Vec<f64>>,
+    pub pi_rho_cross: Vec<Vec<f64>>,
+    pub residual_rho_cross: Vec<Vec<f64>>,
     /// The largest Cholesky damping any subject's linearized covariance needed (`0.0` when every
     /// subject's `V` was exactly positive definite).
     pub regularization: f64,
@@ -365,9 +398,9 @@ pub fn occasion_expected_information_blocks_cached(
                 .into(),
         )
     })?;
-    reject_period_block(model, "occasion_expected_information_blocks_cached")?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
+    let s = model.period_dimension();
     // Issues #98/#186: as in `expected_information_omega_log_cholesky_decomposition_cached`, the
     // Omega chart is built on the free (non-replica) sub-matrix so a "same"-tied coordinate never
     // gets its own free information coordinate; each free-dimension derivative slice is expanded
@@ -375,9 +408,10 @@ pub fn occasion_expected_information_blocks_cached(
     let free_q = model.omega_free_dimension();
     let m_omega = model.omega_coordinate_dimension();
     let m_pi = r * (r + 1) / 2;
+    let m_rho = s * (s + 1) / 2;
     let residual_coordinates = model.residual_log_coordinates();
     let residual_dim = residual_coordinates.len();
-    let dimension = m_omega + m_pi + residual_dim;
+    let dimension = m_omega + m_pi + m_rho + residual_dim;
 
     let omega_point = SpdPoint::new(model.free_omega_matrix())?;
     let (_, omega_natural_jacobian) =
@@ -412,14 +446,43 @@ pub fn occasion_expected_information_blocks_cached(
         pi_derivatives_natural.push(derivative);
     }
 
+    // Issue #81 Stage 2a phase 4: the Rho chart, an exact mirror of the Pi chart above one tier
+    // deeper. `m_rho == 0` (no period block) leaves this empty, so every loop over it below is a
+    // no-op and the whole function degenerates to its pre-phase-4 behavior.
+    let mut rho_derivatives_natural = Vec::with_capacity(m_rho);
+    if let Some(period_block) = &model.period_block {
+        let rho_point = SpdPoint::new(period_block.rho.clone())?;
+        let (_, rho_natural_jacobian) =
+            rho_point.natural_lower_triangle_and_coordinate_jacobian()?;
+        for a in 0..m_rho {
+            let mut derivative = vec![vec![0.0; s]; s];
+            let mut row = 0;
+            for i in 0..s {
+                for j in 0..=i {
+                    derivative[i][j] = rho_natural_jacobian[row][a];
+                    derivative[j][i] = rho_natural_jacobian[row][a];
+                    row += 1;
+                }
+            }
+            rho_derivatives_natural.push(derivative);
+        }
+    }
+
     let mut values = zero_matrix(dimension);
     let mut regularization = 0.0_f64;
     for subject in &population.subjects {
-        let schedule = build_subject_schedule(&block.rule, subject)?;
+        let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
         let linearization = subject_linearization_at_occasion_conditional_mode(
-            model, subject, &schedule, policy, cache,
+            model,
+            subject,
+            &schedule,
+            period_schedule.as_ref(),
+            policy,
+            cache,
         )?;
         let group_count = linearization.group_count;
+        let period_group_count = linearization.period_group_count;
+        let period_base = q + r * group_count;
         let m = linearization.included_predictions.len();
         let mut derivatives = Vec::with_capacity(dimension);
         for domega in &omega_derivatives_natural {
@@ -450,6 +513,26 @@ pub fn occasion_expected_information_blocks_cached(
                             for l in 0..r {
                                 value += linearization.latent_jacobian[row][base + k]
                                     * dpi[k][l]
+                                    * linearization.latent_jacobian[col][base + l];
+                            }
+                        }
+                    }
+                    derivative[row][col] = value;
+                }
+            }
+            derivatives.push(derivative);
+        }
+        for drho in &rho_derivatives_natural {
+            let mut derivative = vec![vec![0.0; m]; m];
+            for row in 0..m {
+                for col in 0..m {
+                    let mut value = 0.0;
+                    for g in 0..period_group_count {
+                        let base = period_base + g * s;
+                        for k in 0..s {
+                            for l in 0..s {
+                                value += linearization.latent_jacobian[row][base + k]
+                                    * drho[k][l]
                                     * linearization.latent_jacobian[col][base + l];
                             }
                         }
@@ -495,28 +578,53 @@ pub fn occasion_expected_information_blocks_cached(
         regularization = regularization.max(damping);
     }
 
+    // `values`/`derivatives` layout is `[omega (m_omega); pi (m_pi); rho (m_rho); residual
+    // (residual_dim)]` — the order the derivative loops above push in.
+    let pi_start = m_omega;
+    let rho_start = m_omega + m_pi;
+    let residual_start = m_omega + m_pi + m_rho;
     let fixed = occasion_fixed_information_at_zero(model, population)?;
     let omega = sub_matrix(&values, 0, m_omega, 0, m_omega);
-    let pi = sub_matrix(&values, m_omega, m_omega + m_pi, m_omega, m_omega + m_pi);
+    let pi = sub_matrix(&values, pi_start, rho_start, pi_start, rho_start);
+    let rho = sub_matrix(
+        &values,
+        rho_start,
+        residual_start,
+        rho_start,
+        residual_start,
+    );
     let residual = sub_matrix(
         &values,
-        m_omega + m_pi,
+        residual_start,
         dimension,
-        m_omega + m_pi,
+        residual_start,
         dimension,
     );
-    let omega_pi_cross = sub_matrix(&values, 0, m_omega, m_omega, m_omega + m_pi);
-    let omega_residual_cross = sub_matrix(&values, 0, m_omega, m_omega + m_pi, dimension);
-    let pi_residual_cross = sub_matrix(&values, m_omega, m_omega + m_pi, m_omega + m_pi, dimension);
+    let omega_pi_cross = sub_matrix(&values, 0, m_omega, pi_start, rho_start);
+    let omega_residual_cross = sub_matrix(&values, 0, m_omega, residual_start, dimension);
+    let pi_residual_cross = sub_matrix(&values, pi_start, rho_start, residual_start, dimension);
+    let omega_rho_cross = sub_matrix(&values, 0, m_omega, rho_start, residual_start);
+    let pi_rho_cross = sub_matrix(&values, pi_start, rho_start, rho_start, residual_start);
+    let residual_rho_cross = sub_matrix(
+        &values,
+        residual_start,
+        dimension,
+        rho_start,
+        residual_start,
+    );
 
     Ok(OccasionExpectedInformationBlocks {
         fixed,
         omega,
         pi,
+        rho,
         residual,
         omega_pi_cross,
         omega_residual_cross,
         pi_residual_cross,
+        omega_rho_cross,
+        pi_rho_cross,
+        residual_rho_cross,
         regularization,
     })
 }
@@ -529,6 +637,7 @@ mod tests {
         expected_information_residual_log_positive_cached,
     };
     use mantra_data::{compile_events, EventKind, EventRecord, SubjectEvents};
+    use mantra_engine::occasions::build_subject_schedule;
     use mantra_model::{load_model_package, GenericOdeSolverPolicy};
     use mantra_types::SubjectId;
     use serde_json::json;
@@ -868,49 +977,225 @@ mod tests {
         assert!(relative.is_finite());
     }
 
-    /// `iov_plan`'s model, with a synthetic period-level block (`KAPPA_PERIOD`, unreferenced by
-    /// any expression) nested inside the occasion block (issue #81 Stage 2a).
-    fn with_period_block(plan: &ExecutableModelPlan) -> ExecutableModelPlan {
-        let mut value = serde_json::to_value(&plan.model).unwrap();
-        value["random_effects"].as_array_mut().unwrap().push(json!({
-            "id": "IOP_SYNTHETIC",
-            "effects": ["KAPPA_PERIOD_SYNTHETIC"],
-            "covariance": [[0.01]],
-            "level": {"period": {
-                "trigger": {"kind": "dose"},
-                "sharing": {"mode": "independent"},
-                "before_first_boundary": "own_occasion"
-            }}
-        }));
-        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
-        model.compile().unwrap()
+    /// `iov_plan`'s model, with a genuinely-wired (not synthetic no-op) period-level block:
+    /// `CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD)`. Occasion boundaries every 2nd dose,
+    /// period boundaries on every dose — each occasion instance covering exactly 2 doses splits
+    /// into exactly 2 period groups, exercising a period switch with no occasion switch (issue
+    /// #81 Stage 2a phase 4), mirroring `mantra_engine::occasion_execution`'s own `period_iov_plan`
+    /// test fixture.
+    fn period_iov_plan(
+        cl: f64,
+        v: f64,
+        omega_variance: f64,
+        pi_variance: f64,
+        rho_variance: f64,
+        sigma_add: f64,
+    ) -> ExecutableModelPlan {
+        let package = json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "occasion-information-period-test",
+                "parameters": [
+                    {"id": "CL", "value": cl, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": v, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_ADD", "value": sigma_add, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[omega_variance]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[pi_variance]],
+                     "level": {"occasion": {"trigger": {"kind": "dose", "every_nth": 2}, "sharing": {"mode": "independent"},
+                               "before_first_boundary": "own_occasion"}}},
+                    {"id": "IOP", "effects": ["KAPPA_PERIOD"], "covariance": [[rho_variance]],
+                     "level": {"period": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                               "before_first_boundary": "own_occasion"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "add", "args": [
+                                {"op": "random_effect", "id": "ETA_CL"},
+                                {"op": "random_effect", "id": "KAPPA_CL"}]},
+                            {"op": "random_effect", "id": "KAPPA_PERIOD"}]}}
+                    ]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [
+                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                     "clearance": "CL_i", "volume": "V_i"}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                     "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+                ]
+            },
+            "data_bindings": [],
+            "capability_requirements": [],
+            "extensions": {}
+        });
+        load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
     }
 
-    /// Issue #81 Stage 2a: a period-block model is an explicit `Unsupported` error at both
-    /// expected-information entry points, not a Pi-only approximation that silently drops the
-    /// period-level random effect (Sigma_latent's Rho tier lands in phase 4).
+    /// `n` subjects, each with `k` occasions of exactly 2 doses (so `k` occasion groups and `2*k`
+    /// period groups per subject) — the period-aware sibling of `synthetic_cohort`.
+    fn period_synthetic_cohort(
+        truth: &ExecutableModelPlan,
+        n: usize,
+        k: usize,
+    ) -> SegmentedPopulation {
+        let etas = [
+            -0.30, -0.15, -0.05, 0.05, 0.10, 0.20, 0.30, -0.20, 0.15, -0.10,
+        ];
+        let kappas = [
+            0.10, -0.20, 0.05, -0.15, 0.25, -0.05, 0.20, -0.10, 0.15, -0.25,
+        ];
+        let period_kappas = [0.08, -0.06, 0.04, -0.09, 0.11, -0.07, 0.05, -0.03];
+        let noise = [-0.6, 0.3, 0.5, -0.3, 0.2, 0.1, -0.4, -0.2];
+        let sigma = truth
+            .residual_parameter_values()
+            .into_iter()
+            .find(|(id, _)| id == "SIGMA_ADD")
+            .map(|(_, value)| value)
+            .unwrap();
+        let occasion_rule = &truth.occasion_block.as_ref().unwrap().rule;
+        let period_rule = &truth.period_block.as_ref().unwrap().rule;
+        let mut records = Vec::new();
+        let mut noise_index = 0;
+        for i in 0..n {
+            let subject = SubjectId(format!("subject-{i:02}"));
+            let mut design: Vec<(f64, Option<f64>)> = Vec::new();
+            for occasion in 0..k {
+                let base = occasion as f64 * 24.0;
+                design.push((base, Some(100.0)));
+                design.push((base + 1.0, None));
+                design.push((base + 12.0, Some(100.0)));
+                design.push((base + 13.0, None));
+            }
+            let template: Vec<EventRecord> = design
+                .iter()
+                .enumerate()
+                .map(|(row, &(time, amount))| EventRecord {
+                    endpoint: None,
+                    subject: subject.clone(),
+                    time,
+                    order: None,
+                    source_row: records.len() + row,
+                    event: match amount {
+                        Some(amount) => EventKind::Dose {
+                            administration: mantra_data::DoseAdministration::Iv,
+                            amount: Some(amount),
+                            rate: None,
+                            duration: None,
+                            lag: None,
+                            bioavailability: None,
+                            tags: Default::default(),
+                        },
+                        None => EventKind::Observation { value: 0.0 },
+                    },
+                })
+                .collect();
+            let subject_events = SubjectEvents {
+                subject: subject.clone(),
+                events: template.clone(),
+            };
+            let occasion_schedule = build_subject_schedule(occasion_rule, &subject_events).unwrap();
+            assert_eq!(occasion_schedule.group_count(), k);
+            let period_schedule = mantra_engine::occasions::build_subject_period_schedule(
+                &occasion_schedule,
+                period_rule,
+                &subject_events,
+            )
+            .unwrap();
+            assert_eq!(period_schedule.group_count(), 2 * k);
+            let mut latent = vec![etas[i % etas.len()]];
+            for occasion in 0..k {
+                latent.push(kappas[(i + occasion) % kappas.len()]);
+            }
+            for period_group in 0..2 * k {
+                latent.push(period_kappas[(i + period_group) % period_kappas.len()]);
+            }
+            let predictions =
+                mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period(
+                    truth,
+                    &subject_events,
+                    &occasion_schedule,
+                    Some(&period_schedule),
+                    &latent,
+                    GenericOdeSolverPolicy::default(),
+                )
+                .unwrap();
+            let mut predicted = predictions.iter();
+            for record in template {
+                let event = match record.event {
+                    EventKind::Observation { .. } => {
+                        let prediction = predicted.next().unwrap().prediction;
+                        let value = prediction + sigma * noise[noise_index % noise.len()];
+                        noise_index += 1;
+                        EventKind::Observation { value }
+                    }
+                    other => other,
+                };
+                records.push(EventRecord {
+                    endpoint: None,
+                    event,
+                    ..record
+                });
+            }
+        }
+        compile_events(&records).unwrap()
+    }
+
+    /// Issue #81 Stage 2a phase 4: both expected-information entry points succeed on a
+    /// genuinely-wired period-block model and produce a finite, positive Rho diagonal block of the
+    /// right shape (`m_rho = 1` here) — the positive-path replacement for the rejection this test
+    /// used to lock in before phase 4 landed.
     #[test]
-    fn expected_information_entry_points_reject_a_period_block_model() {
-        let plan = with_period_block(&iov_plan(4.0, 20.0, 0.09, 0.04, 0.2));
-        let population = mantra_data::SegmentedPopulation {
-            subjects: Vec::new(),
-            total_records: 0,
-            declarations: Default::default(),
-        };
+    fn expected_information_entry_points_support_a_period_block_model() {
+        let truth = period_iov_plan(4.0, 20.0, 0.09, 0.04, 0.05, 0.2);
+        let population = period_synthetic_cohort(&truth, 8, 2);
         let policy = policy();
-        let error =
-            occasion_fixed_information_at_conditional_modes(&plan, &population, &policy, None)
-                .unwrap_err();
+        let fixed =
+            occasion_fixed_information_at_conditional_modes(&truth, &population, &policy, None)
+                .unwrap();
+        assert!(fixed[0][0].is_finite() && fixed[0][0] > 0.0);
+        let blocks =
+            occasion_expected_information_blocks_cached(&truth, &population, &policy, 1e-4, None)
+                .unwrap();
+        assert_eq!(blocks.rho.len(), 1);
+        assert_eq!(blocks.rho[0].len(), 1);
+        assert!(blocks.rho[0][0].is_finite() && blocks.rho[0][0] > 0.0);
+        assert_eq!(blocks.omega_rho_cross.len(), 1);
+        assert_eq!(blocks.omega_rho_cross[0].len(), 1);
+        assert_eq!(blocks.pi_rho_cross.len(), 1);
+        assert_eq!(blocks.residual_rho_cross[0].len(), 1);
+        assert!(blocks.omega_rho_cross[0][0].is_finite());
+        assert!(blocks.pi_rho_cross[0][0].is_finite());
+        assert!(blocks.residual_rho_cross[0][0].is_finite());
+    }
+
+    /// Holding subject count fixed, more period groups per subject means more information about
+    /// Rho — the Rho analogue of `pi_information_scales_with_occasion_count`, catching a reduction
+    /// that pools over subjects but forgets to sum over each subject's own period groups.
+    #[test]
+    fn rho_information_scales_with_period_group_count() {
+        let truth = period_iov_plan(4.0, 20.0, 0.09, 0.04, 0.05, 0.2);
+        let policy = policy();
+        let few = period_synthetic_cohort(&truth, 6, 1);
+        let many = period_synthetic_cohort(&truth, 6, 3);
+        let blocks_few =
+            occasion_expected_information_blocks_cached(&truth, &few, &policy, 1e-4, None).unwrap();
+        let blocks_many =
+            occasion_expected_information_blocks_cached(&truth, &many, &policy, 1e-4, None)
+                .unwrap();
         assert!(
-            error.to_string().contains("period-level Rho block"),
-            "{error}"
-        );
-        let error =
-            occasion_expected_information_blocks_cached(&plan, &population, &policy, 1e-4, None)
-                .unwrap_err();
-        assert!(
-            error.to_string().contains("period-level Rho block"),
-            "{error}"
+            blocks_many.rho[0][0] > blocks_few.rho[0][0],
+            "6 period groups rho info {} should exceed 2 period groups rho info {}",
+            blocks_many.rho[0][0],
+            blocks_few.rho[0][0]
         );
     }
 }

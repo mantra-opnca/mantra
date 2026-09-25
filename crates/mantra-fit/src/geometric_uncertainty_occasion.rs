@@ -134,6 +134,22 @@ impl<'a> OccasionMetricField<'a> {
                     .into(),
             ));
         }
+        if model.period_block.is_some() {
+            // Issue #81 Stage 2a phase 4: `occasion_expected_information_blocks_cached` now
+            // computes a real Rho block for a period-block model, but this module's own chart
+            // (`[fixed_log; omega_log_cholesky; pi_log_cholesky; residual_log]`) and dense
+            // assembly (`assemble_occasion_metric_dense`) have no Rho coordinate or Rho/`*_rho_
+            // cross` term at all — reaching them with a period-block model would silently produce
+            // a metric missing the period-level random effect's own uncertainty entirely, rather
+            // than an explicit gap. Defense in depth alongside the still-unlanded fitting-path
+            // support this metric field is meant to report uncertainty for.
+            return Err(MantraError::Unsupported(
+                "OccasionMetricField does not yet extend its chart or dense assembly to a \
+                 period-level Rho block (issue #81 Stage 2a phase 4); uncertainty reporting for a \
+                 model with a period-level random-effect block is not yet supported"
+                    .into(),
+            ));
+        }
         if !model.omega_replicas.is_empty() {
             // Issues #98/#186: covariance replication is landed for the eta-only
             // `PopulationMetricField`/`ParameterUncertaintyReport` path, but this occasion-aware
@@ -797,6 +813,47 @@ mod tests {
                 .flatten()
                 .any(|value| value.abs() > 1e-9),
             "expected a nonzero omega x pi cross block on this cohort"
+        );
+    }
+
+    /// Issue #81 Stage 2a phase 4: `occasion_expected_information_blocks_cached` now computes a
+    /// real Rho block for a period-block model, but this module's own chart has no Rho coordinate
+    /// at all — `OccasionMetricField::new` must reject a period-block model explicitly rather than
+    /// silently building a metric that omits the period-level random effect's own uncertainty.
+    #[test]
+    fn new_rejects_a_period_block_model() {
+        let model = iov_plan(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let mut value = serde_json::to_value(&model.model).unwrap();
+        value["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOP_SYNTHETIC",
+                "effects": ["KAPPA_PERIOD_SYNTHETIC"],
+                "covariance": [[0.01]],
+                "level": {"period": {
+                    "trigger": {"kind": "dose"},
+                    "sharing": {"mode": "independent"},
+                    "before_first_boundary": "own_occasion"
+                }}
+            }));
+        let synthetic_model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let period_model = synthetic_model.compile().unwrap();
+        let population = synthetic_cohort(&model, 8);
+        let policy = policy();
+        let error = OccasionMetricField::new(
+            &period_model,
+            &population,
+            &policy,
+            OccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+            1e-4,
+            1e-6,
+        )
+        .err()
+        .unwrap();
+        assert!(
+            error.to_string().contains("period-level Rho block"),
+            "{error}"
         );
     }
 
