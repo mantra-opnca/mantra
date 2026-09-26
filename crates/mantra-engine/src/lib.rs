@@ -606,9 +606,13 @@ pub fn reject_occasion_level_random_effects(
 /// occasion/period block, a group-level draw is subject-constant (exactly like `eta`), so no
 /// kernel-execution path needs to change — but the population objective, information operators and
 /// fit paths all currently assume subjects are independent given only `(theta, Omega)`, which a
-/// shared group draw breaks. No production path understands this yet (Stage 2b, follow-up to
-/// axis 2's #52/#81 within-subject work); mirrors `reject_occasion_level_random_effects`'s own
-/// template exactly.
+/// shared group draw breaks. Real support for a single, unparented group tier now exists at a
+/// small set of entry points, which perform their own narrower checks instead of calling this
+/// blanket guard: `mantra_engine::simulate_subject_with_group`/stochastic simulation (phase 4b-i)
+/// and `mantra_information::group_population_closure`/`mantra fit-group` (phase 4b-ii onward).
+/// Every other entry point in `mantra-engine`/`mantra-information`/`mantra-fit`/`mantra-geometry`
+/// still assumes plain subject independence and calls this blanket guard; mirrors
+/// `reject_occasion_level_random_effects`'s own template exactly.
 pub fn reject_group_level_random_effects(
     model: &ExecutableModelPlan,
     entry_point: &str,

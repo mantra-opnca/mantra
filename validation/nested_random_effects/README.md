@@ -9,42 +9,20 @@ pattern used for issue #52 (IOV) and issue #206 (MBMA).
 Stage 1's decision gate (below) selected all three axes for Stage 2+ production work, sequenced
 axis 2 → axis 1 → axis 3. Axis 2 (deeper within-subject nesting, a `Period` level nested inside the
 existing `Occasion` level) is **fully complete** (phases 1-7). Axis 1 (a random effect shared
-*above* subject) is in progress: phases 1-3 (grammar, compiled-plan/cross-subject membership
-resolution, and the real MBMA biomarker worked-example extension) are complete; phase 4a (a
-profiled nested-Laplace feasibility spike) is also complete and found an asymmetric result — see
-below; phase 4a-ii (a group-count scaling spike answering RQ3) is also **complete** — the group-tier
-bias shrinks meaningfully as `N_GROUPS` grows (mean +28.9% at `N_GROUPS=4` to +8.1% at
-`N_GROUPS=64`), so a production path can proceed on plain per-tier Laplace with a documented
-small-study-count caveat; phase 4b-i (stochastic simulation with a genuine per-group draw) is now
-also **complete** — `simulate_population_stochastic` resolves group membership, draws each distinct
-group label's value once per population, and threads it through every kernel via a new
-`simulate_subject_with_group`. Phase 4b-ii+ (the production population-objective/information/fit
-path) is in progress: phase 4b-ii-0 (scope guard), 4b-ii-A (group-aware joint second-order
-derivatives), 4b-ii-B (the cross-subject group-hub joint mode search, reusing `ArrowSchur`
-unchanged), 4b-ii-C (the population closure over `theta = [fixed_log; residual_log;
-omega_log_cholesky; sigma_group_log_cholesky]`), and 4b-ii-E (a `mantra fit-group` CLI command,
-using an identity trust-region metric rather than a dedicated expected-information module — see
-that phase's own note) are all **complete**. On synthetic data generated under the model's own
-kernel, the fitter recovers every fitted parameter (a fixed effect, the residual SD, the subject
-variance, and the group variance) closer to the generating truth than a deliberately perturbed
-start — real end-to-end evidence, not just a convergence check. Phase 4b-ii-F (a warm-start
-`GroupModeCache` plus a matching line-search-merit fix in `group_joint_mode_search`) and phase
-4b-ii-F2 (diagnostics: `posterior_variance`/`termination`/`gradient_norm` surfaced onto
-`GroupLaplaceClosure` instead of being computed and dropped) are also **complete**. Phase 4b-ii-G
-(validation evidence) is also **complete**: the *primary* evidence is individual-level `study >
-individual` recovery (`RandomEffectLevel::Group`'s actual general design target — the real MBMA
-fixture is one *aggregate*-data instance of it, not the general case), where `fit-group` recovers
-both variance components while a naive control conflates the group-level one into the subject-level
-one (biased there by +341% vs. `fit-group`'s +14.5%); the exact closed-form linear-mixed-model
-cross-check confirms the production Laplace value is exact to floating-point precision when the
-model is linear; the real MBMA aggregate case is reported as a bounded, honestly-non-converged
-secondary finding, since separating subject- from trial-level variance from arm-level summaries is
-a genuinely harder identifiability problem than the individual-level case. Axis 1 is feature-complete
-through phase 4b-ii-G. Axis 3 (residual-error nesting/sharing) has landed its own phase 1: a
-`ScientificModel.residual_effects` grammar binding a closed-form scalar residual scale to a
-declared random effect at any level, validated then unconditionally rejected — grammar only, no
-compiled-plan/execution/information/fit support yet. See the stage table for all three axes' own
-sub-phases.
+*above* subject, e.g. one draw per study/site) is **feature-complete through phase 4b-ii-G**:
+grammar and compiled-plan support for a chain of any depth (phases 1-3); a feasibility spike and
+scaling sweep answering whether a profiled two-level Laplace estimator's group-tier variance bias
+is production-trustworthy (phases 4a/4a-ii — yes, at realistic study counts); stochastic
+simulation with a genuine per-group draw (phase 4b-i); and, for a single unparented group tier, a
+real production population-objective/fit path — `mantra_information::group_population_closure`,
+`mantra fit-group` via `mantra_fit::group_fit::fit_trust_region_group_experimental`, warm-start
+caching, and validation evidence spanning individual-level recovery, an exact closed-form control,
+and the real MBMA aggregate case (phases 4b-ii-0 through 4b-ii-G). A group-hub
+expected-information module and parameter-uncertainty reporting for `fit-group` (phase 4b-ii-D+)
+is the one piece phase 4b-ii-G's own completion note flagged as not yet built; see the stage
+table's `2b phase 4b-ii-D*` rows for its own status. Axis 3 (residual-error nesting/sharing) has
+landed grammar and compiled-plan structure (phases 1-2) — no execution/derivative/information/fit
+support yet. See the stage table for all three axes' own sub-phases.
 
 | Stage | Scope | Status |
 |---|---|---|
@@ -80,6 +58,10 @@ sub-phases.
 | 2b phase 4b-ii-F2 | Axis 1 diagnostics: `posterior_variance` (already computed by the arrow Schur factorization but previously dropped), `termination`, and the inner mode search's own `gradient_norm` surfaced onto `GroupLaplaceClosure` instead of being silently discarded | **Complete** |
 | 2b phase 4b-ii-G | Axis 1 validation evidence, reordered from the original plan after a mid-session finding: **primary** is individual-level `study > individual` recovery (`fit_trust_region_group_experimental` vs. a naive control with no group block, on the same individual-level data) — the general case `RandomEffectLevel::Group` is designed for, not only the MBMA aggregate scenario; **exact control** is a closed-form linear-mixed-model cross-check (`generic_ode` ramp linear in `[eta; kappa_group]`, additive-normal residual, against `reference_gaussian_marginal_loglik` — the group-hub sibling of axis 2 phase 6's own exact control); **secondary** is the real MBMA trial-nested fixture (`mantra fit-group` vs. a naive collapsed-trial control on the same aggregate events), reported as a bounded, non-converged finding rather than forced to convergence | **Complete** — on 6 independently-seeded 16-group x 4-subject cohorts, `fit-group` recovers CL to +5.6%, subject variance to +14.5%, and group variance to +50.6% (6/6 converged), while the naive control's subject variance is biased by +341% (it has nowhere for the group-level variance to go but the subject-level one); the exact control matches to 1.9e-12 nats (design-matrix check 3.7e-13); the real MBMA aggregate case, bounded at 10 iterations, lands at $R_0$ -1.2% (fit-group) vs. -5.4% (naive), neither fully converged — separating subject- from trial-level variance from arm-level summaries is a genuinely harder identifiability problem than individual-level data, confirmed empirically rather than assumed |
 | — | Roadmap tier (RQ5): axis 1 **stays `gen:G1`**, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 bullet ("broader hierarchical geometry") enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no clear textual basis to relabel | **Decided** — recorded on #81, no relabeling |
+| 2b phase 4b-ii-D-i | Axis 1 group-hub expected-information design/spike (resurrecting the deliberately-skipped phase 4b-ii-D): the linearization unit is one *group* (hub `kappa_g` + member subjects' `eta_i`, at the group's own joint conditional mode), not one subject — unlike axis 2's within-subject Pi block. `V = J_group * Sigma_latent * J_group^T + R` with `Sigma_latent = blockdiag(Sigma_group, Omega, ..., Omega)` (one shared outer `Sigma_group`, `m` repeated `Omega` blocks); cross-member coupling in `V` comes only from `Sigma_group` (Omega and residual contribute nothing across members). Finite-difference proof on a small synthetic model before any production module | Not started |
+| 2b phase 4b-ii-D-ii | Axis 1 `mantra_information::group_information` — the dedicated expected-information module RQ3 asked about, mirroring `occasion_information.rs`'s own structure and reusing its `variance_component_information_contribution`/`fisher_weight` sandwich unchanged | Not started |
+| 2b phase 4b-ii-D-iii | Axis 1 `mantra_fit::group_uncertainty::estimate_group_parameter_uncertainty` (`GroupMetricField`, mirroring `OccasionMetricField`/`estimate_occasion_parameter_uncertainty`) plus `mantra fit-group --uncertainty-request`/`--bundle` CLI wiring | Not started |
+| 2b phase 4b-ii-D-iv | Axis 1 validation evidence: Monte Carlo calibration cross-check (`validation/group_uncertainty/README.md`, mirroring `validation/iov_uncertainty/README.md`'s own evidence bar) | Not started |
 | 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
 | 2c phase 2 | Axis 3 compiled-plan structure: `CompiledResidualEffectBinding`/`ExecutableModelPlan::residual_effect_bindings`, resolving each binding's `scale` (`endpoint`/`scale_index`, in `likelihood_residual_parameter_ids` order) and `effect` (a new `ResidualEffectLevel::{Subject,Occasion,Period,Group(tier)}`/`effect_index`, searching `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier in turn — a superset search, unlike `RandomEffectTransformLevel`/#110's fixed Subject-then-Occasion branch). `residual_effect_bindings()` now returns `Ok` once structural validation passes, mirroring exactly how `group_blocks()`'s own return started reaching a real `CompiledGroupTier` at axis 1 phase 2. The new `mantra_engine::reject_residual_effect_bindings` is wired into every one of the same ~39 entry points `reject_group_level_random_effects` already is — required at every one (not reusable via an existing occasion/group tripwire) because a binding's `effect` may be plain `Subject`-level, exactly axis 1's own reasoning for needing its own guard rather than piggybacking on occasion's | **Complete** |
 | 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 2 |
@@ -620,11 +602,11 @@ plans without also rejecting this combination).
 
 | RQ | Question | Status |
 |---|---|---|
-| RQ1 | Grouping substrate: can a categorical covariate id double as a random-effect group key — e.g. a new `RandomEffectLevel::Group { covariate: SemanticId }` meaning "one draw per distinct resolved covariate label, shared by every subject resolving to it" — reusing #219/#220's declared categorical covariates rather than a new declaration kind? | Open |
+| RQ1 | Grouping substrate: can a categorical covariate id double as a random-effect group key — e.g. a new `RandomEffectLevel::Group { covariate: SemanticId }` meaning "one draw per distinct resolved covariate label, shared by every subject resolving to it" — reusing #219/#220's declared categorical covariates rather than a new declaration kind? | **Answered by phase 1/2**: yes — `RandomEffectLevel::Group { covariate, parent }` reuses the declared-categorical-covariate substrate unchanged, and `mantra_engine::group_membership::resolve_group_membership` resolves membership against the real population |
 | RQ2 | Fitting path: does `JointSimultaneous`'s existing joint-hub structure extend to a group-hub block at tractable cost/correctness, vs. what a group-aware nested Laplace under the default `Rtr` path would require? | **Answered by the Stage 1 spike above** — tractable and structurally sound; inherits issue #21 Q1's known joint-MAP variance bias, which a production path would need the log-determinant correction to resolve |
 | RQ3 | Information: does a group-level block need its own dedicated module (mirroring `occasion_information.rs`), and should the generic `InformationKind::*` path reject it by name until extended, exactly like the occasion-block precedent? | Open on the module-design question, but the group-tier bias magnitude question is **resolved by the phase 4a-ii sweep**: the profiled two-level Laplace estimator's `omega_g` bias shrinks from a mean +28.9% at `N_GROUPS=4` to +8.1% at `N_GROUPS=64` (10 repeats/point), crossing the ~10-15%-acceptable band by `N_GROUPS=32` — a naive per-tier-Laplace module is well-posed *and* trustworthy at realistic meta-analysis study counts (tens of groups), with a documented caveat at single-digit study counts. Still open: whether that module should be its own dedicated file (mirroring `occasion_information.rs`) or a generalization of it |
 | RQ4 | Residual prerequisite: what's the minimal grammar change to make a `ResidualError` scalar (e.g. `sigma_prop`) expression/random-effect-valued at all, independent of nesting — and is that better scoped as its own prerequisite issue rather than folded into #81, since it's orthogonal machinery (touches `Endpoint`/`ResidualError`, not `RandomEffectBlock`)? | **Grammar question answered by 2c phase 1**: a new `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` list binding a closed-form endpoint's own residual scale to a declared `RandomEffectBlock` effect — not a change to `ResidualError`/`ObservationLikelihood`'s own variants, which would have broken ~100 pre-existing Rust struct-literal construction sites across this codebase. Scoping decided: stays inside #81 (user decision, this session), not its own issue |
-| RQ5 | Roadmap tier: which axis(es) are G1 extensions of the existing IOV pattern vs. G2/G3 novel architecture, resolved explicitly at the decision gate (issue comment/label change with a stated reason), not assumed from #81's current `gen:G1` label? | Open |
+| RQ5 | Roadmap tier: which axis(es) are G1 extensions of the existing IOV pattern vs. G2/G3 novel architecture, resolved explicitly at the decision gate (issue comment/label change with a stated reason), not assumed from #81's current `gen:G1` label? | **Decided**: axis 1 stays `gen:G1`, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 "broader hierarchical geometry" bullet enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no textual basis to relabel. Recorded on #81, no relabeling |
 
 ## Known limitations
 
@@ -643,12 +625,25 @@ plans without also rejecting this combination).
 - Axis 3 (residual nesting) has grammar and compiled-plan structure only as of 2c phase 2 (see the
   phase 1/2 completion notes above) — no execution, derivative, information, or fit support, and
   no recovery evidence of any kind yet.
-- Phase 4b-i is stochastic simulation only: no optimizer, information operator, or diagnostic
-  supports a group-bearing plan yet, and a group-bearing plan combined with an occasion/period block
-  is rejected outright rather than supported (see the phase 4b-i evidence section above). Stochastic
-  simulation's own `sample_eta`/`cholesky` path cannot draw from a held-zero-variance random-effect
-  block at all — a pre-existing gap, unrelated to groups, that phase 4b-i's own test worked around
-  rather than fixed.
+- A group-bearing plan combined with an occasion/period block is rejected outright rather than
+  supported, in every phase 4b-i/4b-ii entry point. Only a single, unparented group tier
+  (`require_single_group_tier`) reaches production simulation/fit/information; a chain deeper than
+  one tier compiles but is rejected there too. Every entry point in `mantra-engine`/
+  `mantra-information`/`mantra-fit`/`mantra-geometry` that isn't one of the specific group-aware
+  paths listed in the top summary — `mantra diagnostics`, `mantra information`, `mantra geometry`,
+  deterministic `mantra simulate`, and every eta-only optimizer (`fit`/`fit-occasion`'s own
+  `OptimizerKind`s) — explicitly rejects a group-bearing plan by name
+  (`reject_group_level_random_effects`, confirmed this session at ~35 call sites); none of these
+  paths silently ignore or drop the group block. A `hidden_markov_likelihood` endpoint combined
+  with a group block is rejected (its chain-rule contribution isn't group-aware).
+- Neither `bindings/r` nor `adapters/pharmpy` reference `RandomEffectLevel::Group`/`group_chain`
+  at all — but this isn't a group-specific gap: neither has caught up to *any* post-Subject axis
+  (occasion or period either), so it isn't tracked as an axis-1 completion blocker.
+- Stochastic simulation's own `sample_eta`/`cholesky` path cannot draw from a held-zero-variance
+  random-effect block at all — a pre-existing gap, unrelated to groups, that phase 4b-i's own test
+  worked around rather than fixed.
+- `mantra fit-group` has no parameter-uncertainty (SE/covariance) reporting and no run-bundle
+  writing — see the stage table's `2b phase 4b-ii-D*` rows for status.
 
 <!-- evidence:start -->
 ### Phase 6: recovery, independent oracle, naive 2-tier-collapsed control

@@ -677,9 +677,20 @@ in advance. Structural validation (`ScientificModel::group_blocks()`) requires e
 declared `Group` block (never itself, never undeclared), and the resulting parent graph to be
 acyclic.
 
-As of phase 1, a model declaring any `Group`-level block is **unconditionally rejected** at
-`compile()`/`validate()`, after that structural validation succeeds — no compiled-plan,
-execution, information, or fit support exists yet, mirroring exactly how `occasion_block()`
+`compile()` resolves a structurally valid declaration into `ExecutableModelPlan::group_chain`
+(`CompiledGroupTier` per tier, of whatever depth the declaration chains to), and
+`mantra_engine::group_membership::resolve_group_membership` resolves which subjects share which
+group draw against the real population. Production execution is narrower than the grammar: a
+single, unparented group tier (`mantra_engine::group_membership::require_single_group_tier`) has
+real support in stochastic simulation (`simulate_population_stochastic`, value-only — no
+sensitivities), the population objective and fit (`mantra_information::group_population_closure`,
+`mantra fit-group` via `mantra_fit::group_fit::fit_trust_region_group_experimental`), and
+expected-information/uncertainty reporting (`mantra_information::group_information`,
+`estimate_group_parameter_uncertainty`). A chain deeper than one unparented tier compiles but is
+rejected by every one of those entry points; every *other* entry point — deterministic
+`simulate`, `diagnostics`, `information`, `geometry`, and every eta-only optimizer — rejects any
+group-bearing plan outright regardless of chain depth
+(`mantra_engine::reject_group_level_random_effects`), mirroring exactly how `occasion_block()`
 rejected `Period` before Stage 2's `CompiledOccasionBlock`/`CompiledPeriodBlock` existed. See
 `validation/nested_random_effects/README.md`'s stage table for phase history and the motivating
 meta-analysis scenario (issue #206's MBMA biomarker worked example, extended with a genuine
