@@ -764,6 +764,7 @@ pub fn fit_rtr(
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr")?;
     mantra_engine::reject_group_level_random_effects(initial, "fit_rtr")?;
+    mantra_engine::reject_residual_effect_bindings(initial, "fit_rtr")?;
     // Issue #175: `eta_predictor` now supports `population_mixture` fitting under the default
     // `FullImplicitClosure` backend — each mixture class, once bound, is an ordinary non-mixture
     // plan whose own `d(eta_hat)/d(theta)` is already computed by the existing per-class closure,
@@ -799,6 +800,10 @@ pub fn fit_rtr_block_diagonal_masked_experimental(
         "fit_rtr_block_diagonal_masked_experimental",
     )?;
     mantra_engine::reject_group_level_random_effects(
+        initial,
+        "fit_rtr_block_diagonal_masked_experimental",
+    )?;
+    mantra_engine::reject_residual_effect_bindings(
         initial,
         "fit_rtr_block_diagonal_masked_experimental",
     )?;

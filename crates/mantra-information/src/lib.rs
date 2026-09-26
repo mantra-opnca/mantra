@@ -1741,6 +1741,7 @@ pub fn information_decomposition(
 ) -> Result<InformationDecomposition> {
     mantra_engine::reject_occasion_level_random_effects(model, "information_decomposition")?;
     mantra_engine::reject_group_level_random_effects(model, "information_decomposition")?;
+    mantra_engine::reject_residual_effect_bindings(model, "information_decomposition")?;
     if kind != InformationKind::PopulationMixtureLaplaceNllObservedHessian {
         mantra_engine::reject_population_mixture_for_information(
             model,
@@ -2227,6 +2228,68 @@ mod tests {
                 step,
             ),
         );
+    }
+
+    /// A one-compartment-oral fixture (issue #81 axis 3 phase 2) with one residual-effect binding
+    /// (`SIGMA_PROP` bound to the subject-level `ETA_CL`) spliced into `residual_effects`,
+    /// mirroring `group_fixture`'s own convention.
+    fn residual_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA_PROP",
+            "scale": "SIGMA_PROP",
+            "effect": "ETA_CL"
+        }]);
+        let model = load_model_package(&serde_json::to_vec(&model_value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+
+        let events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
+    }
+
+    #[test]
+    fn information_rejects_residual_effect_bindings() {
+        let (model, population) = residual_fixture();
+        assert!(!model.residual_effect_bindings.is_empty());
+        let policy = RuntimePolicy::default();
+        let step = 1e-4;
+        let assert_rejected = |label: &str, result: Result<InformationDecomposition>| match result {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.contains("issue #81"), "{label}: {message}")
+            }
+            Err(other) => panic!("{label}: expected an explicit rejection, got {other}"),
+            Ok(_) => panic!("{label}: a residual-effect binding must not produce information"),
+        };
+        for kind in [
+            InformationKind::IndividualExpectedFimAtEtaZero,
+            InformationKind::ConditionalGaussNewton,
+            InformationKind::PopulationObservedHessian,
+            InformationKind::SubjectScoreOuterProduct,
+            InformationKind::OmegaExpectedInformationLogCholesky,
+            InformationKind::ResidualExpectedInformationLogPositive,
+            InformationKind::PopulationConditionalNllObservedHessian,
+            InformationKind::PopulationLaplaceNllObservedHessian,
+            InformationKind::MonteCarloExpectedFim,
+        ] {
+            assert_rejected(
+                &format!("{kind:?}"),
+                information_decomposition(kind, &model, &population, &policy, step),
+            );
+        }
     }
 
     /// The standard oral one-compartment fixture, with `CL_i` rewritten to a `mixture_condition`

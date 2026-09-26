@@ -753,6 +753,7 @@ pub fn analyze_geometry(
     let model = package.compile()?;
     mantra_engine::reject_occasion_level_random_effects(&model, "analyze_geometry")?;
     mantra_engine::reject_group_level_random_effects(&model, "analyze_geometry")?;
+    mantra_engine::reject_residual_effect_bindings(&model, "analyze_geometry")?;
     let InformationDecomposition {
         information,
         subjects,

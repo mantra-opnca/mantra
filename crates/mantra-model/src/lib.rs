@@ -3700,6 +3700,40 @@ pub struct CompiledGroupTier {
     pub parent: Option<SemanticId>,
 }
 
+/// Which compiled effect-space a `CompiledResidualEffectBinding`'s `effect` resolved into
+/// (issue #81 axis 3 phase 2). Unlike `RandomEffectTransformLevel` (#110), which only ever sees
+/// a Subject/Occasion effect, a residual-effect binding's `effect` can name a declared random
+/// effect at *any* `RandomEffectLevel` — including `Period` and a `Group` tier, both added after
+/// #110 landed — so this is a superset resolution, not a fixed two-way branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResidualEffectLevel {
+    /// `effect_index` positions into the owning plan's `eta_ids`.
+    Subject,
+    /// `effect_index` positions into `occasion_block`'s `kappa_ids`.
+    Occasion,
+    /// `effect_index` positions into `period_block`'s `kappa_ids`.
+    Period,
+    /// `effect_index` positions into `group_chain[tier].group_effect_ids`.
+    Group(usize),
+}
+
+/// One compiled residual-effect binding (issue #81 axis 3 phase 2): resolves a declared
+/// `ResidualEffectBinding`'s `scale`/`effect` ids into index space against the owning plan.
+/// `endpoint`/`scale_index` locate the bound residual scale field exactly the way
+/// `likelihood_derivatives.rs`'s `sigma_values`/`with_sigma` convention already orders a closed-
+/// form endpoint's own residual parameters; `level`/`effect_index` locate the bound random
+/// effect. No execution/information/fit path reads this field yet — it exists so a
+/// binding-bearing model compiles and reports its structure, not so a residual scale actually
+/// varies with the resolved effect value (see `mantra_engine::reject_residual_effect_bindings`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledResidualEffectBinding {
+    pub id: SemanticId,
+    pub endpoint: usize,
+    pub scale_index: usize,
+    pub level: ResidualEffectLevel,
+    pub effect_index: usize,
+}
+
 /// A compiled "same" covariance replication (issues #98/#186): index positions into the owning
 /// `ExecutableModelPlan.eta_ids`/`omega` of one free source sub-block and one replica sub-block
 /// that mirrors it exactly. A `CovarianceReplicationGroup` with k replicas produces k
@@ -3817,6 +3851,17 @@ pub struct ExecutableModelPlan {
     /// only carries the compiled block structure (effect ids, covariance, chain topology), never
     /// which subjects belong to which group.
     pub group_chain: Vec<CompiledGroupTier>,
+    /// Resolved `residual_effects` declarations (issue #81 axis 3 phase 2): one entry per
+    /// declared `ResidualEffectBinding`, empty for every model without one — a provable no-op
+    /// for every consumer, exactly like `group_chain`'s own empty case. Compiling this is the
+    /// only thing this phase does with a binding: no execution/information/fit path yet reads
+    /// this field to actually perturb a residual scale by the resolved effect value.
+    /// `mantra_engine::reject_residual_effect_bindings` is the single named helper every entry
+    /// point without real support calls, mirroring `reject_group_level_random_effects`'s own
+    /// template — required at every entry point rather than reusable via an existing tripwire,
+    /// since a binding's `effect` may be plain `Subject`-level, which has no existing occasion/
+    /// group guard to piggyback on.
+    pub residual_effect_bindings: Vec<CompiledResidualEffectBinding>,
     /// The compiled population mixture (issue #175), resolved from either a directly authored
     /// `population_mixture` or a desugared `gauss_hermite_cohort`. Unlike `model.
     /// population_mixture` (which is `None` whenever the *original* model used
@@ -11454,7 +11499,7 @@ impl ScientificModel {
         let occasion = self.occasion_block()?;
         self.period_block()?; // validated for its own sake; folded in below when present
         self.group_blocks()?; // validated for its own sake; always errors in phase 1 (issue #81)
-        self.residual_effect_bindings()?; // validated for its own sake; always errors (axis 3 phase 1)
+        self.residual_effect_bindings()?; // validated for its own sake; folded in below via compile()
         match occasion {
             None => self.compile().map(|_| ()),
             Some(_) => self.occasion_validation_model()?.compile().map(|_| ()),
@@ -11611,18 +11656,20 @@ impl ScientificModel {
         Ok(blocks)
     }
 
-    /// Residual-error-scale-to-random-effect bindings (issue #81 axis 3), validated then
-    /// unconditionally rejected. Each binding's `scale` must name a declared `role: residual`
-    /// parameter that is exactly one endpoint's own residual-scale id
-    /// (`likelihood_residual_parameter_ids`) on one of the six closed-form scalar likelihood kinds
-    /// (`custom` is out of scope — issue #81 axis 3 phase 1, RQ4), each `scale` bound at most
-    /// once, and `effect` must resolve to some declared `RandomEffectBlock`'s own effect (any
-    /// `RandomEffectLevel`), each `effect` bound by at most one binding.
+    /// Residual-error-scale-to-random-effect bindings (issue #81 axis 3). Each binding's `scale`
+    /// must name a declared `role: residual` parameter that is exactly one endpoint's own
+    /// residual-scale id (`likelihood_residual_parameter_ids`) on one of the six closed-form
+    /// scalar likelihood kinds (`custom` is out of scope — issue #81 axis 3 phase 1, RQ4), each
+    /// `scale` bound at most once, and `effect` must resolve to some declared
+    /// `RandomEffectBlock`'s own effect (any `RandomEffectLevel`), each `effect` bound by at most
+    /// one binding.
     ///
-    /// Still unconditionally rejected after structural validation succeeds (issue #81 axis 3
-    /// phase 1): no compiled-plan, execution, information, or fit support exists yet. A later
-    /// phase replaces the unconditional rejection with real compiled-plan support, exactly as
-    /// `group_blocks()` did for `Group` before axis 1 phase 2.
+    /// As of axis 3 phase 2, structural validation succeeding means the binding list itself is
+    /// returned — `compile_desugared()` resolves it into a `CompiledResidualEffectBinding` list
+    /// via `resolve_residual_effect_bindings`, exactly as `group_blocks()`'s own return started
+    /// reaching a real `CompiledGroupTier` at axis 1 phase 2. No execution/information/fit path
+    /// reads a resolved binding yet — every one still explicitly rejects a binding-bearing plan
+    /// via `mantra_engine::reject_residual_effect_bindings`.
     pub fn residual_effect_bindings(&self) -> Result<&[ResidualEffectBinding]> {
         if self.residual_effects.is_empty() {
             return Ok(&self.residual_effects);
@@ -11701,11 +11748,7 @@ impl ScientificModel {
                 )));
             }
         }
-        Err(MantraError::Unsupported(
-            "residual effect bindings declare grammar only in this phase (issue #81 axis 3 \
-             phase 1); execution/information/fit support is pending"
-                .into(),
-        ))
+        Ok(&self.residual_effects)
     }
 
     /// Shared structural validation for an occasion- or period-level random-effect block (issues
@@ -12428,9 +12471,10 @@ the endpoint's structural prediction would never enter the likelihood"
         // phase 2); this is the single source of truth compile() also relies on below, exactly
         // like occasion/period above.
         let group = self.group_blocks()?;
-        // `residual_effect_bindings()` fully validates the binding list's own structure, then
-        // always errors (issue #81 axis 3 phase 1: grammar only, no compiled-plan support yet).
-        self.residual_effect_bindings()?;
+        // `residual_effect_bindings()` fully validates the binding list's own structure (issue
+        // #81 axis 3); this is the single source of truth `resolve_residual_effect_bindings`
+        // below also relies on, exactly like occasion/period/group above.
+        let residual_bindings = self.residual_effect_bindings()?;
         let mut identifiers = BTreeSet::new();
         let mut fixed = BTreeMap::new();
         for parameter in &self.parameters {
@@ -13321,6 +13365,14 @@ greater_than with lower >= 0 or bounded with lower >= 0",
                 }
             })
             .collect();
+        let compiled_residual_effect_bindings = resolve_residual_effect_bindings(
+            self,
+            residual_bindings,
+            &block.effects,
+            occasion_block.as_ref(),
+            period_block.as_ref(),
+            &group_chain,
+        )?;
         let initial_state = compile_initial_state(
             self.components[0].initial_state(),
             &kernel,
@@ -13431,6 +13483,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             occasion_block,
             period_block,
             group_chain,
+            residual_effect_bindings: compiled_residual_effect_bindings,
             population_mixture: self.population_mixture.clone(),
             initial_state,
             endpoints: compiled_endpoints,
@@ -18916,6 +18969,87 @@ found in the compiled plan's eta_ids or kappa_ids",
         .collect()
 }
 
+/// Resolves `residual_effects` declarations into index space (issue #81 axis 3 phase 2):
+/// `residual_effect_bindings()` has already fully validated the binding list's own structure
+/// (scale/effect resolution, one binding per scale/effect), so every lookup below is
+/// structurally guaranteed to succeed — this returns `Result` only to stay consistent with the
+/// rest of this module's error-handling convention, exactly like
+/// `resolve_random_effect_transform_reporting` above.
+///
+/// Unlike that function's fixed Subject-then-Occasion branch, a binding's `effect` may resolve
+/// against any of the four effect spaces a model can now declare (issues #52, #81 axes 1/2), so
+/// this searches `eta_ids`, then the occasion block's `kappa_ids`, then the period block's
+/// `kappa_ids`, then each `group_chain` tier's `group_effect_ids` in turn.
+fn resolve_residual_effect_bindings(
+    model: &ScientificModel,
+    bindings: &[ResidualEffectBinding],
+    eta_ids: &[SemanticId],
+    occasion_block: Option<&CompiledOccasionBlock>,
+    period_block: Option<&CompiledPeriodBlock>,
+    group_chain: &[CompiledGroupTier],
+) -> Result<Vec<CompiledResidualEffectBinding>> {
+    bindings
+        .iter()
+        .map(|binding| {
+            let (level, effect_index) =
+                if let Some(index) = eta_ids.iter().position(|id| *id == binding.effect) {
+                    (ResidualEffectLevel::Subject, index)
+                } else if let Some(index) = occasion_block
+                    .and_then(|block| block.kappa_ids.iter().position(|id| *id == binding.effect))
+                {
+                    (ResidualEffectLevel::Occasion, index)
+                } else if let Some(index) = period_block
+                    .and_then(|block| block.kappa_ids.iter().position(|id| *id == binding.effect))
+                {
+                    (ResidualEffectLevel::Period, index)
+                } else if let Some((tier, index)) =
+                    group_chain
+                        .iter()
+                        .enumerate()
+                        .find_map(|(tier, group_tier)| {
+                            group_tier
+                                .group_effect_ids
+                                .iter()
+                                .position(|id| *id == binding.effect)
+                                .map(|index| (tier, index))
+                        })
+                {
+                    (ResidualEffectLevel::Group(tier), index)
+                } else {
+                    return Err(MantraError::Validation(format!(
+                    "residual effect binding {} references effect {} not found in the compiled \
+                     plan's eta_ids, occasion/period kappa_ids or group_chain",
+                    binding.id.0, binding.effect.0
+                )));
+                };
+            let (endpoint, scale_index) = model
+                .endpoints
+                .iter()
+                .enumerate()
+                .find_map(|(endpoint, declared)| {
+                    likelihood_residual_parameter_ids(&declared.likelihood)
+                        .iter()
+                        .position(|id| *id == binding.scale)
+                        .map(|scale_index| (endpoint, scale_index))
+                })
+                .ok_or_else(|| {
+                    MantraError::Validation(format!(
+                        "residual effect binding {} references scale {} not owned by any \
+                         declared endpoint",
+                        binding.id.0, binding.scale.0
+                    ))
+                })?;
+            Ok(CompiledResidualEffectBinding {
+                id: binding.id.clone(),
+                endpoint,
+                scale_index,
+                level,
+                effect_index,
+            })
+        })
+        .collect()
+}
+
 /// Validates and compiles `ScientificModel.iov_lumped` declarations into index-space
 /// `CompiledIovLumped` entries (issue #183). `block` is the single subject-level
 /// `RandomEffectBlock` `compile()` already resolved; `definitions` is the individual-parameter
@@ -20449,24 +20583,31 @@ mod tests {
     }
 
     #[test]
-    fn residual_effect_binding_is_rejected_as_not_yet_supported() {
+    fn residual_effect_binding_compiles_and_resolves_to_a_subject_level_effect() {
         // `one_compartment_oral.model.json` declares a `combined_normal` endpoint
-        // (SIGMA_ADD/SIGMA_PROP) and a subject-level IIV block (ETA_CL/ETA_V/ETA_KA); binding
-        // SIGMA_PROP to ETA_CL is structurally valid but still unconditionally rejected in phase 1
-        // (issue #81 axis 3).
+        // (SIGMA_ADD/SIGMA_PROP, in that `likelihood_residual_parameter_ids` order) and a
+        // subject-level IIV block (ETA_CL/ETA_V/ETA_KA); binding SIGMA_PROP to ETA_CL now compiles
+        // (issue #81 axis 3 phase 2) rather than unconditionally rejecting as phase 1 did.
         let value = with_synthetic_residual_effect_binding(
             include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
             &[("ROG_SIGMA_PROP", "SIGMA_PROP", "ETA_CL")],
         );
-        let error = load_value(&value).unwrap_err();
-        assert!(error.to_string().contains("axis 3 phase 1"), "{error}");
+        let package = load_value(&value).unwrap().package;
+        let plan = package.scientific_model.compile().unwrap();
+        assert_eq!(plan.residual_effect_bindings.len(), 1);
+        let binding = &plan.residual_effect_bindings[0];
+        assert_eq!(binding.id, SemanticId("ROG_SIGMA_PROP".into()));
+        assert_eq!(binding.endpoint, 0);
+        assert_eq!(binding.scale_index, 1); // sigma_add, sigma_prop
+        assert_eq!(binding.level, ResidualEffectLevel::Subject);
+        assert_eq!(binding.effect_index, 0); // ETA_CL, ETA_V, ETA_KA
     }
 
     #[test]
-    fn multiple_residual_effect_bindings_are_structurally_validated_before_the_phase_1_rejection() {
-        // Two distinct, individually-valid bindings (different scales, different effects) reach
-        // the same phase-1 rejection rather than an earlier structural error — proving structural
-        // validation runs over the whole list, not just the first entry.
+    fn multiple_residual_effect_bindings_all_resolve_independently() {
+        // Two distinct, individually-valid bindings (different scales, different effects) both
+        // resolve into their own `CompiledResidualEffectBinding`, proving structural validation
+        // and resolution both run over the whole list, not just the first entry.
         let value = with_synthetic_residual_effect_binding(
             include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
             &[
@@ -20474,8 +20615,119 @@ mod tests {
                 ("ROG_SIGMA_PROP", "SIGMA_PROP", "ETA_CL"),
             ],
         );
-        let error = load_value(&value).unwrap_err();
-        assert!(error.to_string().contains("axis 3 phase 1"), "{error}");
+        let package = load_value(&value).unwrap().package;
+        let plan = package.scientific_model.compile().unwrap();
+        assert_eq!(plan.residual_effect_bindings.len(), 2);
+        let by_id = |id: &str| {
+            plan.residual_effect_bindings
+                .iter()
+                .find(|b| b.id.0 == id)
+                .unwrap()
+        };
+        let sigma_add = by_id("ROG_SIGMA_ADD");
+        assert_eq!(sigma_add.scale_index, 0);
+        assert_eq!(sigma_add.level, ResidualEffectLevel::Subject);
+        assert_eq!(sigma_add.effect_index, 1); // ETA_V
+        let sigma_prop = by_id("ROG_SIGMA_PROP");
+        assert_eq!(sigma_prop.scale_index, 1);
+        assert_eq!(sigma_prop.level, ResidualEffectLevel::Subject);
+        assert_eq!(sigma_prop.effect_index, 0); // ETA_CL
+    }
+
+    /// Pushes a fresh residual effect binding onto an already-parsed fixture `Value`, the same
+    /// splice `with_synthetic_residual_effect_binding` performs from raw bytes — used where the
+    /// base fixture is itself the output of another synthetic-block helper (occasion/period/
+    /// group), not a plain fixture file.
+    fn push_residual_effect_binding(
+        value: &mut serde_json::Value,
+        id: &str,
+        scale: &str,
+        effect: &str,
+    ) {
+        value["scientific_model"]
+            .as_object_mut()
+            .unwrap()
+            .entry("residual_effects")
+            .or_insert_with(|| serde_json::json!([]))
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"id": id, "scale": scale, "effect": effect}));
+    }
+
+    #[test]
+    fn residual_effect_binding_resolves_to_an_occasion_level_effect() {
+        // `iov_fixture()` declares exactly one occasion-level block (KAPPA_CL); binding SIGMA_ADD
+        // to it resolves as `ResidualEffectLevel::Occasion` (issue #81 axis 3 phase 2).
+        let mut value = iov_fixture();
+        push_residual_effect_binding(&mut value, "ROG_SIGMA_ADD", "SIGMA_ADD", "KAPPA_CL");
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.residual_effect_bindings.len(), 1);
+        let binding = &plan.residual_effect_bindings[0];
+        assert_eq!(binding.scale_index, 0);
+        assert_eq!(binding.level, ResidualEffectLevel::Occasion);
+        assert_eq!(binding.effect_index, 0);
+    }
+
+    #[test]
+    fn residual_effect_binding_resolves_to_a_period_level_effect() {
+        // A period block nested under `iov_fixture()`'s own occasion block; binding SIGMA_PROP to
+        // the period effect resolves as `ResidualEffectLevel::Period`.
+        let mut value = with_synthetic_period_block(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ));
+        push_residual_effect_binding(
+            &mut value,
+            "ROG_SIGMA_PROP",
+            "SIGMA_PROP",
+            "KAPPA_PERIOD_SYNTHETIC",
+        );
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.residual_effect_bindings.len(), 1);
+        let binding = &plan.residual_effect_bindings[0];
+        assert_eq!(binding.scale_index, 1);
+        assert_eq!(binding.level, ResidualEffectLevel::Period);
+        assert_eq!(binding.effect_index, 0);
+    }
+
+    #[test]
+    fn residual_effect_binding_resolves_to_a_group_level_effect() {
+        // A single group tier (SITE); binding SIGMA_ADD to its effect resolves as
+        // `ResidualEffectLevel::Group(0)`.
+        let mut value = with_synthetic_group_chain(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("SITE", None)],
+        );
+        push_residual_effect_binding(&mut value, "ROG_SIGMA_ADD", "SIGMA_ADD", "KAPPA_SITE");
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.residual_effect_bindings.len(), 1);
+        let binding = &plan.residual_effect_bindings[0];
+        assert_eq!(binding.scale_index, 0);
+        assert_eq!(binding.level, ResidualEffectLevel::Group(0));
+        assert_eq!(binding.effect_index, 0);
+    }
+
+    #[test]
+    fn residual_effect_binding_compiles_on_a_generic_ode_kernel() {
+        // A residual-effect binding never reaches kernel/individual-parameter evaluation (it only
+        // perturbs a likelihood's residual scale, evaluated after prediction), so it should not
+        // interact with the `generic_ode` tape-vs-tree-walk compile-time self-check the way a
+        // group-level effect did (issue #81 axis 1 phase 2's own widening) — confirmed here rather
+        // than assumed (issue #81 axis 3 phase 2).
+        let mut value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_iv_bolus_michaelis_menten.model.json"
+        ))
+        .unwrap();
+        push_residual_effect_binding(&mut value, "ROG_SIGMA_ADD", "SIGMA_ADD", "ETA_VMAX");
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.residual_effect_bindings.len(), 1);
+        assert_eq!(
+            plan.residual_effect_bindings[0].level,
+            ResidualEffectLevel::Subject
+        );
     }
 
     #[test]
