@@ -12,12 +12,16 @@ existing `Occasion` level) is **fully complete** (phases 1-7). Axis 1 (a random 
 *above* subject) is in progress: phases 1-3 (grammar, compiled-plan/cross-subject membership
 resolution, and the real MBMA biomarker worked-example extension) are complete; phase 4a (a
 profiled nested-Laplace feasibility spike) is also complete and found an asymmetric result — see
-below; phase 4b-i (stochastic simulation with a genuine per-group draw) is now also **complete** —
-`simulate_population_stochastic` resolves group membership, draws each distinct group label's value
-once per population, and threads it through every kernel via a new `simulate_subject_with_group`,
-verified end to end on the real MBMA trial-nested fixture. Phase 4b-ii+ (the production population-
-objective/Sigma_latent/Schur/information fitting path) is not started — every fit/information entry
-point still rejects a group-bearing plan outright. See the stage table for both axes' own
+below; phase 4a-ii (a group-count scaling spike answering RQ3) is also **complete** — the group-tier
+bias shrinks meaningfully as `N_GROUPS` grows (mean +28.9% at `N_GROUPS=4` to +8.1% at
+`N_GROUPS=64`), so a production path can proceed on plain per-tier Laplace with a documented
+small-study-count caveat; phase 4b-i (stochastic simulation with a genuine per-group draw) is now
+also **complete** — `simulate_population_stochastic` resolves group membership, draws each distinct
+group label's value once per population, and threads it through every kernel via a new
+`simulate_subject_with_group`, verified end to end on the real MBMA trial-nested fixture. Phase
+4b-ii+ (the production population-objective/Sigma_latent/Schur/information fitting path) is not
+started — every fit/information entry point still rejects a group-bearing plan outright. See the
+stage table for both axes' own
 sub-phases.
 
 | Stage | Scope | Status |
@@ -43,8 +47,9 @@ sub-phases.
 | 2b phase 2 | Axis 1 compiled-plan structure (`CompiledGroupTier`/`group_chain`) and the new cross-subject mechanism this axis needed that axis 2 never did: `mantra_engine::group_membership::resolve_group_membership`, reusing the declared-categorical-covariate substrate (issues #219/#220) rather than inventing a new declaration kind. `reject_group_level_random_effects` mirrors `reject_occasion_level_random_effects`'s own template exactly, wired into every entry point that guards against an occasion-level block | **Complete** — `82b7b6e` |
 | 2b phase 3 | Axis 1 motivating scenario: issue #206 MBMA's biomarker worked example extended with a real trial-level `KAPPA_TRIAL` block (`biomarker_meta_analysis.trial_nested.*`, a separate dataset from `.model.json`/`.naive.model.json` — generating the extra variance component from the same RNG stream would have silently invalidated their own committed recovery evidence, caught directly: `OMEGA_R0` recovered +55% high under that mistake before the fixtures were split). Proves the extended model compiles and resolves group membership correctly against the real population (4 groups of 5 arms each), not that it fits yet | **Complete** — `4ea2c9d` |
 | 2b phase 4a | Axis 1 profiled (default-`Rtr`-style) nested-Laplace group-hub feasibility spike, mirroring RQ2's own joint-MAP spike but for the *profiled* path | **Complete** — see the phase 4a section below; finding is asymmetric, not a clean win: subject-tier bias resolves, group-tier bias barely does at a small group count |
+| 2b phase 4a-ii | Axis 1 RQ3: does the profiled estimator's group-tier bias shrink as `N_GROUPS` grows toward realistic meta-analysis study counts? A `N_GROUPS ∈ {4,8,16,32,64}` × 10-repeat sweep of the same phase 4a estimator, generalizing its single fixed `(N_GROUPS, seed)` check | **Complete** — see the phase 4a-ii section below; yes — mean `omega_g` relative bias drops from +28.9% at `N_GROUPS=4` to +8.1% at `N_GROUPS=64`, crossing the ~10-15%-acceptable band by `N_GROUPS=32`; phase 4b-ii+ can proceed on plain per-tier Laplace with a documented small-study-count caveat |
 | 2b phase 4b-i | Axis 1 stochastic simulation with a genuine per-group draw (the stretch goal named below, now landed) | **Complete** — `seed_value`/`seed_eta_second_order`/`seed_joint_second_order` (`mantra-model`) and `seed_fixed_and_random`'s new `_with_group` sibling gained a `group: Option<&[f64]>` parameter mirroring `kappa`/`period`'s own; every `KernelDispatch` impl (all 7 kernels) gained a value-only `simulate_subject_with_group`; `mantra_engine::simulate_subject_with_group` is the new top-level entry point, rejecting a group_chain combined with an occasion/period block by name; `simulate_population_stochastic` resolves membership and draws each distinct group label's value once per population (keyed by label, not subject id — the property that makes every subject sharing a label share the identical draw), then dispatches through it. Sensitivities/second-order/joint/higher-order derivatives of a group-bearing plan are still explicitly rejected — only the value-only path was built. Verified on a synthetic model isolating the group draw from any subject-level confound (same-label predictions agree to four orders of magnitude tighter than the group effect's own scale; different-label predictions do not) and end to end on the real MBMA trial-nested fixture (phase 3's own worked example, now actually simulated for the first time, not merely compiled) — see `crates/mantra-engine/tests/group_level_stochastic_simulation.rs` |
-| 2b phase 4b-ii+ | Axis 1 production population-objective/`Sigma_latent`/Schur/information fitting path, informed by phase 4a | Not started — phase 4a's finding means a production path built on plain per-tier Laplace would ship a *known*, still-substantial group-level variance bias at realistic study counts in the low single digits to tens, not a solved problem; see the phase 4a section for what a production path would need instead |
+| 2b phase 4b-ii+ | Axis 1 production population-objective/`Sigma_latent`/Schur/information fitting path, informed by phase 4a/4a-ii | Not started — phase 4a-ii's scaling evidence clears plain per-tier Laplace for this path (the group-tier bias shrinks to ~8-10% by `N_GROUPS` in the 32-64 range), with a documented caveat that small (single-digit) study counts still carry a substantial group-level variance bias; comparable in size to axis 2's phases 4-7 combined |
 | — | Roadmap tier (RQ5): axis 1 **stays `gen:G1`**, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 bullet ("broader hierarchical geometry") enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no clear textual basis to relabel | **Decided** — recorded on #81, no relabeling |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
 
@@ -429,6 +434,25 @@ higher-order correction at the group tier specifically (e.g. adaptive Gauss-Herm
 Laplace there, since the subject tier's simpler Laplace already works well and does not need
 replacing).
 
+<!-- evidence:group-hub-scaling:start -->
+## Phase 4a-ii evidence: does the group-tier bias shrink with more groups?
+
+Phase 4a checked exactly one `(N_GROUPS, seed)` combination and found the profiled two-level Laplace estimator's group-tier bias (`omega_g`, -41.3% at `N_GROUPS=4`) barely moved relative to the joint-MAP estimator's own -44.8%, unlike the subject tier's bias, which resolved almost entirely. This generalizes that spike one degree: the same generator, exact nested Gauss-Hermite oracle and profiled-Laplace estimator (`crates/mantra-fit/tests/support/nested_group_hub.rs`), swept over `N_GROUPS ∈ {4, 8, 16, 32, 64}` at `subjects_per_group=3` (unchanged, so every point stays directly comparable to the phase 4a row), with 10 independently-seeded repeats per `N_GROUPS` value — a single seed cannot distinguish a real trend from where one seed happened to land. Deliberately excludes the RQ2 joint-MAP estimator: its cost grows roughly cubically in `N_GROUPS` (a dense finite-difference Newton solve over a `3 + N_GROUPS + N_SUBJECTS`-dimensional stacked vector), and RQ2's own finding is already answered and committed.
+
+| N_GROUPS | omega_g rel. bias (mean) | min–max | omega_s rel. bias (mean) | min–max |
+|--:|--:|--:|--:|--:|
+| 4 | +28.9% | +0.0% – +73.6% | +18.7% | +1.6% – +34.3% |
+| 8 | +21.5% | +3.2% – +46.9% | +6.4% | +0.1% – +21.5% |
+| 16 | +19.2% | +4.6% – +35.7% | +11.4% | +1.8% – +37.9% |
+| 32 | +10.5% | +0.7% – +28.4% | +8.2% | +1.0% – +27.0% |
+| 64 | +8.1% | +0.5% – +20.8% | +11.4% | +1.8% – +19.7% |
+
+![Group-tier bias vs. N_GROUPS](assets/group-hub-scaling.png)
+
+**The bias shrinks meaningfully with more groups.** At `N_GROUPS=4` the profiled estimator's `omega_g` mean relative bias is +28.9%; by `N_GROUPS=64` it has dropped to +8.1%, within the ~10-15% band this document treats as acceptable for a production path. This supports building phase 4b-ii+'s production population-objective/`Sigma_latent`/Schur/information path on plain per-tier Laplace, with a documented caveat that small study counts (single digits) still carry a substantial group-level variance bias.
+
+<!-- evidence:group-hub-scaling:end -->
+
 ## Phase 4b-i evidence: stochastic simulation with a genuine per-group draw
 
 Unlike occasion/period kappa, a group draw is subject-constant — it never switches mid-subject — so
@@ -482,7 +506,7 @@ plans without also rejecting this combination).
 |---|---|---|
 | RQ1 | Grouping substrate: can a categorical covariate id double as a random-effect group key — e.g. a new `RandomEffectLevel::Group { covariate: SemanticId }` meaning "one draw per distinct resolved covariate label, shared by every subject resolving to it" — reusing #219/#220's declared categorical covariates rather than a new declaration kind? | Open |
 | RQ2 | Fitting path: does `JointSimultaneous`'s existing joint-hub structure extend to a group-hub block at tractable cost/correctness, vs. what a group-aware nested Laplace under the default `Rtr` path would require? | **Answered by the Stage 1 spike above** — tractable and structurally sound; inherits issue #21 Q1's known joint-MAP variance bias, which a production path would need the log-determinant correction to resolve |
-| RQ3 | Information: does a group-level block need its own dedicated module (mirroring `occasion_information.rs`), and should the generic `InformationKind::*` path reject it by name until extended, exactly like the occasion-block precedent? | Open — **informed by the phase 4a spike**: a naive per-tier-Laplace module would be well-posed but its group-level variance estimate carries a substantial (~41% low, at 4 groups) bias not resolved by the subject-tier's own correction; whether that shrinks with more groups is untested |
+| RQ3 | Information: does a group-level block need its own dedicated module (mirroring `occasion_information.rs`), and should the generic `InformationKind::*` path reject it by name until extended, exactly like the occasion-block precedent? | Open on the module-design question, but the group-tier bias magnitude question is **resolved by the phase 4a-ii sweep**: the profiled two-level Laplace estimator's `omega_g` bias shrinks from a mean +28.9% at `N_GROUPS=4` to +8.1% at `N_GROUPS=64` (10 repeats/point), crossing the ~10-15%-acceptable band by `N_GROUPS=32` — a naive per-tier-Laplace module is well-posed *and* trustworthy at realistic meta-analysis study counts (tens of groups), with a documented caveat at single-digit study counts. Still open: whether that module should be its own dedicated file (mirroring `occasion_information.rs`) or a generalization of it |
 | RQ4 | Residual prerequisite: what's the minimal grammar change to make a `ResidualError` scalar (e.g. `sigma_prop`) expression/random-effect-valued at all, independent of nesting — and is that better scoped as its own prerequisite issue rather than folded into #81, since it's orthogonal machinery (touches `Endpoint`/`ResidualError`, not `RandomEffectBlock`)? | Open |
 | RQ5 | Roadmap tier: which axis(es) are G1 extensions of the existing IOV pattern vs. G2/G3 novel architecture, resolved explicitly at the decision gate (issue comment/label change with a stated reason), not assumed from #81's current `gen:G1` label? | Open |
 

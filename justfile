@@ -195,6 +195,8 @@ validation:
     python3 validation/scripts/verify_iov_kappa_shrinkage_cli.py .
     ./target/release/examples/nested_period_recovery_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_period_recovery.py . --mode smoke
+    ./target/release/examples/nested_group_hub_scaling_evidence --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_group_hub_scaling.py . --mode smoke
     ./target/release/mantra inspect-model validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json --output validation/nested_random_effects/reports/period_recovery_model.json
     ./target/release/mantra simulate validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_predictions.json
     ./target/release/mantra inspect-occasions validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_occasions.json
@@ -572,6 +574,14 @@ iov-variance-components-cohort:
 nested-period-recovery-full:
     cargo run -q --release -p mantra-fit --example nested_period_recovery_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_period_recovery.py . --mode full
+
+# Issue #81 axis 1 RQ3: sweeps N_GROUPS ∈ {4,8,16,32,64} at 10 independently-seeded repeats each
+# (~11 CPU-minutes) to check whether the phase 4a spike's group-tier variance-component bias
+# shrinks toward realistic meta-analysis study counts. `just validation` runs a 2-point/2-repeat
+# smoke slice inline instead.
+nested-group-hub-scaling-full:
+    cargo run -q --release -p mantra-fit --example nested_group_hub_scaling_evidence -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_group_hub_scaling.py . --mode full
 
 # Shrinkage/EBE diagnostic comparison for issue #52 Stage 3 (toward Decision Gate 2): all five
 # candidates over the IOV-rich design at full subject count. `just validation` runs a fast smoke

@@ -77,111 +77,17 @@
 mod support;
 
 use support::{
-    generate_population, golden_section, oracle_estimate, subject_data_nll, SubjectData, N_GROUPS,
-    TRUE_CL_POP, TRUE_OMEGA_G, TRUE_OMEGA_S,
+    generate_population, oracle_estimate, N_GROUPS, TRUE_CL_POP, TRUE_OMEGA_G, TRUE_OMEGA_S,
 };
 
-/// Finite-difference second derivative of a scalar function at `x`, central difference of
-/// central differences of a nearby step — matches `nested_group_hub_spike.rs::numerical_hessian`
-/// exactly, but for a scalar (this module never needs the multi-dimensional case).
-fn second_derivative(f: impl Fn(f64) -> f64, x: f64, h: f64) -> f64 {
-    (f(x + h) - 2.0 * f(x) + f(x - h)) / (h * h)
-}
-
-/// The inner profile: for a fixed `kappa_g` and `theta`, minimizes
-/// `q(eta) = subject_data_nll(cl_pop * exp(kappa_g + eta)) + 0.5*(eta/omega_s)^2 + omega_s.ln()`
-/// over `eta`, returning `(eta_hat, q(eta_hat))`.
-fn inner_profile(subject: &SubjectData, cl_pop: f64, kappa_g: f64, omega_s: f64) -> (f64, f64) {
-    let q = |eta: f64| {
-        let cl_i = cl_pop * (kappa_g + eta).exp();
-        subject_data_nll(subject, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
-    };
-    let eta_hat = golden_section(-3.0, 3.0, q, 80);
-    (eta_hat, q(eta_hat))
-}
-
-/// A subject's Laplace-approximated `L_i(kappa_g)`: the inner profile's value plus the
-/// log-determinant correction from the second derivative of `q` at its own minimizer.
-fn subject_laplace_given_kappa(
-    subject: &SubjectData,
-    cl_pop: f64,
-    kappa_g: f64,
-    omega_s: f64,
-) -> f64 {
-    let (eta_hat, q_at_hat) = inner_profile(subject, cl_pop, kappa_g, omega_s);
-    let q = |eta: f64| {
-        let cl_i = cl_pop * (kappa_g + eta).exp();
-        subject_data_nll(subject, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
-    };
-    let h_i = second_derivative(q, eta_hat, 1e-3).max(1e-8);
-    q_at_hat + 0.5 * h_i.ln()
-}
-
-/// The outer profile: for a fixed `theta`, minimizes `G(kappa_g) = sum_i L_i(kappa_g) +
-/// 0.5*(kappa_g/omega_g)^2 + omega_g.ln()` over the group's own members, returning the group's
-/// Laplace-approximated contribution to the population NLL.
-fn group_laplace_contribution(
-    members: &[&SubjectData],
-    cl_pop: f64,
-    omega_g: f64,
-    omega_s: f64,
-) -> f64 {
-    let big_g = |kappa_g: f64| {
-        let inner_sum: f64 = members
-            .iter()
-            .map(|subject| subject_laplace_given_kappa(subject, cl_pop, kappa_g, omega_s))
-            .sum();
-        inner_sum + 0.5 * (kappa_g / omega_g).powi(2) + omega_g.ln()
-    };
-    let kappa_g_hat = golden_section(-3.0, 3.0, big_g, 80);
-    let h_outer = second_derivative(big_g, kappa_g_hat, 1e-2).max(1e-8);
-    big_g(kappa_g_hat) + 0.5 * h_outer.ln()
-}
-
-/// The doubly-nested profiled-Laplace population NLL(theta), summed over every group.
-fn profiled_population_nll(
-    subjects: &[SubjectData],
-    cl_pop: f64,
-    omega_g: f64,
-    omega_s: f64,
-) -> f64 {
-    let mut total = 0.0;
-    for group in 0..N_GROUPS {
-        let members: Vec<&SubjectData> = subjects.iter().filter(|s| s.group == group).collect();
-        total += group_laplace_contribution(&members, cl_pop, omega_g, omega_s);
-    }
-    total
-}
-
-/// Coordinate-wise golden-section refinement of `theta = (cl_pop, omega_g, omega_s)` against the
-/// profiled-Laplace population NLL — same refinement pattern `support::oracle_estimate` uses for
-/// the exact marginal, applied to this estimator's own (approximate) objective instead.
-fn profiled_laplace_estimate(subjects: &[SubjectData]) -> (f64, f64, f64) {
-    let mut log_cl = TRUE_CL_POP.ln() + 0.3;
-    let mut log_og = TRUE_OMEGA_G.ln() + 0.3;
-    let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
-    for round in 0..6 {
-        let half_width = 0.6 / (round as f64 + 1.0);
-        log_cl = golden_section(
-            log_cl - half_width,
-            log_cl + half_width,
-            |x| profiled_population_nll(subjects, x.exp(), log_og.exp(), log_os.exp()),
-            40,
-        );
-        log_og = golden_section(
-            log_og - half_width,
-            log_og + half_width,
-            |x| profiled_population_nll(subjects, log_cl.exp(), x.exp(), log_os.exp()),
-            40,
-        );
-        log_os = golden_section(
-            log_os - half_width,
-            log_os + half_width,
-            |x| profiled_population_nll(subjects, log_cl.exp(), log_og.exp(), x.exp()),
-            40,
-        );
-    }
-    (log_cl.exp(), log_og.exp(), log_os.exp())
+/// The doubly-nested profiled-Laplace estimator, at this spike's own fixed `N_GROUPS`. The
+/// estimator itself (`second_derivative`/`inner_profile`/`subject_laplace_given_kappa`/
+/// `group_laplace_contribution`/`profiled_population_nll_sized`/`profiled_laplace_estimate_sized`)
+/// now lives in `support/nested_group_hub.rs`, shared with the group-count scaling spike
+/// (`nested_group_hub_scaling_evidence.rs`, issue #81 axis 1 RQ3), which calls it at group counts
+/// other than `N_GROUPS`. This wrapper keeps this file's own test body unedited.
+fn profiled_laplace_estimate(subjects: &[support::SubjectData]) -> (f64, f64, f64) {
+    support::profiled_laplace_estimate_sized(subjects, N_GROUPS)
 }
 
 #[test]

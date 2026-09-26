@@ -64,10 +64,22 @@ pub struct SubjectData {
 }
 
 pub fn generate_population(rng: &mut Rng) -> Vec<SubjectData> {
-    let mut subjects = Vec::with_capacity(N_SUBJECTS);
-    for group in 0..N_GROUPS {
+    generate_population_sized(rng, N_GROUPS, SUBJECTS_PER_GROUP)
+}
+
+/// Same generator as `generate_population`, but with the group/subject counts as real parameters
+/// instead of reading `N_GROUPS`/`SUBJECTS_PER_GROUP` — the group-count scaling spike
+/// (`nested_group_hub_scaling_evidence.rs`) sweeps `n_groups`; `generate_population` stays a
+/// one-line wrapper over this so the two existing fixed-`N_GROUPS` spikes need zero edits.
+pub fn generate_population_sized(
+    rng: &mut Rng,
+    n_groups: usize,
+    subjects_per_group: usize,
+) -> Vec<SubjectData> {
+    let mut subjects = Vec::with_capacity(n_groups * subjects_per_group);
+    for group in 0..n_groups {
         let kappa_g = TRUE_OMEGA_G * rng.normal();
-        for _ in 0..SUBJECTS_PER_GROUP {
+        for _ in 0..subjects_per_group {
             let eta_i = TRUE_OMEGA_S * rng.normal();
             let cl_i = TRUE_CL_POP * (kappa_g + eta_i).exp();
             let mut observations = [0.0; SAMPLE_TIMES.len()];
@@ -134,10 +146,23 @@ pub fn log_sum_exp(terms: &[f64]) -> f64 {
 /// The exact (up to quadrature order) population marginal NLL: `-sum_g ln integral_kappa
 /// [prod_i integral_eta p(data_i | ...) p(eta)] p(kappa) d(kappa)`.
 pub fn marginal_nll(subjects: &[SubjectData], cl_pop: f64, omega_g: f64, omega_s: f64) -> f64 {
+    marginal_nll_sized(subjects, N_GROUPS, cl_pop, omega_g, omega_s)
+}
+
+/// Same oracle NLL as `marginal_nll`, with the group count as a real parameter instead of reading
+/// `N_GROUPS` — group membership itself is already carried on `SubjectData::group`, so nothing
+/// else needs a count parameter.
+pub fn marginal_nll_sized(
+    subjects: &[SubjectData],
+    n_groups: usize,
+    cl_pop: f64,
+    omega_g: f64,
+    omega_s: f64,
+) -> f64 {
     let outer = nodes_and_weights(QUAD_ORDER).expect("valid quadrature order");
     let inner = nodes_and_weights(QUAD_ORDER).expect("valid quadrature order");
     let mut total = 0.0;
-    for group in 0..N_GROUPS {
+    for group in 0..n_groups {
         let members: Vec<&SubjectData> = subjects.iter().filter(|s| s.group == group).collect();
         let log_terms: Vec<f64> = outer
             .iter()
@@ -187,6 +212,11 @@ pub fn golden_section(mut lo: f64, mut hi: f64, f: impl Fn(f64) -> f64, iteratio
 /// previous round's optimum. Simple and robust for a smooth 3-parameter objective; not claimed to
 /// be a general-purpose optimizer.
 pub fn oracle_estimate(subjects: &[SubjectData]) -> (f64, f64, f64) {
+    oracle_estimate_sized(subjects, N_GROUPS)
+}
+
+/// Same coordinate-wise refinement as `oracle_estimate`, with the group count as a real parameter.
+pub fn oracle_estimate_sized(subjects: &[SubjectData], n_groups: usize) -> (f64, f64, f64) {
     let mut log_cl = TRUE_CL_POP.ln() + 0.3;
     let mut log_og = TRUE_OMEGA_G.ln() + 0.3;
     let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
@@ -195,19 +225,158 @@ pub fn oracle_estimate(subjects: &[SubjectData]) -> (f64, f64, f64) {
         log_cl = golden_section(
             log_cl - half_width,
             log_cl + half_width,
-            |x| marginal_nll(subjects, x.exp(), log_og.exp(), log_os.exp()),
+            |x| marginal_nll_sized(subjects, n_groups, x.exp(), log_og.exp(), log_os.exp()),
             40,
         );
         log_og = golden_section(
             log_og - half_width,
             log_og + half_width,
-            |x| marginal_nll(subjects, log_cl.exp(), x.exp(), log_os.exp()),
+            |x| marginal_nll_sized(subjects, n_groups, log_cl.exp(), x.exp(), log_os.exp()),
             40,
         );
         log_os = golden_section(
             log_os - half_width,
             log_os + half_width,
-            |x| marginal_nll(subjects, log_cl.exp(), log_og.exp(), x.exp()),
+            |x| marginal_nll_sized(subjects, n_groups, log_cl.exp(), log_og.exp(), x.exp()),
+            40,
+        );
+    }
+    (log_cl.exp(), log_og.exp(), log_os.exp())
+}
+
+// --- Phase 4a's profiled two-level (subject-then-group) nested Laplace estimator, shared with
+// the group-count scaling spike (`nested_group_hub_scaling_evidence.rs`). Moved here from
+// `nested_group_hub_profiled_spike.rs` (which keeps a same-signature `profiled_laplace_estimate`
+// wrapper calling `profiled_laplace_estimate_sized(subjects, N_GROUPS)`, so its own test body is
+// unedited) once the scaling spike needed to call it at group counts other than `N_GROUPS`. See
+// that spike's own module doc for the full derivation (inner subject profile, outer group
+// profile, the dropped-constant cancellation) — this is a relocation, not a rewrite.
+
+/// Finite-difference second derivative of a scalar function at `x`, central difference of central
+/// differences of a nearby step — matches `nested_group_hub_spike.rs::numerical_hessian` exactly,
+/// but for a scalar (this module never needs the multi-dimensional case).
+pub fn second_derivative(f: impl Fn(f64) -> f64, x: f64, h: f64) -> f64 {
+    (f(x + h) - 2.0 * f(x) + f(x - h)) / (h * h)
+}
+
+/// The inner profile: for a fixed `kappa_g` and `theta`, minimizes
+/// `q(eta) = subject_data_nll(cl_pop * exp(kappa_g + eta)) + 0.5*(eta/omega_s)^2 + omega_s.ln()`
+/// over `eta`, returning `(eta_hat, q(eta_hat))`.
+pub fn inner_profile(subject: &SubjectData, cl_pop: f64, kappa_g: f64, omega_s: f64) -> (f64, f64) {
+    let q = |eta: f64| {
+        let cl_i = cl_pop * (kappa_g + eta).exp();
+        subject_data_nll(subject, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
+    };
+    let eta_hat = golden_section(-3.0, 3.0, q, 80);
+    (eta_hat, q(eta_hat))
+}
+
+/// A subject's Laplace-approximated `L_i(kappa_g)`: the inner profile's value plus the
+/// log-determinant correction from the second derivative of `q` at its own minimizer.
+pub fn subject_laplace_given_kappa(
+    subject: &SubjectData,
+    cl_pop: f64,
+    kappa_g: f64,
+    omega_s: f64,
+) -> f64 {
+    let (eta_hat, q_at_hat) = inner_profile(subject, cl_pop, kappa_g, omega_s);
+    let q = |eta: f64| {
+        let cl_i = cl_pop * (kappa_g + eta).exp();
+        subject_data_nll(subject, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
+    };
+    let h_i = second_derivative(q, eta_hat, 1e-3).max(1e-8);
+    q_at_hat + 0.5 * h_i.ln()
+}
+
+/// The outer profile: for a fixed `theta`, minimizes `G(kappa_g) = sum_i L_i(kappa_g) +
+/// 0.5*(kappa_g/omega_g)^2 + omega_g.ln()` over the group's own members, returning the group's
+/// Laplace-approximated contribution to the population NLL.
+pub fn group_laplace_contribution(
+    members: &[&SubjectData],
+    cl_pop: f64,
+    omega_g: f64,
+    omega_s: f64,
+) -> f64 {
+    let big_g = |kappa_g: f64| {
+        let inner_sum: f64 = members
+            .iter()
+            .map(|subject| subject_laplace_given_kappa(subject, cl_pop, kappa_g, omega_s))
+            .sum();
+        inner_sum + 0.5 * (kappa_g / omega_g).powi(2) + omega_g.ln()
+    };
+    let kappa_g_hat = golden_section(-3.0, 3.0, big_g, 80);
+    let h_outer = second_derivative(big_g, kappa_g_hat, 1e-2).max(1e-8);
+    big_g(kappa_g_hat) + 0.5 * h_outer.ln()
+}
+
+/// The doubly-nested profiled-Laplace population NLL(theta), summed over every group.
+pub fn profiled_population_nll_sized(
+    subjects: &[SubjectData],
+    n_groups: usize,
+    cl_pop: f64,
+    omega_g: f64,
+    omega_s: f64,
+) -> f64 {
+    let mut total = 0.0;
+    for group in 0..n_groups {
+        let members: Vec<&SubjectData> = subjects.iter().filter(|s| s.group == group).collect();
+        total += group_laplace_contribution(&members, cl_pop, omega_g, omega_s);
+    }
+    total
+}
+
+/// Coordinate-wise golden-section refinement of `theta = (cl_pop, omega_g, omega_s)` against the
+/// profiled-Laplace population NLL — same refinement pattern `oracle_estimate_sized` uses for the
+/// exact marginal, applied to this estimator's own (approximate) objective instead.
+pub fn profiled_laplace_estimate_sized(
+    subjects: &[SubjectData],
+    n_groups: usize,
+) -> (f64, f64, f64) {
+    let mut log_cl = TRUE_CL_POP.ln() + 0.3;
+    let mut log_og = TRUE_OMEGA_G.ln() + 0.3;
+    let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
+    for round in 0..6 {
+        let half_width = 0.6 / (round as f64 + 1.0);
+        log_cl = golden_section(
+            log_cl - half_width,
+            log_cl + half_width,
+            |x| {
+                profiled_population_nll_sized(
+                    subjects,
+                    n_groups,
+                    x.exp(),
+                    log_og.exp(),
+                    log_os.exp(),
+                )
+            },
+            40,
+        );
+        log_og = golden_section(
+            log_og - half_width,
+            log_og + half_width,
+            |x| {
+                profiled_population_nll_sized(
+                    subjects,
+                    n_groups,
+                    log_cl.exp(),
+                    x.exp(),
+                    log_os.exp(),
+                )
+            },
+            40,
+        );
+        log_os = golden_section(
+            log_os - half_width,
+            log_os + half_width,
+            |x| {
+                profiled_population_nll_sized(
+                    subjects,
+                    n_groups,
+                    log_cl.exp(),
+                    log_og.exp(),
+                    x.exp(),
+                )
+            },
             40,
         );
     }
