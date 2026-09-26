@@ -5,6 +5,7 @@ pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
 pub use dose_events::EventScopedValues;
+pub mod group_execution;
 pub mod group_membership;
 mod held_zero_eta;
 mod initial_state;
