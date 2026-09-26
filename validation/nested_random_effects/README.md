@@ -81,7 +81,8 @@ sub-phases.
 | 2b phase 4b-ii-G | Axis 1 validation evidence, reordered from the original plan after a mid-session finding: **primary** is individual-level `study > individual` recovery (`fit_trust_region_group_experimental` vs. a naive control with no group block, on the same individual-level data) — the general case `RandomEffectLevel::Group` is designed for, not only the MBMA aggregate scenario; **exact control** is a closed-form linear-mixed-model cross-check (`generic_ode` ramp linear in `[eta; kappa_group]`, additive-normal residual, against `reference_gaussian_marginal_loglik` — the group-hub sibling of axis 2 phase 6's own exact control); **secondary** is the real MBMA trial-nested fixture (`mantra fit-group` vs. a naive collapsed-trial control on the same aggregate events), reported as a bounded, non-converged finding rather than forced to convergence | **Complete** — on 6 independently-seeded 16-group x 4-subject cohorts, `fit-group` recovers CL to +5.6%, subject variance to +14.5%, and group variance to +50.6% (6/6 converged), while the naive control's subject variance is biased by +341% (it has nowhere for the group-level variance to go but the subject-level one); the exact control matches to 1.9e-12 nats (design-matrix check 3.7e-13); the real MBMA aggregate case, bounded at 10 iterations, lands at $R_0$ -1.2% (fit-group) vs. -5.4% (naive), neither fully converged — separating subject- from trial-level variance from arm-level summaries is a genuinely harder identifiability problem than individual-level data, confirmed empirically rather than assumed |
 | — | Roadmap tier (RQ5): axis 1 **stays `gen:G1`**, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 bullet ("broader hierarchical geometry") enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no clear textual basis to relabel | **Decided** — recorded on #81, no relabeling |
 | 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
-| 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 1 |
+| 2c phase 2 | Axis 3 compiled-plan structure: `CompiledResidualEffectBinding`/`ExecutableModelPlan::residual_effect_bindings`, resolving each binding's `scale` (`endpoint`/`scale_index`, in `likelihood_residual_parameter_ids` order) and `effect` (a new `ResidualEffectLevel::{Subject,Occasion,Period,Group(tier)}`/`effect_index`, searching `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier in turn — a superset search, unlike `RandomEffectTransformLevel`/#110's fixed Subject-then-Occasion branch). `residual_effect_bindings()` now returns `Ok` once structural validation passes, mirroring exactly how `group_blocks()`'s own return started reaching a real `CompiledGroupTier` at axis 1 phase 2. The new `mantra_engine::reject_residual_effect_bindings` is wired into every one of the same ~39 entry points `reject_group_level_random_effects` already is — required at every one (not reusable via an existing occasion/group tripwire) because a binding's `effect` may be plain `Subject`-level, exactly axis 1's own reasoning for needing its own guard rather than piggybacking on occasion's | **Complete** |
+| 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 2 |
 
 **Phase 3b completion note.** The additive design anticipated above worked: `OccasionFeed`/
 `GroupedStream` gained a period-group lookup that every existing (period-blind) caller is unaffected
@@ -287,6 +288,55 @@ scale, unresolved effect, double-claimed scale, double-claimed effect), the phas
 itself (including that multiple valid bindings are all structurally checked before it fires), and
 serde round-tripping (including that an empty `residual_effects` list stays omitted from
 serialization, so every pre-existing fixture's canonical form and semantic hash are unaffected).
+
+**2c phase 2 completion note.** Mirrors axis 1 phase 2's own shape exactly: `residual_effect_
+bindings()` (`crates/mantra-model/src/lib.rs`) drops its terminal unconditional `Err` and returns
+`Ok(&self.residual_effects)` once structural validation passes; `compile_desugared()` threads the
+validated list into a new `resolve_residual_effect_bindings`, which searches `eta_ids`, then the
+occasion/period blocks' `kappa_ids`, then each `group_chain` tier's `group_effect_ids` in turn — a
+superset search over all four effect spaces a model can now declare, unlike
+`resolve_random_effect_transform_reporting`/#110's fixed Subject-then-Occasion branch, which
+predates `Period`/`Group` and never needed to search past two. Each resolved
+`CompiledResidualEffectBinding` carries `endpoint`/`scale_index` (locating the bound residual
+scale in `likelihood_residual_parameter_ids` order) and a new `ResidualEffectLevel`/`effect_index`
+(locating the bound effect). The new `mantra_engine::reject_residual_effect_bindings` — needed as
+its own named guard rather than reusable via an existing tripwire, because a binding's `effect`
+may be plain `Subject`-level (unlike `Period`, which always has a parent `Occasion` block
+`reject_occasion_level_random_effects` already blocks) — is wired into every one of the same ~39
+entry points `reject_group_level_random_effects` already is: every `mantra-engine` eta-only entry
+point, `mantra-information`'s `information_decomposition`, `mantra-geometry`'s `analyze_geometry`,
+and every `mantra-fit` optimizer (`bfgs`/`lbfgs`/`rbfgs`/`rtr`/`fit_rtr_intrinsic_experimental`/
+`fit_natural_gradient`/`fit_euclidean`/`fit_fisher`/`fit_with_optimizer`/
+`fit_joint_simultaneous_experimental`).
+
+Confirmed rather than assumed: a residual-effect binding never reaches kernel/individual-parameter
+evaluation (it only perturbs a likelihood's residual scale, evaluated after prediction), so —
+unlike axis 1 phase 2, which had to widen the `generic_ode` tape-vs-tree-walk self-check and the
+five analytical kernels' eta-only self-check for a group effect — this phase needed zero changes
+to either self-check. A dedicated test (`residual_effect_binding_compiles_on_a_generic_ode_kernel`)
+compiles a binding on a real `generic_ode` fixture to prove it, rather than asserting it in a
+comment. Held-parameter resolution (`mantra-model/src/held.rs`) also needed no change: it matches
+only on `RandomEffectLevel` (the held block itself), never on `residual_effects`, and every
+downstream consumer that would reach a compiled plan already goes through the new guard.
+
+New tests: four resolver tests in `crates/mantra-model/src/lib.rs` (one per `ResidualEffectLevel`
+— Subject, Occasion, Period, Group — each checking the resolved `scale_index`/`effect_index`
+against the fixture's own known layout), the `generic_ode` self-check confirmation above, and the
+two phase-1 tests that used to assert an unconditional rejection now assert a successful compile
+and inspect the resolved binding's fields instead. One comprehensive rejection test in
+`mantra-engine` (`eta_only_entry_points_reject_residual_effect_bindings`, mirroring axis 1 phase
+2's own `eta_only_entry_points_reject_group_level_random_effects`) and one dedicated test in
+`mantra-information` (`information_rejects_residual_effect_bindings`, mirroring
+`information_rejects_group_level_random_effects`) cover the new guard's wiring — `mantra-geometry`
+and `mantra-fit` get the guard wired in without a dedicated test each, matching axis 1 phase 2's
+own coverage bar (no such per-crate tests exist for the group guard there either). `just check`
+(fmt/clippy/full workspace test suite) and `just schemas`/`just schemas-check` all pass clean.
+
+Not started: 2c phase 3+ (execution/derivative/information/fit support that actually varies a
+residual scale with the resolved effect value) — a separate, comparably-sized undertaking touching
+`resolve_likelihood()` (currently compile-time-only) and every one of the ~10 files that pattern-
+match `ResidualError`'s six closed-form variants (`variance()`/`variance_derivatives()`/
+`sample_observation_noise_with_lag` and their derivative/Jet siblings).
 
 ## Why "nested etas and residuals" is not one thing
 
@@ -590,9 +640,9 @@ plans without also rejecting this combination).
 - No log-determinant-corrected merit (`SimultaneousMerit::LaplaceAtCurrentEta` or its group-hub
   analogue) was attempted here — RQ2's finding that the bias direction matches issue #21 Q1 is
   evidence the correction is *needed*, not evidence of how well it would work for a group hub.
-- Axis 3 (residual nesting) has grammar only as of 2c phase 1 (see the phase 1 completion note
-  below) — no compiled-plan, execution, information, or fit support, and no recovery evidence of
-  any kind yet.
+- Axis 3 (residual nesting) has grammar and compiled-plan structure only as of 2c phase 2 (see the
+  phase 1/2 completion notes above) — no execution, derivative, information, or fit support, and
+  no recovery evidence of any kind yet.
 - Phase 4b-i is stochastic simulation only: no optimizer, information operator, or diagnostic
   supports a group-bearing plan yet, and a group-bearing plan combined with an occasion/period block
   is rejected outright rather than supported (see the phase 4b-i evidence section above). Stochastic

@@ -685,8 +685,8 @@ rejected `Period` before Stage 2's `CompiledOccasionBlock`/`CompiledPeriodBlock`
 meta-analysis scenario (issue #206's MBMA biomarker worked example, extended with a genuine
 trial-level draw).
 
-**Residual-error random-effect bindings (issue #81 axis 3 phase 1).** `ScientificModel` may
-declare `"residual_effects": [{"id", "scale", "effect"}, ...]`: `scale` names one of a closed-form
+**Residual-error random-effect bindings (issue #81 axis 3).** `ScientificModel` may declare
+`"residual_effects": [{"id", "scale", "effect"}, ...]`: `scale` names one of a closed-form
 scalar endpoint's own residual-scale parameters (`additive_normal`/`proportional_normal`/
 `combined_normal`/`power_normal`/`combined_sd_normal`/`log_normal` only — `custom` already has
 full expression generality of its own, [`likelihood-library.md`](likelihood-library.md)), and
@@ -698,11 +698,17 @@ parallel "fixed value per covariate label" mechanism
 (`validation/nested_random_effects/README.md` RQ4). Each `scale` and each `effect` may be claimed
 by at most one binding.
 
-As of phase 1, a model declaring any `residual_effects` binding is **unconditionally rejected** at
-`compile()`/`validate()` (`ScientificModel::residual_effect_bindings()`), after structural
-validation succeeds — no compiled-plan, execution, information, or fit support exists yet,
-mirroring exactly how `group_blocks()` rejected `Group` before axis 1 phase 2. See
-`validation/nested_random_effects/README.md`'s stage table for phase history.
+As of axis 3 phase 2, a structurally valid `residual_effects` binding compiles: `compile()`
+resolves each binding into a `CompiledResidualEffectBinding` (`ExecutableModelPlan::
+residual_effect_bindings`), locating the bound residual scale (`endpoint`/`scale_index`, in
+`likelihood_residual_parameter_ids` order) and the bound effect (`level`/`effect_index`, searching
+`eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier's
+`group_effect_ids` in turn — a `ResidualEffectLevel` tags which). No execution, derivative,
+information, or fit path reads a resolved binding yet: every one still explicitly rejects a
+binding-bearing plan via `mantra_engine::reject_residual_effect_bindings`, mirroring exactly how
+`reject_group_level_random_effects` guards a group-bearing plan before axis 1's own execution
+support existed. See `validation/nested_random_effects/README.md`'s stage table for phase
+history.
 
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an
