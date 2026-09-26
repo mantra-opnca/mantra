@@ -733,8 +733,8 @@ pub fn exact_group_reference(
         let width = 1 + members.len();
         let mut g = vec![vec![0.0; width]; width];
         g[0][0] = sigma_group * sigma_group;
-        for index in 1..width {
-            g[index][index] = omega * omega;
+        for (index, row) in g.iter_mut().enumerate().take(width).skip(1) {
+            row[index] = omega * omega;
         }
         reference_nll += -mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik(
             &design.y,
