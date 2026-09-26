@@ -55,92 +55,82 @@ pub struct GroupJointModeResult {
     pub termination: SearchTermination,
 }
 
-/// One member subject's own contribution to a group's joint carrier: its data NLL (already
-/// including its own private `eta` prior) and the `[eta_i; group]` sub-block of its own joint
-/// gradient/Hessian (`conditional_nll_with_group_joint_gradient_hessian`, sliced past the
-/// `[fixed; residual]` prefix — this search holds `theta` fixed, exactly like
-/// `block_elimination`'s own per-subject inner search holds fixed effects and variance components
-/// fixed while searching `[eta; kappa]`).
-fn member_local_block(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    eta: &[f64],
-    group: &[f64],
-    generic_ode_solver: GenericOdeSolverPolicy,
-) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
-    let p = model.fixed_parameter_ids.len();
-    let r = model.residual_parameter_ids().len();
-    let offset = p + r;
-    let (nll, gradient, hessian) = conditional_nll_with_group_joint_gradient_hessian(
-        model,
-        subject,
-        eta,
-        group,
-        generic_ode_solver,
-    )?;
-    let n_local = gradient.len() - offset;
-    let local_gradient = gradient[offset..].to_vec();
-    let local_hessian: Vec<Vec<f64>> = hessian[offset..]
-        .iter()
-        .map(|row| row[offset..offset + n_local].to_vec())
-        .collect();
-    Ok((nll, local_gradient, local_hessian))
-}
-
-/// The group's own joint carrier at `point = [kappa_g; eta_1; ...; eta_m]` (`members.len() == m`
-/// leaves, `r = model.group_dimension()`, `q = model.eta_dimension()`): sums every member's own
-/// `[eta_i; group]` contribution (`member_local_block`) into the shared arrow layout, then adds
-/// `kappa_g`'s own `N(0, Sigma_group)` prior exactly once — the group-level mirror of
-/// `conditional_nll_with_group_joint_gradient_hessian`'s own subject-private eta-prior addition.
-pub(crate) fn group_joint_carrier(
+/// Full `[fixed_log; residual_log; kappa_g; eta_1; ...; eta_m]` joint gradient/Hessian for a
+/// group at `x = point = [kappa_g; eta_1; ...; eta_m]` (`theta` held at whatever `model` already
+/// embeds) — the group-level sibling of one subject's own
+/// `conditional_nll_with_group_joint_gradient_hessian`, summing every member's own full joint
+/// contribution and adding `kappa_g`'s shared `N(0, Sigma_group)` prior exactly once. This is the
+/// population closure's own prerequisite (phase 4b-ii-C): it needs the `[fixed; residual]` rows
+/// `group_joint_carrier`'s own mode-search-only sibling discards.
+pub fn group_full_joint_gradient_hessian(
     model: &ExecutableModelPlan,
     members: &[&SubjectEvents],
     point: &[f64],
     generic_ode_solver: GenericOdeSolverPolicy,
-) -> Result<SubjectModeCarrier> {
-    let r = model.group_dimension();
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let group_r = model.group_dimension();
     let q = model.eta_dimension();
     let m = members.len();
-    let n = r + m * q;
-    let group = &point[..r];
+    let theta_prefix = p + r;
+    let n_x = group_r + m * q;
+    let n = theta_prefix + n_x;
+    let group = &point[..group_r];
     let mut conditional_nll = 0.0;
     let mut gradient = vec![0.0; n];
     let mut hessian = vec![vec![0.0; n]; n];
-    let mut predictions = Vec::new();
     for (member_index, subject) in members.iter().enumerate() {
-        let leaf_offset = r + member_index * q;
+        let leaf_offset = group_r + member_index * q;
         let eta = &point[leaf_offset..leaf_offset + q];
-        let (nll, local_gradient, local_hessian) =
-            member_local_block(model, subject, eta, group, generic_ode_solver)?;
-        conditional_nll += nll;
-        // `local_*` is `[eta_i(q); group(r)]`-ordered (member_local_block's own slice order,
-        // inherited from `conditional_nll_with_group_joint_gradient_hessian`'s own struct_index);
-        // the group carrier's own order is `[kappa_g(r); eta_1..eta_m(q each)]`, so eta and group
-        // swap places here.
+        // `member_*` is `[fixed(p); residual(r); eta_i(q); group(group_r)]`-ordered (this
+        // subject's own `conditional_nll_with_group_joint_gradient_hessian`'s struct_index); the
+        // group's own order is `[fixed(p); residual(r); kappa_g(group_r); eta_1..eta_m(q each)]`,
+        // so eta and group swap places past the shared `[fixed; residual]` prefix.
+        let (member_nll, member_gradient, member_hessian) =
+            conditional_nll_with_group_joint_gradient_hessian(
+                model,
+                subject,
+                eta,
+                group,
+                generic_ode_solver,
+            )?;
+        conditional_nll += member_nll;
+        for a in 0..theta_prefix {
+            gradient[a] += member_gradient[a];
+            for b in 0..theta_prefix {
+                hessian[a][b] += member_hessian[a][b];
+            }
+            for c in 0..q {
+                let cross = member_hessian[a][theta_prefix + c];
+                hessian[a][theta_prefix + leaf_offset + c] += cross;
+                hessian[theta_prefix + leaf_offset + c][a] += cross;
+            }
+            for c in 0..group_r {
+                let cross = member_hessian[a][theta_prefix + q + c];
+                hessian[a][theta_prefix + c] += cross;
+                hessian[theta_prefix + c][a] += cross;
+            }
+        }
         for a in 0..q {
-            gradient[leaf_offset + a] += local_gradient[a];
+            gradient[theta_prefix + leaf_offset + a] += member_gradient[theta_prefix + a];
             for b in 0..q {
-                hessian[leaf_offset + a][leaf_offset + b] += local_hessian[a][b];
+                hessian[theta_prefix + leaf_offset + a][theta_prefix + leaf_offset + b] +=
+                    member_hessian[theta_prefix + a][theta_prefix + b];
             }
-            for c in 0..r {
-                let cross = local_hessian[a][q + c];
-                hessian[leaf_offset + a][c] += cross;
-                hessian[c][leaf_offset + a] += cross;
-            }
-        }
-        for c in 0..r {
-            gradient[c] += local_gradient[q + c];
-            for d in 0..r {
-                hessian[c][d] += local_hessian[q + c][q + d];
+            for c in 0..group_r {
+                let cross = member_hessian[theta_prefix + a][theta_prefix + q + c];
+                hessian[theta_prefix + leaf_offset + a][theta_prefix + c] += cross;
+                hessian[theta_prefix + c][theta_prefix + leaf_offset + a] += cross;
             }
         }
-        predictions.extend(crate::simulate_subject_with_group(
-            model,
-            subject,
-            eta,
-            group,
-            generic_ode_solver,
-        )?);
+        for c in 0..group_r {
+            gradient[theta_prefix + c] += member_gradient[theta_prefix + q + c];
+            for d in 0..group_r {
+                hessian[theta_prefix + c][theta_prefix + d] +=
+                    member_hessian[theta_prefix + q + c][theta_prefix + q + d];
+            }
+        }
     }
     let sigma_group_lower = cholesky(&model.group_chain[0].sigma_group)?;
     let sigma_group_inv_kappa = solve_cholesky(&sigma_group_lower, group)?;
@@ -151,23 +141,63 @@ pub(crate) fn group_joint_carrier(
         .sum::<f64>();
     let logdet = logdet_from_cholesky(&sigma_group_lower);
     let group_prior_nll =
-        0.5 * quad + 0.5 * logdet + 0.5 * r as f64 * (2.0 * std::f64::consts::PI).ln();
+        0.5 * quad + 0.5 * logdet + 0.5 * group_r as f64 * (2.0 * std::f64::consts::PI).ln();
     conditional_nll += group_prior_nll;
     for (k, o) in sigma_group_inv_kappa.into_iter().enumerate() {
-        gradient[k] += o;
+        gradient[theta_prefix + k] += o;
     }
-    for a in 0..r {
-        let mut basis = vec![0.0; r];
+    for a in 0..group_r {
+        let mut basis = vec![0.0; group_r];
         basis[a] = 1.0;
         let column = solve_cholesky(&sigma_group_lower, &basis)?;
         for (b, value) in column.into_iter().enumerate() {
-            hessian[b][a] += value;
+            hessian[theta_prefix + b][theta_prefix + a] += value;
         }
+    }
+    Ok((conditional_nll, gradient, hessian))
+}
+
+/// The group's own joint carrier at `point = [kappa_g; eta_1; ...; eta_m]`, `theta` held fixed —
+/// `group_full_joint_gradient_hessian`'s own `[kappa_g; eta_1..eta_m]`-only sub-block, the shape
+/// `newton_mode_search`'s own inner mode search needs (mirrors `block_elimination`'s per-subject
+/// inner search, which likewise holds fixed effects and variance components fixed while searching
+/// `[eta; kappa]`).
+pub(crate) fn group_joint_carrier(
+    model: &ExecutableModelPlan,
+    members: &[&SubjectEvents],
+    point: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<SubjectModeCarrier> {
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let offset = p + r;
+    let (conditional_nll, gradient, hessian) =
+        group_full_joint_gradient_hessian(model, members, point, generic_ode_solver)?;
+    let n_local = gradient.len() - offset;
+    let local_gradient = gradient[offset..].to_vec();
+    let local_hessian: Vec<Vec<f64>> = hessian[offset..]
+        .iter()
+        .map(|row| row[offset..offset + n_local].to_vec())
+        .collect();
+    let group_r = model.group_dimension();
+    let q = model.eta_dimension();
+    let group = &point[..group_r];
+    let mut predictions = Vec::new();
+    for (member_index, subject) in members.iter().enumerate() {
+        let leaf_offset = group_r + member_index * q;
+        let eta = &point[leaf_offset..leaf_offset + q];
+        predictions.extend(crate::simulate_subject_with_group(
+            model,
+            subject,
+            eta,
+            group,
+            generic_ode_solver,
+        )?);
     }
     Ok(SubjectModeCarrier {
         conditional_nll,
-        gradient,
-        hessian,
+        gradient: local_gradient,
+        hessian: local_hessian,
         predictions,
     })
 }
@@ -197,15 +227,20 @@ pub fn group_joint_mode_search(
     tolerance: f64,
     max_iterations: usize,
     generic_ode_solver: GenericOdeSolverPolicy,
+    seed: Option<&[f64]>,
 ) -> Result<GroupJointModeResult> {
     let r = model.group_dimension();
     let q = model.eta_dimension();
     let m = members.len();
     let n = r + m * q;
+    let start = match seed {
+        Some(seed) if seed.len() == n => seed.to_vec(),
+        _ => vec![0.0; n],
+    };
     let arrow = ArrowSchur::uniform(r, q, m);
     let outcome: NewtonModeOutcome = newton_mode_search(
         |point| group_joint_carrier(model, members, point, generic_ode_solver),
-        vec![0.0; n],
+        start,
         tolerance,
         max_iterations,
         &arrow,

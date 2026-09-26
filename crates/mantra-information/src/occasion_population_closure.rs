@@ -243,7 +243,7 @@ fn logdet_of(detailed: &OccasionAwareLaplaceDetailed) -> f64 {
 /// `subject_implicit_function_theorem_closure_with_precomputed_cached`, factored so the `Pi`
 /// block can apply it once per occasion group.
 #[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
-fn add_spd_prior_block(
+pub(crate) fn add_spd_prior_block(
     x: &[f64],
     sigma: &[Vec<f64>],
     precomputed: &OmegaPrecomputedDerivatives,

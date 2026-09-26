@@ -12,7 +12,9 @@
 //! claim.
 
 use mantra_data::{DoseAdministration, EventKind, EventRecord, SubjectEvents};
-use mantra_engine::group_execution::{group_joint_mode_search, group_joint_nll_gradient_hessian};
+use mantra_engine::group_execution::{
+    group_full_joint_gradient_hessian, group_joint_mode_search, group_joint_nll_gradient_hessian,
+};
 use mantra_model::{
     AdministrationRoute, Endpoint, ExecutableModelPlan, Expression, GenericOdeSolverPolicy,
     IndividualParameter, ObservationLikelihood, ParameterDomain, ParameterRole,
@@ -232,6 +234,110 @@ fn group_carrier_gradient_and_hessian_match_finite_differences() {
     assert_eq!(hessian[2][1], 0.0);
 }
 
+/// `group_full_joint_gradient_hessian`'s own value, evaluated by perturbing
+/// `[fixed_log; residual_log; kappa_g; eta_1..eta_m]` directly and re-summing every member's own
+/// `conditional_nll_with_group` plus the (here, one-dimensional, so hand-computable) group prior
+/// -- the population-closure prerequisite this phase adds beyond `group_joint_carrier`'s own
+/// `[kappa_g; eta]`-only sub-block, and the one genuinely new block (the `[fixed; residual]` rows)
+/// not already covered by the test above.
+fn group_full_nll_at(base: &ExecutableModelPlan, members: &[&SubjectEvents], theta: &[f64]) -> f64 {
+    let p = base.fixed_parameter_ids.len();
+    let r = base.residual_parameter_ids().len();
+    let group_r = base.group_dimension();
+    let q = base.eta_dimension();
+    let plan = base
+        .with_fixed_log_coordinates(&theta[..p])
+        .unwrap()
+        .with_residual_log_coordinates(&theta[p..p + r])
+        .unwrap();
+    let group = &theta[p + r..p + r + group_r];
+    let mut nll = 0.0;
+    for (member_index, subject) in members.iter().enumerate() {
+        let leaf_offset = p + r + group_r + member_index * q;
+        let eta = &theta[leaf_offset..leaf_offset + q];
+        nll += mantra_engine::conditional_nll_with_group(&plan, subject, eta, group, solver())
+            .unwrap();
+    }
+    assert_eq!(
+        group_r, 1,
+        "this test's hand-computed prior assumes a scalar group tier"
+    );
+    let sigma_group_var = plan.group_chain[0].sigma_group[0][0];
+    nll += 0.5 * group[0] * group[0] / sigma_group_var
+        + 0.5 * sigma_group_var.ln()
+        + 0.5 * (2.0 * std::f64::consts::PI).ln();
+    nll
+}
+
+#[test]
+#[allow(clippy::needless_range_loop)]
+fn group_full_joint_gradient_and_hessian_match_finite_differences_including_fixed_and_residual() {
+    let plan = group_model();
+    let s1 = subject("s1", [2.4, 0.9]);
+    let s2 = subject("s2", [2.0, 0.7]);
+    let members: Vec<&SubjectEvents> = vec![&s1, &s2];
+    // [fixed_log(CL,V); residual_log(SIGMA); kappa_g; eta_1; eta_2]
+    let mut center: Vec<f64> = plan.fixed_log_coordinates();
+    center.extend(plan.residual_log_coordinates());
+    center.extend([0.1, 0.05, -0.08]);
+    let n = center.len();
+    assert_eq!(n, 6);
+
+    let point_x = &center[3..];
+    let (nll, gradient, hessian) =
+        group_full_joint_gradient_hessian(&plan, &members, point_x, solver()).unwrap();
+    assert_eq!(gradient.len(), n);
+    assert_eq!(hessian.len(), n);
+    assert!((nll - group_full_nll_at(&plan, &members, &center)).abs() < 1e-9);
+
+    let value_at = |theta: &[f64]| -> f64 { group_full_nll_at(&plan, &members, theta) };
+
+    let step = 1e-5;
+    for i in 0..n {
+        let mut plus = center.clone();
+        plus[i] += step;
+        let mut minus = center.clone();
+        minus[i] -= step;
+        let fd = (value_at(&plus) - value_at(&minus)) / (2.0 * step);
+        assert!(
+            (gradient[i] - fd).abs() < 1e-5 * (1.0 + fd.abs()),
+            "gradient[{i}] = {} vs finite difference {fd}",
+            gradient[i]
+        );
+    }
+
+    let step2 = 1e-4;
+    for i in 0..n {
+        for j in 0..n {
+            let mut values = [0.0; 4];
+            for (slot, (di, dj)) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)]
+                .into_iter()
+                .enumerate()
+            {
+                let mut point = center.clone();
+                point[i] += di * step2;
+                point[j] += dj * step2;
+                values[slot] = value_at(&point);
+            }
+            let fd = (values[0] - values[1] - values[2] + values[3]) / (4.0 * step2 * step2);
+            assert!(
+                (hessian[i][j] - fd).abs() < 2e-3 * (1.0 + fd.abs()),
+                "hessian[{i}][{j}] = {} vs finite difference {fd}",
+                hessian[i][j]
+            );
+        }
+    }
+    // Sanity: fixed/residual coordinates' own gradient entries are genuinely nonzero, and the two
+    // subjects' own eta blocks still don't cross-couple even in the wider [fixed;residual]-carrying
+    // function.
+    assert!(
+        gradient[0].abs() > 1e-3,
+        "CL's own gradient must be nonzero: {gradient:?}"
+    );
+    assert_eq!(hessian[4][5], 0.0);
+    assert_eq!(hessian[5][4], 0.0);
+}
+
 #[test]
 fn group_joint_mode_search_converges_to_a_genuine_local_minimum() {
     let plan = group_model();
@@ -239,7 +345,7 @@ fn group_joint_mode_search_converges_to_a_genuine_local_minimum() {
     let s2 = subject("s2", [2.0, 0.7]);
     let members: Vec<&SubjectEvents> = vec![&s1, &s2];
 
-    let result = group_joint_mode_search(&plan, &members, 1e-9, 50, solver()).unwrap();
+    let result = group_joint_mode_search(&plan, &members, 1e-9, 50, solver(), None).unwrap();
     assert!(result.converged, "expected convergence: {result:?}");
     assert_eq!(result.mode.len(), 3);
     assert_eq!(result.posterior_variance.len(), 3);
@@ -285,8 +391,8 @@ fn two_groups_with_different_data_converge_to_different_kappa_modes() {
     let b1 = subject("b1", [1.2, 0.25]);
     let b2 = subject("b2", [1.1, 0.22]);
 
-    let a = group_joint_mode_search(&plan, &[&a1, &a2], 1e-9, 50, solver()).unwrap();
-    let b = group_joint_mode_search(&plan, &[&b1, &b2], 1e-9, 50, solver()).unwrap();
+    let a = group_joint_mode_search(&plan, &[&a1, &a2], 1e-9, 50, solver(), None).unwrap();
+    let b = group_joint_mode_search(&plan, &[&b1, &b2], 1e-9, 50, solver(), None).unwrap();
     assert!(a.converged && b.converged);
 
     let kappa_a = a.mode[0];

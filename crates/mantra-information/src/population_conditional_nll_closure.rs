@@ -168,6 +168,16 @@ pub(crate) fn theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> 
             names.push(format!("rho_log_cholesky_{a}_{b}"));
         }
     }
+    // Issue #81 axis 1 phase 4b-ii-C: `sigma_group_log_cholesky_*`, empty for a plan without a
+    // group-level block (`group_dimension() == 0`), the same "empty when absent" convention
+    // `pi`/`rho` established — every eta-only/occasion-only closure, which never sees a
+    // group-bearing plan, is unaffected bit for bit.
+    let t = model.group_dimension();
+    for a in 0..t {
+        for b in 0..=a {
+            names.push(format!("sigma_group_log_cholesky_{a}_{b}"));
+        }
+    }
     names
 }
 

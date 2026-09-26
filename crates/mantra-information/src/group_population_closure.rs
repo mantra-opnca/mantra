@@ -1,0 +1,706 @@
+//! Group-hub population closure (issue #81 axis 1 phase 4b-ii-C): exact gradient and curvature of
+//! the `LaplaceContinuous` population objective under the group-hub joint-Laplace latent
+//! treatment, over `theta = [fixed_log; residual_log; omega_log_cholesky;
+//! sigma_group_log_cholesky]` — the group-level sibling of `occasion_population_closure.rs`,
+//! summing over *groups* (via `mantra_engine::group_membership::resolve_group_membership`)
+//! instead of subjects.
+//!
+//! **What is exact and what is declared**, mirroring `occasion_population_closure.rs`'s own
+//! framing one mechanism over: for every group the conditional-mode term
+//! `Q_g(x_hat_g(theta), theta)` (the group's own joint `[kappa_g; eta_1..eta_m]` conditional NLL,
+//! summed over its member subjects plus `kappa_g`'s own prior) is differentiated exactly — its
+//! gradient by the envelope theorem, its Hessian by the implicit function theorem
+//! `d(x_hat_g)/d(theta) = -H_xx,g^-1 Q_xtheta,g`, composed with
+//! `mantra_engine::group_execution::group_full_joint_gradient_hessian` (the group-level Schur
+//! complement `[[H_thth, H_thx],[H_xth, H_xx,g]]`, applied one group at a time so the full
+//! `p + s + Sigma_g(t + m_g q)` latent block is never assembled). The Laplace
+//! `0.5 log det H_xx,g` term's gradient uses a central-finite-difference candidate only — unlike
+//! occasion's own module, no fast contraction analogue is built this phase (issue #81 axis 1
+//! phase 4b-ii+ scoped that out; a group hub has no within-subject switching structure for such a
+//! contraction to exploit in the first place).
+//!
+//! **Sparsity.** `Omega` enters only each member's own private eta prior, `Sigma_group` only the
+//! shared `kappa_g` prior, so their partial cross blocks with fixed/residual parameters are
+//! exactly zero and every cross block arises through `d(x_hat_g)/d(theta)` — the same shortcut
+//! `add_spd_prior_block` already implements for Omega/Pi/Rho, reused unchanged here for
+//! `Sigma_group`.
+//!
+//! **Scope.** A single, unparented group tier only
+//! (`mantra_engine::group_membership::require_single_group_tier`).
+
+use std::collections::BTreeMap;
+
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::group_execution::{group_full_joint_gradient_hessian, group_joint_mode_search};
+use mantra_engine::group_membership::{require_single_group_tier, resolve_group_membership};
+use mantra_engine::solve_cholesky;
+use mantra_manifolds::SpdPoint;
+use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+use rayon::prelude::*;
+
+use crate::occasion_population_closure::add_spd_prior_block;
+use crate::population_conditional_nll_closure::{
+    theta_parameter_names, OmegaPrecomputedDerivatives,
+};
+use crate::zero_matrix;
+
+/// `theta = [fixed_log; residual_log; omega_log_cholesky; sigma_group_log_cholesky]`, the group-hub
+/// analogue of `occasion_population_closure::occasion_theta_coordinates`.
+pub fn group_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    require_single_group_tier(model, "group_theta_coordinates")?;
+    let mut theta = model.fixed_log_coordinates();
+    theta.extend(model.residual_log_coordinates());
+    theta.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
+    theta.extend(SpdPoint::new(model.group_chain[0].sigma_group.clone())?.coordinates()?);
+    Ok(theta)
+}
+
+/// The plan at `theta` (see [`group_theta_coordinates`]), through the same chart mutators a fit
+/// applies — the group-hub analogue of `occasion_population_closure::occasion_model_at_theta`.
+pub fn group_model_at_theta(
+    model: &ExecutableModelPlan,
+    theta: &[f64],
+) -> Result<ExecutableModelPlan> {
+    require_single_group_tier(model, "group_model_at_theta")?;
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let m = model.omega_coordinate_dimension();
+    let t = model.group_dimension();
+    let m_group = t * (t + 1) / 2;
+    if theta.len() != p + s + m + m_group {
+        return Err(MantraError::Validation(format!(
+            "theta has {} coordinates; the plan needs {}",
+            theta.len(),
+            p + s + m + m_group
+        )));
+    }
+    let omega_free =
+        SpdPoint::from_coordinates(model.omega_free_dimension(), &theta[p + s..p + s + m])?;
+    let candidate = model
+        .with_fixed_log_coordinates(&theta[..p])?
+        .with_residual_log_coordinates(&theta[p..p + s])?
+        .with_omega(&model.expand_omega_like(&omega_free.matrix))?;
+    let sigma_group = SpdPoint::from_coordinates(t, &theta[p + s + m..])?;
+    candidate.with_sigma_group(&sigma_group.matrix)
+}
+
+/// One group's own closure: its joint conditional mode, Laplace NLL, and the exact
+/// gradient/Hessian of its own contribution to the population `theta` objective.
+#[derive(Debug, Clone)]
+pub struct GroupLaplaceClosure {
+    pub group_label: String,
+    pub member_subjects: Vec<SubjectId>,
+    /// `[kappa_g; eta_1; ...; eta_m]` at convergence.
+    pub mode: Vec<f64>,
+    pub conditional_nll: f64,
+    pub laplace_nll: f64,
+    pub conditional_gradient: Vec<f64>,
+    pub conditional_hessian: Vec<Vec<f64>>,
+    /// `0.5 * d(logdet H_xx,g)/d(theta)`, from a central-finite-difference re-solve of the
+    /// group's own mode at each perturbed `theta` coordinate, warm-started from the unperturbed
+    /// mode.
+    pub logdet_gradient: Vec<f64>,
+    pub converged: bool,
+    pub iterations: usize,
+}
+
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+fn group_laplace_closure(
+    model: &ExecutableModelPlan,
+    members: &[&SubjectEvents],
+    group_label: &str,
+    policy: &RuntimePolicy,
+    logdet_step: f64,
+    omega_precomputed: &OmegaPrecomputedDerivatives,
+    sigma_group_precomputed: &OmegaPrecomputedDerivatives,
+    seed: Option<&[f64]>,
+) -> Result<GroupLaplaceClosure> {
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let q = model.eta_dimension();
+    let t = model.group_dimension();
+    let m = members.len();
+    let n_x = t + m * q;
+    let theta_dim = p + s + omega_precomputed.m + sigma_group_precomputed.m;
+
+    let mode_result = group_joint_mode_search(
+        model,
+        members,
+        policy.eta_tolerance,
+        policy.eta_max_iterations,
+        policy.generic_ode_solver,
+        seed,
+    )?;
+    let mode = mode_result.mode.clone();
+
+    let (_, joint_gradient, joint_hessian) =
+        group_full_joint_gradient_hessian(model, members, &mode, policy.generic_ode_solver)?;
+
+    let mut gradient = vec![0.0; theta_dim];
+    let mut hessian = zero_matrix(theta_dim);
+    let mut cross = vec![vec![0.0; n_x]; theta_dim];
+    for i in 0..(p + s) {
+        gradient[i] = joint_gradient[i];
+        for j in 0..(p + s) {
+            hessian[i][j] = joint_hessian[i][j];
+        }
+        for kx in 0..n_x {
+            cross[i][kx] = joint_hessian[i][p + s + kx];
+        }
+    }
+    let group_slots: Vec<usize> = (0..t).collect();
+    add_spd_prior_block(
+        &mode[..t],
+        &model.group_chain[0].sigma_group,
+        sigma_group_precomputed,
+        p + s + omega_precomputed.m,
+        &group_slots,
+        &mut gradient,
+        &mut cross,
+        &mut hessian,
+    )?;
+    for member_index in 0..m {
+        let start = t + member_index * q;
+        let slots: Vec<usize> = (start..start + q).collect();
+        add_spd_prior_block(
+            &mode[start..start + q],
+            &model.omega,
+            omega_precomputed,
+            p + s,
+            &slots,
+            &mut gradient,
+            &mut cross,
+            &mut hessian,
+        )?;
+    }
+
+    let latent_hessian: Vec<Vec<f64>> = (0..n_x)
+        .map(|i| joint_hessian[p + s + i][p + s..p + s + n_x].to_vec())
+        .collect();
+    let mut latent_hessian_damping = 0.0_f64;
+    let latent_lower = cholesky_with_damping_floor(&latent_hessian, &mut latent_hessian_damping)?;
+    let mut latent_theta_sensitivity = vec![vec![0.0; theta_dim]; n_x];
+    for c in 0..theta_dim {
+        let solved = solve_cholesky(&latent_lower, &cross[c])?;
+        for (kx, value) in solved.into_iter().enumerate() {
+            latent_theta_sensitivity[kx][c] = -value;
+        }
+    }
+    let mut total_hessian = zero_matrix(theta_dim);
+    for c in 0..theta_dim {
+        for e in 0..theta_dim {
+            let mut value = hessian[c][e];
+            for kx in 0..n_x {
+                value += cross[c][kx] * latent_theta_sensitivity[kx][e];
+            }
+            total_hessian[c][e] = value;
+        }
+    }
+    for c in 0..theta_dim {
+        for e in (c + 1)..theta_dim {
+            let averaged = 0.5 * (total_hessian[c][e] + total_hessian[e][c]);
+            total_hessian[c][e] = averaged;
+            total_hessian[e][c] = averaged;
+        }
+    }
+
+    let theta = group_theta_coordinates(model)?;
+    let mut logdet_gradient = vec![0.0; theta_dim];
+    for c in 0..theta_dim {
+        let mut plus = theta.clone();
+        plus[c] += logdet_step;
+        let mut minus = theta.clone();
+        minus[c] -= logdet_step;
+        let raw_logdet = |point: &[f64]| -> Result<f64> {
+            let perturbed = group_model_at_theta(model, point)?;
+            let result = group_joint_mode_search(
+                &perturbed,
+                members,
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+                policy.generic_ode_solver,
+                Some(&mode),
+            )?;
+            // `laplace_nll_from` is the algebraic identity `nll + 0.5*logdet - 0.5*n*ln(2*pi)`;
+            // inverting it here avoids a separate raw-logdet-returning entry point.
+            Ok(2.0 * (result.laplace_nll - result.conditional_nll)
+                + n_x as f64 * (2.0 * std::f64::consts::PI).ln())
+        };
+        logdet_gradient[c] = 0.5 * (raw_logdet(&plus)? - raw_logdet(&minus)?) / (2.0 * logdet_step);
+    }
+
+    Ok(GroupLaplaceClosure {
+        group_label: group_label.to_string(),
+        member_subjects: members.iter().map(|s| s.subject.clone()).collect(),
+        mode,
+        conditional_nll: mode_result.conditional_nll,
+        laplace_nll: mode_result.laplace_nll,
+        conditional_gradient: gradient,
+        conditional_hessian: total_hessian,
+        logdet_gradient,
+        converged: mode_result.converged,
+        iterations: mode_result.iterations,
+    })
+}
+
+/// The population closure (see the module doc): groups evaluated in parallel, summed serially in
+/// group-label order for bitwise thread-count invariance. Any group's failure aborts the whole
+/// call — no partial-failure capture this phase (issue #81 axis 1 phase 4b-ii+ scope), matching
+/// this repo's "estimator failures stay in denominators/reports, never silently filtered out"
+/// invariant by making the *whole* objective an explicit error rather than quietly omitting one
+/// group's contribution.
+#[allow(clippy::needless_range_loop)]
+pub fn population_group_laplace_nll_closure(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    logdet_step: f64,
+) -> Result<GroupPopulationClosure> {
+    require_single_group_tier(model, "population_group_laplace_nll_closure")?;
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(
+            "population_group_laplace_nll_closure needs a group-level block".into(),
+        ));
+    }
+    let membership = resolve_group_membership(model, population)?;
+    let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
+    for (subject, path) in &membership.subject_group_path {
+        groups
+            .entry(path[0].clone())
+            .or_default()
+            .push(subject.clone());
+    }
+    let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+        .subjects
+        .iter()
+        .map(|subject| (&subject.subject, subject))
+        .collect();
+
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let sigma_group_precomputed =
+        OmegaPrecomputedDerivatives::new(&model.group_chain[0].sigma_group)?;
+
+    let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
+    let group_closures: Vec<GroupLaplaceClosure> = ordered
+        .par_iter()
+        .map(|(label, subject_ids)| {
+            let members: Vec<&SubjectEvents> = subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            group_laplace_closure(
+                model,
+                &members,
+                label,
+                policy,
+                logdet_step,
+                &omega_precomputed,
+                &sigma_group_precomputed,
+                None,
+            )
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let mut objective = 0.0;
+    let mut gradient = vec![0.0; theta_dim];
+    let mut hessian = zero_matrix(theta_dim);
+    for closure in &group_closures {
+        objective += closure.laplace_nll;
+        for c in 0..theta_dim {
+            gradient[c] += closure.conditional_gradient[c] + closure.logdet_gradient[c];
+            for e in 0..theta_dim {
+                hessian[c][e] += closure.conditional_hessian[c][e];
+            }
+        }
+    }
+
+    Ok(GroupPopulationClosure {
+        objective,
+        gradient,
+        hessian,
+        group_closures,
+    })
+}
+
+/// The population-level reduction (see the module doc): `objective` is the sum of every group's
+/// own Laplace NLL, `gradient`/`hessian` the sum of every group's own conditional gradient/Hessian
+/// (plus each group's own logdet-gradient contribution folded into `gradient`).
+#[derive(Debug, Clone)]
+pub struct GroupPopulationClosure {
+    pub objective: f64,
+    pub gradient: Vec<f64>,
+    pub hessian: Vec<Vec<f64>>,
+    pub group_closures: Vec<GroupLaplaceClosure>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{
+        CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
+        EventRecord, MissingnessDeclaration,
+    };
+    use mantra_model::{
+        AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+        ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+        RandomEffectLevel, ScientificModel, SemanticId, StructuralComponent, Unit,
+    };
+
+    fn group_model() -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: SemanticId("group-population-closure-test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA".into()),
+                    value: 0.2,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Nonnegative,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![
+                RandomEffectBlock {
+                    id: SemanticId("IIV_CL".into()),
+                    effects: vec![SemanticId("ETA_CL".into())],
+                    covariance: vec![vec![0.09]],
+                    level: RandomEffectLevel::Subject,
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: SemanticId("IOG_SITE".into()),
+                    effects: vec![SemanticId("KAPPA_SITE".into())],
+                    covariance: vec![vec![0.04]],
+                    level: RandomEffectLevel::Group {
+                        covariate: SemanticId("SITE".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                },
+            ],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("KAPPA_SITE".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        };
+        model.compile().expect("a group-bearing model compiles")
+    }
+
+    fn subject(id: &str, site: &str, dv: [f64; 2]) -> SubjectEvents {
+        let covariate = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(-1),
+            source_row: 0,
+            event: EventKind::CovariateValue {
+                covariate: "SITE".into(),
+                value: Some(mantra_data::SeriesValue::Level(site.into())),
+                missing: None,
+            },
+        };
+        let dose = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: None,
+            source_row: 1,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        };
+        let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time,
+            order: None,
+            source_row: row,
+            event: EventKind::Observation { value },
+        };
+        SubjectEvents {
+            subject: SubjectId(id.into()),
+            events: vec![
+                covariate,
+                dose,
+                observation_at(1.0, 2, dv[0]),
+                observation_at(4.0, 3, dv[1]),
+            ],
+        }
+    }
+
+    /// Two groups ("A", "B") of two subjects each, deterministic (no RNG) DV values.
+    fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model = group_model();
+        let subjects = vec![
+            subject("a1", "A", [2.4, 0.9]),
+            subject("a2", "A", [2.0, 0.7]),
+            subject("b1", "B", [3.3, 1.6]),
+            subject("b2", "B", [3.1, 1.5]),
+        ];
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        let population = SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![CovariateDeclaration {
+                    id: "SITE".into(),
+                    value: DeclaredValueType::Categorical {
+                        levels: vec!["A".into(), "B".into()],
+                    },
+                    missingness: MissingnessDeclaration::Forbidden,
+                }],
+                ..EventDeclarations::default()
+            },
+        };
+        (model, population)
+    }
+
+    fn policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_tolerance: 1e-10,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        }
+    }
+
+    #[test]
+    fn theta_names_append_the_sigma_group_block_after_omega() {
+        let (model, _) = fixture();
+        let names = theta_parameter_names(&model);
+        let p = model.fixed_parameter_ids.len();
+        let s = model.residual_parameter_ids().len();
+        assert_eq!(names.len(), p + s + 1 + 1);
+        assert_eq!(names[p + s], "omega_log_cholesky_0_0");
+        assert_eq!(names.last().unwrap(), "sigma_group_log_cholesky_0_0");
+        assert_eq!(group_theta_coordinates(&model).unwrap().len(), names.len());
+    }
+
+    #[test]
+    fn gradient_matches_finite_differences_of_the_closures_own_objective() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let logdet_step = 1e-4;
+        let closure =
+            population_group_laplace_nll_closure(&model, &population, &policy, logdet_step)
+                .unwrap();
+        assert_eq!(closure.group_closures.len(), 2);
+        assert!(closure.group_closures.iter().all(|g| g.converged));
+
+        let objective_at = |point: &[f64]| -> f64 {
+            let perturbed = group_model_at_theta(&model, point).unwrap();
+            population_group_laplace_nll_closure(&perturbed, &population, &policy, logdet_step)
+                .unwrap()
+                .objective
+        };
+        assert!(
+            (closure.objective - objective_at(&group_theta_coordinates(&model).unwrap())).abs()
+                < 1e-9
+        );
+
+        let theta = group_theta_coordinates(&model).unwrap();
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let mut plus = theta.clone();
+            plus[c] += step;
+            let mut minus = theta.clone();
+            minus[c] -= step;
+            let fd = (objective_at(&plus) - objective_at(&minus)) / (2.0 * step);
+            let exact = closure.gradient[c];
+            assert!(
+                (exact - fd).abs() < 2e-4 * exact.abs().max(1.0),
+                "theta[{c}]: exact {exact} vs fd {fd}"
+            );
+        }
+        // The log-determinant candidate contributes something non-trivial on at least one
+        // coordinate, or the term would be silently dropped without this test noticing.
+        assert!(closure
+            .group_closures
+            .iter()
+            .any(|g| g.logdet_gradient.iter().any(|value| value.abs() > 1e-4)));
+    }
+
+    /// The conditional-term Hessian (implicit function theorem) is the derivative of the exact
+    /// conditional-term gradient (envelope theorem) -- checked directly, independent of the
+    /// logdet candidate (which this test doesn't exercise, since `conditional_gradient` excludes
+    /// it by construction).
+    #[test]
+    fn conditional_hessian_matches_finite_differences_of_the_conditional_gradient() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let membership =
+            mantra_engine::group_membership::resolve_group_membership(&model, &population).unwrap();
+        let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
+        for (subject, path) in &membership.subject_group_path {
+            groups
+                .entry(path[0].clone())
+                .or_default()
+                .push(subject.clone());
+        }
+        let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+            .subjects
+            .iter()
+            .map(|subject| (&subject.subject, subject))
+            .collect();
+        let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+        let sigma_group_precomputed =
+            OmegaPrecomputedDerivatives::new(&model.group_chain[0].sigma_group).unwrap();
+        let (label, subject_ids) = groups.iter().next().unwrap();
+        let members: Vec<&SubjectEvents> = subject_ids
+            .iter()
+            .map(|id| *subjects_by_id.get(id).unwrap())
+            .collect();
+
+        // `OmegaPrecomputedDerivatives` is a chart derivative *at the current Omega/Sigma_group
+        // value* -- it must be rebuilt fresh from the perturbed model, exactly like
+        // `population_group_laplace_nll_closure` does internally, not reused from the
+        // unperturbed `model` (which would silently evaluate the prior's chart Jacobian at the
+        // wrong point whenever an omega/sigma_group theta coordinate is itself perturbed).
+        let conditional_gradient_at = |point: &[f64]| -> Vec<f64> {
+            let perturbed = group_model_at_theta(&model, point).unwrap();
+            let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(&perturbed).unwrap();
+            let sigma_group_precomputed =
+                OmegaPrecomputedDerivatives::new(&perturbed.group_chain[0].sigma_group).unwrap();
+            group_laplace_closure(
+                &perturbed,
+                &members,
+                label,
+                &policy,
+                1e-4,
+                &omega_precomputed,
+                &sigma_group_precomputed,
+                None,
+            )
+            .unwrap()
+            .conditional_gradient
+        };
+        let theta = group_theta_coordinates(&model).unwrap();
+        let closure = group_laplace_closure(
+            &model,
+            &members,
+            label,
+            &policy,
+            1e-4,
+            &omega_precomputed,
+            &sigma_group_precomputed,
+            None,
+        )
+        .unwrap();
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let mut plus = theta.clone();
+            plus[c] += step;
+            let mut minus = theta.clone();
+            minus[c] -= step;
+            let (g_plus, g_minus) = (
+                conditional_gradient_at(&plus),
+                conditional_gradient_at(&minus),
+            );
+            for e in 0..theta.len() {
+                let fd = (g_plus[e] - g_minus[e]) / (2.0 * step);
+                assert!(
+                    (closure.conditional_hessian[c][e] - fd).abs()
+                        < 1e-3 * closure.conditional_hessian[c][e].abs().max(1.0),
+                    "hessian[{c}][{e}] = {} vs fd {fd}",
+                    closure.conditional_hessian[c][e]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn closure_is_bitwise_identical_across_thread_counts() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let run =
+            || population_group_laplace_nll_closure(&model, &population, &policy, 1e-4).unwrap();
+        let single_threaded = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .unwrap()
+            .install(run);
+        let multi_threaded = rayon::ThreadPoolBuilder::new()
+            .num_threads(4)
+            .build()
+            .unwrap()
+            .install(run);
+        assert_eq!(single_threaded.objective, multi_threaded.objective);
+        assert_eq!(single_threaded.gradient, multi_threaded.gradient);
+        assert_eq!(single_threaded.hessian, multi_threaded.hessian);
+    }
+}

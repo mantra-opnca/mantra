@@ -35,6 +35,12 @@ pub use occasion_population_closure::{
     OccasionPopulationClosure, SubjectOccasionLaplaceClosure,
 };
 
+mod group_population_closure;
+pub use group_population_closure::{
+    group_model_at_theta, group_theta_coordinates, population_group_laplace_nll_closure,
+    GroupLaplaceClosure, GroupPopulationClosure,
+};
+
 mod occasion_information;
 pub use occasion_information::{
     occasion_expected_information_blocks_cached, occasion_fixed_information_at_conditional_modes,

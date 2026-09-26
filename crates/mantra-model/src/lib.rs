@@ -4706,6 +4706,36 @@ have: {reason}. Use an observed-curvature or Monte Carlo path instead",
         Ok(self.carry_held_into(model.compile()?))
     }
 
+    /// Replaces a single, unparented group-level random-effect block's `Sigma_group` covariance
+    /// with `matrix` and recompiles, mirroring `with_pi`/`with_rho` one mechanism over (issue #81
+    /// axis 1 phase 4b-ii-C — this fitting-chart mutator only supports the single-tier scope
+    /// `mantra_engine::group_membership::require_single_group_tier` enforces everywhere else;
+    /// errs by name on a chained/multi-tier group model rather than picking one tier silently).
+    pub fn with_sigma_group(&self, matrix: &[Vec<f64>]) -> Result<Self> {
+        if self.group_chain.len() != 1 || self.group_chain[0].parent.is_some() {
+            return Err(MantraError::Unsupported(
+                "with_sigma_group only supports a single, unparented group-level tier (issue #81 \
+axis 1 phase 4b-ii-C)"
+                    .into(),
+            ));
+        }
+        if matrix.len() != self.group_dimension() {
+            return Err(MantraError::Validation(
+                "sigma_group dimension does not match the compiled group-level random-effect \
+block"
+                    .into(),
+            ));
+        }
+        let mut model = self.model.clone();
+        let group = model
+            .random_effects
+            .iter_mut()
+            .find(|block| block.level.is_group())
+            .ok_or_else(|| MantraError::Validation("model has no group-level block".into()))?;
+        group.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        Ok(self.carry_held_into(model.compile()?))
+    }
+
     /// Issue #146 round 2: sets a diagonal affine chart-scale vector over
     /// `[fixed_log; residual_log]` (see `chart_scale`'s own doc comment for the exact
     /// ordering and the seeding sites that honor it). Unlike `with_omega`/`with_fixed_log_coordinates`,
