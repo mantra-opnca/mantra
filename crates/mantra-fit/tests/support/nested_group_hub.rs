@@ -96,10 +96,12 @@ pub fn generate_population_sized(
     subjects
 }
 
-/// `-ln p(subject's observations | cl_i)` under the fixed proportional-normal residual, i.e. the
-/// per-subject conditional data NLL at one trial clearance `cl_i` (not yet integrating over
-/// `eta_i`).
-pub fn subject_data_nll(subject: &SubjectData, cl_i: f64) -> f64 {
+/// `-ln p(observations | cl_i)` under the fixed proportional-normal residual, i.e. the
+/// conditional data NLL at one trial clearance `cl_i` (not yet integrating over `eta_i`). Shared
+/// by both the 2-tier (`SubjectData`) and 3-tier (`SubjectData3`, issue #81 axis 1 item D1) toys,
+/// which differ only in how many nested random-effect levels feed `cl_i`, never in the data
+/// likelihood itself.
+fn data_nll(observations: &[f64; SAMPLE_TIMES.len()], cl_i: f64) -> f64 {
     let mut nll = 0.0;
     for (slot, &t) in SAMPLE_TIMES.iter().enumerate() {
         // Floored, not left to underflow to a hard zero: an absurdly large trial `cl_i` (which
@@ -109,18 +111,27 @@ pub fn subject_data_nll(subject: &SubjectData, cl_i: f64) -> f64 {
         // rather than the large-but-finite "bad fit" penalty this floor makes it instead.
         let pred = one_compartment_bolus(cl_i, t).max(1e-12);
         let sd = SIGMA_PROP * pred;
-        let resid = (subject.observations[slot] - pred) / sd;
+        let resid = (observations[slot] - pred) / sd;
         nll += 0.5 * resid * resid + sd.ln() + 0.5 * (2.0 * std::f64::consts::PI).ln();
     }
     nll
 }
 
-/// `ln integral_eta p(data_i | cl_pop, kappa_g, eta) p(eta) d(eta)` via Gauss-Hermite, reusing
-/// the production Golub-Welsch nodes.
-pub fn subject_log_marginal_given_kappa(
-    subject: &SubjectData,
+/// `-ln p(subject's observations | cl_i)` under the fixed proportional-normal residual, i.e. the
+/// per-subject conditional data NLL at one trial clearance `cl_i` (not yet integrating over
+/// `eta_i`).
+pub fn subject_data_nll(subject: &SubjectData, cl_i: f64) -> f64 {
+    data_nll(&subject.observations, cl_i)
+}
+
+/// `ln integral_eta p(data | cl_pop, kappa, eta) p(eta) d(eta)` via Gauss-Hermite, reusing the
+/// production Golub-Welsch nodes. `kappa` is whatever sum of outer random effects (a 2-tier
+/// `kappa_g` or a 3-tier `kappa_study + kappa_site`) already shifted `cl_i`'s log-mean — this
+/// helper only ever sees their sum, never the individual terms.
+fn subject_log_marginal_given_kappa_obs(
+    observations: &[f64; SAMPLE_TIMES.len()],
     cl_pop: f64,
-    kappa_g: f64,
+    kappa: f64,
     omega_s: f64,
     nodes: &[mantra_model::gauss_hermite::GaussHermiteNode],
 ) -> f64 {
@@ -128,11 +139,21 @@ pub fn subject_log_marginal_given_kappa(
         .iter()
         .map(|node| {
             let eta = std::f64::consts::SQRT_2 * omega_s * node.node;
-            let cl_i = cl_pop * (kappa_g + eta).exp();
-            node.weight.ln() - subject_data_nll(subject, cl_i)
+            let cl_i = cl_pop * (kappa + eta).exp();
+            node.weight.ln() - data_nll(observations, cl_i)
         })
         .collect();
     log_sum_exp(&log_terms)
+}
+
+pub fn subject_log_marginal_given_kappa(
+    subject: &SubjectData,
+    cl_pop: f64,
+    kappa_g: f64,
+    omega_s: f64,
+    nodes: &[mantra_model::gauss_hermite::GaussHermiteNode],
+) -> f64 {
+    subject_log_marginal_given_kappa_obs(&subject.observations, cl_pop, kappa_g, omega_s, nodes)
 }
 
 pub fn log_sum_exp(terms: &[f64]) -> f64 {
@@ -381,4 +402,420 @@ pub fn profiled_laplace_estimate_sized(
         );
     }
     (log_cl.exp(), log_og.exp(), log_os.exp())
+}
+
+// --- Issue #81 axis 1 item D1: a multi-tier depth spike, one nested random-effect level deeper
+// than everything above (subject `eta` -> site `kappa_site` -> study `kappa_study`, three latent
+// levels total, two group tiers above subject). `RandomEffectLevel::Group`'s own `parent` chain
+// already compiles at any depth; only `group_membership::require_single_group_tier` blocks a
+// chain deeper than one tier from reaching a production population-objective/information/fit
+// path, because (per that function's own doc comment) "nothing has characterized a third level's
+// own bias behavior" — this section is exactly that characterization. Mirrors the 2-tier toy
+// above (same per-subject data likelihood, same Gauss-Hermite nodes, same golden-section
+// refinement pattern) one level deeper; the 2-tier types/functions above are untouched.
+
+/// Deliberately smaller than the 2-tier toy's `N_GROUPS`/`SUBJECTS_PER_GROUP`/`QUAD_ORDER`: a
+/// third nested quadrature multiplies the oracle's per-call cost by roughly
+/// `N_SITES_PER_STUDY * QUAD_ORDER_3TIER`, and the coordinate-wise refinement now has a fourth
+/// parameter to sweep, so both the toy's population size and the quadrature order are trimmed to
+/// keep this spike's own tests fast under `just check`'s debug-profile `cargo test --workspace`
+/// (no `--release`).
+pub const N_STUDIES: usize = 3;
+pub const N_SITES_PER_STUDY: usize = 4;
+pub const N_SUBJECTS_PER_SITE: usize = 4;
+
+pub const TRUE_OMEGA_STUDY: f64 = 0.30;
+pub const TRUE_OMEGA_SITE: f64 = 0.25;
+// TRUE_CL_POP and TRUE_OMEGA_S (the innermost, subject-level SD) are reused unchanged from the
+// 2-tier toy above — the data likelihood and the subject tier are identical; only the number of
+// random-effect levels feeding `cl_i`'s log-mean changes.
+
+pub const QUAD_ORDER_3TIER: usize = 15;
+
+pub struct SubjectData3 {
+    /// Which study this subject's site belongs to (redundant with `site` given `site`'s own
+    /// stride, but kept explicit so callers never have to recompute it from a site index).
+    pub study: usize,
+    /// Global site index (`0..n_studies * n_sites_per_study`), not reset per study.
+    pub site: usize,
+    pub observations: [f64; SAMPLE_TIMES.len()],
+}
+
+pub fn generate_population_3tier(rng: &mut Rng) -> Vec<SubjectData3> {
+    generate_population_3tier_sized(rng, N_STUDIES, N_SITES_PER_STUDY, N_SUBJECTS_PER_SITE)
+}
+
+/// Same generator shape as `generate_population_sized`, one level deeper: draws one
+/// `kappa_study` per study, one `kappa_site` per site nested in it, then one `eta_i` per subject,
+/// with `cl_i = TRUE_CL_POP * exp(kappa_study + kappa_site + eta_i)`.
+pub fn generate_population_3tier_sized(
+    rng: &mut Rng,
+    n_studies: usize,
+    n_sites_per_study: usize,
+    n_subjects_per_site: usize,
+) -> Vec<SubjectData3> {
+    let mut subjects = Vec::with_capacity(n_studies * n_sites_per_study * n_subjects_per_site);
+    for study in 0..n_studies {
+        let kappa_study = TRUE_OMEGA_STUDY * rng.normal();
+        for site_in_study in 0..n_sites_per_study {
+            let site = study * n_sites_per_study + site_in_study;
+            let kappa_site = TRUE_OMEGA_SITE * rng.normal();
+            for _ in 0..n_subjects_per_site {
+                let eta_i = TRUE_OMEGA_S * rng.normal();
+                let cl_i = TRUE_CL_POP * (kappa_study + kappa_site + eta_i).exp();
+                let mut observations = [0.0; SAMPLE_TIMES.len()];
+                for (slot, &t) in SAMPLE_TIMES.iter().enumerate() {
+                    let pred = one_compartment_bolus(cl_i, t);
+                    observations[slot] = pred * (1.0 + SIGMA_PROP * rng.normal());
+                }
+                subjects.push(SubjectData3 {
+                    study,
+                    site,
+                    observations,
+                });
+            }
+        }
+    }
+    subjects
+}
+
+/// The exact (up to quadrature order) 3-tier population marginal NLL: triple-nested 1D
+/// Gauss-Hermite (study outer -> site middle -> subject inner), the mechanical generalization of
+/// `marginal_nll_sized` one level. Still linear cost per level (conditional independence
+/// factorizes each integral), not a tensor-product grid: cost is `O(n_studies * quad *
+/// n_sites_per_study * quad * n_subjects_per_site * quad)`, cubic in `quad` but linear in every
+/// population count.
+#[allow(clippy::too_many_arguments)]
+pub fn marginal_nll_3tier_sized(
+    subjects: &[SubjectData3],
+    n_studies: usize,
+    n_sites_per_study: usize,
+    cl_pop: f64,
+    omega_study: f64,
+    omega_site: f64,
+    omega_subject: f64,
+) -> f64 {
+    let outer = nodes_and_weights(QUAD_ORDER_3TIER).expect("valid quadrature order");
+    let middle = nodes_and_weights(QUAD_ORDER_3TIER).expect("valid quadrature order");
+    let inner = nodes_and_weights(QUAD_ORDER_3TIER).expect("valid quadrature order");
+    let mut total = 0.0;
+    for study in 0..n_studies {
+        let sites: Vec<usize> = (0..n_sites_per_study)
+            .map(|s| study * n_sites_per_study + s)
+            .collect();
+        let log_terms_study: Vec<f64> = outer
+            .iter()
+            .map(|study_node| {
+                let kappa_study = std::f64::consts::SQRT_2 * omega_study * study_node.node;
+                let log_study_given_kappa_study: f64 = sites
+                    .iter()
+                    .map(|&site| {
+                        let members: Vec<&SubjectData3> =
+                            subjects.iter().filter(|s| s.site == site).collect();
+                        let log_terms_site: Vec<f64> = middle
+                            .iter()
+                            .map(|site_node| {
+                                let kappa_site =
+                                    std::f64::consts::SQRT_2 * omega_site * site_node.node;
+                                let log_site_given_kappas: f64 = members
+                                    .iter()
+                                    .map(|subject| {
+                                        subject_log_marginal_given_kappa_obs(
+                                            &subject.observations,
+                                            cl_pop,
+                                            kappa_study + kappa_site,
+                                            omega_subject,
+                                            &inner,
+                                        )
+                                    })
+                                    .sum();
+                                site_node.weight.ln() + log_site_given_kappas
+                            })
+                            .collect();
+                        log_sum_exp(&log_terms_site)
+                    })
+                    .sum();
+                study_node.weight.ln() + log_study_given_kappa_study
+            })
+            .collect();
+        total -= log_sum_exp(&log_terms_study);
+    }
+    total
+}
+
+/// Coordinate-wise golden-section refinement of `(cl_pop, omega_study, omega_site,
+/// omega_subject)` against the exact 3-tier marginal NLL, one more coordinate than
+/// `oracle_estimate_sized`'s own 3-parameter refinement.
+pub fn oracle_estimate_3tier_sized(
+    subjects: &[SubjectData3],
+    n_studies: usize,
+    n_sites_per_study: usize,
+) -> (f64, f64, f64, f64) {
+    let mut log_cl = TRUE_CL_POP.ln() + 0.3;
+    let mut log_ot = TRUE_OMEGA_STUDY.ln() + 0.3;
+    let mut log_oi = TRUE_OMEGA_SITE.ln() - 0.2;
+    let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
+    for round in 0..6 {
+        let half_width = 0.6 / (round as f64 + 1.0);
+        log_cl = golden_section(
+            log_cl - half_width,
+            log_cl + half_width,
+            |x| {
+                marginal_nll_3tier_sized(
+                    subjects,
+                    n_studies,
+                    n_sites_per_study,
+                    x.exp(),
+                    log_ot.exp(),
+                    log_oi.exp(),
+                    log_os.exp(),
+                )
+            },
+            15,
+        );
+        log_ot = golden_section(
+            log_ot - half_width,
+            log_ot + half_width,
+            |x| {
+                marginal_nll_3tier_sized(
+                    subjects,
+                    n_studies,
+                    n_sites_per_study,
+                    log_cl.exp(),
+                    x.exp(),
+                    log_oi.exp(),
+                    log_os.exp(),
+                )
+            },
+            15,
+        );
+        log_oi = golden_section(
+            log_oi - half_width,
+            log_oi + half_width,
+            |x| {
+                marginal_nll_3tier_sized(
+                    subjects,
+                    n_studies,
+                    n_sites_per_study,
+                    log_cl.exp(),
+                    log_ot.exp(),
+                    x.exp(),
+                    log_os.exp(),
+                )
+            },
+            15,
+        );
+        log_os = golden_section(
+            log_os - half_width,
+            log_os + half_width,
+            |x| {
+                marginal_nll_3tier_sized(
+                    subjects,
+                    n_studies,
+                    n_sites_per_study,
+                    log_cl.exp(),
+                    log_ot.exp(),
+                    log_oi.exp(),
+                    x.exp(),
+                )
+            },
+            15,
+        );
+    }
+    (log_cl.exp(), log_ot.exp(), log_oi.exp(), log_os.exp())
+}
+
+/// The 3-tier inner profile: [`inner_profile`]'s own sibling for `SubjectData3`, taking the
+/// combined outer shift `kappa = kappa_study + kappa_site` (this level never needs the individual
+/// terms, only their sum, exactly like [`subject_log_marginal_given_kappa_obs`]).
+fn inner_profile3(subject: &SubjectData3, cl_pop: f64, kappa: f64, omega_s: f64) -> (f64, f64) {
+    let q = |eta: f64| {
+        let cl_i = cl_pop * (kappa + eta).exp();
+        data_nll(&subject.observations, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
+    };
+    let eta_hat = golden_section(-3.0, 3.0, q, 20);
+    (eta_hat, q(eta_hat))
+}
+
+/// [`subject_laplace_given_kappa`]'s own sibling for `SubjectData3`.
+fn subject_laplace_given_kappa3(
+    subject: &SubjectData3,
+    cl_pop: f64,
+    kappa: f64,
+    omega_s: f64,
+) -> f64 {
+    let (eta_hat, q_at_hat) = inner_profile3(subject, cl_pop, kappa, omega_s);
+    let q = |eta: f64| {
+        let cl_i = cl_pop * (kappa + eta).exp();
+        data_nll(&subject.observations, cl_i) + 0.5 * (eta / omega_s).powi(2) + omega_s.ln()
+    };
+    let h_i = second_derivative(q, eta_hat, 1e-3).max(1e-8);
+    q_at_hat + 0.5 * h_i.ln()
+}
+
+/// The site-level (middle) profile: [`group_laplace_contribution`]'s own sibling one level
+/// shallower than the study level — profiles `kappa_site` over the site's own members' subject
+/// Laplace terms (each already a function of `kappa_study + kappa_site`), given a trial
+/// `kappa_study` from the outer (study) profile.
+fn site_laplace_contribution(
+    members: &[&SubjectData3],
+    cl_pop: f64,
+    kappa_study: f64,
+    omega_site: f64,
+    omega_subject: f64,
+) -> f64 {
+    let big_g_site = |kappa_site: f64| {
+        let inner_sum: f64 = members
+            .iter()
+            .map(|subject| {
+                subject_laplace_given_kappa3(
+                    subject,
+                    cl_pop,
+                    kappa_study + kappa_site,
+                    omega_subject,
+                )
+            })
+            .sum();
+        inner_sum + 0.5 * (kappa_site / omega_site).powi(2) + omega_site.ln()
+    };
+    let kappa_site_hat = golden_section(-3.0, 3.0, big_g_site, 20);
+    let h_site = second_derivative(big_g_site, kappa_site_hat, 1e-2).max(1e-8);
+    big_g_site(kappa_site_hat) + 0.5 * h_site.ln()
+}
+
+/// The study-level (outer) profile: profiles `kappa_study` over its sites' own
+/// [`site_laplace_contribution`]s — Laplace-on-Laplace-on-Laplace, the mechanical extension of
+/// [`group_laplace_contribution`]'s pattern one level up.
+fn study_laplace_contribution(
+    subjects: &[SubjectData3],
+    sites: &[usize],
+    cl_pop: f64,
+    omega_study: f64,
+    omega_site: f64,
+    omega_subject: f64,
+) -> f64 {
+    let big_g_study = |kappa_study: f64| {
+        let inner_sum: f64 = sites
+            .iter()
+            .map(|&site| {
+                let members: Vec<&SubjectData3> =
+                    subjects.iter().filter(|s| s.site == site).collect();
+                site_laplace_contribution(&members, cl_pop, kappa_study, omega_site, omega_subject)
+            })
+            .sum();
+        inner_sum + 0.5 * (kappa_study / omega_study).powi(2) + omega_study.ln()
+    };
+    let kappa_study_hat = golden_section(-3.0, 3.0, big_g_study, 20);
+    let h_study = second_derivative(big_g_study, kappa_study_hat, 1e-2).max(1e-8);
+    big_g_study(kappa_study_hat) + 0.5 * h_study.ln()
+}
+
+/// The triply-nested profiled-Laplace population NLL(theta), summed over every study.
+pub fn profiled_population_nll_3tier_sized(
+    subjects: &[SubjectData3],
+    n_studies: usize,
+    n_sites_per_study: usize,
+    cl_pop: f64,
+    omega_study: f64,
+    omega_site: f64,
+    omega_subject: f64,
+) -> f64 {
+    let mut total = 0.0;
+    for study in 0..n_studies {
+        let sites: Vec<usize> = (0..n_sites_per_study)
+            .map(|s| study * n_sites_per_study + s)
+            .collect();
+        total += study_laplace_contribution(
+            subjects,
+            &sites,
+            cl_pop,
+            omega_study,
+            omega_site,
+            omega_subject,
+        );
+    }
+    total
+}
+
+/// Coordinate-wise golden-section refinement of `(cl_pop, omega_study, omega_site,
+/// omega_subject)` against the triply-nested profiled-Laplace population NLL — same refinement
+/// pattern `oracle_estimate_3tier_sized` uses for the exact marginal, applied to this estimator's
+/// own (approximate) objective instead.
+pub fn profiled_laplace_estimate_3tier_sized(
+    subjects: &[SubjectData3],
+    n_studies: usize,
+    n_sites_per_study: usize,
+) -> (f64, f64, f64, f64) {
+    let mut log_cl = TRUE_CL_POP.ln() + 0.3;
+    let mut log_ot = TRUE_OMEGA_STUDY.ln() + 0.3;
+    let mut log_oi = TRUE_OMEGA_SITE.ln() - 0.2;
+    let mut log_os = TRUE_OMEGA_S.ln() - 0.3;
+    for round in 0..6 {
+        let half_width = 0.6 / (round as f64 + 1.0);
+        log_cl = golden_section(
+            log_cl - half_width,
+            log_cl + half_width,
+            |x| {
+                profiled_population_nll_3tier_sized(
+                    subjects,
+                    n_studies,
+                    n_sites_per_study,
+                    x.exp(),
+                    log_ot.exp(),
+                    log_oi.exp(),
+                    log_os.exp(),
+                )
+            },
+            25,
+        );
+        log_ot = golden_section(
+            log_ot - half_width,
+            log_ot + half_width,
+            |x| {
+                profiled_population_nll_3tier_sized(
+                    subjects,
+                    n_studies,
+                    n_sites_per_study,
+                    log_cl.exp(),
+                    x.exp(),
+                    log_oi.exp(),
+                    log_os.exp(),
+                )
+            },
+            25,
+        );
+        log_oi = golden_section(
+            log_oi - half_width,
+            log_oi + half_width,
+            |x| {
+                profiled_population_nll_3tier_sized(
+                    subjects,
+                    n_studies,
+                    n_sites_per_study,
+                    log_cl.exp(),
+                    log_ot.exp(),
+                    x.exp(),
+                    log_os.exp(),
+                )
+            },
+            25,
+        );
+        log_os = golden_section(
+            log_os - half_width,
+            log_os + half_width,
+            |x| {
+                profiled_population_nll_3tier_sized(
+                    subjects,
+                    n_studies,
+                    n_sites_per_study,
+                    log_cl.exp(),
+                    log_ot.exp(),
+                    log_oi.exp(),
+                    x.exp(),
+                )
+            },
+            25,
+        );
+    }
+    (log_cl.exp(), log_ot.exp(), log_oi.exp(), log_os.exp())
 }

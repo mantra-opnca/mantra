@@ -22,7 +22,14 @@ expected-information module (`mantra_information::group_information`, answering 
 parameter-uncertainty reporting for `fit-group` — the one piece phase 4b-ii-G's own completion
 note flagged as not yet built — are now also **complete** (phase 4b-ii-D), with a 200-replicate
 Monte Carlo calibration cross-check (`validation/group_uncertainty/README.md`). Axis 1 is now
-feature-complete through phase 4b-ii-D. Axis 3 (residual-error nesting/sharing) has
+feature-complete through phase 4b-ii-D, plus items A (group-hub Monte Carlo-score information)
+and B (conditional-mode fixed-effect fallback), both shipped. Two items remain: item C (group +
+occasion/period combination) has foundational groundwork only (a `generic_ode`-only occasion+group
+sensitivity pass), not yet a usable capability; item D1 (a multi-tier depth research spike) is
+**complete** — see RQ6 — and found a new failure mode (unlike phase 4a's single extra tier, a
+*second* nested Laplace level biases every tier, including the innermost one phase 4a found
+reliable), a further reason `require_single_group_tier` stays in place. Axis 3 (residual-error
+nesting/sharing) has
 landed grammar and compiled-plan structure (phases 1-2) — no execution/derivative/information/fit
 support yet. See the stage table for all three axes' own sub-phases.
 
@@ -63,6 +70,10 @@ support yet. See the stage table for all three axes' own sub-phases.
 | 2b phase 4b-ii-D-i/ii | Axis 1 group-hub expected-information module (resurrecting the deliberately-skipped phase 4b-ii-D), `mantra_information::group_information` — the dedicated module RQ3 asked about (**answered: dedicated, not a generalization of `occasion_information.rs`**), reusing `variance_component_information_contribution`/`fisher_weight` unchanged. The linearization unit is one *group* (hub `kappa_g` + member subjects' `eta_i`, at the group's own joint conditional mode), not one subject — unlike axis 2's within-subject Pi block. `V = J_group * Sigma_latent * J_group^T + R` with `Sigma_latent = blockdiag(Sigma_group, Omega, ..., Omega)` (one shared outer `Sigma_group`, `m` repeated `Omega` blocks); cross-member coupling in `V` comes only from `Sigma_group` (Omega and residual contribute nothing across members). The finite-difference proof landed as this module's own tests rather than a separate throwaway spike commit | **Complete** — `67e2d73`; independent-oracle, monotonicity, and cross-term-magnitude tests (Omega x Sigma_group ≈0.49 of sqrt(omega·sigma_group), notably larger than occasion's own ≈0.11 for Omega x Pi — plausible since Sigma_group's sandwich spans the whole group at once rather than summing per-instance blocks) |
 | 2b phase 4b-ii-D-iii | Axis 1 `mantra_fit::group_uncertainty::estimate_group_parameter_uncertainty` (`GroupMetricField`, mirroring `OccasionMetricField`/`estimate_occasion_parameter_uncertainty`, chart `[fixed_log; omega_log_cholesky; sigma_group_log_cholesky; residual_log]` — already exactly what the general `JointCoordinates` flattening produces for a group-only plan) plus `mantra fit-group --uncertainty-request`/`--bundle` CLI wiring, mirroring `fit-occasion`'s own flags/bundle structure | **Complete** — `6fcbf06`; round-trip test confirms a nonzero, symmetric Omega x Sigma_group cross term survives into the reported metric |
 | 2b phase 4b-ii-D-iv | Axis 1 validation evidence: Monte Carlo calibration cross-check (`validation/group_uncertainty/README.md`, mirroring `validation/iov_uncertainty/README.md`'s own evidence bar) | **Complete** — 200 replicates (16 groups x 4 subjects), 199 converged/1 non-converged/0 errored; `V`/`omega_variance`/`sigma_group_variance`/`SIGMA_ADD` calibrate to empirical/analytic SD ratios 1.01-1.15; `CL` at ratio 4.12 is the same documented `latent=0` fixed-block limitation `validation/iov_uncertainty/README.md` reports one tier up, now compounded by a second variance-component tier |
+| 2b item A | Axis 1 group-hub Monte Carlo-score information path (`monte_carlo_group_score_information`), unblocking `GroupMetricField` for a likelihood with no per-record Fisher weight (e.g. `hidden_markov_likelihood` + group) | **Complete** — `20448e7` |
+| 2b item B | Axis 1 conditional-mode fixed-effect fallback (`group_fixed_information_at_conditional_modes`), mirroring issues #190/#191 | **Complete** — `20448e7`; confirmed by test that it does **not** close the known `CL` uncertainty-ratio gap in `validation/group_uncertainty/README.md` — that gap is population-typical-point linearization bias, not rank-deficiency, so this is a capability/consistency addition, not a fix for that finding |
+| 2b item C | Axis 1 group + occasion/period combination: foundational, tested, backward-compatible groundwork only — a new `ExecutableModelPlan::joint_second_order_individual_values_with_kappa_and_group` seeding method (`mantra-model`) and a `generic_ode`-only occasion+group joint second-order sensitivity pass (`simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group`, `mantra-engine/ode.rs`) | **Groundwork only** — `7b7358f`; still needed: the joint group+occasion mode search, the residual-parameter-exact joint gradient/Hessian, a population closure, an expected-information module, a `GroupOccasionMetricField`, CLI wiring, and validation evidence — scoped as a dedicated follow-up |
+| 2b item D1 | Axis 1 multi-tier depth spike (RQ6): a doubly-nested Gauss-Hermite oracle and profiled Laplace-on-Laplace-on-Laplace estimator, three latent levels (subject `eta` -> site `kappa_site` -> study `kappa_study`), extending phase 4a/4a-ii's own single-group-tier toy one level (`crates/mantra-fit/tests/support/nested_group_hub.rs`'s `SubjectData3`/`marginal_nll_3tier_sized`/`profiled_laplace_estimate_3tier_sized`). Test-only, no engine/model changes — `RandomEffectLevel::Group`'s `parent` chain already compiles at any depth; only `require_single_group_tier` blocks it from production | **Complete** — `crates/mantra-fit/tests/nested_group_hub_multi_tier_spike.rs` (`#[ignore]`d — ~20s, run on demand with `cargo test -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture`); see the RQ6 evidence section below for the finding |
 | 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
 | 2c phase 2 | Axis 3 compiled-plan structure: `CompiledResidualEffectBinding`/`ExecutableModelPlan::residual_effect_bindings`, resolving each binding's `scale` (`endpoint`/`scale_index`, in `likelihood_residual_parameter_ids` order) and `effect` (a new `ResidualEffectLevel::{Subject,Occasion,Period,Group(tier)}`/`effect_index`, searching `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier in turn — a superset search, unlike `RandomEffectTransformLevel`/#110's fixed Subject-then-Occasion branch). `residual_effect_bindings()` now returns `Ok` once structural validation passes, mirroring exactly how `group_blocks()`'s own return started reaching a real `CompiledGroupTier` at axis 1 phase 2. The new `mantra_engine::reject_residual_effect_bindings` is wired into every one of the same ~39 entry points `reject_group_level_random_effects` already is — required at every one (not reusable via an existing occasion/group tripwire) because a binding's `effect` may be plain `Subject`-level, exactly axis 1's own reasoning for needing its own guard rather than piggybacking on occasion's | **Complete** |
 | 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 2 |
@@ -608,6 +619,7 @@ plans without also rejecting this combination).
 | RQ3 | Information: does a group-level block need its own dedicated module (mirroring `occasion_information.rs`), and should the generic `InformationKind::*` path reject it by name until extended, exactly like the occasion-block precedent? | **Fully answered.** The group-tier bias magnitude question was resolved by the phase 4a-ii sweep: the profiled two-level Laplace estimator's `omega_g` bias shrinks from a mean +28.9% at `N_GROUPS=4` to +8.1% at `N_GROUPS=64` (10 repeats/point), crossing the ~10-15%-acceptable band by `N_GROUPS=32` — a naive per-tier-Laplace module is well-posed *and* trustworthy at realistic meta-analysis study counts (tens of groups), with a documented caveat at single-digit study counts. The module-design question is resolved by phase 4b-ii-D: **a dedicated module** (`mantra_information::group_information`), not a generalization of `occasion_information.rs` — the linearization unit differs structurally (one group's cross-subject joint mode vs. one subject's own), so a shared abstraction would have forced an artificial common shape onto two genuinely different couplings. The generic `InformationKind::*`/`information_decomposition` path still rejects a group-bearing plan by name (`reject_group_level_random_effects`), exactly like the occasion precedent — the new module is reached only through `GroupMetricField`/`estimate_group_parameter_uncertainty`. |
 | RQ4 | Residual prerequisite: what's the minimal grammar change to make a `ResidualError` scalar (e.g. `sigma_prop`) expression/random-effect-valued at all, independent of nesting — and is that better scoped as its own prerequisite issue rather than folded into #81, since it's orthogonal machinery (touches `Endpoint`/`ResidualError`, not `RandomEffectBlock`)? | **Grammar question answered by 2c phase 1**: a new `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` list binding a closed-form endpoint's own residual scale to a declared `RandomEffectBlock` effect — not a change to `ResidualError`/`ObservationLikelihood`'s own variants, which would have broken ~100 pre-existing Rust struct-literal construction sites across this codebase. Scoping decided: stays inside #81 (user decision, this session), not its own issue |
 | RQ5 | Roadmap tier: which axis(es) are G1 extensions of the existing IOV pattern vs. G2/G3 novel architecture, resolved explicitly at the decision gate (issue comment/label change with a stated reason), not assumed from #81's current `gen:G1` label? | **Decided**: axis 1 stays `gen:G1`, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 "broader hierarchical geometry" bullet enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no textual basis to relabel. Recorded on #81, no relabeling |
+| RQ6 | Multi-tier depth (item D1): `require_single_group_tier`'s own doc comment names the open question directly — phase 4a/4a-ii's profiled Laplace estimator was validated exactly two levels deep (subject `eta` under one shared group `kappa_g`); does a *third* level (two group tiers above subject) behave the same way, or does compounding a second Laplace-on-Laplace introduce a new/worse failure mode? | **Answered — a new failure mode, not a repeat of phase 4a's pattern.** See the RQ6 evidence section below: unlike phase 4a's sharp asymmetry (subject tier clean, single group tier biased), all three tiers show substantial bias here, including the innermost (subject) tier phase 4a found reliable. A second, independent reason (beyond phase 4a/4a-ii's already-large single-tier bias) that a chained group tier stays rejected until a real feasibility case is built |
 
 ## Known limitations
 
@@ -715,3 +727,50 @@ The real MBMA trial-nested worked example (`biomarker_meta_analysis.trial_nested
 | `naive collapsed-trial control` | 94.58 | -5.4% | 12.303 | +2.5% | n/a (no group block) | no | 2.999 |
 
 <!-- group-hub-evidence:end -->
+
+### RQ6 evidence: item D1, a multi-tier depth spike (hand-written, not regenerated by `just validation`)
+
+Phase 4a/4a-ii's own profiled two-level Laplace estimator (subject `eta` under one shared group
+`kappa_g`) was validated exactly two latent levels deep. `require_single_group_tier`'s own doc
+comment names the open question directly: "nothing has characterized a third level's own bias
+behavior." This spike answers it with a mechanical one-level-deeper extension of the same toy and
+estimator: subject `eta` -> site `kappa_site` -> study `kappa_study`, three latent levels total,
+against an exact triple-nested Gauss-Hermite oracle
+(`crates/mantra-fit/tests/support/nested_group_hub.rs`'s `SubjectData3`/
+`marginal_nll_3tier_sized`/`profiled_laplace_estimate_3tier_sized`;
+`crates/mantra-fit/tests/nested_group_hub_multi_tier_spike.rs`).
+
+On this fixed toy (`N_STUDIES=3`, `N_SITES_PER_STUDY=4`, `N_SUBJECTS_PER_SITE=4`) and seed:
+
+| tier | truth | oracle | profiled | rel. err vs. oracle |
+|---|--:|--:|--:|--:|
+| `CL_pop` | 5.0000 | 4.0897 | 4.5532 | +11.3% |
+| `omega_study` (outermost) | 0.30 | 0.4369 | 0.3101 | -29.0% |
+| `omega_site` (middle) | 0.25 | 0.1820 | 0.1600 | -12.1% |
+| `omega_subject` (innermost) | 0.20 | 0.1618 | 0.2058 | +27.2% |
+
+**Finding: a new failure mode, not a repeat of phase 4a's pattern.** Phase 4a found a sharp
+asymmetry — the subject tier (many observations per subject) recovered cleanly (~3% error) while
+the single group tier (few members) stayed substantially biased (~41%). Here, *all three* tiers
+show substantial bias, including the innermost (subject) tier phase 4a found reliable: its own
+Laplace correction degrades once it sits two nested profiling levels beneath the data instead of
+one, plausibly because each outer profile re-linearizes the objective at a trial point during its
+own search, compounding approximation noise through two levels of curvature correction instead of
+one. This is a plausible mechanism, not separately verified by this spike.
+
+This is a second, independent reason (beyond phase 4a/4a-ii's already-large single-group-tier
+bias) that a chained group tier stays rejected (`require_single_group_tier`) until a real
+feasibility case for a *profiled* nested estimator at this depth is built — the failure mode
+compounds beyond what a single extra nesting level already showed, rather than saturating or
+resolving. Test-only, no engine/model/fit changes: `RandomEffectLevel::Group`'s `parent` chain
+already compiles at any depth (unaffected by this finding either way).
+
+Not attempted here: whether the bias shrinks with more studies the way phase 4a-ii found for a
+single group tier (would need an `N_STUDIES` sweep analogous to that phase's own), and whether a
+different (e.g. adaptive-quadrature) estimator at the outer tiers avoids compounding the
+innermost tier's own bias. Recorded as open follow-ups, not attempted as part of this spike.
+
+`#[ignore]`d (run on demand: `cargo test -p mantra-fit --test nested_group_hub_multi_tier_spike --
+--ignored --nocapture`, ~20s) — a third nested profiling level is markedly more expensive than
+phase 4a's own 2-tier spike (~2s), so it is excluded from `just check`'s default `cargo test
+--workspace`.
