@@ -1,0 +1,168 @@
+{
+  "$defs": {
+    "DofvQualificationPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {
+          "description": "One-sided DKW tail probability, e.g. 0.01 for a 99% band.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "alpha"
+      ],
+      "type": "object"
+    },
+    "DrawConstruction": {
+      "enum": [
+        "affine",
+        "connection_aware"
+      ],
+      "type": "string"
+    },
+    "MetricRegularizationPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "initial_relative_ridge": {
+          "format": "double",
+          "type": "number"
+        },
+        "maximum_attempts": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "multiplier": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "initial_relative_ridge",
+        "multiplier",
+        "maximum_attempts"
+      ],
+      "type": "object"
+    },
+    "ParameterChart": {
+      "enum": [
+        "model_declared_product"
+      ],
+      "type": "string"
+    },
+    "UncertaintyDrawRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "construction": {
+          "$ref": "#/$defs/DrawConstruction",
+          "default": "affine"
+        },
+        "count": {
+          "default": 1000,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maximum_failure_fraction": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "metric_derivative_step": {
+          "default": 0.0002,
+          "format": "double",
+          "type": "number"
+        },
+        "quantile_probabilities": {
+          "default": [
+            0.025,
+            0.5,
+            0.975
+          ],
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "seed": {
+          "default": 20260908,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "UncertaintyProvider": {
+      "enum": [
+        "geometry"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.group-parameter-uncertainty-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The group-hub sibling of [`crate::occasion_uncertainty::OccasionParameterUncertaintyRequest`].\nNo `metric_operator` field: only one group-hub metric kind is in scope this round\n(`GroupExperimentalMetricKind`'s own doc comment says why), so there is nothing to select.",
+  "properties": {
+    "chart": {
+      "$ref": "#/$defs/ParameterChart",
+      "default": "model_declared_product"
+    },
+    "d_ofv": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DofvQualificationPolicy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "draws": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UncertaintyDrawRequest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "finite_difference_step": {
+      "default": 0.0001,
+      "format": "double",
+      "type": "number"
+    },
+    "logdet_finite_difference_step": {
+      "default": 0.0001,
+      "description": "The population closure's own logdet-gradient finite-difference step\n(`GroupMetricField::laplace_nll_at`'s own doc comment says why this is separate from\n`finite_difference_step`, which is the expected-information residual-block step).",
+      "format": "double",
+      "type": "number"
+    },
+    "provider": {
+      "$ref": "#/$defs/UncertaintyProvider",
+      "default": "geometry"
+    },
+    "regularization": {
+      "$ref": "#/$defs/MetricRegularizationPolicy",
+      "default": {
+        "initial_relative_ridge": 1e-6,
+        "maximum_attempts": 14,
+        "multiplier": 10.0
+      }
+    },
+    "schema_version": {
+      "const": "mantra.group-parameter-uncertainty-request/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "MANTRA group-hub (issue #81 axis 1) population-parameter uncertainty request",
+  "type": "object"
+}

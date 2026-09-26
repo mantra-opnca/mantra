@@ -1,0 +1,27 @@
+{
+  "schema_version": "mantra.group-parameter-uncertainty-request/v1alpha1",
+  "provider": "geometry",
+  "chart": "model_declared_product",
+  "finite_difference_step": 0.0001,
+  "logdet_finite_difference_step": 0.0001,
+  "regularization": {
+    "initial_relative_ridge": 1e-6,
+    "multiplier": 10.0,
+    "maximum_attempts": 14
+  },
+  "draws": {
+    "count": 50,
+    "seed": 20260908,
+    "construction": "affine",
+    "quantile_probabilities": [
+      0.025,
+      0.5,
+      0.975
+    ],
+    "metric_derivative_step": 0.0002,
+    "maximum_failure_fraction": 0.0
+  },
+  "d_ofv": {
+    "alpha": 0.01
+  }
+}

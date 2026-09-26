@@ -489,6 +489,14 @@ iov-uncertainty-spike:
     cargo run --release -p mantra-fit --example occasion_uncertainty_monte_carlo
     python3 validation/scripts/verify_iov_uncertainty.py .
 
+# Issue #81 axis 1 phase 4b-ii-D-iv: an independent Monte Carlo cross-check of
+# estimate_group_parameter_uncertainty's dense [fixed; omega; sigma_group; residual] covariance
+# against repeated refits from independently simulated group-hub cohorts. On-demand only, not part
+# of `just validation` — see validation/group_uncertainty/README.md.
+group-uncertainty-full:
+    cargo run --release -p mantra-fit --example group_uncertainty_monte_carlo
+    python3 validation/scripts/verify_group_uncertainty.py .
+
 # Issue #21: the genuinely simultaneous joint (theta, eta) step — scored without re-converging eta,
 # merit function as the experimental variable — against fit_rtr and its cross-block-masked
 # comparator on fixtures whose modes move nonlinearly with theta. On-demand only, not part of

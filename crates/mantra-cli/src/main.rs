@@ -764,7 +764,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 14] = [
+        let cases: [(&str, &[&str]); 16] = [
             (
                 "model-package.schema.json",
                 &[
@@ -843,6 +843,14 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
             (
                 "occasion-parameter-uncertainty-report.schema.json",
                 &["validation/iov_uncertainty/reports/occasion_uncertainty_round_trip.json"],
+            ),
+            (
+                "group-parameter-uncertainty-request.schema.json",
+                &["validation/group_uncertainty/fixtures/group.uncertainty-request.json"],
+            ),
+            (
+                "group-parameter-uncertainty-report.schema.json",
+                &["validation/group_uncertainty/reports/group_uncertainty_round_trip.json"],
             ),
             (
                 "held-parameter-request.schema.json",
@@ -2297,8 +2305,11 @@ fn run(cli: Cli) -> Result<()> {
                     .with_context(|| format!("read events from {}", events.display()))?;
                 let policy_bytes =
                     serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
-                let non_converged_groups =
-                    result.group_closures.iter().filter(|c| !c.converged).count();
+                let non_converged_groups = result
+                    .group_closures
+                    .iter()
+                    .filter(|c| !c.converged)
+                    .count();
                 let uncertainty_qualified = result
                     .uncertainty
                     .as_ref()
