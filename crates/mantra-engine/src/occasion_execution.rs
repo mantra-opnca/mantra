@@ -1494,6 +1494,135 @@ pub fn conditional_nll_occasion_aware_joint_gradient_hessian_and_period(
     Ok((observation_nll_val + prior_nll, gradient, hessian))
 }
 
+/// [`conditional_nll_occasion_aware_joint_gradient_hessian_and_period`], with an additional
+/// trailing `group`-dimensional block appended after the entire `[fixed_log; eta; kappa; period]`
+/// joint coordinate (issue #81 axis 1 item C: group + occasion/period combination): exact
+/// gradient and Hessian in `[fixed_log; residual_log; eta; kappa; period; group]`, the occasion/
+/// period-aware sibling of `conditional_nll_with_group_joint_gradient_hessian`'s own `[fixed_log;
+/// residual_log; eta; group]`. Includes the per-subject `Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)` latent prior
+/// (unchanged from the occasion/period-only sibling — it is still a subject-private prior);
+/// deliberately excludes the group-level `Sigma_group` prior, shared across every member of a
+/// group and added exactly once by the group-hub assembly that calls this per-subject function
+/// (mirroring `conditional_nll_with_group_joint_gradient_hessian`'s own documented reasoning).
+/// Rejects a `hidden_markov_likelihood` endpoint combined with a group block by name, exactly like
+/// the group-only sibling — its chain-rule contribution is not group-aware yet, so this function
+/// never builds the chain-handling `rows`/`joint_second_order` machinery
+/// `conditional_nll_occasion_aware_joint_gradient_hessian_and_period` has, rather than silently
+/// running it against a group-extended pass it was never verified against.
+#[allow(clippy::needless_range_loop)]
+pub fn conditional_nll_occasion_aware_with_group_joint_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    crate::group_membership::require_single_group_tier(
+        model,
+        "conditional_nll_occasion_aware_with_group_joint_gradient_hessian",
+    )?;
+    if model
+        .endpoints
+        .iter()
+        .any(|endpoint| crate::hidden_markov::is_hidden_markov(&endpoint.residual))
+    {
+        return Err(MantraError::Unsupported(
+            "conditional_nll_occasion_aware_with_group_joint_gradient_hessian does not support a \
+hidden_markov_likelihood endpoint together with a group-level random-effect block (issue #81 \
+axis 1 item C): hidden_markov::joint_second_order's chain-rule contribution is not group-aware \
+yet"
+            .into(),
+        ));
+    }
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let n_latent = latent.len();
+    let group_dim = model.group_dimension();
+    let n = p + s + n_latent + group_dim;
+    let chart = model.residual_chart_derivatives();
+    let pass = occasion_aware_second_order_pass_with_fixed_and_group(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        generic_ode_solver,
+        DerivativeScope::Full,
+        p,
+    )?;
+    let mut observation_nll_val = 0.0;
+    let mut gradient = vec![0.0; n];
+    let mut hessian = vec![vec![0.0; n]; n];
+    // Pass duals are `[fixed_log; latent; group]` (width `p + n_latent + group_dim`); the residual
+    // block sits between the fixed and latent/group blocks in the joint coordinate — the same
+    // `struct_index` shift the occasion/period-only sibling uses, since group simply widens what
+    // it means by "latent" here without changing where the residual block itself sits.
+    let struct_index = |k: usize| if k < p { k } else { p + s + (k - p) };
+    let pq = p + n_latent + group_dim;
+    for record in &pass.records {
+        let endpoint = &model.endpoints[record.prediction.endpoint];
+        if crate::hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
+        let Some((record_nll, local_gradient, local_hessian)) =
+            crate::record_nll_joint_derivatives(&record.prediction, &endpoint.residual)?
+        else {
+            continue;
+        };
+        observation_nll_val += record_nll;
+        let g = &record.dual.gradient;
+        let h = &record.dual.hessian;
+        for i in 0..pq {
+            gradient[struct_index(i)] += local_gradient[0] * g[i];
+            for j in 0..pq {
+                hessian[struct_index(i)][struct_index(j)] +=
+                    local_hessian[0][0] * g[i] * g[j] + local_gradient[0] * h[i][j];
+            }
+        }
+        let residual_start = endpoint.residual_range.start;
+        for la in 0..endpoint.residual_range.len() {
+            let a = residual_start + la;
+            gradient[p + a] += local_gradient[1 + la] * chart[a].0;
+            for i in 0..pq {
+                let cross = local_hessian[0][1 + la] * chart[a].0 * g[i];
+                hessian[struct_index(i)][p + a] += cross;
+                hessian[p + a][struct_index(i)] += cross;
+            }
+            for lb in 0..endpoint.residual_range.len() {
+                let b = residual_start + lb;
+                let value = if la == lb {
+                    local_hessian[1 + la][1 + la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * chart[a].1
+                } else {
+                    local_hessian[1 + la][1 + lb] * chart[a].0 * chart[b].0
+                };
+                hessian[p + a][p + b] += value;
+            }
+        }
+    }
+    let prior = LatentPrior::new(
+        model,
+        schedule.group_count(),
+        period_schedule.map_or(0, SubjectPeriodSchedule::group_count),
+    )?;
+    let prior_nll = prior.nll(latent)?;
+    let prior_gradient = prior.gradient(latent)?;
+    for (k, value) in prior_gradient.into_iter().enumerate() {
+        gradient[p + s + k] += value;
+    }
+    let mut prior_hessian = vec![vec![0.0; n_latent]; n_latent];
+    prior.hessian_add_into(&mut prior_hessian)?;
+    for k in 0..n_latent {
+        for l in 0..n_latent {
+            hessian[p + s + k][p + s + l] += prior_hessian[k][l];
+        }
+    }
+    Ok((observation_nll_val + prior_nll, gradient, hessian))
+}
+
 /// Directed third-order occasion-aware sensitivity pass (issue #52 Stage 4 Gate A spike): one
 /// occasion group's own local `[fixed_log; eta; kappa_local; w]` `HigherOrderDual`, embedded into
 /// the subject's shared global `[fixed_log; eta; kappa_group_0; ...; w]` width
