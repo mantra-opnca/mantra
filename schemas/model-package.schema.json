@@ -4249,6 +4249,27 @@
       ],
       "type": "object"
     },
+    "ResidualEffectBinding": {
+      "additionalProperties": false,
+      "description": "Binds one endpoint's closed-form scalar residual-error scale to a declared random effect\n(issue #81 axis 3 phase 1): e.g. `sigma_prop_i = sigma_prop * exp(kappa_effect)`, composing\ndirectly with axis 1's `RandomEffectLevel::Group` for the motivating between-study\nresidual-heterogeneity case (bind a residual scale to a `Group`-level block keyed on a\n`STUDY` covariate). Reuses the random-effect substrate axis 1/2 already built (`effect` names\nany declared `RandomEffectBlock`'s own effect, at any `RandomEffectLevel`) rather than\ninventing a parallel \"fixed value per covariate label\" mechanism\n(`validation/nested_random_effects/README.md` RQ4).\n\nRestricted to the six closed-form scalar likelihood kinds (`additive_normal`/\n`proportional_normal`/`combined_normal`/`power_normal`/`combined_sd_normal`/`log_normal`):\n`custom` already has full expression generality of its own and is out of scope. `scale` names\none of the target endpoint's own residual-parameter ids (`sigma_add`/`sigma_prop`/`power`/\n`sigma_log`, whichever the endpoint's likelihood kind declares) — since endpoints are already\nrequired to own disjoint residual parameters, `scale` alone identifies both the owning\nendpoint and which field it is, with no separate `endpoint` field needed.\n\nStill unconditionally rejected by `residual_effect_bindings()`/`compile()` (issue #81 axis 3\nphase 1): no compiled-plan, execution, information, or fit support exists yet. See\n`validation/nested_random_effects/README.md`'s stage table for phase history.",
+      "properties": {
+        "effect": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "scale": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "scale",
+        "effect"
+      ],
+      "type": "object"
+    },
     "ScientificModel": {
       "additionalProperties": false,
       "properties": {
@@ -4336,6 +4357,13 @@
         "random_effects": {
           "items": {
             "$ref": "#/$defs/RandomEffectBlock"
+          },
+          "type": "array"
+        },
+        "residual_effects": {
+          "description": "Residual-error-scale-to-random-effect bindings (issue #81 axis 3 phase 1): empty for every\nmodel that doesn't use it, including every pre-existing fixture, so `ResidualError`/\n`CompiledEndpoint`-only code paths and the semantic hash are unaffected — same\nzero-cost-when-unused precedent as `iov_lumped`/`random_effect_transforms`.",
+          "items": {
+            "$ref": "#/$defs/ResidualEffectBinding"
           },
           "type": "array"
         }

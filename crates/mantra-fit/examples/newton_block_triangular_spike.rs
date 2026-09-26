@@ -159,6 +159,7 @@ fn linear_twin_fixture() -> Fixture {
     let model = ScientificModel {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
+        residual_effects: Vec::new(),
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
@@ -245,6 +246,7 @@ fn mm_stiff_fixture() -> Fixture {
     let model = ScientificModel {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
+        residual_effects: Vec::new(),
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
@@ -394,6 +396,7 @@ fn wide_carrier_fixture() -> Fixture {
     let model = ScientificModel {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
+        residual_effects: Vec::new(),
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,
@@ -550,6 +553,7 @@ fn mammillary_carrier_fixture() -> Fixture {
     let model = ScientificModel {
         iov_lumped: Vec::new(),
         random_effect_transforms: Vec::new(),
+        residual_effects: Vec::new(),
         dose_values: None,
         population_mixture: None,
         gauss_hermite_cohort: None,

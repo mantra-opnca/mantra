@@ -349,6 +349,34 @@ pub struct IovLumpedDeclaration {
     pub group_etas: Vec<SemanticId>,
 }
 
+/// Binds one endpoint's closed-form scalar residual-error scale to a declared random effect
+/// (issue #81 axis 3 phase 1): e.g. `sigma_prop_i = sigma_prop * exp(kappa_effect)`, composing
+/// directly with axis 1's `RandomEffectLevel::Group` for the motivating between-study
+/// residual-heterogeneity case (bind a residual scale to a `Group`-level block keyed on a
+/// `STUDY` covariate). Reuses the random-effect substrate axis 1/2 already built (`effect` names
+/// any declared `RandomEffectBlock`'s own effect, at any `RandomEffectLevel`) rather than
+/// inventing a parallel "fixed value per covariate label" mechanism
+/// (`validation/nested_random_effects/README.md` RQ4).
+///
+/// Restricted to the six closed-form scalar likelihood kinds (`additive_normal`/
+/// `proportional_normal`/`combined_normal`/`power_normal`/`combined_sd_normal`/`log_normal`):
+/// `custom` already has full expression generality of its own and is out of scope. `scale` names
+/// one of the target endpoint's own residual-parameter ids (`sigma_add`/`sigma_prop`/`power`/
+/// `sigma_log`, whichever the endpoint's likelihood kind declares) — since endpoints are already
+/// required to own disjoint residual parameters, `scale` alone identifies both the owning
+/// endpoint and which field it is, with no separate `endpoint` field needed.
+///
+/// Still unconditionally rejected by `residual_effect_bindings()`/`compile()` (issue #81 axis 3
+/// phase 1): no compiled-plan, execution, information, or fit support exists yet. See
+/// `validation/nested_random_effects/README.md`'s stage table for phase history.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ResidualEffectBinding {
+    pub id: SemanticId,
+    pub scale: SemanticId,
+    pub effect: SemanticId,
+}
+
 /// The level at which a random-effect block is drawn (issue #52; `Period` added for issue #81
 /// Stage 2a).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
@@ -2013,6 +2041,12 @@ pub struct ScientificModel {
     /// authoring `population_mixture` directly — `compile()` rejects both being present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gauss_hermite_cohort: Option<GaussHermiteCohort>,
+    /// Residual-error-scale-to-random-effect bindings (issue #81 axis 3 phase 1): empty for every
+    /// model that doesn't use it, including every pre-existing fixture, so `ResidualError`/
+    /// `CompiledEndpoint`-only code paths and the semantic hash are unaffected — same
+    /// zero-cost-when-unused precedent as `iov_lumped`/`random_effect_transforms`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub residual_effects: Vec<ResidualEffectBinding>,
 }
 
 /// A population-level finite mixture (issue #175): each subject belongs to exactly one of
@@ -11420,6 +11454,7 @@ impl ScientificModel {
         let occasion = self.occasion_block()?;
         self.period_block()?; // validated for its own sake; folded in below when present
         self.group_blocks()?; // validated for its own sake; always errors in phase 1 (issue #81)
+        self.residual_effect_bindings()?; // validated for its own sake; always errors (axis 3 phase 1)
         match occasion {
             None => self.compile().map(|_| ()),
             Some(_) => self.occasion_validation_model()?.compile().map(|_| ()),
@@ -11574,6 +11609,103 @@ impl ScientificModel {
             }
         }
         Ok(blocks)
+    }
+
+    /// Residual-error-scale-to-random-effect bindings (issue #81 axis 3), validated then
+    /// unconditionally rejected. Each binding's `scale` must name a declared `role: residual`
+    /// parameter that is exactly one endpoint's own residual-scale id
+    /// (`likelihood_residual_parameter_ids`) on one of the six closed-form scalar likelihood kinds
+    /// (`custom` is out of scope — issue #81 axis 3 phase 1, RQ4), each `scale` bound at most
+    /// once, and `effect` must resolve to some declared `RandomEffectBlock`'s own effect (any
+    /// `RandomEffectLevel`), each `effect` bound by at most one binding.
+    ///
+    /// Still unconditionally rejected after structural validation succeeds (issue #81 axis 3
+    /// phase 1): no compiled-plan, execution, information, or fit support exists yet. A later
+    /// phase replaces the unconditional rejection with real compiled-plan support, exactly as
+    /// `group_blocks()` did for `Group` before axis 1 phase 2.
+    pub fn residual_effect_bindings(&self) -> Result<&[ResidualEffectBinding]> {
+        if self.residual_effects.is_empty() {
+            return Ok(&self.residual_effects);
+        }
+        let declared_effects: BTreeSet<&str> = self
+            .random_effects
+            .iter()
+            .flat_map(|block| block.effects.iter().map(|id| id.0.as_str()))
+            .collect();
+        let mut seen_ids: BTreeSet<&str> = BTreeSet::new();
+        let mut claimed_scales: BTreeSet<&str> = BTreeSet::new();
+        let mut claimed_effects: BTreeSet<&str> = BTreeSet::new();
+        for binding in &self.residual_effects {
+            if !seen_ids.insert(binding.id.0.as_str()) {
+                return Err(MantraError::Unsupported(format!(
+                    "residual effect binding id {} is declared more than once",
+                    binding.id.0
+                )));
+            }
+            let parameter = self
+                .parameters
+                .iter()
+                .find(|p| p.id == binding.scale)
+                .ok_or_else(|| {
+                    MantraError::Unsupported(format!(
+                        "residual effect binding {} names scale {} which is not a declared \
+                         parameter",
+                        binding.id.0, binding.scale.0
+                    ))
+                })?;
+            if parameter.role != ParameterRole::Residual {
+                return Err(MantraError::Unsupported(format!(
+                    "residual effect binding {} names scale {} which is not a residual-role \
+                     parameter",
+                    binding.id.0, binding.scale.0
+                )));
+            }
+            let owns_scale = self.endpoints.iter().any(|endpoint| {
+                matches!(
+                    endpoint.likelihood,
+                    ObservationLikelihood::AdditiveNormal { .. }
+                        | ObservationLikelihood::ProportionalNormal { .. }
+                        | ObservationLikelihood::CombinedNormal { .. }
+                        | ObservationLikelihood::PowerNormal { .. }
+                        | ObservationLikelihood::CombinedSdNormal { .. }
+                        | ObservationLikelihood::LogNormal { .. }
+                ) && likelihood_residual_parameter_ids(&endpoint.likelihood)
+                    .contains(&binding.scale)
+            });
+            if !owns_scale {
+                return Err(MantraError::Unsupported(format!(
+                    "residual effect binding {} names scale {} which is not one of a closed-form \
+                     scalar endpoint's (additive_normal/proportional_normal/combined_normal/\
+                     power_normal/combined_sd_normal/log_normal) own residual scales — `custom` \
+                     likelihoods are out of scope (issue #81 axis 3 phase 1)",
+                    binding.id.0, binding.scale.0
+                )));
+            }
+            if !claimed_scales.insert(binding.scale.0.as_str()) {
+                return Err(MantraError::Unsupported(format!(
+                    "residual scale {} is bound by more than one residual effect binding",
+                    binding.scale.0
+                )));
+            }
+            if !declared_effects.contains(binding.effect.0.as_str()) {
+                return Err(MantraError::Unsupported(format!(
+                    "residual effect binding {} names effect {} which is not a declared random \
+                     effect",
+                    binding.id.0, binding.effect.0
+                )));
+            }
+            if !claimed_effects.insert(binding.effect.0.as_str()) {
+                return Err(MantraError::Unsupported(format!(
+                    "random effect {} is bound by more than one residual effect binding",
+                    binding.effect.0
+                )));
+            }
+        }
+        Err(MantraError::Unsupported(
+            "residual effect bindings declare grammar only in this phase (issue #81 axis 3 \
+             phase 1); execution/information/fit support is pending"
+                .into(),
+        ))
     }
 
     /// Shared structural validation for an occasion- or period-level random-effect block (issues
@@ -12296,6 +12428,9 @@ the endpoint's structural prediction would never enter the likelihood"
         // phase 2); this is the single source of truth compile() also relies on below, exactly
         // like occasion/period above.
         let group = self.group_blocks()?;
+        // `residual_effect_bindings()` fully validates the binding list's own structure, then
+        // always errors (issue #81 axis 3 phase 1: grammar only, no compiled-plan support yet).
+        self.residual_effect_bindings()?;
         let mut identifiers = BTreeSet::new();
         let mut fixed = BTreeMap::new();
         for parameter in &self.parameters {
@@ -19618,6 +19753,7 @@ fn migrate_legacy(legacy: LegacyModelPackage) -> Result<ModelPackage> {
         scientific_model: ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -20287,6 +20423,185 @@ mod tests {
         );
     }
 
+    /// Splices fresh, unused residual effect bindings into an existing fixture's scientific model
+    /// (issue #81 axis 3 phase 1), mirroring `with_synthetic_group_chain`'s convention. Each
+    /// binding is `(id, scale, effect)`.
+    fn with_synthetic_residual_effect_binding(
+        fixture_bytes: &[u8],
+        bindings: &[(&str, &str, &str)],
+    ) -> serde_json::Value {
+        let mut value: serde_json::Value = serde_json::from_slice(fixture_bytes).unwrap();
+        let array = value["scientific_model"]
+            .as_object_mut()
+            .unwrap()
+            .entry("residual_effects")
+            .or_insert_with(|| serde_json::json!([]))
+            .as_array_mut()
+            .unwrap();
+        for (id, scale, effect) in bindings {
+            array.push(serde_json::json!({
+                "id": id,
+                "scale": scale,
+                "effect": effect,
+            }));
+        }
+        value
+    }
+
+    #[test]
+    fn residual_effect_binding_is_rejected_as_not_yet_supported() {
+        // `one_compartment_oral.model.json` declares a `combined_normal` endpoint
+        // (SIGMA_ADD/SIGMA_PROP) and a subject-level IIV block (ETA_CL/ETA_V/ETA_KA); binding
+        // SIGMA_PROP to ETA_CL is structurally valid but still unconditionally rejected in phase 1
+        // (issue #81 axis 3).
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("ROG_SIGMA_PROP", "SIGMA_PROP", "ETA_CL")],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(error.to_string().contains("axis 3 phase 1"), "{error}");
+    }
+
+    #[test]
+    fn multiple_residual_effect_bindings_are_structurally_validated_before_the_phase_1_rejection() {
+        // Two distinct, individually-valid bindings (different scales, different effects) reach
+        // the same phase-1 rejection rather than an earlier structural error — proving structural
+        // validation runs over the whole list, not just the first entry.
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[
+                ("ROG_SIGMA_ADD", "SIGMA_ADD", "ETA_V"),
+                ("ROG_SIGMA_PROP", "SIGMA_PROP", "ETA_CL"),
+            ],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(error.to_string().contains("axis 3 phase 1"), "{error}");
+    }
+
+    #[test]
+    fn residual_effect_binding_with_unresolved_scale_is_rejected() {
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("ROG_1", "NOT_A_PARAMETER", "ETA_CL")],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error.to_string().contains("not a declared parameter"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn residual_effect_binding_with_non_residual_scale_is_rejected() {
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("ROG_1", "CL", "ETA_CL")],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error.to_string().contains("not a residual-role parameter"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn residual_effect_binding_on_a_scale_no_closed_form_endpoint_owns_is_rejected() {
+        // `SIGMA_EXTRA` is declared `role: residual` but not referenced by any endpoint's
+        // likelihood, so it isn't owned by one of the six closed-form scalar kinds either.
+        let mut value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("ROG_1", "SIGMA_EXTRA", "ETA_CL")],
+        );
+        value["scientific_model"]["parameters"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "SIGMA_EXTRA",
+                "value": 0.1,
+                "unit": {"symbol": "1"},
+                "domain": "nonnegative",
+                "role": "residual"
+            }));
+        let error = load_value(&value).unwrap_err();
+        assert!(error.to_string().contains("own residual scales"), "{error}");
+    }
+
+    #[test]
+    fn residual_effect_binding_with_unresolved_effect_is_rejected() {
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[("ROG_1", "SIGMA_PROP", "NOT_AN_EFFECT")],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error.to_string().contains("not a declared random effect"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_second_residual_effect_binding_for_the_same_scale_is_rejected() {
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[
+                ("ROG_1", "SIGMA_PROP", "ETA_CL"),
+                ("ROG_2", "SIGMA_PROP", "ETA_V"),
+            ],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("is bound by more than one residual effect binding"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_second_residual_effect_binding_for_the_same_effect_is_rejected() {
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[
+                ("ROG_1", "SIGMA_ADD", "ETA_CL"),
+                ("ROG_2", "SIGMA_PROP", "ETA_CL"),
+            ],
+        );
+        let error = load_value(&value).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("is bound by more than one residual effect binding"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn residual_effect_binding_round_trips_through_serde() {
+        let binding = ResidualEffectBinding {
+            id: SemanticId("ROG_SIGMA_PROP".into()),
+            scale: SemanticId("SIGMA_PROP".into()),
+            effect: SemanticId("ETA_CL".into()),
+        };
+        let value = serde_json::to_value(&binding).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({"id": "ROG_SIGMA_PROP", "scale": "SIGMA_PROP", "effect": "ETA_CL"})
+        );
+        let round_tripped: ResidualEffectBinding = serde_json::from_value(value).unwrap();
+        assert_eq!(round_tripped, binding);
+    }
+
+    #[test]
+    fn empty_residual_effects_list_is_omitted_from_serialization() {
+        let value = with_synthetic_residual_effect_binding(
+            include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
+            &[],
+        );
+        let package = load_value(&value).unwrap().package;
+        let serialized = serde_json::to_value(&package.scientific_model).unwrap();
+        assert!(serialized.get("residual_effects").is_none());
+    }
+
     #[test]
     fn period_level_block_round_trips_through_serde_without_being_reachable_from_compile() {
         // The grammar itself is real and schema-checkable even though Stage 2a phase 1 rejects
@@ -20857,6 +21172,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -21031,6 +21347,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -21913,6 +22230,7 @@ mod tests {
         let generic_model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -22133,6 +22451,7 @@ mod tests {
         let model = ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -24090,6 +24409,7 @@ mod tests {
         ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
@@ -27561,6 +27881,7 @@ but the order-{} entry is {}",
         ScientificModel {
             iov_lumped: Vec::new(),
             random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
             dose_values: None,
             population_mixture: None,
             gauss_hermite_cohort: None,
