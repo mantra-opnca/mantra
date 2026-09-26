@@ -10,9 +10,10 @@ Stage 1's decision gate (below) selected all three axes for Stage 2+ production 
 axis 2 → axis 1 → axis 3. Axis 2 (deeper within-subject nesting, a `Period` level nested inside the
 existing `Occasion` level) is **fully complete** (phases 1-7). Axis 1 (a random effect shared
 *above* subject) is in progress: phases 1-3 (grammar, compiled-plan/cross-subject membership
-resolution, and the real MBMA biomarker worked-example extension) are complete; phase 4+
-(stochastic simulation and the production fitting/information path) is not started. See the stage
-table for both axes' own sub-phases.
+resolution, and the real MBMA biomarker worked-example extension) are complete; phase 4a (a
+profiled nested-Laplace feasibility spike) is also complete and found an asymmetric result — see
+below; phase 4b+ (stochastic simulation and the production fitting/information path) is not
+started. See the stage table for both axes' own sub-phases.
 
 | Stage | Scope | Status |
 |---|---|---|
@@ -36,7 +37,8 @@ table for both axes' own sub-phases.
 | 2b phase 1 | Axis 1 grammar: `RandomEffectLevel::Group { covariate, parent }`, a chain (not a single tier) of arbitrary depth via the `parent` reference — unlike axis 2's deliberately-capped 3 tiers, a meta-analysis's own nesting (arm → site → study → ...) is not bounded in advance. `group_blocks()` validates distinct covariates, resolvable non-self parents, and an acyclic chain, then unconditionally rejects every group-bearing model at the single `compile()`/`validate()` choke point | **Complete** — `aad9464` |
 | 2b phase 2 | Axis 1 compiled-plan structure (`CompiledGroupTier`/`group_chain`) and the new cross-subject mechanism this axis needed that axis 2 never did: `mantra_engine::group_membership::resolve_group_membership`, reusing the declared-categorical-covariate substrate (issues #219/#220) rather than inventing a new declaration kind. `reject_group_level_random_effects` mirrors `reject_occasion_level_random_effects`'s own template exactly, wired into every entry point that guards against an occasion-level block | **Complete** — `82b7b6e` |
 | 2b phase 3 | Axis 1 motivating scenario: issue #206 MBMA's biomarker worked example extended with a real trial-level `KAPPA_TRIAL` block (`biomarker_meta_analysis.trial_nested.*`, a separate dataset from `.model.json`/`.naive.model.json` — generating the extra variance component from the same RNG stream would have silently invalidated their own committed recovery evidence, caught directly: `OMEGA_R0` recovered +55% high under that mistake before the fixtures were split). Proves the extended model compiles and resolves group membership correctly against the real population (4 groups of 5 arms each), not that it fits yet | **Complete** — `4ea2c9d` |
-| 2b phase 4+ | Axis 1 stochastic simulation with a genuine per-group draw (stretch goal); a profiled nested-Laplace group-hub feasibility spike (mirroring RQ2's own joint-MAP spike, but for the *profiled* default-`Rtr`-style path, which has no feasibility evidence yet); then real population-objective/`Sigma_latent`/Schur/information production work | Not started this session — a profiled-path feasibility spike is recommended before any production `Sigma_latent`/Schur/information code, mirroring how axis 2's own RQ2 had to exist before axis 2 phase 5b could be responsibly written. **Scope correction found while scoping it**: unlike compile/membership, a group draw's *value* still has to reach each kernel's own evaluator, and `simulate_subject`'s dispatch is a `KernelDispatch` trait with one impl per kernel (`mantra-model::seed_value` — 10 call sites — plus `mantra-engine::ode`'s separate generic_ode seeding), so "no kernel changes needed" (true for derivatives, since nothing differentiates a group coordinate yet) does not mean "no changes to simulate" — a real `simulate_subject_with_group` sibling threading a resolved group vector through that dispatch is comparable in surface area (not derivative complexity) to axis 2's own kernel-execution phase, so it was deferred rather than rushed |
+| 2b phase 4a | Axis 1 profiled (default-`Rtr`-style) nested-Laplace group-hub feasibility spike, mirroring RQ2's own joint-MAP spike but for the *profiled* path | **Complete** — see the phase 4a section below; finding is asymmetric, not a clean win: subject-tier bias resolves, group-tier bias barely does at a small group count |
+| 2b phase 4b+ | Axis 1 stochastic simulation with a genuine per-group draw (stretch goal); then real population-objective/`Sigma_latent`/Schur/information production work, now informed by phase 4a | Not started — phase 4a's finding means a production path built on plain per-tier Laplace would ship a *known*, still-substantial group-level variance bias at realistic study counts in the low single digits to tens, not a solved problem; see the phase 4a section for what a production path would need instead. **Scope correction found while scoping the stochastic-simulation half**: unlike compile/membership, a group draw's *value* still has to reach each kernel's own evaluator, and `simulate_subject`'s dispatch is a `KernelDispatch` trait with one impl per kernel (`mantra-model::seed_value` — 10 call sites — plus `mantra-engine::ode`'s separate generic_ode seeding), so "no kernel changes needed" (true for derivatives, since nothing differentiates a group coordinate yet) does not mean "no changes to simulate" — a real `simulate_subject_with_group` sibling threading a resolved group vector through that dispatch is comparable in surface area (not derivative complexity) to axis 2's own kernel-execution phase, so it was deferred rather than rushed |
 | — | Roadmap tier (RQ5): axis 1 **stays `gen:G1`**, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 bullet ("broader hierarchical geometry") enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no clear textual basis to relabel | **Decided** — recorded on #81, no relabeling |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
 
@@ -362,13 +364,72 @@ requirement issue #21 Q1 found for the subject-only case; a Stage 2 production p
 bare joint-penalized merit would ship a known, already-characterized variance-component bias, not a
 new failure mode.
 
+## Phase 4a evidence: does a profiled (default-`Rtr`-style) nested Laplace fix RQ2's bias?
+
+`crates/mantra-fit/tests/nested_group_hub_profiled_spike.rs` checks the alternative estimator
+MANTRA's actual default optimizer uses: not a joint penalized-MAP over the whole stacked latent
+vector, but a *profiled* Laplace approximation, nested two levels deep (subject `eta` profiled out
+first, then group `kappa_g` profiled out on top of that). Unlike the joint-penalized merit, a
+Laplace approximation of a marginal likelihood *does* include a log-determinant (curvature)
+correction at each level it marginalizes — so the open question is whether that correction, one
+level up, actually closes the bias RQ2 found, not whether the mechanism is present at all.
+
+The toy scenario, per-subject data likelihood, and exact nested Gauss-Hermite oracle are the exact
+same code as RQ2's spike (factored into `crates/mantra-fit/tests/support/nested_group_hub.rs`),
+checked against the identical generated cohort (same seed), so the three estimators below are
+directly comparable — no re-derivation of "does the joint-hub structure exist" is needed here.
+
+| model | $CL_{pop}$ (truth 5.0) | $\omega_g$ (truth 0.30) | rel. err vs. oracle | $\omega_s$ (truth 0.20) | rel. err vs. oracle |
+|---|--:|--:|--:|--:|--:|
+| oracle (exact marginal) | 4.7927 | 0.4603 | — | 0.2232 | — |
+| joint penalized-MAP (RQ2) | 3.8736 | 0.2542 | -44.8% | 0.1653 | -25.9% |
+| **profiled two-level Laplace (4a)** | 3.8238 | 0.2701 | -41.3% | 0.2167 | **-2.9%** |
+
+**Finding: the result is asymmetric, not a clean win.** The subject tier's bias resolves almost
+entirely — `omega_s` goes from a 25.9% low bias under the joint-MAP to 2.9% under the profiled
+Laplace, exactly what the log-determinant correction is supposed to do. But the group tier's bias
+barely moves — `omega_g` stays 41.3% low, essentially unchanged from the joint-MAP's 44.8%. This
+gap is stable under a 10x change to the outer curvature's finite-difference step (checked directly:
+identical `omega_g` estimate at both step sizes), so it is not a numerical-differentiation artifact
+of this spike's own implementation.
+
+The fixed effect `CL_pop` (3.82 vs. the oracle's 4.79) is essentially unchanged from the joint-MAP's
+own 3.87 — consistent with RQ2's own finding that the fixed effect absorbs population spread through
+the lognormal link when a variance component is underestimated, here still underestimated at the
+group tier.
+
+**Plausible mechanism (recorded as a hypothesis, not independently verified by this spike).** A
+Laplace approximation's own accuracy improves with the amount of data informing the curvature at
+that level. The subject tier here has 12 subjects each informed by 4 observations; the group tier
+has only `N_GROUPS = 4` groups, each informed by just `SUBJECTS_PER_GROUP = 3` members' worth of
+(already Laplace-approximated) curvature — a second, compounded approximation over a much smaller
+effective sample. This is a *plausibly* small-sample failure mode, structurally different from the
+joint-MAP's bias (which has no correction term at all, so it would not shrink with more groups,
+only with a different merit). Whether the group-tier bias actually shrinks as the number of groups
+grows — the natural next check, since a real meta-analysis's whole point is often more studies, not
+more subjects per study — is **not tested by this spike** and would need a further, separate check
+before a production path could rely on that shrinking.
+
+**Conclusion for the phase 4b+ decision.** Building a production group-hub information/fit path
+on plain per-tier Laplace (the natural first thing to try, since it is what the default `Rtr`
+path already does at the occasion tier) would still ship a known, substantial group-level variance
+bias at small-to-moderate study counts — not the clean win the "profiled path has its own
+log-determinant correction" framing going into this spike might have suggested. RQ3 (does
+group-level information need its own dedicated module) is still open, but is no longer "no
+feasibility evidence": a naive profiled module would be well-posed and numerically stable, but its
+group-level variance-component estimate should not be trusted at face value without either (a)
+independent confirmation the bias shrinks with more groups at realistic study counts, or (b) a
+higher-order correction at the group tier specifically (e.g. adaptive Gauss-Hermite instead of pure
+Laplace there, since the subject tier's simpler Laplace already works well and does not need
+replacing).
+
 ## Research questions
 
 | RQ | Question | Status |
 |---|---|---|
 | RQ1 | Grouping substrate: can a categorical covariate id double as a random-effect group key — e.g. a new `RandomEffectLevel::Group { covariate: SemanticId }` meaning "one draw per distinct resolved covariate label, shared by every subject resolving to it" — reusing #219/#220's declared categorical covariates rather than a new declaration kind? | Open |
 | RQ2 | Fitting path: does `JointSimultaneous`'s existing joint-hub structure extend to a group-hub block at tractable cost/correctness, vs. what a group-aware nested Laplace under the default `Rtr` path would require? | **Answered by the Stage 1 spike above** — tractable and structurally sound; inherits issue #21 Q1's known joint-MAP variance bias, which a production path would need the log-determinant correction to resolve |
-| RQ3 | Information: does a group-level block need its own dedicated module (mirroring `occasion_information.rs`), and should the generic `InformationKind::*` path reject it by name until extended, exactly like the occasion-block precedent? | Open |
+| RQ3 | Information: does a group-level block need its own dedicated module (mirroring `occasion_information.rs`), and should the generic `InformationKind::*` path reject it by name until extended, exactly like the occasion-block precedent? | Open — **informed by the phase 4a spike**: a naive per-tier-Laplace module would be well-posed but its group-level variance estimate carries a substantial (~41% low, at 4 groups) bias not resolved by the subject-tier's own correction; whether that shrinks with more groups is untested |
 | RQ4 | Residual prerequisite: what's the minimal grammar change to make a `ResidualError` scalar (e.g. `sigma_prop`) expression/random-effect-valued at all, independent of nesting — and is that better scoped as its own prerequisite issue rather than folded into #81, since it's orthogonal machinery (touches `Endpoint`/`ResidualError`, not `RandomEffectBlock`)? | Open |
 | RQ5 | Roadmap tier: which axis(es) are G1 extensions of the existing IOV pattern vs. G2/G3 novel architecture, resolved explicitly at the decision gate (issue comment/label change with a stated reason), not assumed from #81's current `gen:G1` label? | Open |
 
