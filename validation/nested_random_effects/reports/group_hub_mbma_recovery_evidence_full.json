@@ -1,0 +1,102 @@
+{
+  "exact_control": {
+    "description": "Model linear in eta and kappa_group (generic_ode ramp, additive error): Laplace is exact, so the production group-hub population value must equal the independent dense Gaussian marginal.",
+    "max_abs_difference": 1.8900436771218665e-12,
+    "max_design_matrix_mismatch": 3.694822225952521e-13,
+    "points": [
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": 1.7621459846850485e-12,
+        "joint_laplace_nll": 87.21097482587487,
+        "omega": 0.2,
+        "reference_nll": 87.21097482587311,
+        "sigma_group": 0.15
+      },
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": 1.8900436771218665e-12,
+        "joint_laplace_nll": 83.68209128702254,
+        "omega": 0.1,
+        "reference_nll": 83.68209128702065,
+        "sigma_group": 0.3
+      },
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": 3.979039320256561e-13,
+        "joint_laplace_nll": 90.36838849313521,
+        "omega": 0.3,
+        "reference_nll": 90.36838849313482,
+        "sigma_group": 0.05
+      }
+    ]
+  },
+  "individual_recovery": {
+    "converged": 6,
+    "description": "Individual-level study > individual recovery (16 groups x 4 subjects, closed-form one-compartment kernel): fit_trust_region_group_experimental against the naive control (no group block at all) on the *same* data. The naive control has nowhere for the group-level variance to go but the subject-level one.",
+    "fit_group": {
+      "cl_median": 5.278006319677727,
+      "cl_relative_error": 0.05560126393554547,
+      "group_variance_median": 0.1355397104559799,
+      "group_variance_relative_error": 0.5059967828442212,
+      "subject_variance_median": 0.0457881745485242,
+      "subject_variance_relative_error": 0.14470436371310497
+    },
+    "fits": 6,
+    "naive_control": {
+      "subject_variance_median": 0.17639895763844984,
+      "subject_variance_relative_error": 3.4099739409612457
+    },
+    "truth": {
+      "cl": 5.0,
+      "group_variance": 0.09,
+      "subject_variance": 0.04
+    }
+  },
+  "trial_nested_recovery": {
+    "description": "The real MBMA trial-nested worked example (4 trials x 5 arms, nonlinear generic_ode + aggregate_likelihood on *aggregate* arm-level summaries, not individual observations), fit through fit_trust_region_group_experimental at a bounded 10 iterations (not run to convergence -- see this example's own module doc), against the naive collapsed-trial control (the same scenario with no KAPPA_TRIAL block) fit through the ordinary production default (OptimizerKind::Rtr) on the *same* events.",
+    "fits": [
+      {
+        "converged": false,
+        "final_gradient_norm": 4.385352005044449,
+        "ic50": 60.87343612784098,
+        "ic50_relative_error": 0.014557268797349702,
+        "kout": 0.36240976894250454,
+        "kout_relative_error": 0.03545648269287018,
+        "label": "fit-group (trial-nested, bounded at 10 iterations)",
+        "omega_r0_relative_error": 0.008928271342634372,
+        "omega_r0_variance": 0.02290356577607482,
+        "omega_trial_relative_error": -0.21285858816841655,
+        "omega_trial_variance": 0.0061959160222021855,
+        "r0": 98.7562402960546,
+        "r0_relative_error": -0.012437597039454004,
+        "sigma_add": 12.073924808438358,
+        "sigma_add_relative_error": 0.006160400703196493
+      },
+      {
+        "converged": false,
+        "final_gradient_norm": 2.9994801543631406,
+        "ic50": 61.427147103298715,
+        "ic50_relative_error": 0.023785785054978584,
+        "kout": 0.40346974010841596,
+        "kout_relative_error": 0.15277068602404567,
+        "label": "naive collapsed-trial control",
+        "omega_r0_relative_error": -0.0023841910959363872,
+        "omega_r0_variance": 0.022392839298944454,
+        "omega_trial_relative_error": null,
+        "omega_trial_variance": null,
+        "r0": 94.5817282692011,
+        "r0_relative_error": -0.05418271730798906,
+        "sigma_add": 12.302678391816762,
+        "sigma_add_relative_error": 0.025223199318063532
+      }
+    ],
+    "truth": {
+      "ic50": 60.0,
+      "kout": 0.35,
+      "omega_r0": 0.15,
+      "omega_trial": 0.1,
+      "r0": 100.0,
+      "sigma_add": 12.0
+    }
+  }
+}

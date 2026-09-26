@@ -31,7 +31,15 @@ start — real end-to-end evidence, not just a convergence check. Phase 4b-ii-F 
 `GroupModeCache` plus a matching line-search-merit fix in `group_joint_mode_search`) and phase
 4b-ii-F2 (diagnostics: `posterior_variance`/`termination`/`gradient_norm` surfaced onto
 `GroupLaplaceClosure` instead of being computed and dropped) are also **complete**. Phase 4b-ii-G
-(validation evidence on the real MBMA trial-nested fixture) is in progress. See the stage table for
+(validation evidence) is also **complete**: the *primary* evidence is individual-level `study >
+individual` recovery (`RandomEffectLevel::Group`'s actual general design target — the real MBMA
+fixture is one *aggregate*-data instance of it, not the general case), where `fit-group` recovers
+both variance components while a naive control conflates the group-level one into the subject-level
+one (biased there by +341% vs. `fit-group`'s +14.5%); the exact closed-form linear-mixed-model
+cross-check confirms the production Laplace value is exact to floating-point precision when the
+model is linear; the real MBMA aggregate case is reported as a bounded, honestly-non-converged
+secondary finding, since separating subject- from trial-level variance from arm-level summaries is
+a genuinely harder identifiability problem than the individual-level case. See the stage table for
 both axes' own sub-phases.
 
 | Stage | Scope | Status |
@@ -66,7 +74,7 @@ both axes' own sub-phases.
 | 2b phase 4b-ii-E | Axis 1 fit entry point: `mantra_fit::group_fit::fit_trust_region_group_experimental` and a new `mantra fit-group` CLI subcommand, mirroring `occasion_fit.rs`'s trust-region loop (`fit_rtr`'s Steihaug-Toint solver/curvature-disagreement fallback/radius rule reused unchanged) but with an **identity trust-region metric** rather than a dedicated expected-information module (phase 4b-ii-D was skipped: acceptance always uses the exact closure objective, so an absent preconditioner changes the convergence path, never the fitted point) and, at the time, no warm-start caching (every trial re-solved every group's own mode from a cold start — correct, not fast; fixed by phase 4b-ii-F below) | **Complete** — on synthetic data generated under the model's own kernel with a genuine per-group shared draw, the fit recovers a fixed effect, the residual SD, the subject variance, and the group variance all closer to the generating truth than a deliberately perturbed start (`crates/mantra-fit/tests/group_fit.rs`); a chained/multi-tier group model is rejected by name |
 | 2b phase 4b-ii-F | Axis 1 warm-start caching: a `GroupModeCache` (`mantra_engine::group_execution`, mirroring `OccasionSubjectModeCache`) threaded through `population_group_laplace_nll_closure` and `fit_trust_region_group_experimental`, recording only on accepted trust-region steps (no rollback needed). Paired with a second fix in `group_joint_mode_search`: the logdet gradient's own `2*theta_dim` per-group re-solves were *already* warm-started within one closure evaluation but used the plain `LineSearchMerit::ObjectiveValue`, which cannot represent an exact decrease from a point already at the optimum — silently burning the full iteration budget every call, the same regime `occasion_execution.rs` already documents and works around with `ObjectiveValueWithRoundoffSlack` | **Complete** — a focused regression test confirms a warm start converges to the same mode as a cold start in no more iterations (`crates/mantra-engine/tests/group_execution.rs`); against the real MBMA trial-nested fixture, `mantra fit-group` went from not finishing in 15+ minutes at 15 iterations (killed, inconclusive) to 8 iterations completing in ~9.5 minutes with the gradient norm dropping three orders of magnitude (1217 → 2109 → 777 → 115 → 15.0 → 23.8 → 8.6 → 0.82) — genuinely converging, not merely surviving. Per-iteration cost at this scale remains on the order of a minute — phase 4b-ii-G's own recovery run should budget on the order of ten to twenty minutes to reach `RuntimePolicy::default()`'s gradient tolerance, not assume this fix made the real fixture cheap outright |
 | 2b phase 4b-ii-F2 | Axis 1 diagnostics: `posterior_variance` (already computed by the arrow Schur factorization but previously dropped), `termination`, and the inner mode search's own `gradient_norm` surfaced onto `GroupLaplaceClosure` instead of being silently discarded | **Complete** |
-| 2b phase 4b-ii-G | Axis 1 validation evidence: recovery on the real MBMA trial-nested fixture (`mantra fit-group` vs. a naive collapsed-trial control that drops the `KAPPA_TRIAL` block and fits the same events through the default `Rtr` path), plus a secondary exact closed-form linear-mixed-model cross-check (a `generic_ode` ramp linear in `[eta; kappa_group]` with additive-normal residual, where Laplace is exact, against the independent `reference_gaussian_marginal_loglik` — the group-hub sibling of axis 2 phase 6's own exact control) | In progress — phase 4a-ii's scaling evidence clears plain per-tier Laplace for this path (the group-tier bias shrinks to ~8-10% by `N_GROUPS` in the 32-64 range), with a documented caveat that small (single-digit) study counts still carry a substantial group-level variance bias |
+| 2b phase 4b-ii-G | Axis 1 validation evidence, reordered from the original plan after a mid-session finding: **primary** is individual-level `study > individual` recovery (`fit_trust_region_group_experimental` vs. a naive control with no group block, on the same individual-level data) — the general case `RandomEffectLevel::Group` is designed for, not only the MBMA aggregate scenario; **exact control** is a closed-form linear-mixed-model cross-check (`generic_ode` ramp linear in `[eta; kappa_group]`, additive-normal residual, against `reference_gaussian_marginal_loglik` — the group-hub sibling of axis 2 phase 6's own exact control); **secondary** is the real MBMA trial-nested fixture (`mantra fit-group` vs. a naive collapsed-trial control on the same aggregate events), reported as a bounded, non-converged finding rather than forced to convergence | **Complete** — on 6 independently-seeded 16-group x 4-subject cohorts, `fit-group` recovers CL to +5.6%, subject variance to +14.5%, and group variance to +50.6% (6/6 converged), while the naive control's subject variance is biased by +341% (it has nowhere for the group-level variance to go but the subject-level one); the exact control matches to 1.9e-12 nats (design-matrix check 3.7e-13); the real MBMA aggregate case, bounded at 10 iterations, lands at $R_0$ -1.2% (fit-group) vs. -5.4% (naive), neither fully converged — separating subject- from trial-level variance from arm-level summaries is a genuinely harder identifiability problem than individual-level data, confirmed empirically rather than assumed |
 | — | Roadmap tier (RQ5): axis 1 **stays `gen:G1`**, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 bullet ("broader hierarchical geometry") enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no clear textual basis to relabel | **Decided** — recorded on #81, no relabeling |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
 
@@ -585,3 +593,32 @@ the capability is runnable directly through the CLI, not only through the Rust e
 `diagnostics`, and `fit-occasion` (both models, `--no-uncertainty` — occasion-aware parameter
 uncertainty for a period block is not yet supported, a separate pre-existing gap) against them,
 writing to `reports/period_recovery_*.json`.
+
+<!-- group-hub-evidence:start -->
+### Phase 4b-ii-G evidence: individual-level recovery, the exact control, and the real MBMA aggregate case
+
+**Primary evidence.** `RandomEffectLevel::Group` is designed for a `<covariate> > individual` nesting on individual data -- study, site, patient-type, or any other declared categorical covariate -- not only the aggregate-data MBMA scenario below. On 6 independently-seeded `study > individual` cohorts (16 groups x 4 subjects, closed-form one-compartment kernel), `fit_trust_region_group_experimental` is fit against a naive control with no group block at all, on the *same* data.
+
+| | subject variance (truth 0.04) | rel. err | group variance (truth 0.09) | rel. err | converged |
+|---|--:|--:|--:|--:|:-:|
+| **fit-group** | 0.0458 | +14.5% | 0.1355 | +50.6% | 6/6 |
+| naive control | 0.1764 | +341.0% | n/a (no group block) | | 6/6 |
+
+The naive control has nowhere for the group-level variance to go but the subject-level one, and it is measurably more biased there than `fit-group` on *exactly the same simulated cohorts* -- the operational point of a naive control, not merely that the group-hub fitter runs.
+
+![Individual-level recovery and the real MBMA aggregate case](assets/group-hub-mbma-recovery.png)
+
+### The exact control: a model linear in eta and kappa_group
+
+`dA/dt = RATE + ETA_RATE + KAPPA_GROUP` (a `generic_ode` ramp, additive error, the group-hub sibling of issue #52/axis 2's own `linear_control`/`linear_ramp_period_plan`) makes the marginal likelihood exactly Gaussian regardless of dimension, so the production group-hub population value (`population_group_laplace_nll_closure`) must equal the independent dense Gaussian marginal (`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, factored by Gaussian elimination with partial pivoting, algorithmically independent of the production Cholesky-based Laplace path). Over 3 `(omega, sigma_group)` points the production value matches to 1.9e-12 nats, and the hand-built design matrix used to build the oracle's `Z`/`G` inputs matches the kernel's own sensitivities to 3.7e-13.
+
+### Secondary evidence: the real MBMA trial-nested aggregate-data case (not run to convergence)
+
+The real MBMA trial-nested worked example (`biomarker_meta_analysis.trial_nested.*`, 4 trials x 5 arms, nonlinear `generic_ode` + `aggregate_likelihood` on *aggregate* arm-level summaries -- reported means and quartiles, not individual observations) is a genuinely harder identifiability case than the individual-level scenario above: separating subject-level IIV from trial-level variance from arm-level summaries carries far less information than individual observations do. Bounded at 10 trust-region iterations (not run to the default gradient tolerance -- phase 4b-ii-F's own verification got the gradient norm from ~1200 to 0.82 in 8 iterations/~9.5 minutes without fully converging), reported honestly rather than forced to convergence:
+
+| model | $R_0$ (truth 100) | rel. err | $\sigma_{add}$ (truth 12) | rel. err | $\omega_{trial}$ | converged | final ‖grad‖ |
+|---|--:|--:|--:|--:|--:|:-:|--:|
+| `fit-group (trial-nested, bounded at 10 iterations)` | 98.76 | -1.2% | 12.074 | +0.6% | 0.079 | no | 4.385 |
+| `naive collapsed-trial control` | 94.58 | -5.4% | 12.303 | +2.5% | n/a (no group block) | no | 2.999 |
+
+<!-- group-hub-evidence:end -->

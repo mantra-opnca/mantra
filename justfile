@@ -197,6 +197,8 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_period_recovery.py . --mode smoke
     ./target/release/examples/nested_group_hub_scaling_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_group_hub_scaling.py . --mode smoke
+    ./target/release/examples/group_hub_mbma_recovery_evidence --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_group_hub_mbma_recovery.py . --mode smoke
     ./target/release/mantra inspect-model validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json --output validation/nested_random_effects/reports/period_recovery_model.json
     ./target/release/mantra simulate validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_predictions.json
     ./target/release/mantra inspect-occasions validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_occasions.json
@@ -582,6 +584,15 @@ nested-period-recovery-full:
 nested-group-hub-scaling-full:
     cargo run -q --release -p mantra-fit --example nested_group_hub_scaling_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_group_hub_scaling.py . --mode full
+
+# Issue #81 axis 1 phase 4b-ii-G: the real MBMA trial-nested recovery run (fit-group vs. the naive
+# collapsed-trial control) -- secondary evidence, a genuinely harder identifiability case than the
+# individual-level scenario `just validation` already checks inline. Costs on the order of minutes
+# at real-fixture scale even after phase 4b-ii-F's warm-start fix (see `mantra_fit::group_fit`'s own
+# module doc) and is not run to convergence, so it stays on demand rather than in `just validation`.
+group-hub-mbma-recovery-full:
+    cargo run -q --release -p mantra-fit --example group_hub_mbma_recovery_evidence -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_group_hub_mbma_recovery.py . --mode full
 
 # Shrinkage/EBE diagnostic comparison for issue #52 Stage 3 (toward Decision Gate 2): all five
 # candidates over the IOV-rich design at full subject count. `just validation` runs a fast smoke
