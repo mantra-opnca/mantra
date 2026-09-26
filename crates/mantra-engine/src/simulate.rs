@@ -1,7 +1,10 @@
 //! Stochastic population and residual simulation with keyed RNG streams and explicit provenance.
 
+use std::collections::BTreeMap;
+
+use crate::group_membership::{self, GroupMembership};
 use crate::rng::KeyedRng;
-use crate::{simulate_subject, PredictionRecordState};
+use crate::{simulate_subject, simulate_subject_with_group, PredictionRecordState};
 use mantra_data::{SegmentedPopulation, SubjectEvents};
 use mantra_model::{
     cholesky, ExecutableModelPlan, GenericOdeSolverPolicy, LikelihoodFamily, LikelihoodRecord,
@@ -364,6 +367,126 @@ pub fn simulate_subject_stochastic(
     )
 }
 
+/// Group-aware sibling of `simulate_subject_stochastic` (issue #81 axis 1, phase 4b-i): `group` is
+/// this subject's already-resolved, already-drawn flat group vector (see `draw_group_values`/
+/// `group_vector_for_subject`) — drawn once per distinct group label at the population level, not
+/// here, since a group draw is shared across every subject resolving to the same label. Otherwise
+/// identical to `simulate_subject_stochastic`: same mixture-class draw, same eta draw, same
+/// residual-noise handling.
+fn simulate_subject_stochastic_with_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    replicate: usize,
+    config: &SimulationConfig,
+    group: &[f64],
+) -> Result<Vec<SimulatedRecord>> {
+    let class_bound;
+    let (model, mixture_class) = match &model.population_mixture {
+        Some(mixture) => {
+            let mut class_rng = KeyedRng::new(
+                config.seed,
+                config.run_id.as_deref(),
+                replicate,
+                &subject.subject.0,
+                "mixture_class",
+            );
+            let u = class_rng.sample_uniform();
+            let mut cumulative = 0.0;
+            let mut chosen = mixture.classes.len() - 1;
+            for (index, &weight) in mixture.weights.values().iter().enumerate() {
+                cumulative += weight;
+                if u < cumulative {
+                    chosen = index;
+                    break;
+                }
+            }
+            let class = &mixture.classes[chosen];
+            class_bound = crate::bind_mixture_class(model, class)?;
+            (&class_bound, Some(class.id.clone()))
+        }
+        None => (model, None),
+    };
+
+    let eta = if config.with_random_effects && model.eta_dimension() > 0 {
+        let mut eta_rng = KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            "random_effects",
+        );
+        let lower = cholesky(&model.omega)?;
+        sample_eta(&lower, &mut eta_rng)
+    } else {
+        vec![0.0; model.eta_dimension()]
+    };
+    let group: Vec<f64> = if config.with_random_effects {
+        group.to_vec()
+    } else {
+        vec![0.0; group.len()]
+    };
+
+    let predictions =
+        simulate_subject_with_group(model, subject, &eta, &group, config.generic_ode_solver)?;
+    add_residual_noise(
+        model,
+        subject,
+        replicate,
+        config,
+        predictions,
+        &eta,
+        mixture_class.as_ref(),
+    )
+}
+
+/// Draws one resolved value per distinct group label at each tier of `model.group_chain`, keyed by
+/// `(seed, run_id, replicate, label, "group_random_effects")` — the group-level analogue of
+/// `sample_eta`'s own per-subject stream, but keyed by the resolved group *label* rather than a
+/// subject id, so every subject sharing a label deterministically shares the identical draw (issue
+/// #81 axis 1, phase 4b-i). Index-aligned with `model.group_chain`.
+fn draw_group_values(
+    model: &ExecutableModelPlan,
+    membership: &GroupMembership,
+    config: &SimulationConfig,
+    replicate: usize,
+) -> Result<Vec<BTreeMap<String, Vec<f64>>>> {
+    model
+        .group_chain
+        .iter()
+        .zip(&membership.tier_labels)
+        .map(|(tier, labels)| {
+            let lower = cholesky(&tier.sigma_group)?;
+            Ok(labels
+                .iter()
+                .map(|label| {
+                    let mut rng = KeyedRng::new(
+                        config.seed,
+                        config.run_id.as_deref(),
+                        replicate,
+                        label,
+                        "group_random_effects",
+                    );
+                    (label.clone(), sample_eta(&lower, &mut rng))
+                })
+                .collect())
+        })
+        .collect()
+}
+
+/// Concatenates a subject's own resolved group vector across every tier of `group_chain`, in
+/// `group_chain` order — the flat vector `simulate_subject_with_group` expects.
+fn group_vector_for_subject(
+    membership: &GroupMembership,
+    draws: &[BTreeMap<String, Vec<f64>>],
+    subject: &SubjectId,
+) -> Vec<f64> {
+    let path = &membership.subject_group_path[subject];
+    path.iter()
+        .zip(draws)
+        .flat_map(|(label, tier_draws)| tier_draws[label].iter().copied())
+        .collect()
+}
+
 /// Whether a simulated value falls in the censoring region of a template record's limits.
 fn is_censored(limits: mantra_types::CensoringLimits, value: f64) -> bool {
     match (limits.direction(), limits.lloq, limits.uloq) {
@@ -655,9 +778,17 @@ pub fn simulate_population_stochastic_with_replicate_models(
     policy: &RuntimePolicy,
     model_hash: &str,
 ) -> Result<SimulationReport> {
+    // Issue #81 axis 1, phase 4b-i: a group-bearing replicate model is not rejected here — it is
+    // resolved and drawn below instead, then dispatched through `simulate_subject_with_group`
+    // rather than the ordinary eta-only path. Topology (`group_chain`'s covariate/parent
+    // structure) is assumed identical across every replicate model, exactly like `Omega`'s own
+    // dimension is; only the compiled `sigma_group` values may vary per replicate, the same way
+    // `omega` itself may.
     for model in replicate_models {
         crate::reject_occasion_level_random_effects(model, "simulate_population_stochastic")?;
-        crate::reject_group_level_random_effects(model, "simulate_population_stochastic")?;
+        if model.group_chain.is_empty() {
+            crate::reject_group_level_random_effects(model, "simulate_population_stochastic")?;
+        }
     }
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
@@ -677,6 +808,32 @@ pub fn simulate_population_stochastic_with_replicate_models(
         }
     };
 
+    let membership = group_membership::resolve_group_membership(&replicate_models[0], population)?;
+    let group_draws_by_replicate: Vec<Vec<BTreeMap<String, Vec<f64>>>> =
+        if membership.subject_group_path.is_empty() {
+            Vec::new()
+        } else {
+            (0..num_replicates)
+                .map(|replicate| {
+                    draw_group_values(model_for(replicate), &membership, config, replicate)
+                })
+                .collect::<Result<_>>()?
+        };
+    let simulate_one =
+        |replicate: usize, subject: &SubjectEvents| -> Result<Vec<SimulatedRecord>> {
+            let model = model_for(replicate);
+            if model.group_chain.is_empty() {
+                simulate_subject_stochastic(model, subject, replicate, config)
+            } else {
+                let group = group_vector_for_subject(
+                    &membership,
+                    &group_draws_by_replicate[replicate],
+                    &subject.subject,
+                );
+                simulate_subject_stochastic_with_group(model, subject, replicate, config, &group)
+            }
+        };
+
     let mut tasks = Vec::with_capacity(num_replicates * ordered_subjects.len());
     for replicate in 0..num_replicates {
         for (subj_idx, subject) in ordered_subjects.iter().enumerate() {
@@ -692,13 +849,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
                 tasks
                     .par_iter()
                     .map(|(replicate, _subj_idx, subject)| {
-                        simulate_subject_stochastic(
-                            model_for(*replicate),
-                            subject,
-                            *replicate,
-                            config,
-                        )
-                        .map_err(|err| SimulationFailure {
+                        simulate_one(*replicate, subject).map_err(|err| SimulationFailure {
                             replicate: *replicate,
                             subject: subject.subject.clone(),
                             error_kind: classify_simulation_error(&err),
@@ -740,12 +891,7 @@ pub fn simulate_population_stochastic_with_replicate_models(
             tasks
                     .par_iter()
                     .map(|(replicate, _subj_idx, subject)| {
-                        simulate_subject_stochastic(
-                            model_for(*replicate),
-                            subject,
-                            *replicate,
-                            config,
-                        )
+                        simulate_one(*replicate, subject)
                         .map_err(|err| {
                             MantraError::Numerical(format!(
                                 "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",

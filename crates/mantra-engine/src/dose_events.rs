@@ -886,6 +886,20 @@ pub(crate) mod styles {
         Ok(Some(DoseContext::new(fixed, random, 0)))
     }
 
+    /// Group-aware sibling of `value_style` (issue #81 axis 1, phase 4b-i), for a model that both
+    /// declares a group-level block and needs execution-time dose resolution.
+    pub fn group_value(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Option<DoseContext<ForwardValue>>> {
+        if !resolves_doses_at_execution(model) {
+            return Ok(None);
+        }
+        let (fixed, random) = model.seeds_with_group_value(eta, group)?;
+        Ok(Some(DoseContext::new(fixed, random, 0)))
+    }
+
     /// `joint` selects the `[fixed_log; eta; kappa]` local coordinate over the latent-only one.
     pub fn occasion_second_order(
         model: &ExecutableModelPlan,

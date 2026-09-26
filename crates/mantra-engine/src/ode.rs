@@ -431,6 +431,19 @@ pub(crate) fn seed_fixed_and_random(
     model.seed_fixed_and_random(eta)
 }
 
+/// Group-aware sibling of `seed_fixed_and_random` — thin alias for
+/// `ExecutableModelPlan::seed_fixed_and_random_with_group` (issue #81 axis 1, phase 4b-i).
+pub(crate) fn seed_fixed_and_random_with_group(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    group: &[f64],
+) -> (
+    BTreeMap<SemanticId, ForwardValue>,
+    BTreeMap<SemanticId, ForwardValue>,
+) {
+    model.seed_fixed_and_random_with_group(eta, Some(group))
+}
+
 /// Seeds every declared population parameter and every eta as a `ForwardValue` carrying `k =
 /// directions.len()` caller-chosen tangent columns — thin alias for
 /// `ExecutableModelPlan::seed_fixed_and_random_directional` (issue #214).
@@ -6076,7 +6089,7 @@ pub(crate) fn seed_eta_second_order(
     BTreeMap<SemanticId, SecondOrderDual>,
     BTreeMap<SemanticId, SecondOrderDual>,
 ) {
-    model.seed_eta_second_order(eta, None, None, &[])
+    model.seed_eta_second_order(eta, None, None, None, &[])
 }
 
 /// Seeds fixed effects and every eta as `SecondOrderDual` in the joint `[fixed_log; eta]`
@@ -6088,7 +6101,7 @@ pub(crate) fn seed_joint_second_order(
     BTreeMap<SemanticId, SecondOrderDual>,
     BTreeMap<SemanticId, SecondOrderDual>,
 ) {
-    model.seed_joint_second_order(eta, None, None, &[])
+    model.seed_joint_second_order(eta, None, None, None, &[])
 }
 
 /// Seeds fixed effects and every eta as `SecondOrderDual` at dimension `q + 1` for the theta-

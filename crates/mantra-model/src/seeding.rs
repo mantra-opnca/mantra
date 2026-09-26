@@ -45,6 +45,10 @@ impl ExecutableModelPlan {
     /// for its own value-only wrapper. `kappa`, when present, is seeded the same way alongside eta.
     /// `period`, when present, is seeded the same way again, alongside `kappa` (issue #81 Stage
     /// 2a) — a period-level random effect's own kappa, nested within an occasion group's.
+    /// `group`, when present, is seeded the same way again, flattened across every tier of
+    /// `group_chain` in tier order (issue #81 axis 1) — unlike `kappa`/`period`, a group-level
+    /// draw is resolved once per subject rather than switching mid-subject, but it is seeded
+    /// identically at dimension 0: no derivative coordinate, just its resolved value.
     /// `masked_indices` (issue #183) seeds those eta indices as the constant `0.0` instead of
     /// their real value — at dimension 0 there is no derivative to zero, so this is simply "use
     /// 0.0 instead of eta[index]", unlike the derivative-carrying orders' masking.
@@ -53,6 +57,7 @@ impl ExecutableModelPlan {
         eta: &[f64],
         kappa: Option<&[f64]>,
         period: Option<&[f64]>,
+        group: Option<&[f64]>,
         masked_indices: &[usize],
     ) -> (
         BTreeMap<SemanticId, ForwardValue>,
@@ -102,6 +107,14 @@ impl ExecutableModelPlan {
                     .zip(period.iter().map(|&k| ForwardValue::constant(k, 0))),
             );
         }
+        if let Some(group) = group {
+            random.extend(
+                self.group_chain
+                    .iter()
+                    .flat_map(|tier| tier.group_effect_ids.iter().cloned())
+                    .zip(group.iter().map(|&k| ForwardValue::constant(k, 0))),
+            );
+        }
         (fixed, random)
     }
 
@@ -148,7 +161,26 @@ impl ExecutableModelPlan {
         BTreeMap<SemanticId, ForwardValue>,
         BTreeMap<SemanticId, ForwardValue>,
     ) {
-        let dimension = self.fixed_parameter_ids.len() + self.eta_ids.len();
+        self.seed_fixed_and_random_with_group(eta, None)
+    }
+
+    /// Group-aware sibling of `seed_fixed_and_random` (issue #81 axis 1, phase 4b-i): identical
+    /// `[fixed_log_coordinates(); eta_ids]` seeding, with a subject's resolved group vector (see
+    /// `group_dimension`) appended as its own trailing coordinate range when present — the
+    /// `generic_ode`/`matrix_exponential` analogue of `seed_value`'s own `group` extension, needed
+    /// because both kernels' plain `simulate_subject` reuse this first-order-seeded function
+    /// rather than `seed_value` (issue #117: the augmented-ODE machinery both kernels share is
+    /// seeded uniformly regardless of whether derivatives are ultimately kept).
+    pub fn seed_fixed_and_random_with_group(
+        &self,
+        eta: &[f64],
+        group: Option<&[f64]>,
+    ) -> (
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    ) {
+        let dimension =
+            self.fixed_parameter_ids.len() + self.eta_ids.len() + group.map_or(0, <[f64]>::len);
         let mut fixed: BTreeMap<SemanticId, ForwardValue> = self
             .model
             .parameters
@@ -173,7 +205,7 @@ impl ExecutableModelPlan {
             })
             .collect();
         self.extend_fixed_with_covariates(&mut fixed);
-        let random = self
+        let mut random: BTreeMap<_, _> = self
             .eta_ids
             .iter()
             .cloned()
@@ -190,6 +222,26 @@ impl ExecutableModelPlan {
                 )
             })
             .collect();
+        if let Some(group) = group {
+            let offset = self.fixed_parameter_ids.len() + self.eta_ids.len();
+            random.extend(
+                self.group_chain
+                    .iter()
+                    .flat_map(|tier| tier.group_effect_ids.iter().cloned())
+                    .enumerate()
+                    .map(|(index, id)| {
+                        let mut derivatives = vec![0.0; dimension];
+                        derivatives[offset + index] = 1.0;
+                        (
+                            id,
+                            ForwardValue {
+                                value: group[index],
+                                derivatives,
+                            },
+                        )
+                    }),
+            );
+        }
         (fixed, random)
     }
 
@@ -268,19 +320,26 @@ impl ExecutableModelPlan {
     /// masked eta with no transform, but not sufficient for one whose transform's zero-point isn't
     /// itself zero.
     /// `period`, when present alongside a period-level block (issue #81 Stage 2a), is seeded at
-    /// its own coordinate range, appended after `kappa`'s: `[eta; kappa; period]`.
+    /// its own coordinate range, appended after `kappa`'s: `[eta; kappa; period]`. `group`, when
+    /// present, is appended once more after `period`'s: `[eta; kappa; period; group]` (issue #81
+    /// axis 1). No production entry point drives a group-bearing plan through this order yet
+    /// (phase 4b-i is value-only); this parameter exists for signature symmetry with
+    /// `seed_value`/`seed_joint_second_order` and is exercised only by `group: None` today.
     pub fn seed_eta_second_order(
         &self,
         eta: &[f64],
         kappa: Option<&[f64]>,
         period: Option<&[f64]>,
+        group: Option<&[f64]>,
         masked_indices: &[usize],
     ) -> (
         BTreeMap<SemanticId, SecondOrderDual>,
         BTreeMap<SemanticId, SecondOrderDual>,
     ) {
-        let dimension =
-            self.eta_ids.len() + kappa.map_or(0, <[f64]>::len) + period.map_or(0, <[f64]>::len);
+        let dimension = self.eta_ids.len()
+            + kappa.map_or(0, <[f64]>::len)
+            + period.map_or(0, <[f64]>::len)
+            + group.map_or(0, <[f64]>::len);
         let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = self
             .model
             .parameters
@@ -334,6 +393,22 @@ impl ExecutableModelPlan {
                     }),
             );
         }
+        if let Some(group) = group {
+            let offset =
+                self.eta_ids.len() + kappa.map_or(0, <[f64]>::len) + period.map_or(0, <[f64]>::len);
+            random.extend(
+                self.group_chain
+                    .iter()
+                    .flat_map(|tier| tier.group_effect_ids.iter().cloned())
+                    .enumerate()
+                    .map(|(index, id)| {
+                        (
+                            id,
+                            seeded_second_order_dual(group[index], offset + index, dimension),
+                        )
+                    }),
+            );
+        }
         (fixed, random)
     }
 
@@ -341,22 +416,28 @@ impl ExecutableModelPlan {
     /// coordinate (dimension `p + q`, or `p + q + r` with an occasion group's `kappa` appended, or
     /// `p + q + r + s` with a period group's own kappa appended again after `kappa` — issue #81
     /// Stage 2a phase 3b, the joint/Gate-B sibling of `seed_eta_second_order`'s own period
-    /// extension). `masked_indices` masks eta exactly as `seed_eta_second_order` does. Fixed
-    /// effects carry the log-positive chart's exact first- *and* second-order derivative at their
-    /// own coordinate slot (`d(exp(theta))/d(theta) = d²(exp(theta))/d(theta)² = parameter`).
+    /// extension), or `p + q + r + s + t` with a resolved group vector appended once more after
+    /// `period` (issue #81 axis 1; unexercised in production today — see `seed_eta_second_order`'s
+    /// own note on `group`). `masked_indices` masks eta exactly as `seed_eta_second_order` does.
+    /// Fixed effects carry the log-positive chart's exact first- *and* second-order derivative at
+    /// their own coordinate slot (`d(exp(theta))/d(theta) = d²(exp(theta))/d(theta)² = parameter`).
     pub fn seed_joint_second_order(
         &self,
         eta: &[f64],
         kappa: Option<&[f64]>,
         period: Option<&[f64]>,
+        group: Option<&[f64]>,
         masked_indices: &[usize],
     ) -> (
         BTreeMap<SemanticId, SecondOrderDual>,
         BTreeMap<SemanticId, SecondOrderDual>,
     ) {
         let p = self.fixed_parameter_ids.len();
-        let dimension =
-            p + self.eta_ids.len() + kappa.map_or(0, <[f64]>::len) + period.map_or(0, <[f64]>::len);
+        let dimension = p
+            + self.eta_ids.len()
+            + kappa.map_or(0, <[f64]>::len)
+            + period.map_or(0, <[f64]>::len)
+            + group.map_or(0, <[f64]>::len);
         let mut fixed: BTreeMap<SemanticId, SecondOrderDual> = self
             .model
             .parameters
@@ -421,6 +502,24 @@ impl ExecutableModelPlan {
                         (
                             id,
                             seeded_second_order_dual(period[index], offset + index, dimension),
+                        )
+                    }),
+            );
+        }
+        if let Some(group) = group {
+            let offset = p
+                + self.eta_ids.len()
+                + kappa.map_or(0, <[f64]>::len)
+                + period.map_or(0, <[f64]>::len);
+            random.extend(
+                self.group_chain
+                    .iter()
+                    .flat_map(|tier| tier.group_effect_ids.iter().cloned())
+                    .enumerate()
+                    .map(|(index, id)| {
+                        (
+                            id,
+                            seeded_second_order_dual(group[index], offset + index, dimension),
                         )
                     }),
             );

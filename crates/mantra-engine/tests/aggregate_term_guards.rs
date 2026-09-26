@@ -443,8 +443,10 @@ fn the_committed_biomarker_meta_analysis_scores_both_reporting_styles() {
 /// generator's own module doc). This proves the extended model *compiles* (a genuine
 /// `CompiledGroupTier`, not the phase-1 rejection) and that cross-subject group membership
 /// resolves to exactly the right structure against the real population: 4 groups of 5 arms each,
-/// correctly labelled. It does not simulate or fit the model — every execution/information/fit
-/// entry point still rejects a group-bearing plan outright (issue #81 axis 1 phase 2), which is
+/// correctly labelled. It does not itself simulate or fit the model — see
+/// `group_level_stochastic_simulation.rs` for phase 4b-i's stochastic-simulation coverage of this
+/// exact fixture, now that `simulate_population_stochastic` supports a group-bearing plan; every
+/// *fit*/information entry point still rejects one outright (issue #81 axis 1 phase 2), which is
 /// exactly why this fixture is a separate file from `.model.json`/`.naive.model.json` rather than
 /// a replacement.
 #[test]

@@ -12,8 +12,13 @@ existing `Occasion` level) is **fully complete** (phases 1-7). Axis 1 (a random 
 *above* subject) is in progress: phases 1-3 (grammar, compiled-plan/cross-subject membership
 resolution, and the real MBMA biomarker worked-example extension) are complete; phase 4a (a
 profiled nested-Laplace feasibility spike) is also complete and found an asymmetric result — see
-below; phase 4b+ (stochastic simulation and the production fitting/information path) is not
-started. See the stage table for both axes' own sub-phases.
+below; phase 4b-i (stochastic simulation with a genuine per-group draw) is now also **complete** —
+`simulate_population_stochastic` resolves group membership, draws each distinct group label's value
+once per population, and threads it through every kernel via a new `simulate_subject_with_group`,
+verified end to end on the real MBMA trial-nested fixture. Phase 4b-ii+ (the production population-
+objective/Sigma_latent/Schur/information fitting path) is not started — every fit/information entry
+point still rejects a group-bearing plan outright. See the stage table for both axes' own
+sub-phases.
 
 | Stage | Scope | Status |
 |---|---|---|
@@ -38,7 +43,8 @@ started. See the stage table for both axes' own sub-phases.
 | 2b phase 2 | Axis 1 compiled-plan structure (`CompiledGroupTier`/`group_chain`) and the new cross-subject mechanism this axis needed that axis 2 never did: `mantra_engine::group_membership::resolve_group_membership`, reusing the declared-categorical-covariate substrate (issues #219/#220) rather than inventing a new declaration kind. `reject_group_level_random_effects` mirrors `reject_occasion_level_random_effects`'s own template exactly, wired into every entry point that guards against an occasion-level block | **Complete** — `82b7b6e` |
 | 2b phase 3 | Axis 1 motivating scenario: issue #206 MBMA's biomarker worked example extended with a real trial-level `KAPPA_TRIAL` block (`biomarker_meta_analysis.trial_nested.*`, a separate dataset from `.model.json`/`.naive.model.json` — generating the extra variance component from the same RNG stream would have silently invalidated their own committed recovery evidence, caught directly: `OMEGA_R0` recovered +55% high under that mistake before the fixtures were split). Proves the extended model compiles and resolves group membership correctly against the real population (4 groups of 5 arms each), not that it fits yet | **Complete** — `4ea2c9d` |
 | 2b phase 4a | Axis 1 profiled (default-`Rtr`-style) nested-Laplace group-hub feasibility spike, mirroring RQ2's own joint-MAP spike but for the *profiled* path | **Complete** — see the phase 4a section below; finding is asymmetric, not a clean win: subject-tier bias resolves, group-tier bias barely does at a small group count |
-| 2b phase 4b+ | Axis 1 stochastic simulation with a genuine per-group draw (stretch goal); then real population-objective/`Sigma_latent`/Schur/information production work, now informed by phase 4a | Not started — phase 4a's finding means a production path built on plain per-tier Laplace would ship a *known*, still-substantial group-level variance bias at realistic study counts in the low single digits to tens, not a solved problem; see the phase 4a section for what a production path would need instead. **Scope correction found while scoping the stochastic-simulation half**: unlike compile/membership, a group draw's *value* still has to reach each kernel's own evaluator, and `simulate_subject`'s dispatch is a `KernelDispatch` trait with one impl per kernel (`mantra-model::seed_value` — 10 call sites — plus `mantra-engine::ode`'s separate generic_ode seeding), so "no kernel changes needed" (true for derivatives, since nothing differentiates a group coordinate yet) does not mean "no changes to simulate" — a real `simulate_subject_with_group` sibling threading a resolved group vector through that dispatch is comparable in surface area (not derivative complexity) to axis 2's own kernel-execution phase, so it was deferred rather than rushed |
+| 2b phase 4b-i | Axis 1 stochastic simulation with a genuine per-group draw (the stretch goal named below, now landed) | **Complete** — `seed_value`/`seed_eta_second_order`/`seed_joint_second_order` (`mantra-model`) and `seed_fixed_and_random`'s new `_with_group` sibling gained a `group: Option<&[f64]>` parameter mirroring `kappa`/`period`'s own; every `KernelDispatch` impl (all 7 kernels) gained a value-only `simulate_subject_with_group`; `mantra_engine::simulate_subject_with_group` is the new top-level entry point, rejecting a group_chain combined with an occasion/period block by name; `simulate_population_stochastic` resolves membership and draws each distinct group label's value once per population (keyed by label, not subject id — the property that makes every subject sharing a label share the identical draw), then dispatches through it. Sensitivities/second-order/joint/higher-order derivatives of a group-bearing plan are still explicitly rejected — only the value-only path was built. Verified on a synthetic model isolating the group draw from any subject-level confound (same-label predictions agree to four orders of magnitude tighter than the group effect's own scale; different-label predictions do not) and end to end on the real MBMA trial-nested fixture (phase 3's own worked example, now actually simulated for the first time, not merely compiled) — see `crates/mantra-engine/tests/group_level_stochastic_simulation.rs` |
+| 2b phase 4b-ii+ | Axis 1 production population-objective/`Sigma_latent`/Schur/information fitting path, informed by phase 4a | Not started — phase 4a's finding means a production path built on plain per-tier Laplace would ship a *known*, still-substantial group-level variance bias at realistic study counts in the low single digits to tens, not a solved problem; see the phase 4a section for what a production path would need instead |
 | — | Roadmap tier (RQ5): axis 1 **stays `gen:G1`**, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 bullet ("broader hierarchical geometry") enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no clear textual basis to relabel | **Decided** — recorded on #81, no relabeling |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
 
@@ -423,6 +429,53 @@ higher-order correction at the group tier specifically (e.g. adaptive Gauss-Herm
 Laplace there, since the subject tier's simpler Laplace already works well and does not need
 replacing).
 
+## Phase 4b-i evidence: stochastic simulation with a genuine per-group draw
+
+Unlike occasion/period kappa, a group draw is subject-constant — it never switches mid-subject — so
+none of axis 2's switching apparatus (`OccasionFeed`/`GroupedStream`, active-group reseed loops,
+`SubjectPeriodSchedule`) was needed here. The mechanism is much closer to how `eta` itself is drawn
+and seeded, just pooled across subjects by a resolved covariate label instead of drawn independently
+per subject: `mantra_engine::group_membership::resolve_group_membership` (phase 2) gives, per tier,
+the distinct labels present in a population and each subject's own resolved label path;
+`simulate_population_stochastic` mints one `KeyedRng` per distinct label (not per subject) on a new
+`"group_random_effects"` stream, draws that label's value once via the same Cholesky/`sample_eta`
+machinery `eta` itself uses, and looks each subject's own value up from its resolved path before
+calling a new `simulate_subject_with_group`.
+
+Threading the resolved value into execution touched two distinct seeding mechanisms, each widened
+with an extra `group: Option<&[f64]>` parameter mirroring `kappa`/`period`'s own: `mantra_model::
+seed_value` (covering `OneCompartmentLinear` and the four other analytical kernels' own value
+functions) and `mantra_model::seed_fixed_and_random`'s new `_with_group` sibling (covering
+`generic_ode` and `matrix_exponential`, which both reuse that one first-order-seeded function for
+their plain `simulate_subject` path regardless of whether derivatives are ultimately kept — issue
+#117's own rationale). Both `generic_ode` and `matrix_exponential` already build `initial_state`
+and individual-parameter values generically off whatever ids are present in the seeded `random` map,
+so once a group id is in that map, no further kernel-specific initial-state threading was needed for
+either — unlike the three remaining analytical kernels (`OneCompartmentLinear`, `MammillaryLinear`,
+and the value functions with their own separate `initial_state`/dose-context calls), which needed a
+`_with_group` sibling of `initial_state_with_kappa_value`'s own pattern. `KernelDispatch` gained one
+new value-only trait method, implemented identically across all 7 kernels; sensitivities/second-
+order/joint/higher-order derivatives of a group-bearing plan are unaffected and still rejected.
+
+**Verification.** A synthetic model (`crates/mantra-engine/tests/group_level_stochastic_simulation.rs`)
+isolates the group draw's effect from any subject-level confound: `CL_i = CL * exp(ETA_CL +
+KAPPA_SITE)` with `ETA_CL`'s variance four orders of magnitude below `KAPPA_SITE`'s own (a true
+zero-variance "held" block would be cleaner still, but stochastic simulation's own
+`sample_eta`/`cholesky(&model.omega)` path does not support a held omega — a pre-existing,
+group-unrelated gap). Two subjects resolving to the same `SITE` label produce predictions that agree
+to within 0.1% relative (`ETA_CL`'s own negligible pull); two subjects in different `SITE` labels
+differ far past that tolerance — the property that actually distinguishes "the group draw reached
+the kernel, shared by label" from either "silently zeroed" (same-label *and* different-label
+predictions would coincide) or "drawn per subject instead of per label" (same-label predictions
+would differ by roughly `KAPPA_SITE`'s own standard deviation, not 0.1%). The same test file also
+runs phase 3's own real MBMA trial-nested fixture (20 arms, 4 trials) end to end for the first time —
+previously only proven to compile and resolve membership — confirming determinism (identical
+seed/run_id reproduces bit-identical predictions) on the actual motivating scenario, and that a
+`group_chain` combined with an occasion-level block is rejected, not silently resolved (by the
+pre-existing occasion-only guard, which runs before any group-specific check gets a chance to see
+it — no group-specific combined-block message was needed since no entry point supports occasion-only
+plans without also rejecting this combination).
+
 ## Research questions
 
 | RQ | Question | Status |
@@ -449,6 +502,12 @@ replacing).
   evidence the correction is *needed*, not evidence of how well it would work for a group hub.
 - Axis 3 (residual nesting) has no evidence in this document at all; RQ4 is entirely unopened
   beyond naming the prerequisite gap.
+- Phase 4b-i is stochastic simulation only: no optimizer, information operator, or diagnostic
+  supports a group-bearing plan yet, and a group-bearing plan combined with an occasion/period block
+  is rejected outright rather than supported (see the phase 4b-i evidence section above). Stochastic
+  simulation's own `sample_eta`/`cholesky` path cannot draw from a held-zero-variance random-effect
+  block at all — a pre-existing gap, unrelated to groups, that phase 4b-i's own test worked around
+  rather than fixed.
 
 <!-- evidence:start -->
 ### Phase 6: recovery, independent oracle, naive 2-tier-collapsed control

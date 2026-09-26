@@ -4176,6 +4176,20 @@ impl ExecutableModelPlan {
             .map_or(0, |period_block| period_block.kappa_ids.len())
     }
 
+    /// The total width of a flat, resolved group vector across every tier of `group_chain`, in
+    /// `group_chain` order — `0` when the model has no group-level block (issue #81 axis 1).
+    /// Unlike `kappa_dimension`/`period_dimension` (per-group-*instance* width, since a subject
+    /// switches between occasion/period groups over time), a group tier's draw is resolved once
+    /// per subject, so this is the width of the single flat vector every group-aware entry point
+    /// threads through — `group_chain` order is the single source of truth for how that flat
+    /// vector maps back to tiers.
+    pub fn group_dimension(&self) -> usize {
+        self.group_chain
+            .iter()
+            .map(|tier| tier.group_effect_ids.len())
+            .sum()
+    }
+
     /// Every index named by any `pi_held` group (issue #199) — the occasion-level analogue of
     /// `omega_held_indices`, same "never derived from the current matrix's numeric content"
     /// discipline (see that doc comment). `same` does not reach occasion-level blocks, so there
@@ -5045,7 +5059,7 @@ fitter never touches"
     /// Value-only (`T = ForwardValue` at dimension 0) convenience wrapper.
     pub fn individual_values(&self, eta: &[f64]) -> Result<IndividualValues<ForwardValue>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5067,7 +5081,7 @@ fitter never touches"
                 self.kappa_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_value(eta, Some(kappa), None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5099,7 +5113,32 @@ fitter never touches"
                 self.period_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), &[]);
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
+    /// Group-aware sibling of `individual_values` (issue #81 axis 1, phase 4b-i): evaluates
+    /// clearance, volume, and absorption rate with a subject's resolved group vector in scope
+    /// alongside eta — the flattened concatenation of every tier of `group_chain`'s own draw, in
+    /// `group_chain` order (see `ExecutableModelPlan::group_dimension`). Unlike
+    /// `individual_values_with_kappa`, a group vector never switches within a subject, so there is
+    /// no occasion-style active-group argument here. `group` must match `group_dimension()`
+    /// exactly.
+    pub fn individual_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<IndividualValues<ForwardValue>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_value(eta, None, None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5217,7 +5256,7 @@ fitter never touches"
         eta: &[f64],
     ) -> Result<IndividualValues<SecondOrderDual>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5286,7 +5325,7 @@ fitter never touches"
         masked_indices: &[usize],
     ) -> Result<IndividualValues<SecondOrderDual>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, masked_indices);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         self.with_transform_masked_definitions(masked_indices)
             .individual_values_forward(&fixed, &random)
@@ -5314,7 +5353,7 @@ fitter never touches"
                 self.kappa_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5345,7 +5384,8 @@ fitter never touches"
                 self.period_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), Some(period), &[]);
+        let (mut fixed, random) =
+            self.seed_eta_second_order(eta, Some(kappa), Some(period), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5364,7 +5404,7 @@ fitter never touches"
         eta: &[f64],
     ) -> Result<IndividualValues<SecondOrderDual>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5381,7 +5421,8 @@ fitter never touches"
         masked_indices: &[usize],
     ) -> Result<IndividualValues<SecondOrderDual>> {
         self.individual_values_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, masked_indices);
+        let (mut fixed, random) =
+            self.seed_joint_second_order(eta, None, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         self.with_transform_masked_definitions(masked_indices)
             .individual_values_forward(&fixed, &random)
@@ -5408,7 +5449,7 @@ fitter never touches"
                 self.kappa_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5441,7 +5482,8 @@ fitter never touches"
                 self.period_dimension()
             )));
         }
-        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), Some(period), &[]);
+        let (mut fixed, random) =
+            self.seed_joint_second_order(eta, Some(kappa), Some(period), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -5892,7 +5934,7 @@ fitter never touches"
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let (mut fixed, random) = self.seed_value(eta, Some(kappa), None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5930,7 +5972,51 @@ fitter never touches"
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
-        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), &[]);
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
+    }
+
+    /// Group-aware sibling of [`Self::initial_state_with_kappa_value`] (issue #81 axis 1, phase
+    /// 4b-i): eta and a subject's resolved group vector are zero-derivative constants, mirroring
+    /// [`Self::individual_values_with_group`]'s scope. Unlike an occasion/period baseline, a group
+    /// vector never changes within a subject, so this is evaluated once at time zero, at every
+    /// reset, and after any group-scoped breakpoint recompute — the same "value the individual
+    /// parameters see" evaluation pattern, one flat vector, no re-draw needed. This is what lets a
+    /// `generic_ode` component's `initial_state` baseline (e.g. a biomarker's `R0_i` depending on a
+    /// trial-level `KAPPA_TRIAL`) resolve correctly for a group-bearing model.
+    pub fn initial_state_with_group_value(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<Option<ForwardValue>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (fixed, random) = self.seeds_with_group_value(eta, group)?;
+        self.initial_state_forward(&fixed, &random, 0)
+    }
+
+    /// The fixed-effect and random-effect maps [`Self::individual_values_with_group`]'s scope
+    /// seeds, value style. Shared by the baseline above so a group-aware baseline sees exactly the
+    /// parameters the group's own individual values do.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_with_group_value(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    )> {
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_value(eta, None, None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -5964,7 +6050,7 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -6000,7 +6086,8 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, Some(kappa), Some(period), &[]);
+        let (mut fixed, random) =
+            self.seed_eta_second_order(eta, Some(kappa), Some(period), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -6033,7 +6120,7 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, kappa)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -6071,7 +6158,8 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, Some(kappa), Some(period), &[]);
+        let (mut fixed, random) =
+            self.seed_joint_second_order(eta, Some(kappa), Some(period), None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -6107,7 +6195,7 @@ fitter never touches"
         BTreeMap<SemanticId, ForwardValue>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let (mut fixed, random) = self.seed_value(eta, None, None, masked_indices);
+        let (mut fixed, random) = self.seed_value(eta, None, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -6139,7 +6227,7 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, masked_indices);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -6172,7 +6260,8 @@ fitter never touches"
         BTreeMap<SemanticId, SecondOrderDual>,
     )> {
         self.check_eta_kappa_dimensions(eta, &[])?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, masked_indices);
+        let (mut fixed, random) =
+            self.seed_joint_second_order(eta, None, None, None, masked_indices);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -6303,7 +6392,27 @@ dose fractions must be positive and finite"
     /// analogue of `individual_values`.
     pub fn mammillary_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
         self.mammillary_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.mammillary_values_forward(&fixed, &random)
+    }
+
+    /// Group-aware sibling of `mammillary_values` (issue #81 axis 1, phase 4b-i) — see
+    /// `individual_values_with_group`'s own doc comment for the group-vector contract.
+    pub fn mammillary_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<ForwardValue>> {
+        self.mammillary_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_value(eta, None, None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.mammillary_values_forward(&fixed, &random)
     }
@@ -6322,7 +6431,7 @@ dose fractions must be positive and finite"
     /// and eta-Hessian of each value `mammillary_values` returns, in the same fixed order.
     pub fn second_order_mammillary_values(&self, eta: &[f64]) -> Result<Vec<SecondOrderDual>> {
         self.mammillary_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.mammillary_values_forward(&fixed, &random)
     }
@@ -6335,7 +6444,7 @@ dose fractions must be positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.mammillary_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.mammillary_values_forward(&fixed, &random)
     }
@@ -6432,7 +6541,27 @@ positive and finite"
     /// `one_compartment_michaelis_menten` analogue of `individual_values`.
     pub fn michaelis_menten_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
         self.michaelis_menten_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.michaelis_menten_values_forward(&fixed, &random)
+    }
+
+    /// Group-aware sibling of `michaelis_menten_values` (issue #81 axis 1, phase 4b-i) — see
+    /// `individual_values_with_group`'s own doc comment for the group-vector contract.
+    pub fn michaelis_menten_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<ForwardValue>> {
+        self.michaelis_menten_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_value(eta, None, None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.michaelis_menten_values_forward(&fixed, &random)
     }
@@ -6455,7 +6584,7 @@ positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.michaelis_menten_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.michaelis_menten_values_forward(&fixed, &random)
     }
@@ -6468,7 +6597,7 @@ positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.michaelis_menten_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.michaelis_menten_values_forward(&fixed, &random)
     }
@@ -6561,7 +6690,27 @@ positive and finite"
     /// `one_compartment_zero_order_elimination` analogue of `individual_values`.
     pub fn zero_order_elimination_values(&self, eta: &[f64]) -> Result<Vec<ForwardValue>> {
         self.zero_order_elimination_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.zero_order_elimination_values_forward(&fixed, &random)
+    }
+
+    /// Group-aware sibling of `zero_order_elimination_values` (issue #81 axis 1, phase 4b-i) — see
+    /// `individual_values_with_group`'s own doc comment for the group-vector contract.
+    pub fn zero_order_elimination_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<ForwardValue>> {
+        self.zero_order_elimination_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_value(eta, None, None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.zero_order_elimination_values_forward(&fixed, &random)
     }
@@ -6587,7 +6736,7 @@ positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.zero_order_elimination_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.zero_order_elimination_values_forward(&fixed, &random)
     }
@@ -6601,7 +6750,7 @@ positive and finite"
         eta: &[f64],
     ) -> Result<Vec<SecondOrderDual>> {
         self.zero_order_elimination_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.zero_order_elimination_values_forward(&fixed, &random)
     }
@@ -6983,7 +7132,27 @@ matrix_exponential_values family instead (see issue #37)"
         eta: &[f64],
     ) -> Result<TransitAbsorptionValues<ForwardValue>> {
         self.transit_absorption_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_value(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_value(eta, None, None, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.transit_absorption_values_forward(&fixed, &random)
+    }
+
+    /// Group-aware sibling of `transit_absorption_values` (issue #81 axis 1, phase 4b-i) — see
+    /// `individual_values_with_group`'s own doc comment for the group-vector contract.
+    pub fn transit_absorption_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<TransitAbsorptionValues<ForwardValue>> {
+        self.transit_absorption_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_value(eta, None, None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.transit_absorption_values_forward(&fixed, &random)
     }
@@ -7005,7 +7174,7 @@ matrix_exponential_values family instead (see issue #37)"
         eta: &[f64],
     ) -> Result<TransitAbsorptionValues<SecondOrderDual>> {
         self.transit_absorption_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_eta_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.transit_absorption_values_forward(&fixed, &random)
     }
@@ -7016,7 +7185,7 @@ matrix_exponential_values family instead (see issue #37)"
         eta: &[f64],
     ) -> Result<TransitAbsorptionValues<SecondOrderDual>> {
         self.transit_absorption_eta_dimension_check(eta)?;
-        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, &[]);
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, None, &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.transit_absorption_values_forward(&fixed, &random)
     }

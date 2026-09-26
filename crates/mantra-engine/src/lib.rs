@@ -739,6 +739,69 @@ pub fn simulate_subject(
     kernel_dispatch(&model.kernel).simulate_subject(model, subject, eta, generic_ode_solver)
 }
 
+/// Group-aware sibling of [`simulate_subject`] (issue #81 axis 1, phase 4b-i): `group` is this
+/// subject's resolved flat vector across every tier of `group_chain`, in `group_chain` order (see
+/// `ExecutableModelPlan::group_dimension` and `mantra_engine::group_membership`). Unlike an
+/// occasion/period draw, a group draw never switches within a subject, so this takes one flat
+/// vector rather than a per-record schedule — the caller (typically
+/// `simulate_population_stochastic`) resolves group membership and draws each distinct group
+/// label's value once per population, then looks up and passes each subject's own resolved
+/// vector here. `simulate_subject` itself is untouched and still rejects any group-bearing plan,
+/// since it has no way to receive one.
+pub fn simulate_subject_with_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<Prediction>> {
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(
+            "simulate_subject_with_group requires a compiled plan with a non-empty group_chain \
+(issue #81 axis 1); use simulate_subject for a plan with no group-level block"
+                .into(),
+        ));
+    }
+    if group.len() != model.group_dimension() {
+        return Err(MantraError::Validation(format!(
+            "group dimension {} does not match the compiled group chain's dimension {}",
+            group.len(),
+            model.group_dimension()
+        )));
+    }
+    if model.occasion_block.is_some() || model.period_block.is_some() {
+        return Err(MantraError::Unsupported(
+            "simulate_subject_with_group does not support a group-level random-effect block \
+(issue #81 axis 1) together with an occasion- or period-level random-effect block: only the \
+subject/group two-tier case is implemented so far"
+                .into(),
+        ));
+    }
+    if !model.iov_lumped.is_empty() {
+        return Err(MantraError::Unsupported(
+            "simulate_subject_with_group does not support a group-level random-effect block \
+(issue #81 axis 1) together with iov_lumped"
+                .into(),
+        ));
+    }
+    // Bind this subject's declared covariate and categorical covariate values, exactly like
+    // `simulate_subject` (issue #60, Stage 1; issue #187 Stage 3; issue #219).
+    let bound;
+    let model = if let Some(plan) = covariates::bind_subject_covariates(model, subject)? {
+        bound = plan;
+        &bound
+    } else {
+        model
+    };
+    kernel_dispatch(&model.kernel).simulate_subject_with_group(
+        model,
+        subject,
+        eta,
+        group,
+        generic_ode_solver,
+    )
+}
+
 /// Uniform per-kernel-kind interface replacing a repeated `match &model.kernel { 7 arms }` in
 /// every derivative-order entry point below with one virtual call through a dispatch table built
 /// once from `&model.kernel` (issue #60 Stage 2 follow-up: analytical-kernel cleanup done
@@ -755,6 +818,19 @@ pub(crate) trait KernelDispatch {
         model: &ExecutableModelPlan,
         subject: &SubjectEvents,
         eta: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>>;
+    /// Group-aware sibling of `simulate_subject` (issue #81 axis 1, phase 4b-i): `group` is a
+    /// subject's resolved flat group vector (see `ExecutableModelPlan::group_dimension`), scoped
+    /// identically to eta since a group draw never switches within a subject. Only the value-only
+    /// method gains this sibling this phase — sensitivities/second-order/joint/higher-order
+    /// derivatives of a group-bearing plan still go through `reject_group_level_random_effects`.
+    fn simulate_subject_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>>;
     fn simulate_subject_with_sensitivities(
@@ -854,6 +930,52 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
             individual.absorption_rate,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
+            breakpoints,
+            categorical_breakpoints,
+            active_covariates,
+            &recompute,
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
+        {
+            model
+        } else {
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
+            &bound
+        };
+        let individual = covariate_model.individual_values_with_group(eta, group)?;
+        let initial = model.initial_state_with_group_value(eta, group)?;
+        let recompute = |covariate_values: &ActiveCovariates| -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
+            let individual = model.with_covariates(&covariate_values.numeric)?
+                .with_categorical_covariates(&covariate_values.categorical)?.individual_values_with_group(eta, group)?;
+            Ok((individual.clearance, individual.volume, individual.absorption_rate))
+        };
+        Ok(simulate_subject_forward(
+            model,
+            subject,
+            individual.clearance,
+            individual.volume,
+            individual.absorption_rate,
+            &initial,
+            dose_events::styles::group_value(model, eta, group)?.as_ref(),
             breakpoints,
             categorical_breakpoints,
             active_covariates,
@@ -1138,6 +1260,33 @@ impl KernelDispatch for GenericOdeDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
+    fn simulate_subject_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        // Same value-only path as `simulate_subject` (issue #117's own rationale above applies
+        // unchanged); `random` here additionally carries the subject's resolved group vector
+        // (issue #81 axis 1, phase 4b-i), which `initial_state_forward` and every `individual`/
+        // `state` leaf inside the ODE's own derivative/individual-parameter expressions resolve
+        // exactly like any other id in the map — no change needed to `simulate_subject_ode_forward`
+        // itself.
+        let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
+        Ok(ode::simulate_subject_ode_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            true,
+            generic_ode_solver,
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
     fn simulate_subject_with_sensitivities(
         &self,
         model: &ExecutableModelPlan,
@@ -1290,6 +1439,62 @@ impl KernelDispatch for MammillaryLinearDispatch {
             absorption_values,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
+            breakpoints,
+            categorical_breakpoints,
+            active_covariates,
+            &recompute,
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
+        };
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
+        {
+            model
+        } else {
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
+            &bound
+        };
+        let values = covariate_model.mammillary_values_with_group(eta, group)?;
+        let (central_cl, central_v, peripherals, depots, absorption_values) =
+            mammillary::unpack(values, kernel);
+        let initial = model.initial_state_with_group_value(eta, group)?;
+        let recompute =
+            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<ForwardValue>> {
+                let values = model
+                    .with_covariates(&covariate_values.numeric)?
+                    .with_categorical_covariates(&covariate_values.categorical)?
+                    .mammillary_values_with_group(eta, group)?;
+                Ok(mammillary::unpack(values, kernel))
+            };
+        Ok(mammillary::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            depots,
+            absorption_values,
+            &initial,
+            dose_events::styles::group_value(model, eta, group)?.as_ref(),
             breakpoints,
             categorical_breakpoints,
             active_covariates,
@@ -1587,6 +1792,30 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
+    fn simulate_subject_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let values = model.michaelis_menten_values_with_group(eta, group)?;
+        let (vmax, km, volume) = michaelis_menten::unpack(values);
+        let initial = model.initial_state_with_group_value(eta, group)?;
+        Ok(michaelis_menten::simulate_subject_forward(
+            model,
+            subject,
+            vmax,
+            km,
+            volume,
+            &initial,
+            dose_events::styles::group_value(model, eta, group)?.as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
     fn simulate_subject_with_sensitivities(
         &self,
         model: &ExecutableModelPlan,
@@ -1741,6 +1970,29 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::value_style(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let values = model.zero_order_elimination_values_with_group(eta, group)?;
+        let (k0, volume) = zero_order_elimination::unpack(values);
+        let initial = model.initial_state_with_group_value(eta, group)?;
+        Ok(zero_order_elimination::simulate_subject_forward(
+            model,
+            subject,
+            k0,
+            volume,
+            &initial,
+            dose_events::styles::group_value(model, eta, group)?.as_ref(),
         )?
         .into_iter()
         .map(|(prediction, _)| prediction)
@@ -1905,6 +2157,32 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         .map(|(prediction, _)| prediction)
         .collect())
     }
+    fn simulate_subject_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let values = model.transit_absorption_values_with_group(eta, group)?;
+        let initial = model.initial_state_with_group_value(eta, group)?;
+        Ok(transit_absorption::simulate_subject_forward(
+            model,
+            subject,
+            values.central_clearance,
+            values.central_volume,
+            values.peripherals,
+            values.transit_rate,
+            values.transit_shape,
+            values.bioavailability,
+            &initial,
+            dose_events::styles::group_value(model, eta, group)?.as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
     fn simulate_subject_with_sensitivities(
         &self,
         model: &ExecutableModelPlan,
@@ -2058,6 +2336,26 @@ impl KernelDispatch for MatrixExponentialDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<Prediction>> {
         let (fixed, random) = ode::seed_fixed_and_random(model, eta);
+        Ok(matrix_exponential::simulate_subject_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+        )?
+        .into_iter()
+        .map(|(prediction, _)| prediction)
+        .collect())
+    }
+    fn simulate_subject_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<Prediction>> {
+        let (fixed, random) = ode::seed_fixed_and_random_with_group(model, eta, group);
         Ok(matrix_exponential::simulate_subject_forward(
             model,
             subject,
@@ -7086,10 +7384,14 @@ mod tests {
             simulate::simulate_subject_stochastic(&model, subject, 0, &config),
             "simulate_subject_stochastic",
         );
-        assert_group_rejection(
-            simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h"),
-            "simulate_population_stochastic",
-        );
+        // Issue #81 axis 1, phase 4b-i: unlike every other entry point above,
+        // `simulate_population_stochastic` no longer rejects a group-bearing plan outright — it
+        // resolves membership, draws each group's value once, and dispatches through
+        // `simulate_subject_with_group` instead. See `simulate::tests::group_aware` for the
+        // dedicated positive coverage (determinism, shared-draw correctness, combined-block
+        // rejection).
+        simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h")
+            .expect("a group-bearing plan is now supported by simulate_population_stochastic");
     }
 
     /// Issue #183 round 2: every entry point that would otherwise silently sum an `iov_lumped`
