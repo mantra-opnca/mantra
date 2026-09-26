@@ -253,13 +253,13 @@ struct ArrowFactors {
 impl ArrowSchur {
     /// One leaf per size in `block_sizes`, each occupying its own contiguous global range
     /// immediately after the previous leaf's own (starting right after eta at `q`) — the
-    /// pre-issue-#81-Stage-2a-phase-5b addressing, generalized to non-uniform leaf sizes. No
-    /// production path builds an `ArrowSchur` this way anymore (`KappaShrinkProjection`'s reduced
-    /// space nests period leaves into their own occasion's, `Self::nested_with_period`, even when
-    /// nothing is actually shrunk), but this is the reference shape
-    /// `schur_step_and_logdet_match_a_dense_cholesky_of_the_same_arrow_matrix` and friends check
-    /// the general (index-list) math against.
-    #[allow(dead_code)]
+    /// pre-issue-#81-Stage-2a-phase-5b addressing, generalized to non-uniform leaf sizes. Used
+    /// directly by `group_occasion_execution.rs` (issue #81 axis 1 item C): a group-hub's own
+    /// leaves are its member subjects' own occasion/period-extended latent blocks, which
+    /// naturally vary in width (subjects have different occasion/period counts) — the reference
+    /// shape `schur_step_and_logdet_match_a_dense_cholesky_of_the_same_arrow_matrix` and friends
+    /// already checked the general (index-list) math against, now load-bearing rather than only a
+    /// test fixture.
     pub(crate) fn contiguous(q: usize, block_sizes: Vec<usize>) -> Self {
         let mut offset = q;
         let block_indices = block_sizes

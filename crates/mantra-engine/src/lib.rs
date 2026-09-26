@@ -7,6 +7,7 @@ mod dose_events;
 pub use dose_events::EventScopedValues;
 pub mod group_execution;
 pub mod group_membership;
+pub mod group_occasion_execution;
 mod held_zero_eta;
 mod initial_state;
 pub mod iov_lumped;
