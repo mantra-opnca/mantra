@@ -31,8 +31,11 @@
 use std::collections::BTreeMap;
 
 use mantra_data::{SegmentedPopulation, SubjectEvents};
-use mantra_engine::group_execution::{group_full_joint_gradient_hessian, group_joint_mode_search};
+use mantra_engine::group_execution::{
+    group_full_joint_gradient_hessian, group_joint_mode_search, GroupModeCache,
+};
 use mantra_engine::group_membership::{require_single_group_tier, resolve_group_membership};
+use mantra_engine::occasion_execution::SearchTermination;
 use mantra_engine::solve_cholesky;
 use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
@@ -94,6 +97,11 @@ pub struct GroupLaplaceClosure {
     pub member_subjects: Vec<SubjectId>,
     /// `[kappa_g; eta_1; ...; eta_m]` at convergence.
     pub mode: Vec<f64>,
+    /// Posterior variance of the same `[kappa_g; eta_1..eta_m]` coordinates, from the arrow Schur
+    /// factorization (`mantra_engine::group_execution::GroupJointModeResult::posterior_variance`)
+    /// — surfaced here rather than dropped, since it's already computed as part of the mode
+    /// search (issue #81 axis 1 phase 4b-ii-F).
+    pub posterior_variance: Vec<f64>,
     pub conditional_nll: f64,
     pub laplace_nll: f64,
     pub conditional_gradient: Vec<f64>,
@@ -104,6 +112,14 @@ pub struct GroupLaplaceClosure {
     pub logdet_gradient: Vec<f64>,
     pub converged: bool,
     pub iterations: usize,
+    /// Why the group's own inner mode search stopped — distinguishes "genuinely stuck" from
+    /// "already converged" the same way `converged` alone cannot (issue #81 axis 1 phase
+    /// 4b-ii-F).
+    pub termination: SearchTermination,
+    /// The inner mode search's own gradient norm at its final point (over `[kappa_g;
+    /// eta_1..eta_m]`), distinct from the outer population objective's gradient norm reported in
+    /// `mantra_fit::FitIteration`.
+    pub gradient_norm: f64,
 }
 
 #[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
@@ -235,6 +251,7 @@ fn group_laplace_closure(
         group_label: group_label.to_string(),
         member_subjects: members.iter().map(|s| s.subject.clone()).collect(),
         mode,
+        posterior_variance: mode_result.posterior_variance,
         conditional_nll: mode_result.conditional_nll,
         laplace_nll: mode_result.laplace_nll,
         conditional_gradient: gradient,
@@ -242,6 +259,8 @@ fn group_laplace_closure(
         logdet_gradient,
         converged: mode_result.converged,
         iterations: mode_result.iterations,
+        termination: mode_result.termination,
+        gradient_norm: mode_result.gradient_norm,
     })
 }
 
@@ -257,6 +276,7 @@ pub fn population_group_laplace_nll_closure(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     logdet_step: f64,
+    warm_start: Option<&GroupModeCache>,
 ) -> Result<GroupPopulationClosure> {
     require_single_group_tier(model, "population_group_laplace_nll_closure")?;
     if model.group_chain.is_empty() {
@@ -304,7 +324,7 @@ pub fn population_group_laplace_nll_closure(
                 logdet_step,
                 &omega_precomputed,
                 &sigma_group_precomputed,
-                None,
+                warm_start.and_then(|cache| cache.seed_for(label)),
             )
         })
         .collect::<Result<Vec<_>>>()?;
@@ -339,6 +359,16 @@ pub struct GroupPopulationClosure {
     pub gradient: Vec<f64>,
     pub hessian: Vec<Vec<f64>>,
     pub group_closures: Vec<GroupLaplaceClosure>,
+}
+
+impl GroupPopulationClosure {
+    /// Records every group's accepted mode into `cache`, for the next evaluation's warm start
+    /// (mirroring `occasion_population_closure::OccasionPopulationClosure::record_modes`).
+    pub fn record_modes(&self, cache: &mut GroupModeCache) {
+        for closure in &self.group_closures {
+            cache.record(closure.group_label.clone(), closure.mode.clone());
+        }
+    }
 }
 
 #[cfg(test)]
@@ -558,16 +588,22 @@ mod tests {
         let policy = policy();
         let logdet_step = 1e-4;
         let closure =
-            population_group_laplace_nll_closure(&model, &population, &policy, logdet_step)
+            population_group_laplace_nll_closure(&model, &population, &policy, logdet_step, None)
                 .unwrap();
         assert_eq!(closure.group_closures.len(), 2);
         assert!(closure.group_closures.iter().all(|g| g.converged));
 
         let objective_at = |point: &[f64]| -> f64 {
             let perturbed = group_model_at_theta(&model, point).unwrap();
-            population_group_laplace_nll_closure(&perturbed, &population, &policy, logdet_step)
-                .unwrap()
-                .objective
+            population_group_laplace_nll_closure(
+                &perturbed,
+                &population,
+                &policy,
+                logdet_step,
+                None,
+            )
+            .unwrap()
+            .objective
         };
         assert!(
             (closure.objective - objective_at(&group_theta_coordinates(&model).unwrap())).abs()
@@ -688,8 +724,9 @@ mod tests {
     fn closure_is_bitwise_identical_across_thread_counts() {
         let (model, population) = fixture();
         let policy = policy();
-        let run =
-            || population_group_laplace_nll_closure(&model, &population, &policy, 1e-4).unwrap();
+        let run = || {
+            population_group_laplace_nll_closure(&model, &population, &policy, 1e-4, None).unwrap()
+        };
         let single_threaded = rayon::ThreadPoolBuilder::new()
             .num_threads(1)
             .build()

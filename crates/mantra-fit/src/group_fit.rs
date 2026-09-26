@@ -22,12 +22,36 @@
 //! expected-information metric for the group-hub case is a legitimate follow-up if the identity
 //! metric is ever found to cost real iterations on a production-scale cohort, not attempted here.
 //!
-//! **No warm-start caching this phase.** Every trial point re-solves every group's own joint mode
-//! from a cold start (`group_joint_mode_search`'s own `seed: None`), unlike `occasion_fit.rs`'s
-//! `OccasionSubjectModeCache`/`OccasionInnerTreatment`. Correct, not fast — a warm-start cache
-//! keyed by group label is a legitimate follow-up once this path has real production mileage.
+//! **Warm-start caching (issue #81 axis 1 phase 4b-ii-F).** A master
+//! `mantra_engine::group_execution::GroupModeCache`, mirroring `occasion_fit.rs`'s
+//! `OccasionSubjectModeCache`, seeds every group's mode search from its last *accepted* value
+//! rather than a cold `[0,...,0]` start. Only accepted trust-region steps write to the master
+//! cache — a rejected trial's evaluation reads the master cache but never mutates it, so no
+//! rollback logic is needed. Paired with a second, more consequential fix in
+//! `group_joint_mode_search` itself: every one of the logdet gradient's own `2*theta_dim`
+//! per-group re-solves was *already* warm-started (seeded from the unperturbed mode within the
+//! same closure evaluation) but used the plain `LineSearchMerit::ObjectiveValue`, whose
+//! exact-decrease requirement a warm-started search cannot satisfy in floating point — so those
+//! re-solves were silently burning their full `eta_max_iterations` budget on every call, the same
+//! stall pattern `occasion_execution.rs` already documents and works around with
+//! `LineSearchMerit::ObjectiveValueWithRoundoffSlack`.
+//!
+//! **What this did and did not fix, verified against the real MBMA trial-nested fixture**
+//! (`biomarker_meta_analysis.trial_nested.model.json`, 4 groups × 5 subjects, nonlinear
+//! `generic_ode` + `aggregate_likelihood`): before this phase, `mantra fit-group` did not finish
+//! in 15+ minutes at 15 iterations (killed, inconclusive — the merit stall above). After, 8
+//! iterations complete in ~9.5 minutes with the gradient norm dropping three orders of magnitude
+//! (1217 → 2109 → 777 → 115 → 15.0 → 23.8 → 8.6 → 0.82) — the pathological "never finishes"
+//! failure mode is gone and the fit is genuinely converging, not merely surviving. What remains is
+//! a real, separate cost: each iteration still costs on the order of a minute, so a full run to
+//! `RuntimePolicy::default()`'s gradient tolerance (`1e-5`) at this scale should still budget on
+//! the order of ten to twenty minutes, not the sub-second cost of the small closed-form synthetic
+//! model in `crates/mantra-fit/tests/group_fit.rs` — recorded here so phase 4b-ii-G's own
+//! real-fixture recovery run sizes its iteration/time budget accordingly rather than assuming this
+//! fix made the real fixture cheap outright.
 
 use mantra_data::SegmentedPopulation;
+use mantra_engine::group_execution::GroupModeCache;
 use mantra_engine::solve_cholesky;
 use mantra_information::{population_group_laplace_nll_closure, GroupPopulationClosure};
 use mantra_manifolds::MatrixFreeOperator;
@@ -126,11 +150,23 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
     let mut coordinates = read_coordinates(&model)?;
     let mut x_k = coordinates.to_vec();
 
-    let evaluate = |model: &ExecutableModelPlan| -> Result<GroupPopulationClosure> {
-        population_group_laplace_nll_closure(model, population, policy, config.logdet_step)
-    };
+    // Not captured by a persistent closure: the loop below needs to mutate `cache` after an
+    // accepted step while `evaluate` is still in scope, so `cache` is passed explicitly at each
+    // call site instead.
+    let mut cache = GroupModeCache::new();
+    let evaluate =
+        |model: &ExecutableModelPlan, cache: &GroupModeCache| -> Result<GroupPopulationClosure> {
+            population_group_laplace_nll_closure(
+                model,
+                population,
+                policy,
+                config.logdet_step,
+                Some(cache),
+            )
+        };
 
-    let mut current_closure = evaluate(&model)?;
+    let mut current_closure = evaluate(&model, &cache)?;
+    current_closure.record_modes(&mut cache);
     let mut current_obj = current_closure.objective;
     let (mut gradient, mut hessian) = derivatives_at_chart(&coordinates, &current_closure);
     // Identity metric (see module doc): `g_k`/`lower_k` are the identity matrix, so
@@ -187,8 +223,9 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
 
         let candidate_x: Vec<f64> = x_k.iter().zip(&eta).map(|(x, e)| x + e).collect();
         let candidate_coords = coordinates.with_vec(&candidate_x);
-        let trial = apply_coordinates(&model, &candidate_coords)
-            .and_then(|candidate_model| evaluate(&candidate_model).map(|c| (candidate_model, c)));
+        let trial = apply_coordinates(&model, &candidate_coords).and_then(|candidate_model| {
+            evaluate(&candidate_model, &cache).map(|c| (candidate_model, c))
+        });
 
         let mut step_accepted = false;
         let mut actual_reduction = 0.0;
@@ -214,6 +251,7 @@ unparented group-level random-effect block (issue #81 axis 1 phase 4b-ii+ scope)
                     x_k = candidate_x;
                     current_obj = candidate_obj;
                     current_closure = candidate_closure;
+                    current_closure.record_modes(&mut cache);
                     let (next_gradient, next_hessian) =
                         derivatives_at_chart(&coordinates, &current_closure);
                     gradient = next_gradient;

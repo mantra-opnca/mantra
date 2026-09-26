@@ -378,6 +378,53 @@ fn group_joint_mode_search_converges_to_a_genuine_local_minimum() {
 }
 
 #[test]
+fn warm_started_mode_search_converges_to_the_same_mode_as_a_cold_start() {
+    // Regression guard for issue #81 axis 1 phase 4b-ii-F: a warm start must switch to
+    // `LineSearchMerit::ObjectiveValueWithRoundoffSlack` (keyed off whether `seed` was actually
+    // usable, not merely present) or it stalls at its floor and burns the whole iteration budget
+    // without moving, converging to a *worse* point under a tight iteration cap than a cold start
+    // would reach.
+    let plan = group_model();
+    let s1 = subject("s1", [2.4, 0.9]);
+    let s2 = subject("s2", [2.0, 0.7]);
+    let members: Vec<&SubjectEvents> = vec![&s1, &s2];
+
+    let cold = group_joint_mode_search(&plan, &members, 1e-9, 50, solver(), None).unwrap();
+    assert!(cold.converged, "cold start expected to converge: {cold:?}");
+
+    // Warm-started from the cold start's own converged mode: an already-converged seed is the
+    // most stringent test of the roundoff-slack merit, since the plain merit's exact-decrease
+    // requirement is least representable exactly there.
+    let warm =
+        group_joint_mode_search(&plan, &members, 1e-9, 50, solver(), Some(&cold.mode)).unwrap();
+    assert!(warm.converged, "warm start expected to converge: {warm:?}");
+    assert!(
+        warm.iterations <= cold.iterations,
+        "a warm start seeded from the cold start's own mode should need at most as many \
+iterations: warm={} cold={}",
+        warm.iterations,
+        cold.iterations
+    );
+    for (w, c) in warm.mode.iter().zip(&cold.mode) {
+        assert!(
+            (w - c).abs() < 1e-6,
+            "warm and cold start should converge to the same mode: {w} vs {c}"
+        );
+    }
+
+    // A mismatched-dimension seed silently falls back to the zero start (existing contract) and
+    // must therefore keep the plain merit, not the roundoff-slack one -- confirm it still
+    // converges rather than being penalized by a merit meant only for a genuine warm start.
+    let bad_seed = vec![0.0; cold.mode.len() + 1];
+    let fallback =
+        group_joint_mode_search(&plan, &members, 1e-9, 50, solver(), Some(&bad_seed)).unwrap();
+    assert!(
+        fallback.converged,
+        "a dimension-mismatched seed must fall back to a cold start, not fail: {fallback:?}"
+    );
+}
+
+#[test]
 fn two_groups_with_different_data_converge_to_different_kappa_modes() {
     let plan = group_model();
     // Group "a": both subjects' observations sit well above group "b"'s -- their fitted CL_i

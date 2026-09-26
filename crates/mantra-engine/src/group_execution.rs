@@ -18,6 +18,8 @@
 //!
 //! Scope: a single, unparented group tier only (`group_membership::require_single_group_tier`).
 
+use std::collections::BTreeMap;
+
 use mantra_data::SubjectEvents;
 use mantra_model::{cholesky, ExecutableModelPlan, GenericOdeSolverPolicy};
 use mantra_types::Result;
@@ -31,6 +33,38 @@ use crate::{
     conditional_nll_with_group_joint_gradient_hessian, logdet_from_cholesky, solve_cholesky,
     SubjectModeCarrier,
 };
+
+/// Warm-start seeds for each group's own joint mode search (issue #81 axis 1 phase 4b-ii+): the
+/// last accepted `[kappa_g; eta_1..eta_m]` mode per group label, the group-hub sibling of
+/// `crate::occasion_population::OccasionSubjectModeCache`. A cold start (every trial re-solving
+/// from `[0,...,0]`) is correct but expensive on a real nonlinear cohort — an outer trust-region
+/// fitter re-evaluating nearby population parameters reuses the last accepted mode instead.
+#[derive(Debug, Clone, Default)]
+pub struct GroupModeCache {
+    modes: BTreeMap<String, Vec<f64>>,
+}
+
+impl GroupModeCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn seed_for(&self, group_label: &str) -> Option<&[f64]> {
+        self.modes.get(group_label).map(Vec::as_slice)
+    }
+
+    pub fn record(&mut self, group_label: String, mode: Vec<f64>) {
+        self.modes.insert(group_label, mode);
+    }
+
+    pub fn len(&self) -> usize {
+        self.modes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.modes.is_empty()
+    }
+}
 
 /// A converged (or iteration-capped) group joint mode search, mirroring
 /// `block_elimination::BlockEliminationResult`'s shape for the group-hub case.
@@ -233,9 +267,23 @@ pub fn group_joint_mode_search(
     let q = model.eta_dimension();
     let m = members.len();
     let n = r + m * q;
+    let warm_started = matches!(seed, Some(seed) if seed.len() == n);
     let start = match seed {
         Some(seed) if seed.len() == n => seed.to_vec(),
         _ => vec![0.0; n],
+    };
+    // A warm start begins where the remaining decrease in the conditional NLL is at or below
+    // floating-point resolution, so the plain objective-value merit backtracks every step to its
+    // floor and the search runs to its iteration cap without moving (`occasion_execution.rs`'s
+    // own `evaluate_subject_occasion_aware_laplace_detailed_and_period` documents the identical
+    // regime). A cold start converges before reaching that regime and keeps the plain merit, bit
+    // for bit. Keyed on whether `seed` was actually usable (dimension-matched), not merely
+    // present — a mismatched seed silently falls back to the zero start above and must keep the
+    // matching (plain) merit.
+    let merit = if warm_started {
+        LineSearchMerit::ObjectiveValueWithRoundoffSlack
+    } else {
+        LineSearchMerit::ObjectiveValue
     };
     let arrow = ArrowSchur::uniform(r, q, m);
     let outcome: NewtonModeOutcome = newton_mode_search(
@@ -244,7 +292,7 @@ pub fn group_joint_mode_search(
         tolerance,
         max_iterations,
         &arrow,
-        LineSearchMerit::ObjectiveValue,
+        merit,
         None,
     )?;
     let logdet = arrow.log_determinant(&outcome.carrier.hessian)?;
