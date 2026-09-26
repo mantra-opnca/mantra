@@ -38,6 +38,7 @@ use mantra_manifolds::SpdPoint;
 use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
 use mantra_types::{MantraError, Result, SubjectId};
 use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use crate::occasion_population_closure::add_spd_prior_block;
 use crate::population_conditional_nll_closure::{
@@ -87,7 +88,7 @@ pub fn group_model_at_theta(
 
 /// One group's own closure: its joint conditional mode, Laplace NLL, and the exact
 /// gradient/Hessian of its own contribution to the population `theta` objective.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GroupLaplaceClosure {
     pub group_label: String,
     pub member_subjects: Vec<SubjectId>,
@@ -332,7 +333,7 @@ pub fn population_group_laplace_nll_closure(
 /// The population-level reduction (see the module doc): `objective` is the sum of every group's
 /// own Laplace NLL, `gradient`/`hessian` the sum of every group's own conditional gradient/Hessian
 /// (plus each group's own logdet-gradient contribution folded into `gradient`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GroupPopulationClosure {
     pub objective: f64,
     pub gradient: Vec<f64>,

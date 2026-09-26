@@ -364,6 +364,24 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Fits a model with a single, unparented group-level random-effect block (issue #81 axis 1
+    /// phase 4b-ii-E) — a random effect shared *above* subject (e.g. one draw per study/site in a
+    /// meta-analysis), not the within-subject occasion/period nesting `fit-occasion` handles.
+    /// Experimental, mirroring `fit-occasion`'s own status: no uncertainty reporting or run-bundle
+    /// writing yet, and no warm-start caching (every trial re-solves every group's own mode from
+    /// a cold start).
+    FitGroup {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 30)]
+        max_iterations: usize,
+        #[arg(long, default_value_t = 1e-4)]
+        logdet_finite_difference_step: f64,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     VerifyBundle {
         bundle_dir: PathBuf,
         #[arg(long)]
@@ -2154,6 +2172,42 @@ fn run(cli: Cli) -> Result<()> {
             if output.is_some() || bundle.is_none() {
                 write_json(&result, output.as_deref())?;
             }
+        }
+        Command::FitGroup {
+            model: source,
+            events,
+            max_iterations,
+            logdet_finite_difference_step,
+            threads,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let plan = compile_checked(&package, &population)?;
+            anyhow::ensure!(
+                plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none(),
+                "mantra fit-group requires a compiled plan with exactly one, unparented \
+                 group-level random-effect block; use `mantra fit` for an eta-only model"
+            );
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let config = fit::group_fit::GroupFitConfig {
+                fit: fit::FitConfig {
+                    max_iterations,
+                    ..fit::FitConfig::default()
+                },
+                logdet_step: logdet_finite_difference_step,
+            };
+            let result = fit::group_fit::fit_trust_region_group_experimental(
+                &plan,
+                &population,
+                &policy,
+                &config,
+            )
+            .map_err(anyhow::Error::msg)?;
+            write_json(&result, output.as_deref())?;
         }
         Command::VerifyBundle { bundle_dir, output } => {
             let report = bundle::verify_run_bundle(&bundle_dir).map_err(anyhow::Error::msg)?;

@@ -8,10 +8,11 @@ pub mod geometric_uncertainty;
 #[doc(hidden)]
 pub mod geometric_uncertainty_occasion;
 #[doc(hidden)]
+pub mod group_fit;
+#[doc(hidden)]
 pub mod intrinsic_hessian;
 #[doc(hidden)]
 pub mod joint_simultaneous;
-#[doc(hidden)]
 pub mod occasion_fit;
 pub mod occasion_uncertainty;
 mod rbfgs;
@@ -547,6 +548,12 @@ pub(crate) struct JointCoordinates {
     /// established. Always immediately after `pi` in both `to_vec`/`to_theta_order_vec`, matching
     /// `theta_parameter_names`'s own `rho_log_cholesky` placement right after `pi_log_cholesky`.
     rho: Vec<f64>,
+    /// The group-level covariance `Sigma_group`'s log-Cholesky coordinates (issue #81 axis 1
+    /// phase 4b-ii-E); empty for a plan without a group-level block, the same "empty when absent"
+    /// convention `pi`/`rho` established. Always immediately after `rho` in both `to_vec`/
+    /// `to_theta_order_vec`, matching `theta_parameter_names`'s own `sigma_group_log_cholesky`
+    /// placement right after `rho_log_cholesky`.
+    sigma_group: Vec<f64>,
     residual: Vec<f64>,
     /// `population_mixture`'s `MixtureWeights::Fit` additive-log-ratio (`K - 1`) coordinates,
     /// via `mantra_manifolds::ProbabilitySimplexPoint` (issue #175); empty for `Fixed` weights or
@@ -578,15 +585,17 @@ impl JointCoordinates {
         }
     }
 
-    /// `[fixed; omega; pi; rho; residual; weights]` — `pi`/`rho`/`weights` are empty without an
-    /// occasion block / period block / `Fit`-weighted mixture, so this is the historical `[fixed;
-    /// omega; residual]` for every eta-only, non-mixture plan.
+    /// `[fixed; omega; pi; rho; sigma_group; residual; weights]` — `pi`/`rho`/`sigma_group`/
+    /// `weights` are empty without an occasion block / period block / group block / `Fit`-weighted
+    /// mixture, so this is the historical `[fixed; omega; residual]` for every eta-only,
+    /// non-mixture plan.
     pub(crate) fn to_vec(&self) -> Vec<f64> {
         let mut flat = Vec::with_capacity(
             self.fixed.len()
                 + self.omega.len()
                 + self.pi.len()
                 + self.rho.len()
+                + self.sigma_group.len()
                 + self.residual.len()
                 + self.weights.len(),
         );
@@ -594,6 +603,7 @@ impl JointCoordinates {
         flat.extend_from_slice(&self.omega);
         flat.extend_from_slice(&self.pi);
         flat.extend_from_slice(&self.rho);
+        flat.extend_from_slice(&self.sigma_group);
         flat.extend_from_slice(&self.residual);
         flat.extend_from_slice(&self.weights);
         flat
@@ -604,11 +614,12 @@ impl JointCoordinates {
         let o = self.omega.len();
         let k = self.pi.len();
         let u = self.rho.len();
+        let t = self.sigma_group.len();
         let r = self.residual.len();
         let w = self.weights.len();
         assert_eq!(
             flat.len(),
-            p + o + k + u + r + w,
+            p + o + k + u + t + r + w,
             "flat vector length must match coordinates"
         );
         JointCoordinates {
@@ -616,19 +627,20 @@ impl JointCoordinates {
             omega: flat[p..p + o].to_vec(),
             pi: flat[p + o..p + o + k].to_vec(),
             rho: flat[p + o + k..p + o + k + u].to_vec(),
-            residual: flat[p + o + k + u..p + o + k + u + r].to_vec(),
-            weights: flat[p + o + k + u + r..].to_vec(),
+            sigma_group: flat[p + o + k + u..p + o + k + u + t].to_vec(),
+            residual: flat[p + o + k + u + t..p + o + k + u + t + r].to_vec(),
+            weights: flat[p + o + k + u + t + r..].to_vec(),
         }
     }
 
     /// Flattens into `mantra-information`'s IFT closure order — `[fixed_log; residual_log;
-    /// omega_log_cholesky; pi_log_cholesky; rho_log_cholesky]` (`theta_parameter_names`/
-    /// `eta_theta_sensitivity` column order), followed by `weights` — deliberately *not*
-    /// [`Self::to_vec`]'s `[fixed; omega; residual]` order for the theta portion. Issue #138's
-    /// predictor-corrector multiplies `eta_theta_sensitivity` against a `theta` in this order;
-    /// using `to_vec`'s order here would silently swap the omega and residual sensitivity blocks.
-    /// `weights` has no corresponding `theta` slot at all (see this struct's own doc comment), so
-    /// it is simply appended.
+    /// omega_log_cholesky; pi_log_cholesky; rho_log_cholesky; sigma_group_log_cholesky]`
+    /// (`theta_parameter_names`/`eta_theta_sensitivity` column order), followed by `weights` —
+    /// deliberately *not* [`Self::to_vec`]'s `[fixed; omega; residual]` order for the theta
+    /// portion. Issue #138's predictor-corrector multiplies `eta_theta_sensitivity` against a
+    /// `theta` in this order; using `to_vec`'s order here would silently swap the omega and
+    /// residual sensitivity blocks. `weights` has no corresponding `theta` slot at all (see this
+    /// struct's own doc comment), so it is simply appended.
     pub(crate) fn to_theta_order_vec(&self) -> Vec<f64> {
         let mut flat = Vec::with_capacity(
             self.fixed.len()
@@ -636,6 +648,7 @@ impl JointCoordinates {
                 + self.omega.len()
                 + self.pi.len()
                 + self.rho.len()
+                + self.sigma_group.len()
                 + self.weights.len(),
         );
         flat.extend_from_slice(&self.fixed);
@@ -643,6 +656,7 @@ impl JointCoordinates {
         flat.extend_from_slice(&self.omega);
         flat.extend_from_slice(&self.pi);
         flat.extend_from_slice(&self.rho);
+        flat.extend_from_slice(&self.sigma_group);
         flat.extend_from_slice(&self.weights);
         flat
     }
@@ -719,6 +733,32 @@ pub(crate) fn rho_from_free_coordinates(
     Ok(model.expand_rho_like(&free.matrix))
 }
 
+/// The group-level (Sigma_group) analogue of [`pi_chart_point`] (issue #81 axis 1 phase 4b-ii-E):
+/// the log-Cholesky chart on a single, unparented group tier's own `Sigma_group` covariance. No
+/// held-parameter reduction (unlike `pi_chart_point`'s `free_pi_matrix`) — held-parameter requests
+/// already reject a group-bearing plan explicitly (`mantra_model::held::resolve_held_parameters`),
+/// so there is no held-group case for this chart to reduce. Returns `None` for a model with no
+/// group-level block, matching `pi_chart_point`'s own convention.
+pub(crate) fn sigma_group_chart_point(model: &ExecutableModelPlan) -> Result<Option<SpdPoint>> {
+    if model.group_chain.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(SpdPoint::new(
+        model.group_chain[0].sigma_group.clone(),
+    )?))
+}
+
+/// Inverse of [`sigma_group_chart_point`]'s coordinates: retracts `coordinates` (length
+/// `t * (t + 1) / 2`, `t = model.group_dimension()`) back to the full `t`-square natural
+/// `Sigma_group` matrix.
+pub(crate) fn sigma_group_from_free_coordinates(
+    model: &ExecutableModelPlan,
+    coordinates: &[f64],
+) -> Result<Vec<Vec<f64>>> {
+    let point = SpdPoint::from_coordinates(model.group_dimension(), coordinates)?;
+    Ok(point.matrix)
+}
+
 /// The `population_mixture` analogue of [`omega_chart_point`]/[`pi_chart_point`] (issue #175):
 /// the additive-log-ratio chart point on `mixture.weights.values()`, when weights are `Fit`.
 /// `Fixed` weights (including `gauss_hermite_cohort`'s own quadrature weights) return `None`, same
@@ -746,6 +786,10 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
         Some(point) => point.coordinates()?,
         None => Vec::new(),
     };
+    let sigma_group = match sigma_group_chart_point(model)? {
+        Some(point) => point.coordinates()?,
+        None => Vec::new(),
+    };
     let weights = match mixture_weight_chart_point(model)? {
         Some(point) => point.coordinates()?,
         None => Vec::new(),
@@ -755,6 +799,7 @@ pub(crate) fn read_coordinates(model: &ExecutableModelPlan) -> Result<JointCoord
         omega: omega_chart_point(model)?.coordinates()?,
         pi,
         rho,
+        sigma_group,
         residual: model.free_residual_log_coordinates(),
         weights,
     })
@@ -810,7 +855,20 @@ pub(crate) fn apply_coordinates(
         })?;
         with_pi.with_rho(&rho_matrix)?
     };
-    let with_residual = with_rho.with_free_residual_log_coordinates(&coordinates.residual)?;
+    let with_sigma_group = if coordinates.sigma_group.is_empty() {
+        with_rho
+    } else {
+        let sigma_group_matrix = sigma_group_from_free_coordinates(model, &coordinates.sigma_group)
+            .map_err(|error| {
+                MantraError::Numerical(format!(
+                    "Sigma_group log-Cholesky retraction failed at coordinates {:?}: {error}",
+                    coordinates.sigma_group
+                ))
+            })?;
+        with_rho.with_sigma_group(&sigma_group_matrix)?
+    };
+    let with_residual =
+        with_sigma_group.with_free_residual_log_coordinates(&coordinates.residual)?;
     if coordinates.weights.is_empty() {
         Ok(with_residual)
     } else {
@@ -846,6 +904,7 @@ fn step_joint(
         omega: axpy(&base.omega, &direction.omega, alpha),
         pi: axpy(&base.pi, &direction.pi, alpha),
         rho: axpy(&base.rho, &direction.rho, alpha),
+        sigma_group: axpy(&base.sigma_group, &direction.sigma_group, alpha),
         residual: axpy(&base.residual, &direction.residual, alpha),
         weights: axpy(&base.weights, &direction.weights, alpha),
     }
@@ -1547,6 +1606,10 @@ returned no weight block (issue #175)"
         omega: theta[p + r..p + r + o].to_vec(),
         pi: theta[p + r + o..p + r + o + k].to_vec(),
         rho: theta[p + r + o + k..].to_vec(),
+        // This closure family (`population_laplace_nll_implicit_*`) never produces a group-bearing
+        // `theta` -- `fit_with_optimizer` rejects a group-bearing plan before any optimizer using
+        // `full_gradient` is ever reached, so `base.sigma_group` is always empty here.
+        sigma_group: Vec::new(),
         weights: weight.unwrap_or_default(),
     })
 }
@@ -1610,6 +1673,7 @@ coordinates but the closure returned no weight block (issue #175)"
                 omega: theta[p + r..p + r + o].to_vec(),
                 pi: theta[p + r + o..p + r + o + k].to_vec(),
                 rho: theta[p + r + o + k..].to_vec(),
+                sigma_group: Vec::new(),
                 weights: weight.unwrap_or_default(),
             },
             SensitivityRecord::Mixture {
@@ -1648,6 +1712,7 @@ coordinates but the closure returned no weight block (issue #175)"
             omega: theta[p + r..p + r + o].to_vec(),
             pi: theta[p + r + o..p + r + o + k].to_vec(),
             rho: theta[p + r + o + k..].to_vec(),
+            sigma_group: Vec::new(),
             // Issue #175: unreachable with a nonempty weights block — the eta-predictor path is
             // explicitly rejected for a population_mixture plan (fit_rtr's own guard).
             weights: Vec::new(),
@@ -2761,8 +2826,10 @@ pub fn fit_natural_gradient(
             let residual_direction =
                 diagonal_direction(&gradient.residual, &residual_curvature, config.metric_ridge);
             debug_assert!(
-                gradient.pi.is_empty() && gradient.rho.is_empty(),
-                "descent optimizers reject occasion/period blocks"
+                gradient.pi.is_empty()
+                    && gradient.rho.is_empty()
+                    && gradient.sigma_group.is_empty(),
+                "descent optimizers reject occasion/period/group blocks"
             );
             // Issue #175: `mixture_weight_bhhh_metric`'s own doc comment explains why this is the
             // documented treatment rather than a closed-form expected-information block.
@@ -2781,6 +2848,7 @@ pub fn fit_natural_gradient(
                 omega: omega_direction,
                 pi: Vec::new(),
                 rho: Vec::new(),
+                sigma_group: Vec::new(),
                 residual: residual_direction,
                 weights: weight_direction,
             })
@@ -2815,6 +2883,11 @@ pub fn fit_euclidean(
                 omega: gradient.omega.iter().map(|value| value / scale).collect(),
                 pi: gradient.pi.iter().map(|value| value / scale).collect(),
                 rho: gradient.rho.iter().map(|value| value / scale).collect(),
+                sigma_group: gradient
+                    .sigma_group
+                    .iter()
+                    .map(|value| value / scale)
+                    .collect(),
                 residual: gradient
                     .residual
                     .iter()
@@ -2903,8 +2976,10 @@ pub fn fit_fisher(
                 config.metric_ridge,
             )?;
             debug_assert!(
-                gradient.pi.is_empty() && gradient.rho.is_empty(),
-                "descent optimizers reject occasion/period blocks"
+                gradient.pi.is_empty()
+                    && gradient.rho.is_empty()
+                    && gradient.sigma_group.is_empty(),
+                "descent optimizers reject occasion/period/group blocks"
             );
             let weight_direction = if gradient.weights.is_empty() {
                 Vec::new()
@@ -2921,6 +2996,7 @@ pub fn fit_fisher(
                 omega: omega_direction,
                 pi: Vec::new(),
                 rho: Vec::new(),
+                sigma_group: Vec::new(),
                 residual: residual_direction,
                 weights: weight_direction,
             })
@@ -3901,6 +3977,7 @@ mod tests {
             omega: vec![30.0, 31.0, 32.0],
             pi: Vec::new(),
             rho: Vec::new(),
+            sigma_group: Vec::new(),
             residual: vec![4.0],
             weights: Vec::new(),
         };

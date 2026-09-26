@@ -325,14 +325,15 @@ fn sample_parameter_draw(
     let omega = sample_diagonal_block(&base.omega, omega_curvature, rng)?;
     let residual = sample_diagonal_block(&base.residual, residual_curvature, rng)?;
     debug_assert!(
-        base.pi.is_empty() && base.rho.is_empty(),
-        "uncertainty simulation rejects occasion/period blocks"
+        base.pi.is_empty() && base.rho.is_empty() && base.sigma_group.is_empty(),
+        "uncertainty simulation rejects occasion/period/group blocks"
     );
     Ok(JointCoordinates {
         fixed,
         omega,
         pi: Vec::new(),
         rho: Vec::new(),
+        sigma_group: Vec::new(),
         residual,
         // Issue #175: uncertainty-aware simulation for a population_mixture model is a deferred
         // follow-up, not this session's scope — unreachable with a nonempty weights block today.
@@ -522,6 +523,7 @@ mod tests {
             omega: vec![0.0],
             pi: Vec::new(),
             rho: Vec::new(),
+            sigma_group: Vec::new(),
             residual: vec![0.0],
             weights: Vec::new(),
         };
