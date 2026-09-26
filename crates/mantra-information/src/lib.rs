@@ -47,6 +47,12 @@ pub use occasion_information::{
     OccasionExpectedInformationBlocks,
 };
 
+mod group_information;
+pub use group_information::{
+    group_expected_information_blocks_cached, group_fixed_information_at_zero,
+    GroupExpectedInformationBlocks,
+};
+
 mod mixture_information;
 pub use mixture_information::{
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
