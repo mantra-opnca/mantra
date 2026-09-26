@@ -89,6 +89,14 @@ pub struct GroupFitResult {
     /// variance at the final accepted point — computed as part of the fit's own objective/gradient
     /// loop, so surfacing it here is free.
     pub group_closures: Vec<mantra_information::GroupLaplaceClosure>,
+    /// Populated by an uncertainty orchestration layer, mirroring
+    /// [`crate::occasion_fit::OccasionFitResult::uncertainty`] — `mantra fit-group` adds this by
+    /// calling [`crate::group_uncertainty::estimate_group_parameter_uncertainty`] unless
+    /// `--no-uncertainty` is passed. `None` on a fit result that has not yet had uncertainty
+    /// estimated against it (`#[serde(default)]` keeps older bundled `GroupFitResult` JSON
+    /// deserializing).
+    #[serde(default)]
+    pub uncertainty: Option<crate::group_uncertainty::GroupParameterUncertaintyReport>,
 }
 
 /// `[fixed(p); residual(r); omega(o); sigma_group(t)]` (`theta` order) index of chart-order
@@ -350,5 +358,6 @@ this phase, see module doc)"
         boundary_diagnostics,
         group_count: current_closure.group_closures.len(),
         group_closures: current_closure.group_closures,
+        uncertainty: None,
     })
 }

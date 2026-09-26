@@ -157,7 +157,8 @@ fn group_linearization_at_conditional_mode(
             let mut value = 0.0;
             for k in 0..r {
                 for l in 0..r {
-                    value += kappa_columns[row][k] * model.group_chain[0].sigma_group[k][l]
+                    value += kappa_columns[row][k]
+                        * model.group_chain[0].sigma_group[k][l]
                         * kappa_columns[col][l];
                 }
             }
@@ -448,8 +449,10 @@ pub fn group_expected_information_blocks_cached(
                 }
                 derivatives.push(derivative);
             }
-            let (group_values, damping) =
-                variance_component_information_contribution(&linearization.covariance, &derivatives)?;
+            let (group_values, damping) = variance_component_information_contribution(
+                &linearization.covariance,
+                &derivatives,
+            )?;
             Ok((group_values, damping))
         })
         .collect::<Result<Vec<_>>>()?;
@@ -472,8 +475,15 @@ pub fn group_expected_information_blocks_cached(
         sigma_group_start,
         residual_start,
     );
-    let residual = sub_matrix(&values, residual_start, dimension, residual_start, dimension);
-    let omega_sigma_group_cross = sub_matrix(&values, 0, m_omega, sigma_group_start, residual_start);
+    let residual = sub_matrix(
+        &values,
+        residual_start,
+        dimension,
+        residual_start,
+        dimension,
+    );
+    let omega_sigma_group_cross =
+        sub_matrix(&values, 0, m_omega, sigma_group_start, residual_start);
     let omega_residual_cross = sub_matrix(&values, 0, m_omega, residual_start, dimension);
     let sigma_group_residual_cross = sub_matrix(
         &values,
@@ -757,7 +767,10 @@ mod tests {
 
     /// `n_groups` groups of two subjects each, deterministic (no RNG) DV values slightly jittered
     /// by group/subject index so no two subjects are numerically identical.
-    fn fixture(sigma_group_variance: f64, n_groups: usize) -> (ExecutableModelPlan, SegmentedPopulation) {
+    fn fixture(
+        sigma_group_variance: f64,
+        n_groups: usize,
+    ) -> (ExecutableModelPlan, SegmentedPopulation) {
         let model = group_model(sigma_group_variance);
         let mut subjects = Vec::new();
         let mut levels = Vec::new();
@@ -813,12 +826,19 @@ mod tests {
             expected_fim_eta_zero(&oracle, &population, 1e-4, policy.generic_ode_solver).unwrap();
         for (row_a, row_b) in blocks.fixed.iter().zip(eta_only_fixed.values.iter()) {
             for (a, b) in row_a.iter().zip(row_b.iter()) {
-                assert!((a - b).abs() < 1e-3 * b.abs().max(1.0), "fixed block: {a} vs eta-only {b}");
+                assert!(
+                    (a - b).abs() < 1e-3 * b.abs().max(1.0),
+                    "fixed block: {a} vs eta-only {b}"
+                );
             }
         }
 
         let eta_only_omega = expected_information_omega_log_cholesky_cached(
-            &oracle, &population, &policy, 1e-4, None,
+            &oracle,
+            &population,
+            &policy,
+            1e-4,
+            None,
         )
         .unwrap();
         for (row_a, row_b) in blocks.omega.iter().zip(eta_only_omega.values.iter()) {
@@ -864,12 +884,20 @@ mod tests {
             subjects: large_subjects,
             declarations: small_population.declarations.clone(),
         };
-        let small_blocks =
-            group_expected_information_blocks_cached(&small_model, &small_population, &policy, 1e-4)
-                .unwrap();
-        let large_blocks =
-            group_expected_information_blocks_cached(&small_model, &large_population, &policy, 1e-4)
-                .unwrap();
+        let small_blocks = group_expected_information_blocks_cached(
+            &small_model,
+            &small_population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
+        let large_blocks = group_expected_information_blocks_cached(
+            &small_model,
+            &large_population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
         assert!(
             large_blocks.sigma_group[0][0] > small_blocks.sigma_group[0][0],
             "6-subject group ({}) should carry more Sigma_group information than a 2-subject \
