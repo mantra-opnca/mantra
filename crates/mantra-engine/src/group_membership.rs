@@ -120,6 +120,23 @@ pub fn resolve_group_membership(
     })
 }
 
+/// Rejects, by name, a group-bearing plan with more than one declared tier or any `parent`
+/// reference (issue #81 axis 1 phase 4b-ii+). No production population-objective/information/fit
+/// entry point has evidence above a single (non-chained) group tier yet: the profiled two-level
+/// Laplace estimator phase 4a/4a-ii validated is exactly two levels deep (subject `eta` under one
+/// shared group `kappa_g`), and nothing has characterized a third level's own bias behavior. A
+/// no-op when `plan.group_chain` is empty or already exactly one unparented tier.
+pub fn require_single_group_tier(plan: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if plan.group_chain.len() > 1 || plan.group_chain.iter().any(|tier| tier.parent.is_some()) {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support a chained (multi-tier or parented) group-level \
+             random-effect block (issue #81 axis 1 phase 4b-ii+): only a single, unparented group \
+             tier is supported"
+        )));
+    }
+    Ok(())
+}
+
 /// A group-level tier's covariate must be a declared, time-invariant categorical covariate with
 /// forbidden missingness (issues #219/#220's own precedent): a group key must fully resolve for
 /// every subject and cannot itself vary within a subject's own record — a series-backed
@@ -407,6 +424,20 @@ mod tests {
         let population = population_with_covariates(&[("s1", &[("SITE", "S1")])], &["SITE"]);
         let membership = resolve_group_membership(&plan, &population).unwrap();
         assert_eq!(membership.tier_labels[0], vec!["S1"]);
+    }
+
+    #[test]
+    fn require_single_group_tier_passes_for_no_group_and_one_unparented_tier() {
+        require_single_group_tier(&plan_with_group_chain(&[]), "test").unwrap();
+        require_single_group_tier(&plan_with_group_chain(&[("SITE", None)]), "test").unwrap();
+    }
+
+    #[test]
+    fn require_single_group_tier_rejects_a_chained_model_by_name() {
+        let plan = plan_with_group_chain(&[("SITE", Some("STUDY")), ("STUDY", None)]);
+        let error = require_single_group_tier(&plan, "some_entry_point").unwrap_err();
+        assert!(error.to_string().contains("some_entry_point"), "{error}");
+        assert!(error.to_string().contains("chained"), "{error}");
     }
 
     #[test]
