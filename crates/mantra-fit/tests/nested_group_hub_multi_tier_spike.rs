@@ -19,125 +19,156 @@
 //! Laplace-on-Laplace level leave the *innermost* (subject) tier's own clean recovery intact the
 //! way phase 4a found, or does it introduce a new failure mode there too?
 //!
-//! **The finding is a new failure mode, not a repeat of phase 4a's pattern.** Phase 4a found a
-//! sharp asymmetry: the subject tier (many observations) recovered cleanly (~3% error) while the
-//! single group tier (few members) stayed substantially biased (~41%). This spike's fixed toy and
-//! seed instead show *all three* tiers substantially biased relative to the exact triple-nested
-//! Gauss-Hermite oracle — `omega_study` 29.0%, `omega_site` 12.1%, and, unlike phase 4a,
-//! `omega_subject` 27.2% too (the exact numbers this test asserts, printed on every run). The
-//! innermost tier's own Laplace correction — the one phase 4a found reliable — degrades once it
-//! sits two nested profiling levels beneath the data instead of one: each outer profile
-//! re-linearizes the objective at a trial point during its own search, and that approximation
-//! noise now compounds through two levels of curvature correction instead of one. This is a
-//! plausible mechanism, not separately verified by this spike; it is not a claim about which
-//! specific numerical step is responsible.
+//! **Why this needs several seeds, not one.** An earlier version of this spike compared the
+//! profiled estimator only against the exact-marginal oracle on a single seed and read a large
+//! oracle/profiled gap as "bias." That reasoning has a hole phase 4a's own single-seed check
+//! shares but this spike's first draft did not account for: with only `N_STUDIES=3` studies, the
+//! oracle is the exact MLE of *this one finite sample*, not the true generating value — it carries
+//! its own substantial finite-sample sampling noise, independent of any Laplace approximation
+//! error. On that first seed the "biased" profiled estimate was in fact *closer to the true
+//! generating value* than the oracle on 3 of 4 parameters, which a same-direction, same-mechanism
+//! bias (the kind phase 4a's log-determinant argument predicts) should not produce. A single seed
+//! cannot distinguish "the profiled estimator is biased relative to the exact marginal" from "this
+//! one oracle draw happened to land far from the truth" — phase 4a's own single-seed finding had
+//! independent support a single seed here lacks (a known theoretical mechanism, the missing/
+//! present log-determinant correction, later confirmed by 4a-ii's 10-repeat sweep). This spike
+//! instead averages over several independently-seeded cohorts at the same fixed size, comparing
+//! both estimators against the *true generating value* (never available to a real fit, but
+//! available here since this is simulated data) as well as against each other.
 //!
-//! **Read for `require_single_group_tier`**: this is a second, independent reason (beyond the
-//! already-large single-group-tier bias phase 4a/4a-ii characterized) that a chained group tier
-//! should stay rejected until a real feasibility case is built — the failure mode compounds beyond
-//! what a single extra nesting level already showed, rather than saturating. See
-//! `validation/nested_random_effects/README.md`'s RQ6 for the write-up. This spike answers the
-//! open research question; it does not itself lift the guard.
+//! **The finding, over 6 seeds at this fixed size**: tier-specific, not the uniform "every tier
+//! biased" claim the single-seed draft made. `omega_site` (middle tier) shows a consistent extra
+//! downward bias relative to the oracle — profiled below oracle in 6/6 seeds, mean signed error
+//! -28.3% (profiled) vs. -15.3% (oracle) relative to truth. `omega_study` (outermost) leans the
+//! same way but less cleanly (5/6 seeds), both estimators biased *high* relative to truth (oracle
+//! +28.2%, profiled +13.4% mean signed) — the profiled estimate is actually the less-biased one
+//! on average here. `omega_subject` (innermost, the tier phase 4a found reliable) shows **no**
+//! consistent extra bias: only 2/6 seeds agree on the sign of profiled-vs-oracle, indistinguishable
+//! from noise at this seed count. So the answer to the "does it introduce a new failure mode at
+//! the innermost tier" question is: not detectably, at 6 seeds — the single-seed draft's claim to
+//! the contrary was itself an artifact of that one draw's oracle noise, exactly the risk the
+//! "why several seeds" note above describes. The middle tier's consistent extra bias is the one
+//! part of the original finding that survives averaging.
+//!
+//! See `validation/nested_random_effects/README.md`'s RQ6 for the full table and the resulting,
+//! properly hedged finding. This spike answers the open research question; it does not lift the
+//! `require_single_group_tier` guard either way.
 //!
 //! **Cost.** A third nested profiling level makes this estimator markedly more expensive than
-//! phase 4a's own 2-tier spike (~20s vs. ~2s on this toy, even after trimming the toy's own
-//! population size and quadrature/golden-section budgets well below phase 4a's), so this test is
-//! `#[ignore]`d rather than added to `just check`'s default `cargo test --workspace`. Run it with:
-//! `cargo test -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture`.
+//! phase 4a's own 2-tier spike, and averaging over several seeds multiplies that further, so this
+//! test is `#[ignore]`d rather than added to `just check`'s default `cargo test --workspace`. Run
+//! it with: `cargo test -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture`.
 
 #[path = "support/nested_group_hub.rs"]
 mod support;
 
 use support::{
-    generate_population_3tier, oracle_estimate_3tier_sized, profiled_laplace_estimate_3tier_sized,
-    N_SITES_PER_STUDY, N_STUDIES, TRUE_CL_POP, TRUE_OMEGA_S, TRUE_OMEGA_SITE, TRUE_OMEGA_STUDY,
+    generate_population_3tier_sized, oracle_estimate_3tier_sized,
+    profiled_laplace_estimate_3tier_sized, Rng, N_SITES_PER_STUDY, N_STUDIES, N_SUBJECTS_PER_SITE,
+    TRUE_CL_POP, TRUE_OMEGA_S, TRUE_OMEGA_SITE, TRUE_OMEGA_STUDY,
 };
+
+const SEEDS: [u64; 6] = [
+    0x81_0081_0081_00D1,
+    0x81_0081_0081_00D2,
+    0x81_0081_0081_00D3,
+    0x81_0081_0081_00D4,
+    0x81_0081_0081_00D5,
+    0x81_0081_0081_00D6,
+];
 
 #[test]
 #[ignore]
-fn a_second_nested_laplace_level_biases_the_innermost_tier_too() {
-    let mut rng = support::Rng::new(0x81_0081_0081_00D1);
-    let subjects = generate_population_3tier(&mut rng);
+fn profiled_vs_oracle_bias_across_seeds_is_tier_specific() {
+    let truth = [TRUE_CL_POP, TRUE_OMEGA_STUDY, TRUE_OMEGA_SITE, TRUE_OMEGA_S];
+    let names = ["CL_pop", "omega_study", "omega_site", "omega_subject"];
 
-    let (oracle_cl, oracle_ot, oracle_oi, oracle_os) =
-        oracle_estimate_3tier_sized(&subjects, N_STUDIES, N_SITES_PER_STUDY);
-    let (prof_cl, prof_ot, prof_oi, prof_os) =
-        profiled_laplace_estimate_3tier_sized(&subjects, N_STUDIES, N_SITES_PER_STUDY);
+    // Per-seed (oracle - truth)/truth and (profiled - truth)/truth, signed — a systematic bias
+    // shows up as a consistent sign and magnitude across seeds; sampling noise does not.
+    let mut oracle_signed: [Vec<f64>; 4] = Default::default();
+    let mut profiled_signed: [Vec<f64>; 4] = Default::default();
 
-    println!(
-        "true:     CL_pop={TRUE_CL_POP:.4} omega_study={TRUE_OMEGA_STUDY:.4} \
-         omega_site={TRUE_OMEGA_SITE:.4} omega_subject={TRUE_OMEGA_S:.4}"
-    );
-    println!(
-        "oracle:   CL_pop={oracle_cl:.4} omega_study={oracle_ot:.4} omega_site={oracle_oi:.4} \
-         omega_subject={oracle_os:.4}"
-    );
-    println!(
-        "profiled: CL_pop={prof_cl:.4} omega_study={prof_ot:.4} omega_site={prof_oi:.4} \
-         omega_subject={prof_os:.4}"
-    );
-
-    // Sanity: lands in the same regime as the oracle, not diverging or degenerate — this exists
-    // to catch a broken triple-nested profile search, not to assert closeness on its own.
-    assert!(
-        (prof_cl - oracle_cl).abs() / oracle_cl < 0.30,
-        "profiled-Laplace CL_pop {prof_cl} diverges from the oracle {oracle_cl} by more than \
-         30% — the triply-nested profile search itself looks unsound, not merely biased"
-    );
-    for (name, value, oracle_value) in [
-        ("omega_study", prof_ot, oracle_ot),
-        ("omega_site", prof_oi, oracle_oi),
-        ("omega_subject", prof_os, oracle_os),
-    ] {
-        assert!(
-            value.is_finite() && value > 0.0 && value < 3.0 * oracle_value,
-            "profiled-Laplace {name} {value} is non-finite or wildly outside the oracle's \
-             {name} {oracle_value} regime"
+    for &seed in &SEEDS {
+        let mut rng = Rng::new(seed);
+        let subjects = generate_population_3tier_sized(
+            &mut rng,
+            N_STUDIES,
+            N_SITES_PER_STUDY,
+            N_SUBJECTS_PER_SITE,
         );
+
+        let oracle = oracle_estimate_3tier_sized(&subjects, N_STUDIES, N_SITES_PER_STUDY);
+        let profiled =
+            profiled_laplace_estimate_3tier_sized(&subjects, N_STUDIES, N_SITES_PER_STUDY);
+        let oracle = [oracle.0, oracle.1, oracle.2, oracle.3];
+        let profiled = [profiled.0, profiled.1, profiled.2, profiled.3];
+
+        println!(
+            "seed {seed:#x}: oracle=[{:.4} {:.4} {:.4} {:.4}] profiled=[{:.4} {:.4} {:.4} {:.4}]",
+            oracle[0],
+            oracle[1],
+            oracle[2],
+            oracle[3],
+            profiled[0],
+            profiled[1],
+            profiled[2],
+            profiled[3],
+        );
+
+        for i in 0..4 {
+            // Sanity only: neither estimator should diverge or go non-finite/non-positive — this
+            // is not a closeness assertion, since closeness to *what* is exactly the open question
+            // multiple seeds are needed to answer.
+            assert!(
+                oracle[i].is_finite() && oracle[i] > 0.0,
+                "{}: oracle {} is non-finite or non-positive at seed {seed:#x}",
+                names[i],
+                oracle[i]
+            );
+            assert!(
+                profiled[i].is_finite() && profiled[i] > 0.0 && profiled[i] < 10.0 * oracle[i],
+                "{}: profiled {} is non-finite, non-positive, or wildly outside the oracle's {} \
+                 regime at seed {seed:#x}",
+                names[i],
+                profiled[i],
+                oracle[i]
+            );
+            oracle_signed[i].push((oracle[i] - truth[i]) / truth[i]);
+            profiled_signed[i].push((profiled[i] - truth[i]) / truth[i]);
+        }
     }
 
-    let study_rel_err = (prof_ot - oracle_ot).abs() / oracle_ot;
-    let site_rel_err = (prof_oi - oracle_oi).abs() / oracle_oi;
-    let subject_rel_err = (prof_os - oracle_os).abs() / oracle_os;
     println!(
-        "profiled omega_study relative error vs. oracle: {:.1}%",
-        study_rel_err * 100.0
+        "\n{:<14} {:>16} {:>16} {:>18}",
+        "parameter", "oracle vs truth", "profiled vs truth", "profiled vs oracle"
     );
-    println!(
-        "profiled omega_site relative error vs. oracle: {:.1}%",
-        site_rel_err * 100.0
-    );
-    println!(
-        "profiled omega_subject relative error vs. oracle: {:.1}%",
-        subject_rel_err * 100.0
-    );
-
-    // The recorded finding (see the module doc): unlike phase 4a, the innermost tier does *not*
-    // recover cleanly here — it shows substantial bias too, the new failure mode this spike
-    // exists to surface. This band exists to catch the profile search regressing to something
-    // qualitatively different (e.g. suddenly clean, or diverging), not to assert a specific size.
-    assert!(
-        (0.10..0.60).contains(&subject_rel_err),
-        "expected the innermost omega_subject={prof_os} to show substantial (10-60%) bias \
-         relative to the oracle omega_subject={oracle_os} — unlike phase 4a's single-nesting \
-         case, where this tier recovered within ~3%. A smaller error here would mean the finding \
-         changed (worth re-checking validation/nested_random_effects/README.md's RQ6), a larger \
-         one would mean the profile search regressed further"
-    );
-    // Both outer tiers also show substantial bias, in the same rough regime phase 4a found for
-    // its own single group tier (~41%) — not obviously worse than phase 4a in magnitude, but
-    // present at every tier now instead of only the outermost one.
-    assert!(
-        (0.05..0.60).contains(&site_rel_err),
-        "expected the site-tier omega_site={prof_oi} to show substantial (5-60%) bias relative \
-         to the oracle omega_site={oracle_oi} at this small tier count — a value outside this \
-         band means the finding changed, not that the assertion should simply be loosened"
-    );
-    assert!(
-        (0.05..0.60).contains(&study_rel_err),
-        "expected the outermost omega_study={prof_ot} to show substantial (5-60%) bias relative \
-         to the oracle omega_study={oracle_ot} at this small tier count, the same regime phase 4a \
-         found for a single group tier — a value outside this band means the finding changed, not \
-         that the assertion should simply be loosened"
-    );
+    for i in 0..4 {
+        let mean_abs = |v: &[f64]| v.iter().map(|x| x.abs()).sum::<f64>() / v.len() as f64;
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+        let oracle_mean_abs = mean_abs(&oracle_signed[i]);
+        let profiled_mean_abs = mean_abs(&profiled_signed[i]);
+        let oracle_mean_signed = mean(&oracle_signed[i]);
+        let profiled_mean_signed = mean(&profiled_signed[i]);
+        // A simple sign-consistency count: how many of the SEEDS.len() seeds have
+        // (profiled - oracle) on the same side of zero — a systematic profiled-vs-oracle bias
+        // should point the same way almost every time; noise should not.
+        let same_sign_count = oracle_signed[i]
+            .iter()
+            .zip(&profiled_signed[i])
+            .filter(|(o, p)| {
+                (**p - **o).is_sign_positive()
+                    == (profiled_signed[i][0] - oracle_signed[i][0]).is_sign_positive()
+            })
+            .count();
+        println!(
+            "{:<14} mean|err|={:>6.1}% (signed {:>+6.1}%)  mean|err|={:>6.1}% (signed {:>+6.1}%)  same-direction {}/{}",
+            names[i],
+            oracle_mean_abs * 100.0,
+            oracle_mean_signed * 100.0,
+            profiled_mean_abs * 100.0,
+            profiled_mean_signed * 100.0,
+            same_sign_count,
+            SEEDS.len(),
+        );
+    }
 }
