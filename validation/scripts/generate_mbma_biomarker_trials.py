@@ -3,9 +3,14 @@
 
 Writes, under validation/mbma/fixtures/:
 
-  biomarker_meta_analysis.events.json   the published summaries of 30 trial arms
-  biomarker_meta_analysis.model.json    the model, started away from the truth
-  biomarker_meta_analysis.truth.json    the values that generated the data
+  biomarker_meta_analysis.events.json               the published summaries of 20 trial arms
+  biomarker_meta_analysis.model.json                the model, started away from the truth
+  biomarker_meta_analysis.naive.model.json          the naive "read every value as a mean" control
+  biomarker_meta_analysis.truth.json                the values that generated the data
+  biomarker_meta_analysis.trial_nested.events.json  the same scenario, redrawn with a real
+                                                     trial-level effect baked into the data
+  biomarker_meta_analysis.trial_nested.model.json   `.model.json` plus a declared trial-level block
+  biomarker_meta_analysis.trial_nested.truth.json   the values that generated the trial-nested data
 
 **The scenario.** A drug suppresses production of a biomarker. Each published arm reports the
 biomarker over time for a group of patients, not one patient — and, as real meta-analyses do, the
@@ -28,6 +33,23 @@ The patient-level data are drawn and summarised **here**, by scipy and numpy, ne
 simulation: each arm's underlying patients are drawn around that arm's true trajectory, censored at
 that trial's own LLOQ, and summarised the way its publication would. So the data owe nothing to the
 likelihood being fitted.
+
+**Trial-level variability (issue #81 axis 1).** `biomarker_meta_analysis.model.json`/
+`.naive.model.json` and their committed recovery evidence are untouched by this addition — same
+seed, same data-generating process as before. A **separate** scenario,
+`biomarker_meta_analysis.trial_nested.*`, redraws the same structure with an additional genuine
+trial-level draw `KAPPA_TRIAL` (one value per trial, shared by its 5 arms, nested inside each arm's
+own `ETA_R0` draw) baked into the data, and a model that declares it via a `TRIAL` categorical
+covariate and a group-level (`RandomEffectLevel::Group`) random-effect block — the motivating real
+meta-analysis scenario axis 1 was deferred to, reusing this worked example rather than a toy. It
+must be a separate dataset, not a superset flag on the same one: MANTRA's own execution/information/
+fit paths (`mantra_engine::simulate_subject` included) reject a group-bearing plan outright
+(`reject_group_level_random_effects`, issue #81 axis 1 phase 2) — so `.trial_nested.model.json`
+cannot be fit yet, and generating its data from the *original* dataset's RNG stream would silently
+retarget `.model.json`'s own committed recovery numbers at data whose extra variance component it
+cannot see (`OMEGA_R0` recovered high by design, not by defect). This fixture instead proves the
+extended model *compiles* and resolves group membership correctly, not that it fits; a recovery
+test is future work.
 """
 import json
 import pathlib
@@ -47,8 +69,14 @@ IC50 = 60.0
 KE = 0.15
 SIGMA_ADD = 12.0
 OMEGA_R0 = 0.15
+# Between-trial variability on the baseline (issue #81 axis 1), used only by the trial-nested
+# scenario below: one draw per trial, shared by its 5 arms, on top of each arm's own OMEGA_R0
+# draw. Not yet fit by any production path (Stage 2b rejects every group-level block outright), so
+# this is provenance for a future recovery test.
+OMEGA_TRIAL = 0.10
 # Starting values: every estimated parameter is off, and none by the same factor.
 START = {"R0": 135.0, "KOUT": 0.70, "IC50": 20.0, "SIGMA_ADD": 22.0, "OMEGA_R0": 0.22}
+TRIAL_START = dict(START, OMEGA_TRIAL=0.18)
 
 DOSES = [0.0, 10.0, 30.0, 100.0, 300.0]
 # Day 0 is the baseline every trial publishes before dosing; it is what pins `R0`.
@@ -60,6 +88,7 @@ MEAN_LLOQ = 40.0
 QUANTILE_LLOQ = 22.0
 ARM_SIZES = [64, 38, 120, 45, 86]
 SEED = 20260922
+TRIAL_NESTED_SEED = 20260930
 
 
 def trajectory(dose, r0, times):
@@ -90,96 +119,124 @@ def missing():
     return {"missing": "not_reported"}
 
 
-rng = np.random.default_rng(SEED)
-records = []
-arms = []
-row = 0
-for trial in range(TRIALS):
-    reports_quantiles = trial % 2 == 1
-    lloq = QUANTILE_LLOQ if reports_quantiles else MEAN_LLOQ
-    for index, dose in enumerate(DOSES):
-        arm = f"T{trial + 1:02d}-D{int(dose)}"
-        size = ARM_SIZES[(trial + index) % len(ARM_SIZES)]
-        # Each arm carries its own baseline: the between-arm variability the model's `ETA_R0`
-        # describes. A meta-analysis has no patient-level link between arms, so this is the level
-        # the random effect can be at.
-        baseline = R0 * np.exp(OMEGA_R0 * rng.standard_normal())
-        # The placebo arm has no dose record at all: a dose of nothing is not an event, and the
-        # drug compartment simply starts empty.
-        if dose > 0.0:
-            records.append(
+def generate(seed, include_trial_effect):
+    """Draws and summarises one full 4-trial x 5-arm scenario. `include_trial_effect` bakes a real
+    per-trial `kappa_trial` draw into each arm's baseline (issue #81 axis 1) and emits a `TRIAL`
+    covariate record per arm; the resulting `records`/`arms` are otherwise identical in shape."""
+    rng = np.random.default_rng(seed)
+    records = []
+    arms = []
+    row = 0
+    for trial in range(TRIALS):
+        reports_quantiles = trial % 2 == 1
+        lloq = QUANTILE_LLOQ if reports_quantiles else MEAN_LLOQ
+        trial_id = f"T{trial + 1:02d}"
+        # One draw per trial, shared by all 5 of its arms -- genuinely nests the arm-level
+        # baseline draw below inside a trial-level tier, unlike `ETA_R0` alone.
+        kappa_trial = OMEGA_TRIAL * rng.standard_normal() if include_trial_effect else 0.0
+        for index, dose in enumerate(DOSES):
+            arm = f"{trial_id}-D{int(dose)}"
+            size = ARM_SIZES[(trial + index) % len(ARM_SIZES)]
+            # Each arm carries its own baseline, on top of its trial's shared draw when one is
+            # requested: the between-arm variability the model's `ETA_R0` describes, nested (in
+            # the trial-nested scenario) within the between-trial variability `KAPPA_TRIAL`
+            # describes. A meta-analysis has no patient-level link between arms, so arm is the
+            # finest level a random effect can be at; trial is the coarsest this example
+            # demonstrates.
+            baseline = R0 * np.exp(kappa_trial + OMEGA_R0 * rng.standard_normal())
+            if include_trial_effect:
+                records.append(
+                    {
+                        "subject": arm,
+                        "time": 0.0,
+                        # A covariate value carries no "in force" semantics, so it never makes an
+                        # otherwise-unambiguous timestamp ambiguous even without an explicit order.
+                        "order": None,
+                        "source_row": row,
+                        "kind": "covariate_value",
+                        "covariate": "TRIAL",
+                        "value": trial_id,
+                    }
+                )
+                row += 1
+            # The placebo arm has no dose record at all: a dose of nothing is not an event, and
+            # the drug compartment simply starts empty.
+            if dose > 0.0:
+                records.append(
+                    {
+                        "subject": arm,
+                        "time": 0.0,
+                        # The baseline summary is measured before dosing, so it takes the earlier
+                        # slot and the dose the later one — stated explicitly, because they share
+                        # a time.
+                        "order": 1,
+                        "source_row": row,
+                        "kind": "dose",
+                        "administration": "iv",
+                        "amount": dose,
+                    }
+                )
+                row += 1
+            truth = trajectory(dose, baseline, TIMES)
+            for time, mean in zip(TIMES, truth):
+                sample = rng.normal(mean, SIGMA_ADD, size)
+                below = int((sample < lloq).sum())
+                statistics = {
+                    "n": float(size),
+                    "n_blq": float(below),
+                    "lloq": lloq,
+                }
+                if reports_quantiles:
+                    # A trial reporting quartiles can only do so while its first quartile is
+                    # above the assay's limit; the conditional-binomial term below relies on that
+                    # too, and the generator refuses to publish a summary its own data do not
+                    # support.
+                    q1 = quantile(sample, 0.25)
+                    if q1 <= lloq:
+                        raise SystemExit(
+                            f"arm {arm} at t={time} has its first quartile at or below the "
+                            "assay limit"
+                        )
+                    statistics["q1"] = q1
+                    statistics["q3"] = quantile(sample, 0.75)
+                    statistics["sd"] = missing()
+                    value = quantile(sample, 0.5)
+                else:
+                    retained = sample[sample >= lloq]
+                    if retained.size < 2:
+                        raise SystemExit(
+                            f"arm {arm} at t={time} retained fewer than two patients"
+                        )
+                    statistics["sd"] = float(retained.std(ddof=1))
+                    statistics["q1"] = missing()
+                    statistics["q3"] = missing()
+                    value = float(retained.mean())
+                records.append(
+                    {
+                        "subject": arm,
+                        "time": time,
+                        "order": 0 if time == 0.0 else None,
+                        "source_row": row,
+                        "kind": "aggregate_observation",
+                        "value": value,
+                        "statistics": statistics,
+                    }
+                )
+                row += 1
+            arms.append(
                 {
-                    "subject": arm,
-                    "time": 0.0,
-                    # The baseline summary is measured before dosing, so it takes the earlier slot
-                    # and the dose the later one — stated explicitly, because they share a time.
-                    "order": 1,
-                    "source_row": row,
-                    "kind": "dose",
-                    "administration": "iv",
-                    "amount": dose,
+                    "arm": arm,
+                    "trial": trial_id,
+                    "dose": dose,
+                    "size": size,
+                    "reports": "quantiles" if reports_quantiles else "mean",
+                    "lloq": lloq,
+                    **({"kappa_trial": kappa_trial} if include_trial_effect else {}),
+                    "baseline": baseline,
+                    "truth": list(map(float, truth)),
                 }
             )
-            row += 1
-        truth = trajectory(dose, baseline, TIMES)
-        for time, mean in zip(TIMES, truth):
-            sample = rng.normal(mean, SIGMA_ADD, size)
-            below = int((sample < lloq).sum())
-            statistics = {
-                "n": float(size),
-                "n_blq": float(below),
-                "lloq": lloq,
-            }
-            if reports_quantiles:
-                # A trial reporting quartiles can only do so while its first quartile is above the
-                # assay's limit; the conditional-binomial term below relies on that too, and the
-                # generator refuses to publish a summary its own data do not support.
-                q1 = quantile(sample, 0.25)
-                if q1 <= lloq:
-                    raise SystemExit(
-                        f"arm {arm} at t={time} has its first quartile at or below the assay limit"
-                    )
-                statistics["q1"] = q1
-                statistics["q3"] = quantile(sample, 0.75)
-                statistics["sd"] = missing()
-                value = quantile(sample, 0.5)
-            else:
-                retained = sample[sample >= lloq]
-                if retained.size < 2:
-                    raise SystemExit(f"arm {arm} at t={time} retained fewer than two patients")
-                statistics["sd"] = float(retained.std(ddof=1))
-                statistics["q1"] = missing()
-                statistics["q3"] = missing()
-                value = float(retained.mean())
-            records.append(
-                {
-                    "subject": arm,
-                    "time": time,
-                    "order": 0 if time == 0.0 else None,
-                    "source_row": row,
-                    "kind": "aggregate_observation",
-                    "value": value,
-                    "statistics": statistics,
-                }
-            )
-            row += 1
-        arms.append(
-            {
-                "arm": arm,
-                "dose": dose,
-                "size": size,
-                "reports": "quantiles" if reports_quantiles else "mean",
-                "lloq": lloq,
-                "baseline": baseline,
-                "truth": list(map(float, truth)),
-            }
-        )
-
-censored = [
-    record["statistics"]["n_blq"] / record["statistics"]["n"]
-    for record in records
-    if record["kind"] == "aggregate_observation"
-]
+    return records, arms
 
 
 def numeric(unit, lower=None):
@@ -189,26 +246,43 @@ def numeric(unit, lower=None):
     return value
 
 
-events = {
-    "schema_version": "mantra.events/v1alpha5",
-    "summary_statistics": [
-        # `n`, the BLQ count and the assay limit are reported by every trial; the summaries
-        # themselves are reported by one style or the other, and a trial that did not publish one
-        # *says so* rather than leaving the key out.
-        {"id": "n", "value": numeric("1", 1.0), "missingness": {"policy": "forbidden"}},
-        {"id": "n_blq", "value": numeric("1", 0.0), "missingness": {"policy": "forbidden"}},
-        {"id": "lloq", "value": numeric("ng/mL", 0.0), "missingness": {"policy": "forbidden"}},
-    ]
-    + [
-        {
-            "id": statistic,
-            "value": numeric("ng/mL", 0.0),
-            "missingness": {"policy": "explicit_states", "states": ["not_reported"]},
-        }
-        for statistic in ("sd", "q1", "q3")
-    ],
-    "records": records,
-}
+def events_document(records, include_trial_covariate):
+    document = {
+        "schema_version": "mantra.events/v1alpha5",
+        "summary_statistics": [
+            # `n`, the BLQ count and the assay limit are reported by every trial; the summaries
+            # themselves are reported by one style or the other, and a trial that did not
+            # publish one *says so* rather than leaving the key out.
+            {"id": "n", "value": numeric("1", 1.0), "missingness": {"policy": "forbidden"}},
+            {"id": "n_blq", "value": numeric("1", 0.0), "missingness": {"policy": "forbidden"}},
+            {"id": "lloq", "value": numeric("ng/mL", 0.0), "missingness": {"policy": "forbidden"}},
+        ]
+        + [
+            {
+                "id": statistic,
+                "value": numeric("ng/mL", 0.0),
+                "missingness": {"policy": "explicit_states", "states": ["not_reported"]},
+            }
+            for statistic in ("sd", "q1", "q3")
+        ],
+        "records": records,
+    }
+    if include_trial_covariate:
+        # Declared time-invariant categorical covariate naming which trial an arm belongs to
+        # (issue #81 axis 1): the group-level random-effect block's own key, resolved once per
+        # arm, never inferred.
+        document["covariates"] = [
+            {
+                "id": "TRIAL",
+                "value": {
+                    "type": "categorical",
+                    "levels": [f"T{t + 1:02d}" for t in range(TRIALS)],
+                },
+                "missingness": {"policy": "forbidden"},
+            }
+        ]
+    return document
+
 
 # ---- the model ---------------------------------------------------------------------------------
 
@@ -317,7 +391,7 @@ def naive_likelihood():
     }
 
 
-def model(values, likelihood=None):
+def model(values, likelihood=None, include_trial_block=False):
     error = {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}
     likelihood = likelihood or {
         "kind": "aggregate_likelihood",
@@ -358,6 +432,32 @@ def model(values, likelihood=None):
             },
         ],
     }
+    random_effects = [
+        {
+            "id": "BTV",
+            "effects": ["ETA_R0"],
+            "covariance": [[values.get("OMEGA_R0", OMEGA_R0) ** 2]],
+        }
+    ] + (
+        [
+            {
+                "id": "IOT",
+                "effects": ["KAPPA_TRIAL"],
+                "covariance": [[values.get("OMEGA_TRIAL", OMEGA_TRIAL) ** 2]],
+                "level": {"group": {"covariate": "TRIAL"}},
+            }
+        ]
+        if include_trial_block
+        else []
+    )
+    r0_random_effect = (
+        add(
+            op("random_effect", id="ETA_R0"),
+            op("random_effect", id="KAPPA_TRIAL"),
+        )
+        if include_trial_block
+        else op("random_effect", id="ETA_R0")
+    )
     return {
         "schema_version": "mantra.model-package/v1alpha5",
         "scientific_model": {
@@ -392,18 +492,12 @@ def model(values, likelihood=None):
                     "role": "residual",
                 },
             ],
-            "random_effects": [
-                {
-                    "id": "BTV",
-                    "effects": ["ETA_R0"],
-                    "covariance": [[values.get("OMEGA_R0", OMEGA_R0) ** 2]],
-                }
-            ],
+            "random_effects": random_effects,
             "individual_parameters": [
                 {
                     "id": "R0_i",
                     "unit": {"symbol": "ng/mL"},
-                    "expression": mul(fixed("R0"), op("exp", arg=op("random_effect", id="ETA_R0"))),
+                    "expression": mul(fixed("R0"), op("exp", arg=r0_random_effect)),
                 },
                 {"id": "KOUT_i", "unit": {"symbol": "1/d"}, "expression": fixed("KOUT")},
                 {"id": "IC50_i", "unit": {"symbol": "mg"}, "expression": fixed("IC50")},
@@ -446,37 +540,63 @@ def model(values, likelihood=None):
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-truth_values = {"R0": R0, "KOUT": KOUT, "IC50": IC50, "SIGMA_ADD": SIGMA_ADD}
-for name, payload in (
-    ("biomarker_meta_analysis.events.json", events),
-    ("biomarker_meta_analysis.model.json", model(START)),
-    ("biomarker_meta_analysis.naive.model.json", model(START, naive_likelihood())),
-    (
-        "biomarker_meta_analysis.truth.json",
-        {
-            "generator": "validation/scripts/generate_mbma_biomarker_trials.py",
-            "scipy": scipy.__version__,
-            "numpy": np.__version__,
-            "seed": SEED,
-            "ke": KE,
-            "omega_r0": OMEGA_R0,
-            "truth": truth_values,
-            "start": START,
-            "doses": DOSES,
-            "times": TIMES,
-            "mean_lloq": MEAN_LLOQ,
-            "quantile_lloq": QUANTILE_LLOQ,
-            "arms": arms,
-        },
-    ),
-):
-    (OUT / name).write_text(json.dumps(payload, indent=1) + "\n")
 
-summaries = [record for record in records if record["kind"] == "aggregate_observation"]
-quantile_arms = sum(1 for arm in arms if arm["reports"] == "quantiles")
-print(
-    f"wrote {OUT}/biomarker_meta_analysis.*: {len(arms)} arms "
-    f"({quantile_arms} reporting quartiles, {len(arms) - quantile_arms} reporting means), "
-    f"{len(summaries)} published summaries, censored fraction "
-    f"{min(censored):.0%}-{max(censored):.0%} (mean {np.mean(censored):.0%})"
-)
+
+def write_scenario(seed, include_trial_effect, suffix):
+    records, arms = generate(seed, include_trial_effect)
+    events = events_document(records, include_trial_covariate=include_trial_effect)
+    censored = [
+        record["statistics"]["n_blq"] / record["statistics"]["n"]
+        for record in records
+        if record["kind"] == "aggregate_observation"
+    ]
+    truth_values = {"R0": R0, "KOUT": KOUT, "IC50": IC50, "SIGMA_ADD": SIGMA_ADD}
+    start_values = TRIAL_START if include_trial_effect else START
+    truth = {
+        "generator": "validation/scripts/generate_mbma_biomarker_trials.py",
+        "scipy": scipy.__version__,
+        "numpy": np.__version__,
+        "seed": seed,
+        "ke": KE,
+        "omega_r0": OMEGA_R0,
+        "truth": truth_values,
+        "start": start_values,
+        "doses": DOSES,
+        "times": TIMES,
+        "mean_lloq": MEAN_LLOQ,
+        "quantile_lloq": QUANTILE_LLOQ,
+        "arms": arms,
+    }
+    if include_trial_effect:
+        truth["omega_trial"] = OMEGA_TRIAL
+    entries = [
+        (f"biomarker_meta_analysis{suffix}.events.json", events),
+        (
+            f"biomarker_meta_analysis{suffix}.model.json",
+            model(start_values, include_trial_block=include_trial_effect),
+        ),
+        (f"biomarker_meta_analysis{suffix}.truth.json", truth),
+    ]
+    if not include_trial_effect:
+        entries.append(
+            (
+                "biomarker_meta_analysis.naive.model.json",
+                model(start_values, naive_likelihood()),
+            )
+        )
+    for name, payload in entries:
+        (OUT / name).write_text(json.dumps(payload, indent=1) + "\n")
+
+    summaries = [record for record in records if record["kind"] == "aggregate_observation"]
+    quantile_arms = sum(1 for arm in arms if arm["reports"] == "quantiles")
+    label = f"biomarker_meta_analysis{suffix}"
+    print(
+        f"wrote {OUT}/{label}.*: {len(arms)} arms "
+        f"({quantile_arms} reporting quartiles, {len(arms) - quantile_arms} reporting means), "
+        f"{len(summaries)} published summaries, censored fraction "
+        f"{min(censored):.0%}-{max(censored):.0%} (mean {np.mean(censored):.0%})"
+    )
+
+
+write_scenario(SEED, include_trial_effect=False, suffix="")
+write_scenario(TRIAL_NESTED_SEED, include_trial_effect=True, suffix=".trial_nested")

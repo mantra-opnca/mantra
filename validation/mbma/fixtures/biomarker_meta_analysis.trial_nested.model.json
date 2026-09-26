@@ -1,0 +1,581 @@
+{
+ "schema_version": "mantra.model-package/v1alpha5",
+ "scientific_model": {
+  "id": "mbma-biomarker-meta-analysis",
+  "parameters": [
+   {
+    "id": "R0",
+    "value": 135.0,
+    "unit": {
+     "symbol": "ng/mL"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "KOUT",
+    "value": 0.7,
+    "unit": {
+     "symbol": "1/d"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "IC50",
+    "value": 20.0,
+    "unit": {
+     "symbol": "mg"
+    },
+    "domain": "positive",
+    "role": "structural"
+   },
+   {
+    "id": "SIGMA_ADD",
+    "value": 22.0,
+    "unit": {
+     "symbol": "ng/mL"
+    },
+    "domain": "positive",
+    "role": "residual"
+   }
+  ],
+  "random_effects": [
+   {
+    "id": "BTV",
+    "effects": [
+     "ETA_R0"
+    ],
+    "covariance": [
+     [
+      0.0484
+     ]
+    ]
+   },
+   {
+    "id": "IOT",
+    "effects": [
+     "KAPPA_TRIAL"
+    ],
+    "covariance": [
+     [
+      0.0324
+     ]
+    ],
+    "level": {
+     "group": {
+      "covariate": "TRIAL"
+     }
+    }
+   }
+  ],
+  "individual_parameters": [
+   {
+    "id": "R0_i",
+    "unit": {
+     "symbol": "ng/mL"
+    },
+    "expression": {
+     "op": "multiply",
+     "args": [
+      {
+       "op": "fixed",
+       "id": "R0"
+      },
+      {
+       "op": "exp",
+       "arg": {
+        "op": "add",
+        "args": [
+         {
+          "op": "random_effect",
+          "id": "ETA_R0"
+         },
+         {
+          "op": "random_effect",
+          "id": "KAPPA_TRIAL"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "KOUT_i",
+    "unit": {
+     "symbol": "1/d"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "KOUT"
+    }
+   },
+   {
+    "id": "IC50_i",
+    "unit": {
+     "symbol": "mg"
+    },
+    "expression": {
+     "op": "fixed",
+     "id": "IC50"
+    }
+   }
+  ],
+  "components": [
+   {
+    "kind": "generic_ode",
+    "id": "PD",
+    "compartments": [
+     "Drug",
+     "Biomarker"
+    ],
+    "derivatives": [
+     {
+      "op": "negate",
+      "arg": {
+       "op": "multiply",
+       "args": [
+        {
+         "op": "constant",
+         "value": 0.15
+        },
+        {
+         "op": "state",
+         "id": "Drug"
+        }
+       ]
+      }
+     },
+     {
+      "op": "multiply",
+      "args": [
+       {
+        "op": "individual",
+        "id": "KOUT_i"
+       },
+       {
+        "op": "subtract",
+        "left": {
+         "op": "divide",
+         "numerator": {
+          "op": "multiply",
+          "args": [
+           {
+            "op": "individual",
+            "id": "R0_i"
+           },
+           {
+            "op": "individual",
+            "id": "IC50_i"
+           }
+          ]
+         },
+         "denominator": {
+          "op": "add",
+          "args": [
+           {
+            "op": "individual",
+            "id": "IC50_i"
+           },
+           {
+            "op": "state",
+            "id": "Drug"
+           }
+          ]
+         }
+        },
+        "right": {
+         "op": "state",
+         "id": "Biomarker"
+        }
+       }
+      ]
+     }
+    ],
+    "dosing": {
+     "mode": "direct",
+     "dose_compartment": "Drug"
+    },
+    "initial_state": {
+     "Biomarker": {
+      "source": "individual",
+      "id": "R0_i"
+     }
+    }
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "biomarker",
+    "component": "PD",
+    "prediction": {
+     "compartment": {
+      "id": "Biomarker"
+     }
+    },
+    "likelihood": {
+     "kind": "aggregate_likelihood",
+     "terms": [
+      {
+       "id": "reported_mean",
+       "when": {
+        "op": "has_summary",
+        "id": "sd"
+       },
+       "observation": {
+        "kind": "value"
+       },
+       "likelihood": {
+        "kind": "mbma_truncated_summary",
+        "error": {
+         "kind": "additive_normal",
+         "sigma_add": "SIGMA_ADD"
+        },
+        "sample_size": "n",
+        "censoring": {
+         "count": "n_blq",
+         "threshold": "lloq"
+        }
+       }
+      },
+      {
+       "id": "reported_quartiles",
+       "when": {
+        "op": "has_summary",
+        "id": "q1"
+       },
+       "observation": {
+        "kind": "value"
+       },
+       "likelihood": {
+        "kind": "mbma_order_statistic_summary",
+        "error": {
+         "kind": "additive_normal",
+         "sigma_add": "SIGMA_ADD"
+        },
+        "sample_size": "n",
+        "quantiles": [
+         {
+          "probability": 0.25,
+          "statistic": "q1"
+         },
+         {
+          "probability": 0.5
+         },
+         {
+          "probability": 0.75,
+          "statistic": "q3"
+         }
+        ]
+       }
+      },
+      {
+       "id": "quartile_trial_blq_count",
+       "when": {
+        "op": "has_summary",
+        "id": "q1"
+       },
+       "observation": {
+        "kind": "summary",
+        "statistic": "n_blq"
+       },
+       "likelihood": {
+        "kind": "custom",
+        "parameters": [
+         "SIGMA_ADD"
+        ],
+        "observed_nll": {
+         "op": "negate",
+         "arg": {
+          "op": "add",
+          "args": [
+           {
+            "op": "subtract",
+            "left": {
+             "op": "subtract",
+             "left": {
+              "op": "lgamma",
+              "arg": {
+               "op": "add",
+               "args": [
+                {
+                 "op": "subtract",
+                 "left": {
+                  "op": "multiply",
+                  "args": [
+                   {
+                    "op": "constant",
+                    "value": 0.25
+                   },
+                   {
+                    "op": "add",
+                    "args": [
+                     {
+                      "op": "summary",
+                      "id": "n"
+                     },
+                     {
+                      "op": "constant",
+                      "value": 1.0
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 "right": {
+                  "op": "constant",
+                  "value": 1.0
+                 }
+                },
+                {
+                 "op": "constant",
+                 "value": 1.0
+                }
+               ]
+              }
+             },
+             "right": {
+              "op": "lgamma",
+              "arg": {
+               "op": "add",
+               "args": [
+                {
+                 "op": "observation"
+                },
+                {
+                 "op": "constant",
+                 "value": 1.0
+                }
+               ]
+              }
+             }
+            },
+            "right": {
+             "op": "lgamma",
+             "arg": {
+              "op": "add",
+              "args": [
+               {
+                "op": "subtract",
+                "left": {
+                 "op": "subtract",
+                 "left": {
+                  "op": "multiply",
+                  "args": [
+                   {
+                    "op": "constant",
+                    "value": 0.25
+                   },
+                   {
+                    "op": "add",
+                    "args": [
+                     {
+                      "op": "summary",
+                      "id": "n"
+                     },
+                     {
+                      "op": "constant",
+                      "value": 1.0
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 "right": {
+                  "op": "constant",
+                  "value": 1.0
+                 }
+                },
+                "right": {
+                 "op": "observation"
+                }
+               },
+               {
+                "op": "constant",
+                "value": 1.0
+               }
+              ]
+             }
+            }
+           },
+           {
+            "op": "multiply",
+            "args": [
+             {
+              "op": "observation"
+             },
+             {
+              "op": "subtract",
+              "left": {
+               "op": "log_ndtr",
+               "arg": {
+                "op": "divide",
+                "numerator": {
+                 "op": "subtract",
+                 "left": {
+                  "op": "summary",
+                  "id": "lloq"
+                 },
+                 "right": {
+                  "op": "prediction"
+                 }
+                },
+                "denominator": {
+                 "op": "fixed",
+                 "id": "SIGMA_ADD"
+                }
+               }
+              },
+              "right": {
+               "op": "log_ndtr",
+               "arg": {
+                "op": "divide",
+                "numerator": {
+                 "op": "subtract",
+                 "left": {
+                  "op": "summary",
+                  "id": "q1"
+                 },
+                 "right": {
+                  "op": "prediction"
+                 }
+                },
+                "denominator": {
+                 "op": "fixed",
+                 "id": "SIGMA_ADD"
+                }
+               }
+              }
+             }
+            ]
+           },
+           {
+            "op": "multiply",
+            "args": [
+             {
+              "op": "subtract",
+              "left": {
+               "op": "subtract",
+               "left": {
+                "op": "multiply",
+                "args": [
+                 {
+                  "op": "constant",
+                  "value": 0.25
+                 },
+                 {
+                  "op": "add",
+                  "args": [
+                   {
+                    "op": "summary",
+                    "id": "n"
+                   },
+                   {
+                    "op": "constant",
+                    "value": 1.0
+                   }
+                  ]
+                 }
+                ]
+               },
+               "right": {
+                "op": "constant",
+                "value": 1.0
+               }
+              },
+              "right": {
+               "op": "observation"
+              }
+             },
+             {
+              "op": "subtract",
+              "left": {
+               "op": "log",
+               "arg": {
+                "op": "subtract",
+                "left": {
+                 "op": "exp",
+                 "arg": {
+                  "op": "log_ndtr",
+                  "arg": {
+                   "op": "divide",
+                   "numerator": {
+                    "op": "subtract",
+                    "left": {
+                     "op": "summary",
+                     "id": "q1"
+                    },
+                    "right": {
+                     "op": "prediction"
+                    }
+                   },
+                   "denominator": {
+                    "op": "fixed",
+                    "id": "SIGMA_ADD"
+                   }
+                  }
+                 }
+                },
+                "right": {
+                 "op": "exp",
+                 "arg": {
+                  "op": "log_ndtr",
+                  "arg": {
+                   "op": "divide",
+                   "numerator": {
+                    "op": "subtract",
+                    "left": {
+                     "op": "summary",
+                     "id": "lloq"
+                    },
+                    "right": {
+                     "op": "prediction"
+                    }
+                   },
+                   "denominator": {
+                    "op": "fixed",
+                    "id": "SIGMA_ADD"
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "right": {
+               "op": "log_ndtr",
+               "arg": {
+                "op": "divide",
+                "numerator": {
+                 "op": "subtract",
+                 "left": {
+                  "op": "summary",
+                  "id": "q1"
+                 },
+                 "right": {
+                  "op": "prediction"
+                 }
+                },
+                "denominator": {
+                 "op": "fixed",
+                 "id": "SIGMA_ADD"
+                }
+               }
+              }
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "data_bindings": [],
+ "capability_requirements": [],
+ "extensions": {}
+}

@@ -432,3 +432,85 @@ fn the_committed_biomarker_meta_analysis_scores_both_reporting_styles() {
         less_censored - baseline
     );
 }
+
+/// Issue #81 axis 1 phase 3: `biomarker_meta_analysis.trial_nested.model.json` extends the same
+/// worked example with a real trial-level `KAPPA_TRIAL` block, nesting the 20 arms under their 4
+/// trials via a declared `TRIAL` categorical covariate — the real meta-analysis scenario axis 1
+/// was deferred to, rather than a toy. It is scored against its own separate
+/// `biomarker_meta_analysis.trial_nested.events.json`, redrawn with a genuine trial-level effect
+/// baked into the data — not the plain `.events.json` `.model.json`/`.naive.model.json` use, whose
+/// own committed recovery evidence must stay pinned to data with no such component (see the
+/// generator's own module doc). This proves the extended model *compiles* (a genuine
+/// `CompiledGroupTier`, not the phase-1 rejection) and that cross-subject group membership
+/// resolves to exactly the right structure against the real population: 4 groups of 5 arms each,
+/// correctly labelled. It does not simulate or fit the model — every execution/information/fit
+/// entry point still rejects a group-bearing plan outright (issue #81 axis 1 phase 2), which is
+/// exactly why this fixture is a separate file from `.model.json`/`.naive.model.json` rather than
+/// a replacement.
+#[test]
+fn mbma_biomarker_trial_group_block_compiles_and_resolves_membership() {
+    let directory =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../validation/mbma/fixtures");
+    let plan = load_model_package(
+        std::fs::read(directory.join("biomarker_meta_analysis.trial_nested.model.json"))
+            .unwrap()
+            .as_slice(),
+    )
+    .unwrap()
+    .package
+    .compile()
+    .expect("the trial-nested worked example compiles");
+    assert_eq!(plan.group_chain.len(), 1, "exactly one group-level tier");
+    let tier = &plan.group_chain[0];
+    assert_eq!(tier.covariate, mantra_model::SemanticId("TRIAL".into()));
+    assert_eq!(tier.parent, None);
+    assert_eq!(
+        tier.group_effect_ids,
+        [mantra_model::SemanticId("KAPPA_TRIAL".into())]
+    );
+
+    let document = load_event_document(
+        std::fs::read(directory.join("biomarker_meta_analysis.trial_nested.events.json"))
+            .unwrap()
+            .as_slice(),
+    )
+    .unwrap()
+    .document;
+    let population = compile_event_document(&document).unwrap();
+    assert_eq!(population.subjects.len(), 20, "20 published arms");
+
+    let membership = mantra_engine::group_membership::resolve_group_membership(&plan, &population)
+        .expect("group membership resolves against the real population");
+    assert_eq!(
+        membership.tier_labels,
+        vec![vec![
+            "T01".to_string(),
+            "T02".to_string(),
+            "T03".to_string(),
+            "T04".to_string(),
+        ]]
+    );
+    assert_eq!(membership.subject_group_path.len(), 20);
+    let mut arms_per_trial: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    for path in membership.subject_group_path.values() {
+        assert_eq!(path.len(), 1);
+        *arms_per_trial.entry(path[0].clone()).or_default() += 1;
+    }
+    assert_eq!(
+        arms_per_trial,
+        std::collections::BTreeMap::from([
+            ("T01".to_string(), 5),
+            ("T02".to_string(), 5),
+            ("T03".to_string(), 5),
+            ("T04".to_string(), 5),
+        ])
+    );
+    // Every arm's own trial label agrees with the subject id's own `T{trial:02d}-D{dose}` prefix
+    // (double-checking the resolution, not just its shape) — the arm belongs to the trial its own
+    // name says it does.
+    for (subject, path) in &membership.subject_group_path {
+        let expected_prefix = &subject.0[..3];
+        assert_eq!(&path[0], expected_prefix, "subject {}", subject.0);
+    }
+}

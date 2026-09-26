@@ -257,6 +257,23 @@ The control is the same structural model and the same data scored the way standa
 ![Biomarker meta-analysis](assets/mbma-biomarker-meta-analysis.png)
 <!-- example:end -->
 
+**Trial-level variability (issue #81 axis 1).** The 20 arms above draw their `ETA_R0` baseline
+independently even within a trial — real between-trial heterogeneity is not modeled at all here.
+A separate scenario, `biomarker_meta_analysis.trial_nested.*` (own model, own redrawn events,
+`generate_mbma_biomarker_trials.py`), nests the same 20 arms under their 4 trials via a genuine
+trial-level draw `KAPPA_TRIAL`, declared through a `TRIAL` categorical covariate and a group-level
+random-effect block — the real meta-analysis scenario axis 1 was deferred to, reusing this worked
+example rather than a toy (`validation/nested_random_effects/README.md`'s stage table). It is a
+separate dataset and model, not a superset flag on this one: every execution/information/fit entry
+point still rejects a group-bearing plan outright (`reject_group_level_random_effects`, issue #81
+axis 1 phase 2), so `.trial_nested.model.json` cannot be fit yet, and the recovery table above must
+stay pinned to data with no trial-level component or its own numbers would silently go stale. The
+trial-nested fixture proves the extended model *compiles* and resolves group membership to exactly
+the right structure (4 groups of 5 arms each) against the real population
+(`crates/mantra-engine/tests/aggregate_term_guards.rs`'s
+`mbma_biomarker_trial_group_block_compiles_and_resolves_membership`); a recovery test is future
+work.
+
 ## Stage 4: the derivation
 
 The motivating composite is the joint likelihood of a reported mean and SD when part of the
