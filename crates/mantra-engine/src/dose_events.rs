@@ -828,6 +828,24 @@ pub(crate) mod styles {
         ))
     }
 
+    /// Group-aware sibling of `joint_second_order` (issue #81 axis 1 phase 4b-ii-A), joint
+    /// `[fixed_log; eta; group]` coordinate.
+    pub fn joint_second_order_with_group(
+        model: &ExecutableModelPlan,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Option<DoseContext<SecondOrderDual>> {
+        if !resolves_doses_at_execution(model) {
+            return None;
+        }
+        let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
+        Some(DoseContext::new(
+            fixed,
+            random,
+            model.fixed_parameter_ids.len() + model.eta_ids.len() + group.len(),
+        ))
+    }
+
     pub fn joint_higher_order(
         model: &ExecutableModelPlan,
         eta: &[f64],

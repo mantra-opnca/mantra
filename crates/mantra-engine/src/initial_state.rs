@@ -126,6 +126,24 @@ pub(crate) fn joint_second_order(
     )
 }
 
+/// Group-aware sibling of [`joint_second_order`] (issue #81 axis 1 phase 4b-ii-A): second-order
+/// style over the joint `[fixed_log; eta; group]` coordinate.
+pub(crate) fn joint_second_order_with_group(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    group: &[f64],
+) -> Result<InitialAmounts<SecondOrderDual>> {
+    if model.initial_state.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
+    model.initial_state_forward(
+        &fixed,
+        &random,
+        model.fixed_parameter_ids.len() + model.eta_ids.len() + group.len(),
+    )
+}
+
 /// Higher-order style over the joint coordinate (plus the optional direction column).
 pub(crate) fn joint_higher_order(
     model: &ExecutableModelPlan,

@@ -6104,6 +6104,20 @@ pub(crate) fn seed_joint_second_order(
     model.seed_joint_second_order(eta, None, None, None, &[])
 }
 
+/// Group-aware sibling of `seed_joint_second_order` — thin alias for
+/// `ExecutableModelPlan::seed_joint_second_order`'s own `group` parameter (issue #81 axis 1 phase
+/// 4b-ii-A).
+pub(crate) fn seed_joint_second_order_with_group(
+    model: &ExecutableModelPlan,
+    eta: &[f64],
+    group: &[f64],
+) -> (
+    BTreeMap<SemanticId, SecondOrderDual>,
+    BTreeMap<SemanticId, SecondOrderDual>,
+) {
+    model.seed_joint_second_order(eta, None, None, Some(group), &[])
+}
+
 /// Seeds fixed effects and every eta as `SecondOrderDual` at dimension `q + 1` for the theta-
 /// directional mixed second-order cross term — thin alias for
 /// `ExecutableModelPlan::seed_eta_second_order_theta_directional` (issue #214).

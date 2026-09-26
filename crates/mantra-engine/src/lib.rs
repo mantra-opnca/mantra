@@ -854,6 +854,18 @@ pub(crate) trait KernelDispatch {
         eta: &[f64],
         generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>>;
+    /// Group-aware sibling of `simulate_subject_with_joint_second_order_sensitivities` (issue #81
+    /// axis 1 phase 4b-ii-A): exact gradient/Hessian in the joint `[fixed_log; eta; group]`
+    /// coordinate — the prerequisite `conditional_nll_with_group_joint_gradient_hessian` needs to
+    /// compute a subject's own joint Hessian including its resolved group vector.
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>>;
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -1153,6 +1165,65 @@ impl KernelDispatch for OneCompartmentLinearDispatch {
         )
         .collect())
     }
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
+        {
+            model
+        } else {
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
+            &bound
+        };
+        let individual =
+            covariate_model.joint_second_order_individual_values_with_group(eta, group)?;
+        let cl = individual.clearance;
+        let v = individual.volume;
+        let ka = individual.absorption_rate;
+        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
+        let dose_context = dose_events::styles::joint_second_order_with_group(model, eta, group);
+        let recompute = |covariate_values: &ActiveCovariates| -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
+            let individual = model
+                .with_covariates(&covariate_values.numeric)?
+                .with_categorical_covariates(&covariate_values.categorical)?
+                .joint_second_order_individual_values_with_group(eta, group)?;
+            Ok((individual.clearance, individual.volume, individual.absorption_rate))
+        };
+        Ok(simulate_subject_forward(
+            model,
+            subject,
+            cl,
+            v,
+            ka,
+            &initial,
+            dose_context.as_ref(),
+            breakpoints,
+            categorical_breakpoints,
+            active_covariates,
+            &recompute,
+        )?
+        .into_iter()
+        .map(
+            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                prediction,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            },
+        )
+        .collect())
+    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -1389,6 +1460,36 @@ impl KernelDispatch for GenericOdeDispatch {
         )?
         .into_iter()
         .map(|(prediction, dual)| PredictionJointHigherOrderSensitivity { prediction, dual })
+        .collect())
+    }
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        // Same widened-`random`-map pattern as `simulate_subject_with_group`'s own comment above:
+        // `initial_state_forward`/every ODE leaf resolves a group id exactly like any other,
+        // no solver-level change needed (issue #81 axis 1 phase 4b-ii-A).
+        let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
+        Ok(ode::simulate_subject_ode_forward_second_order(
+            model,
+            subject,
+            &fixed,
+            &random,
+            generic_ode_solver,
+            telemetry::SolveOrder::Second,
+        )?
+        .into_iter()
+        .map(
+            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                prediction,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            },
+        )
         .collect())
     }
 }
@@ -1684,6 +1785,68 @@ impl KernelDispatch for MammillaryLinearDispatch {
         )
         .collect())
     }
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        let CompiledComponent::MammillaryLinear(kernel) = &model.kernel else {
+            unreachable!("kernel_dispatch only calls this for a MammillaryLinear plan")
+        };
+        let (breakpoints, categorical_breakpoints, active_covariates) =
+            initial_series_covariate_state(model, subject)?;
+        let bound;
+        let covariate_model = if model.series_backed_covariates.is_empty()
+            && model.series_backed_categorical_covariates.is_empty()
+            && model.has_covariate_occurred_series.is_empty()
+        {
+            model
+        } else {
+            bound = model
+                .with_covariates(&active_covariates.numeric)?
+                .with_categorical_covariates(&active_covariates.categorical)?;
+            &bound
+        };
+        let values = covariate_model.joint_second_order_mammillary_values_with_group(eta, group)?;
+        let (central_cl, central_v, peripherals, depots, absorption_values) =
+            mammillary::unpack(values, kernel);
+        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
+        let recompute =
+            |covariate_values: &ActiveCovariates| -> Result<MammillaryValues<SecondOrderDual>> {
+                let values = model
+                    .with_covariates(&covariate_values.numeric)?
+                    .with_categorical_covariates(&covariate_values.categorical)?
+                    .joint_second_order_mammillary_values_with_group(eta, group)?;
+                Ok(mammillary::unpack(values, kernel))
+            };
+        Ok(mammillary::simulate_subject_forward(
+            model,
+            subject,
+            central_cl,
+            central_v,
+            peripherals,
+            depots,
+            absorption_values,
+            &initial,
+            dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
+            breakpoints,
+            categorical_breakpoints,
+            active_covariates,
+            &recompute,
+        )?
+        .into_iter()
+        .map(
+            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                prediction,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            },
+        )
+        .collect())
+    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -1900,6 +2063,36 @@ impl KernelDispatch for OneCompartmentMichaelisMentenDispatch {
         )
         .collect())
     }
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        let values = model.joint_second_order_michaelis_menten_values_with_group(eta, group)?;
+        let (vmax, km, volume) = michaelis_menten::unpack(values);
+        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
+        Ok(michaelis_menten::simulate_subject_forward(
+            model,
+            subject,
+            vmax,
+            km,
+            volume,
+            &initial,
+            dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
+        )?
+        .into_iter()
+        .map(
+            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                prediction,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            },
+        )
+        .collect())
+    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -2068,6 +2261,36 @@ impl KernelDispatch for OneCompartmentZeroOrderEliminationDispatch {
             volume,
             &initial,
             dose_events::styles::joint_second_order(model, eta).as_ref(),
+        )?
+        .into_iter()
+        .map(
+            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                prediction,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            },
+        )
+        .collect())
+    }
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        let values =
+            model.joint_second_order_zero_order_elimination_values_with_group(eta, group)?;
+        let (k0, volume) = zero_order_elimination::unpack(values);
+        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
+        Ok(zero_order_elimination::simulate_subject_forward(
+            model,
+            subject,
+            k0,
+            volume,
+            &initial,
+            dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
         )?
         .into_iter()
         .map(
@@ -2273,6 +2496,38 @@ impl KernelDispatch for TransitAbsorptionLinearDispatch {
         )
         .collect())
     }
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        let values = model.joint_second_order_transit_absorption_values_with_group(eta, group)?;
+        let initial = initial_state::joint_second_order_with_group(model, eta, group)?;
+        Ok(transit_absorption::simulate_subject_forward(
+            model,
+            subject,
+            values.central_clearance,
+            values.central_volume,
+            values.peripherals,
+            values.transit_rate,
+            values.transit_shape,
+            values.bioavailability,
+            &initial,
+            dose_events::styles::joint_second_order_with_group(model, eta, group).as_ref(),
+        )?
+        .into_iter()
+        .map(
+            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                prediction,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            },
+        )
+        .collect())
+    }
     #[allow(clippy::too_many_arguments)]
     fn simulate_subject_with_joint_derivatives_through_order_directed(
         &self,
@@ -2422,6 +2677,32 @@ impl KernelDispatch for MatrixExponentialDispatch {
         _generic_ode_solver: GenericOdeSolverPolicy,
     ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
         let (fixed, random) = ode::seed_joint_second_order(model, eta);
+        Ok(matrix_exponential::simulate_subject_forward(
+            model,
+            subject,
+            &fixed,
+            &random,
+            dose_events::styles::seeded(model, &fixed, &random).as_ref(),
+        )?
+        .into_iter()
+        .map(
+            |(prediction, value)| PredictionJointSecondOrderSensitivity {
+                prediction,
+                gradient: value.gradient,
+                hessian: value.hessian,
+            },
+        )
+        .collect())
+    }
+    fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+        &self,
+        model: &ExecutableModelPlan,
+        subject: &SubjectEvents,
+        eta: &[f64],
+        group: &[f64],
+        _generic_ode_solver: GenericOdeSolverPolicy,
+    ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+        let (fixed, random) = ode::seed_joint_second_order_with_group(model, eta, group);
         Ok(matrix_exponential::simulate_subject_forward(
             model,
             subject,
@@ -3076,6 +3357,70 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
         eta,
         generic_ode_solver,
     )
+}
+
+/// Group-aware sibling of `simulate_subject_with_joint_second_order_sensitivities` (issue #81
+/// axis 1 phase 4b-ii-A): exact gradient/Hessian in the joint `[fixed_log; eta; group]`
+/// coordinate — a subject's own contribution to a group's joint `(theta, eta, kappa_g)` Hessian,
+/// the prerequisite `conditional_nll_with_group_joint_gradient_hessian` builds on. Mirrors
+/// `simulate_subject_with_group`'s own guards exactly: requires a non-empty, single (unparented)
+/// group tier, rejects combination with an occasion/period block or `iov_lumped`.
+pub fn simulate_subject_with_joint_second_order_sensitivities_with_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(
+            "simulate_subject_with_joint_second_order_sensitivities_with_group requires a \
+compiled plan with a non-empty group_chain (issue #81 axis 1); use \
+simulate_subject_with_joint_second_order_sensitivities for a plan with no group-level block"
+                .into(),
+        ));
+    }
+    group_membership::require_single_group_tier(
+        model,
+        "simulate_subject_with_joint_second_order_sensitivities_with_group",
+    )?;
+    if group.len() != model.group_dimension() {
+        return Err(MantraError::Validation(format!(
+            "group dimension {} does not match the compiled group chain's dimension {}",
+            group.len(),
+            model.group_dimension()
+        )));
+    }
+    if model.occasion_block.is_some() || model.period_block.is_some() {
+        return Err(MantraError::Unsupported(
+            "simulate_subject_with_joint_second_order_sensitivities_with_group does not support \
+a group-level random-effect block (issue #81 axis 1) together with an occasion- or period-level \
+random-effect block: only the subject/group two-tier case is implemented so far"
+                .into(),
+        ));
+    }
+    if !model.iov_lumped.is_empty() {
+        return Err(MantraError::Unsupported(
+            "simulate_subject_with_joint_second_order_sensitivities_with_group does not support \
+a group-level random-effect block (issue #81 axis 1) together with iov_lumped"
+                .into(),
+        ));
+    }
+    let bound;
+    let model = if let Some(plan) = covariates::bind_subject_covariates(model, subject)? {
+        bound = plan;
+        &bound
+    } else {
+        model
+    };
+    kernel_dispatch(&model.kernel)
+        .simulate_subject_with_joint_second_order_sensitivities_with_group(
+            model,
+            subject,
+            eta,
+            group,
+            generic_ode_solver,
+        )
 }
 
 /// A prediction and its full `HigherOrderDual` (value plus gradient/Hessian/third-/fourth-order
@@ -3806,6 +4151,26 @@ pub fn conditional_nll(
         + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?)
 }
 
+/// Group-aware sibling of `conditional_nll` (issue #81 axis 1 phase 4b-ii-A): data NLL plus the
+/// subject-private `eta` prior, evaluated with a resolved group vector in scope. Like
+/// `conditional_nll_with_group_joint_gradient_hessian`, this deliberately **excludes** the shared
+/// group-level prior (`kappa_g`'s own `N(0, Sigma_group)` term) — see that function's own doc
+/// comment for why a group's prior belongs to the caller summing over a group's member subjects
+/// exactly once, not to a per-subject evaluator called once per member.
+pub fn conditional_nll_with_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<f64> {
+    reject_occasion_level_random_effects(model, "conditional_nll_with_group")?;
+    group_membership::require_single_group_tier(model, "conditional_nll_with_group")?;
+    let predictions = simulate_subject_with_group(model, subject, eta, group, generic_ode_solver)?;
+    Ok(observation_nll_for_plan(&predictions, model)?
+        + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?)
+}
+
 /// Per-record `(d(nll)/d(pred), or None if the record doesn't contribute)`, shared by
 /// `conditional_nll_gradient_hessian` and `conditional_nll_gradient` so the two stay consistent
 /// about which records contribute — mirrors `observation_nll`'s own exclusion logic exactly
@@ -4392,6 +4757,144 @@ pub fn conditional_nll_joint_gradient_hessian(
         gradient[i] += chain_gradient[i];
         for j in 0..n {
             hessian[i][j] += chain_hessian[i][j];
+        }
+    }
+    let omega_lower = cholesky(&model.omega)?;
+    let omega_inv_eta = solve_cholesky(&omega_lower, eta)?;
+    let quad = eta
+        .iter()
+        .zip(&omega_inv_eta)
+        .map(|(a, b)| a * b)
+        .sum::<f64>();
+    let logdet = logdet_from_cholesky(&omega_lower);
+    let prior_nll = 0.5 * quad + 0.5 * logdet + 0.5 * q as f64 * (2.0 * std::f64::consts::PI).ln();
+    let total_nll = observation_nll_val + prior_nll;
+
+    for (k, o) in omega_inv_eta.into_iter().enumerate() {
+        gradient[p + r + k] += o;
+    }
+    for a in 0..q {
+        let mut basis = vec![0.0; q];
+        basis[a] = 1.0;
+        let column = solve_cholesky(&omega_lower, &basis)?;
+        for (b, value) in column.into_iter().enumerate() {
+            hessian[p + r + b][p + r + a] += value;
+        }
+    }
+    Ok((total_nll, gradient, hessian))
+}
+
+/// Group-aware sibling of `conditional_nll_joint_gradient_hessian` (issue #81 axis 1 phase
+/// 4b-ii-A): exact gradient and Hessian of one subject's own contribution to the joint
+/// `[fixed_log; residual_log; eta; group]` coordinate (dimension `n = p + r + q + g`, `g =
+/// model.group_dimension()`) — a single, unparented group tier only (`require_single_group_tier`).
+///
+/// **This does not include the group-level prior term.** Unlike `eta`, which belongs privately to
+/// one subject (so its `N(0, Omega)` prior is added exactly once per subject, correctly, by
+/// `conditional_nll_joint_gradient_hessian`'s own final loop), a group's `kappa_g` is *shared* by
+/// every subject the group resolves to — a group of size `m` calls this function once per member.
+/// Adding `kappa_g`'s own `N(0, Sigma_group)` prior here would therefore over-count it by a factor
+/// of `m`. This function returns the data-likelihood contribution only (structural predictions'
+/// chain rule through `[fixed; eta; group]`, plus the residual-parameter blocks); the caller
+/// (`mantra_engine::group_execution`, phase 4b-ii-B) is responsible for adding the shared group
+/// prior exactly once per group, after summing every member subject's own contribution — the
+/// mirror image of how `conditional_nll_joint_gradient_hessian` adds `eta`'s own prior once per
+/// subject because nothing else in the population shares that subject's `eta`.
+#[allow(clippy::needless_range_loop)]
+pub fn conditional_nll_with_group_joint_gradient_hessian(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    eta: &[f64],
+    group: &[f64],
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
+    reject_occasion_level_random_effects(
+        model,
+        "conditional_nll_with_group_joint_gradient_hessian",
+    )?;
+    group_membership::require_single_group_tier(
+        model,
+        "conditional_nll_with_group_joint_gradient_hessian",
+    )?;
+    if model
+        .endpoints
+        .iter()
+        .any(|endpoint| hidden_markov::is_hidden_markov(&endpoint.residual))
+    {
+        return Err(MantraError::Unsupported(
+            "conditional_nll_with_group_joint_gradient_hessian does not support a \
+hidden_markov_likelihood endpoint together with a group-level random-effect block (issue #81 \
+axis 1 phase 4b-ii-A): hidden_markov::joint_second_order's chain-rule contribution is not \
+group-aware yet"
+                .into(),
+        ));
+    }
+    let p = model.fixed_parameter_ids.len();
+    let r = model.residual_parameter_ids().len();
+    let q = eta.len();
+    let g = group.len();
+    let n = p + r + q + g;
+    let chart = model.residual_chart_derivatives();
+    let sensitivities = simulate_subject_with_joint_second_order_sensitivities_with_group(
+        model,
+        subject,
+        eta,
+        group,
+        generic_ode_solver,
+    )?;
+    let mut observation_nll_val = 0.0;
+    let mut gradient = vec![0.0; n];
+    let mut hessian = vec![vec![0.0; n]; n];
+    // `[fixed(p); eta(q); group(g)]` (the sensitivity's own seeded order, `seed_joint_second_order`
+    // with `kappa`/`period` both `None`) remaps into `[fixed(p); residual(r); eta(q); group(g)]`.
+    let struct_index = |k: usize| {
+        if k < p {
+            k
+        } else if k < p + q {
+            p + r + (k - p)
+        } else {
+            p + r + q + (k - p - q)
+        }
+    };
+    let pq = p + q + g;
+    for sensitivity in &sensitivities {
+        let endpoint = &model.endpoints[sensitivity.prediction.endpoint];
+        if hidden_markov::is_hidden_markov(&endpoint.residual) {
+            continue;
+        }
+        let Some((record_nll, local_gradient, local_hessian)) =
+            record_nll_joint_derivatives(&sensitivity.prediction, &endpoint.residual)?
+        else {
+            continue;
+        };
+        observation_nll_val += record_nll;
+        for i in 0..pq {
+            gradient[struct_index(i)] += local_gradient[0] * sensitivity.gradient[i];
+            for j in 0..pq {
+                hessian[struct_index(i)][struct_index(j)] +=
+                    local_hessian[0][0] * sensitivity.gradient[i] * sensitivity.gradient[j]
+                        + local_gradient[0] * sensitivity.hessian[i][j];
+            }
+        }
+        let residual_start = endpoint.residual_range.start;
+        for la in 0..endpoint.residual_range.len() {
+            let a = residual_start + la;
+            gradient[p + a] += local_gradient[1 + la] * chart[a].0;
+            for i in 0..pq {
+                let cross = local_hessian[0][1 + la] * chart[a].0 * sensitivity.gradient[i];
+                hessian[struct_index(i)][p + a] += cross;
+                hessian[p + a][struct_index(i)] += cross;
+            }
+            for lb in 0..endpoint.residual_range.len() {
+                let b = residual_start + lb;
+                let value = if la == lb {
+                    local_hessian[1 + la][1 + la] * chart[a].0 * chart[a].0
+                        + local_gradient[1 + la] * chart[a].1
+                } else {
+                    local_hessian[1 + la][1 + lb] * chart[a].0 * chart[b].0
+                };
+                hessian[p + a][p + b] += value;
+            }
         }
     }
     let omega_lower = cholesky(&model.omega)?;

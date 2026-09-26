@@ -5488,6 +5488,32 @@ fitter never touches"
         self.individual_values_forward(&fixed, &random)
     }
 
+    /// Group-aware sibling of [`Self::joint_second_order_individual_values`] (issue #81 axis 1
+    /// phase 4b-ii-A): exact gradient and Hessian of each compiled individual parameter in the
+    /// joint `[fixed_log; eta; group]` coordinate (dimension `p + q + group_dimension()`) — a
+    /// subject's resolved group vector alongside eta, fixed effects seeded exactly as
+    /// [`Self::joint_second_order_individual_values`] seeds them. Unlike occasion's kappa, a group
+    /// draw never switches within a subject, so there is no per-group-instance embedding step here
+    /// (`group` is the whole subject's own flat vector, matching
+    /// [`Self::individual_values_with_group`]'s own contract).
+    pub fn joint_second_order_individual_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
     /// Seeds the fixed-effect and eta `HigherOrderDual` maps for a joint `[fixed_log; eta]` carrier
     /// (plus `seeding`'s optional trailing direction column), shared by every analytical
     /// `joint_higher_order_*` evaluator. With `JointJetSeeding::default()` it writes exactly the
@@ -6449,6 +6475,27 @@ dose fractions must be positive and finite"
         self.mammillary_values_forward(&fixed, &random)
     }
 
+    /// Group-aware sibling of `joint_second_order_mammillary_values` (issue #81 axis 1 phase
+    /// 4b-ii-A) — see `joint_second_order_individual_values_with_group`'s own doc comment for the
+    /// group-vector contract.
+    pub fn joint_second_order_mammillary_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<SecondOrderDual>> {
+        self.mammillary_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.mammillary_values_forward(&fixed, &random)
+    }
+
     /// The `mammillary_linear` analogue of `joint_higher_order_individual_values`: each value
     /// `mammillary_values` returns, as a full `HigherOrderDual` in the joint `[fixed_log; eta]`
     /// coordinate, in the same fixed order.
@@ -6602,6 +6649,27 @@ positive and finite"
         self.michaelis_menten_values_forward(&fixed, &random)
     }
 
+    /// Group-aware sibling of `joint_second_order_michaelis_menten_values` (issue #81 axis 1
+    /// phase 4b-ii-A) — see `joint_second_order_individual_values_with_group`'s own doc comment
+    /// for the group-vector contract.
+    pub fn joint_second_order_michaelis_menten_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<SecondOrderDual>> {
+        self.michaelis_menten_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.michaelis_menten_values_forward(&fixed, &random)
+    }
+
     /// The `one_compartment_michaelis_menten` analogue of `joint_higher_order_individual_values`:
     /// each value `michaelis_menten_values` returns, as a full `HigherOrderDual` in the joint
     /// `[fixed_log; eta]` coordinate, in the same fixed order.
@@ -6751,6 +6819,27 @@ positive and finite"
     ) -> Result<Vec<SecondOrderDual>> {
         self.zero_order_elimination_eta_dimension_check(eta)?;
         let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.zero_order_elimination_values_forward(&fixed, &random)
+    }
+
+    /// Group-aware sibling of `joint_second_order_zero_order_elimination_values` (issue #81 axis
+    /// 1 phase 4b-ii-A) — see `joint_second_order_individual_values_with_group`'s own doc comment
+    /// for the group-vector contract.
+    pub fn joint_second_order_zero_order_elimination_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<SecondOrderDual>> {
+        self.zero_order_elimination_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.zero_order_elimination_values_forward(&fixed, &random)
     }
@@ -7186,6 +7275,27 @@ matrix_exponential_values family instead (see issue #37)"
     ) -> Result<TransitAbsorptionValues<SecondOrderDual>> {
         self.transit_absorption_eta_dimension_check(eta)?;
         let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.transit_absorption_values_forward(&fixed, &random)
+    }
+
+    /// Group-aware sibling of `joint_second_order_transit_absorption_values` (issue #81 axis 1
+    /// phase 4b-ii-A) — see `joint_second_order_individual_values_with_group`'s own doc comment
+    /// for the group-vector contract.
+    pub fn joint_second_order_transit_absorption_values_with_group(
+        &self,
+        eta: &[f64],
+        group: &[f64],
+    ) -> Result<TransitAbsorptionValues<SecondOrderDual>> {
+        self.transit_absorption_eta_dimension_check(eta)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_joint_second_order(eta, None, None, Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.transit_absorption_values_forward(&fixed, &random)
     }
