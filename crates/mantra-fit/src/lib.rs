@@ -331,6 +331,7 @@ pub fn fit_with_optimizer(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_with_optimizer")?;
+    mantra_engine::reject_group_level_random_effects(initial, "fit_with_optimizer")?;
     // Issue #175: every `OptimizerKind` is now wired for `population_mixture` fitting, under
     // both `MixtureWeights::Fixed` and `Fit` — `JointSimultaneous`'s own weight-simplex hub
     // block is `combine_mixture_classes_with_weight_block`'s own doc comment
@@ -2727,6 +2728,7 @@ pub fn fit_natural_gradient(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_natural_gradient")?;
+    mantra_engine::reject_group_level_random_effects(initial, "fit_natural_gradient")?;
     run_descent(
         initial,
         population,
@@ -2795,6 +2797,7 @@ pub fn fit_euclidean(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_euclidean")?;
+    mantra_engine::reject_group_level_random_effects(initial, "fit_euclidean")?;
     validate_fixed_effect_metric("fit_euclidean", config)?;
     run_descent(
         initial,
@@ -2850,6 +2853,7 @@ pub fn fit_fisher(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_fisher")?;
+    mantra_engine::reject_group_level_random_effects(initial, "fit_fisher")?;
     run_descent(
         initial,
         population,

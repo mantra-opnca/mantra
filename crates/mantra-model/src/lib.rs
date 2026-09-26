@@ -3652,6 +3652,20 @@ pub struct CompiledPeriodBlock {
     pub rule: OccasionRule,
 }
 
+/// One compiled tier of a group-level random-effect chain (issue #81 axis 1): the group-level
+/// sibling of `CompiledOccasionBlock`/`CompiledPeriodBlock`, one entry per declared `Group` block,
+/// in declaration order — not necessarily parent-before-child; `covariate`/`parent` carry the
+/// chain's own topology, which `mantra_engine::group_membership::resolve_group_membership`
+/// resolves against a real population rather than this `Vec`'s order. `parent` is `None` when this
+/// tier attaches directly above subject.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompiledGroupTier {
+    pub group_effect_ids: Vec<SemanticId>,
+    pub sigma_group: Vec<Vec<f64>>,
+    pub covariate: SemanticId,
+    pub parent: Option<SemanticId>,
+}
+
 /// A compiled "same" covariance replication (issues #98/#186): index positions into the owning
 /// `ExecutableModelPlan.eta_ids`/`omega` of one free source sub-block and one replica sub-block
 /// that mirrors it exactly. A `CovarianceReplicationGroup` with k replicas produces k
@@ -3758,6 +3772,17 @@ pub struct ExecutableModelPlan {
     /// that does not yet understand periods must check this and reject explicitly, exactly like
     /// `occasion_block`'s own precedent above.
     pub period_block: Option<CompiledPeriodBlock>,
+    /// Compiled group-level random-effect tiers (issue #81 axis 1), one per declared `Group`
+    /// block, empty for every model without one — a provable no-op for every consumer, exactly
+    /// like `occasion_block`'s own `None` case. Execution (kernels, Laplace, information, fit)
+    /// that does not yet understand groups must check this and reject explicitly —
+    /// `mantra_engine::reject_group_level_random_effects` is the single named helper every entry
+    /// point without real support calls, mirroring `reject_occasion_level_random_effects`'s own
+    /// template. Cross-subject group membership itself is resolved separately, against a real
+    /// population, by `mantra_engine::group_membership::resolve_group_membership` — this field
+    /// only carries the compiled block structure (effect ids, covariance, chain topology), never
+    /// which subjects belong to which group.
+    pub group_chain: Vec<CompiledGroupTier>,
     /// The compiled population mixture (issue #175), resolved from either a directly authored
     /// `population_mixture` or a desugared `gauss_hermite_cohort`. Unlike `model.
     /// population_mixture` (which is `None` whenever the *original* model used
@@ -11171,10 +11196,10 @@ impl ScientificModel {
     /// another declared `Group` block (never itself, never undeclared), and the resulting parent
     /// graph is acyclic.
     ///
-    /// Still unconditionally rejected after structural validation succeeds (issue #81 axis 1
-    /// phase 1): no compiled-plan, execution, information, or fit support exists yet. A later
-    /// phase replaces the unconditional rejection with real compiled-plan support, exactly as
-    /// `occasion_block()` did for `Occasion` before Stage 2's `CompiledOccasionBlock` existed.
+    /// As of issue #81 axis 1 phase 2, `compile()` builds a `CompiledGroupTier` per returned
+    /// block rather than rejecting (mirroring `occasion_block()`'s own Stage 2 transition); no
+    /// execution/information/fit path understands a group-bearing plan yet —
+    /// `mantra_engine::reject_group_level_random_effects` guards every entry point that doesn't.
     pub fn group_blocks(&self) -> Result<Vec<&RandomEffectBlock>> {
         let blocks: Vec<&RandomEffectBlock> = self
             .random_effects
@@ -11239,11 +11264,7 @@ impl ScientificModel {
                 current = &by_covariate[parent.0.as_str()].level;
             }
         }
-        Err(MantraError::Unsupported(
-            "group-level random effects declare grammar only in this phase (issue #81 axis 1 \
-             phase 1); execution/information/fit support is pending"
-                .into(),
-        ))
+        Ok(blocks)
     }
 
     /// Shared structural validation for an occasion- or period-level random-effect block (issues
@@ -11962,10 +11983,10 @@ the endpoint's structural prediction would never enter the likelihood"
         // this is the single source of truth compile() also relies on below (issues #52, #81).
         let occasion = self.occasion_block()?;
         let period = self.period_block()?;
-        // `group_blocks()` always errs when any group-level block is declared (issue #81 axis 1
-        // phase 1); this is the single choke point that protects every downstream entry point
-        // from a group-bearing plan until a later phase replaces it with real compiled support.
-        self.group_blocks()?;
+        // `group_blocks()` fully validates the group chain's own structure (issue #81 axis 1
+        // phase 2); this is the single source of truth compile() also relies on below, exactly
+        // like occasion/period above.
+        let group = self.group_blocks()?;
         let mut identifiers = BTreeSet::new();
         let mut fixed = BTreeMap::new();
         for parameter in &self.parameters {
@@ -12047,11 +12068,31 @@ the endpoint's structural prediction would never enter the likelihood"
                 ));
             }
         }
+        // Every group-level block's own id/effects are registered for global uniqueness the same
+        // way (issue #81 axis 1 phase 2); `group_blocks()` already validated the chain's structure
+        // (distinct covariates, resolvable non-self parents, acyclicity) and each block's rule-
+        // independent shape (non-empty effects, covariance, likelihood non-reachability).
+        let mut group_set = BTreeSet::new();
+        for group_block in &group {
+            require_unique(&mut identifiers, &group_block.id, "random-effect block")?;
+            for effect in &group_block.effects {
+                require_unique(&mut identifiers, effect, "random effect")?;
+                if !group_set.insert(effect.clone()) {
+                    return Err(MantraError::Validation("duplicate random effect".into()));
+                }
+            }
+            if !group_block.same.is_empty() {
+                return Err(MantraError::Unsupported(
+                    "covariance replication ('same') is not yet supported on group-level random-effect blocks — issues #98/#186/#81".into(),
+                ));
+            }
+        }
         let random_set: BTreeSet<SemanticId> = eta_set
             .iter()
             .cloned()
             .chain(kappa_set.iter().cloned())
             .chain(rho_set.iter().cloned())
+            .chain(group_set.iter().cloned())
             .collect();
         let mut definitions = BTreeMap::new();
         for parameter in &self.individual_parameters {
@@ -12822,6 +12863,20 @@ greater_than with lower >= 0 or bounded with lower >= 0",
                 rule: rule.clone(),
             }
         });
+        let group_chain: Vec<CompiledGroupTier> = group
+            .iter()
+            .map(|group_block| {
+                let RandomEffectLevel::Group { covariate, parent } = &group_block.level else {
+                    unreachable!("group_blocks() returns only group-level blocks")
+                };
+                CompiledGroupTier {
+                    group_effect_ids: group_block.effects.clone(),
+                    sigma_group: group_block.covariance.clone(),
+                    covariate: covariate.clone(),
+                    parent: parent.clone(),
+                }
+            })
+            .collect();
         let initial_state = compile_initial_state(
             self.components[0].initial_state(),
             &kernel,
@@ -12931,6 +12986,7 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
             random_effect_transforms: Vec::new(),
             occasion_block,
             period_block,
+            group_chain,
             population_mixture: self.population_mixture.clone(),
             initial_state,
             endpoints: compiled_endpoints,
@@ -12963,8 +13019,17 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
         // it's skipped too, deliberately: `validate_expression_references` above already ran this
         // exact domain-error check at eta=0 *and* kappa=0 (via `random_set`), so no coverage is
         // lost by skipping the kernel-specific duplicate of it here.
-        if plan.occasion_block.is_some()
-            && matches!(plan.kernel, CompiledComponent::OneCompartmentLinear(_))
+        //
+        // A group-level effect (issue #81 axis 1 phase 2) is subject-constant, exactly like eta —
+        // but unlike occasion/period it is not restricted to specific kernels (nothing about it
+        // needs kernel-level plumbing at all, only a resolved value in the `random` map), so a
+        // group-bearing model can reach *any* of the five analytical kernels here, not just
+        // `OneCompartmentLinear`. None of the five know how to seed a group effect id any more
+        // than they know kappa, so every one of them is skipped the same way, deliberately:
+        // `validate_expression_references` already ran the same domain-error check at
+        // eta=0/kappa=0/group=0 via `random_set` (which includes every group tier's effect ids).
+        if (plan.occasion_block.is_some() || !plan.group_chain.is_empty())
+            && !matches!(plan.kernel, CompiledComponent::GenericOde(_))
         {
             return Ok(plan);
         }
@@ -13059,11 +13124,16 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                             )
                         })
                         .collect();
-                    // Includes the occasion block's kappa ids, and (issue #81 Stage 2a) the
-                    // period block's own kappa ids, at 0.0 too, so a generic_ode component whose
-                    // derivatives reference kappa or period still gets the tape-vs-tree-walk
-                    // cross-check below — that check is orthogonal to the real derivative-width
-                    // occasion/period plumbing, since it only evaluates values (width 0).
+                    // Includes the occasion block's kappa ids, (issue #81 Stage 2a) the period
+                    // block's own kappa ids, and (issue #81 axis 1 phase 2) every group-level
+                    // tier's own effect ids, at 0.0 too, so a generic_ode component whose
+                    // derivatives reference kappa, period or a group-level effect still gets the
+                    // tape-vs-tree-walk cross-check below — that check is orthogonal to the real
+                    // derivative-width occasion/period/group plumbing, since it only evaluates
+                    // values (width 0). This is exactly the latent gap Stage 2a phase 3b-iv found
+                    // and fixed for period kappa (a synthetic seed that omitted a real tier made
+                    // every such model fail to compile at all, with "unresolved random effect" —
+                    // the same failure a missing group entry here would reproduce).
                     let random: BTreeMap<_, _> =
                         plan.eta_ids
                             .iter()
@@ -13075,6 +13145,11 @@ no dose_values source, depot dose_fraction or absorption-model dose value consum
                                 plan.period_block.iter().flat_map(|period_block| {
                                     period_block.kappa_ids.iter().cloned()
                                 }),
+                            )
+                            .chain(
+                                plan.group_chain
+                                    .iter()
+                                    .flat_map(|tier| tier.group_effect_ids.iter().cloned()),
                             )
                             .map(|id| (id, ForwardValue::constant(0.0, 0)))
                             .collect();
@@ -19766,32 +19841,47 @@ mod tests {
     }
 
     #[test]
-    fn group_level_block_is_rejected_as_not_yet_supported() {
+    fn group_level_block_compiles_and_populates_the_plan() {
+        // Issue #81 axis 1 phase 2: unlike phase 1's unconditional rejection, a single group-level
+        // block now compiles and populates `group_chain`, mirroring
+        // `occasion_level_block_on_a_supported_kernel_compiles_and_populates_the_plan`'s own shape.
         let value = with_synthetic_group_chain(
             include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
             &[("SITE", None)],
         );
-        let error = load_value(&value).unwrap_err();
-        assert!(
-            error.to_string().contains("group-level") && error.to_string().contains("phase 1"),
-            "{error}"
-        );
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.group_chain.len(), 1);
+        let tier = &plan.group_chain[0];
+        assert_eq!(tier.group_effect_ids, [SemanticId("KAPPA_SITE".into())]);
+        assert_eq!(tier.sigma_group, vec![vec![0.01]]);
+        assert_eq!(tier.covariate, SemanticId("SITE".into()));
+        assert_eq!(tier.parent, None);
     }
 
     #[test]
-    fn group_level_block_chain_validates_its_structure_before_the_phase_1_rejection() {
-        // A two-tier chain (SITE -> STUDY) is structurally valid, but still unconditionally
-        // rejected in phase 1 -- the rejection message must be the "not yet supported" one, not a
-        // structural-validation error, proving the chain validation itself passed first.
+    fn group_level_block_chain_compiles_and_populates_the_plan() {
+        // A two-tier chain (SITE -> STUDY) compiles with both tiers present and the parent
+        // linkage intact (issue #81 axis 1 phase 2).
         let value = with_synthetic_group_chain(
             include_bytes!("../../../fixtures/one_compartment_oral.model.json"),
             &[("SITE", None), ("STUDY", Some("SITE"))],
         );
-        let error = load_value(&value).unwrap_err();
-        assert!(
-            error.to_string().contains("phase 1"),
-            "expected the phase-1 rejection, got: {error}"
-        );
+        let package = load_value(&value).unwrap().package;
+        let plan = package.compile().unwrap();
+        assert_eq!(plan.group_chain.len(), 2);
+        let site = plan
+            .group_chain
+            .iter()
+            .find(|tier| tier.covariate == SemanticId("SITE".into()))
+            .unwrap();
+        assert_eq!(site.parent, None);
+        let study = plan
+            .group_chain
+            .iter()
+            .find(|tier| tier.covariate == SemanticId("STUDY".into()))
+            .unwrap();
+        assert_eq!(study.parent, Some(SemanticId("SITE".into())));
     }
 
     #[test]

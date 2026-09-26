@@ -5,6 +5,7 @@ pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
 pub use dose_events::EventScopedValues;
+pub mod group_membership;
 mod held_zero_eta;
 mod initial_state;
 pub mod iov_lumped;
@@ -599,6 +600,26 @@ pub fn reject_occasion_level_random_effects(
     Ok(())
 }
 
+/// Rejects a plan that declares a group-level random-effect block, as
+/// `ExecutableModelPlan::group_chain`'s contract requires (issue #81 axis 1). Unlike an
+/// occasion/period block, a group-level draw is subject-constant (exactly like `eta`), so no
+/// kernel-execution path needs to change — but the population objective, information operators and
+/// fit paths all currently assume subjects are independent given only `(theta, Omega)`, which a
+/// shared group draw breaks. No production path understands this yet (Stage 2b, follow-up to
+/// axis 2's #52/#81 within-subject work); mirrors `reject_occasion_level_random_effects`'s own
+/// template exactly.
+pub fn reject_group_level_random_effects(
+    model: &ExecutableModelPlan,
+    entry_point: &str,
+) -> Result<()> {
+    if !model.group_chain.is_empty() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support group-level random effects (issue #81 axis 1)"
+        )));
+    }
+    Ok(())
+}
+
 /// Rejects a plan that declares `iov_lumped` on a path that evaluates individual parameters
 /// once per subject rather than once per occasion segment (issue #183). Without this guard, a
 /// caller unaware of `iov_lumped` would silently fall through to naive full-eta evaluation — the
@@ -701,6 +722,7 @@ pub fn simulate_subject(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
     reject_occasion_level_random_effects(model, "simulate_subject")?;
+    reject_group_level_random_effects(model, "simulate_subject")?;
     // Bind this subject's declared covariate and categorical covariate values, if the model reads
     // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
     // same `model` reference) for every model that reads neither.
@@ -2163,6 +2185,7 @@ pub fn simulate_subject_with_sensitivities(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionSensitivity>> {
     reject_occasion_level_random_effects(model, "simulate_subject_with_sensitivities")?;
+    reject_group_level_random_effects(model, "simulate_subject_with_sensitivities")?;
     reject_iov_lumped(model, "simulate_subject_with_sensitivities")?;
     kernel_dispatch(&model.kernel).simulate_subject_with_sensitivities(
         model,
@@ -2200,6 +2223,7 @@ pub fn simulate_subject_with_directional_sensitivities(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionDirectionalSensitivity>> {
     reject_occasion_level_random_effects(model, "simulate_subject_with_directional_sensitivities")?;
+    reject_group_level_random_effects(model, "simulate_subject_with_directional_sensitivities")?;
     reject_iov_lumped(model, "simulate_subject_with_directional_sensitivities")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {
@@ -2262,6 +2286,7 @@ pub fn conditional_nll_directional_derivative(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
     reject_occasion_level_random_effects(model, "conditional_nll_directional_derivative")?;
+    reject_group_level_random_effects(model, "conditional_nll_directional_derivative")?;
     reject_iov_lumped(model, "conditional_nll_directional_derivative")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
@@ -2360,6 +2385,7 @@ pub fn conditional_nll_adjoint_gradient(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<f64>> {
     reject_occasion_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
+    reject_group_level_random_effects(model, "conditional_nll_adjoint_gradient")?;
     reject_iov_lumped(model, "conditional_nll_adjoint_gradient")?;
     match &model.kernel {
         CompiledComponent::GenericOde(_) => {}
@@ -2483,6 +2509,10 @@ pub fn simulate_subject_with_conditional_mode_directional_sensitivities(
         model,
         "simulate_subject_with_conditional_mode_directional_sensitivities",
     )?;
+    reject_group_level_random_effects(
+        model,
+        "simulate_subject_with_conditional_mode_directional_sensitivities",
+    )?;
     reject_iov_lumped(
         model,
         "simulate_subject_with_conditional_mode_directional_sensitivities",
@@ -2556,6 +2586,7 @@ pub fn conditional_nll_eta_theta_fixed_cross_directional(
         model,
         "conditional_nll_eta_theta_fixed_cross_directional",
     )?;
+    reject_group_level_random_effects(model, "conditional_nll_eta_theta_fixed_cross_directional")?;
     reject_iov_lumped(model, "conditional_nll_eta_theta_fixed_cross_directional")?;
     let q = eta.len();
     let sensitivities = simulate_subject_with_conditional_mode_directional_sensitivities(
@@ -2611,6 +2642,10 @@ pub fn conditional_mode_eta_theta_directional_sensitivity_with_precomputed_chole
         model,
         "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
     )?;
+    reject_group_level_random_effects(
+        model,
+        "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
+    )?;
     reject_iov_lumped(
         model,
         "conditional_mode_eta_theta_directional_sensitivity_with_precomputed_cholesky",
@@ -2641,6 +2676,7 @@ pub fn conditional_mode_eta_theta_directional_sensitivity(
         model,
         "conditional_mode_eta_theta_directional_sensitivity",
     )?;
+    reject_group_level_random_effects(model, "conditional_mode_eta_theta_directional_sensitivity")?;
     reject_iov_lumped(model, "conditional_mode_eta_theta_directional_sensitivity")?;
     let (_, _, hessian) =
         conditional_nll_gradient_hessian(model, subject, eta, generic_ode_solver)?;
@@ -2680,6 +2716,7 @@ pub fn simulate_subject_with_second_order_sensitivities(
         model,
         "simulate_subject_with_second_order_sensitivities",
     )?;
+    reject_group_level_random_effects(model, "simulate_subject_with_second_order_sensitivities")?;
     if !model.held_zero_omega_indices().is_empty() {
         return held_zero_eta::simulate_subject_with_held_zero_second_order_sensitivities(
             model, subject, eta,
@@ -2723,6 +2760,10 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointSecondOrderSensitivity>> {
     reject_occasion_level_random_effects(
+        model,
+        "simulate_subject_with_joint_second_order_sensitivities",
+    )?;
+    reject_group_level_random_effects(
         model,
         "simulate_subject_with_joint_second_order_sensitivities",
     )?;
@@ -2776,6 +2817,10 @@ pub fn simulate_subject_with_joint_higher_order_sensitivities(
         model,
         "simulate_subject_with_joint_higher_order_sensitivities",
     )?;
+    reject_group_level_random_effects(
+        model,
+        "simulate_subject_with_joint_higher_order_sensitivities",
+    )?;
     simulate_subject_with_joint_derivatives_through_order(
         model,
         subject,
@@ -2797,6 +2842,10 @@ pub fn simulate_subject_with_joint_third_order_sensitivities(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<PredictionJointHigherOrderSensitivity>> {
     reject_occasion_level_random_effects(
+        model,
+        "simulate_subject_with_joint_third_order_sensitivities",
+    )?;
+    reject_group_level_random_effects(
         model,
         "simulate_subject_with_joint_third_order_sensitivities",
     )?;
@@ -3453,6 +3502,7 @@ pub fn conditional_nll(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<f64> {
     reject_occasion_level_random_effects(model, "conditional_nll")?;
+    reject_group_level_random_effects(model, "conditional_nll")?;
     let predictions = simulate_subject(model, subject, eta, generic_ode_solver)?;
     Ok(observation_nll_for_plan(&predictions, model)?
         + eta_prior_nll_held(eta, &model.omega, &model.held_zero_omega_indices())?)
@@ -3604,6 +3654,7 @@ pub fn conditional_nll_gradient_hessian(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_gradient_hessian")?;
+    reject_group_level_random_effects(model, "conditional_nll_gradient_hessian")?;
     let carrier =
         conditional_nll_gradient_hessian_internal(model, subject, eta, generic_ode_solver)?;
     Ok((carrier.conditional_nll, carrier.gradient, carrier.hessian))
@@ -3961,6 +4012,7 @@ pub fn conditional_nll_joint_gradient_hessian(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>, Vec<Vec<f64>>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_gradient_hessian")?;
+    reject_group_level_random_effects(model, "conditional_nll_joint_gradient_hessian")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -4237,6 +4289,7 @@ pub fn conditional_nll_joint_higher_order_derivatives(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_higher_order_derivatives")?;
+    reject_group_level_random_effects(model, "conditional_nll_joint_higher_order_derivatives")?;
     conditional_nll_joint_derivatives_through_order(
         model,
         subject,
@@ -4255,6 +4308,7 @@ pub fn conditional_nll_joint_third_order_derivatives(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_third_order_derivatives")?;
+    reject_group_level_random_effects(model, "conditional_nll_joint_third_order_derivatives")?;
     conditional_nll_joint_derivatives_through_order(
         model,
         subject,
@@ -4382,6 +4436,7 @@ pub fn conditional_nll_joint_hessian_vector_jet(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<HigherOrderDual> {
     reject_occasion_level_random_effects(model, "conditional_nll_joint_hessian_vector_jet")?;
+    reject_group_level_random_effects(model, "conditional_nll_joint_hessian_vector_jet")?;
     let p = model.fixed_parameter_ids.len();
     let r = model.residual_parameter_ids().len();
     let q = eta.len();
@@ -4542,6 +4597,7 @@ pub fn conditional_nll_gradient(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<(f64, Vec<f64>)> {
     reject_occasion_level_random_effects(model, "conditional_nll_gradient")?;
+    reject_group_level_random_effects(model, "conditional_nll_gradient")?;
     let q = eta.len();
     let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;
     let mut observation_nll_val = 0.0;
@@ -4595,6 +4651,7 @@ pub fn subject_data_fisher_information(
     generic_ode_solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Vec<f64>>> {
     reject_occasion_level_random_effects(model, "subject_data_fisher_information")?;
+    reject_group_level_random_effects(model, "subject_data_fisher_information")?;
     model.require_expected_information("subject_data_fisher_information")?;
     let q = eta.len();
     let sensitivities = eta_first_order_sensitivities(model, subject, eta, generic_ode_solver)?;
@@ -5348,6 +5405,15 @@ fn evaluate_subject_detailed_inner(
             partial_state: None,
         });
     }
+    if let Err(err) = reject_group_level_random_effects(model, "evaluate_subject_detailed") {
+        return Err(SubjectFailure {
+            subject: subject.subject.clone(),
+            stage: EvaluationStage::Predictions,
+            error_kind: classify_subject_error(&err),
+            message: err.to_string(),
+            partial_state: None,
+        });
+    }
     // Bind this subject's declared covariate and categorical covariate values, if the model reads
     // either (issue #60, Stage 1; issue #187 Stage 3; issue #219) — a provable no-op (no clone,
     // same `model` reference) for every model that reads neither. Re-validates a rare id
@@ -5941,6 +6007,7 @@ pub fn evaluate_subject_seeded(
     seed: Option<&[f64]>,
 ) -> Result<SubjectEvaluation> {
     reject_occasion_level_random_effects(model, "evaluate_subject_seeded")?;
+    reject_group_level_random_effects(model, "evaluate_subject_seeded")?;
     // Issue #175: `bind_mixture_class`'s `class_model` still carries `population_mixture: Some`
     // (only `resolved_mixture_class` changes — see `with_mixture_class`'s own doc), so a plan
     // *already* bound to one class must evaluate that class directly, not re-marginalize over
@@ -6330,6 +6397,7 @@ pub fn evaluate_population_with_predicted_seed(
     mixture_cache: Option<&MixtureModeCache>,
 ) -> Result<PopulationEvaluation> {
     reject_occasion_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
+    reject_group_level_random_effects(model, "evaluate_population_with_predicted_seed")?;
     let resolve_seed = |subject_id: &SubjectId| -> Option<Vec<f64>> {
         if let Some(theta) = target_theta {
             if let Some(seed) = cache.and_then(|c| c.predicted_seed_for(subject_id, theta)) {
@@ -6573,6 +6641,72 @@ mod tests {
         ))
         .unwrap()
         .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
+    }
+
+    /// A group-level-block model (issue #81 axis 1 phase 2): splices a synthetic `SITE` group
+    /// block into `one_compartment_oral.model.json` (mirroring `mantra-model`'s own
+    /// `with_synthetic_group_chain` convention) plus a matching `SITE` covariate declaration and
+    /// value spliced into `one_compartment_oral.events.json`'s existing two-subject population, so
+    /// `eta_only_entry_points_reject_group_level_random_effects` can exercise every entry point
+    /// without depending on `mantra-model`'s own private test helpers.
+    fn group_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {
+                    "group": {
+                        "covariate": "SITE"
+                    }
+                }
+            }));
+        let model = load_model_package(&serde_json::to_vec(&model_value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+
+        let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        events_value["covariates"] = serde_json::json!([{
+            "id": "SITE",
+            "value": {"type": "categorical", "levels": ["S1", "S2"]},
+            "missingness": {"policy": "forbidden"}
+        }]);
+        let records = events_value["records"].as_array_mut().unwrap();
+        records.push(serde_json::json!({
+            "subject": "subject-1",
+            "time": 0.0,
+            "order": null,
+            "source_row": 1000,
+            "kind": "covariate_value",
+            "covariate": "SITE",
+            "value": "S1"
+        }));
+        records.push(serde_json::json!({
+            "subject": "subject-2",
+            "time": 0.0,
+            "order": null,
+            "source_row": 1001,
+            "kind": "covariate_value",
+            "covariate": "SITE",
+            "value": "S1"
+        }));
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
         let population = mantra_data::compile_event_document(&document).unwrap();
         (model, population)
     }
@@ -6884,6 +7018,75 @@ mod tests {
             "simulate_subject_stochastic",
         );
         assert_occasion_rejection(
+            simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h"),
+            "simulate_population_stochastic",
+        );
+    }
+
+    fn assert_group_rejection<T: std::fmt::Debug>(result: Result<T>, entry_point: &str) {
+        match result {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.starts_with(entry_point), "{message}");
+                assert!(message.contains("issue #81"), "{message}");
+            }
+            other => panic!("{entry_point} must reject a group-level block, got {other:?}"),
+        }
+    }
+
+    /// Issue #81 axis 1 phase 2: eta-only entry points reject a group-level block explicitly,
+    /// mirroring `eta_only_entry_points_reject_occasion_level_random_effects` exactly — a group
+    /// draw is subject-constant (unlike occasion/period), so nothing here would fail on an
+    /// unresolved kappa the way an occasion model would; the risk this guards against is silently
+    /// evaluating as if the group-level effect did not exist at all.
+    #[test]
+    fn eta_only_entry_points_reject_group_level_random_effects() {
+        let (model, population) = group_fixture();
+        assert!(!model.group_chain.is_empty());
+        let subject = &population.subjects[0];
+        let eta = vec![0.0; model.eta_dimension()];
+        let solver = GenericOdeSolverPolicy::default();
+        let policy = RuntimePolicy::default();
+
+        assert_group_rejection(
+            simulate_subject(&model, subject, &eta, solver),
+            "simulate_subject",
+        );
+        assert_group_rejection(
+            conditional_nll(&model, subject, &eta, solver),
+            "conditional_nll",
+        );
+        assert_group_rejection(
+            conditional_nll_joint_gradient_hessian(&model, subject, &eta, solver),
+            "conditional_nll_joint_gradient_hessian",
+        );
+        assert_group_rejection(
+            subject_data_fisher_information(&model, subject, &eta, solver),
+            "subject_data_fisher_information",
+        );
+        assert_group_rejection(
+            evaluate_subject(&model, subject, &policy),
+            "evaluate_subject_seeded",
+        );
+        let failure = evaluate_subject_detailed(&model, subject, &policy).unwrap_err();
+        assert_eq!(failure.error_kind, SubjectErrorKind::Unsupported);
+        assert_group_rejection(
+            evaluate_population(&model, &population, &policy),
+            "evaluate_population_with_predicted_seed",
+        );
+        let capturing = RuntimePolicy {
+            capture_subject_failures: true,
+            ..RuntimePolicy::default()
+        };
+        assert_group_rejection(
+            evaluate_population(&model, &population, &capturing),
+            "evaluate_population_with_predicted_seed",
+        );
+        let config = simulate::SimulationConfig::default();
+        assert_group_rejection(
+            simulate::simulate_subject_stochastic(&model, subject, 0, &config),
+            "simulate_subject_stochastic",
+        );
+        assert_group_rejection(
             simulate::simulate_population_stochastic(&model, &population, &config, &policy, "h"),
             "simulate_population_stochastic",
         );

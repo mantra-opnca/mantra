@@ -36,6 +36,7 @@ pub fn fit_rbfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rbfgs")?;
+    mantra_engine::reject_group_level_random_effects(initial, "fit_rbfgs")?;
     // Issue #175: mirrors `fit_rtr`'s own restriction — the class-marginalized closure
     // `full_gradient`/`assemble_metric` dispatch to only covers the dense `FullImplicitClosure`
     // backend, independent of `eta_predictor`.

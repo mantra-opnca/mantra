@@ -463,6 +463,7 @@ pub fn fit_bfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_bfgs")?;
+    mantra_engine::reject_group_level_random_effects(initial, "fit_bfgs")?;
     crate::validate_fixed_effect_metric("fit_bfgs", config)?;
     run_quasi_newton(
         initial,
@@ -487,6 +488,7 @@ pub fn fit_lbfgs(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_lbfgs")?;
+    mantra_engine::reject_group_level_random_effects(initial, "fit_lbfgs")?;
     crate::validate_fixed_effect_metric("fit_lbfgs", config)?;
     run_quasi_newton(
         initial,

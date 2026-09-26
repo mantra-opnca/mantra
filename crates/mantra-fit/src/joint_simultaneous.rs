@@ -1464,6 +1464,15 @@ pub fn fit_joint_simultaneous_experimental(
         initial,
         "fit_joint_simultaneous_experimental",
     )?;
+    // Issue #81 axis 1: `JointSimultaneous`'s existing hub-block structure (the mixture-weight
+    // simplex, issue #175) is the natural production home for a future group-level hub — see
+    // `validation/nested_random_effects/README.md`'s RQ2 spike — but that fitting path does not
+    // exist yet (Stage 2b), so a group-bearing plan is rejected here exactly like every other
+    // entry point.
+    mantra_engine::reject_group_level_random_effects(
+        initial,
+        "fit_joint_simultaneous_experimental",
+    )?;
     // Issue #210: this optimizer's own theta assembly (`subject_joint_blocks_at`,
     // `subject_half_logdet_and_gradient_at`/`subject_half_logdet_jet_at`) is now fully
     // free-coordinate-aware, closing out the #199 follow-up for `JointSimultaneous`. A held-zero

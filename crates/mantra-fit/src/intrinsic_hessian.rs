@@ -212,6 +212,7 @@ pub fn fit_rtr_intrinsic_experimental(
     config: &FitConfig,
 ) -> Result<FitResult> {
     mantra_engine::reject_occasion_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
+    mantra_engine::reject_group_level_random_effects(initial, "fit_rtr_intrinsic_experimental")?;
     mantra_engine::reject_population_mixture_for_fitting(
         initial,
         "fit_rtr_intrinsic_experimental",

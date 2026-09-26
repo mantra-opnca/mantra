@@ -1734,6 +1734,7 @@ pub fn information_decomposition(
     step: f64,
 ) -> Result<InformationDecomposition> {
     mantra_engine::reject_occasion_level_random_effects(model, "information_decomposition")?;
+    mantra_engine::reject_group_level_random_effects(model, "information_decomposition")?;
     if kind != InformationKind::PopulationMixtureLaplaceNllObservedHessian {
         mantra_engine::reject_population_mixture_for_information(
             model,
@@ -2036,6 +2037,138 @@ mod tests {
             }
             Err(other) => panic!("{label}: expected an explicit rejection, got {other}"),
             Ok(_) => panic!("{label}: an occasion-level block must not produce information"),
+        };
+        for kind in [
+            InformationKind::IndividualExpectedFimAtEtaZero,
+            InformationKind::ConditionalGaussNewton,
+            InformationKind::PopulationObservedHessian,
+            InformationKind::SubjectScoreOuterProduct,
+            InformationKind::OmegaExpectedInformationLogCholesky,
+            InformationKind::ResidualExpectedInformationLogPositive,
+            InformationKind::PopulationConditionalNllObservedHessian,
+            InformationKind::PopulationLaplaceNllObservedHessian,
+            InformationKind::MonteCarloExpectedFim,
+        ] {
+            assert_rejected(
+                &format!("{kind:?}"),
+                information_decomposition(kind, &model, &population, &policy, step),
+            );
+        }
+        let solver = policy.generic_ode_solver;
+        assert_rejected(
+            "expected_fim_eta_zero_decomposition",
+            expected_fim_eta_zero_decomposition(&model, &population, step, solver),
+        );
+        assert_rejected(
+            "conditional_gauss_newton_decomposition",
+            conditional_gauss_newton_decomposition(&model, &population, &policy, step),
+        );
+        assert_rejected(
+            "population_observed_hessian_decomposition",
+            population_observed_hessian_decomposition(&model, &population, &policy, step),
+        );
+        assert_rejected(
+            "subject_score_outer_product_decomposition",
+            subject_score_outer_product_decomposition(&model, &population, &policy, step),
+        );
+        assert_rejected(
+            "expected_information_omega_log_cholesky_decomposition",
+            expected_information_omega_log_cholesky_decomposition(
+                &model,
+                &population,
+                &policy,
+                step,
+            ),
+        );
+        assert_rejected(
+            "expected_information_residual_log_positive_decomposition",
+            expected_information_residual_log_positive_decomposition(
+                &model,
+                &population,
+                &policy,
+                step,
+            ),
+        );
+    }
+
+    /// A group-level-block model (issue #81 axis 1 phase 2), splicing a synthetic `SITE` group
+    /// block into `one_compartment_oral.model.json` and a matching `SITE` covariate
+    /// declaration/value into `one_compartment_oral.events.json`'s existing two-subject
+    /// population — the information-crate sibling of `mantra_engine`'s own `group_fixture()` test
+    /// helper (duplicated rather than shared, matching this file's own `iov_fixture`-style inline
+    /// convention above).
+    fn group_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {
+                    "group": {
+                        "covariate": "SITE"
+                    }
+                }
+            }));
+        let model = load_model_package(&serde_json::to_vec(&model_value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+
+        let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        events_value["covariates"] = serde_json::json!([{
+            "id": "SITE",
+            "value": {"type": "categorical", "levels": ["S1", "S2"]},
+            "missingness": {"policy": "forbidden"}
+        }]);
+        let records = events_value["records"].as_array_mut().unwrap();
+        records.push(serde_json::json!({
+            "subject": "subject-1",
+            "time": 0.0,
+            "order": null,
+            "source_row": 1000,
+            "kind": "covariate_value",
+            "covariate": "SITE",
+            "value": "S1"
+        }));
+        records.push(serde_json::json!({
+            "subject": "subject-2",
+            "time": 0.0,
+            "order": null,
+            "source_row": 1001,
+            "kind": "covariate_value",
+            "covariate": "SITE",
+            "value": "S1"
+        }));
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
+    }
+
+    #[test]
+    fn information_rejects_group_level_random_effects() {
+        let (model, population) = group_fixture();
+        assert!(!model.group_chain.is_empty());
+        let policy = RuntimePolicy::default();
+        let step = 1e-4;
+        let assert_rejected = |label: &str, result: Result<InformationDecomposition>| match result {
+            Err(MantraError::Unsupported(message)) => {
+                assert!(message.contains("issue #81"), "{label}: {message}")
+            }
+            Err(other) => panic!("{label}: expected an explicit rejection, got {other}"),
+            Ok(_) => panic!("{label}: a group-level block must not produce information"),
         };
         for kind in [
             InformationKind::IndividualExpectedFimAtEtaZero,
