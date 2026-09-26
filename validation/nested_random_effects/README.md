@@ -8,7 +8,11 @@ pattern used for issue #52 (IOV) and issue #206 (MBMA).
 
 Stage 1's decision gate (below) selected all three axes for Stage 2+ production work, sequenced
 axis 2 → axis 1 → axis 3. Axis 2 (deeper within-subject nesting, a `Period` level nested inside the
-existing `Occasion` level) is in progress; see the stage table for its own sub-phases.
+existing `Occasion` level) is **fully complete** (phases 1-7). Axis 1 (a random effect shared
+*above* subject) is in progress: phases 1-3 (grammar, compiled-plan/cross-subject membership
+resolution, and the real MBMA biomarker worked-example extension) are complete; phase 4+
+(stochastic simulation and the production fitting/information path) is not started. See the stage
+table for both axes' own sub-phases.
 
 | Stage | Scope | Status |
 |---|---|---|
@@ -29,7 +33,11 @@ existing `Occasion` level) is in progress; see the stage table for its own sub-p
 | 2a phase 5e/5f/5g | Held-Rho (the analogue of issue #199's held-Pi), mirroring held-Pi's substrate (`mantra-model::held`) and chart (`mantra-fit`'s `rho_chart_point`) exactly, plus a `reject_any_held` audit that found and fixed a real gap (`has_any_held_parameters` never consulted `rho_held`) | **Complete** — `1e04bd6` |
 | 2a phase 6 | Axis 2 validation evidence: parameter recovery for a 3-tier synthetic model against an independent oracle, plus a naive (2-tier-collapsed) control | **Complete** — `026aad8` |
 | 2a phase 7 | Axis 2 diagnostics: a genuine `period_lookahead` window (`DerivativeScope::Truncated`, `CarryOverTracker`), so `CarryOverCheck`'s recheck passes can finally see period-to-period carry-over a period-only switch used to hide entirely | **Complete** |
-| 2b | Axis 1: **arbitrary-depth** random effect nesting above subject (subject → site → study → ..., unbounded levels — unlike axis 2's deliberately-capped 3 tiers), with inter-study variability as one instantiation of the general mechanism rather than a bespoke single-level "study" special case | Not started — explicitly deferred to its own future session (not squeezed in after phases 6/7); when it starts, the user chose a real meta-analysis use case (reusing #206 MBMA's biomarker worked example framing) as the motivating first scenario over a minimal toy, since that is the use case #81 itself cites |
+| 2b phase 1 | Axis 1 grammar: `RandomEffectLevel::Group { covariate, parent }`, a chain (not a single tier) of arbitrary depth via the `parent` reference — unlike axis 2's deliberately-capped 3 tiers, a meta-analysis's own nesting (arm → site → study → ...) is not bounded in advance. `group_blocks()` validates distinct covariates, resolvable non-self parents, and an acyclic chain, then unconditionally rejects every group-bearing model at the single `compile()`/`validate()` choke point | **Complete** — `aad9464` |
+| 2b phase 2 | Axis 1 compiled-plan structure (`CompiledGroupTier`/`group_chain`) and the new cross-subject mechanism this axis needed that axis 2 never did: `mantra_engine::group_membership::resolve_group_membership`, reusing the declared-categorical-covariate substrate (issues #219/#220) rather than inventing a new declaration kind. `reject_group_level_random_effects` mirrors `reject_occasion_level_random_effects`'s own template exactly, wired into every entry point that guards against an occasion-level block | **Complete** — `82b7b6e` |
+| 2b phase 3 | Axis 1 motivating scenario: issue #206 MBMA's biomarker worked example extended with a real trial-level `KAPPA_TRIAL` block (`biomarker_meta_analysis.trial_nested.*`, a separate dataset from `.model.json`/`.naive.model.json` — generating the extra variance component from the same RNG stream would have silently invalidated their own committed recovery evidence, caught directly: `OMEGA_R0` recovered +55% high under that mistake before the fixtures were split). Proves the extended model compiles and resolves group membership correctly against the real population (4 groups of 5 arms each), not that it fits yet | **Complete** — `4ea2c9d` |
+| 2b phase 4+ | Axis 1 stochastic simulation with a genuine per-group draw (stretch goal); a profiled nested-Laplace group-hub feasibility spike (mirroring RQ2's own joint-MAP spike, but for the *profiled* default-`Rtr`-style path, which has no feasibility evidence yet); then real population-objective/`Sigma_latent`/Schur/information production work | Not started — a profiled-path feasibility spike is recommended before any production `Sigma_latent`/Schur/information code, mirroring how axis 2's own RQ2 had to exist before axis 2 phase 5b could be responsibly written |
+| — | Roadmap tier (RQ5): axis 1 **stays `gen:G1`**, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 bullet ("broader hierarchical geometry") enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no clear textual basis to relabel | **Decided** — recorded on #81, no relabeling |
 | 2c | Axis 3: residual-error nesting prerequisite | Not started |
 
 **Phase 3b completion note.** The additive design anticipated above worked: `OccasionFeed`/
