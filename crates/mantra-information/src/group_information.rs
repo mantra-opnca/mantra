@@ -253,6 +253,94 @@ pub fn group_fixed_information_at_zero(
     Ok(values)
 }
 
+/// The fixed-effect block by conditional Gauss-Newton at each group's own joint `[kappa_g;
+/// eta_1..eta_m]` conditional mode, rather than the population-typical `latent = 0` point
+/// [`group_fixed_information_at_zero`] uses — the group-hub mirror of
+/// `occasion_information::occasion_fixed_information_at_conditional_modes` (issues #190/#191):
+/// wanted whenever the `latent = 0` block is numerically rank-deficient for some fixed-effect
+/// coordinate (e.g. a `random_effect_transforms` shape parameter on a group-level kappa, whose row
+/// is exactly zero at `kappa_g = 0`).
+///
+/// Groups are evaluated in parallel and summed serially in group-label order for bitwise
+/// thread-count invariance, mirroring `group_expected_information_blocks_cached`'s own convention.
+/// A group's own mode is re-solved here independently of any mode
+/// `group_expected_information_blocks_cached` computed in the same caller's `metric_at` call —
+/// `OccasionMetricField` accepts the identical duplication for the same reason (each builder warm
+/// starts, at best, from its own separate cache; no cross-call mode-sharing plumbing exists at the
+/// metric-field layer for either sibling).
+#[allow(clippy::needless_range_loop)]
+pub fn group_fixed_information_at_conditional_modes(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&mantra_engine::group_execution::GroupModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    require_group_hub_scope(model, "group_fixed_information_at_conditional_modes")?;
+    let p = model.fixed_parameter_ids.len();
+
+    let membership = resolve_group_membership(model, population)?;
+    let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
+    for (subject, path) in &membership.subject_group_path {
+        groups
+            .entry(path[0].clone())
+            .or_default()
+            .push(subject.clone());
+    }
+    let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+        .subjects
+        .iter()
+        .map(|subject| (&subject.subject, subject))
+        .collect();
+
+    let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
+    let contributions: Vec<Vec<Vec<f64>>> = ordered
+        .par_iter()
+        .map(|(label, subject_ids)| -> Result<Vec<Vec<f64>>> {
+            let members: Vec<&SubjectEvents> = subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            let mode = mantra_engine::group_execution::group_joint_mode_search(
+                model,
+                &members,
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+                policy.generic_ode_solver,
+                cache.and_then(|c| c.seed_for(label)),
+            )?
+            .mode;
+            let mut group_values = zero_matrix(p);
+            let r = model.group_dimension();
+            let q = model.eta_dimension();
+            let group = &mode[..r];
+            for (member_index, subject) in members.iter().enumerate() {
+                let leaf_offset = r + member_index * q;
+                let eta = &mode[leaf_offset..leaf_offset + q];
+                let sensitivities =
+                    simulate_subject_with_joint_second_order_sensitivities_with_group(
+                        model,
+                        subject,
+                        eta,
+                        group,
+                        policy.generic_ode_solver,
+                    )?;
+                accumulate_fixed_information(model, &sensitivities, &mut group_values);
+            }
+            Ok(group_values)
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let mut values = zero_matrix(p);
+    for group_values in &contributions {
+        add_matrix(&mut values, group_values);
+    }
+    Ok(values)
+}
+
 /// Every expected-information block a group-hub uncertainty metric needs, plus every pairwise
 /// cross block among the sandwich-derived ones (Omega, Sigma_group, residual) — see the module
 /// doc for why cross terms among them are not presumed zero and are always computed rather than
@@ -929,6 +1017,47 @@ mod tests {
         println!(
             "omega x sigma_group cross-information relative magnitude: {:.4}",
             relative
+        );
+    }
+
+    /// Issue #81 axis 1 item B (mirroring
+    /// `crate::tests::conditional_gauss_newton_differs_from_eta_zero_for_informative_data`): once
+    /// data pulls a group's own joint `[kappa_g; eta_1..eta_m]` mode away from zero, the
+    /// conditional-mode fixed block must diverge from the `latent = 0` block, and stay symmetric.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn fixed_information_at_conditional_modes_differs_from_at_zero_for_informative_data() {
+        let (model, population) = fixture(0.04, 4);
+        let policy = policy();
+        let at_zero = group_fixed_information_at_zero(&model, &population).unwrap();
+        let at_modes =
+            group_fixed_information_at_conditional_modes(&model, &population, &policy, None)
+                .unwrap();
+        let p = model.fixed_parameter_ids.len();
+        assert_eq!(at_zero.len(), p);
+        assert_eq!(at_modes.len(), p);
+        for i in 0..p {
+            for j in 0..p {
+                assert!(
+                    (at_modes[i][j] - at_modes[j][i]).abs() < 1e-8,
+                    "conditional-mode fixed block should be symmetric: [{i}][{j}]={} vs [{j}][{i}]={}",
+                    at_modes[i][j],
+                    at_modes[j][i]
+                );
+            }
+        }
+        let mut differs = false;
+        for i in 0..p {
+            for j in 0..p {
+                if (at_modes[i][j] - at_zero[i][j]).abs() > 1e-6 {
+                    differs = true;
+                }
+            }
+        }
+        assert!(
+            differs,
+            "conditional-mode fixed information should diverge from the latent=0 expected block \
+             once data pulls a group's own joint mode away from zero"
         );
     }
 }

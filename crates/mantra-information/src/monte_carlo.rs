@@ -509,6 +509,143 @@ pub fn monte_carlo_occasion_score_information(
     })
 }
 
+/// [`monte_carlo_score_information`] for a model with a group-level (above-subject) random-effect
+/// block (issue #81 axis 1): each **group**, not subject, is the scored unit. Every group is
+/// simulated with its shared `kappa_g` and each member's own private `eta_i`
+/// (`simulate_population_stochastic`, already group-aware), then scored by the group-hub Laplace
+/// closure (`population_group_laplace_nll_closure`) at its own joint `[kappa_g; eta_1; ...;
+/// eta_m]` conditional mode. `theta = [fixed_log; residual_log; omega_log_cholesky;
+/// sigma_group_log_cholesky]` (`group_theta_coordinates`'s own layout). This is what a likelihood
+/// with no per-record Fisher weight (a `hidden_markov_likelihood`) offers in place of the
+/// expected-information path (`group_information::group_expected_information_blocks_cached`,
+/// which requires one via `require_expected_information`) for a group-bearing model — this
+/// function does not call that requirement.
+///
+/// `population_group_laplace_nll_closure` aborts the whole call on any single group's failure (its
+/// own doc comment: no partial-group-failure capture this phase) — unlike the per-subject
+/// occasion/eta-only Monte Carlo paths, a failed replicate here is skipped in its entirety, with
+/// every group in it counted as a failed draw, the same treatment
+/// [`monte_carlo_score_information`]'s mixture branch already gives a replicate-level-only failure
+/// mode. `samples` is chosen generously enough that a few skipped replicates don't starve the
+/// estimate, but this is a real, documented simplification, not full per-group parity.
+#[allow(clippy::needless_range_loop)]
+pub fn monte_carlo_group_score_information(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    samples: usize,
+    seed: u64,
+) -> Result<MonteCarloScoreInformation> {
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(
+            "monte_carlo_group_score_information needs a group-level random-effect block".into(),
+        ));
+    }
+    mantra_engine::group_membership::require_single_group_tier(
+        model,
+        "monte_carlo_group_score_information",
+    )?;
+    if samples == 0 {
+        return Err(MantraError::Validation(
+            "Monte Carlo score information requires at least 1 sample".into(),
+        ));
+    }
+    let sim_config = SimulationConfig {
+        seed,
+        replicates: samples,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: None,
+        capture_failures: false,
+        generic_ode_solver: policy.generic_ode_solver,
+    };
+    let report = simulate_population_stochastic(
+        model,
+        population,
+        &sim_config,
+        policy,
+        "monte_carlo_group_score_information",
+    )?;
+    let parameters = crate::population_conditional_nll_closure::theta_parameter_names(model);
+    let dimension = parameters.len();
+    let mut values = zero_matrix(dimension);
+    let mut group_draws = 0usize;
+    let mut failed_group_draws = 0usize;
+
+    let membership = mantra_engine::group_membership::resolve_group_membership(model, population)?;
+    let mut group_labels: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for path in membership.subject_group_path.values() {
+        group_labels.insert(path[0].clone());
+    }
+    let total_groups = group_labels.len();
+
+    for replicate in 0..samples {
+        let records: Vec<SimulatedRecord> = report
+            .records
+            .iter()
+            .filter(|r| r.replicate == replicate)
+            .cloned()
+            .collect();
+        let replicate_population = construct_replicate_population(population, &records)?;
+        let closure = match crate::group_population_closure::population_group_laplace_nll_closure(
+            model,
+            &replicate_population,
+            policy,
+            1e-4,
+            None,
+        ) {
+            Ok(closure) => closure,
+            Err(_) => {
+                failed_group_draws += total_groups;
+                continue;
+            }
+        };
+        for group in &closure.group_closures {
+            if group.conditional_gradient.len() != dimension
+                || group.logdet_gradient.len() != dimension
+            {
+                return Err(MantraError::Numerical(format!(
+                    "group {} score has {}/{} coordinates, expected {dimension}",
+                    group.group_label,
+                    group.conditional_gradient.len(),
+                    group.logdet_gradient.len()
+                )));
+            }
+            for i in 0..dimension {
+                let score_i = group.conditional_gradient[i] + group.logdet_gradient[i];
+                for j in 0..dimension {
+                    let score_j = group.conditional_gradient[j] + group.logdet_gradient[j];
+                    values[i][j] += score_i * score_j;
+                }
+            }
+            group_draws += 1;
+        }
+    }
+    if group_draws == 0 {
+        return Err(MantraError::Numerical(format!(
+            "every simulated group evaluation failed ({failed_group_draws}); no score to average"
+        )));
+    }
+    // The population information is the per-group mean outer product times the group count, so a
+    // failed draw shrinks the denominator instead of a group's contribution.
+    let scale = total_groups as f64 / group_draws as f64;
+    for row in &mut values {
+        for cell in row {
+            *cell *= scale;
+        }
+    }
+    Ok(MonteCarloScoreInformation {
+        parameters,
+        values,
+        samples,
+        seed,
+        // Each "subject" draw here is a group's own draw, not a single subject's -- see this
+        // function's own doc comment.
+        subject_draws: group_draws,
+        failed_subject_draws: failed_group_draws,
+    })
+}
+
 /// The fixed-effect, Omega and residual diagonal blocks of a [`MonteCarloScoreInformation`], in
 /// the order and shape the fitters' block-diagonal metric uses (`fixed`, `omega`, `residual`;
 /// cross-block information is dropped, as the closed-form metric drops it).
@@ -639,5 +776,248 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A minimal group-bearing fixture (one fixed effect, one eta, one group tier, additive-normal
+    /// residual), mirroring `group_population_closure::tests::group_model`/`fixture`.
+    fn group_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        use mantra_data::{
+            CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations,
+            EventKind, EventRecord, MissingnessDeclaration,
+        };
+        use mantra_model::{
+            AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+            ParameterDomain, ParameterRole, PopulationParameter, PredictionSource,
+            RandomEffectBlock, RandomEffectLevel, ScientificModel, SemanticId, StructuralComponent,
+            Unit,
+        };
+        use mantra_types::SubjectId;
+
+        let model = ScientificModel {
+            id: SemanticId("monte-carlo-group-test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA".into()),
+                    value: 0.2,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Nonnegative,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![
+                RandomEffectBlock {
+                    id: SemanticId("IIV_CL".into()),
+                    effects: vec![SemanticId("ETA_CL".into())],
+                    covariance: vec![vec![0.09]],
+                    level: RandomEffectLevel::Subject,
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: SemanticId("IOG_SITE".into()),
+                    effects: vec![SemanticId("KAPPA_SITE".into())],
+                    covariance: vec![vec![0.04]],
+                    level: RandomEffectLevel::Group {
+                        covariate: SemanticId("SITE".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                },
+            ],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("KAPPA_SITE".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        };
+        let plan = model.compile().expect("a group-bearing model compiles");
+
+        let subject = |id: &str, site: &str, dv: [f64; 2]| -> SubjectEvents {
+            let covariate = EventRecord {
+                endpoint: None,
+                subject: SubjectId(id.into()),
+                time: 0.0,
+                order: Some(-1),
+                source_row: 0,
+                event: EventKind::CovariateValue {
+                    covariate: "SITE".into(),
+                    value: Some(mantra_data::SeriesValue::Level(site.into())),
+                    missing: None,
+                },
+            };
+            let dose = EventRecord {
+                endpoint: None,
+                subject: SubjectId(id.into()),
+                time: 0.0,
+                order: None,
+                source_row: 1,
+                event: EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: Default::default(),
+                },
+            };
+            let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+                endpoint: None,
+                subject: SubjectId(id.into()),
+                time,
+                order: None,
+                source_row: row,
+                event: EventKind::Observation { value },
+            };
+            SubjectEvents {
+                subject: SubjectId(id.into()),
+                events: vec![
+                    covariate,
+                    dose,
+                    observation_at(1.0, 2, dv[0]),
+                    observation_at(4.0, 3, dv[1]),
+                ],
+            }
+        };
+        let mut subjects = Vec::new();
+        let mut levels = Vec::new();
+        for g in 0..3 {
+            let site = format!("S{g}");
+            levels.push(site.clone());
+            for s in 0..2 {
+                let jitter = 0.05 * (g as f64) + 0.02 * (s as f64);
+                subjects.push(subject(
+                    &format!("g{g}s{s}"),
+                    &site,
+                    [2.4 + jitter, 0.9 + jitter],
+                ));
+            }
+        }
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        let population = SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![CovariateDeclaration {
+                    id: "SITE".into(),
+                    value: DeclaredValueType::Categorical { levels },
+                    missingness: MissingnessDeclaration::Forbidden,
+                }],
+                ..EventDeclarations::default()
+            },
+        };
+        (plan, population)
+    }
+
+    /// Issue #81 axis 1 item A: `monte_carlo_group_score_information` scores groups, not
+    /// subjects — the estimate must still be a symmetric, correctly-dimensioned matrix in
+    /// `group_theta_coordinates`'s own `theta` order, with every simulated group's draw accounted
+    /// for (converged or explicitly failed, never silently dropped).
+    #[test]
+    fn monte_carlo_group_score_information_is_symmetric_and_correctly_dimensioned() {
+        let (model, population) = group_fixture();
+        let policy = RuntimePolicy {
+            eta_tolerance: 1e-8,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        };
+        let result =
+            monte_carlo_group_score_information(&model, &population, &policy, 20, 7).unwrap();
+        let dimension =
+            crate::population_conditional_nll_closure::theta_parameter_names(&model).len();
+        assert_eq!(result.values.len(), dimension);
+        assert_eq!(result.parameters.len(), dimension);
+        assert_eq!(result.subject_draws + result.failed_subject_draws, 3 * 20);
+        for row in &result.values {
+            assert_eq!(row.len(), dimension);
+        }
+        for i in 0..dimension {
+            for j in 0..dimension {
+                assert!(
+                    (result.values[i][j] - result.values[j][i]).abs()
+                        < 1e-6 * result.values[i][j].abs().max(1.0),
+                    "score outer product should be symmetric at ({i},{j})"
+                );
+            }
+        }
+        assert!(result.values[0][0] > 0.0, "CL should carry information");
+    }
+
+    /// A group-bearing model without a group-level block is rejected explicitly, never silently
+    /// treated as an eta-only model.
+    #[test]
+    fn monte_carlo_group_score_information_rejects_a_non_group_model() {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let package = mantra_model::load_model_package(bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+        let (_, population) = test_fixture();
+        let policy = RuntimePolicy::default();
+        let error = monte_carlo_group_score_information(&plan, &population, &policy, 5, 1)
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("group-level"), "{error}");
     }
 }

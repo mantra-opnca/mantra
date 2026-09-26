@@ -16,22 +16,29 @@
 //! included) among Omega, Sigma_group, and residual — see
 //! [`GroupExperimentalMetricKind`]'s own doc comment.
 //!
-//! **No conditional-mode fixed-effect fallback this phase** (unlike `OccasionMetricField`'s
-//! issues #190/#191 handling): the fixed block is always the `latent = 0` expected block. A
-//! group-hub conditional-mode fallback needs the group's own joint mode rather than a lone
-//! subject's, and is a deferred follow-up (see `validation/nested_random_effects/README.md`'s
-//! stage table), not attempted here.
+//! **Conditional-mode fixed-effect fallback** (issue #81 axis 1 item B, mirroring
+//! `OccasionMetricField`'s issues #190/#191 handling): the fixed block is the `latent = 0`
+//! expected block unless that block is numerically rank-deficient
+//! (`crate::fixed_effect_metric_is_degenerate`), in which case it switches to conditional
+//! Gauss-Newton at each group's own joint `[kappa_g; eta_1..eta_m]` conditional mode
+//! (`mantra_information::group_fixed_information_at_conditional_modes`). On the known CL
+//! uncertainty-ratio gap documented in `validation/group_uncertainty/README.md`, this switch does
+//! **not** fire — that gap is population-typical-point linearization bias, not rank-deficiency, so
+//! this fallback is not evidence it closes that specific gap (see that README for the honest
+//! finding).
 //!
-//! **No Monte Carlo score path this phase**: a model needing one (e.g. `hidden_markov_likelihood`)
-//! is already rejected at `group_expected_information_blocks_cached`'s own
-//! `require_expected_information` call — no group-hub Monte Carlo score information function
-//! exists yet (`crate::monte_carlo_occasion_score_information` has no group-hub sibling).
+//! **Monte Carlo score path** (issue #81 axis 1 item A): a model whose likelihood has no usable
+//! per-record Fisher weight (a `hidden_markov_likelihood`) routes to
+//! `mantra_information::monte_carlo_group_score_information` instead of
+//! `group_expected_information_blocks_cached`, scored group by group (not subject by subject) —
+//! see `GroupMetricField::metric_at`.
 
 #![allow(clippy::needless_range_loop)]
 
 use mantra_data::SegmentedPopulation;
 use mantra_information::{
-    group_expected_information_blocks_cached, GroupExpectedInformationBlocks,
+    group_expected_information_blocks_cached, group_fixed_information_at_conditional_modes,
+    GroupExpectedInformationBlocks,
 };
 use mantra_manifolds::{
     finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
@@ -102,6 +109,12 @@ pub struct GroupMetricField<'a> {
     /// own doc comment on why the full closure is called for the objective alone).
     logdet_step: f64,
     ridge: f64,
+    /// Whether the fixed-effect block is conditional Gauss-Newton at each group's own joint mode
+    /// rather than the `latent = 0` expected block (issue #81 axis 1 item B, mirroring
+    /// `OccasionMetricField`'s issues #190/#191 field), resolved once at the field's base point on
+    /// first use and held for every `metric_at` call — see `fixed_block_is_conditional`'s own doc
+    /// comment.
+    conditional_fixed_block: std::sync::OnceLock<bool>,
 }
 
 impl<'a> GroupMetricField<'a> {
@@ -170,7 +183,28 @@ impl<'a> GroupMetricField<'a> {
             finite_difference_step,
             logdet_step,
             ridge,
+            conditional_fixed_block: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Whether the fixed-effect block is conditional Gauss-Newton (see the field's doc comment).
+    pub fn fixed_block_is_conditional(&self) -> Result<bool> {
+        if let Some(resolved) = self.conditional_fixed_block.get() {
+            return Ok(*resolved);
+        }
+        if self.model.uses_monte_carlo_information() {
+            // The Monte Carlo metric is one dense estimate with no separate fixed block to switch.
+            return Ok(false);
+        }
+        let at_zero = group_expected_information_blocks_cached(
+            self.model,
+            self.population,
+            self.policy,
+            self.finite_difference_step,
+        )?
+        .fixed;
+        let resolved = crate::fixed_effect_metric_is_degenerate(&at_zero);
+        Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
     /// `[fixed_log; omega_log_cholesky; sigma_group_log_cholesky; residual_log]` (this module's
@@ -224,17 +258,54 @@ impl<'a> GroupMetricField<'a> {
     }
 
     pub fn provenance(&self) -> Result<GroupMetricProvenance> {
+        if self.model.uses_monte_carlo_information() {
+            return Ok(GroupMetricProvenance {
+                kind: self.kind,
+                objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
+                            group-hub joint-Laplace fit"
+                    .into(),
+                expectation: format!(
+                    "Monte Carlo score outer product of the group-hub closure over {} simulated \
+                     population replicates (fixed keyed seed): E[score score^T] estimated group \
+                     by group (not subject by subject); the likelihood has no usable per-record \
+                     Fisher weight (a latent chain, or a family with no closed form)",
+                    crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES
+                ),
+                chart: "declared fixed-effect domain charts; residual log-positive; Omega \
+                        log-Cholesky; Sigma_group log-Cholesky"
+                    .into(),
+                random_effect_treatment: "marginalized by the group-hub Laplace closure at each \
+                                          simulated group's own joint [kappa_g; eta_1..eta_m] \
+                                          conditional mode"
+                    .into(),
+                block_treatment: "dense over every coordinate (cross-information included); a \
+                                   noisy estimate, not an exact information"
+                    .into(),
+                ridge: self.ridge,
+            });
+        }
         Ok(GroupMetricProvenance {
             kind: self.kind,
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
                         group-hub joint-Laplace fit"
                 .into(),
-            expectation: "blockwise expected information: fixed effects at latent=0 (eta=kappa_g \
-                          =0); Omega at each group's own joint conditional mode, block-diagonal \
-                          by member; Sigma_group at each group's own joint conditional mode, \
-                          dense across every member pair; residual at each group's own joint \
-                          conditional mode"
-                .into(),
+            expectation: if self.fixed_block_is_conditional()? {
+                "blockwise information: fixed effects by conditional Gauss-Newton at each \
+                 group's own joint [kappa_g; eta_1..eta_m] conditional mode, because the \
+                 latent=0 expected fixed block is numerically rank-deficient at the base point \
+                 (mirroring issues #190/#191); Omega at each group's own joint conditional mode, \
+                 block-diagonal by member; Sigma_group at each group's own joint conditional \
+                 mode, dense across every member pair; residual at each group's own joint \
+                 conditional mode"
+                    .into()
+            } else {
+                "blockwise expected information: fixed effects at latent=0 (eta=kappa_g \
+                 =0); Omega at each group's own joint conditional mode, block-diagonal \
+                 by member; Sigma_group at each group's own joint conditional mode, \
+                 dense across every member pair; residual at each group's own joint \
+                 conditional mode"
+                    .into()
+            },
             chart: "declared fixed-effect domain charts; residual log-positive; Omega \
                     log-Cholesky; Sigma_group log-Cholesky"
                 .into(),
@@ -267,13 +338,51 @@ impl<'a> GroupMetricField<'a> {
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let blocks = group_expected_information_blocks_cached(
+        if candidate.uses_monte_carlo_information() {
+            return self.monte_carlo_group_metric_at(&candidate);
+        }
+        let mut blocks = group_expected_information_blocks_cached(
             &candidate,
             self.population,
             self.policy,
             self.finite_difference_step,
         )?;
+        if self.fixed_block_is_conditional()? {
+            blocks.fixed = group_fixed_information_at_conditional_modes(
+                &candidate,
+                self.population,
+                self.policy,
+                None,
+            )?;
+        }
         let mut values = assemble_group_metric_dense(&blocks);
+        apply_relative_ridge(&mut values, self.ridge);
+        MetricTensor::new(values)
+    }
+
+    /// The dense Monte Carlo score information in `[fixed; omega; sigma_group; residual]` order
+    /// (the closure's own layout is `[fixed; residual; omega; sigma_group]`,
+    /// `group_theta_coordinates`'s order).
+    fn monte_carlo_group_metric_at(&self, candidate: &ExecutableModelPlan) -> Result<MetricTensor> {
+        let information = mantra_information::monte_carlo_group_score_information(
+            candidate,
+            self.population,
+            self.policy,
+            crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
+            crate::MONTE_CARLO_METRIC_SEED,
+        )?;
+        let p = candidate.fixed_parameter_ids.len();
+        let r = candidate.residual_parameter_ids().len();
+        let dimension = information.values.len();
+        // theta index of each output coordinate: fixed, then omega and sigma_group (theta order
+        // after the residual block), then residual.
+        let mut order: Vec<usize> = (0..p).collect();
+        order.extend(p + r..dimension);
+        order.extend(p..p + r);
+        let mut values: Vec<Vec<f64>> = order
+            .iter()
+            .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
+            .collect();
         apply_relative_ridge(&mut values, self.ridge);
         MetricTensor::new(values)
     }
@@ -578,4 +687,301 @@ fn assemble_group_metric_dense(blocks: &GroupExpectedInformationBlocks) -> Vec<V
         }
     }
     values
+}
+
+#[cfg(test)]
+#[allow(clippy::needless_range_loop)]
+mod tests {
+    use super::*;
+    use mantra_data::{
+        CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
+        EventRecord, MissingnessDeclaration,
+    };
+    use mantra_model::{
+        AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+        ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, RandomEffectLevel,
+        RandomEffectTransform, RandomEffectTransformDeclaration, ScientificModel, SemanticId,
+        StructuralComponent, Unit,
+    };
+    use mantra_types::SubjectId;
+
+    /// One fixed effect, one eta, one group tier, additive-normal residual, and (when
+    /// `transform_shape` is set) a `box_cox` transform on the group-level kappa itself — mirrors
+    /// `mantra_information::group_information::tests::group_model` plus
+    /// `mantra_fit::occasion_fit::tests::box_cox_on_kappa`'s transform pattern, one random-effect
+    /// level up.
+    fn group_model(transform_shape: bool) -> ExecutableModelPlan {
+        let mut parameters = vec![
+            PopulationParameter {
+                id: SemanticId("CL".into()),
+                value: 4.0,
+                unit: Unit::new("L/h").unwrap(),
+                domain: ParameterDomain::Positive,
+                role: ParameterRole::Structural,
+            },
+            PopulationParameter {
+                id: SemanticId("V".into()),
+                value: 20.0,
+                unit: Unit::new("L").unwrap(),
+                domain: ParameterDomain::Positive,
+                role: ParameterRole::Structural,
+            },
+            PopulationParameter {
+                id: SemanticId("SIGMA".into()),
+                value: 0.2,
+                unit: Unit::new("mg/L").unwrap(),
+                domain: ParameterDomain::Nonnegative,
+                role: ParameterRole::Residual,
+            },
+        ];
+        let mut random_effect_transforms = Vec::new();
+        if transform_shape {
+            parameters.push(PopulationParameter {
+                id: SemanticId("KAPPA_LAMBDA".into()),
+                value: 0.3,
+                unit: Unit::new("1").unwrap(),
+                domain: ParameterDomain::Real,
+                role: ParameterRole::Structural,
+            });
+            // Issue #191's transform machinery only resolves a subject-level eta or an
+            // occasion-level kappa (`ScientificModel::compile`'s `random_effect_transforms`
+            // validation), not a group-level kappa — extending it there is a separate,
+            // unattempted capability gap, not part of issue #81 axis 1 item B. This test anchors
+            // the same `T(0) = 0` degeneracy on the subject-level `ETA_CL` instead: the group
+            // fixed block still switches (or not) as one whole block, so this exercises the exact
+            // fallback mechanism item B adds.
+            random_effect_transforms.push(RandomEffectTransformDeclaration {
+                id: SemanticId("ETA_CL_TRANSFORM".into()),
+                effect: SemanticId("ETA_CL".into()),
+                transform: RandomEffectTransform::BoxCox {
+                    lambda: SemanticId("KAPPA_LAMBDA".into()),
+                },
+            });
+        }
+        let model = ScientificModel {
+            id: SemanticId("group-metric-field-test".into()),
+            parameters,
+            random_effects: vec![
+                RandomEffectBlock {
+                    id: SemanticId("IIV_CL".into()),
+                    effects: vec![SemanticId("ETA_CL".into())],
+                    covariance: vec![vec![0.09]],
+                    level: RandomEffectLevel::Subject,
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: SemanticId("IOG_SITE".into()),
+                    effects: vec![SemanticId("KAPPA_SITE".into())],
+                    covariance: vec![vec![0.04]],
+                    level: RandomEffectLevel::Group {
+                        covariate: SemanticId("SITE".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                },
+            ],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("KAPPA_SITE".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms,
+            residual_effects: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        };
+        model.compile().expect("a group-bearing model compiles")
+    }
+
+    fn subject(id: &str, site: &str, dv: [f64; 2]) -> mantra_data::SubjectEvents {
+        let covariate = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(-1),
+            source_row: 0,
+            event: EventKind::CovariateValue {
+                covariate: "SITE".into(),
+                value: Some(mantra_data::SeriesValue::Level(site.into())),
+                missing: None,
+            },
+        };
+        let dose = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: None,
+            source_row: 1,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        };
+        let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time,
+            order: None,
+            source_row: row,
+            event: EventKind::Observation { value },
+        };
+        mantra_data::SubjectEvents {
+            subject: SubjectId(id.into()),
+            events: vec![
+                covariate,
+                dose,
+                observation_at(1.0, 2, dv[0]),
+                observation_at(4.0, 3, dv[1]),
+            ],
+        }
+    }
+
+    fn fixture() -> SegmentedPopulation {
+        let mut subjects = Vec::new();
+        let mut levels = Vec::new();
+        for g in 0..4 {
+            let site = format!("S{g}");
+            levels.push(site.clone());
+            for s in 0..2 {
+                let jitter = 0.05 * (g as f64) + 0.02 * (s as f64);
+                subjects.push(subject(
+                    &format!("g{g}s{s}"),
+                    &site,
+                    [2.4 + jitter, 0.9 + jitter],
+                ));
+            }
+        }
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![CovariateDeclaration {
+                    id: "SITE".into(),
+                    value: DeclaredValueType::Categorical { levels },
+                    missingness: MissingnessDeclaration::Forbidden,
+                }],
+                ..EventDeclarations::default()
+            },
+        }
+    }
+
+    fn policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_tolerance: 1e-10,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        }
+    }
+
+    fn field<'a>(
+        model: &'a ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+    ) -> GroupMetricField<'a> {
+        GroupMetricField::new(
+            model,
+            population,
+            policy,
+            GroupExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+            1e-4,
+            1e-4,
+            1e-6,
+        )
+        .unwrap()
+    }
+
+    /// Issue #81 axis 1 item B (mirroring `geometric_uncertainty_occasion`'s issue #191 test): at
+    /// `latent = 0` (eta = kappa_g = 0) a `box_cox` shape parameter on the subject-level eta has
+    /// an exactly-zero fixed block row (`T(0) = 0` for every `lambda`), which is the rank
+    /// deficiency the field must switch on; at each group's own joint conditional mode the same
+    /// parameter is informed. An ordinary model keeps the latent=0 block and its historical
+    /// provenance text.
+    #[test]
+    fn a_blind_group_kappa_transform_shape_gets_an_informed_metric_row_and_the_provenance_says_so()
+    {
+        let transformed = group_model(true);
+        let population = fixture();
+        let policy = policy();
+        let lambda = transformed
+            .fixed_parameter_ids
+            .iter()
+            .position(|id| id.0 == "KAPPA_LAMBDA")
+            .unwrap();
+        let blind = field(&transformed, &population, &policy);
+        assert!(blind.fixed_block_is_conditional().unwrap());
+        assert!(blind
+            .provenance()
+            .unwrap()
+            .expectation
+            .contains("conditional Gauss-Newton"));
+        let coordinates = blind.coordinates().unwrap();
+        let metric = blind.metric_at(&coordinates).unwrap();
+        // Ridge-only is exactly `1e-6 * max(|0|, 1)`; an informed row is orders of magnitude larger.
+        assert!(
+            metric.values()[lambda][lambda] > 1e-4,
+            "{}",
+            metric.values()[lambda][lambda]
+        );
+
+        let plain = group_model(false);
+        let ordinary = field(&plain, &population, &policy);
+        assert!(!ordinary.fixed_block_is_conditional().unwrap());
+        assert!(ordinary
+            .provenance()
+            .unwrap()
+            .expectation
+            .contains("fixed effects at latent=0"));
+    }
 }
