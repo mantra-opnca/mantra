@@ -5623,6 +5623,43 @@ fitter never touches"
         self.individual_values_forward(&fixed, &random)
     }
 
+    /// Combined group- and occasion-aware sibling of [`Self::joint_second_order_individual_values`]
+    /// (issue #81 axis 1 item C): exact gradient and Hessian of each compiled individual parameter
+    /// in the *local joint* `[fixed_log; eta; kappa_local; group]` coordinate (dimension `p + q + r
+    /// + group_dimension()`) — one occasion group's own kappa *and* the subject's resolved group
+    /// vector alongside eta. `seed_joint_second_order` already composes `kappa`/`period`/`group`
+    /// independently (each an optional trailing block); this is simply the first production call
+    /// site to pass both `kappa` and `group` together (`period: None` — a period block combined
+    /// with a group block is unsupported, `GroupOccasionMetricField`'s own scope).
+    ///
+    /// No new seeding math: this reuses the same generic evaluator every joint sibling here does.
+    pub fn joint_second_order_individual_values_with_kappa_and_group(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        group: &[f64],
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) =
+            self.seed_joint_second_order(eta, Some(kappa), None, Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
     /// Seeds the fixed-effect and eta `HigherOrderDual` maps for a joint `[fixed_log; eta]` carrier
     /// (plus `seeding`'s optional trailing direction column), shared by every analytical
     /// `joint_higher_order_*` evaluator. With `JointJetSeeding::default()` it writes exactly the

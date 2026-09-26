@@ -6737,7 +6737,47 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     scope: DerivativeScope,
     fixed_dim: usize,
 ) -> Result<OccasionSecondOrderPass> {
+    simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        &[],
+        solver,
+        order,
+        scope,
+        fixed_dim,
+    )
+}
+
+/// [`simulate_subject_ode_occasion_aware_second_order_pass_with_fixed`], with an additional
+/// trailing `group`-dimensional block appended after the entire `[eta; kappa; period]` latent
+/// window (issue #81 axis 1 item C): the subject's own resolved group vector, constant across the
+/// whole subject (never switches, unlike kappa/period), seeded exactly like `fixed_dim`'s own
+/// prefix block — through `ExecutableModelPlan::seed_joint_second_order`'s already-general
+/// `group` argument, just at this pass's own kernel-specific seeding site rather than the
+/// individual-parameter-level evaluator the analytical kernels use. `group.is_empty()` is
+/// bit-for-bit the pre-item-C behavior (the only difference from the un-suffixed function is this
+/// possibly-empty trailing block), which is how every existing call site stays unchanged.
+/// `group` non-empty requires `DerivativeScope::Full` (mirroring `fixed_dim`'s own restriction):
+/// this pass has no truncated/washout treatment of a combined group+occasion latent, and none is
+/// attempted here (`GroupOccasionMetricField`'s scope).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    solver: GenericOdeSolverPolicy,
+    order: telemetry::SolveOrder,
+    scope: DerivativeScope,
+    fixed_dim: usize,
+) -> Result<OccasionSecondOrderPass> {
     debug_assert!(fixed_dim == 0 || matches!(scope, DerivativeScope::Full));
+    debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
     // A period-block model reaching this function without a period schedule at all is rejected by
     // `split_latent`, which `occasion_execution::occasion_aware_second_order_pass_with_fixed` (this
     // function's only caller) runs before dispatch — that invariant holds here already. Truncated
@@ -6757,7 +6797,14 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
     }
     let eta = &latent[..q];
     let n = latent.len();
-    let width = fixed_dim + scope.width(q, r, s, n);
+    let group_dim = model.group_dimension();
+    if group.len() != group_dim {
+        return Err(MantraError::Validation(format!(
+            "group dimension {} does not match the compiled group chain's dimension {group_dim}",
+            group.len()
+        )));
+    }
+    let width = fixed_dim + scope.width(q, r, s, n) + group_dim;
     let n_compartments = ode.compartments.len();
     let plan = Rc::new(model.clone());
     let fixed: BTreeMap<SemanticId, SecondOrderDual> = model
@@ -6797,6 +6844,9 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
             &latent[period_base + period_group * s..period_base + (period_group + 1) * s]
         }
     };
+    // Renamed to avoid shadowing `seed_random`'s own `group: usize` (occasion-group index)
+    // parameter below.
+    let group_vector = group;
     let seed_random =
         |group: usize, period_group: usize| -> BTreeMap<SemanticId, SecondOrderDual> {
             let mut random = BTreeMap::new();
@@ -6858,6 +6908,31 @@ pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
                         id,
                         SecondOrderDual {
                             value: period[offset],
+                            gradient,
+                            hessian: vec![vec![0.0; width]; width],
+                        },
+                    );
+                }
+            }
+            // The subject's own resolved group vector (issue #81 axis 1 item C): constant across
+            // the whole subject, unlike kappa/period, so it needs no per-(occasion,period) window
+            // position — always the trailing block, right after the entire `[eta; kappa; period]`
+            // latent window (`fixed_dim + n`). Empty when `group_dim == 0`, exactly reproducing
+            // the pre-item-C behavior.
+            if group_dim > 0 {
+                for (offset, id) in model
+                    .group_chain
+                    .iter()
+                    .flat_map(|tier| tier.group_effect_ids.iter().cloned())
+                    .enumerate()
+                {
+                    let global_index = fixed_dim + n + offset;
+                    let mut gradient = vec![0.0; width];
+                    gradient[global_index] = 1.0;
+                    random.insert(
+                        id,
+                        SecondOrderDual {
+                            value: group_vector[offset],
                             gradient,
                             hessian: vec![vec![0.0; width]; width],
                         },
