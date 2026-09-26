@@ -39,8 +39,12 @@ one (biased there by +341% vs. `fit-group`'s +14.5%); the exact closed-form line
 cross-check confirms the production Laplace value is exact to floating-point precision when the
 model is linear; the real MBMA aggregate case is reported as a bounded, honestly-non-converged
 secondary finding, since separating subject- from trial-level variance from arm-level summaries is
-a genuinely harder identifiability problem than the individual-level case. See the stage table for
-both axes' own sub-phases.
+a genuinely harder identifiability problem than the individual-level case. Axis 1 is feature-complete
+through phase 4b-ii-G. Axis 3 (residual-error nesting/sharing) has landed its own phase 1: a
+`ScientificModel.residual_effects` grammar binding a closed-form scalar residual scale to a
+declared random effect at any level, validated then unconditionally rejected — grammar only, no
+compiled-plan/execution/information/fit support yet. See the stage table for all three axes' own
+sub-phases.
 
 | Stage | Scope | Status |
 |---|---|---|
@@ -76,7 +80,8 @@ both axes' own sub-phases.
 | 2b phase 4b-ii-F2 | Axis 1 diagnostics: `posterior_variance` (already computed by the arrow Schur factorization but previously dropped), `termination`, and the inner mode search's own `gradient_norm` surfaced onto `GroupLaplaceClosure` instead of being silently discarded | **Complete** |
 | 2b phase 4b-ii-G | Axis 1 validation evidence, reordered from the original plan after a mid-session finding: **primary** is individual-level `study > individual` recovery (`fit_trust_region_group_experimental` vs. a naive control with no group block, on the same individual-level data) — the general case `RandomEffectLevel::Group` is designed for, not only the MBMA aggregate scenario; **exact control** is a closed-form linear-mixed-model cross-check (`generic_ode` ramp linear in `[eta; kappa_group]`, additive-normal residual, against `reference_gaussian_marginal_loglik` — the group-hub sibling of axis 2 phase 6's own exact control); **secondary** is the real MBMA trial-nested fixture (`mantra fit-group` vs. a naive collapsed-trial control on the same aggregate events), reported as a bounded, non-converged finding rather than forced to convergence | **Complete** — on 6 independently-seeded 16-group x 4-subject cohorts, `fit-group` recovers CL to +5.6%, subject variance to +14.5%, and group variance to +50.6% (6/6 converged), while the naive control's subject variance is biased by +341% (it has nowhere for the group-level variance to go but the subject-level one); the exact control matches to 1.9e-12 nats (design-matrix check 3.7e-13); the real MBMA aggregate case, bounded at 10 iterations, lands at $R_0$ -1.2% (fit-group) vs. -5.4% (naive), neither fully converged — separating subject- from trial-level variance from arm-level summaries is a genuinely harder identifiability problem than individual-level data, confirmed empirically rather than assumed |
 | — | Roadmap tier (RQ5): axis 1 **stays `gen:G1`**, same tier as axis 2/IOV (#52) — `AGENTS.md`'s G3 bullet ("broader hierarchical geometry") enumerates BLQ/IOV-information-audit-flavored examples specifically, not the random-effect grammar itself, so there is no clear textual basis to relabel | **Decided** — recorded on #81, no relabeling |
-| 2c | Axis 3: residual-error nesting prerequisite | Not started |
+| 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
+| 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 1 |
 
 **Phase 3b completion note.** The additive design anticipated above worked: `OccasionFeed`/
 `GroupedStream` gained a period-group lookup that every existing (period-blind) caller is unaffected
@@ -246,6 +251,42 @@ lookahead_recheck_widens_the_period_window_too` confirms this end to end through
 `estimated_nats_error`/`tail_normalized_dropped_carry_over_sensitivity` on the same subject. Every
 pre-existing period-block test (28 in `mantra-engine`, spanning phases 3b-5) still passes
 unchanged, confirming the `period_lookahead = 0` default stays bit-for-bit identical.
+
+**2c phase 1 completion note.** The original RQ4 framing assumed the grammar change would live
+directly on `ResidualError`'s own scalar variants — but `ResidualError` (`crates/mantra-model/src/
+lib.rs`) turned out to be the *compiled* type `resolve_likelihood()` produces from the *declared*
+`ObservationLikelihood` grammar, and its six closed-form scalar variants are already constructed
+via raw Rust struct literals roughly 100 times across 34 files in this codebase (no `..Default::
+default()` spread is used anywhere for this type), unlike `RandomEffectLevel::Group`/`Period`,
+which were brand-new enum variants with zero pre-existing construction sites. Adding a field
+directly to `ObservationLikelihood`'s six variants would have broken all ~100 of them. Landed
+instead: a new top-level `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` list,
+matching the established, lower-risk MANTRA idiom for "reference pre-existing declared ids from a
+new cross-cutting concern" (`iov_lumped`/#183, `random_effect_transforms`/#110, `population_
+mixture`/`gauss_hermite_cohort`/#175) — each binding's `scale` alone identifies both the owning
+endpoint and which residual field, since endpoints already own disjoint residual parameters (#46).
+`ScientificModel::residual_effect_bindings()` validates structure (each `scale` resolves to a
+declared `role: residual` parameter owned by one of the six closed-form kinds — `custom` is out of
+scope, already having its own expression generality; each `effect` resolves to some declared
+`RandomEffectBlock`'s own effect; each `scale`/`effect` claimed by at most one binding), then
+unconditionally rejects, exactly mirroring `group_blocks()`'s own phase-1 posture for `Group`.
+
+A second finding changed the implementation's shape versus the original brief: neither axis 1 nor
+axis 2's own real phase-1 commit added an engine-level "reject everywhere" function or touched
+`mantra-engine`/`mantra-information`/`mantra-fit` at all — `reject_group_level_random_effects`
+first appeared in axis 1's *phase 2* (once `compile()` started succeeding for group-bearing
+plans), and axis 2's `Period` has no such function to this day, because `period_block()`
+unconditionally erroring inside `compile()`/`validate()` means no `ExecutableModelPlan` is ever
+produced for a period-bearing model for a downstream entry point to see. The same reasoning
+applies here: `residual_effect_bindings()` is called from both `validate()` and
+`compile_desugared()`, so a binding-bearing model never reaches a compiled plan, and no
+`mantra-engine`/`mantra-information`/`mantra-fit`/`mantra-geometry` code needed touching. Landed
+in one commit, mirroring axis 1/2's own compact phase-1 commits; 10 new tests in
+`crates/mantra-model/src/lib.rs` cover structural validation (unresolved/wrong-role/wrong-kind
+scale, unresolved effect, double-claimed scale, double-claimed effect), the phase-1 rejection
+itself (including that multiple valid bindings are all structurally checked before it fires), and
+serde round-tripping (including that an empty `residual_effects` list stays omitted from
+serialization, so every pre-existing fixture's canonical form and semantic hash are unaffected).
 
 ## Why "nested etas and residuals" is not one thing
 
@@ -532,7 +573,7 @@ plans without also rejecting this combination).
 | RQ1 | Grouping substrate: can a categorical covariate id double as a random-effect group key — e.g. a new `RandomEffectLevel::Group { covariate: SemanticId }` meaning "one draw per distinct resolved covariate label, shared by every subject resolving to it" — reusing #219/#220's declared categorical covariates rather than a new declaration kind? | Open |
 | RQ2 | Fitting path: does `JointSimultaneous`'s existing joint-hub structure extend to a group-hub block at tractable cost/correctness, vs. what a group-aware nested Laplace under the default `Rtr` path would require? | **Answered by the Stage 1 spike above** — tractable and structurally sound; inherits issue #21 Q1's known joint-MAP variance bias, which a production path would need the log-determinant correction to resolve |
 | RQ3 | Information: does a group-level block need its own dedicated module (mirroring `occasion_information.rs`), and should the generic `InformationKind::*` path reject it by name until extended, exactly like the occasion-block precedent? | Open on the module-design question, but the group-tier bias magnitude question is **resolved by the phase 4a-ii sweep**: the profiled two-level Laplace estimator's `omega_g` bias shrinks from a mean +28.9% at `N_GROUPS=4` to +8.1% at `N_GROUPS=64` (10 repeats/point), crossing the ~10-15%-acceptable band by `N_GROUPS=32` — a naive per-tier-Laplace module is well-posed *and* trustworthy at realistic meta-analysis study counts (tens of groups), with a documented caveat at single-digit study counts. Still open: whether that module should be its own dedicated file (mirroring `occasion_information.rs`) or a generalization of it |
-| RQ4 | Residual prerequisite: what's the minimal grammar change to make a `ResidualError` scalar (e.g. `sigma_prop`) expression/random-effect-valued at all, independent of nesting — and is that better scoped as its own prerequisite issue rather than folded into #81, since it's orthogonal machinery (touches `Endpoint`/`ResidualError`, not `RandomEffectBlock`)? | Open |
+| RQ4 | Residual prerequisite: what's the minimal grammar change to make a `ResidualError` scalar (e.g. `sigma_prop`) expression/random-effect-valued at all, independent of nesting — and is that better scoped as its own prerequisite issue rather than folded into #81, since it's orthogonal machinery (touches `Endpoint`/`ResidualError`, not `RandomEffectBlock`)? | **Grammar question answered by 2c phase 1**: a new `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` list binding a closed-form endpoint's own residual scale to a declared `RandomEffectBlock` effect — not a change to `ResidualError`/`ObservationLikelihood`'s own variants, which would have broken ~100 pre-existing Rust struct-literal construction sites across this codebase. Scoping decided: stays inside #81 (user decision, this session), not its own issue |
 | RQ5 | Roadmap tier: which axis(es) are G1 extensions of the existing IOV pattern vs. G2/G3 novel architecture, resolved explicitly at the decision gate (issue comment/label change with a stated reason), not assumed from #81's current `gen:G1` label? | Open |
 
 ## Known limitations
@@ -549,8 +590,9 @@ plans without also rejecting this combination).
 - No log-determinant-corrected merit (`SimultaneousMerit::LaplaceAtCurrentEta` or its group-hub
   analogue) was attempted here — RQ2's finding that the bias direction matches issue #21 Q1 is
   evidence the correction is *needed*, not evidence of how well it would work for a group hub.
-- Axis 3 (residual nesting) has no evidence in this document at all; RQ4 is entirely unopened
-  beyond naming the prerequisite gap.
+- Axis 3 (residual nesting) has grammar only as of 2c phase 1 (see the phase 1 completion note
+  below) — no compiled-plan, execution, information, or fit support, and no recovery evidence of
+  any kind yet.
 - Phase 4b-i is stochastic simulation only: no optimizer, information operator, or diagnostic
   supports a group-bearing plan yet, and a group-bearing plan combined with an occasion/period block
   is rejected outright rather than supported (see the phase 4b-i evidence section above). Stochastic

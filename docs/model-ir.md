@@ -685,6 +685,25 @@ rejected `Period` before Stage 2's `CompiledOccasionBlock`/`CompiledPeriodBlock`
 meta-analysis scenario (issue #206's MBMA biomarker worked example, extended with a genuine
 trial-level draw).
 
+**Residual-error random-effect bindings (issue #81 axis 3 phase 1).** `ScientificModel` may
+declare `"residual_effects": [{"id", "scale", "effect"}, ...]`: `scale` names one of a closed-form
+scalar endpoint's own residual-scale parameters (`additive_normal`/`proportional_normal`/
+`combined_normal`/`power_normal`/`combined_sd_normal`/`log_normal` only — `custom` already has
+full expression generality of its own, [`likelihood-library.md`](likelihood-library.md)), and
+`effect` names any declared `RandomEffectBlock`'s own effect at any `RandomEffectLevel` —
+composing directly with axis 1's `Group` level for the motivating between-study
+residual-heterogeneity case, e.g. `sigma_prop_i = sigma_prop * exp(kappa_study)`.
+`ResidualEffectBinding` reuses the random-effect substrate axis 1/2 already built rather than a
+parallel "fixed value per covariate label" mechanism
+(`validation/nested_random_effects/README.md` RQ4). Each `scale` and each `effect` may be claimed
+by at most one binding.
+
+As of phase 1, a model declaring any `residual_effects` binding is **unconditionally rejected** at
+`compile()`/`validate()` (`ScientificModel::residual_effect_bindings()`), after structural
+validation succeeds — no compiled-plan, execution, information, or fit support exists yet,
+mirroring exactly how `group_blocks()` rejected `Group` before axis 1 phase 2. See
+`validation/nested_random_effects/README.md`'s stage table for phase history.
+
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an
 occasion-level random-effect block are mutually exclusive at compile time): `{"id", "classes":
