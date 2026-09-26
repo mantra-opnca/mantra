@@ -25,8 +25,8 @@ use crate::dose_events;
 use crate::initial_state;
 use crate::latent_prior::LatentPrior;
 use crate::occasions::{
-    group_dose_contexts, kappa_slot_map, period_slot_map, OccasionFeed, SubjectOccasionSchedule,
-    SubjectPeriodSchedule,
+    group_dose_contexts, kappa_slot_map, period_slot_map_with_group, OccasionFeed,
+    SubjectOccasionSchedule, SubjectPeriodSchedule,
 };
 use crate::ode::{
     shift_kappa_blocks, CarryOverTracker, DerivativeScope, LiveSegments, OccasionSecondOrderPass,
@@ -136,6 +136,32 @@ pub fn simulate_subject_occasion_aware_with_period(
     latent: &[f64],
     generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
+    simulate_subject_occasion_aware_with_period_and_group(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        &[],
+        generic_ode_solver,
+    )
+}
+
+/// [`simulate_subject_occasion_aware_with_period`], with the subject's resolved group vector in
+/// scope alongside eta/kappa/period (issue #81 axis 1 item C: group + occasion/period
+/// combination) — constant across the whole subject, mirroring
+/// `crate::ode::simulate_subject_ode_occasion_aware_forward_and_group`'s own contract for the
+/// `generic_ode` kernel. `group.is_empty()` is bit-for-bit the pre-item-C behavior, which is how
+/// every existing call site stays unchanged.
+pub fn simulate_subject_occasion_aware_with_period_and_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<Vec<Prediction>> {
     require_supported_kernel(model)?;
     if model.period_dimension() > 0 && model.resolves_doses_at_execution() {
         return Err(MantraError::Unsupported(
@@ -144,6 +170,13 @@ together with a period-level random-effect block (issue #81 Stage 2a): dose cont
 per occasion group, not per (occasion, period) pair"
                 .into(),
         ));
+    }
+    let group_dim = model.group_dimension();
+    if group.len() != group_dim {
+        return Err(MantraError::Validation(format!(
+            "group dimension {} does not match the compiled group chain's dimension {group_dim}",
+            group.len()
+        )));
     }
     let (eta, kappa_by_group, period_by_group) =
         split_latent(model, schedule, period_schedule, latent)?;
@@ -174,6 +207,9 @@ per occasion group, not per (occasion, period) pair"
                     .copied()
                     .unwrap_or(&empty_period)
             };
+            // Renamed to avoid shadowing `seed`'s own `group: usize` (occasion-group index)
+            // parameter below.
+            let group_vector = group;
             let mut feed = OccasionFeed::<ForwardValue>::new(model, &stream, subject, schedule)?;
             if let Some(period_schedule) = period_schedule {
                 feed = feed.with_period_schedule(subject, period_schedule)?;
@@ -186,10 +222,11 @@ per occasion group, not per (occasion, period) pair"
             let seed = |group: usize,
                         period_group: usize|
              -> Result<(ForwardValue, ForwardValue, Option<ForwardValue>)> {
-                let individual = model.individual_values_with_kappa_and_period(
+                let individual = model.individual_values_with_kappa_and_period_and_group(
                     eta,
                     group_kappa(group),
                     group_period_kappa(period_group),
+                    group_vector,
                 )?;
                 Ok((
                     individual.clearance,
@@ -200,10 +237,11 @@ per occasion group, not per (occasion, period) pair"
             let (mut cl, mut v, mut ka) = seed(active_group, active_period_group)?;
             // A baseline is (re)evaluated with the *active* group's kappa: here for the first
             // record's group, and again at every reset below (issue #105).
-            let initial = model.initial_state_with_kappa_and_period_value(
+            let initial = model.initial_state_with_kappa_and_period_and_group_value(
                 eta,
                 group_kappa(active_group),
                 group_period_kappa(active_period_group),
+                group_vector,
             )?;
             let mut state = State {
                 gut: initial_state::amount_or_zero(&initial, 1, 0),
@@ -252,10 +290,11 @@ per occasion group, not per (occasion, period) pair"
                         unreachable!("lowered before this point")
                     }
                     EventKind::Reset { compartments } => {
-                        let baseline = model.initial_state_with_kappa_and_period_value(
+                        let baseline = model.initial_state_with_kappa_and_period_and_group_value(
                             eta,
                             group_kappa(active_group),
                             group_period_kappa(active_period_group),
+                            group_vector,
                         )?;
                         for index in initial_state::reset_indices(model, compartments)? {
                             let amount = initial_state::amount_or_zero(&baseline, index, 0);
@@ -404,12 +443,13 @@ extravascular dose"
             Ok(predictions)
         }
         CompiledComponent::GenericOde(_) => {
-            crate::ode::simulate_subject_ode_occasion_aware_forward(
+            crate::ode::simulate_subject_ode_occasion_aware_forward_and_group(
                 model,
                 subject,
                 schedule,
                 period_schedule,
                 latent,
+                group,
                 generic_ode_solver,
             )
         }
@@ -608,6 +648,42 @@ pub(crate) fn occasion_aware_second_order_pass_with_fixed(
     scope: DerivativeScope,
     fixed_dim: usize,
 ) -> Result<OccasionSecondOrderPass> {
+    occasion_aware_second_order_pass_with_fixed_and_group(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        &[],
+        generic_ode_solver,
+        scope,
+        fixed_dim,
+    )
+}
+
+/// [`occasion_aware_second_order_pass_with_fixed`], with an additional trailing `group`-dimensional
+/// block appended after the entire `[eta; kappa; period]` latent window (issue #81 axis 1 item C:
+/// group + occasion/period combination) — the subject's own resolved group vector, constant
+/// across the whole subject (never switches, unlike kappa/period), mirroring
+/// `crate::ode::simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group`'s own
+/// contract for the `generic_ode` kernel. `group.is_empty()` is bit-for-bit the pre-item-C
+/// behavior (the only difference from the un-suffixed function is this possibly-empty trailing
+/// block), which is how every existing call site stays unchanged. `group` non-empty requires
+/// `DerivativeScope::Full` (mirroring `fixed_dim`'s own restriction): this pass has no
+/// truncated/washout treatment of a combined group+occasion/period latent.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn occasion_aware_second_order_pass_with_fixed_and_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+    scope: DerivativeScope,
+    fixed_dim: usize,
+) -> Result<OccasionSecondOrderPass> {
+    debug_assert!(group.is_empty() || matches!(scope, DerivativeScope::Full));
     require_supported_kernel(model)?;
     if fixed_dim > 0 && !matches!(scope, DerivativeScope::Full) {
         return Err(MantraError::Unsupported(
@@ -631,7 +707,19 @@ per occasion group, not per (occasion, period) pair"
     let r = model.kappa_dimension();
     let k = schedule.group_count();
     let s = model.period_dimension();
-    let width = fixed_dim + scope.width(q, r, s, n);
+    let group_dim = model.group_dimension();
+    if group.len() != group_dim {
+        return Err(MantraError::Validation(format!(
+            "group dimension {} does not match the compiled group chain's dimension {group_dim}",
+            group.len()
+        )));
+    }
+    let m = period_schedule.map_or(0, SubjectPeriodSchedule::group_count);
+    let width = fixed_dim + scope.width(q, r, s, n) + group_dim;
+    // Renamed to avoid shadowing the closures below, which reuse `group: usize` for an occasion
+    // group index (mirroring `simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_
+    // and_group`'s own reasoning for the identical rename).
+    let group_vector = group;
     match &model.kernel {
         CompiledComponent::OneCompartmentLinear(kernel) => {
             let administration = kernel.administration;
@@ -692,44 +780,73 @@ per occasion group, not per (occasion, period) pair"
             // has no period block (`s == 0`), and the period-aware evaluators degenerate to their
             // kappa-only siblings when called with an empty period slice — issue #81 Stage 2a
             // phase 3b never needs a separate period-blind code path here.
-            let baseline =
-                |group: usize, period_group: usize| -> Result<Vec<Option<SecondOrderDual>>> {
-                    if fixed_dim > 0 {
-                        let local = model.joint_initial_state_with_kappa_and_period_second_order(
+            let baseline = |group: usize,
+                            period_group: usize|
+             -> Result<Vec<Option<SecondOrderDual>>> {
+                if fixed_dim > 0 {
+                    let local = model
+                        .joint_initial_state_with_kappa_and_period_and_group_second_order(
                             eta,
                             group_kappa(group),
                             group_period_kappa(period_group),
+                            group_vector,
                         )?;
-                        let slot_map = period_slot_map(group, period_group, fixed_dim, q, r, k, s);
-                        return Ok(local
-                            .into_iter()
-                            .map(|amount| amount.map(|dual| dual.embed(&slot_map, width)))
-                            .collect());
-                    }
-                    let local = model.initial_state_with_kappa_and_period_second_order(
-                        eta,
-                        group_kappa(group),
-                        group_period_kappa(period_group),
-                    )?;
-                    let slot_map = period_slot_map(group, period_group, 0, q, r, k, s);
-                    Ok(local
+                    let slot_map = period_slot_map_with_group(
+                        group,
+                        period_group,
+                        fixed_dim,
+                        q,
+                        r,
+                        k,
+                        s,
+                        m,
+                        group_dim,
+                    );
+                    return Ok(local
                         .into_iter()
-                        .map(|amount| amount.map(|dual| embed_local(dual, &slot_map)))
-                        .collect())
-                };
+                        .map(|amount| amount.map(|dual| dual.embed(&slot_map, width)))
+                        .collect());
+                }
+                let local = model.initial_state_with_kappa_and_period_and_group_second_order(
+                    eta,
+                    group_kappa(group),
+                    group_period_kappa(period_group),
+                    group_vector,
+                )?;
+                let slot_map =
+                    period_slot_map_with_group(group, period_group, 0, q, r, k, s, m, group_dim);
+                Ok(local
+                    .into_iter()
+                    .map(|amount| amount.map(|dual| embed_local(dual, &slot_map)))
+                    .collect())
+            };
             let seed = |group: usize,
                         period_group: usize|
              -> Result<(SecondOrderDual, SecondOrderDual, Option<SecondOrderDual>)> {
                 if fixed_dim > 0 {
                     // Joint carrier: fixed effects are live coordinates, seeded through their
-                    // domain charts at local width `p + q + r + s` and embedded exactly like the
-                    // latent-only case, with the fixed block mapping identically in every group.
-                    let local = model.joint_second_order_individual_values_with_kappa_and_period(
-                        eta,
-                        group_kappa(group),
-                        group_period_kappa(period_group),
-                    )?;
-                    let slot_map = period_slot_map(group, period_group, fixed_dim, q, r, k, s);
+                    // domain charts at local width `p + q + r + s + group_dim` and embedded
+                    // exactly like the latent-only case, with the fixed and group blocks mapping
+                    // identically in every occasion group (issue #81 axis 1 item C: a group draw
+                    // never switches mid-subject, so it needs no per-instance embedding either).
+                    let local = model
+                        .joint_second_order_individual_values_with_kappa_and_period_and_group(
+                            eta,
+                            group_kappa(group),
+                            group_period_kappa(period_group),
+                            group_vector,
+                        )?;
+                    let slot_map = period_slot_map_with_group(
+                        group,
+                        period_group,
+                        fixed_dim,
+                        q,
+                        r,
+                        k,
+                        s,
+                        m,
+                        group_dim,
+                    );
                     let embed_joint = |value: SecondOrderDual| value.embed(&slot_map, width);
                     return Ok((
                         embed_joint(local.clearance),
@@ -737,12 +854,23 @@ per occasion group, not per (occasion, period) pair"
                         local.absorption_rate.map(embed_joint),
                     ));
                 }
-                let local = model.second_order_individual_values_with_kappa_and_period(
+                let local = model.second_order_individual_values_with_kappa_and_period_and_group(
                     eta,
                     group_kappa(group),
                     group_period_kappa(period_group),
+                    group_vector,
                 )?;
-                let slot_map = period_slot_map(group, period_group, 0, q, r, k, s);
+                let slot_map = period_slot_map_with_group(
+                    group,
+                    period_group,
+                    0,
+                    q,
+                    r,
+                    k,
+                    s,
+                    m,
+                    group_dim,
+                );
                 Ok((
                     embed_value(local.clearance, &slot_map),
                     embed_value(local.volume, &slot_map),
@@ -1095,12 +1223,13 @@ extravascular dose"
             })
         }
         CompiledComponent::GenericOde(_) => {
-            crate::ode::simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
+            crate::ode::simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group(
                 model,
                 subject,
                 schedule,
                 period_schedule,
                 latent,
+                group_vector,
                 generic_ode_solver,
                 crate::telemetry::SolveOrder::Second,
                 scope,
@@ -5223,6 +5352,240 @@ mod tests {
                     assert!(
                         (analytic - fd).abs() < tol * fd.abs().max(1.0),
                         "{kernel:?}: row {row}, coordinate {coordinate}: analytic {analytic} vs fd {fd}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// [`period_iov_plan`], with a further, single unparented group-level random-effect block on a
+    /// declared `SITE` covariate (issue #81 axis 1 item C: group + occasion/period combination) —
+    /// `CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD + KAPPA_GROUP)`. No `SITE` covariate
+    /// declaration or event is needed here: this fixture only ever drives the per-subject
+    /// evaluators directly with a caller-supplied `group: &[f64]`, never
+    /// `group_membership::resolve_group_membership` (which is the only thing that reads a
+    /// population's own covariate declarations).
+    fn group_period_iov_plan(
+        cl_value: f64,
+        kernel: crate::iov_test_support::Kernel,
+    ) -> ExecutableModelPlan {
+        let (component, prediction) = match kernel {
+            crate::iov_test_support::Kernel::Analytical => (
+                serde_json::json!({"kind": "one_compartment_linear", "id": "PK",
+                    "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}),
+                serde_json::json!("central_concentration"),
+            ),
+            crate::iov_test_support::Kernel::GenericOde => (
+                serde_json::json!({"kind": "generic_ode", "id": "PK", "compartments": ["Central"],
+                    "derivatives": [{"op": "negate", "arg": {"op": "multiply", "args": [
+                        {"op": "divide", "numerator": {"op": "individual", "id": "CL_i"}, "denominator": {"op": "individual", "id": "V_i"}},
+                        {"op": "state", "id": "Central"}
+                    ]}}],
+                    "dosing": {"mode": "direct", "dose_compartment": "Central"}}),
+                serde_json::json!({"compartment": {"id": "Central"}}),
+            ),
+        };
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "group-period-iov",
+                "parameters": [
+                    {"id": "CL", "value": cl_value, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.04]],
+                     "level": {"occasion": {
+                         "trigger": {"kind": "dose", "every_nth": 2},
+                         "sharing": {"mode": "independent"},
+                         "before_first_boundary": "own_occasion"}}},
+                    {"id": "IOP", "effects": ["KAPPA_PERIOD"], "covariance": [[0.05]],
+                     "level": {"period": {
+                         "trigger": {"kind": "dose"},
+                         "sharing": {"mode": "independent"},
+                         "before_first_boundary": "own_occasion"}}},
+                    {"id": "IOG", "effects": ["KAPPA_GROUP"], "covariance": [[0.06]],
+                     "level": {"group": {"covariate": "SITE"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "add", "args": [
+                                {"op": "add", "args": [
+                                    {"op": "random_effect", "id": "ETA_CL"},
+                                    {"op": "random_effect", "id": "KAPPA_CL"}]},
+                                {"op": "random_effect", "id": "KAPPA_PERIOD"}]},
+                            {"op": "random_effect", "id": "KAPPA_GROUP"}]}}]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [component],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": prediction,
+                     "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+                ]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    /// One `KAPPA_GROUP` scalar (issue #81 axis 1 item C's own group tier is one-dimensional here).
+    fn group_period_iov_group() -> Vec<f64> {
+        vec![0.07]
+    }
+
+    /// Issue #81 axis 1 item C: the occasion-aware second-order pass's exact latent-*and-group*
+    /// gradient/Hessian matches a finite difference of the value-only pass across every
+    /// coordinate (eta, both occasion kappas, all four period kappas, and the trailing group
+    /// scalar), for a subject that switches occasion and period exactly as
+    /// `period_iov_subject`'s own fixture does — the group+occasion/period end-to-end analogue of
+    /// `occasion_aware_second_order_pass_with_period_matches_finite_differences_of_the_value_only_pass`.
+    #[test]
+    fn occasion_aware_second_order_pass_with_fixed_and_group_matches_finite_differences_of_the_value_only_pass(
+    ) {
+        for (kernel, step, tol) in [
+            (
+                crate::iov_test_support::Kernel::Analytical,
+                1e-6_f64,
+                1e-4_f64,
+            ),
+            (
+                crate::iov_test_support::Kernel::GenericOde,
+                1e-4_f64,
+                1e-3_f64,
+            ),
+        ] {
+            let plan = group_period_iov_plan(4.0, kernel);
+            let subject = period_iov_subject();
+            let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+            let latent = period_iov_latent();
+            let group = group_period_iov_group();
+            let solver = mantra_model::GenericOdeSolverPolicy::default();
+            let close = |a: f64, b: f64| {
+                if matches!(kernel, crate::iov_test_support::Kernel::Analytical) {
+                    a == b
+                } else {
+                    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+                }
+            };
+
+            let predict = |latent: &[f64], group: &[f64]| -> Vec<f64> {
+                simulate_subject_occasion_aware_with_period_and_group(
+                    &plan,
+                    &subject,
+                    &occasion_schedule,
+                    Some(&period_schedule),
+                    latent,
+                    group,
+                    solver,
+                )
+                .unwrap()
+                .into_iter()
+                .map(|prediction| prediction.prediction)
+                .collect()
+            };
+            let baseline_predictions = predict(&latent, &group);
+            assert_eq!(baseline_predictions.len(), 5, "{kernel:?}"); // 5 observation records.
+
+            let pass = occasion_aware_second_order_pass_with_fixed_and_group(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                &group,
+                solver,
+                DerivativeScope::Full,
+                0,
+            )
+            .unwrap();
+            assert_eq!(pass.records.len(), 5, "{kernel:?}");
+            let n = latent.len() + group.len();
+            for (row, record) in pass.records.iter().enumerate() {
+                assert_eq!(record.dual.gradient.len(), n, "{kernel:?}");
+                assert!(
+                    close(baseline_predictions[row], record.dual.value),
+                    "{kernel:?}: {} vs {}",
+                    baseline_predictions[row],
+                    record.dual.value
+                );
+            }
+
+            for coordinate in 0..n {
+                let perturb = |base_latent: &[f64], base_group: &[f64], delta: f64| -> Vec<f64> {
+                    if coordinate < base_latent.len() {
+                        let mut perturbed = base_latent.to_vec();
+                        perturbed[coordinate] += delta;
+                        predict(&perturbed, base_group)
+                    } else {
+                        let mut perturbed = base_group.to_vec();
+                        perturbed[coordinate - base_latent.len()] += delta;
+                        predict(base_latent, &perturbed)
+                    }
+                };
+                let predictions_plus = perturb(&latent, &group, step);
+                let predictions_minus = perturb(&latent, &group, -step);
+                for row in 0..pass.records.len() {
+                    let fd = (predictions_plus[row] - predictions_minus[row]) / (2.0 * step);
+                    let analytic = pass.records[row].dual.gradient[coordinate];
+                    assert!(
+                        (analytic - fd).abs() < tol * fd.abs().max(1.0),
+                        "{kernel:?}: row {row}, coordinate {coordinate}: analytic {analytic} vs fd {fd}"
+                    );
+                }
+            }
+
+            // The Hessian's own group-row/-column: finite difference of the gradient itself at a
+            // representative record (the last one, past both an occasion and a period switch and
+            // the reset), a check the gradient-only sweep above cannot exercise.
+            let gradient_at = |base_latent: &[f64], base_group: &[f64]| -> Vec<f64> {
+                occasion_aware_second_order_pass_with_fixed_and_group(
+                    &plan,
+                    &subject,
+                    &occasion_schedule,
+                    Some(&period_schedule),
+                    base_latent,
+                    base_group,
+                    solver,
+                    DerivativeScope::Full,
+                    0,
+                )
+                .unwrap()
+                .records
+                .last()
+                .unwrap()
+                .dual
+                .gradient
+                .clone()
+            };
+            let last = pass.records.last().unwrap();
+            for coordinate in 0..n {
+                let (plus, minus) = if coordinate < latent.len() {
+                    let mut plus = latent.clone();
+                    let mut minus = latent.clone();
+                    plus[coordinate] += step;
+                    minus[coordinate] -= step;
+                    (gradient_at(&plus, &group), gradient_at(&minus, &group))
+                } else {
+                    let mut plus = group.clone();
+                    let mut minus = group.clone();
+                    plus[coordinate - latent.len()] += step;
+                    minus[coordinate - latent.len()] -= step;
+                    (gradient_at(&latent, &plus), gradient_at(&latent, &minus))
+                };
+                for other in 0..n {
+                    let fd = (plus[other] - minus[other]) / (2.0 * step);
+                    let analytic = last.dual.hessian[coordinate][other];
+                    assert!(
+                        (analytic - fd).abs() < tol * fd.abs().max(1.0),
+                        "{kernel:?}: hessian[{coordinate}][{other}]: analytic {analytic} vs fd {fd}"
                     );
                 }
             }

@@ -5227,6 +5227,45 @@ fitter never touches"
         self.individual_values_forward(&fixed, &random)
     }
 
+    /// Group- and period-aware sibling of `individual_values_with_kappa_and_period` (issue #81
+    /// axis 1 item C): evaluates clearance, volume, and absorption rate with one occasion group's
+    /// kappa, one period group's own kappa, and the subject's resolved group vector, all in scope
+    /// alongside eta. `group` never switches within a subject, matching
+    /// `individual_values_with_group`'s own contract.
+    pub fn individual_values_with_kappa_and_period_and_group(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<IndividualValues<ForwardValue>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        if period.len() != self.period_dimension() {
+            return Err(MantraError::Validation(format!(
+                "period dimension {} does not match the compiled period-level block's dimension {}",
+                period.len(),
+                self.period_dimension()
+            )));
+        }
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
     /// Group-aware sibling of `individual_values` (issue #81 axis 1, phase 4b-i): evaluates
     /// clearance, volume, and absorption rate with a subject's resolved group vector in scope
     /// alongside eta — the flattened concatenation of every tier of `group_chain`'s own draw, in
@@ -5499,6 +5538,46 @@ fitter never touches"
         self.individual_values_forward(&fixed, &random)
     }
 
+    /// Group- and period-aware sibling of [`Self::second_order_individual_values_with_kappa`]
+    /// (issue #81 axis 1 item C): exact gradient and Hessian in the *local* `[eta; kappa_local;
+    /// period_local; group]` coordinate (dimension `q + r + s + group_dimension()`) — one occasion
+    /// group's kappa, one period group's own kappa, and the subject's resolved group vector,
+    /// alongside eta. Fixed effects are held constant, matching the occasion-only sibling's scope.
+    pub fn second_order_individual_values_with_kappa_and_period_and_group(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        if period.len() != self.period_dimension() {
+            return Err(MantraError::Validation(format!(
+                "period dimension {} does not match the compiled period-level block's dimension {}",
+                period.len(),
+                self.period_dimension()
+            )));
+        }
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) =
+            self.seed_eta_second_order(eta, Some(kappa), Some(period), Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
     /// Exact gradient and Hessian of each compiled individual parameter in the *joint*
     /// `[fixed_log; eta]` coordinate, via the same generic forward-mode evaluator as
     /// `second_order_individual_values`, instantiated at the wider `p + q` dimension. Fixed
@@ -5656,6 +5735,49 @@ fitter never touches"
         }
         let (mut fixed, random) =
             self.seed_joint_second_order(eta, Some(kappa), None, Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        self.individual_values_forward(&fixed, &random)
+    }
+
+    /// Period-aware sibling of [`Self::joint_second_order_individual_values_with_kappa_and_group`]
+    /// (issue #81 axis 1 item C, group + occasion/period combination): exact gradient and Hessian
+    /// of each compiled individual parameter in the *local joint* `[fixed_log; eta; kappa_local;
+    /// period_local; group]` coordinate (dimension `p + q + r + s + group_dimension()`) — one
+    /// occasion group's own kappa, one period group's own kappa, and the subject's resolved group
+    /// vector, alongside eta. `seed_joint_second_order` already composes `kappa`/`period`/`group`
+    /// independently; this is simply the first call site to pass all three together. No new
+    /// seeding math.
+    pub fn joint_second_order_individual_values_with_kappa_and_period_and_group(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<IndividualValues<SecondOrderDual>> {
+        self.individual_values_eta_dimension_check(eta)?;
+        if kappa.len() != self.kappa_dimension() {
+            return Err(MantraError::Validation(format!(
+                "kappa dimension {} does not match the compiled occasion-level block's dimension {}",
+                kappa.len(),
+                self.kappa_dimension()
+            )));
+        }
+        if period.len() != self.period_dimension() {
+            return Err(MantraError::Validation(format!(
+                "period dimension {} does not match the compiled period-level block's dimension {}",
+                period.len(),
+                self.period_dimension()
+            )));
+        }
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        let (mut fixed, random) =
+            self.seed_joint_second_order(eta, Some(kappa), Some(period), Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         self.individual_values_forward(&fixed, &random)
     }
@@ -6074,6 +6196,27 @@ fitter never touches"
         Ok(())
     }
 
+    /// As [`Self::check_eta_kappa_period_dimensions`], plus a group dimension check (issue #81
+    /// axis 1 item C) — the initial-state baselines' sibling of the per-record evaluators'
+    /// `kappa.len()`/`period.len()`/`group.len()` triple of checks.
+    fn check_eta_kappa_period_group_dimensions(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<()> {
+        self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
+        if group.len() != self.group_dimension() {
+            return Err(MantraError::Validation(format!(
+                "group dimension {} does not match the compiled group chain's dimension {}",
+                group.len(),
+                self.group_dimension()
+            )));
+        }
+        Ok(())
+    }
+
     /// Initial-amount baseline (issue #105) for one occasion group, value style: eta and that
     /// group's own kappa are zero-derivative constants, mirroring
     /// [`Self::individual_values_with_kappa`]'s scope. A baseline that references a kappa is
@@ -6145,6 +6288,46 @@ fitter never touches"
     )> {
         self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
         let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
+    }
+
+    /// Group- and period-aware sibling of [`Self::initial_state_with_kappa_value`] (issue #81
+    /// axis 1 item C): one occasion group's kappa, one period group's own kappa, and the
+    /// subject's resolved group vector are all zero-derivative constants alongside eta, mirroring
+    /// [`Self::individual_values_with_kappa_and_period_and_group`]'s scope. Re-drawn with the
+    /// active occasion/period pair exactly like [`Self::initial_state_with_kappa_and_period_value`]'s
+    /// own contract; the group vector never changes within a subject.
+    pub fn initial_state_with_kappa_and_period_and_group_value(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<Option<ForwardValue>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (fixed, random) =
+            self.seeds_with_kappa_and_period_and_group_value(eta, kappa, period, group)?;
+        self.initial_state_forward(&fixed, &random, 0)
+    }
+
+    /// The fixed-effect and random-effect maps
+    /// [`Self::individual_values_with_kappa_and_period_and_group`]'s scope seeds, value style.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_with_kappa_and_period_and_group_value(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, ForwardValue>,
+        BTreeMap<SemanticId, ForwardValue>,
+    )> {
+        self.check_eta_kappa_period_group_dimensions(eta, kappa, period, group)?;
+        let (mut fixed, random) = self.seed_value(eta, Some(kappa), Some(period), Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -6264,6 +6447,47 @@ fitter never touches"
         Ok((fixed, random))
     }
 
+    /// Group- and period-aware sibling of [`Self::initial_state_with_kappa_second_order`] (issue
+    /// #81 axis 1 item C), in the *local* `[eta; kappa_local; period_local; group]` coordinate
+    /// (dimension `q + r + s + group_dimension()`) with fixed effects held constant — the baseline
+    /// sibling of [`Self::second_order_individual_values_with_kappa_and_period_and_group`].
+    pub fn initial_state_with_kappa_and_period_and_group_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<Option<SecondOrderDual>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (fixed, random) =
+            self.seeds_with_kappa_and_period_and_group_second_order(eta, kappa, period, group)?;
+        let dimension = self.eta_ids.len() + kappa.len() + period.len() + group.len();
+        self.initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// The maps [`Self::second_order_individual_values_with_kappa_and_period_and_group`] seeds:
+    /// local `[eta; kappa_local; period_local; group]` coordinate (dimension `q + r + s +
+    /// group_dimension()`), fixed effects held constant.
+    #[allow(clippy::type_complexity)]
+    pub fn seeds_with_kappa_and_period_and_group_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    )> {
+        self.check_eta_kappa_period_group_dimensions(eta, kappa, period, group)?;
+        let (mut fixed, random) =
+            self.seed_eta_second_order(eta, Some(kappa), Some(period), Some(group), &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
+    }
+
     /// As [`Self::initial_state_with_kappa_second_order`] in the *local joint* `[fixed_log; eta;
     /// kappa_local]` coordinate (dimension `p + q + r`) — the baseline sibling of
     /// [`Self::joint_second_order_individual_values_with_kappa`].
@@ -6332,6 +6556,52 @@ fitter never touches"
         self.check_eta_kappa_period_dimensions(eta, kappa, period)?;
         let (mut fixed, random) =
             self.seed_joint_second_order(eta, Some(kappa), Some(period), None, &[]);
+        self.extend_fixed_with_covariates(&mut fixed);
+        Ok((fixed, random))
+    }
+
+    /// Group- and period-aware sibling of [`Self::joint_initial_state_with_kappa_second_order`]
+    /// (issue #81 axis 1 item C), in the *local joint* `[fixed_log; eta; kappa_local;
+    /// period_local; group]` coordinate (dimension `p + q + r + s + group_dimension()`) — the
+    /// baseline sibling of
+    /// [`Self::joint_second_order_individual_values_with_kappa_and_period_and_group`].
+    pub fn joint_initial_state_with_kappa_and_period_and_group_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<Vec<Option<SecondOrderDual>>> {
+        if self.initial_state.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (fixed, random) = self
+            .joint_seeds_with_kappa_and_period_and_group_second_order(eta, kappa, period, group)?;
+        let dimension = self.fixed_parameter_ids.len()
+            + self.eta_ids.len()
+            + kappa.len()
+            + period.len()
+            + group.len();
+        self.initial_state_forward(&fixed, &random, dimension)
+    }
+
+    /// The maps [`Self::joint_second_order_individual_values_with_kappa_and_period_and_group`]
+    /// seeds: local joint `[fixed_log; eta; kappa_local; period_local; group]` coordinate
+    /// (dimension `p + q + r + s + group_dimension()`).
+    #[allow(clippy::type_complexity)]
+    pub fn joint_seeds_with_kappa_and_period_and_group_second_order(
+        &self,
+        eta: &[f64],
+        kappa: &[f64],
+        period: &[f64],
+        group: &[f64],
+    ) -> Result<(
+        BTreeMap<SemanticId, SecondOrderDual>,
+        BTreeMap<SemanticId, SecondOrderDual>,
+    )> {
+        self.check_eta_kappa_period_group_dimensions(eta, kappa, period, group)?;
+        let (mut fixed, random) =
+            self.seed_joint_second_order(eta, Some(kappa), Some(period), Some(group), &[]);
         self.extend_fixed_with_covariates(&mut fixed);
         Ok((fixed, random))
     }
@@ -11870,6 +12140,23 @@ impl ScientificModel {
             .clone();
         let period = self.period_block()?.cloned();
         let mut model = self.clone();
+        // Issue #81 axis 1 item C: a group-level block is a separate, cross-subject mechanism —
+        // unlike occasion/period, it is never merged into the flattened subject-level covariance
+        // below (that merge is a validation-only trick letting a plain `compile()` check the
+        // combined expression tree using only subject-level `eta_ids`, without this validation
+        // pass needing occasion/period grammar support of its own; a group block already has its
+        // own `Group`-level structural validation via `compile()`'s `group_blocks()` call). Saved
+        // aside here and re-appended unchanged after the merge, rather than let the `retain` below
+        // drop it — dropping it left a group-bearing individual-parameter expression referencing
+        // an effect id that no longer existed anywhere in this synthetic model, surfacing as
+        // "unresolved expression reference" for any occasion+group combination, discovered
+        // building item C's own first combined fixture.
+        let group_blocks: Vec<RandomEffectBlock> = model
+            .random_effects
+            .iter()
+            .filter(|block| block.level.is_group())
+            .cloned()
+            .collect();
         model
             .random_effects
             .retain(|block| block.level.is_subject());
@@ -11929,6 +12216,7 @@ impl ScientificModel {
             subject.effects.extend(period.effects);
         }
         subject.covariance = covariance;
+        model.random_effects.extend(group_blocks);
         Ok(model)
     }
 

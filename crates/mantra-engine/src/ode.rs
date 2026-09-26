@@ -2716,14 +2716,31 @@ pub(crate) fn simulate_subject_ode_forward(
 /// `random` map changes, immediately before the switch record's own step. `is_observation_like`
 /// already excludes `OccasionSwitch`, so a switch always ends a batched observation run on its
 /// own, without any change to that predicate.
-pub(crate) fn simulate_subject_ode_occasion_aware_forward(
+///
+/// The subject's resolved group vector is also in scope alongside eta/kappa/period (issue #81
+/// axis 1 item C: group + occasion/period combination) — constant across the whole subject
+/// (never rebuilt on a switch, unlike kappa/period), so it is chained into `seed_random`'s
+/// returned map unconditionally rather than keyed by the active (occasion, period) pair.
+/// `group.is_empty()` is bit-for-bit the pre-item-C behavior (`Expression::RandomEffect{id}`
+/// resolves nothing for an id the map has no entry for, and no group-level id exists in a
+/// group-less model's own `group_chain`), which is how every pre-item-C call site stays
+/// unaffected.
+pub(crate) fn simulate_subject_ode_occasion_aware_forward_and_group(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &SubjectOccasionSchedule,
     period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
     latent: &[f64],
+    group: &[f64],
     solver: GenericOdeSolverPolicy,
 ) -> Result<Vec<Prediction>> {
+    let group_dim = model.group_dimension();
+    if group.len() != group_dim {
+        return Err(MantraError::Validation(format!(
+            "group dimension {} does not match the compiled group chain's dimension {group_dim}",
+            group.len()
+        )));
+    }
     let ode = generic_ode_kernel(model)?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
@@ -2787,6 +2804,10 @@ per occasion group, not per (occasion, period) pair"
     // resolved by `build_subject_period_schedule`'s own numbering), appended to the same flat
     // `random` map after the occasion kappa block. `s == 0` (no period block) makes this chain
     // empty, degenerating bit for bit.
+    // Renamed to avoid shadowing this closure's own `group: usize` (occasion-group index)
+    // parameter below, mirroring `simulate_subject_ode_occasion_aware_second_order_pass_with_
+    // fixed_and_group`'s own reasoning for the identical rename.
+    let group_vector = group;
     let seed_random = |group: usize, period_group: usize| -> BTreeMap<SemanticId, ForwardValue> {
         model
             .eta_ids
@@ -2806,6 +2827,13 @@ per occasion group, not per (occasion, period) pair"
                     .iter()
                     .flat_map(|period_block| period_block.kappa_ids.iter().cloned())
                     .zip(group_period_kappa(period_group).iter().copied()),
+            )
+            .chain(
+                model
+                    .group_chain
+                    .iter()
+                    .flat_map(|tier| tier.group_effect_ids.iter().cloned())
+                    .zip(group_vector.iter().copied()),
             )
             .map(|(id, value)| (id, ForwardValue::constant(value, 0)))
             .collect()
@@ -6725,44 +6753,17 @@ impl CarryOverTracker {
 /// width `fixed_dim + q + r·K` in the order `[fixed_log; eta; kappa_group_0; ...]`; `0` is the
 /// plain latent-only pass. Requires `DerivativeScope::Full` when `fixed_dim > 0` (checked by
 /// `occasion_execution::occasion_aware_second_order_pass_with_fixed`, the only caller).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed(
-    model: &ExecutableModelPlan,
-    subject: &SubjectEvents,
-    schedule: &SubjectOccasionSchedule,
-    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
-    latent: &[f64],
-    solver: GenericOdeSolverPolicy,
-    order: telemetry::SolveOrder,
-    scope: DerivativeScope,
-    fixed_dim: usize,
-) -> Result<OccasionSecondOrderPass> {
-    simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group(
-        model,
-        subject,
-        schedule,
-        period_schedule,
-        latent,
-        &[],
-        solver,
-        order,
-        scope,
-        fixed_dim,
-    )
-}
-
-/// [`simulate_subject_ode_occasion_aware_second_order_pass_with_fixed`], with an additional
-/// trailing `group`-dimensional block appended after the entire `[eta; kappa; period]` latent
-/// window (issue #81 axis 1 item C): the subject's own resolved group vector, constant across the
-/// whole subject (never switches, unlike kappa/period), seeded exactly like `fixed_dim`'s own
-/// prefix block — through `ExecutableModelPlan::seed_joint_second_order`'s already-general
-/// `group` argument, just at this pass's own kernel-specific seeding site rather than the
-/// individual-parameter-level evaluator the analytical kernels use. `group.is_empty()` is
-/// bit-for-bit the pre-item-C behavior (the only difference from the un-suffixed function is this
-/// possibly-empty trailing block), which is how every existing call site stays unchanged.
-/// `group` non-empty requires `DerivativeScope::Full` (mirroring `fixed_dim`'s own restriction):
-/// this pass has no truncated/washout treatment of a combined group+occasion latent, and none is
-/// attempted here (`GroupOccasionMetricField`'s scope).
+///
+/// An additional trailing `group`-dimensional block is appended after the entire `[eta; kappa;
+/// period]` latent window (issue #81 axis 1 item C): the subject's own resolved group vector,
+/// constant across the whole subject (never switches, unlike kappa/period), seeded exactly like
+/// `fixed_dim`'s own prefix block — through `ExecutableModelPlan::seed_joint_second_order`'s
+/// already-general `group` argument, just at this pass's own kernel-specific seeding site rather
+/// than the individual-parameter-level evaluator the analytical kernel uses. `group.is_empty()`
+/// is bit-for-bit the pre-item-C behavior, which is how every pre-item-C call site stays
+/// unaffected. `group` non-empty requires `DerivativeScope::Full` (mirroring `fixed_dim`'s own
+/// restriction): this pass has no truncated/washout treatment of a combined group+occasion/period
+/// latent, and none is attempted here (`GroupOccasionMetricField`'s scope).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn simulate_subject_ode_occasion_aware_second_order_pass_with_fixed_and_group(
     model: &ExecutableModelPlan,

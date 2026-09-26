@@ -179,6 +179,43 @@ pub fn period_slot_map(
     slots
 }
 
+/// As [`period_slot_map`], with a subject's resolved group vector appended after the *entire*
+/// period-extended latent window (issue #81 axis 1 item C: group + occasion/period combination):
+/// a segment is evaluated at local width `fixed_dim + eta_dim + kappa_dim + period_dim +
+/// group_dim` (`[fixed; eta; kappa_local; period_local; group]`, group always trailing — the same
+/// local-coordinate order `seed_eta_second_order`/`seed_joint_second_order` already build with
+/// `group` as their last optional block). A group draw is constant across the whole subject
+/// (never switches, unlike kappa/period), so it needs no per-(occasion,period)-instance embedding
+/// step: every segment's slot map places it at the identical global slots,
+/// `fixed_dim + eta_dim + kappa_dim*kappa_groups + period_dim*period_groups .. + group_dim`.
+/// `group_dim = 0` degenerates to exactly [`period_slot_map`]'s own output (empty `extend`), which
+/// is how every pre-item-C caller stays unaffected.
+#[allow(clippy::too_many_arguments)]
+pub fn period_slot_map_with_group(
+    occasion_group_index: usize,
+    period_group_index: usize,
+    fixed_dim: usize,
+    eta_dim: usize,
+    kappa_dim: usize,
+    kappa_groups: usize,
+    period_dim: usize,
+    period_groups: usize,
+    group_dim: usize,
+) -> Vec<usize> {
+    let mut slots = period_slot_map(
+        occasion_group_index,
+        period_group_index,
+        fixed_dim,
+        eta_dim,
+        kappa_dim,
+        kappa_groups,
+        period_dim,
+    );
+    let group_offset = fixed_dim + eta_dim + kappa_dim * kappa_groups + period_dim * period_groups;
+    slots.extend(group_offset..group_offset + group_dim);
+    slots
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DesignWarning {
