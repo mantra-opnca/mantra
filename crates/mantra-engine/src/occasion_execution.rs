@@ -590,6 +590,63 @@ pub fn simulate_subject_occasion_aware_with_joint_sensitivities_and_period(
     .collect())
 }
 
+/// [`JointOccasionSensitivity`], with an additional trailing group-dimensional gradient block
+/// (issue #81 axis 1 item C: group + occasion/period combination) — the occasion-aware analogue
+/// of `simulate_subject_with_joint_second_order_sensitivities_with_group`'s eta-only
+/// `[fixed_log; eta; kappa_group]` Jacobian. `group_information.rs`'s group-hub linearization has
+/// no occasion-aware source for its per-record Jacobian rows without this; a
+/// `group_occasion_information.rs` sibling needs exactly this shape. Reuses
+/// `occasion_aware_second_order_pass_with_fixed_and_group` and discards its curvature, exactly as
+/// [`JointOccasionSensitivity`] discards `occasion_aware_second_order_pass_with_fixed`'s.
+#[derive(Debug, Clone)]
+pub struct JointOccasionGroupSensitivity {
+    pub prediction: Prediction,
+    /// `d(prediction)/d(fixed_log)`, length `p`.
+    pub fixed_log_gradient: Vec<f64>,
+    /// `d(prediction)/d(latent)`, `[eta; kappa_group_0; ...; period]` order, length `q + r*K + s*M`.
+    pub latent_gradient: Vec<f64>,
+    /// `d(prediction)/d(group)`, length `group_dim`.
+    pub group_gradient: Vec<f64>,
+}
+
+/// [`simulate_subject_occasion_aware_with_joint_sensitivities_and_period`]'s group-aware sibling
+/// (issue #81 axis 1 item C phase C-ix): see [`JointOccasionGroupSensitivity`].
+pub fn simulate_subject_occasion_aware_with_joint_sensitivities_and_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &SubjectOccasionSchedule,
+    period_schedule: Option<&SubjectPeriodSchedule>,
+    latent: &[f64],
+    group: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<Vec<JointOccasionGroupSensitivity>> {
+    let p = model.fixed_parameter_ids.len();
+    let n = latent.len();
+    Ok(occasion_aware_second_order_pass_with_fixed_and_group(
+        model,
+        subject,
+        schedule,
+        period_schedule,
+        latent,
+        group,
+        generic_ode_solver,
+        DerivativeScope::Full,
+        p,
+    )?
+    .records
+    .into_iter()
+    .map(|record| {
+        let g = record.dual.gradient;
+        JointOccasionGroupSensitivity {
+            prediction: record.prediction,
+            fixed_log_gradient: g[..p].to_vec(),
+            latent_gradient: g[p..p + n].to_vec(),
+            group_gradient: g[p + n..].to_vec(),
+        }
+    })
+    .collect())
+}
+
 /// Both kernels' second-order occasion-aware pass: the full global-width pass
 /// (`DerivativeScope::Full`, what [`simulate_subject_occasion_aware_with_second_order_sensitivities`]
 /// returns), or a truncated pass (`DerivativeScope::Truncated { lookahead }`, issue #52 Stage 2;
@@ -5718,6 +5775,125 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// Issue #81 axis 1 item C phase C-ix: the group-aware joint pass's `latent_gradient`/
+    /// `group_gradient` blocks match the plain (fixed-effect-free) group-aware second-order
+    /// pass's gradient bit for bit — the group-hub analogue of
+    /// `simulate_subject_occasion_aware_with_joint_sensitivities_and_period_matches_the_plain_pass_and_finite_differences`'s
+    /// own latent-block invariant — and `fixed_log_gradient` matches a finite difference over a
+    /// fixed effect's own log-chart coordinate.
+    #[test]
+    fn simulate_subject_occasion_aware_with_joint_sensitivities_and_group_matches_the_plain_pass_and_finite_differences(
+    ) {
+        for (kernel, step, tol) in [
+            (
+                crate::iov_test_support::Kernel::Analytical,
+                1e-6_f64,
+                1e-4_f64,
+            ),
+            (
+                crate::iov_test_support::Kernel::GenericOde,
+                1e-4_f64,
+                1e-3_f64,
+            ),
+        ] {
+            let close = |a: f64, b: f64| {
+                if matches!(kernel, crate::iov_test_support::Kernel::Analytical) {
+                    a == b
+                } else {
+                    (a - b).abs() <= 1e-6 * a.abs().max(b.abs()).max(1.0)
+                }
+            };
+            let cl = 4.0;
+            let plan = group_period_iov_plan(cl, kernel);
+            let subject = period_iov_subject();
+            let (occasion_schedule, period_schedule) = period_iov_schedules(&plan, &subject);
+            let latent = period_iov_latent();
+            let group = group_period_iov_group();
+            let solver = mantra_model::GenericOdeSolverPolicy::default();
+
+            let plain = occasion_aware_second_order_pass_with_fixed_and_group(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                &group,
+                solver,
+                DerivativeScope::Full,
+                0,
+            )
+            .unwrap();
+            let joint = simulate_subject_occasion_aware_with_joint_sensitivities_and_group(
+                &plan,
+                &subject,
+                &occasion_schedule,
+                Some(&period_schedule),
+                &latent,
+                &group,
+                solver,
+            )
+            .unwrap();
+            assert_eq!(plain.records.len(), joint.len(), "{kernel:?}");
+            let p = plan.fixed_parameter_ids.len();
+            let n = latent.len();
+            for (plain_record, joint_record) in plain.records.iter().zip(&joint) {
+                assert_eq!(joint_record.latent_gradient.len(), n, "{kernel:?}");
+                assert_eq!(joint_record.group_gradient.len(), group.len(), "{kernel:?}");
+                assert_eq!(joint_record.fixed_log_gradient.len(), p, "{kernel:?}");
+                for (a, b) in plain_record
+                    .dual
+                    .gradient
+                    .iter()
+                    .take(n)
+                    .zip(&joint_record.latent_gradient)
+                {
+                    assert!(close(*a, *b), "{kernel:?}: {a} vs {b}");
+                }
+                for (a, b) in plain_record
+                    .dual
+                    .gradient
+                    .iter()
+                    .skip(n)
+                    .zip(&joint_record.group_gradient)
+                {
+                    assert!(close(*a, *b), "{kernel:?}: {a} vs {b}");
+                }
+            }
+
+            // Finite-difference `fixed_log_gradient` at the last prediction over CL's own
+            // log-chart coordinate: CL(+-eps) = CL * exp(+-eps).
+            let cl_index = plan
+                .fixed_parameter_ids
+                .iter()
+                .position(|id| id.0 == "CL")
+                .unwrap();
+            let predict_last = |cl_value: f64| -> f64 {
+                let plan = group_period_iov_plan(cl_value, kernel);
+                simulate_subject_occasion_aware_with_period_and_group(
+                    &plan,
+                    &subject,
+                    &occasion_schedule,
+                    Some(&period_schedule),
+                    &latent,
+                    &group,
+                    solver,
+                )
+                .unwrap()
+                .last()
+                .unwrap()
+                .prediction
+            };
+            let plus = predict_last(cl * step.exp());
+            let minus = predict_last(cl * (-step).exp());
+            let fd = (plus - minus) / (2.0 * step);
+            let analytic = joint.last().unwrap().fixed_log_gradient[cl_index];
+            assert!(
+                (analytic - fd).abs() < tol * fd.abs().max(1.0),
+                "{kernel:?}: analytic {analytic} vs fd {fd}"
+            );
         }
     }
 
