@@ -24,7 +24,9 @@
 
 #![allow(clippy::needless_range_loop)]
 
-use mantra_data::SegmentedPopulation;
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::group_chain_execution::group_chain_joint_mode_search;
+use mantra_engine::group_membership::{group_chain_units, resolve_group_membership};
 use mantra_information::{
     group_chain_expected_information_blocks_cached, GroupChainExpectedInformationBlocks,
 };
@@ -89,6 +91,13 @@ pub struct GroupChainMetricField<'a> {
     policy: &'a RuntimePolicy,
     kind: GroupChainExperimentalMetricKind,
     finite_difference_step: f64,
+    /// No longer read by this struct: `laplace_nll_at` switched to a lighter mode-search-sum
+    /// evaluator that needs no logdet *gradient* (issue #81 axis 1, profiled cost finding —
+    /// mirrors `GroupMetricField`'s own identical change one tier deeper). Kept because it still
+    /// threads through the public, schema-exposed
+    /// `GroupChainParameterUncertaintyRequest.logdet_finite_difference_step` — removing it here
+    /// would cascade into an unrelated, larger public-API/schema change.
+    #[allow(dead_code)]
     logdet_step: f64,
     ridge: f64,
     /// Whether the fixed-effect block is conditional Gauss-Newton at each unit's own joint mode
@@ -364,16 +373,50 @@ impl<'a> GroupChainMetricField<'a> {
         mantra_manifolds::levi_civita_connection(&self.metric_jet(derivative_step)?)
     }
 
+    /// A lighter, objective-only evaluator (issue #81 axis 1, profiled with `just
+    /// group-metric-profile`: `GroupMetricField::laplace_nll_at`'s own identical fix confirmed a
+    /// real 2.7x speedup — 680s/call to 253.9s/call — on the real MBMA trial-nested single-tier
+    /// fixture, so the same fix applies here one tier deeper. On this module's own real 2-tier
+    /// production fixture, 4 studies x 3 sites x 4 subjects, this evaluator costs 1.9s/call —
+    /// fully practical at any real draw budget), mirroring `GroupMetricField::laplace_nll_at`'s
+    /// own shape one tier deeper: each unit's own `group_chain_joint_mode_search` already returns
+    /// `laplace_nll` as part of converging the Newton mode search itself — no separate
+    /// finite-difference logdet-gradient re-solve is needed to read off the logdet value already
+    /// sitting in the converged Hessian's own Cholesky factor.
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let closure = mantra_information::population_group_chain_laplace_nll_closure(
-            &candidate,
-            self.population,
-            self.policy,
-            self.logdet_step,
-            None,
-        )?;
-        Ok(closure.objective)
+        let membership = resolve_group_membership(&candidate, self.population)?;
+        let units = group_chain_units(&candidate, &membership);
+        let subjects_by_id: std::collections::BTreeMap<&mantra_types::SubjectId, &SubjectEvents> =
+            self.population
+                .subjects
+                .iter()
+                .map(|subject| (&subject.subject, subject))
+                .collect();
+        let mut total = 0.0;
+        for unit in &units {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            let result = group_chain_joint_mode_search(
+                &candidate,
+                unit,
+                &membership.subject_group_path,
+                &members,
+                self.policy.eta_tolerance,
+                self.policy.eta_max_iterations,
+                self.policy.generic_ode_solver,
+                None,
+            )?;
+            total += result.laplace_nll;
+        }
+        Ok(total)
     }
 
     pub fn natural_parameter_descriptors(

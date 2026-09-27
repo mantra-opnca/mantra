@@ -499,6 +499,14 @@ group-uncertainty-full:
     cargo run --release -p mantra-fit --example group_uncertainty_monte_carlo
     python3 validation/scripts/verify_group_uncertainty.py .
 
+# Issue #81 axis 1: profiles GroupMetricField::laplace_nll_at/GroupChainMetricField::laplace_nll_at
+# in isolation on real fixtures (the MBMA trial-nested single-tier case, a real 2-tier group_chain
+# case), the evidence behind the lighter mode-search-sum evaluator both fields now use in place of
+# the full population closure. On-demand only, not part of `just validation` — see
+# validation/nested_random_effects/README.md's "known limitations" for the finding.
+group-metric-profile:
+    cargo run --release -p mantra-fit --example group_metric_profile
+
 # Issue #21: the genuinely simultaneous joint (theta, eta) step — scored without re-converging eta,
 # merit function as the experimental variable — against fit_rtr and its cross-block-masked
 # comparator on fixtures whose modes move nonlinearly with theta. On-demand only, not part of

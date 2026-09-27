@@ -35,7 +35,9 @@
 
 #![allow(clippy::needless_range_loop)]
 
-use mantra_data::SegmentedPopulation;
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::group_execution::group_joint_mode_search;
+use mantra_engine::group_membership::resolve_group_membership;
 use mantra_information::{
     group_expected_information_blocks_cached, group_fixed_information_at_conditional_modes,
     GroupExpectedInformationBlocks,
@@ -104,9 +106,14 @@ pub struct GroupMetricField<'a> {
     policy: &'a RuntimePolicy,
     kind: GroupExperimentalMetricKind,
     finite_difference_step: f64,
-    /// The population closure's own logdet-gradient finite-difference step — only its `laplace_nll_at`
-    /// consumer needs this, since `metric_at` never reads the closure's gradient (see `laplace_nll_at`'s
-    /// own doc comment on why the full closure is called for the objective alone).
+    /// The population closure's own logdet-gradient finite-difference step. No longer read by
+    /// this struct: `laplace_nll_at` used to be its only consumer, until it switched to a lighter
+    /// mode-search-sum evaluator that doesn't need a logdet *gradient* at all (issue #81 axis 1,
+    /// profiled cost finding). Kept (not removed) because it still threads through the public,
+    /// schema-exposed `GroupParameterUncertaintyRequest.logdet_finite_difference_step` — removing
+    /// it here would cascade into an unrelated, larger public-API/schema change this fix doesn't
+    /// need to make.
+    #[allow(dead_code)]
     logdet_step: f64,
     ridge: f64,
     /// Whether the fixed-effect block is conditional Gauss-Newton at each group's own joint mode
@@ -397,22 +404,63 @@ impl<'a> GroupMetricField<'a> {
         levi_civita_connection(&self.metric_jet(derivative_step)?)
     }
 
-    /// Unlike `OccasionMetricField::laplace_nll_at` (which has a lightweight
-    /// `evaluate_population_occasion_aware` objective-only evaluator to call), there is no
-    /// lighter group-population objective evaluator yet, so this calls the full
-    /// `population_group_laplace_nll_closure` and discards the gradient/Hessian — a known,
-    /// documented cost (every dOFV draw pays a full closure evaluation), not a blocker; a lighter
-    /// evaluator is a deferred follow-up if profiling shows it matters at production draw counts.
+    /// A lighter, objective-only evaluator (issue #81 axis 1, profiled with `just
+    /// group-metric-profile`: the old `population_group_laplace_nll_closure`-based implementation
+    /// cost ~680s/call on the real MBMA trial-nested fixture — prohibitive at any real
+    /// `--uncertainty-draws` budget, confirming the deferred follow-up the module doc used to name
+    /// was worth doing. This evaluator costs 253.9s/call on the same fixture (mean of 3 samples,
+    /// min 252.9s, max 254.8s) — a real, confirmed 2.7x speedup, though the group-hub Newton mode
+    /// search itself, not only the finite-difference logdet-gradient re-solve this skips, still
+    /// dominates cost at this fixture's real scale (20 groups): even at the improved rate, 40
+    /// draws costs ~169 minutes, 200 draws ~846 minutes. The smaller, more typical 2-tier
+    /// `GroupChainMetricField` case (`crates/mantra-fit/examples/group_metric_profile.rs`'s own
+    /// second fixture) costs 1.9s/call instead — fully practical at any real draw budget; this
+    /// fixture's own unusually large scale, not this evaluator, is the remaining bottleneck),
+    /// mirroring `OccasionMetricField::laplace_nll_at`'s own shape: each group's own
+    /// `group_joint_mode_search` already returns `laplace_nll` (`conditional_nll +
+    /// 0.5*logdet(H) - 0.5*n*ln(2*pi)`) as part of converging the Newton mode search itself — no
+    /// separate finite-difference logdet-*gradient* re-solve is needed to read off the logdet
+    /// *value* already sitting in the converged Hessian's own Cholesky factor. This skips exactly
+    /// the cost `population_group_laplace_nll_closure`'s own module doc names as the expensive
+    /// part (the central-finite-difference logdet-gradient candidate, `2 * theta_dim` extra
+    /// re-solves per group) — a real cost saving, not new math: `laplace_nll` is summed here
+    /// exactly as `population_group_laplace_nll_closure`'s own `objective` is, just without
+    /// computing the theta-gradient this call doesn't need.
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let closure = mantra_information::population_group_laplace_nll_closure(
-            &candidate,
-            self.population,
-            self.policy,
-            self.logdet_step,
-            None,
-        )?;
-        Ok(closure.objective)
+        let membership = resolve_group_membership(&candidate, self.population)?;
+        let mut groups: std::collections::BTreeMap<String, Vec<mantra_types::SubjectId>> =
+            std::collections::BTreeMap::new();
+        for (subject, path) in &membership.subject_group_path {
+            groups.entry(path[0].clone()).or_default().push(subject.clone());
+        }
+        let subjects_by_id: std::collections::BTreeMap<&mantra_types::SubjectId, &SubjectEvents> =
+            self.population
+                .subjects
+                .iter()
+                .map(|subject| (&subject.subject, subject))
+                .collect();
+        let mut total = 0.0;
+        for subject_ids in groups.values() {
+            let members: Vec<&SubjectEvents> = subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            let result = group_joint_mode_search(
+                &candidate,
+                &members,
+                self.policy.eta_tolerance,
+                self.policy.eta_max_iterations,
+                self.policy.generic_ode_solver,
+                None,
+            )?;
+            total += result.laplace_nll;
+        }
+        Ok(total)
     }
 
     pub fn natural_parameter_descriptors(&self) -> Result<Vec<GroupNaturalParameterDescriptor>> {
