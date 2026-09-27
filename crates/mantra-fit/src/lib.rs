@@ -11,6 +11,7 @@ pub mod geometric_uncertainty_group;
 pub mod geometric_uncertainty_occasion;
 #[doc(hidden)]
 pub mod group_fit;
+pub mod group_occasion_fit;
 pub mod group_uncertainty;
 #[doc(hidden)]
 pub mod intrinsic_hessian;
