@@ -88,14 +88,14 @@
     "fits": 2,
     "n_groups": 8,
     "naive_control": {
-      "cl_median": 5.3260500171583,
-      "cl_relative_error": 0.06521000343166002,
-      "occasion_variance_median": 0.04602095923826385,
-      "occasion_variance_relative_error": 0.5340319746087951,
-      "residual_sd_median": 0.291629669278063,
-      "residual_sd_relative_error": -0.02790110240645664,
-      "subject_variance_median": 0.07096979219452265,
-      "subject_variance_relative_error": 0.7742448048630662
+      "cl_median": 5.326050017080782,
+      "cl_relative_error": 0.06521000341615632,
+      "occasion_variance_median": 0.04602095923571285,
+      "occasion_variance_relative_error": 0.5340319745237618,
+      "residual_sd_median": 0.29162966927227346,
+      "residual_sd_relative_error": -0.02790110242575509,
+      "subject_variance_median": 0.07096979220112434,
+      "subject_variance_relative_error": 0.7742448050281086
     },
     "subjects_per_group": 4,
     "truth": {

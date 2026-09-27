@@ -2,10 +2,10 @@
   "canonical_fourth_order_scalars_avoided": 330,
   "canonical_third_order_scalars": 120,
   "fixture": "one_compartment_oral",
-  "full_ift_gradient_hessian_mean_ms": 5.6698708,
-  "gradient_speedup": 10.070371297899738,
+  "full_ift_gradient_hessian_mean_ms": 7.4695835,
+  "gradient_speedup": 7.789944987615695,
   "highest_derivative_storage_ratio_full_over_adjoint": 3.75,
-  "implicit_adjoint_gradient_mean_ms": 0.563025,
+  "implicit_adjoint_gradient_mean_ms": 0.958875,
   "joint_derivative_dimension": 8,
   "max_abs_gradient_difference": 2.6645352591003757e-15,
   "max_adjoint_solve_relative_residual": 1.808075997556732e-16,
@@ -14,7 +14,7 @@
     "The adjoint path computes no population Hessian and carries derivatives only through order three.",
     "Timing is fixture evidence, not a universal performance claim."
   ],
-  "repeats": 10,
+  "repeats": 2,
   "schema_version": "mantra.validation/adjoint-laplace/v1alpha1",
   "subjects": 2,
   "validation_only_full_unroll": {

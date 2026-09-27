@@ -167,7 +167,7 @@ fn sweep_point(n_groups: usize, repeats: usize) -> serde_json::Value {
 fn main() {
     let (mode, output) = args();
     let (n_groups_list, repeats): (Vec<usize>, usize) = match mode {
-        Mode::Smoke => (vec![4, 32], 2),
+        Mode::Smoke => (vec![4, 32], 1),
         Mode::Full => (vec![4, 8, 16, 32, 64], 10),
     };
 

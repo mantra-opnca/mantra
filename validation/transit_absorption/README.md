@@ -201,9 +201,15 @@ adjoint — is the trustworthy reference these bounds are measured against.
 
 Value/sensitivity cross-validation against `transit_absorption_linear` (above) proves the forcing
 term's math is correct; it does not prove the default `Rtr` optimizer can actually *fit* `KTR`/`N`
-from noisy, sparsely-sampled multi-subject data. `generate_transit_population.py` (wired into
-`just validation`) generates such a cohort and `verify_transit_population_recovery.py` fits it from
-a displaced starting point and checks recovery, including a naive-model control:
+from noisy, sparsely-sampled multi-subject data. `generate_transit_population.py` generates such a
+cohort and `verify_transit_population_recovery.py` fits it from a displaced starting point and
+checks recovery, including a naive-model control. Issue #224 moved this real 150-iteration
+population fit/uncertainty/control-fit sequence to the on-demand `just
+transit-absorption-recovery-full` (~110s) rather than `just validation`'s inline path — the
+per-commit kernel-level coverage above (`transit_absorption_independent_oracle_validation`,
+`generic_ode_transit_independent_oracle_validation`) is unaffected, and a reduced-iteration or
+reduced-subject-count version of this specific check wouldn't converge tightly enough to satisfy
+its own recovery tolerances, so there is no cheaper inline substitute:
 
 <!-- fit-recovery:start -->
 30 subjects, each receiving three 100 mg extravascular doses (t = 0, 12, 24 h) absorbed via continuous Savic transit (population `KTR`/`N`, no IIV on either -- pooling every subject's absorption-phase data onto one estimate), disposed by a one-compartment `generic_ode` elimination with IIV on the elimination rate `K`; concentrations simulated from an independent adaptive-quadrature convolution (`scipy.integrate.quad`, sharing no code with either mantra-engine's diffsol solve or its own closed-form series kernel) with combined residual noise. The fit starts from displaced values, converged in 37 iterations (2 of 30 subjects short of their own inner-loop budget), and lands within 3 standard errors of truth:

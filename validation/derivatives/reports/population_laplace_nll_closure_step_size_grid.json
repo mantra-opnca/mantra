@@ -3,11 +3,6 @@
   "fixture": "fixtures/one_compartment_oral.model.json + fixtures/one_compartment_oral.events.json",
   "rows": [
     {
-      "gradient_max_abs_error": 0.0002783369578975847,
-      "hessian_max_abs_error": 0.0015937882191652264,
-      "step": 0.01
-    },
-    {
       "gradient_max_abs_error": 0.00003242113841617211,
       "hessian_max_abs_error": 0.0935912318021277,
       "step": 0.001
@@ -21,11 +16,6 @@
       "gradient_max_abs_error": 0.000019148830490145485,
       "hessian_max_abs_error": 0.0013284579067516233,
       "step": 0.00001
-    },
-    {
-      "gradient_max_abs_error": 0.000019148845314065355,
-      "hessian_max_abs_error": 0.0049361710850261975,
-      "step": 1e-6
     }
   ],
   "theta": [

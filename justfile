@@ -70,11 +70,6 @@ validation:
     ./target/release/examples/transit_absorption_independent_oracle_validation
     ./target/release/examples/generic_ode_transit_independent_oracle_validation
     python3 validation/scripts/plot_transit_absorption_diagnostics.py .
-    python3 validation/scripts/generate_transit_population.py .
-    ./target/release/mantra fit validation/transit_absorption/fixtures/transit_population_initial.model.json validation/transit_absorption/fixtures/transit_population.events.json --max-iterations 150 --output validation/transit_absorption/reports/population_fit.json
-    ./target/release/mantra uncertainty validation/transit_absorption/fixtures/transit_population_initial.model.json validation/transit_absorption/fixtures/transit_population.events.json --fit-result validation/transit_absorption/reports/population_fit.json --output validation/transit_absorption/reports/population_uncertainty.json
-    ./target/release/mantra fit validation/transit_absorption/fixtures/transit_population_control.model.json validation/transit_absorption/fixtures/transit_population.events.json --max-iterations 150 --output validation/transit_absorption/reports/population_control_fit.json
-    python3 validation/scripts/verify_transit_population_recovery.py .
     ./target/release/examples/matrix_exponential_validation
     ./target/release/examples/matrix_exponential_benchmark
     python3 validation/scripts/verify_matrix_exponential_oracle.py
@@ -107,9 +102,6 @@ validation:
     python3 validation/scripts/generate_observed_lag_fixtures.py .
     ./target/release/examples/observed_lag_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_observed_lag_likelihoods.py .
-    python3 validation/scripts/generate_hidden_markov_grid.py .
-    ./target/release/examples/hidden_markov_evidence
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_hidden_markov_likelihoods.py .
     ./target/release/examples/tbs_likelihood_evidence
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_tbs_likelihoods.py .
     ./target/release/examples/residual_model_evidence
@@ -124,15 +116,6 @@ validation:
     ./target/release/mantra simulate validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_predictions.json
     ./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_laplace_objective.json
     python3 validation/scripts/generate_mbma_clt_grid.py .
-    ./target/release/examples/mbma_evidence
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mbma.py .
-    python3 validation/scripts/generate_mbma_biomarker_trials.py .
-    ./target/release/mantra inspect-model validation/mbma/fixtures/biomarker_meta_analysis.model.json --output validation/mbma/reports/biomarker_model.json
-    ./target/release/mantra simulate validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --output validation/mbma/reports/biomarker_predictions.json
-    ./target/release/mantra diagnostics validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --output validation/mbma/reports/biomarker_diagnostics.json
-    ./target/release/mantra fit validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --max-iterations 100 --output validation/mbma/reports/biomarker_fit.json
-    ./target/release/mantra fit validation/mbma/fixtures/biomarker_meta_analysis.naive.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --max-iterations 100 --output validation/mbma/reports/biomarker_naive_fit.json
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mbma_biomarker.py .
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     ./target/release/mantra information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json
@@ -193,8 +176,6 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_iov_shrinkage.py . --mode smoke
     ./target/release/mantra diagnostics fixtures/one_compartment_oral_iov_formulation.model.json fixtures/one_compartment_oral_iov.events.json --output validation/iov/reports/kappa_shrinkage_diagnostics_smoke.json
     python3 validation/scripts/verify_iov_kappa_shrinkage_cli.py .
-    ./target/release/examples/nested_period_recovery_evidence --mode smoke
-    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_period_recovery.py . --mode smoke
     ./target/release/examples/nested_group_hub_scaling_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_group_hub_scaling.py . --mode smoke
     ./target/release/examples/group_hub_mbma_recovery_evidence --mode smoke
@@ -232,6 +213,69 @@ validation:
     ./target/release/examples/population_mixture_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_population_mixture.py .
 
+
+# Issue #93's population-level recovery check (K/KTR/N recovery for Savic transit into
+# generic_ode): a real 30-subject cohort fit plus a naive (N-fixed-at-1) control, checked against
+# 20%/3-SE tolerances by verify_transit_population_recovery.py. Not part of `just validation` —
+# issue #224 found this real 150-iteration `mantra fit`/`mantra uncertainty`/`mantra fit` sequence
+# costing ~110s inline; `just validation`'s own transit_absorption_independent_oracle_validation
+# and generic_ode_transit_independent_oracle_validation already give per-commit kernel-level
+# coverage of Savic transit's correctness, so this population-level recovery demonstration moved
+# on demand rather than gaining a "lite" variant — a reduced-iteration/reduced-subject-count fit
+# wouldn't converge tightly enough to satisfy its own recovery tolerances, so there is no cheaper
+# version of this specific check that would still mean anything.
+transit-absorption-recovery-full:
+    python3 validation/scripts/generate_transit_population.py .
+    cargo run --release -p mantra-cli -- fit validation/transit_absorption/fixtures/transit_population_initial.model.json validation/transit_absorption/fixtures/transit_population.events.json --max-iterations 150 --output validation/transit_absorption/reports/population_fit.json
+    cargo run --release -p mantra-cli -- uncertainty validation/transit_absorption/fixtures/transit_population_initial.model.json validation/transit_absorption/fixtures/transit_population.events.json --fit-result validation/transit_absorption/reports/population_fit.json --output validation/transit_absorption/reports/population_uncertainty.json
+    cargo run --release -p mantra-cli -- fit validation/transit_absorption/fixtures/transit_population_control.model.json validation/transit_absorption/fixtures/transit_population.events.json --max-iterations 150 --output validation/transit_absorption/reports/population_control_fit.json
+    python3 validation/scripts/verify_transit_population_recovery.py .
+
+# Issue #82 stage 8's worked biomarker meta-analysis example (20 arms, 4 trials, mean+SD and
+# median+IQR reporting styles): a real `mantra fit` of the aggregate-likelihood model plus a naive
+# collapsed control. Not part of `just validation` — issue #224 found this real 100-iteration fit
+# pair costing ~108s inline, a secondary worked demonstration (see mbma-evidence-full below for the
+# primary MBMA composite recovery evidence), so it moved on demand rather than gaining a lighter
+# inline substitute.
+mbma-biomarker-meta-analysis-full:
+    python3 validation/scripts/generate_mbma_biomarker_trials.py .
+    cargo run --release -p mantra-cli -- inspect-model validation/mbma/fixtures/biomarker_meta_analysis.model.json --output validation/mbma/reports/biomarker_model.json
+    cargo run --release -p mantra-cli -- simulate validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --output validation/mbma/reports/biomarker_predictions.json
+    cargo run --release -p mantra-cli -- diagnostics validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --output validation/mbma/reports/biomarker_diagnostics.json
+    cargo run --release -p mantra-cli -- fit validation/mbma/fixtures/biomarker_meta_analysis.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --max-iterations 100 --output validation/mbma/reports/biomarker_fit.json
+    cargo run --release -p mantra-cli -- fit validation/mbma/fixtures/biomarker_meta_analysis.naive.model.json validation/mbma/fixtures/biomarker_meta_analysis.events.json --max-iterations 100 --output validation/mbma/reports/biomarker_naive_fit.json
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mbma_biomarker.py .
+
+# Issue #206's MBMA composite-likelihood recovery evidence (mbma_truncated_summary, its
+# small-sample and naive-control variants, mbma_order_statistic_summary, mean+SD as two terms),
+# plus the truncated-moment and CLT-agreement grids. Not part of `just validation` — issue #224
+# found this costing ~32s inline. `crates/mantra-fit/tests/mbma_recovery.rs` (part of `just check`)
+# already asserts the same recovery claims every commit on the identical `support/mbma.rs` code path
+# (at equal or fewer seeds per composite), so this on-demand move regenerates the README's evidence
+# JSON/plot without losing per-commit correctness coverage — the same reasoning as
+# nested-period-recovery-full above, not the accepted-coverage-gap tradeoff hidden-markov-evidence-
+# full and the two recipes above it make.
+mbma-evidence-full:
+    cargo run --release -p mantra-fit --example mbma_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_mbma.py .
+
+# Issue #82 stage 7's hidden-Markov likelihood evidence: accuracy against a scipy grid and an
+# independent Rust all-paths oracle, derivatives, sampler frequencies, Monte Carlo information, and
+# a 9-seed real parameter recovery (the seizure worked example) through the default `Rtr`. Not part
+# of `just validation` — issue #224 found this costing ~119s inline, ~97% of it in the 9-seed
+# recovery fits alone (profiled: `fit_rtr_with_hessian_action`'s `monte_carlo_metric` step, expected
+# since `hidden_markov_likelihood` has no per-record Fisher weight and scores a Monte Carlo score
+# outer product instead). Every other section here (accuracy/derivatives/sampler/decoding/
+# censoring/gap/generality) is also exercised every commit by `crates/*/tests/hidden_markov_*.rs`
+# (part of `just check`); the 9-seed recovery claim specifically is not duplicated there, so this
+# is a real (if now on-demand-only) per-commit coverage gap, not a redundant removal like the
+# nested-period-recovery one above.
+generate-hidden-markov-grid:
+    python3 validation/scripts/generate_hidden_markov_grid.py .
+
+hidden-markov-evidence-full: generate-hidden-markov-grid
+    cargo run --release -p mantra-fit --example hidden_markov_evidence
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_hidden_markov_likelihoods.py .
 
 # Full distribution likelihood library evidence study. `just validation` runs
 # a reduced --mode smoke slice inline instead — this is the on-demand full study.
@@ -588,12 +632,23 @@ iov-variance-components-cohort:
     python3 validation/scripts/verify_iov_variance_components.py . --mode cohort
 
 # Fuller issue #81 Stage 2a phase 6 evidence: more recovery replicates and a finer 3D oracle grid
-# than the inline smoke slice. `just validation` runs `--mode smoke` inline instead; the full
-# recovery replicates and the 96-interval-per-axis 3D oracle grid need several CPU-minutes, so this
-# stays on demand.
+# than `--mode smoke`. Issue #224 found `--mode smoke` itself costing ~80s inline — not because of
+# its own (adjustable) seed/subject/grid-interval counts, which barely move the wall time, but
+# because `fit_trust_region_occasion_experimental`'s ~300-iteration convergence budget on this
+# genuinely 3-tier structure is roughly fixed regardless of cohort size. That's the same code path
+# and the same recovery/exact-control/oracle claims `crates/mantra-fit/tests/
+# nested_period_recovery.rs` already exercises with real assertions every commit via `cargo test
+# --workspace` (part of `just check`), so `just validation` no longer runs this example inline at
+# all — regenerating its evidence JSON/plot (`--mode smoke` or `--mode full`) is on demand only.
 nested-period-recovery-full:
     cargo run -q --release -p mantra-fit --example nested_period_recovery_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_period_recovery.py . --mode full
+
+# `--mode smoke` companion to nested-period-recovery-full — see its comment for why issue #224
+# moved this off `just validation`'s inline path entirely.
+nested-period-recovery-smoke:
+    cargo run -q --release -p mantra-fit --example nested_period_recovery_evidence -- --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_period_recovery.py . --mode smoke
 
 # Issue #81 axis 1 RQ3: sweeps N_GROUPS ∈ {4,8,16,32,64} at 10 independently-seeded repeats each
 # (~11 CPU-minutes) to check whether the phase 4a spike's group-tier variance-component bias

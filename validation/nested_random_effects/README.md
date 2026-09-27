@@ -286,8 +286,12 @@ period-to-period carry-over reported a clean check regardless.
 
 **Phase 6 completion note.** Landed this session: `crates/mantra-fit/tests/support/
 nested_period_recovery.rs` (shared generator/model builders), `tests/nested_period_recovery.rs`
-(every-commit regression), `examples/nested_period_recovery_evidence.rs` (`--mode smoke|full`
-evidence generator), and `validation/scripts/plot_nested_period_recovery.py`. The true 3-tier
+(every-commit regression, gated by `just check`), `examples/nested_period_recovery_evidence.rs`
+(`--mode smoke|full` evidence generator, regenerated on demand via `just
+nested-period-recovery-smoke`/`-full` — issue #224 found `--mode smoke` costing ~80s inline in
+`just validation` for no coverage `just check`'s own every-commit test doesn't already give, since
+both run the identical `support::fit` code path), and
+`validation/scripts/plot_nested_period_recovery.py`. The true 3-tier
 model recovers CL/sigma through `fit_trust_region_occasion_experimental` from a start off on every
 parameter, while the naive 2-tier-collapsed control (the `KAPPA_PERIOD` random effect and its
 `period`-level block removed entirely) fitted to the *same* simulated cohort is measurably more

@@ -73,7 +73,7 @@
         }
       ],
       "iterations_count": 8,
-      "metric_description": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive); cross-block curvature approximated as zero",
+      "metric_description": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + diagonal observed curvature (Omega, log-Cholesky) + diagonal observed curvature (residual, log-positive) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
       "optimizer": "natural-gradient",
       "parameter_relative_error_pct": {
         "CL": 3.709245483682677,
@@ -83,7 +83,7 @@
         "V": 8.087739726300303
       },
       "status": "max_iterations",
-      "wall_clock_ms": 71.875333
+      "wall_clock_ms": 71.303917
     },
     {
       "converged": false,
@@ -149,7 +149,7 @@
         }
       ],
       "iterations_count": 8,
-      "metric_description": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense); cross-block curvature approximated as zero",
+      "metric_description": "block_diagonal: individual_expected_fim_at_eta_zero (fixed effects, dense) + linearized expected information (Omega, log-Cholesky, dense) + linearized expected information (residual, log-positive, dense) + BHHH weight-block metric for a population_mixture plan (issue #175); cross-block curvature approximated as zero",
       "optimizer": "fisher",
       "parameter_relative_error_pct": {
         "CL": 3.6620193234488285,
@@ -159,7 +159,7 @@
         "V": 8.260465100316914
       },
       "status": "max_iterations",
-      "wall_clock_ms": 57.195958
+      "wall_clock_ms": 59.032916
     },
     {
       "converged": false,
@@ -235,7 +235,7 @@
         "V": 18.82255441254026
       },
       "status": "max_iterations",
-      "wall_clock_ms": 79.93520899999999
+      "wall_clock_ms": 92.686542
     },
     {
       "converged": false,
@@ -311,7 +311,7 @@
         "V": 13.02486633625465
       },
       "status": "max_iterations",
-      "wall_clock_ms": 59.158
+      "wall_clock_ms": 63.279375
     },
     {
       "converged": false,
@@ -387,7 +387,7 @@
         "V": 10.240150365880805
       },
       "status": "max_iterations",
-      "wall_clock_ms": 59.663792
+      "wall_clock_ms": 60.442457999999995
     },
     {
       "converged": true,
@@ -471,7 +471,7 @@
         "V": 10.345223210163805
       },
       "status": "converged",
-      "wall_clock_ms": 51.837583
+      "wall_clock_ms": 53.233792
     },
     {
       "converged": false,
@@ -537,7 +537,7 @@
         }
       ],
       "iterations_count": 8,
-      "metric_description": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual)",
+      "metric_description": "identity in the product-manifold chart (log-fixed-effect x log-Cholesky-Omega x log-residual x mixture-weight simplex)",
       "optimizer": "euclidean",
       "parameter_relative_error_pct": {
         "CL": 3.3964688981184654,
@@ -547,7 +547,7 @@
         "V": 6.558193953043042
       },
       "status": "max_iterations",
-      "wall_clock_ms": 54.991917
+      "wall_clock_ms": 59.075250000000004
     }
   ]
 }

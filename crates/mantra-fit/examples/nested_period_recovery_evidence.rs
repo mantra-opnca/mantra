@@ -16,8 +16,13 @@
 //!   nested period group) profiled against the independent 3D quadrature oracle
 //!   (`reference_marginal_loglik_3d`), the direct analogue of issue #52's own K=2 oracle section.
 //!
-//! `--mode smoke` (the default) is inline in `just validation`; `--mode full` runs more replicates
-//! and a finer oracle grid, on demand (`just nested-period-recovery-full`).
+//! Neither mode runs inline in `just validation` (issue #224: `--mode smoke`'s own cost is fixed
+//! near ~80s regardless of its seed/subject/grid-interval counts, dominated by the outer fitter's
+//! iteration budget rather than cohort size, and `crates/mantra-fit/tests/
+//! nested_period_recovery.rs` already exercises the identical recovery/exact-control/oracle
+//! assertions every commit via `cargo test --workspace`). Regenerate on demand with `just
+//! nested-period-recovery-smoke` or `just nested-period-recovery-full` (more replicates and a
+//! finer oracle grid).
 //! `validation/scripts/plot_nested_period_recovery.py` renders the README tables and figure from
 //! this file; nothing in the README's evidence block is typed by hand. The generator, oracles and
 //! model builders are shared with `tests/nested_period_recovery.rs`, so the committed numbers and

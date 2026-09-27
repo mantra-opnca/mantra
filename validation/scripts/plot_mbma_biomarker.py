@@ -2,7 +2,9 @@
 
 Reads `validation/mbma/fixtures/biomarker_meta_analysis.truth.json` (written by
 `validation/scripts/generate_mbma_biomarker_trials.py`) and the two fit reports produced by
-`just validation`, and writes:
+`just mbma-biomarker-meta-analysis-full` (moved off `just validation`'s inline path by issue #224
+— the real 100-iteration fit pair cost ~108s inline; `crates/mantra-fit/tests/mbma_recovery.rs`
+remains the primary, every-commit MBMA recovery coverage via `just check`), and writes:
 
   validation/mbma/assets/mbma-biomarker-meta-analysis.{png,svg}
 

@@ -7,17 +7,17 @@
       "result": {
         "description": "Occasion-aware objective as pi -> 0 against the eta-only objective of the same model without its occasion block (omega at truth), under both screening rules.",
         "design": "kappa_on_ka_k16_rich",
-        "eta_only_nll": 1662.845436007757,
+        "eta_only_nll": 1662.8454360064763,
         "rows": [
           {
-            "composed_minus_eta_only": -168.29223063283075,
+            "composed_minus_eta_only": -168.29223063155018,
             "composed_minus_joint": 0.06220114033339996,
-            "composed_nats_screening_minus_eta_only": -168.29223063283075,
+            "composed_nats_screening_minus_eta_only": -168.29223063155018,
             "composed_nats_screening_minus_joint": 0.06220114033339996,
             "composed_nats_screening_nll": 1494.5532053749262,
             "composed_tol_0_01_nll": 1494.5532053749262,
             "joint_laplace_nll": 1494.4910042345928,
-            "joint_minus_eta_only": -168.35443177316415,
+            "joint_minus_eta_only": -168.35443177188358,
             "pi": 0.1,
             "tally": {
               "evaluations": 3,
@@ -27,14 +27,14 @@
             }
           },
           {
-            "composed_minus_eta_only": -23.931831553852817,
+            "composed_minus_eta_only": -23.93183155257225,
             "composed_minus_joint": 0.02280762324517127,
-            "composed_nats_screening_minus_eta_only": -23.931831553852817,
+            "composed_nats_screening_minus_eta_only": -23.93183155257225,
             "composed_nats_screening_minus_joint": 0.02280762324517127,
             "composed_nats_screening_nll": 1638.913604453904,
             "composed_tol_0_01_nll": 1638.913604453904,
             "joint_laplace_nll": 1638.890796830659,
-            "joint_minus_eta_only": -23.954639177097988,
+            "joint_minus_eta_only": -23.95463917581742,
             "pi": 0.03,
             "tally": {
               "evaluations": 3,
@@ -44,14 +44,14 @@
             }
           },
           {
-            "composed_minus_eta_only": 0.7417004592232388,
+            "composed_minus_eta_only": 0.7417004605038073,
             "composed_minus_joint": 3.5828484143964943,
-            "composed_nats_screening_minus_eta_only": -2.8381497420627966,
+            "composed_nats_screening_minus_eta_only": -2.838149740782228,
             "composed_nats_screening_minus_joint": 0.0029982131104588916,
             "composed_nats_screening_nll": 1660.0072862656941,
             "composed_tol_0_01_nll": 1663.5871364669802,
             "joint_laplace_nll": 1660.0042880525837,
-            "joint_minus_eta_only": -2.8411479551732555,
+            "joint_minus_eta_only": -2.841147953892687,
             "pi": 0.01,
             "tally": {
               "evaluations": 3,
@@ -61,14 +61,14 @@
             }
           },
           {
-            "composed_minus_eta_only": 0.06693365021260433,
+            "composed_minus_eta_only": 0.06693365149317287,
             "composed_minus_joint": 0.32470415316515755,
-            "composed_nats_screening_minus_eta_only": -0.1632261192378337,
+            "composed_nats_screening_minus_eta_only": -0.16322611795726516,
             "composed_nats_screening_minus_joint": 0.09454438371471952,
             "composed_nats_screening_nll": 1662.682209888519,
             "composed_tol_0_01_nll": 1662.9123696579695,
             "joint_laplace_nll": 1662.5876655048044,
-            "joint_minus_eta_only": -0.2577705029525532,
+            "joint_minus_eta_only": -0.2577705016719847,
             "pi": 0.003,
             "tally": {
               "evaluations": 3,
@@ -78,14 +78,14 @@
             }
           },
           {
-            "composed_minus_eta_only": 0.007438837430527201,
+            "composed_minus_eta_only": 0.007438838711095741,
             "composed_minus_joint": 0.036100495018445145,
-            "composed_nats_screening_minus_eta_only": 0.0013611716221930692,
+            "composed_nats_screening_minus_eta_only": 0.0013611729027616093,
             "composed_nats_screening_minus_joint": 0.030022829210111013,
             "composed_nats_screening_nll": 1662.846797179379,
             "composed_tol_0_01_nll": 1662.8528748451874,
             "joint_laplace_nll": 1662.816774350169,
-            "joint_minus_eta_only": -0.028661657587917944,
+            "joint_minus_eta_only": -0.028661656307349404,
             "pi": 0.001,
             "tally": {
               "evaluations": 3,
@@ -97,7 +97,7 @@
         ],
         "subjects": 24
       },
-      "wall_time_s": 8.03580675
+      "wall_time_s": 7.461560458
     },
     "guards": {
       "result": {
@@ -130,7 +130,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890642401437617,
                 "variant": "relative_screening_tol_0_01",
-                "wall_time_s": 0.015891625
+                "wall_time_s": 0.011032542
               },
               {
                 "budget_reruns": 0,
@@ -142,7 +142,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890642401437617,
                 "variant": "nats_screening_tol_0_01",
-                "wall_time_s": 0.015129375
+                "wall_time_s": 0.011501916
               },
               {
                 "budget_reruns": 0,
@@ -154,7 +154,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890642401437617,
                 "variant": "nats_screening_mode_guard_6",
-                "wall_time_s": 0.014350041
+                "wall_time_s": 0.012737083
               },
               {
                 "budget_reruns": 0,
@@ -166,7 +166,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890642401437617,
                 "variant": "nats_screening_mode_guard_4",
-                "wall_time_s": 0.015053041
+                "wall_time_s": 0.012599417
               },
               {
                 "budget_reruns": 0,
@@ -178,7 +178,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890642401437617,
                 "variant": "nats_screening_mode_guard_3",
-                "wall_time_s": 0.016214334
+                "wall_time_s": 0.0123955
               },
               {
                 "budget_reruns": 0,
@@ -190,7 +190,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890642401437617,
                 "variant": "nats_screening_population_budget",
-                "wall_time_s": 0.015623625
+                "wall_time_s": 0.013631625
               },
               {
                 "budget_reruns": 0,
@@ -202,7 +202,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": 0.04890642401437617,
                 "variant": "nats_screening_mode_guard_and_budget",
-                "wall_time_s": 0.014693959
+                "wall_time_s": 0.012691834
               }
             ]
           },
@@ -226,7 +226,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.016611527770407974,
                 "variant": "relative_screening_tol_0_01",
-                "wall_time_s": 0.022038667
+                "wall_time_s": 0.016920208
               },
               {
                 "budget_reruns": 0,
@@ -238,7 +238,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.016611527770407974,
                 "variant": "nats_screening_tol_0_01",
-                "wall_time_s": 0.023040125
+                "wall_time_s": 0.015995916
               },
               {
                 "budget_reruns": 0,
@@ -250,7 +250,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.016611527770407974,
                 "variant": "nats_screening_mode_guard_6",
-                "wall_time_s": 0.022360042
+                "wall_time_s": 0.017342125
               },
               {
                 "budget_reruns": 0,
@@ -262,7 +262,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.016611527770407974,
                 "variant": "nats_screening_mode_guard_4",
-                "wall_time_s": 0.022630416
+                "wall_time_s": 0.016113417
               },
               {
                 "budget_reruns": 0,
@@ -274,7 +274,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.016611527770407974,
                 "variant": "nats_screening_mode_guard_3",
-                "wall_time_s": 0.021634708
+                "wall_time_s": 0.016646625
               },
               {
                 "budget_reruns": 0,
@@ -286,7 +286,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.016611527770407974,
                 "variant": "nats_screening_population_budget",
-                "wall_time_s": 0.021001375
+                "wall_time_s": 0.016606334
               },
               {
                 "budget_reruns": 0,
@@ -298,7 +298,7 @@
                 "non_converged_subjects": 0,
                 "offset_vs_joint": -0.016611527770407974,
                 "variant": "nats_screening_mode_guard_and_budget",
-                "wall_time_s": 0.022590916
+                "wall_time_s": 0.017336708
               }
             ]
           }
@@ -306,7 +306,7 @@
         "screening_nats_threshold": 0.001,
         "subjects": 24
       },
-      "wall_time_s": 1.343328375
+      "wall_time_s": 1.24711
     },
     "information": {
       "result": {
@@ -950,7 +950,7 @@
           }
         ]
       },
-      "wall_time_s": 3.402581167
+      "wall_time_s": 3.158158791
     },
     "linear_control": {
       "result": {
@@ -1083,7 +1083,7 @@
         },
         "subjects": 12
       },
-      "wall_time_s": 1.411365917
+      "wall_time_s": 1.435771833
     },
     "oracle_profile": {
       "result": {
@@ -1144,7 +1144,7 @@
         ],
         "subjects": 8
       },
-      "wall_time_s": 0.861436208
+      "wall_time_s": 1.219042209
     },
     "profile_smoothness": {
       "result": {
@@ -1248,7 +1248,7 @@
         },
         "subjects": 24
       },
-      "wall_time_s": 0.428039375
+      "wall_time_s": 0.361336458
     },
     "recovery": {
       "result": {
@@ -1268,7 +1268,7 @@
                     "at_pi_bound": false,
                     "evaluations": 118,
                     "lrt": 0.0,
-                    "lrt_raw": -0.13843838982654688,
+                    "lrt_raw": -0.13843842609844614,
                     "objective": 261.84369986368836,
                     "omega": 0.2722550889078923,
                     "pi": 0.01675209161541537,
@@ -1278,13 +1278,13 @@
                       "fallback_subject_evaluations": 131,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.160007083
+                    "wall_time_s": 0.174773541
                   },
                   "joint_laplace": {
                     "at_pi_bound": true,
                     "evaluations": 80,
                     "lrt": 0.0,
-                    "lrt_raw": -0.0004757079203727699,
+                    "lrt_raw": -0.0004757441922720318,
                     "objective": 261.77471852273527,
                     "omega": 0.27221720241440567,
                     "pi": 0.0010000000000000002,
@@ -1294,11 +1294,11 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 41
                     },
-                    "wall_time_s": 6.71359025
+                    "wall_time_s": 6.736116917
                   }
                 },
                 "iiv_only": {
-                  "objective": 261.7744806687751,
+                  "objective": 261.77448065063913,
                   "omega": 0.2722197972803025
                 },
                 "replicate": 0
@@ -1308,8 +1308,8 @@
                   "composed_tol_0_01": {
                     "at_pi_bound": false,
                     "evaluations": 66,
-                    "lrt": 0.7910381339657988,
-                    "lrt_raw": 0.7910381339657988,
+                    "lrt": 0.7910381374530289,
+                    "lrt_raw": 0.7910381374530289,
                     "objective": 284.52571706157636,
                     "omega": 0.30182040531937904,
                     "pi": 0.05658395345705896,
@@ -1319,13 +1319,13 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.106851417
+                    "wall_time_s": 0.126653958
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
                     "evaluations": 70,
-                    "lrt": 0.8079277794250856,
-                    "lrt_raw": 0.8079277794250856,
+                    "lrt": 0.8079277829123157,
+                    "lrt_raw": 0.8079277829123157,
                     "objective": 284.5172722388467,
                     "omega": 0.3018208585183224,
                     "pi": 0.05688069692242803,
@@ -1335,11 +1335,11 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 21
                     },
-                    "wall_time_s": 4.027345333
+                    "wall_time_s": 4.255362709
                   }
                 },
                 "iiv_only": {
-                  "objective": 284.92123612855926,
+                  "objective": 284.9212361303029,
                   "omega": 0.30171985872594276
                 },
                 "replicate": 1
@@ -1360,8 +1360,8 @@
                   "composed_tol_0_01": {
                     "at_pi_bound": false,
                     "evaluations": 64,
-                    "lrt": 143.55790114955812,
-                    "lrt_raw": 143.55790114955812,
+                    "lrt": 143.55790114936508,
+                    "lrt_raw": 143.55790114936508,
                     "objective": 363.12431979482415,
                     "omega": 0.23452070173120138,
                     "pi": 0.2736713390660883,
@@ -1371,13 +1371,13 @@
                       "fallback_subject_evaluations": 1,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.106717166
+                    "wall_time_s": 0.138377542
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
                     "evaluations": 61,
-                    "lrt": 143.66635055378822,
-                    "lrt_raw": 143.66635055378822,
+                    "lrt": 143.66635055359518,
+                    "lrt_raw": 143.66635055359518,
                     "objective": 363.0700950927091,
                     "omega": 0.23453857771413514,
                     "pi": 0.27361523845733643,
@@ -1387,11 +1387,11 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 8
                     },
-                    "wall_time_s": 1.78813625
+                    "wall_time_s": 2.030862834
                   }
                 },
                 "iiv_only": {
-                  "objective": 434.9032703696032,
+                  "objective": 434.9032703695067,
                   "omega": 0.23843721213709881
                 },
                 "replicate": 0
@@ -1401,8 +1401,8 @@
                   "composed_tol_0_01": {
                     "at_pi_bound": false,
                     "evaluations": 62,
-                    "lrt": 207.12096360970645,
-                    "lrt_raw": 207.12096360970645,
+                    "lrt": 207.12096359169618,
+                    "lrt_raw": 207.12096359169618,
                     "objective": 357.5273943401196,
                     "omega": 0.30887037927659106,
                     "pi": 0.28958911679225924,
@@ -1412,13 +1412,13 @@
                       "fallback_subject_evaluations": 2,
                       "non_converged_subject_evaluations": 0
                     },
-                    "wall_time_s": 0.0996745
+                    "wall_time_s": 0.165601417
                   },
                   "joint_laplace": {
                     "at_pi_bound": false,
                     "evaluations": 60,
-                    "lrt": 207.17952448278606,
-                    "lrt_raw": 207.17952448278606,
+                    "lrt": 207.1795244647758,
+                    "lrt_raw": 207.1795244647758,
                     "objective": 357.4981139035798,
                     "omega": 0.3088728933159751,
                     "pi": 0.28951099586764356,
@@ -1428,11 +1428,11 @@
                       "fallback_subject_evaluations": 0,
                       "non_converged_subject_evaluations": 7
                     },
-                    "wall_time_s": 1.990206958
+                    "wall_time_s": 1.976580667
                   }
                 },
                 "iiv_only": {
-                  "objective": 461.0878761449728,
+                  "objective": 461.0878761359677,
                   "omega": 0.30164955541108773
                 },
                 "replicate": 1
@@ -1443,7 +1443,7 @@
           }
         ]
       },
-      "wall_time_s": 9.009413625
+      "wall_time_s": 9.135055834
     }
   },
   "settings": {
@@ -1468,5 +1468,5 @@
     "tolerance": 1e-6
   },
   "stage": 2,
-  "wall_time_s": 24.493217458
+  "wall_time_s": 24.018389167
 }

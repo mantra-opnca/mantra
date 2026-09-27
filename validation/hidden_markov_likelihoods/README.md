@@ -104,6 +104,13 @@ cargo run -p mantra-cli -- information --kind monte_carlo_expected_fim validatio
 | recovery through the default `Rtr` | an objective that is exact but cannot be fitted |
 | continuous-time value, eta gradient and structural validation against a closed-form 2-state generator (`exp(Q t)` eigenvalue solution, algebraically independent of the production Padé [6/6] matrix exponential) | a wrong generator sign/orientation, a `dt`-scaling bug, a hand-rolled or mis-derived generator-matrix derivative (checked by step-size-independent agreement, not a single finite-difference step), and an ill-formed `transition_rates` declaration (both transition kinds present, neither present, a self-loop rate, a negative constant rate) silently accepted |
 
+Every row above except "recovery through the default `Rtr`" is also exercised every commit by
+`crates/*/tests/hidden_markov_*.rs` (part of `just check`). Issue #224 found the 9-seed recovery
+fit alone costing ~115s of `examples/hidden_markov_evidence.rs`'s ~119s total (profiled: almost
+entirely inside `fit_rtr_with_hessian_action`'s Monte Carlo metric assembly, expected since this
+likelihood has no per-record Fisher weight), so `just validation` no longer regenerates this file's
+evidence/plots inline — run `just hidden-markov-evidence-full` on demand instead.
+
 Mutation check (run for this stage): transposing the transition matrix inside the production recursion
 (`log_transition[k][j]` for `[j][k]`) fails exactly the three all-paths-oracle tests (`objective`, `occasions`,
 `paths`) and moves the scipy-grid errors from `1e-15` to order one. The finite-difference derivative tests still

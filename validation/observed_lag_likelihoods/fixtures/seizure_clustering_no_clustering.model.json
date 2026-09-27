@@ -129,7 +129,10 @@
             }
           }
         ],
-        "dosing": {"mode": "direct", "dose_compartment": "Rate"},
+        "dosing": {
+          "mode": "direct",
+          "dose_compartment": "Rate"
+        },
         "initial_state": {
           "Rate": {
             "source": "individual",

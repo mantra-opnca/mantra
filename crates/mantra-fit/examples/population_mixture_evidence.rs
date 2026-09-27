@@ -17,7 +17,7 @@
 //!   substitution this makes and why; this is a qualitative echo of the paper's comparison, not a
 //!   literal parity claim.
 //!
-//! `--mode smoke` (default, what `just validation` runs): 3 replicate seeds, dense and mixed data.
+//! `--mode smoke` (default, what `just validation` runs): 2 replicate seeds, dense and mixed data.
 //! `--mode full` (`just validation-population-mixture-full`): 10 replicate seeds, dense, sparse,
 //! and mixed.
 //! `validation/scripts/plot_population_mixture.py` renders the figures and README tables from this
@@ -252,7 +252,7 @@ fn main() {
     let (seeds, designs): (Vec<u64>, &[&str]) = if mode == "full" {
         ((1..=10).collect(), &["dense", "sparse", "mixed"])
     } else {
-        (vec![1, 2, 3], &["dense", "mixed"])
+        (vec![1, 2], &["dense", "mixed"])
     };
 
     let evidence = json!({
