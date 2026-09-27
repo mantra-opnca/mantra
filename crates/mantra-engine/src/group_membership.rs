@@ -126,6 +126,15 @@ pub fn resolve_group_membership(
 /// Laplace estimator phase 4a/4a-ii validated is exactly two levels deep (subject `eta` under one
 /// shared group `kappa_g`), and nothing has characterized a third level's own bias behavior. A
 /// no-op when `plan.group_chain` is empty or already exactly one unparented tier.
+///
+/// Superseded by [`require_connected_group_tree`] at every entry point issue #81 axis 1 item D1
+/// promotes to genuine multi-tier support: the item D1/RQ6 decision-gate sweep found the 3-tier
+/// profiled estimator's middle-tier bias does *not* shrink with more studies the way the
+/// single-tier case's own bias did (`validation/nested_random_effects/README.md`'s RQ6 extension),
+/// but the user chose to proceed with a documented caveat rather than hold at depth 1. Kept here,
+/// still called by the handful of entry points item D1 does not yet reach (a chained/multi-tier
+/// combination with occasion/period, and the group+occasion "item C" modules, both still
+/// single-tier-scoped extensions of their own).
 pub fn require_single_group_tier(plan: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
     if plan.group_chain.len() > 1 || plan.group_chain.iter().any(|tier| tier.parent.is_some()) {
         return Err(MantraError::Unsupported(format!(
@@ -135,6 +144,127 @@ pub fn require_single_group_tier(plan: &ExecutableModelPlan, entry_point: &str) 
         )));
     }
     Ok(())
+}
+
+/// Rejects, by name, a group-bearing plan whose `group_chain` is not a single tree rooted at
+/// exactly one unparented tier (issue #81 axis 1 item D1 production support). `group_blocks()`
+/// already validates each declared block's parent resolves and the chain is acyclic, but it does
+/// *not* rule out a **forest** — two or more independent, unrelated root tiers (e.g. an
+/// unparented `STUDY` block and a wholly separate unparented `REGION` block with no relation to
+/// it). A forest is a *crossed*, not nested, random-effects design: a subject can combine root-tree
+/// memberships in arbitrary crossed ways (subject in `STUDY_A`/`REGION_X`, another in
+/// `STUDY_A`/`REGION_Y`), so the population no longer partitions into independent top-level units
+/// the way a single tree does — a fundamentally different (and much harder) elimination problem,
+/// out of scope here and rejected by name rather than silently mishandled. A no-op when
+/// `plan.group_chain` is empty.
+///
+/// Depth and branching within one tree are both unrestricted (the compiled plan and
+/// `resolve_group_membership` are already depth/branching-general) — only the *evidence* is
+/// narrower than what this guard allows structurally: item D1/RQ6 characterizes a single linear
+/// chain (subject -> site -> study) up to 3 tiers. A branching tree (one tier with more than one
+/// child) or a chain deeper than 3 tiers compiles and executes, but its own bias behavior is
+/// uncharacterized — see `validation/nested_random_effects/README.md`'s "Known limitations".
+pub fn require_connected_group_tree(plan: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    let roots = plan
+        .group_chain
+        .iter()
+        .filter(|tier| tier.parent.is_none())
+        .count();
+    if roots > 1 {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support a group-level random-effect forest (issue #81 axis 1 \
+             item D1): {roots} unparented group tiers were declared, but only a single tree \
+             (one root tier, every other tier reachable from it by parent references) is \
+             supported — a forest is a crossed, not nested, random-effects design"
+        )));
+    }
+    Ok(())
+}
+
+/// The root tier's index in `plan.group_chain` (the unique unparented tier a validated
+/// [`require_connected_group_tree`] plan has) — `None` for an empty `group_chain`.
+pub fn group_chain_root_tier(plan: &ExecutableModelPlan) -> Option<usize> {
+    plan.group_chain
+        .iter()
+        .position(|tier| tier.parent.is_none())
+}
+
+/// One connected top-level unit of a (possibly multi-tier) `group_chain` (issue #81 axis 1 item
+/// D1): every subject sharing the same root-tier label, plus the "hub layout" needed to assemble
+/// their joint conditional-mode Hessian — one contiguous slot per *distinct instance* of every
+/// tier reachable within this unit (not one slot per *tier*: a study with 4 sites needs 4 site-tier
+/// slots, one root-tier slot). A single, unparented tier degenerates to exactly one instance slot
+/// per unit (today's shape), bit-for-bit.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroupChainUnit {
+    pub root_label: String,
+    pub subject_ids: Vec<SubjectId>,
+    /// `(tier_index, label) -> hub offset`, one entry per distinct `(tier, label)` pair any member
+    /// subject of this unit resolves to, each occupying `plan.group_chain[tier_index].group_effect_
+    /// ids.len()` contiguous hub coordinates starting at that offset. Deterministically ordered by
+    /// `(tier_index, label)` (a `BTreeMap`), not by first-seen order — internal to this layout, so
+    /// any deterministic order is fine as long as gather/scatter agree, which keying off the same
+    /// map guarantees.
+    pub offsets: BTreeMap<(usize, String), usize>,
+    /// Total hub width: `Σ` over every distinct `(tier, label)` pair above of that tier's own
+    /// `group_effect_ids.len()`.
+    pub hub_dimension: usize,
+}
+
+impl GroupChainUnit {
+    /// This unit's own hub offset for `(tier_index, label)` — every subject in this unit is
+    /// guaranteed (by `resolve_group_membership`'s own parent-consistency validation) to resolve
+    /// only labels this unit's layout already contains, so callers may `.expect()` this.
+    pub fn offset(&self, tier_index: usize, label: &str) -> Option<usize> {
+        self.offsets.get(&(tier_index, label.to_string())).copied()
+    }
+}
+
+/// Partitions a validated (single-tree) `group_chain`'s membership into one [`GroupChainUnit`] per
+/// distinct root-tier label, each carrying the hub layout its own joint mode search needs. Requires
+/// [`require_connected_group_tree`] to have already accepted `plan` — panics (via the root-index
+/// `expect`) otherwise, since an unvalidated forest has no single well-defined root.
+pub fn group_chain_units(
+    plan: &ExecutableModelPlan,
+    membership: &GroupMembership,
+) -> Vec<GroupChainUnit> {
+    if plan.group_chain.is_empty() {
+        return Vec::new();
+    }
+    let root_tier = group_chain_root_tier(plan)
+        .expect("require_connected_group_tree validated exactly one root tier");
+    let mut by_root: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
+    for (subject, path) in &membership.subject_group_path {
+        by_root
+            .entry(path[root_tier].clone())
+            .or_default()
+            .push(subject.clone());
+    }
+    by_root
+        .into_iter()
+        .map(|(root_label, subject_ids)| {
+            let mut offsets: BTreeMap<(usize, String), usize> = BTreeMap::new();
+            let mut hub_dimension = 0;
+            for subject in &subject_ids {
+                let path = &membership.subject_group_path[subject];
+                for (tier_index, label) in path.iter().enumerate() {
+                    offsets
+                        .entry((tier_index, label.clone()))
+                        .or_insert_with(|| {
+                            let offset = hub_dimension;
+                            hub_dimension += plan.group_chain[tier_index].group_effect_ids.len();
+                            offset
+                        });
+                }
+            }
+            GroupChainUnit {
+                root_label,
+                subject_ids,
+                offsets,
+                hub_dimension,
+            }
+        })
+        .collect()
 }
 
 /// A group-level tier's covariate must be a declared, time-invariant categorical covariate with
@@ -453,5 +583,102 @@ mod tests {
                 parent: None,
             }]
         );
+    }
+
+    #[test]
+    fn require_connected_group_tree_passes_for_a_single_tree_of_any_depth() {
+        require_connected_group_tree(&plan_with_group_chain(&[]), "test").unwrap();
+        require_connected_group_tree(&plan_with_group_chain(&[("SITE", None)]), "test").unwrap();
+        require_connected_group_tree(
+            &plan_with_group_chain(&[("SITE", Some("STUDY")), ("STUDY", None)]),
+            "test",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn require_connected_group_tree_rejects_a_forest_by_name() {
+        // Two unrelated root tiers (STUDY and REGION, neither naming the other as parent) is a
+        // crossed, not nested, design -- rejected regardless of SITE nesting under STUDY.
+        let plan =
+            plan_with_group_chain(&[("SITE", Some("STUDY")), ("STUDY", None), ("REGION", None)]);
+        let error = require_connected_group_tree(&plan, "some_entry_point").unwrap_err();
+        assert!(error.to_string().contains("some_entry_point"), "{error}");
+        assert!(error.to_string().contains("forest"), "{error}");
+    }
+
+    #[test]
+    fn group_chain_root_tier_finds_the_unparented_tier_regardless_of_declaration_order() {
+        let plan = plan_with_group_chain(&[("SITE", Some("STUDY")), ("STUDY", None)]);
+        assert_eq!(group_chain_root_tier(&plan), Some(1));
+        assert_eq!(group_chain_root_tier(&plan_with_group_chain(&[])), None);
+    }
+
+    #[test]
+    fn group_chain_units_partitions_by_root_label_and_lays_out_every_distinct_instance() {
+        // Same population as `two_tier_chain_resolves_correctly_for_a_consistent_population`: s1
+        // and s2 share SITE=S1/STUDY=T1, s3 has a different site (S2) but the same study (T1) --
+        // all three subjects belong to one unit (root label T1), which must lay out *two* distinct
+        // SITE instances (S1, S2) plus one STUDY instance (T1), three hub slots total.
+        let plan = plan_with_group_chain(&[("SITE", Some("STUDY")), ("STUDY", None)]);
+        let population = population_with_covariates(
+            &[
+                ("s1", &[("SITE", "S1"), ("STUDY", "T1")]),
+                ("s2", &[("SITE", "S1"), ("STUDY", "T1")]),
+                ("s3", &[("SITE", "S2"), ("STUDY", "T1")]),
+            ],
+            &["SITE", "STUDY"],
+        );
+        let membership = resolve_group_membership(&plan, &population).unwrap();
+        let units = group_chain_units(&plan, &membership);
+        assert_eq!(units.len(), 1, "every subject shares STUDY=T1");
+        let unit = &units[0];
+        assert_eq!(unit.root_label, "T1");
+        let mut subject_ids: Vec<String> = unit.subject_ids.iter().map(|id| id.0.clone()).collect();
+        subject_ids.sort();
+        assert_eq!(subject_ids, vec!["s1", "s2", "s3"]);
+        assert_eq!(unit.hub_dimension, 3, "2 SITE instances + 1 STUDY instance");
+        assert_eq!(unit.offsets.len(), 3);
+        let mut offsets: Vec<usize> = [
+            unit.offset(0, "S1").expect("S1 must be laid out"),
+            unit.offset(0, "S2").expect("S2 must be laid out"),
+            unit.offset(1, "T1").expect("T1 must be laid out"),
+        ]
+        .to_vec();
+        offsets.sort_unstable();
+        assert_eq!(
+            offsets,
+            vec![0, 1, 2],
+            "three width-1 slots, no gaps or overlap"
+        );
+        assert_eq!(unit.offset(0, "S3"), None, "no subject resolves SITE=S3");
+    }
+
+    #[test]
+    fn group_chain_units_splits_disjoint_root_labels_into_separate_units() {
+        let plan = plan_with_group_chain(&[("SITE", Some("STUDY")), ("STUDY", None)]);
+        let population = population_with_covariates(
+            &[
+                ("s1", &[("SITE", "S1"), ("STUDY", "T1")]),
+                ("s2", &[("SITE", "S2"), ("STUDY", "T2")]),
+            ],
+            &["SITE", "STUDY"],
+        );
+        let membership = resolve_group_membership(&plan, &population).unwrap();
+        let mut units = group_chain_units(&plan, &membership);
+        units.sort_by(|a, b| a.root_label.cmp(&b.root_label));
+        assert_eq!(units.len(), 2);
+        assert_eq!(units[0].root_label, "T1");
+        assert_eq!(units[0].subject_ids, vec![SubjectId("s1".into())]);
+        assert_eq!(units[1].root_label, "T2");
+        assert_eq!(units[1].subject_ids, vec![SubjectId("s2".into())]);
+    }
+
+    #[test]
+    fn group_chain_units_is_empty_for_a_model_with_no_group_block() {
+        let plan = plan_with_group_chain(&[]);
+        let population = population_with_covariates(&[("s1", &[])], &[]);
+        let membership = resolve_group_membership(&plan, &population).unwrap();
+        assert!(group_chain_units(&plan, &membership).is_empty());
     }
 }

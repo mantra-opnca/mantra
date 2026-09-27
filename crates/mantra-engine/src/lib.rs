@@ -5,6 +5,7 @@ pub mod diagnostics;
 pub mod distribution_sampler;
 mod dose_events;
 pub use dose_events::EventScopedValues;
+pub mod group_chain_execution;
 pub mod group_execution;
 pub mod group_membership;
 pub mod group_occasion_execution;
@@ -3410,8 +3411,11 @@ pub fn simulate_subject_with_joint_second_order_sensitivities(
 /// axis 1 phase 4b-ii-A): exact gradient/Hessian in the joint `[fixed_log; eta; group]`
 /// coordinate — a subject's own contribution to a group's joint `(theta, eta, kappa_g)` Hessian,
 /// the prerequisite `conditional_nll_with_group_joint_gradient_hessian` builds on. Mirrors
-/// `simulate_subject_with_group`'s own guards exactly: requires a non-empty, single (unparented)
-/// group tier, rejects combination with an occasion/period block or `iov_lumped`.
+/// `simulate_subject_with_group`'s own guards: requires a non-empty group chain forming a single
+/// tree (`require_connected_group_tree`, issue #81 axis 1 item D1 — any depth/branching, not only
+/// one unparented tier), rejects combination with an occasion/period block or `iov_lumped`. `group`
+/// is `model.group_dimension()`-wide regardless of chain depth: `seed_joint_second_order` already
+/// flattens every declared tier's own `group_effect_ids` into one seeded block.
 pub fn simulate_subject_with_joint_second_order_sensitivities_with_group(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
@@ -3427,7 +3431,7 @@ simulate_subject_with_joint_second_order_sensitivities for a plan with no group-
                 .into(),
         ));
     }
-    group_membership::require_single_group_tier(
+    group_membership::require_connected_group_tree(
         model,
         "simulate_subject_with_joint_second_order_sensitivities_with_group",
     )?;
@@ -4845,7 +4849,11 @@ pub fn conditional_nll_joint_gradient_hessian(
 /// Group-aware sibling of `conditional_nll_joint_gradient_hessian` (issue #81 axis 1 phase
 /// 4b-ii-A): exact gradient and Hessian of one subject's own contribution to the joint
 /// `[fixed_log; residual_log; eta; group]` coordinate (dimension `n = p + r + q + g`, `g =
-/// model.group_dimension()`) — a single, unparented group tier only (`require_single_group_tier`).
+/// model.group_dimension()`) — any `group_chain` forming a single tree
+/// (`require_connected_group_tree`, issue #81 axis 1 item D1), any depth/branching. `group` is the
+/// subject's own full-lineage vector (its own resolved instance at every tier, concatenated in
+/// `group_chain`'s declaration order — `mantra_engine::group_chain_execution` gathers this from a
+/// unit's wide hub); at depth 1 it degenerates to exactly `kappa_g`.
 ///
 /// **This does not include the group-level prior term.** Unlike `eta`, which belongs privately to
 /// one subject (so its `N(0, Omega)` prior is added exactly once per subject, correctly, by
@@ -4870,7 +4878,7 @@ pub fn conditional_nll_with_group_joint_gradient_hessian(
         model,
         "conditional_nll_with_group_joint_gradient_hessian",
     )?;
-    group_membership::require_single_group_tier(
+    group_membership::require_connected_group_tree(
         model,
         "conditional_nll_with_group_joint_gradient_hessian",
     )?;
