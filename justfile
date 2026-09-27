@@ -199,6 +199,8 @@ validation:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_group_hub_scaling.py . --mode smoke
     ./target/release/examples/group_hub_mbma_recovery_evidence --mode smoke
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_group_hub_mbma_recovery.py . --mode smoke
+    ./target/release/examples/group_occasion_recovery_evidence --mode smoke
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_group_occasion_recovery.py . --mode smoke
     ./target/release/mantra inspect-model validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json --output validation/nested_random_effects/reports/period_recovery_model.json
     ./target/release/mantra simulate validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_predictions.json
     ./target/release/mantra inspect-occasions validation/nested_random_effects/fixtures/one_compartment_period_recovery.model.json validation/nested_random_effects/fixtures/one_compartment_period_recovery.events.json --output validation/nested_random_effects/reports/period_recovery_occasions.json
@@ -601,6 +603,13 @@ nested-group-hub-scaling-full:
 group-hub-mbma-recovery-full:
     cargo run -q --release -p mantra-fit --example group_hub_mbma_recovery_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_group_hub_mbma_recovery.py . --mode full
+
+# Issue #81 axis 1 item C, phase C-xii: the larger-scale, multi-seed group+occasion recovery run
+# (16 groups x 6 subjects, 6 seeds) -- costs on the order of a couple minutes even release-built, so
+# it stays on demand rather than in `just validation`'s own smoke-scale (2-seed) slice.
+group-occasion-recovery-full:
+    cargo run -q --release -p mantra-fit --example group_occasion_recovery_evidence -- --mode full
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_group_occasion_recovery.py . --mode full
 
 # Shrinkage/EBE diagnostic comparison for issue #52 Stage 3 (toward Decision Gate 2): all five
 # candidates over the IOV-rich design at full subject count. `just validation` runs a fast smoke

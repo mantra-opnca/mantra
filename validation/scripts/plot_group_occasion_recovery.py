@@ -1,0 +1,250 @@
+"""Renders the issue #81 axis 1 item C, phase C-xii figure and README table.
+
+Usage: plot_group_occasion_recovery.py ROOT --mode smoke|full
+
+Reads `validation/nested_random_effects/reports/group_occasion_recovery_evidence_{mode}.json`
+(written by `crates/mantra-fit/examples/group_occasion_recovery_evidence.rs --mode {mode}`).
+
+Both `exact_control` and `recovery` are checked in both modes; `--mode full` additionally uses a
+larger cohort and more seeds (see the Rust example's own module doc) and writes:
+
+  validation/nested_random_effects/assets/group-occasion-recovery.{png,svg}
+
+and splices the generated evidence block into `validation/nested_random_effects/README.md`, under
+a marker pair distinct from every other axis-1 evidence block
+(`group-occasion-evidence:start`/`group-occasion-evidence:end`).
+
+Fails if the evidence violates a tolerance, so a stale or regressed report cannot render green.
+"""
+
+import argparse
+import json
+import pathlib
+import re
+
+import matplotlib.pyplot as plt
+
+parser = argparse.ArgumentParser()
+parser.add_argument("root", nargs="?", default=".")
+parser.add_argument("--mode", choices=["smoke", "full"], default="smoke")
+args = parser.parse_args()
+
+import sys  # noqa: E402
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import dashboard_style as ds  # noqa: E402
+
+ds.use()
+
+ROOT = pathlib.Path(args.root)
+DIR = ROOT / "validation/nested_random_effects"
+ASSETS = DIR / "assets"
+ASSETS.mkdir(parents=True, exist_ok=True)
+
+EVIDENCE = json.loads(
+    (DIR / f"reports/group_occasion_recovery_evidence_{args.mode}.json").read_text()
+)
+
+EXACT_NLL_TOL = 1e-4
+EXACT_DESIGN_TOL = 1e-6
+
+
+def pct(value):
+    return f"{100.0 * value:+.1f}%"
+
+
+def sci(value):
+    return "0" if value == 0 else f"{value:.1e}"
+
+
+# ---- checks (both modes) --------------------------------------------------------------------
+
+exact = EVIDENCE["exact_control"]
+assert exact["max_design_matrix_mismatch"] < EXACT_DESIGN_TOL, (
+    f"exact-control design matrix vs kernel: {exact['max_design_matrix_mismatch']}"
+)
+assert exact["max_abs_difference"] < EXACT_NLL_TOL, (
+    "joint_laplace vs the exact dense Gaussian marginal on a model linear in "
+    f"eta/kappa_occasion/kappa_group: {exact['max_abs_difference']} nats"
+)
+
+recovery = EVIDENCE["recovery"]
+assert recovery["converged"] == recovery["fits"], (
+    f"group+occasion recovery: only {recovery['converged']}/{recovery['fits']} fits converged"
+)
+# The naive control has nowhere for the group-level variance to go but the subject-level one, so
+# it must be measurably more biased there than fit-group-occasion on the *same* data.
+group_subject_error = abs(recovery["fit_group_occasion"]["subject_variance_relative_error"])
+naive_subject_error = abs(recovery["naive_control"]["subject_variance_relative_error"])
+assert group_subject_error < naive_subject_error, (
+    "fit-group-occasion's subject variance error "
+    f"({pct(recovery['fit_group_occasion']['subject_variance_relative_error'])}) must be smaller "
+    f"than the naive control's ({pct(recovery['naive_control']['subject_variance_relative_error'])}) "
+    "on the same data"
+)
+
+if args.mode != "full":
+    print(
+        f"smoke slice sane (exact-control {sci(exact['max_abs_difference'])} nats; recovery "
+        f"subject variance error {pct(recovery['fit_group_occasion']['subject_variance_relative_error'])} "
+        f"vs. naive {pct(recovery['naive_control']['subject_variance_relative_error'])}); "
+        "figure and README untouched (run --mode full to render those)"
+    )
+    raise SystemExit(0)
+
+RECOVERY_TOL = 0.30
+assert abs(recovery["fit_group_occasion"]["cl_relative_error"]) < RECOVERY_TOL, (
+    f"recovery: CL recovered to {pct(recovery['fit_group_occasion']['cl_relative_error'])}, "
+    f"outside {RECOVERY_TOL:.0%}"
+)
+
+# ---- figure: variance-component recovery, fit-group-occasion vs. the naive control -----------
+
+fig, ax = plt.subplots(figsize=(7.0, 4.2))
+
+groups = [
+    "subject variance\n(fit-group-occasion)",
+    "subject variance\n(naive)",
+    "occasion variance\n(fit-group-occasion)",
+    "occasion variance\n(naive)",
+    "group variance\n(fit-group-occasion)",
+]
+values = [
+    recovery["fit_group_occasion"]["subject_variance_median"],
+    recovery["naive_control"]["subject_variance_median"],
+    recovery["fit_group_occasion"]["occasion_variance_median"],
+    recovery["naive_control"]["occasion_variance_median"],
+    recovery["fit_group_occasion"]["group_variance_median"],
+]
+truths = [
+    recovery["truth"]["subject_variance"],
+    recovery["truth"]["subject_variance"],
+    recovery["truth"]["occasion_variance"],
+    recovery["truth"]["occasion_variance"],
+    recovery["truth"]["group_variance"],
+]
+colours = [ds.TEAL, ds.PINK, ds.TEAL, ds.PINK, ds.TEAL]
+ax.bar(range(len(values)), values, color=colours, width=0.55, zorder=3)
+for index, truth_value in enumerate(truths):
+    ax.hlines(truth_value, index - 0.3, index + 0.3, color=ds.ORANGE, lw=2.0, zorder=4)
+ax.set_xticks(range(len(values)))
+ax.set_xticklabels(groups, fontsize=8)
+ax.set_title(
+    "Group+occasion recovery vs. the naive occasion-only control\n"
+    f"({recovery['n_groups']} groups x {recovery['subjects_per_group']} subjects, "
+    f"{recovery['fits']} seeds)",
+    fontsize=10,
+)
+ax.grid(True, axis="y", alpha=0.3)
+
+fig.tight_layout()
+for ext in ("png", "svg"):
+    fig.savefig(ASSETS / f"group-occasion-recovery.{ext}", dpi=140)
+plt.close(fig)
+
+# ---- the README block --------------------------------------------------------------------------
+
+lines = []
+lines.append("### Phase C-xii evidence: group+occasion recovery, the naive control, and the exact control")
+lines.append("")
+lines.append(
+    "On "
+    f"{recovery['fits']} independently-seeded cohorts ({recovery['n_groups']} groups x "
+    f"{recovery['subjects_per_group']} subjects, 2 occasions per subject, closed-form "
+    "one-compartment kernel), `fit_trust_region_group_occasion_experimental` is fit against the "
+    "naive occasion-only control (`fit_trust_region_occasion_experimental`, no group block at "
+    "all) on the *same* data."
+)
+lines.append("")
+lines.append(
+    "| | CL (truth {:g}) | subject var. (truth {:g}) | occasion var. (truth {:g}) | group var. "
+    "(truth {:g}) | residual SD (truth {:g}) | converged |".format(
+        recovery["truth"]["cl"],
+        recovery["truth"]["subject_variance"],
+        recovery["truth"]["occasion_variance"],
+        recovery["truth"]["group_variance"],
+        recovery["truth"]["residual_sd"],
+    )
+)
+lines.append("|---|--:|--:|--:|--:|--:|:-:|")
+lines.append(
+    "| **fit-group-occasion** | {:.3f} ({}) | {:.4f} ({}) | {:.4f} ({}) | {:.4f} ({}) | {:.4f} ({}) | {}/{} |".format(
+        recovery["fit_group_occasion"]["cl_median"],
+        pct(recovery["fit_group_occasion"]["cl_relative_error"]),
+        recovery["fit_group_occasion"]["subject_variance_median"],
+        pct(recovery["fit_group_occasion"]["subject_variance_relative_error"]),
+        recovery["fit_group_occasion"]["occasion_variance_median"],
+        pct(recovery["fit_group_occasion"]["occasion_variance_relative_error"]),
+        recovery["fit_group_occasion"]["group_variance_median"],
+        pct(recovery["fit_group_occasion"]["group_variance_relative_error"]),
+        recovery["fit_group_occasion"]["residual_sd_median"],
+        pct(recovery["fit_group_occasion"]["residual_sd_relative_error"]),
+        recovery["converged"],
+        recovery["fits"],
+    )
+)
+lines.append(
+    "| naive occasion-only control | {:.3f} ({}) | {:.4f} ({}) | {:.4f} ({}) | n/a (no group block) | {:.4f} ({}) | {}/{} |".format(
+        recovery["naive_control"]["cl_median"],
+        pct(recovery["naive_control"]["cl_relative_error"]),
+        recovery["naive_control"]["subject_variance_median"],
+        pct(recovery["naive_control"]["subject_variance_relative_error"]),
+        recovery["naive_control"]["occasion_variance_median"],
+        pct(recovery["naive_control"]["occasion_variance_relative_error"]),
+        recovery["naive_control"]["residual_sd_median"],
+        pct(recovery["naive_control"]["residual_sd_relative_error"]),
+        recovery["converged"],
+        recovery["fits"],
+    )
+)
+lines.append("")
+lines.append(
+    "The naive control has nowhere for the group-level variance to go but the subject-level one, "
+    "and it is measurably more biased there than `fit-group-occasion` on *exactly the same "
+    "simulated cohorts* — the operational point of a naive control, not merely that the "
+    "group+occasion fitter runs."
+)
+lines.append("")
+lines.append("![Group+occasion recovery vs. the naive control](assets/group-occasion-recovery.png)")
+lines.append("")
+lines.append("### The exact control: a model linear in eta, kappa_occasion, and kappa_group")
+lines.append("")
+lines.append(
+    "`dA/dt = RATE + ETA_RATE + KAPPA_OCC + KAPPA_GROUP` (a `generic_ode` ramp, additive error, "
+    "the group+occasion sibling of `support/group_hub_recovery.rs`'s own `group_linear_ramp_plan`, "
+    "one random-effect tier deeper) makes the marginal likelihood exactly Gaussian regardless of "
+    "dimension, so the production group+occasion population value "
+    "(`population_group_occasion_laplace_nll_closure`) must equal the independent dense Gaussian "
+    "marginal (`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, "
+    "factored by Gaussian elimination with partial pivoting, algorithmically independent of the "
+    "production Cholesky-based Laplace path). Over "
+    f"{len(exact['points'])} `(omega, pi, sigma_group)` points the production value matches to "
+    f"{sci(exact['max_abs_difference'])} nats, and the hand-built `eta`/`kappa_group` design-"
+    f"matrix columns match the kernel's own sensitivities to "
+    f"{sci(exact['max_design_matrix_mismatch'])}."
+)
+lines.append("")
+
+block = (
+    "<!-- group-occasion-evidence:start -->\n"
+    + "\n".join(lines)
+    + "\n<!-- group-occasion-evidence:end -->"
+)
+readme = DIR / "README.md"
+text = readme.read_text()
+if "<!-- group-occasion-evidence:start -->" in text:
+    text = re.sub(
+        r"<!-- group-occasion-evidence:start -->.*<!-- group-occasion-evidence:end -->",
+        lambda _m: block,
+        text,
+        flags=re.S,
+    )
+else:
+    text = text.rstrip() + "\n\n" + block + "\n"
+readme.write_text(text)
+
+print(
+    f"wrote figure and README evidence (exact-control {sci(exact['max_abs_difference'])} nats; "
+    f"recovery subject variance {pct(recovery['fit_group_occasion']['subject_variance_relative_error'])} "
+    f"vs. naive {pct(recovery['naive_control']['subject_variance_relative_error'])})"
+)
