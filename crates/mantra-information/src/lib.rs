@@ -41,6 +41,13 @@ pub use group_population_closure::{
     GroupLaplaceClosure, GroupPopulationClosure,
 };
 
+mod group_chain_population_closure;
+pub use group_chain_population_closure::{
+    group_chain_model_at_theta, group_chain_theta_coordinates, group_chain_theta_parameter_names,
+    population_group_chain_laplace_nll_closure, GroupChainLaplaceClosure,
+    GroupChainPopulationClosure,
+};
+
 mod group_occasion_population_closure;
 pub use group_occasion_population_closure::{
     group_occasion_model_at_theta, group_occasion_theta_coordinates,

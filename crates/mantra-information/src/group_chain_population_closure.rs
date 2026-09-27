@@ -1,0 +1,417 @@
+//! Multi-tier group-hub population closure (issue #81 axis 1 item D1 production support),
+//! generalizing `group_population_closure.rs`'s exact gradient/curvature of the
+//! `LaplaceContinuous` population objective to a genuine `group_chain` tree of any depth/branching
+//! (`group_membership::require_connected_group_tree`).
+//!
+//! **`theta` layout**: `[fixed_log; residual_log; omega_log_cholesky; sigma_tier_0_log_cholesky;
+//! sigma_tier_1_log_cholesky; ...]` — one SPD block **per declared tier** (dimension
+//! `group_chain[i].group_effect_ids.len()`), not one combined block spanning every tier's own
+//! dimension. `Sigma_latent` for one top-level unit is `blockdiag(Sigma_tier_0 (once), ...,
+//! Sigma_tier_k (once per distinct instance of tier k in this unit), Omega (once per member
+//! subject))` — every distinct instance at a tier shares that *same* tier's hyperparameter, exactly
+//! how every subject already shares the *same* `Omega`.
+//!
+//! **What is exact and what is declared**, mirroring `group_population_closure.rs`'s own framing
+//! one mechanism over: for every top-level unit the conditional-mode term `Q_u(x_hat_u(theta),
+//! theta)` (the unit's own joint hub-plus-member-eta conditional NLL, from
+//! `mantra_engine::group_chain_execution`) is differentiated exactly via the envelope theorem
+//! (gradient) and the implicit function theorem (Hessian); the Laplace `0.5 log det H_xx,u` term's
+//! gradient uses the same central-finite-difference candidate `group_population_closure.rs` uses
+//! (no fast contraction analogue — a group hub has no within-subject switching structure for one to
+//! exploit).
+//!
+//! **Scope and caveat.** `group_membership::require_connected_group_tree`: a single tree rooted at
+//! one unparented tier, any depth/branching. Only a single linear chain up to 3 tiers has direct
+//! bias evidence, and that evidence is unfavorable (item D1/RQ6's decision-gate sweep,
+//! `validation/nested_random_effects/README.md`): the middle tier's own bias against the exact
+//! oracle does not shrink with more studies. Every caller surfacing this closure's fit results
+//! should carry that caveat forward.
+
+use std::collections::BTreeMap;
+
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::group_chain_execution::{
+    group_chain_full_joint_gradient_hessian, group_chain_joint_mode_search, GroupChainModeCache,
+};
+use mantra_engine::group_membership::{
+    group_chain_units, require_connected_group_tree, resolve_group_membership, GroupChainUnit,
+};
+use mantra_engine::occasion_execution::SearchTermination;
+use mantra_engine::solve_cholesky;
+use mantra_manifolds::SpdPoint;
+use mantra_model::{cholesky_with_damping_floor, ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, Result, SubjectId};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::occasion_population_closure::add_spd_prior_block;
+use crate::population_conditional_nll_closure::OmegaPrecomputedDerivatives;
+use crate::zero_matrix;
+
+/// `theta = [fixed_log; residual_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...;
+/// sigma_tier_{k-1}_log_cholesky]`, the multi-tier generalization of
+/// `group_population_closure::group_theta_coordinates`.
+pub fn group_chain_theta_coordinates(model: &ExecutableModelPlan) -> Result<Vec<f64>> {
+    require_connected_group_tree(model, "group_chain_theta_coordinates")?;
+    let mut theta = model.fixed_log_coordinates();
+    theta.extend(model.residual_log_coordinates());
+    theta.extend(SpdPoint::new(model.free_omega_matrix())?.coordinates()?);
+    for tier in &model.group_chain {
+        theta.extend(SpdPoint::new(tier.sigma_group.clone())?.coordinates()?);
+    }
+    Ok(theta)
+}
+
+/// Names matching [`group_chain_theta_coordinates`]'s own order — the multi-tier sibling of
+/// `theta_parameter_names`'s (single-block) `sigma_group_log_cholesky_*` section, one
+/// `sigma_tier{tier_index}_log_cholesky_*` block per declared tier instead.
+pub fn group_chain_theta_parameter_names(model: &ExecutableModelPlan) -> Vec<String> {
+    let mut names = model.free_fixed_coordinate_labels();
+    names.extend(model.free_residual_coordinate_labels());
+    let d = model.omega_free_dimension();
+    for a in 0..d {
+        for b in 0..=a {
+            names.push(format!("omega_log_cholesky_{a}_{b}"));
+        }
+    }
+    for (tier_index, tier) in model.group_chain.iter().enumerate() {
+        let dim = tier.group_effect_ids.len();
+        for a in 0..dim {
+            for b in 0..=a {
+                names.push(format!("sigma_tier{tier_index}_log_cholesky_{a}_{b}"));
+            }
+        }
+    }
+    names
+}
+
+/// The theta-offset (within [`group_chain_theta_coordinates`]'s own layout) of tier `tier_index`'s
+/// own SPD block, and that block's own free-coordinate count.
+fn tier_theta_offset_and_dim(
+    model: &ExecutableModelPlan,
+    tier_index: usize,
+    omega_m: usize,
+) -> (usize, usize) {
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let mut offset = p + s + omega_m;
+    for tier in &model.group_chain[..tier_index] {
+        let dim = tier.group_effect_ids.len();
+        offset += dim * (dim + 1) / 2;
+    }
+    let dim = model.group_chain[tier_index].group_effect_ids.len();
+    (offset, dim * (dim + 1) / 2)
+}
+
+/// The plan at `theta`, through the same chart mutators a fit applies — the multi-tier sibling of
+/// `group_population_closure::group_model_at_theta`.
+pub fn group_chain_model_at_theta(
+    model: &ExecutableModelPlan,
+    theta: &[f64],
+) -> Result<ExecutableModelPlan> {
+    require_connected_group_tree(model, "group_chain_model_at_theta")?;
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let m = model.omega_coordinate_dimension();
+    let expected: usize = group_chain_theta_parameter_names(model).len();
+    if theta.len() != expected {
+        return Err(MantraError::Validation(format!(
+            "theta has {} coordinates; the plan needs {expected}",
+            theta.len()
+        )));
+    }
+    let omega_free =
+        SpdPoint::from_coordinates(model.omega_free_dimension(), &theta[p + s..p + s + m])?;
+    let mut candidate = model
+        .with_fixed_log_coordinates(&theta[..p])?
+        .with_residual_log_coordinates(&theta[p..p + s])?
+        .with_omega(&model.expand_omega_like(&omega_free.matrix))?;
+    let mut running = p + s + m;
+    for (tier_index, tier) in model.group_chain.iter().enumerate() {
+        let dim = tier.group_effect_ids.len();
+        let block_len = dim * (dim + 1) / 2;
+        let sigma = SpdPoint::from_coordinates(dim, &theta[running..running + block_len])?;
+        candidate = candidate.with_sigma_group_tier(tier_index, &sigma.matrix)?;
+        running += block_len;
+    }
+    Ok(candidate)
+}
+
+/// One top-level unit's own closure — the multi-tier sibling of
+/// `group_population_closure::GroupLaplaceClosure`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GroupChainLaplaceClosure {
+    pub root_label: String,
+    pub member_subjects: Vec<SubjectId>,
+    /// `[hub (unit.hub_dimension); eta_1; ...; eta_m]` at convergence.
+    pub mode: Vec<f64>,
+    pub posterior_variance: Vec<f64>,
+    pub conditional_nll: f64,
+    pub laplace_nll: f64,
+    pub conditional_gradient: Vec<f64>,
+    pub conditional_hessian: Vec<Vec<f64>>,
+    pub logdet_gradient: Vec<f64>,
+    pub converged: bool,
+    pub iterations: usize,
+    pub termination: SearchTermination,
+    pub gradient_norm: f64,
+}
+
+#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+fn group_chain_laplace_closure(
+    model: &ExecutableModelPlan,
+    unit: &GroupChainUnit,
+    subject_paths: &BTreeMap<SubjectId, Vec<String>>,
+    members: &[&SubjectEvents],
+    policy: &RuntimePolicy,
+    logdet_step: f64,
+    omega_precomputed: &OmegaPrecomputedDerivatives,
+    tier_precomputed: &[OmegaPrecomputedDerivatives],
+    theta_dim: usize,
+    seed: Option<&[f64]>,
+) -> Result<GroupChainLaplaceClosure> {
+    let p = model.fixed_parameter_ids.len();
+    let s = model.residual_parameter_ids().len();
+    let q = model.eta_dimension();
+    let hub_dim = unit.hub_dimension;
+    let m = members.len();
+    let n_x = hub_dim + m * q;
+
+    let mode_result = group_chain_joint_mode_search(
+        model,
+        unit,
+        subject_paths,
+        members,
+        policy.eta_tolerance,
+        policy.eta_max_iterations,
+        policy.generic_ode_solver,
+        seed,
+    )?;
+    let mode = mode_result.mode.clone();
+
+    let (_, joint_gradient, joint_hessian) = group_chain_full_joint_gradient_hessian(
+        model,
+        unit,
+        subject_paths,
+        members,
+        &mode,
+        policy.generic_ode_solver,
+    )?;
+
+    let mut gradient = vec![0.0; theta_dim];
+    let mut hessian = zero_matrix(theta_dim);
+    let mut cross = vec![vec![0.0; n_x]; theta_dim];
+    for i in 0..(p + s) {
+        gradient[i] = joint_gradient[i];
+        for j in 0..(p + s) {
+            hessian[i][j] = joint_hessian[i][j];
+        }
+        for kx in 0..n_x {
+            cross[i][kx] = joint_hessian[i][p + s + kx];
+        }
+    }
+    let omega_offset = p + s;
+    for member_index in 0..m {
+        let start = hub_dim + member_index * q;
+        let slots: Vec<usize> = (start..start + q).collect();
+        add_spd_prior_block(
+            &mode[start..start + q],
+            &model.omega,
+            omega_precomputed,
+            omega_offset,
+            &slots,
+            &mut gradient,
+            &mut cross,
+            &mut hessian,
+        )?;
+    }
+    for (&(tier_index, ref _label), &hub_offset) in &unit.offsets {
+        let tier = &model.group_chain[tier_index];
+        let dim = tier.group_effect_ids.len();
+        let (tier_offset, _) = tier_theta_offset_and_dim(model, tier_index, omega_precomputed.m);
+        let slots: Vec<usize> = (hub_offset..hub_offset + dim).collect();
+        add_spd_prior_block(
+            &mode[hub_offset..hub_offset + dim],
+            &tier.sigma_group,
+            &tier_precomputed[tier_index],
+            tier_offset,
+            &slots,
+            &mut gradient,
+            &mut cross,
+            &mut hessian,
+        )?;
+    }
+
+    let latent_hessian: Vec<Vec<f64>> = (0..n_x)
+        .map(|i| joint_hessian[p + s + i][p + s..p + s + n_x].to_vec())
+        .collect();
+    let mut latent_hessian_damping = 0.0_f64;
+    let latent_lower = cholesky_with_damping_floor(&latent_hessian, &mut latent_hessian_damping)?;
+    let mut latent_theta_sensitivity = vec![vec![0.0; theta_dim]; n_x];
+    for c in 0..theta_dim {
+        let solved = solve_cholesky(&latent_lower, &cross[c])?;
+        for (kx, value) in solved.into_iter().enumerate() {
+            latent_theta_sensitivity[kx][c] = -value;
+        }
+    }
+    let mut total_hessian = zero_matrix(theta_dim);
+    for c in 0..theta_dim {
+        for e in 0..theta_dim {
+            let mut value = hessian[c][e];
+            for kx in 0..n_x {
+                value += cross[c][kx] * latent_theta_sensitivity[kx][e];
+            }
+            total_hessian[c][e] = value;
+        }
+    }
+    for c in 0..theta_dim {
+        for e in (c + 1)..theta_dim {
+            let averaged = 0.5 * (total_hessian[c][e] + total_hessian[e][c]);
+            total_hessian[c][e] = averaged;
+            total_hessian[e][c] = averaged;
+        }
+    }
+
+    let theta = group_chain_theta_coordinates(model)?;
+    let mut logdet_gradient = vec![0.0; theta_dim];
+    for c in 0..theta_dim {
+        let mut plus = theta.clone();
+        plus[c] += logdet_step;
+        let mut minus = theta.clone();
+        minus[c] -= logdet_step;
+        let raw_logdet = |point: &[f64]| -> Result<f64> {
+            let perturbed = group_chain_model_at_theta(model, point)?;
+            let result = group_chain_joint_mode_search(
+                &perturbed,
+                unit,
+                subject_paths,
+                members,
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+                policy.generic_ode_solver,
+                Some(&mode),
+            )?;
+            Ok(2.0 * (result.laplace_nll - result.conditional_nll)
+                + n_x as f64 * (2.0 * std::f64::consts::PI).ln())
+        };
+        logdet_gradient[c] = 0.5 * (raw_logdet(&plus)? - raw_logdet(&minus)?) / (2.0 * logdet_step);
+    }
+
+    Ok(GroupChainLaplaceClosure {
+        root_label: unit.root_label.clone(),
+        member_subjects: members.iter().map(|s| s.subject.clone()).collect(),
+        mode,
+        posterior_variance: mode_result.posterior_variance,
+        conditional_nll: mode_result.conditional_nll,
+        laplace_nll: mode_result.laplace_nll,
+        conditional_gradient: gradient,
+        conditional_hessian: total_hessian,
+        logdet_gradient,
+        converged: mode_result.converged,
+        iterations: mode_result.iterations,
+        termination: mode_result.termination,
+        gradient_norm: mode_result.gradient_norm,
+    })
+}
+
+/// The population-level reduction — the multi-tier sibling of
+/// `group_population_closure::GroupPopulationClosure`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GroupChainPopulationClosure {
+    pub objective: f64,
+    pub gradient: Vec<f64>,
+    pub hessian: Vec<Vec<f64>>,
+    pub unit_closures: Vec<GroupChainLaplaceClosure>,
+}
+
+impl GroupChainPopulationClosure {
+    pub fn record_modes(&self, cache: &mut GroupChainModeCache) {
+        for closure in &self.unit_closures {
+            cache.record(closure.root_label.clone(), closure.mode.clone());
+        }
+    }
+}
+
+/// The multi-tier population closure: units evaluated in parallel, summed serially in root-label
+/// order for bitwise thread-count invariance. Any unit's failure aborts the whole call, mirroring
+/// `population_group_laplace_nll_closure`'s own "no partial-failure capture" scope.
+#[allow(clippy::needless_range_loop)]
+pub fn population_group_chain_laplace_nll_closure(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    logdet_step: f64,
+    warm_start: Option<&GroupChainModeCache>,
+) -> Result<GroupChainPopulationClosure> {
+    require_connected_group_tree(model, "population_group_chain_laplace_nll_closure")?;
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(
+            "population_group_chain_laplace_nll_closure needs a group-level block".into(),
+        ));
+    }
+    let membership = resolve_group_membership(model, population)?;
+    let units = group_chain_units(model, &membership);
+    let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+        .subjects
+        .iter()
+        .map(|subject| (&subject.subject, subject))
+        .collect();
+
+    let names = group_chain_theta_parameter_names(model);
+    let theta_dim = names.len();
+    let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let tier_precomputed: Vec<OmegaPrecomputedDerivatives> = model
+        .group_chain
+        .iter()
+        .map(|tier| OmegaPrecomputedDerivatives::new(&tier.sigma_group))
+        .collect::<Result<_>>()?;
+
+    let mut ordered = units;
+    ordered.sort_by(|a, b| a.root_label.cmp(&b.root_label));
+    let unit_closures: Vec<GroupChainLaplaceClosure> = ordered
+        .par_iter()
+        .map(|unit| {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            group_chain_laplace_closure(
+                model,
+                unit,
+                &membership.subject_group_path,
+                &members,
+                policy,
+                logdet_step,
+                &omega_precomputed,
+                &tier_precomputed,
+                theta_dim,
+                warm_start.and_then(|cache| cache.seed_for(&unit.root_label)),
+            )
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let mut objective = 0.0;
+    let mut gradient = vec![0.0; theta_dim];
+    let mut hessian = zero_matrix(theta_dim);
+    for closure in &unit_closures {
+        objective += closure.laplace_nll;
+        for c in 0..theta_dim {
+            gradient[c] += closure.conditional_gradient[c] + closure.logdet_gradient[c];
+            for e in 0..theta_dim {
+                hessian[c][e] += closure.conditional_hessian[c][e];
+            }
+        }
+    }
+
+    Ok(GroupChainPopulationClosure {
+        objective,
+        gradient,
+        hessian,
+        unit_closures,
+    })
+}

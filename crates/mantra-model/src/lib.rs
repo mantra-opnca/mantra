@@ -4815,6 +4815,43 @@ block"
         Ok(self.carry_held_into(model.compile()?))
     }
 
+    /// Replaces one specific tier's own `Sigma_<tier>` covariance and recompiles — the multi-tier
+    /// sibling of `with_sigma_group` (issue #81 axis 1 item D1 production support), targeting
+    /// `group_chain[tier_index]`'s own covariate rather than assuming exactly one group-level
+    /// block exists. `tier_index` indexes `self.group_chain`, not `self.random_effects` directly:
+    /// the matching block is found by covariate id, robust to any future reordering between the
+    /// two lists (`group_blocks()` currently preserves `random_effects`'s own declaration order,
+    /// so today the two indices coincide, but this does not depend on that).
+    pub fn with_sigma_group_tier(&self, tier_index: usize, matrix: &[Vec<f64>]) -> Result<Self> {
+        let tier = self.group_chain.get(tier_index).ok_or_else(|| {
+            MantraError::Validation(format!(
+                "tier_index {tier_index} is out of range for a group_chain of length {}",
+                self.group_chain.len()
+            ))
+        })?;
+        if matrix.len() != tier.group_effect_ids.len() {
+            return Err(MantraError::Validation(format!(
+                "sigma_group dimension {} does not match tier {tier_index}'s own dimension {}",
+                matrix.len(),
+                tier.group_effect_ids.len()
+            )));
+        }
+        let covariate = tier.covariate.clone();
+        let mut model = self.model.clone();
+        let block = model
+            .random_effects
+            .iter_mut()
+            .find(|block| matches!(&block.level, RandomEffectLevel::Group { covariate: c, .. } if *c == covariate))
+            .ok_or_else(|| {
+                MantraError::Validation(format!(
+                    "model has no group-level block for covariate {}",
+                    covariate.0
+                ))
+            })?;
+        block.covariance = matrix.iter().map(|row| row.to_vec()).collect();
+        Ok(self.carry_held_into(model.compile()?))
+    }
+
     /// Issue #146 round 2: sets a diagonal affine chart-scale vector over
     /// `[fixed_log; residual_log]` (see `chart_scale`'s own doc comment for the exact
     /// ordering and the seeding sites that honor it). Unlike `with_omega`/`with_fixed_log_coordinates`,
