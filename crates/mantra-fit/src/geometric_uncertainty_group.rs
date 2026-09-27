@@ -432,7 +432,10 @@ impl<'a> GroupMetricField<'a> {
         let mut groups: std::collections::BTreeMap<String, Vec<mantra_types::SubjectId>> =
             std::collections::BTreeMap::new();
         for (subject, path) in &membership.subject_group_path {
-            groups.entry(path[0].clone()).or_default().push(subject.clone());
+            groups
+                .entry(path[0].clone())
+                .or_default()
+                .push(subject.clone());
         }
         let subjects_by_id: std::collections::BTreeMap<&mantra_types::SubjectId, &SubjectEvents> =
             self.population

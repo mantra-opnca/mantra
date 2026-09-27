@@ -208,8 +208,7 @@ fn joint_laplace_matches_the_exact_gaussian_marginal_on_a_model_linear_in_eta_ka
         (0.1, 0.05, 0.2, 0.3),
         (0.3, 0.2, 0.08, 0.05),
     ] {
-        let result =
-            exact_group_occasion_period_reference(omega, pi, rho, sigma_group, 0.4, 4, 3);
+        let result = exact_group_occasion_period_reference(omega, pi, rho, sigma_group, 0.4, 4, 3);
         let difference = (result.laplace_nll - result.reference_nll).abs();
         assert!(
             difference < 1e-4,

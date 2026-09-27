@@ -272,7 +272,6 @@ fn group_occasion_linearization_at_conditional_mode(
     })
 }
 
-
 /// The fixed-effect block at `latent = 0` (see the module doc): a population-typical point, needing
 /// no group-membership resolution — a plain per-subject loop.
 pub fn group_occasion_fixed_information_at_zero(

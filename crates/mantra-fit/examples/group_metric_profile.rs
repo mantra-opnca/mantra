@@ -37,7 +37,10 @@ fn time_calls<F: FnMut() -> f64>(mut call: F, samples: usize) -> (f64, f64, f64)
         use std::io::Write;
         std::io::stdout().flush().ok();
         durations.push(elapsed);
-        assert!(value.is_finite(), "laplace_nll_at must return a finite value");
+        assert!(
+            value.is_finite(),
+            "laplace_nll_at must return a finite value"
+        );
     }
     let mean = durations.iter().sum::<f64>() / samples as f64;
     let min = durations.iter().cloned().fold(f64::INFINITY, f64::min);
@@ -72,7 +75,8 @@ fn main() {
         println!("profiling GroupMetricField (MBMA trial-nested)...");
         use std::io::Write;
         std::io::stdout().flush().ok();
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../validation/mbma/fixtures");
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../validation/mbma/fixtures");
         let model = load_model_package(
             std::fs::read(root.join("biomarker_meta_analysis.trial_nested.model.json"))
                 .unwrap()

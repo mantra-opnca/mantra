@@ -69,7 +69,10 @@ fn geometry_command_supports_fixed_effect_kinds_on_a_real_occasion_only_fixture(
         );
         let report: Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
         assert_eq!(report["information"]["kind"], kind);
-        assert!(!report["weak_direction_probes"].as_array().unwrap().is_empty());
+        assert!(!report["weak_direction_probes"]
+            .as_array()
+            .unwrap()
+            .is_empty());
         assert!(report["weak_direction_probes"][0]["branches"]
             .as_array()
             .unwrap()

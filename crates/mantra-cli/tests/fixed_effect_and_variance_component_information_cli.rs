@@ -19,7 +19,12 @@ fn temporary_path(label: &str) -> PathBuf {
     ))
 }
 
-fn run_information(model: &str, events: &str, kind: &str, output: &PathBuf) -> std::process::Output {
+fn run_information(
+    model: &str,
+    events: &str,
+    kind: &str,
+    output: &PathBuf,
+) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_mantra"))
         .current_dir(root())
         .args(["information", model, events, "--kind", kind, "--output"])

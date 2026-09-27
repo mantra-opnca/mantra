@@ -281,12 +281,10 @@ pub fn group_fixed_information_at_conditional_modes(
     policy: &RuntimePolicy,
     cache: Option<&mantra_engine::group_execution::GroupModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
-    Ok(
-        group_fixed_information_at_conditional_modes_decomposition(
-            model, population, policy, cache,
-        )?
-        .0,
-    )
+    Ok(group_fixed_information_at_conditional_modes_decomposition(
+        model, population, policy, cache,
+    )?
+    .0)
 }
 
 /// [`group_fixed_information_at_conditional_modes`], additionally capturing per-subject/
@@ -1156,7 +1154,10 @@ mod tests {
                 .unwrap();
         let (at_modes_decomposed, subjects_modes, records_modes) =
             group_fixed_information_at_conditional_modes_decomposition(
-                &model, &population, &policy, None,
+                &model,
+                &population,
+                &policy,
+                None,
             )
             .unwrap();
         assert_eq!(at_modes, at_modes_decomposed);

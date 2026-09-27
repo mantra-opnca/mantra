@@ -3,7 +3,9 @@
 use mantra_data::SegmentedPopulation;
 use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group;
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
-use mantra_engine::{evaluate_population, simulate_subject, simulate_subject_with_group, Prediction};
+use mantra_engine::{
+    evaluate_population, simulate_subject, simulate_subject_with_group, Prediction,
+};
 use mantra_information::{
     information_decomposition, population_group_chain_laplace_nll_closure,
     population_group_laplace_nll_closure, population_group_occasion_laplace_nll_closure,
@@ -849,23 +851,37 @@ fn family_aware_population_objective(
             )
         }),
         (false, true) => {
-            mantra_engine::group_membership::require_connected_group_tree(model, "analyze_geometry")?;
-            let single_tier =
-                model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
+            mantra_engine::group_membership::require_connected_group_tree(
+                model,
+                "analyze_geometry",
+            )?;
+            let single_tier = model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
             if single_tier {
                 Ok(population_group_laplace_nll_closure(
-                    model, population, policy, logdet_step, None,
+                    model,
+                    population,
+                    policy,
+                    logdet_step,
+                    None,
                 )?
                 .objective)
             } else {
                 Ok(population_group_chain_laplace_nll_closure(
-                    model, population, policy, logdet_step, None,
+                    model,
+                    population,
+                    policy,
+                    logdet_step,
+                    None,
                 )?
                 .objective)
             }
         }
         (true, true) => Ok(population_group_occasion_laplace_nll_closure(
-            model, population, policy, logdet_step, None,
+            model,
+            population,
+            policy,
+            logdet_step,
+            None,
         )?
         .objective),
         (false, false) => evaluate_population(model, population, policy)?.objective_value(),
@@ -898,7 +914,8 @@ fn probe_branch(
         .collect();
     let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
         let updated = model_at_chart_coordinates(chart, model, &coordinates)?;
-        let objective = family_aware_population_objective(&updated, population, policy, logdet_step)?;
+        let objective =
+            family_aware_population_objective(&updated, population, policy, logdet_step)?;
         let predictions =
             family_aware_eta_zero_predictions(&updated, population, policy.generic_ode_solver)?;
         if predictions.len() != baseline_predictions.len()
@@ -1514,8 +1531,7 @@ mod tests {
                 "covariance": [[0.01]],
                 "level": {"group": {"covariate": "SITE"}}
             }));
-        let package: ModelPackage =
-            serde_json::from_value(model_value).unwrap();
+        let package: ModelPackage = serde_json::from_value(model_value).unwrap();
 
         let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
             "../../../fixtures/one_compartment_oral.events.json"

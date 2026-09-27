@@ -195,7 +195,6 @@ fn group_chain_linearization_at_conditional_mode(
     })
 }
 
-
 /// The fixed-effect block at a population-typical `eta = 0`/every hub coordinate `= 0` point —
 /// the multi-tier sibling of `group_information::group_fixed_information_at_zero`.
 pub fn group_chain_fixed_information_at_zero(
@@ -1363,7 +1362,10 @@ mod tests {
                 .unwrap();
         let (at_modes_decomposed, subjects_modes, records_modes) =
             group_chain_fixed_information_at_conditional_modes_decomposition(
-                &model, &population, &policy, None,
+                &model,
+                &population,
+                &policy,
+                None,
             )
             .unwrap();
         assert_eq!(at_modes, at_modes_decomposed);

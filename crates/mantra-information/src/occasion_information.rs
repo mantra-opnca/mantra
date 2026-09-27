@@ -324,10 +324,12 @@ pub fn occasion_fixed_information_at_conditional_modes(
     policy: &RuntimePolicy,
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
-    Ok(occasion_fixed_information_at_conditional_modes_decomposition(
-        model, population, policy, cache,
-    )?
-    .0)
+    Ok(
+        occasion_fixed_information_at_conditional_modes_decomposition(
+            model, population, policy, cache,
+        )?
+        .0,
+    )
 }
 
 /// [`occasion_fixed_information_at_conditional_modes`], additionally capturing per-subject/
@@ -1255,7 +1257,10 @@ mod tests {
                 .unwrap();
         let (at_modes_decomposed, subjects_modes, records_modes) =
             occasion_fixed_information_at_conditional_modes_decomposition(
-                &truth, &population, &policy, None,
+                &truth,
+                &population,
+                &policy,
+                None,
             )
             .unwrap();
         assert_eq!(at_modes, at_modes_decomposed);

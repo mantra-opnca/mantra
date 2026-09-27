@@ -505,7 +505,11 @@ fn group_occasion_period_linear_design(
     let k = schedules[0].0.group_count();
     let m_periods = schedules[0].1.group_count();
     for (schedule, period_schedule) in &schedules {
-        assert_eq!(schedule.group_count(), k, "every member shares one occasion count");
+        assert_eq!(
+            schedule.group_count(),
+            k,
+            "every member shares one occasion count"
+        );
         assert_eq!(
             period_schedule.group_count(),
             m_periods,
@@ -592,11 +596,7 @@ fn group_occasion_period_linear_design(
             }
         }
     }
-    (
-        GroupOccasionPeriodLinearDesign { y, mean, z },
-        k,
-        m_periods,
-    )
+    (GroupOccasionPeriodLinearDesign { y, mean, z }, k, m_periods)
 }
 
 /// The exact control for the group+occasion+period triple: builds every group's own `Z`/`G`,
