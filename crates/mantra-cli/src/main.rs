@@ -364,14 +364,22 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
-    /// Fits a model with a single, unparented group-level random-effect block (issue #81 axis 1
-    /// phase 4b-ii-E) — a random effect shared *above* subject (e.g. one draw per study/site in a
-    /// meta-analysis), not the within-subject occasion/period nesting `fit-occasion` handles.
-    /// Experimental, mirroring `fit-occasion`'s own status: its result is not `FitResult`-shaped
-    /// and its closure is fixed to the exact group-hub joint-Laplace latent treatment. Parameter
-    /// uncertainty is estimated via `estimate_group_parameter_uncertainty`/`GroupMetricField`
-    /// (phase 4b-ii-D) — an expected-information metric, dense (cross-information included)
-    /// among Omega, Sigma_group, and residual. Warm-start caching landed in phase 4b-ii-F.
+    /// Fits a model with a group-level random-effect block (issue #81 axis 1) — a random effect
+    /// shared *above* subject (e.g. one draw per study/site in a meta-analysis), not the
+    /// within-subject occasion/period nesting `fit-occasion` handles. Experimental, mirroring
+    /// `fit-occasion`'s own status: its result is not `FitResult`-shaped and its closure is fixed
+    /// to the exact group-hub joint-Laplace latent treatment.
+    ///
+    /// A single, unparented tier (phase 4b-ii-E) estimates parameter uncertainty via
+    /// `estimate_group_parameter_uncertainty`/`GroupMetricField` (phase 4b-ii-D) — an
+    /// expected-information metric, dense (cross-information included) among Omega, Sigma_group,
+    /// and residual — and supports `--bundle`. A genuine chain deeper than one tier (item D1
+    /// production support) fits via the same command but does **not** yet support
+    /// `--uncertainty-request`/`--bundle` (no expected-information module built for it yet); and
+    /// carries item D1/RQ6's own decision-gate caveat: the middle tier's own variance estimate
+    /// does not reliably shrink in bias with more studies the way the single-tier case's does
+    /// (`validation/nested_random_effects/README.md`). A forest of unrelated root tiers is
+    /// rejected by name — only a single tree is supported at any depth.
     FitGroup {
         model: PathBuf,
         events: PathBuf,
@@ -2335,10 +2343,50 @@ fn run(cli: Cli) -> Result<()> {
             let (package, population) = load(&source, &events)?;
             let plan = compile_checked(&package, &population)?;
             anyhow::ensure!(
-                plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none(),
-                "mantra fit-group requires a compiled plan with exactly one, unparented \
-                 group-level random-effect block; use `mantra fit` for an eta-only model"
+                !plan.group_chain.is_empty(),
+                "mantra fit-group requires a compiled plan with a group-level random-effect \
+                 block; use `mantra fit` for an eta-only model"
             );
+            let is_single_unparented_tier =
+                plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none();
+            if !is_single_unparented_tier {
+                // Issue #81 axis 1 item D1: a genuine chain deeper than one tier fits through the
+                // same command, but has no expected-information module yet -- no
+                // uncertainty/bundle support, mirroring group_fit.rs's own pre-phase-4b-ii-D/F
+                // state.
+                engine::group_membership::require_connected_group_tree(&plan, "mantra fit-group")
+                    .map_err(anyhow::Error::msg)?;
+                anyhow::ensure!(
+                    uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv
+                        && bundle.is_none(),
+                    "mantra fit-group does not yet support --uncertainty-request/--bundle for a \
+                     group_chain deeper than one tier (issue #81 axis 1 item D1: no \
+                     expected-information module built for it yet)"
+                );
+                let policy = model::RuntimePolicy {
+                    num_threads: threads,
+                    generic_ode_solver,
+                    ..model::RuntimePolicy::default()
+                };
+                let config = fit::group_chain_fit::GroupChainFitConfig {
+                    fit: fit::FitConfig {
+                        max_iterations,
+                        ..fit::FitConfig::default()
+                    },
+                    logdet_step: logdet_finite_difference_step,
+                };
+                let result = fit::group_chain_fit::fit_trust_region_group_chain_experimental(
+                    &plan,
+                    &population,
+                    &policy,
+                    &config,
+                )
+                .map_err(anyhow::Error::msg)?;
+                write_json(&result, output.as_deref())?;
+                return Ok(());
+            }
             let policy = model::RuntimePolicy {
                 num_threads: threads,
                 generic_ode_solver,
