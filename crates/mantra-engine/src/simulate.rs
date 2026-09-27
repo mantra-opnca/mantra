@@ -984,6 +984,20 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                     .into(),
             ));
         }
+        // Issue #81 axis 1 item C, phase C-xiii: mirrors the period-level guard above —
+        // `simulate_subject_occasion_aware_stochastic`'s own latent draw has no group-level slot
+        // either, so a group-bearing replicate model would otherwise fail deep inside per-record
+        // individual-value evaluation with an accidental dimension-mismatch error instead of this
+        // deliberate, named one.
+        if !model.group_chain.is_empty() {
+            return Err(MantraError::Unsupported(
+                "simulate_population_occasion_aware_stochastic does not yet draw a group-level \
+                 random effect combined with an occasion/period block (issue #81 axis 1 item C): \
+                 a group-bearing replicate model cannot yet be stochastically simulated together \
+                 with an occasion/period block"
+                    .into(),
+            ));
+        }
     }
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
@@ -2204,6 +2218,80 @@ mod tests {
             )
             .unwrap_err();
             assert!(matches!(error, MantraError::Validation(_)));
+        }
+
+        /// One eta, one occasion kappa, one group kappa on a declared `SITE` covariate — the
+        /// smallest model exercising issue #81 axis 1 item C's own combination.
+        fn group_occasion_plan() -> ExecutableModelPlan {
+            let package = serde_json::json!({
+                "schema_version": "mantra.model-package/v1alpha5",
+                "scientific_model": {
+                    "id": "simulate-group-occasion-guard-test",
+                    "parameters": [
+                        {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                        {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                        {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                    ],
+                    "random_effects": [
+                        {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                        {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.04]],
+                         "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                                   "before_first_boundary": "join_first"}}},
+                        {"id": "IOG", "effects": ["KAPPA_GROUP"], "covariance": [[0.06]],
+                         "level": {"group": {"covariate": "SITE"}}}
+                    ],
+                    "individual_parameters": [
+                        {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                            {"op": "fixed", "id": "CL"},
+                            {"op": "exp", "arg": {"op": "add", "args": [
+                                {"op": "add", "args": [
+                                    {"op": "random_effect", "id": "ETA_CL"},
+                                    {"op": "random_effect", "id": "KAPPA_CL"}]},
+                                {"op": "random_effect", "id": "KAPPA_GROUP"}]}}]}},
+                        {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                    ],
+                    "components": [{"kind": "one_compartment_linear", "id": "PK",
+                        "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+                    "endpoints": [
+                        {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                         "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+                    ]
+                },
+                "data_bindings": [], "capability_requirements": [], "extensions": {}
+            });
+            mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+                .unwrap()
+                .package
+                .compile()
+                .unwrap()
+        }
+
+        /// Issue #81 axis 1 item C, phase C-xiii: the occasion-aware stochastic population loop
+        /// now rejects a group+occasion combination by an explicit, named guard — mirroring the
+        /// existing period-level guard right above it — instead of routing into per-record
+        /// individual-value evaluation with no group-draw machinery and failing there by accident.
+        #[test]
+        fn occasion_aware_population_loop_rejects_a_group_level_random_effect_block() {
+            let plan = group_occasion_plan();
+            let empty = SegmentedPopulation {
+                subjects: Vec::new(),
+                total_records: 0,
+                declarations: Default::default(),
+            };
+            let error = simulate_population_occasion_aware_stochastic(
+                &plan,
+                &empty,
+                &SimulationConfig::default(),
+                &RuntimePolicy::default(),
+                "hash",
+            )
+            .unwrap_err();
+            let message = error.to_string();
+            assert!(
+                message.contains("simulate_population_occasion_aware_stochastic"),
+                "{message}"
+            );
+            assert!(message.contains("issue #81 axis 1 item C"), "{message}");
         }
     }
 }

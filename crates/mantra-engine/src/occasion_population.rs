@@ -329,6 +329,14 @@ pub fn evaluate_population_occasion_aware_with_cache(
     settings: &OccasionPopulationSettings,
     cache: Option<&OccasionSubjectModeCache>,
 ) -> Result<OccasionPopulationEvaluation> {
+    if !model.group_chain.is_empty() {
+        return Err(MantraError::Unsupported(
+            "evaluate_population_occasion_aware does not yet support a group-level \
+random-effect block combined with an occasion/period block (issue #81 axis 1 item C): mantra \
+diagnostics has no group-aware occasion evaluation path yet"
+                .into(),
+        ));
+    }
     let seed_for = |subject: &SubjectId| cache.and_then(|cache| cache.seed_for(subject));
     let rule = &model
         .occasion_block
@@ -476,6 +484,72 @@ mod tests {
             subjects,
             declarations: Default::default(),
         }
+    }
+
+    /// One eta, one occasion kappa, one group kappa on a declared `SITE` covariate — the smallest
+    /// model exercising issue #81 axis 1 item C's own combination, used only to confirm the
+    /// combination is rejected by name (phase C-xiii); never resolves group membership against a
+    /// real population.
+    fn group_occasion_plan() -> ExecutableModelPlan {
+        let package = serde_json::json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "occasion-population-group-occasion-guard-test",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_PROP", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.04]],
+                     "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                               "before_first_boundary": "join_first"}}},
+                    {"id": "IOG", "effects": ["KAPPA_GROUP"], "covariance": [[0.06]],
+                     "level": {"group": {"covariate": "SITE"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "add", "args": [
+                                {"op": "random_effect", "id": "ETA_CL"},
+                                {"op": "random_effect", "id": "KAPPA_CL"}]},
+                            {"op": "random_effect", "id": "KAPPA_GROUP"}]}}]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [{"kind": "one_compartment_linear", "id": "PK",
+                    "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                     "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA_PROP"}}
+                ]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    /// Issue #81 axis 1 item C, phase C-xiii: `evaluate_population_occasion_aware` — the choke
+    /// point every occasion-diagnostics call for an occasion-bearing model passes through — now
+    /// rejects a group+occasion combination by an explicit, named guard instead of an accidental
+    /// dimension-mismatch error deep inside per-subject evaluation.
+    #[test]
+    fn evaluate_population_occasion_aware_rejects_a_group_level_random_effect_block() {
+        let plan = group_occasion_plan();
+        let empty = population(Vec::new());
+        let settings = settings(OccasionPopulationTreatment::JointLaplace);
+        let error = evaluate_population_occasion_aware(&plan, &empty, &settings).unwrap_err();
+        let message = error.to_string();
+        assert!(
+            message.contains("evaluate_population_occasion_aware"),
+            "{message}"
+        );
+        assert!(message.contains("issue #81 axis 1 item C"), "{message}");
     }
 
     fn cohort() -> SegmentedPopulation {
