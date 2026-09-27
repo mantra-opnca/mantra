@@ -1547,10 +1547,15 @@ pub fn expected_information_omega_log_cholesky_decomposition_cached(
         .iter()
         .map(|s| s.damping)
         .fold(0.0_f64, f64::max);
+    let free_eta_ids: Vec<SemanticId> = model
+        .omega_free_indices()
+        .iter()
+        .map(|&i| model.eta_ids[i].clone())
+        .collect();
     Ok(InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::OmegaExpectedInformationLogCholesky,
-            parameters: omega_coordinate_names(&model.eta_ids),
+            parameters: omega_coordinate_names(&free_eta_ids),
             chart: "log-cholesky".into(),
             expectation: "linearized (REML-style) expected information at each subject's conditional mode".into(),
             random_effect_treatment: "conditional point at subject-specific MAP eta estimate; no marginalization".into(),
@@ -4602,6 +4607,37 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn omega_expected_information_labels_match_the_free_coordinate_dimension_under_replication() {
+        // Issue #226 prerequisite: `parameters` must be built from the *free* eta ids
+        // (`omega_free_indices`), not `model.eta_ids` in full, or its length silently disagrees
+        // with `values`' true dimension (`omega_coordinate_dimension()`) the moment any Omega
+        // entry is replicated/held.
+        let model = iv_model_with_replicated_omega();
+        assert_eq!(model.omega_free_dimension(), 2);
+        assert_eq!(model.omega_coordinate_dimension(), 3);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        let decomposition = information_decomposition(
+            InformationKind::OmegaExpectedInformationLogCholesky,
+            &model,
+            &population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
+        assert_eq!(decomposition.information.parameters.len(), 3);
+        assert_eq!(decomposition.information.values.len(), 3);
+        assert_eq!(
+            decomposition.information.parameters,
+            vec![
+                "omega_cholesky_log_diag[ETA_V]".to_string(),
+                "omega_cholesky_offdiag[ETA_CL_1,ETA_V]".to_string(),
+                "omega_cholesky_log_diag[ETA_CL_1]".to_string(),
+            ]
+        );
     }
 
     #[test]

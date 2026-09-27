@@ -1322,6 +1322,7 @@ dependencies = [
  "mantra-data",
  "mantra-engine",
  "mantra-information",
+ "mantra-manifolds",
  "mantra-model",
  "mantra-reference",
  "mantra-types",

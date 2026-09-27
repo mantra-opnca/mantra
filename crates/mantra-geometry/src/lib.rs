@@ -11,6 +11,7 @@ use mantra_information::{
     InformationDecomposition, InformationKind, InformationMatrix, OccasionClosureSettings,
     RecordInformationContribution, SubjectInformationContribution,
 };
+use mantra_manifolds::SpdPoint;
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
 use schemars::JsonSchema;
@@ -594,27 +595,137 @@ fn record_geometry(
         .collect()
 }
 
-/// Issue #199: uses the *free* fixed-effect coordinates, a provable no-op for every model without
-/// a held structural parameter (`free_fixed_coordinates`/`with_free_fixed_coordinates` equal the
-/// full versions exactly then). `analyze_geometry` has no way to reach a held-parameter plan today
-/// — `package.compile()` never carries a held annotation, and this crate has no held-request
-/// wiring of its own (only `mantra fit` does) — but keeping this substitution correct now avoids
-/// a latent dimension mismatch against `information.values`/`eigensystem` for the information
-/// kinds this crate's own `weighted_jacobian_decomposition` already made free-coordinate-aware,
-/// the moment a caller does wire held-model input through here.
-fn model_at_coordinates(
+/// Which coordinate chart `analyze_geometry`'s probe/perturbation machinery must operate on for a
+/// given [`InformationKind`] (issue #226). Matched exhaustively over `InformationKind` with no
+/// wildcard arm below, so a future kind reporting yet another chart is a compile error here rather
+/// than a silent fixed-effect-chart assumption — the bug this enum exists to prevent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GeometryChart {
+    FixedEffect,
+    OmegaLogCholesky,
+    ResidualLogPositive,
+}
+
+fn geometry_chart_for(kind: InformationKind) -> Result<GeometryChart> {
+    use InformationKind::*;
+    match kind {
+        IndividualExpectedFimAtEtaZero
+        | ConditionalGaussNewton
+        | PopulationObservedHessian
+        | SubjectScoreOuterProduct
+        | PopulationConditionalNllObservedHessian
+        | PopulationLaplaceNllObservedHessian
+        | MonteCarloExpectedFim
+        | PopulationMixtureLaplaceNllObservedHessian
+        | FixedEffectExpectedFimAtLatentZero
+        | FixedEffectConditionalGaussNewtonLatentModes => Ok(GeometryChart::FixedEffect),
+        OmegaExpectedInformationLogCholesky => Ok(GeometryChart::OmegaLogCholesky),
+        ResidualExpectedInformationLogPositive => Ok(GeometryChart::ResidualLogPositive),
+        VarianceComponentExpectedInformationLogCholesky => Err(MantraError::Unsupported(
+            "analyze_geometry does not support VarianceComponentExpectedInformationLogCholesky \
+             (its own chart is the occasion/group variance-component coordinates, not one this \
+             crate's probe/perturbation machinery handles; a plan that could reach this kind is \
+             already rejected upstream by the occasion/group and information-layer guards it \
+             requires)"
+                .into(),
+        )),
+    }
+}
+
+/// This chart's baseline coordinates on `model`. Issue #199's held-parameter substitution
+/// (`free_fixed_coordinates`/`free_residual_log_coordinates`, a provable no-op for every model
+/// without a held entry) generalizes here to the Omega log-Cholesky chart via
+/// `SpdPoint::coordinates`, built on `model.free_omega_matrix()` (the reduced, replica/held-free
+/// submatrix `mantra-information`'s own Omega expected-information operator differentiates).
+fn chart_baseline_coordinates(
+    chart: GeometryChart,
+    model: &ExecutableModelPlan,
+) -> Result<Vec<f64>> {
+    match chart {
+        GeometryChart::FixedEffect => Ok(model.free_fixed_coordinates()),
+        GeometryChart::ResidualLogPositive => Ok(model.free_residual_log_coordinates()),
+        GeometryChart::OmegaLogCholesky => SpdPoint::new(model.free_omega_matrix())?.coordinates(),
+    }
+}
+
+/// Rebuilds `model` at `coordinates` expressed in `chart`. The residual chart deliberately reuses
+/// `with_free_residual_log_coordinates` rather than `mantra_manifolds::log_retract`: the model
+/// setter already applies each residual parameter's own declared domain chart (log, shifted-log,
+/// logit, identity), while `log_retract` hardcodes a pure `exp` map and would silently regress a
+/// non-log residual domain.
+fn model_at_chart_coordinates(
+    chart: GeometryChart,
     model: &ExecutableModelPlan,
     coordinates: &[f64],
 ) -> Result<ExecutableModelPlan> {
-    model.with_free_fixed_coordinates(coordinates)
+    match chart {
+        GeometryChart::FixedEffect => model.with_free_fixed_coordinates(coordinates),
+        GeometryChart::ResidualLogPositive => model.with_free_residual_log_coordinates(coordinates),
+        GeometryChart::OmegaLogCholesky => {
+            let free_dimension = model.omega_free_dimension();
+            let free_matrix = SpdPoint::from_coordinates(free_dimension, coordinates)?.matrix;
+            let expanded = model.expand_omega_like(&free_matrix);
+            model.with_omega(&expanded)
+        }
+    }
 }
 
-fn parameter_values(model: &ExecutableModelPlan) -> Vec<NamedValue> {
-    model
-        .fixed_parameter_values()
-        .into_iter()
-        .map(|(parameter, value)| NamedValue { parameter, value })
-        .collect()
+/// This chart's current parameter values on `model`, labeled to match `information.parameters`'
+/// order. The fixed-effect and residual charts are self-labeling (`fixed_parameter_values`/
+/// `residual_parameter_values` already return `(name, value)` pairs); the Omega chart's own
+/// `free_omega_matrix()` returns bare values, read out in the same lower-triangular `(i, j)` order
+/// `mantra_information`'s `omega_coordinate_names` uses, so it is zipped against the caller's
+/// already-correct `labels` (post issue #226's `mantra-information` label fix) instead.
+fn chart_parameter_values(
+    chart: GeometryChart,
+    model: &ExecutableModelPlan,
+    labels: &[String],
+) -> Vec<NamedValue> {
+    match chart {
+        GeometryChart::FixedEffect => model
+            .fixed_parameter_values()
+            .into_iter()
+            .map(|(parameter, value)| NamedValue { parameter, value })
+            .collect(),
+        GeometryChart::ResidualLogPositive => model
+            .residual_parameter_values()
+            .into_iter()
+            .map(|(parameter, value)| NamedValue { parameter, value })
+            .collect(),
+        GeometryChart::OmegaLogCholesky => {
+            let matrix = model.free_omega_matrix();
+            let mut values = Vec::with_capacity(labels.len());
+            for (i, row) in matrix.iter().enumerate() {
+                for value in row.iter().take(i + 1) {
+                    values.push(*value);
+                }
+            }
+            labels
+                .iter()
+                .zip(values)
+                .map(|(parameter, value)| NamedValue {
+                    parameter: parameter.clone(),
+                    value,
+                })
+                .collect()
+        }
+    }
+}
+
+/// This chart's `[offset, offset + len)` segment within `theta_parameter_names`'s ordering
+/// (`mantra-information`'s Laplace-adjoint theta layout: fixed, then residual, then Omega
+/// log-Cholesky, then Pi/Rho/Sigma-group). Used to slice the EBE-sensitivity adjoint gradient by
+/// position rather than by name equality, since the Omega/residual charts' own parameter labels
+/// never match `theta_parameter_names`'s generic `omega_log_cholesky_{a}_{b}`-style names even
+/// though the underlying coordinates are identical by position.
+fn theta_segment(chart: GeometryChart, model: &ExecutableModelPlan) -> (usize, usize) {
+    let p = model.free_fixed_parameter_ids().len();
+    let r = model.free_residual_parameter_ids().len();
+    match chart {
+        GeometryChart::FixedEffect => (0, p),
+        GeometryChart::ResidualLogPositive => (p, r),
+        GeometryChart::OmegaLogCholesky => (p + r, model.omega_coordinate_dimension()),
+    }
 }
 
 fn eta_zero_predictions(
@@ -773,6 +884,8 @@ fn probe_branch(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     logdet_step: f64,
+    chart: GeometryChart,
+    labels: &[String],
 ) -> ProbeBranch {
     let chart_delta: Vec<f64> = vector
         .iter()
@@ -784,7 +897,7 @@ fn probe_branch(
         .map(|(coordinate, delta)| coordinate + delta)
         .collect();
     let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
-        let updated = model_at_coordinates(model, &coordinates)?;
+        let updated = model_at_chart_coordinates(chart, model, &coordinates)?;
         let objective = family_aware_population_objective(&updated, population, policy, logdet_step)?;
         let predictions =
             family_aware_eta_zero_predictions(&updated, population, policy.generic_ode_solver)?;
@@ -809,7 +922,7 @@ fn probe_branch(
             sign,
             status: Status::Ok,
             chart_delta,
-            parameter_values: parameter_values(&updated),
+            parameter_values: chart_parameter_values(chart, &updated, labels),
             population_objective: Some(objective),
             objective_change: Some(objective - baseline_objective),
             predictions: predictions
@@ -857,6 +970,8 @@ fn build_probe(
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
     logdet_step: f64,
+    chart: GeometryChart,
+    labels: &[String],
 ) -> WeakDirectionProbe {
     WeakDirectionProbe {
         direction_index,
@@ -880,6 +995,8 @@ fn build_probe(
                     population,
                     policy,
                     logdet_step,
+                    chart,
+                    labels,
                 )
             })
             .collect(),
@@ -897,13 +1014,10 @@ pub fn analyze_geometry(
     let model = package.compile()?;
     // Issue #81 axis 1 item C, phase C-xiv: real geometry support for the two fixed-effect
     // kinds (occasion/group-aware Gauss-Newton blocks, whose `parameters`/dimension are exactly
-    // `model.free_fixed_coordinate_labels()`/`p` — the same chart `model_at_coordinates`/
-    // `baseline_coordinates` already assume, so the probe/perturbation machinery below needs no
-    // change for them). `VarianceComponentExpectedInformationLogCholesky` is deliberately *not*
-    // included: its own chart is the variance-component coordinates, not the fixed-effect chart,
-    // and a variance-component perturbation leaves the `latent = 0` prediction diagnostic exactly
-    // unchanged by construction (only the objective moves) — a real, separate design problem for
-    // the per-branch diagnostic, not attempted here.
+    // `model.free_fixed_coordinate_labels()`/`p`). Only these two kinds support an occasion/group
+    // block at all; the Omega and residual charts (issue #226) have no occasion/group-covariance
+    // generalization in `mantra-information` today, so they still route through the rejection
+    // guards below like every other eta-only-only kind.
     let occasion_group_aware = matches!(
         request.information_kind,
         InformationKind::FixedEffectExpectedFimAtLatentZero
@@ -914,6 +1028,12 @@ pub fn analyze_geometry(
         mantra_engine::reject_group_level_random_effects(&model, "analyze_geometry")?;
     }
     mantra_engine::reject_residual_effect_bindings(&model, "analyze_geometry")?;
+    // Issue #226: which chart the declared kind's probe/perturbation machinery must operate on.
+    // `VarianceComponentExpectedInformationLogCholesky` is rejected by `geometry_chart_for` itself
+    // (its own chart is the occasion/group variance-component coordinates, not one this crate's
+    // machinery below handles); every other kind maps onto the fixed-effect, Omega log-Cholesky,
+    // or residual log-positive chart.
+    let chart = geometry_chart_for(request.information_kind)?;
     let InformationDecomposition {
         information,
         subjects,
@@ -926,6 +1046,16 @@ pub fn analyze_geometry(
         policy,
         request.finite_difference_step,
     )?;
+    let baseline_coordinates = chart_baseline_coordinates(chart, &model)?;
+    if information.parameters.len() != baseline_coordinates.len() {
+        return Err(MantraError::Numerical(format!(
+            "analyze_geometry: the declared information operator has {} parameter(s) but the \
+             {chart:?} chart has {} coordinate(s); this is an internal inconsistency between \
+             mantra-information's labeling and mantra-geometry's chart, not a request error",
+            information.parameters.len(),
+            baseline_coordinates.len()
+        )));
+    }
     let (spectral_summary, eigensystem, weak_indices) = spectrum(&information, request)?;
     let total_trace = trace(&information.values);
     let mut diagnostics = Vec::new();
@@ -1027,8 +1157,6 @@ pub fn analyze_geometry(
             .collect(),
         });
     }
-    // Issue #199: matches `model_at_coordinates`'s own free-coordinate switch above.
-    let baseline_coordinates = model.free_fixed_coordinates();
     let baseline_predictions =
         family_aware_eta_zero_predictions(&model, population, policy.generic_ode_solver)?;
     let baseline_objective = family_aware_population_objective(
@@ -1055,6 +1183,8 @@ pub fn analyze_geometry(
             population,
             policy,
             request.finite_difference_step,
+            chart,
+            &information.parameters,
         ));
         let ideal_radius = if eigenvalue > spectral_summary.absolute_eigenvalue_tolerance {
             request.information_distance / eigenvalue.sqrt()
@@ -1093,6 +1223,8 @@ pub fn analyze_geometry(
             population,
             policy,
             request.finite_difference_step,
+            chart,
+            &information.parameters,
         ));
     }
     if weak_direction_probes
@@ -1124,12 +1256,18 @@ pub fn analyze_geometry(
             ));
         }
         let adjoint = population_laplace_nll_implicit_adjoint_gradient(&model, population, policy)?;
-        let p = information.parameters.len();
-        if adjoint.gradient.gradient.parameters.len() < p
-            || adjoint.gradient.gradient.parameters[..p] != information.parameters
+        // Issue #226: slice the Laplace-adjoint theta layout by this chart's own segment offset
+        // rather than by name equality — the Omega/residual charts' parameter labels never match
+        // `theta_parameter_names`'s generic `omega_log_cholesky_{a}_{b}`-style names even though
+        // the underlying coordinates are identical by position (the fixed-effect chart's own
+        // segment happens to share exact names with `information.parameters` too, but that was
+        // always a coincidence of both sides using `free_fixed_coordinate_labels()`).
+        let (offset, len) = theta_segment(chart, &model);
+        if adjoint.gradient.gradient.parameters.len() < offset + len
+            || len != information.parameters.len()
         {
             return Err(MantraError::Validation(
-                "EBE-sensitivity geometry requires the declared information operator and the Laplace gradient to have identical parameter order".into(),
+                "EBE-sensitivity geometry requires the declared information operator's chart segment to match the Laplace gradient's theta layout in both offset and length".into(),
             ));
         }
         if materially_indefinite {
@@ -1137,9 +1275,9 @@ pub fn analyze_geometry(
                 "EBE-sensitivity dual norms require a positive-semidefinite declared information operator".into(),
             ));
         }
-        let full = adjoint.gradient.gradient.values[..p].to_vec();
-        let stop = adjoint.stop_values[..p].to_vec();
-        let correction = adjoint.ebe_sensitivity_correction[..p].to_vec();
+        let full = adjoint.gradient.gradient.values[offset..offset + len].to_vec();
+        let stop = adjoint.stop_values[offset..offset + len].to_vec();
+        let correction = adjoint.ebe_sensitivity_correction[offset..offset + len].to_vec();
         let inner = |a: &[f64], b: &[f64]| {
             dual_metric_inner(
                 a,
@@ -1172,6 +1310,21 @@ pub fn analyze_geometry(
     } else {
         None
     };
+    if !matches!(chart, GeometryChart::FixedEffect) {
+        // Issue #226: eta=0 predictions depend only on fixed effects/the structural model, never
+        // on Omega covariance or residual-error weighting, so every `prediction_change` in this
+        // chart's weak-direction probes is `0.0` by construction — not a sign anything failed.
+        // `objective_change` (which does depend on Omega/residual) is this chart's real signal.
+        diagnostics.push(Diagnostic {
+            code: "eta_zero_predictions_invariant_under_declared_chart".into(),
+            status: Status::Ok,
+            message: "predictions at latent = 0 do not depend on this chart's own coordinates \
+                      (Omega/residual-error parameters); population_objective/objective_change is \
+                      the primary diagnostic signal for this chart's weak-direction probes"
+                .into(),
+            context: Default::default(),
+        });
+    }
     Ok(GeometryReport {
         schema_version: GEOMETRY_REPORT_SCHEMA.into(),
         status,
@@ -1402,7 +1555,11 @@ mod tests {
             )
             .unwrap();
             assert_eq!(report.information.kind, kind);
-            assert_eq!(report.information.parameters.len(), 3, "log_CL, log_V, log_Ka");
+            assert_eq!(
+                report.information.parameters.len(),
+                3,
+                "log_CL, log_V, log_Ka"
+            );
             for row in &report.information.values {
                 for value in row {
                     assert!(value.is_finite());
@@ -1596,6 +1753,194 @@ mod tests {
                     .abs()
                     < 1e-10
             );
+        }
+    }
+
+    /// Issue #226: `analyze_geometry` on the Omega log-Cholesky chart. The fixture has 3 free etas
+    /// (no replication/holding), so this chart's dimension is 6 — distinct from the fixed-effect
+    /// chart's `p = 3` — so any accidental fallback to `model.free_fixed_coordinates()` is caught
+    /// by dimension alone, and `evaluation_coordinates`' *values* are checked against an
+    /// independently computed `SpdPoint::coordinates()`, which the old `.zip()`-truncation bug
+    /// would have silently mismatched rather than errored.
+    #[test]
+    fn geometry_supports_omega_chart_on_an_eta_only_model() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&loaded.document.records).unwrap();
+        let request = GeometryRequest {
+            information_kind: InformationKind::OmegaExpectedInformationLogCholesky,
+            ..GeometryRequest::default()
+        };
+        let report =
+            analyze_geometry(&package, &population, &RuntimePolicy::default(), &request).unwrap();
+        assert_eq!(
+            report.information.kind,
+            InformationKind::OmegaExpectedInformationLogCholesky
+        );
+        assert_eq!(
+            report.information.parameters.len(),
+            6,
+            "3x3 free Omega -> 6 log-Cholesky coordinates"
+        );
+        assert_ne!(
+            report.information.parameters.len(),
+            3,
+            "must not fall back to the p=3 fixed-effect chart"
+        );
+        assert_eq!(report.evaluation_coordinates.len(), 6);
+
+        let model = package.compile().unwrap();
+        let expected_coordinates = SpdPoint::new(model.free_omega_matrix())
+            .unwrap()
+            .coordinates()
+            .unwrap();
+        for (named, expected) in report
+            .evaluation_coordinates
+            .iter()
+            .zip(&expected_coordinates)
+        {
+            assert!(
+                (named.value - expected).abs() < 1e-10,
+                "{named:?} vs {expected}"
+            );
+        }
+
+        assert!(
+            report
+                .weak_direction_probes
+                .iter()
+                .flat_map(|probe| &probe.branches)
+                .any(|branch| branch.status == Status::Ok
+                    && branch
+                        .objective_change
+                        .is_some_and(|change| change.abs() > 1e-8)
+                    && branch
+                        .predictions
+                        .iter()
+                        .all(|prediction| prediction.prediction_change.abs() < 1e-10)),
+            "expected at least one successful probe with a nonzero objective_change and \
+             zero prediction_change (eta=0 predictions don't depend on Omega)"
+        );
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "eta_zero_predictions_invariant_under_declared_chart"));
+    }
+
+    /// Issue #226: `analyze_geometry` on the residual log-positive chart. The fixture has 2
+    /// residual parameters (`SIGMA_ADD`, `SIGMA_PROP`) — distinct from both `p = 3` and the
+    /// Omega chart's dimension 6.
+    #[test]
+    fn geometry_supports_residual_chart_on_an_eta_only_model() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&loaded.document.records).unwrap();
+        let request = GeometryRequest {
+            information_kind: InformationKind::ResidualExpectedInformationLogPositive,
+            ..GeometryRequest::default()
+        };
+        let report =
+            analyze_geometry(&package, &population, &RuntimePolicy::default(), &request).unwrap();
+        assert_eq!(
+            report.information.kind,
+            InformationKind::ResidualExpectedInformationLogPositive
+        );
+        assert_eq!(
+            report.information.parameters.len(),
+            2,
+            "SIGMA_ADD, SIGMA_PROP"
+        );
+        assert_ne!(
+            report.information.parameters.len(),
+            3,
+            "must not fall back to the p=3 fixed-effect chart"
+        );
+        assert_eq!(report.evaluation_coordinates.len(), 2);
+
+        let model = package.compile().unwrap();
+        let expected_coordinates = model.free_residual_log_coordinates();
+        for (named, expected) in report
+            .evaluation_coordinates
+            .iter()
+            .zip(&expected_coordinates)
+        {
+            assert!(
+                (named.value - expected).abs() < 1e-10,
+                "{named:?} vs {expected}"
+            );
+        }
+
+        assert!(
+            report
+                .weak_direction_probes
+                .iter()
+                .flat_map(|probe| &probe.branches)
+                .any(|branch| branch.status == Status::Ok
+                    && branch
+                        .objective_change
+                        .is_some_and(|change| change.abs() > 1e-8)
+                    && branch
+                        .predictions
+                        .iter()
+                        .all(|prediction| prediction.prediction_change.abs() < 1e-10)),
+            "expected at least one successful probe with a nonzero objective_change and \
+             zero prediction_change (eta=0 predictions don't depend on residual error)"
+        );
+    }
+
+    /// Issue #226: EBE-sensitivity slices the Laplace-adjoint theta layout by this chart's own
+    /// segment offset (`theta_segment`), not by name equality — proving `full == stop +
+    /// correction` still holds elementwise for the Omega/residual segments, exactly as it already
+    /// does for the fixed-effect segment.
+    #[test]
+    fn geometry_ebe_sensitivity_works_for_omega_and_residual_charts() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        let population = compile_events(&loaded.document.records).unwrap();
+        for kind in [
+            InformationKind::OmegaExpectedInformationLogCholesky,
+            InformationKind::ResidualExpectedInformationLogPositive,
+        ] {
+            let request = GeometryRequest {
+                information_kind: kind,
+                ebe_sensitivity_diagnostic: true,
+                ..GeometryRequest::default()
+            };
+            let report =
+                analyze_geometry(&package, &population, &RuntimePolicy::default(), &request)
+                    .unwrap();
+            let diagnostic = report.ebe_sensitivity.unwrap();
+            assert_eq!(diagnostic.parameters, report.information.parameters);
+            assert!(diagnostic.full_dual_metric_norm.is_finite());
+            assert!(diagnostic.correction_dual_metric_norm.is_finite());
+            for i in 0..diagnostic.parameters.len() {
+                assert!(
+                    (diagnostic.full_gradient_covector[i]
+                        - diagnostic.stop_gradient_covector[i]
+                        - diagnostic.correction_covector[i])
+                        .abs()
+                        < 1e-8,
+                    "{kind:?} index {i}"
+                );
+            }
         }
     }
 
