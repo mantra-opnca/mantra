@@ -56,19 +56,24 @@ with more groups (phase 4a-ii). This is a materially less favorable finding than
 precedent and does not, on its own, support production multi-tier support the way phase 4a-ii's
 sweep supported the single-tier build-out. **The user nonetheless chose to proceed to production,
 shipping with an explicit documented caveat rather than holding at depth 1** (2026-09-27). Genuine
-multi-tier (chain-of-any-depth, single-tree) production support is now **complete for fitting**:
-`mantra_engine::group_chain_execution` (the wide-hub joint mode search — no recursive Schur
-elimination needed, since `seed_joint_second_order` already flattens the whole `group_chain` into
-one seeded block per subject), `mantra_information::group_chain_population_closure` (theta gains
-one SPD block per tier), and `mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`,
-wired into `mantra fit-group` itself (not a separate subcommand) and verified end to end via the
-real CLI. Parameter uncertainty/expected information for a multi-tier chain are **not yet built**
-(`--uncertainty-request`/`--bundle` are explicitly rejected for a chain deeper than one tier) —
-a follow-up in the same spirit as the single-tier case's own phase 4b-ii-D, landing after fit
-shipped. A real 2-tier recovery test confirms `CL`/residual SD/subject variance/the **combined**
-site+study variance recover well; the *individual* site-vs-study split does not reliably recover,
-which is further evidence for (not a contradiction of) the RQ6-extension's own finding that this
-specific decomposition is poorly identified. Axis 3 (residual-error nesting/sharing) has
+multi-tier (chain-of-any-depth, single-tree) production support is now **complete for fitting,
+expected information, and parameter uncertainty**: `mantra_engine::group_chain_execution` (the
+wide-hub joint mode search — no recursive Schur elimination needed, since
+`seed_joint_second_order` already flattens the whole `group_chain` into one seeded block per
+subject), `mantra_information::group_chain_population_closure` (theta gains one SPD block per
+tier), `mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`,
+`mantra_information::group_chain_information` (the `Sigma_latent` sandwich generalized to one
+`Sigma_tier` block per declared tier), and `mantra_fit::geometric_uncertainty_group_chain`/
+`group_chain_uncertainty` (deliberately MVP-scoped: one metric kind, `latent=0` fixed block only,
+no `ConnectionAware` draws — each a legitimate, separately-tracked follow-up, mirroring how the
+single-tier module's own items A/B and connection support were themselves later additions). All of
+it is wired into `mantra fit-group` itself (not a separate subcommand, same
+`--uncertainty-request`/`--bundle` flags the single-tier path already has) and verified end to end
+via the real CLI, including a produced run bundle that `mantra verify-bundle` accepts. A real
+2-tier recovery test confirms `CL`/residual SD/subject variance/the **combined** site+study
+variance recover well; the *individual* site-vs-study split does not reliably recover, which is
+further evidence for (not a contradiction of) the RQ6-extension's own finding that this specific
+decomposition is poorly identified. Axis 3 (residual-error nesting/sharing) has
 landed grammar and compiled-plan structure (phases 1-2) — no execution/derivative/information/fit
 support yet. See the stage table for all three axes' own sub-phases.
 
@@ -129,7 +134,9 @@ support yet. See the stage table for all three axes' own sub-phases.
 | 2b item D1, production phase 1 | Axis 1 multi-tier production support, user decision: proceed to build production support despite the RQ6-extension's unfavorable finding, shipping with an explicit documented caveat rather than holding | **Decided** — recorded here, 2026-09-27 |
 | 2b item D1, production phase 2 | Axis 1 multi-tier core primitive: `mantra_engine::group_membership::{require_connected_group_tree, group_chain_units, GroupChainUnit}` (topology validation — a single tree of any depth/branching, rejecting a forest of unrelated root tiers as a crossed, not nested, design — plus a per-top-level-unit hub layout) and `mantra_engine::group_chain_execution` (the joint gradient/Hessian/mode search generalizing `group_execution.rs`'s single shared `kappa_g` hub to a wide hub spanning every distinct tier instance in one unit's subtree). **No recursive Schur elimination needed**: `mantra_model::seed_joint_second_order` already flattens the *entire* `group_chain` into one seeded block per subject, so a subject's own leaf still couples only to one flat (if wider) hub — `ArrowSchur::contiguous` is reused unchanged | **Complete** — verified bit-for-bit equivalent to `group_execution.rs` at depth 1 and against finite differences for a genuine 2-tier (site under study) chain (`crates/mantra-engine/tests/group_chain_execution.rs`) |
 | 2b item D1, production phase 3 | Axis 1 multi-tier population closure: `mantra_information::group_chain_population_closure`, generalizing `group_population_closure.rs`'s envelope-theorem/implicit-function-theorem gradient/Hessian to `theta = [fixed_log; residual_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...]` — one SPD block **per declared tier**, not one combined block spanning every tier. Adds `mantra_model::with_sigma_group_tier` (targets a tier by covariate, the multi-tier sibling of `with_sigma_group`) | **Complete** — gradient matches finite differences of the closure's own objective for a genuine 2-tier chain, the Hessian matches finite differences of the conditional gradient, and both match `group_population_closure.rs` within tolerance at depth 1 (`crates/mantra-information/tests/group_chain_population_closure.rs`, plus an internal Hessian check in the module's own test module) |
-| 2b item D1, production phase 4 | Axis 1 multi-tier fit entry point: `mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`, same identity-metric MVP scope decision as `group_fit.rs`'s own phase 4b-ii-E (no expected-information module built yet). `mantra fit-group` itself now routes a chain deeper than one tier here instead of requiring a separate subcommand, rejecting `--uncertainty-request`/`--bundle` by name until an information module exists | **Complete** — a real 2-tier synthetic recovery test (4 studies x 3 sites x 4 subjects) recovers `CL`/residual SD/subject variance/**combined** site+study variance from a perturbed start; the *individual* site-vs-study split does not reliably recover, consistent with (and further evidence for) the RQ6-extension's own finding that this quantity is poorly identified — not a defect in the fit. A naive single-tier control (SITE only) is confirmed more biased in its site variance than the chain fit on the same cohort. Verified end to end via the real CLI binary on a genuine SITE-parent-STUDY fixture (`inspect-model`/`simulate`/`fit-group` all run correctly; `fit-group` correctly identifies one top-level unit per study) |
+| 2b item D1, production phase 4 | Axis 1 multi-tier fit entry point: `mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`, same identity-metric MVP scope decision as `group_fit.rs`'s own phase 4b-ii-E. `mantra fit-group` itself routes a chain deeper than one tier here instead of requiring a separate subcommand | **Complete** — a real 2-tier synthetic recovery test (4 studies x 3 sites x 4 subjects) recovers `CL`/residual SD/subject variance/**combined** site+study variance from a perturbed start; the *individual* site-vs-study split does not reliably recover, consistent with (and further evidence for) the RQ6-extension's own finding that this quantity is poorly identified — not a defect in the fit. A naive single-tier control (SITE only) is confirmed more biased in its site variance than the chain fit on the same cohort. Verified end to end via the real CLI binary on a genuine SITE-parent-STUDY fixture (`inspect-model`/`simulate`/`fit-group` all run correctly; `fit-group` correctly identifies one top-level unit per study) |
+| 2b item D1, production phase 5 | Axis 1 multi-tier expected information: `mantra_information::group_chain_information` generalizes `group_information.rs`'s `Sigma_latent` sandwich (`blockdiag(Sigma_group, Omega, ..., Omega)`) to `blockdiag(Sigma_tier_0 (once per distinct instance), ..., Sigma_tier_k, Omega (once per member))`, built on the same wide hub as phases 2-4. Returns the dense sandwich directly (`variance_component_information`) rather than named per-tier struct fields with combinatorial cross terms, since the single-tier module's own downstream consumer already discards its named split and reassembles one dense matrix anyway | **Complete** — bit-tolerant equal to `group_information.rs` at depth 1, and matches the eta-only oracle for a genuine 2-tier chain when both tier variances are negligible |
+| 2b item D1, production phase 6 | Axis 1 multi-tier parameter uncertainty: `GroupChainMetricField`/`estimate_group_chain_parameter_uncertainty` (the sibling of `geometric_uncertainty_group.rs`/`group_uncertainty.rs`), built on phase 5. Deliberately MVP-scoped, mirroring the single-tier module's own original shape before items A/B were added later: one metric kind, the `latent=0` fixed block unconditionally (no conditional-mode fallback), no Monte Carlo score path, and `ConnectionAware` draws explicitly rejected (no Riemannian connection built for a multi-tier chain yet) — each a legitimate, separately-tracked follow-up. `mantra fit-group --uncertainty-request`/`--bundle` now work for a chain deeper than one tier via the same flags the single-tier path already has | **Complete** — a real fit-then-estimate-uncertainty round trip confirms a nonzero, symmetric `omega x sigma_tier_0` cross term survives into the reported metric; `ConnectionAware` is rejected by name. Verified end to end via the real CLI binary: `fit-group --uncertainty-draws` produces a populated report, `--bundle` writes a complete, `verify-bundle`-accepted bundle (including `group-chain-closures.json`/`uncertainty-request.json`/`parameter-uncertainty.json`) |
 | 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
 | 2c phase 2 | Axis 3 compiled-plan structure: `CompiledResidualEffectBinding`/`ExecutableModelPlan::residual_effect_bindings`, resolving each binding's `scale` (`endpoint`/`scale_index`, in `likelihood_residual_parameter_ids` order) and `effect` (a new `ResidualEffectLevel::{Subject,Occasion,Period,Group(tier)}`/`effect_index`, searching `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier in turn — a superset search, unlike `RandomEffectTransformLevel`/#110's fixed Subject-then-Occasion branch). `residual_effect_bindings()` now returns `Ok` once structural validation passes, mirroring exactly how `group_blocks()`'s own return started reaching a real `CompiledGroupTier` at axis 1 phase 2. The new `mantra_engine::reject_residual_effect_bindings` is wired into every one of the same ~39 entry points `reject_group_level_random_effects` already is — required at every one (not reusable via an existing occasion/group tripwire) because a binding's `effect` may be plain `Subject`-level, exactly axis 1's own reasoning for needing its own guard rather than piggybacking on occasion's | **Complete** |
 | 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 2 |
@@ -711,20 +718,23 @@ plans without also rejecting this combination).
   capability with no precedent in any axis; stochastic simulation has genuine, bounded precedent),
   but explicitly left undecided by the user rather than closed, deferred by convention, or assigned
   a follow-up phase number. A single-tree `group_chain` of any depth/branching now reaches the
-  `fit_trust_region_group_chain_experimental`/`mantra fit-group` production fit path
-  (`require_connected_group_tree`, item D1's production phases 2-4) — but with **no parameter
-  uncertainty or expected-information support yet** (`--uncertainty-request`/`--bundle` rejected by
-  name for a chain deeper than one tier), and with item D1/RQ6's own decision-gate caveat that the
-  middle tier's own variance does not reliably shrink in bias with more studies. A **forest** of
+  `fit_trust_region_group_chain_experimental`/`mantra fit-group` production fit, expected
+  information, and parameter uncertainty paths (`require_connected_group_tree`, item D1's
+  production phases 2-6), with item D1/RQ6's own decision-gate caveat that the middle tier's own
+  variance does not reliably shrink in bias with more studies. The multi-tier uncertainty module is
+  itself deliberately MVP-scoped: no conditional-mode fixed-effect fallback, no Monte Carlo score
+  path, and no `ConnectionAware` draws (each explicitly rejected by name, not silently
+  misassembled) — legitimate, separately-tracked follow-ups mirroring how the single-tier module's
+  own items A/B and connection support were themselves later additions. A **forest** of
   unrelated root tiers (a crossed, not nested, design) is rejected everywhere
   (`require_connected_group_tree`). Every entry point that isn't one of the specific group-aware
   paths listed in the top summary explicitly rejects a group-bearing plan by name
   (`reject_group_level_random_effects`, which still gates on `require_single_group_tier` at the
-  group+occasion "item C" combination and the group-only information/uncertainty modules — those
-  are separate, not-yet-generalized scopes); none of these paths silently ignore or drop the group
-  block. A `hidden_markov_likelihood` endpoint combined with a group block is rejected (its
-  chain-rule contribution isn't group-aware), independent of occasion/period. Neither
-  `GroupOccasionMetricField` nor `GroupMetricField` has a group+occasion/group-only Monte Carlo
+  group+occasion "item C" combination — a separate, not-yet-generalized scope); none of these paths
+  silently ignore or drop the group block. A `hidden_markov_likelihood` endpoint combined with a
+  group block is rejected (its chain-rule contribution isn't group-aware), independent of
+  occasion/period. Neither `GroupOccasionMetricField` nor `GroupMetricField`/`GroupChainMetricField`
+  has a group+occasion/group-only Monte Carlo
   score information path (item A is group-only-scoped; the combination's own `uses_monte_carlo_
   information()` case is explicitly rejected rather than silently misassembled).
 - Neither `bindings/r` nor `adapters/pharmpy` reference `RandomEffectLevel::Group`/`group_chain`
