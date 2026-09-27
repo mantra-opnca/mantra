@@ -1298,6 +1298,13 @@ fn run(cli: Cli) -> Result<()> {
                      class per subject"
                 );
                 let mut rows: Vec<engine::Prediction> = Vec::new();
+                // Issue #81 axis 1 item C: the zero-eta/kappa "typical individual" template
+                // widens with one more zero per group-chain coordinate too, exactly like a
+                // period-level block already widens it with one more zero per global period
+                // group — group is population-typical (0), not a resolved per-subject draw,
+                // matching the occasion branch's own "everything at zero" convention.
+                let group_dim = plan.group_dimension();
+                let zero_group = vec![0.0; group_dim];
                 if occasion_aware {
                     let rule = &plan.occasion_block.as_ref().unwrap().rule;
                     for subject in &population.subjects {
@@ -1325,12 +1332,26 @@ fn run(cli: Cli) -> Result<()> {
                                 + plan.period_dimension() * period_groups
                         ];
                         rows.extend(
-                            engine::occasion_execution::simulate_subject_occasion_aware_with_period(
+                            engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group(
                                 &plan,
                                 subject,
                                 &schedule,
                                 period_schedule.as_ref(),
                                 &latent,
+                                &zero_group,
+                                generic_ode_solver,
+                            )
+                            .map_err(anyhow::Error::msg)?,
+                        );
+                    }
+                } else if group_dim > 0 {
+                    for subject in &population.subjects {
+                        rows.extend(
+                            engine::simulate_subject_with_group(
+                                &plan,
+                                subject,
+                                &vec![0.0; plan.eta_dimension()],
+                                &zero_group,
                                 generic_ode_solver,
                             )
                             .map_err(anyhow::Error::msg)?,
