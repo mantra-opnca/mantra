@@ -32,17 +32,15 @@
 //! independent of group membership, so [`group_occasion_fixed_information_at_zero`] needs no
 //! membership resolution — a plain per-subject loop.
 //!
-//! **Known gap.** The `Rho` (period-tier) sandwich here is exercised by dimension only (an
-//! occasion-only fixture keeps `m_rho == 0`, the same "always present, possibly zero-width"
-//! convention `occasion_information.rs`'s own `rho*` fields already use); a population-scale
-//! group+occasion+period recovery/oracle check analogous to `omega_sigma_group_cross_information_relative_magnitude`
-//! below is not included here, since `mantra_engine::group_occasion_execution`'s own varying-leaf-
-//! width machinery already exercises the period-extended latent end to end (phases C-i through
-//! C-viii) and `occasion_information.rs`'s own period tests already exercise the Rho sandwich
-//! formula in isolation — the specific combination of both has been reasoned from those two
-//! already-tested pieces rather than independently tested here. Left as a follow-up if the Rho
-//! sandwich's member-offset indexing (the one genuinely new piece of code the Rho branch adds) is
-//! ever suspected of a bug.
+//! **Group+occasion+period triple, exercised for real** (issue #81 axis 1 item C, phase C-xiv):
+//! `crates/mantra-fit/tests/support/group_occasion_hub_recovery.rs`'s
+//! `exact_group_occasion_period_reference` builds a genuine three-tier exact-linear scenario
+//! (`Occasion` nested `Period` nested under `Group`) and cross-checks the production
+//! `population_group_occasion_laplace_nll_closure` against an independent exact Gaussian marginal
+//! — the `Rho` sandwich's member-offset indexing (the one genuinely new piece of code the Rho
+//! branch adds) is no longer reasoned from isolated pieces alone, it is validated directly at
+//! declared variance components (`crates/mantra-fit/tests/group_occasion_recovery.rs`'s
+//! `joint_laplace_matches_the_exact_gaussian_marginal_on_a_model_linear_in_eta_kappa_occasion_kappa_period_and_kappa_group`).
 //!
 //! **Scope.** A single, unparented group tier only
 //! (`mantra_engine::group_membership::require_single_group_tier`), and an occasion-level block
@@ -57,10 +55,7 @@ use mantra_engine::group_membership::{require_single_group_tier, resolve_group_m
 use mantra_engine::group_occasion_execution::{
     group_occasion_joint_mode_search, GroupOccasionModeCache, MemberSchedule,
 };
-use mantra_engine::occasion_execution::{
-    simulate_subject_occasion_aware_with_joint_sensitivities_and_group,
-    JointOccasionGroupSensitivity,
-};
+use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_joint_sensitivities_and_group;
 use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
 use mantra_engine::PredictionRecordState;
 use mantra_manifolds::SpdPoint;
@@ -277,39 +272,6 @@ fn group_occasion_linearization_at_conditional_mode(
     })
 }
 
-/// Adds one subject's Gauss-Newton contraction `sum weight * d(prediction)/d(fixed_a) *
-/// d(prediction)/d(fixed_b)` into `values`, the group+occasion/period analogue of
-/// `occasion_information`'s (private) `accumulate_fixed_information`.
-#[allow(clippy::needless_range_loop)]
-fn accumulate_fixed_information(
-    model: &ExecutableModelPlan,
-    sensitivities: &[JointOccasionGroupSensitivity],
-    values: &mut [Vec<f64>],
-) {
-    let p = model.fixed_parameter_ids.len();
-    for sensitivity in sensitivities {
-        if !matches!(
-            sensitivity.prediction.record_state,
-            PredictionRecordState::Observed
-                | PredictionRecordState::Censored
-                | PredictionRecordState::Aggregate
-        ) {
-            continue;
-        }
-        let weight = fisher_weight(
-            model.endpoint_residual(sensitivity.prediction.endpoint),
-            sensitivity.prediction.prediction,
-            sensitivity.prediction.lag,
-            sensitivity.prediction.summary.as_ref(),
-        );
-        for a in 0..p {
-            for b in 0..p {
-                values[a][b] +=
-                    weight * sensitivity.fixed_log_gradient[a] * sensitivity.fixed_log_gradient[b];
-            }
-        }
-    }
-}
 
 /// The fixed-effect block at `latent = 0` (see the module doc): a population-typical point, needing
 /// no group-membership resolution — a plain per-subject loop.
@@ -317,6 +279,20 @@ pub fn group_occasion_fixed_information_at_zero(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
 ) -> Result<Vec<Vec<f64>>> {
+    Ok(group_occasion_fixed_information_at_zero_decomposition(model, population)?.0)
+}
+
+/// [`group_occasion_fixed_information_at_zero`], additionally capturing per-subject/per-record
+/// attribution (issue #81 axis 1 item C, phase C-xiv) — the `InformationDecomposition`-facing
+/// sibling `information_decomposition`'s `FixedEffectExpectedFimAtLatentZero` dispatch needs.
+pub(crate) fn group_occasion_fixed_information_at_zero_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> Result<(
+    Vec<Vec<f64>>,
+    Vec<crate::SubjectInformationContribution>,
+    Vec<crate::RecordInformationContribution>,
+)> {
     require_group_occasion_hub_scope(model, "group_occasion_fixed_information_at_zero")?;
     let p = model.fixed_parameter_ids.len();
     let q = model.eta_dimension();
@@ -325,6 +301,8 @@ pub fn group_occasion_fixed_information_at_zero(
     let group_dim = model.group_dimension();
     let zero_group = vec![0.0; group_dim];
     let mut values = zero_matrix(p);
+    let mut subject_contributions = Vec::with_capacity(population.subjects.len());
+    let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
         let (occasion_schedule, period_schedule) =
             build_subject_schedules_with_period(model, subject)?;
@@ -341,9 +319,28 @@ pub fn group_occasion_fixed_information_at_zero(
             &zero_group,
             RuntimePolicy::default().generic_ode_solver,
         )?;
-        accumulate_fixed_information(model, &sensitivities, &mut values);
+        let predictions: Vec<(mantra_engine::Prediction, Vec<f64>)> = sensitivities
+            .iter()
+            .map(|s| (s.prediction.clone(), s.fixed_log_gradient.clone()))
+            .collect();
+        let (subject_values, sub_records) = crate::fixed_effect_subject_record_decomposition(
+            model,
+            subject,
+            p,
+            &predictions,
+            "fixed-effect Gauss-Newton block at latent = 0 (every eta/kappa_occasion/\
+             kappa_period/kappa_group at 0); sampling time retained, LLOQ ignored under \
+             uncensored continuous-outcome design approximation",
+        );
+        add_matrix(&mut values, &subject_values);
+        subject_contributions.push(crate::SubjectInformationContribution {
+            subject: subject.subject.clone(),
+            values: subject_values,
+            damping: 0.0,
+        });
+        record_contributions.extend(sub_records);
     }
-    Ok(values)
+    Ok((values, subject_contributions, record_contributions))
 }
 
 /// The fixed-effect block by conditional Gauss-Newton at each group's own joint `[kappa_g;
@@ -361,6 +358,29 @@ pub fn group_occasion_fixed_information_at_conditional_modes(
     policy: &RuntimePolicy,
     cache: Option<&GroupOccasionModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
+    Ok(
+        group_occasion_fixed_information_at_conditional_modes_decomposition(
+            model, population, policy, cache,
+        )?
+        .0,
+    )
+}
+
+/// [`group_occasion_fixed_information_at_conditional_modes`], additionally capturing per-subject/
+/// per-record attribution (issue #81 axis 1 item C, phase C-xiv) — the `InformationDecomposition`-
+/// facing sibling `information_decomposition`'s `FixedEffectConditionalGaussNewtonLatentModes`
+/// dispatch needs.
+#[allow(clippy::needless_range_loop, clippy::type_complexity)]
+pub(crate) fn group_occasion_fixed_information_at_conditional_modes_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&GroupOccasionModeCache>,
+) -> Result<(
+    Vec<Vec<f64>>,
+    Vec<crate::SubjectInformationContribution>,
+    Vec<crate::RecordInformationContribution>,
+)> {
     require_group_occasion_hub_scope(
         model,
         "group_occasion_fixed_information_at_conditional_modes",
@@ -383,9 +403,14 @@ pub fn group_occasion_fixed_information_at_conditional_modes(
         .collect();
 
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
-    let contributions: Vec<Vec<Vec<f64>>> = ordered
+    type MemberContribution = (
+        SubjectId,
+        Vec<Vec<f64>>,
+        Vec<crate::RecordInformationContribution>,
+    );
+    let contributions: Vec<Vec<MemberContribution>> = ordered
         .par_iter()
-        .map(|(label, subject_ids)| -> Result<Vec<Vec<f64>>> {
+        .map(|(label, subject_ids)| -> Result<Vec<MemberContribution>> {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -419,7 +444,7 @@ pub fn group_occasion_fixed_information_at_conditional_modes(
                 offsets.push(acc);
                 acc += width;
             }
-            let mut group_values = zero_matrix(p);
+            let mut member_results = Vec::with_capacity(members.len());
             for (member_index, subject) in members.iter().enumerate() {
                 let width_i = widths[member_index];
                 let leaf_offset = group_dim + offsets[member_index];
@@ -435,17 +460,41 @@ pub fn group_occasion_fixed_information_at_conditional_modes(
                         group,
                         policy.generic_ode_solver,
                     )?;
-                accumulate_fixed_information(model, &sensitivities, &mut group_values);
+                let predictions: Vec<(mantra_engine::Prediction, Vec<f64>)> = sensitivities
+                    .iter()
+                    .map(|s| (s.prediction.clone(), s.fixed_log_gradient.clone()))
+                    .collect();
+                let (subject_values, sub_records) =
+                    crate::fixed_effect_subject_record_decomposition(
+                        model,
+                        subject,
+                        p,
+                        &predictions,
+                        "fixed-effect Gauss-Newton block at this group's own joint [kappa_g; \
+                         latent_1..latent_m] conditional mode; sampling time retained, LLOQ \
+                         ignored under uncensored continuous-outcome design approximation",
+                    );
+                member_results.push((subject.subject.clone(), subject_values, sub_records));
             }
-            Ok(group_values)
+            Ok(member_results)
         })
         .collect::<Result<Vec<_>>>()?;
 
     let mut values = zero_matrix(p);
-    for group_values in &contributions {
-        add_matrix(&mut values, group_values);
+    let mut subject_contributions = Vec::with_capacity(population.subjects.len());
+    let mut record_contributions = Vec::with_capacity(population.total_records);
+    for group_results in contributions {
+        for (subject_id, subject_values, sub_records) in group_results {
+            add_matrix(&mut values, &subject_values);
+            subject_contributions.push(crate::SubjectInformationContribution {
+                subject: subject_id,
+                values: subject_values,
+                damping: 0.0,
+            });
+            record_contributions.extend(sub_records);
+        }
     }
-    Ok(values)
+    Ok((values, subject_contributions, record_contributions))
 }
 
 fn sub_matrix(
@@ -1292,5 +1341,51 @@ mod tests {
             "conditional-mode fixed information should diverge from the latent=0 expected block \
              once data pulls a group's own joint mode away from zero"
         );
+    }
+
+    /// Issue #81 axis 1 item C, phase C-xiv: the decomposition-capturing siblings must produce
+    /// exactly the same total the pre-existing functions do, and the per-subject contributions
+    /// must sum back to that total.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn fixed_information_decomposition_totals_match_the_existing_functions_bitwise() {
+        let (model, population) = fixture(0.04, 0.04, 4);
+        let policy = policy();
+
+        let at_zero = group_occasion_fixed_information_at_zero(&model, &population).unwrap();
+        let (at_zero_decomposed, subjects, records) =
+            group_occasion_fixed_information_at_zero_decomposition(&model, &population).unwrap();
+        assert_eq!(at_zero, at_zero_decomposed);
+        assert_eq!(subjects.len(), population.subjects.len());
+        assert!(!records.is_empty());
+        let p = at_zero.len();
+        let mut summed = vec![vec![0.0; p]; p];
+        for subject in &subjects {
+            for i in 0..p {
+                for j in 0..p {
+                    summed[i][j] += subject.values[i][j];
+                }
+            }
+        }
+        assert_eq!(summed, at_zero);
+
+        let at_modes = group_occasion_fixed_information_at_conditional_modes(
+            &model,
+            &population,
+            &policy,
+            None,
+        )
+        .unwrap();
+        let (at_modes_decomposed, subjects_modes, records_modes) =
+            group_occasion_fixed_information_at_conditional_modes_decomposition(
+                &model,
+                &population,
+                &policy,
+                None,
+            )
+            .unwrap();
+        assert_eq!(at_modes, at_modes_decomposed);
+        assert_eq!(subjects_modes.len(), population.subjects.len());
+        assert!(!records_modes.is_empty());
     }
 }

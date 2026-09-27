@@ -335,6 +335,21 @@
           "const": "population_mixture_laplace_nll_observed_hessian",
           "description": "Exact class-marginalized `laplace_nll` curvature for a `population_mixture`-bearing plan\n(issue #175): each class's own exact implicit-function-theorem closure combined via the\nposterior-weighted finite-mixture Hessian identity (`mixture_information` module). Only\n`MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired\ninto the fitting coordinates yet).",
           "type": "string"
+        },
+        {
+          "const": "fixed_effect_expected_fim_at_latent_zero",
+          "description": "Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]\n(issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at\n`latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching\non the compiled plan's own occasion/group shape — occasion/period-only, a single\nunparented group tier, a connected `group_chain` of any depth, or the group+occasion\ncombination. Rejected for a plan with neither an occasion nor a group block; use\n`IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own\nper-record Gauss-Newton sum stays additive even when its evaluation point came from a\ncross-subject joint mode search, so subject/record attribution is populated for every\nfamily (unlike the variance-component sandwich, see\n`VarianceComponentExpectedInformationLogCholesky`'s own doc).",
+          "type": "string"
+        },
+        {
+          "const": "fixed_effect_conditional_gauss_newton_latent_modes",
+          "description": "[`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint\nconditional mode instead of `latent = 0` — the occasion/group generalization of\n[`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).\n\"Unit\" is one subject for occasion-only, one group for every group-bearing family (the\njoint mode is solved across the whole group, but the resulting Gauss-Newton sum stays\nrecord-additive).",
+          "type": "string"
+        },
+        {
+          "const": "variance_component_expected_information_log_cholesky",
+          "description": "Occasion/group generalization of\n[`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase\nC-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus\nevery pairwise cross term, at each unit's own conditional mode, self-dispatching on the\ncompiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that\nkind, this is **not** additive per subject once a group block couples multiple subjects\nthrough a shared `Sigma_group` hub — `subjects`/`records` are left empty for every\ngroup-bearing family, with the reason (\"no such split exists\") stated in\n`random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution\nprecedent. For occasion-only (no cross-subject coupling, so mathematically well-defined\nper subject) `subjects`/`records` are *also* currently left empty, but for a different,\nstated reason: `occasion_expected_information_blocks_cached` does not yet expose that\nper-subject split before summing it away — a real follow-up, not attempted this pass.",
+          "type": "string"
         }
       ]
     },

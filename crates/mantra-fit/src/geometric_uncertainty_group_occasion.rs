@@ -16,11 +16,10 @@
 //! `mantra_information::group_occasion_expected_information_blocks_cached`, dense (cross-
 //! information included) among Omega, Pi, Rho, Sigma_group, and residual.
 //!
-//! **Monte Carlo score path is out of scope here.** Unlike `GroupMetricField`/`OccasionMetricField`
-//! (issue #81 axis 1 item A), there is no `monte_carlo_group_occasion_score_information` primitive
-//! yet — `GroupOccasionMetricField::new` rejects a model whose likelihood needs one
-//! (`ExecutableModelPlan::uses_monte_carlo_information`) rather than silently falling through to a
-//! wrong dense assembly.
+//! **Monte Carlo score path** (issue #81 axis 1 item A, ported here in phase C-xiv): a model whose
+//! likelihood needs one (`ExecutableModelPlan::uses_monte_carlo_information`) dispatches to
+//! `mantra_information::monte_carlo_group_occasion_score_information` instead of the closed-form
+//! dense assembly above, mirroring `GroupMetricField`/`OccasionMetricField`'s own item-A wiring.
 //!
 //! **Conditional-mode fixed-effect fallback** (issue #81 axis 1 items A/B, mirroring both
 //! siblings' issues #190/#191 handling): the fixed block is the `latent = 0` expected block unless
@@ -157,18 +156,6 @@ impl<'a> GroupOccasionMetricField<'a> {
                     .into(),
             ));
         }
-        if model.uses_monte_carlo_information() {
-            // No `monte_carlo_group_occasion_score_information` primitive exists yet (unlike the
-            // group-only and occasion-only siblings, issue #81 axis 1 item A) — an explicit
-            // rejection rather than a silent, wrong dense assembly.
-            return Err(MantraError::Unsupported(
-                "GroupOccasionMetricField does not yet support a Monte Carlo-score likelihood \
-                 (e.g. a hidden_markov_likelihood endpoint) combined with a group-level \
-                 random-effect block: no group+occasion Monte Carlo score information primitive \
-                 has been built yet"
-                    .into(),
-            ));
-        }
         if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
             return Err(MantraError::Validation(
                 "metric finite-difference step must be finite and positive".into(),
@@ -195,6 +182,10 @@ impl<'a> GroupOccasionMetricField<'a> {
     pub fn fixed_block_is_conditional(&self) -> Result<bool> {
         if let Some(resolved) = self.conditional_fixed_block.get() {
             return Ok(*resolved);
+        }
+        if self.model.uses_monte_carlo_information() {
+            // The Monte Carlo metric is one dense estimate with no separate fixed block to switch.
+            return Ok(false);
         }
         let at_zero = group_occasion_expected_information_blocks_cached(
             self.model,
@@ -289,6 +280,33 @@ impl<'a> GroupOccasionMetricField<'a> {
     }
 
     pub fn provenance(&self) -> Result<GroupOccasionMetricProvenance> {
+        if self.model.uses_monte_carlo_information() {
+            return Ok(GroupOccasionMetricProvenance {
+                kind: self.kind,
+                objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
+                            group+occasion joint-Laplace fit"
+                    .into(),
+                expectation: format!(
+                    "Monte Carlo score outer product of the group+occasion closure over {} \
+                     simulated population replicates (fixed keyed seed): E[score score^T] \
+                     estimated group by group (not subject by subject); the likelihood has no \
+                     usable per-record Fisher weight (a latent chain, or a family with no closed \
+                     form)",
+                    crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES
+                ),
+                chart: "declared fixed-effect domain charts; residual log-positive; Omega/Pi/Rho/\
+                        Sigma_group log-Cholesky"
+                    .into(),
+                random_effect_treatment: "marginalized by the group+occasion closure at each \
+                                          simulated group's own joint [kappa_g; latent_1..\
+                                          latent_m] conditional mode"
+                    .into(),
+                block_treatment: "dense over every coordinate (cross-information included); a \
+                                   noisy estimate, not an exact information"
+                    .into(),
+                ridge: self.ridge,
+            });
+        }
         Ok(GroupOccasionMetricProvenance {
             kind: self.kind,
             objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
@@ -343,6 +361,9 @@ impl<'a> GroupOccasionMetricField<'a> {
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
         let candidate = self.apply_coordinates(coordinates)?;
+        if candidate.uses_monte_carlo_information() {
+            return self.monte_carlo_group_occasion_metric_at(&candidate);
+        }
         let mut blocks = group_occasion_expected_information_blocks_cached(
             &candidate,
             self.population,
@@ -358,6 +379,36 @@ impl<'a> GroupOccasionMetricField<'a> {
             )?;
         }
         let mut values = assemble_group_occasion_metric_dense(&blocks);
+        apply_relative_ridge(&mut values, self.ridge);
+        MetricTensor::new(values)
+    }
+
+    /// The dense Monte Carlo score information reordered from
+    /// `group_occasion_theta_coordinates`'s own layout (`[fixed; residual; omega; pi; rho?;
+    /// sigma_group]`) into this field's `[fixed; omega; pi; rho?; sigma_group; residual]` order —
+    /// the same reorder `GroupMetricField::monte_carlo_group_metric_at` already applies for the
+    /// group-only sibling.
+    fn monte_carlo_group_occasion_metric_at(
+        &self,
+        candidate: &ExecutableModelPlan,
+    ) -> Result<MetricTensor> {
+        let information = mantra_information::monte_carlo_group_occasion_score_information(
+            candidate,
+            self.population,
+            self.policy,
+            crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
+            crate::MONTE_CARLO_METRIC_SEED,
+        )?;
+        let p = candidate.fixed_parameter_ids.len();
+        let r = candidate.residual_parameter_ids().len();
+        let dimension = information.values.len();
+        let mut order: Vec<usize> = (0..p).collect();
+        order.extend(p + r..dimension);
+        order.extend(p..p + r);
+        let mut values: Vec<Vec<f64>> = order
+            .iter()
+            .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
+            .collect();
         apply_relative_ridge(&mut values, self.ridge);
         MetricTensor::new(values)
     }

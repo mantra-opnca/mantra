@@ -68,6 +68,16 @@ assert exact["max_abs_difference"] < EXACT_NLL_TOL, (
     f"eta/kappa_occasion/kappa_group: {exact['max_abs_difference']} nats"
 )
 
+# Issue #81 axis 1 item C, phase C-xiv: the genuine group+occasion+period triple exact control.
+exact_period = EVIDENCE["exact_control_period"]
+assert exact_period["max_design_matrix_mismatch"] < EXACT_DESIGN_TOL, (
+    f"exact-control (triple) design matrix vs kernel: {exact_period['max_design_matrix_mismatch']}"
+)
+assert exact_period["max_abs_difference"] < EXACT_NLL_TOL, (
+    "joint_laplace vs the exact dense Gaussian marginal on a model linear in "
+    f"eta/kappa_occasion/kappa_period/kappa_group: {exact_period['max_abs_difference']} nats"
+)
+
 recovery = EVIDENCE["recovery"]
 assert recovery["converged"] == recovery["fits"], (
     f"group+occasion recovery: only {recovery['converged']}/{recovery['fits']} fits converged"
@@ -222,6 +232,23 @@ lines.append(
     f"{sci(exact['max_abs_difference'])} nats, and the hand-built `eta`/`kappa_group` design-"
     f"matrix columns match the kernel's own sensitivities to "
     f"{sci(exact['max_design_matrix_mismatch'])}."
+)
+lines.append("")
+lines.append(
+    "### Phase C-xiv evidence: the group+occasion+period *triple* exact control"
+)
+lines.append("")
+lines.append(
+    "`dA/dt = RATE + ETA_RATE + KAPPA_OCC + KAPPA_PERIOD + KAPPA_GROUP` (a `generic_ode` ramp, "
+    "additive error, a `Period` block nested inside the `Occasion` block, "
+    "`nested_period_recovery.rs`'s own convention) extends the exact control one random-effect "
+    "tier deeper still, resolving the gap `group_occasion_information.rs`'s own module doc used "
+    "to name (the `Rho`/period-tier sandwich previously exercised by dimension only, never a "
+    f"real three-tier scenario). Over {len(exact_period['points'])} `(omega, pi, rho, "
+    "sigma_group)` points the production value matches to "
+    f"{sci(exact_period['max_abs_difference'])} nats, and the hand-built design-matrix columns "
+    f"(including the new period ones) match the kernel's own sensitivities to "
+    f"{sci(exact_period['max_design_matrix_mismatch'])}."
 )
 lines.append("")
 

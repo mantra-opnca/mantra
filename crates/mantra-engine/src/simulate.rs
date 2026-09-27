@@ -723,6 +723,99 @@ pub fn simulate_subject_occasion_aware_stochastic(
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }
 
+/// Group-aware sibling of [`simulate_subject_occasion_aware_stochastic`] (issue #81 axis 1 item C,
+/// phase C-xiv): `group` is this subject's already-resolved, already-drawn flat group vector (see
+/// `draw_group_values`/`group_vector_for_subject`) — drawn once per distinct group label at the
+/// population level, not here, exactly mirroring `simulate_subject_stochastic_with_group`'s own
+/// contract for the eta-only+group case. Otherwise identical to
+/// `simulate_subject_occasion_aware_stochastic`: same eta/kappa_occasion draw on the same streams,
+/// same residual-noise handling; only the deterministic kernel called differs
+/// (`occasion_execution::simulate_subject_occasion_aware_with_period_and_group` instead of
+/// `simulate_subject_occasion_aware`), with `period_schedule` always `None` since a period-level
+/// block is rejected on every occasion-aware stochastic path regardless of group (issue #81 Stage
+/// 2a — a separate, pre-existing limitation, not part of this item).
+pub fn simulate_subject_occasion_aware_stochastic_with_group(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &crate::occasions::SubjectOccasionSchedule,
+    replicate: usize,
+    config: &SimulationConfig,
+    group: &[f64],
+) -> Result<OccasionAwareSimulatedSubject> {
+    let block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "simulate_subject_occasion_aware_stochastic_with_group needs an occasion-level block"
+                .into(),
+        )
+    })?;
+    let q = model.eta_dimension();
+    let r = model.kappa_dimension();
+    let mut latent = Vec::with_capacity(q + r * schedule.group_count());
+    if config.with_random_effects && q > 0 {
+        let mut eta_rng = KeyedRng::new(
+            config.seed,
+            config.run_id.as_deref(),
+            replicate,
+            &subject.subject.0,
+            "random_effects",
+        );
+        latent.extend(sample_eta(&cholesky(&model.omega)?, &mut eta_rng));
+    } else {
+        latent.extend(std::iter::repeat_n(0.0, q));
+    }
+    let pi_lower = if config.with_random_effects && r > 0 {
+        Some(cholesky(&block.pi)?)
+    } else {
+        None
+    };
+    for occasion_group in &schedule.groups {
+        match &pi_lower {
+            Some(lower) => {
+                let purpose = format!(
+                    "occasion_random_effects:{}:{}",
+                    occasion_group.index, occasion_group.label
+                );
+                let mut kappa_rng = KeyedRng::new(
+                    config.seed,
+                    config.run_id.as_deref(),
+                    replicate,
+                    &subject.subject.0,
+                    &purpose,
+                );
+                latent.extend(sample_eta(lower, &mut kappa_rng));
+            }
+            None => latent.extend(std::iter::repeat_n(0.0, r)),
+        }
+    }
+    let group: Vec<f64> = if config.with_random_effects {
+        group.to_vec()
+    } else {
+        vec![0.0; group.len()]
+    };
+    let predictions =
+        crate::occasion_execution::simulate_subject_occasion_aware_with_period_and_group(
+            model,
+            subject,
+            schedule,
+            None,
+            &latent,
+            &group,
+            config.generic_ode_solver,
+        )?;
+    // `population_mixture` and an occasion-level random-effect block are mutually exclusive at
+    // compile time (issue #175), so this occasion-aware path never sees a mixture-bearing plan.
+    let records = add_residual_noise(
+        model,
+        subject,
+        replicate,
+        config,
+        predictions,
+        &latent[..q],
+        None,
+    )?;
+    Ok(OccasionAwareSimulatedSubject { latent, records })
+}
+
 fn classify_simulation_error(err: &MantraError) -> SimulationErrorKind {
     match err {
         MantraError::Numerical(msg) => {
@@ -984,20 +1077,16 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                     .into(),
             ));
         }
-        // Issue #81 axis 1 item C, phase C-xiii: mirrors the period-level guard above —
-        // `simulate_subject_occasion_aware_stochastic`'s own latent draw has no group-level slot
-        // either, so a group-bearing replicate model would otherwise fail deep inside per-record
-        // individual-value evaluation with an accidental dimension-mismatch error instead of this
-        // deliberate, named one.
-        if !model.group_chain.is_empty() {
-            return Err(MantraError::Unsupported(
-                "simulate_population_occasion_aware_stochastic does not yet draw a group-level \
-                 random effect combined with an occasion/period block (issue #81 axis 1 item C): \
-                 a group-bearing replicate model cannot yet be stochastically simulated together \
-                 with an occasion/period block"
-                    .into(),
-            ));
-        }
+        // Issue #81 axis 1 item C, phase C-xiv: a group-bearing replicate model may now be
+        // stochastically simulated together with an occasion block (mirrors the deterministic
+        // combination, `occasion_execution::simulate_subject_occasion_aware_with_period_and_group`,
+        // already in production since phase C-vii), but only within item C's existing scope — a
+        // single, unparented group tier. `require_single_group_tier` is the same scope guard every
+        // other item-C module uses, and a no-op when `group_chain` is empty.
+        group_membership::require_single_group_tier(
+            model,
+            "simulate_population_occasion_aware_stochastic",
+        )?;
     }
     let mut ordered_subjects: Vec<_> = population.subjects.iter().collect();
     ordered_subjects.sort_by(|left, right| left.subject.cmp(&right.subject));
@@ -1017,6 +1106,22 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         }
     };
 
+    // Issue #81 axis 1 item C, phase C-xiv: resolved and drawn once per distinct group label,
+    // exactly mirroring `simulate_population_stochastic_with_replicate_models`'s own eta-only+
+    // group handling above — a group draw is shared across every subject resolving to the same
+    // label, regardless of occasion/period structure.
+    let membership = group_membership::resolve_group_membership(&replicate_models[0], population)?;
+    let group_draws_by_replicate: Vec<Vec<BTreeMap<String, Vec<f64>>>> =
+        if membership.subject_group_path.is_empty() {
+            Vec::new()
+        } else {
+            (0..num_replicates)
+                .map(|replicate| {
+                    draw_group_values(model_for(replicate), &membership, config, replicate)
+                })
+                .collect::<Result<_>>()?
+        };
+
     let rule = &replicate_models[0]
         .occasion_block
         .as_ref()
@@ -1026,6 +1131,38 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
     for subject in ordered_subjects.iter().copied() {
         schedules.push(crate::occasions::build_subject_schedule(rule, subject)?);
     }
+
+    let simulate_one = |replicate: usize,
+                        subj_idx: usize,
+                        subject: &SubjectEvents|
+     -> Result<Vec<SimulatedRecord>> {
+        let model = model_for(replicate);
+        if model.group_chain.is_empty() {
+            simulate_subject_occasion_aware_stochastic(
+                model,
+                subject,
+                &schedules[subj_idx],
+                replicate,
+                config,
+            )
+            .map(|occasion| occasion.records)
+        } else {
+            let group = group_vector_for_subject(
+                &membership,
+                &group_draws_by_replicate[replicate],
+                &subject.subject,
+            );
+            simulate_subject_occasion_aware_stochastic_with_group(
+                model,
+                subject,
+                &schedules[subj_idx],
+                replicate,
+                config,
+                &group,
+            )
+            .map(|occasion| occasion.records)
+        }
+    };
 
     let mut tasks = Vec::with_capacity(num_replicates * ordered_subjects.len());
     for replicate in 0..num_replicates {
@@ -1042,20 +1179,14 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                 tasks
                     .par_iter()
                     .map(|(replicate, subj_idx, subject)| {
-                        simulate_subject_occasion_aware_stochastic(
-                            model_for(*replicate),
-                            subject,
-                            &schedules[*subj_idx],
-                            *replicate,
-                            config,
-                        )
-                        .map(|occasion| occasion.records)
-                        .map_err(|err| SimulationFailure {
-                            replicate: *replicate,
-                            subject: subject.subject.clone(),
-                            error_kind: classify_simulation_error(&err),
-                            message: err.to_string(),
-                            eta: None,
+                        simulate_one(*replicate, *subj_idx, subject).map_err(|err| {
+                            SimulationFailure {
+                                replicate: *replicate,
+                                subject: subject.subject.clone(),
+                                error_kind: classify_simulation_error(&err),
+                                message: err.to_string(),
+                                eta: None,
+                            }
                         })
                     })
                     .collect()
@@ -1092,15 +1223,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
             tasks
                 .par_iter()
                 .map(|(replicate, subj_idx, subject)| {
-                    simulate_subject_occasion_aware_stochastic(
-                        model_for(*replicate),
-                        subject,
-                        &schedules[*subj_idx],
-                        *replicate,
-                        config,
-                    )
-                    .map(|occasion| occasion.records)
-                    .map_err(|err| {
+                    simulate_one(*replicate, *subj_idx, subject).map_err(|err| {
                         MantraError::Numerical(format!(
                             "replicate {} subject {} failed simulation: {} (hint: pass --capture-failures or set capture_failures/capture_subject_failures to true to accept this failure and record it in the report)",
                             replicate, subject.subject.0, err
@@ -2266,13 +2389,75 @@ mod tests {
                 .unwrap()
         }
 
-        /// Issue #81 axis 1 item C, phase C-xiii: the occasion-aware stochastic population loop
-        /// now rejects a group+occasion combination by an explicit, named guard — mirroring the
-        /// existing period-level guard right above it — instead of routing into per-record
-        /// individual-value evaluation with no group-draw machinery and failing there by accident.
+        /// Issue #81 axis 1 item C, phase C-xiv: the occasion-aware stochastic population loop now
+        /// *accepts* a single, unparented group tier combined with an occasion block, dispatching
+        /// through `simulate_subject_occasion_aware_stochastic_with_group` instead of rejecting the
+        /// combination outright (the old phase C-xiii guard this test used to check). An empty
+        /// population exercises the guard-relaxation path itself without needing a full fixture —
+        /// the shared-draw/determinism behavior is covered end to end by
+        /// `group_occasion_stochastic_simulation.rs`'s real-fixture tests.
         #[test]
-        fn occasion_aware_population_loop_rejects_a_group_level_random_effect_block() {
+        fn occasion_aware_population_loop_accepts_a_single_unparented_group_tier() {
             let plan = group_occasion_plan();
+            let empty = SegmentedPopulation {
+                subjects: Vec::new(),
+                total_records: 0,
+                declarations: mantra_data::EventDeclarations {
+                    covariates: vec![mantra_data::CovariateDeclaration {
+                        id: "SITE".into(),
+                        value: mantra_data::DeclaredValueType::Categorical {
+                            levels: vec!["S0".into(), "S1".into()],
+                        },
+                        missingness: mantra_data::MissingnessDeclaration::Forbidden,
+                    }],
+                    ..mantra_data::EventDeclarations::default()
+                },
+            };
+            let report = simulate_population_occasion_aware_stochastic(
+                &plan,
+                &empty,
+                &SimulationConfig::default(),
+                &RuntimePolicy::default(),
+                "hash",
+            )
+            .expect(
+                "a single, unparented group tier combined with an occasion block is now real, \
+                 supported capability (issue #81 axis 1 item C, phase C-xiv), not a rejection",
+            );
+            assert!(report.records.is_empty(), "empty population, no records");
+        }
+
+        /// A group tier *chained* (multi-tier or parented) combined with an occasion block stays an
+        /// explicit, named rejection — item C's own scope (`require_single_group_tier`) is narrower
+        /// than "any group_chain", and phase C-xiv only lifted the single-tier restriction.
+        #[test]
+        fn occasion_aware_population_loop_rejects_a_chained_group_tier() {
+            let mut source = group_occasion_plan().model;
+            // Reparent the existing `IOG` tier under a new, unparented `STUDY` tier, mirroring
+            // `group_chain_execution.rs`'s own `two_tier_model()` fixture construction.
+            for block in &mut source.random_effects {
+                if block.id.0 == "IOG" {
+                    if let mantra_model::RandomEffectLevel::Group { parent, .. } = &mut block.level
+                    {
+                        *parent = Some(SemanticId("STUDY".into()));
+                    }
+                }
+            }
+            source.random_effects.push(RandomEffectBlock {
+                id: SemanticId("IOG_STUDY".into()),
+                effects: vec![SemanticId("KAPPA_STUDY".into())],
+                covariance: vec![vec![0.02]],
+                level: mantra_model::RandomEffectLevel::Group {
+                    covariate: SemanticId("STUDY".into()),
+                    parent: None,
+                },
+                same: Vec::new(),
+            });
+            let plan = source
+                .compile()
+                .expect("a 2-tier group chain combined with an occasion block compiles");
+            assert_eq!(plan.group_chain.len(), 2);
+
             let empty = SegmentedPopulation {
                 subjects: Vec::new(),
                 total_records: 0,
@@ -2291,7 +2476,10 @@ mod tests {
                 message.contains("simulate_population_occasion_aware_stochastic"),
                 "{message}"
             );
-            assert!(message.contains("issue #81 axis 1 item C"), "{message}");
+            assert!(
+                message.contains("chained"),
+                "must name the still-rejected multi-tier/parented case: {message}"
+            );
         }
     }
 }

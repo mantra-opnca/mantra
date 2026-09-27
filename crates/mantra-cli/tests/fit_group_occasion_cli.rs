@@ -162,3 +162,36 @@ fn fit_group_occasion_runs_end_to_end_and_bundles_every_artifact() {
 
     let _ = fs::remove_dir_all(&bundle_dir);
 }
+
+/// Fails under: `mantra simulate --with-variability` still rejects a group-bearing occasion-aware
+/// model, i.e. the phase C-xiii guard this real fixture used to trip (issue #81 axis 1 item C,
+/// phase C-xiv real stochastic-simulation support) has not actually been lifted, or has been lifted
+/// only for the Rust-level engine call and not wired through the real CLI binary.
+#[test]
+fn simulate_with_variability_runs_end_to_end_on_a_group_occasion_model() {
+    let report_path = temporary_dir("simulate-report");
+    let status = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args([
+            "simulate",
+            MODEL,
+            EVENTS,
+            "--with-variability",
+            "--seed",
+            "20260927",
+            "--output",
+        ])
+        .arg(&report_path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+
+    let report: Value = serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();
+    let records = report["records"].as_array().unwrap();
+    assert!(!records.is_empty());
+    assert!(records
+        .iter()
+        .any(|r| r["prediction"].as_f64().unwrap_or(0.0) != 0.0));
+
+    let _ = fs::remove_file(&report_path);
+}

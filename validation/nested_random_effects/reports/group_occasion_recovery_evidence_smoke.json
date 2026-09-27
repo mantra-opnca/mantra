@@ -33,6 +33,43 @@
       }
     ]
   },
+  "exact_control_period": {
+    "description": "Model linear in eta, kappa_occasion, kappa_period, and kappa_group (generic_ode ramp, additive error, Period nested inside Occasion): Laplace is exact, so the production group+occasion population value must equal the independent dense Gaussian marginal.",
+    "max_abs_difference": 2.3305801732931286e-12,
+    "max_design_matrix_mismatch": 3.694822225952521e-13,
+    "points": [
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": -1.3642420526593924e-12,
+        "joint_laplace_nll": 154.63979721410868,
+        "omega": 0.2,
+        "pi": 0.15,
+        "reference_nll": 154.63979721411005,
+        "rho": 0.1,
+        "sigma_group": 0.1
+      },
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": 2.3305801732931286e-12,
+        "joint_laplace_nll": 168.65304169551996,
+        "omega": 0.1,
+        "pi": 0.05,
+        "reference_nll": 168.65304169551763,
+        "rho": 0.2,
+        "sigma_group": 0.3
+      },
+      {
+        "design_matrix_max_abs_kernel_mismatch": 3.694822225952521e-13,
+        "difference": -1.7905676941154525e-12,
+        "joint_laplace_nll": 156.52369249918422,
+        "omega": 0.3,
+        "pi": 0.2,
+        "reference_nll": 156.523692499186,
+        "rho": 0.08,
+        "sigma_group": 0.05
+      }
+    ]
+  },
   "recovery": {
     "converged": 2,
     "description": "N independently-seeded group+occasion cohorts: fit_trust_region_group_occasion_experimental against the naive occasion-only control (no group block at all) on the *same* data.",

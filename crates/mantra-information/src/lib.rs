@@ -114,10 +114,11 @@ pub use laplace_hessian_vector::{
 pub mod monte_carlo;
 pub use monte_carlo::{
     construct_replicate_population, monte_carlo_expected_fim,
-    monte_carlo_group_chain_score_information, monte_carlo_group_score_information,
-    monte_carlo_metric_blocks, monte_carlo_occasion_score_information,
-    monte_carlo_score_information, MonteCarloInformationConfig, MonteCarloInformationResult,
-    MonteCarloMetricBlocks, MonteCarloScoreInformation,
+    monte_carlo_group_chain_score_information, monte_carlo_group_occasion_score_information,
+    monte_carlo_group_score_information, monte_carlo_metric_blocks,
+    monte_carlo_occasion_score_information, monte_carlo_score_information,
+    MonteCarloInformationConfig, MonteCarloInformationResult, MonteCarloMetricBlocks,
+    MonteCarloScoreInformation,
 };
 
 use mantra_data::{EventKind, SegmentedPopulation, SubjectEvents};
@@ -185,6 +186,39 @@ pub enum InformationKind {
     /// `MixtureWeights::Fixed` is supported; `Fit` weights are rejected (no simplex chart wired
     /// into the fitting coordinates yet).
     PopulationMixtureLaplaceNllObservedHessian,
+    /// Occasion/group generalization of [`InformationKind::IndividualExpectedFimAtEtaZero`]
+    /// (issue #81 axis 1 item C, phase C-xiv): the fixed-effect-only Gauss-Newton block at
+    /// `latent = 0` (every eta/kappa_occasion/kappa_period/kappa_group at `0`), self-dispatching
+    /// on the compiled plan's own occasion/group shape — occasion/period-only, a single
+    /// unparented group tier, a connected `group_chain` of any depth, or the group+occasion
+    /// combination. Rejected for a plan with neither an occasion nor a group block; use
+    /// `IndividualExpectedFimAtEtaZero` there instead. `accumulate_fixed_information`'s own
+    /// per-record Gauss-Newton sum stays additive even when its evaluation point came from a
+    /// cross-subject joint mode search, so subject/record attribution is populated for every
+    /// family (unlike the variance-component sandwich, see
+    /// `VarianceComponentExpectedInformationLogCholesky`'s own doc).
+    FixedEffectExpectedFimAtLatentZero,
+    /// [`InformationKind::FixedEffectExpectedFimAtLatentZero`] at each unit's own joint
+    /// conditional mode instead of `latent = 0` — the occasion/group generalization of
+    /// [`InformationKind::ConditionalGaussNewton`] (issues #190/#191's rank-deficiency fallback).
+    /// "Unit" is one subject for occasion-only, one group for every group-bearing family (the
+    /// joint mode is solved across the whole group, but the resulting Gauss-Newton sum stays
+    /// record-additive).
+    FixedEffectConditionalGaussNewtonLatentModes,
+    /// Occasion/group generalization of
+    /// [`InformationKind::OmegaExpectedInformationLogCholesky`] (issue #81 axis 1 item C, phase
+    /// C-xiv): the dense Omega/Pi/Rho/Sigma_group/residual expected-information sandwich plus
+    /// every pairwise cross term, at each unit's own conditional mode, self-dispatching on the
+    /// compiled plan's own shape exactly like `FixedEffectExpectedFimAtLatentZero`. Unlike that
+    /// kind, this is **not** additive per subject once a group block couples multiple subjects
+    /// through a shared `Sigma_group` hub — `subjects`/`records` are left empty for every
+    /// group-bearing family, with the reason ("no such split exists") stated in
+    /// `random_effect_treatment`, mirroring `MonteCarloExpectedFim`'s own empty-attribution
+    /// precedent. For occasion-only (no cross-subject coupling, so mathematically well-defined
+    /// per subject) `subjects`/`records` are *also* currently left empty, but for a different,
+    /// stated reason: `occasion_expected_information_blocks_cached` does not yet expose that
+    /// per-subject split before summing it away — a real follow-up, not attempted this pass.
+    VarianceComponentExpectedInformationLogCholesky,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -344,6 +378,65 @@ pub(crate) fn add_matrix(target: &mut [Vec<f64>], contribution: &[Vec<f64>]) {
             *target_value += contribution_value;
         }
     }
+}
+
+/// One subject's own fixed-effect Gauss-Newton contribution (`p x p`) and one
+/// [`RecordInformationContribution`] per event in `subject.events`, built from that subject's
+/// already-resolved `(prediction, fixed_log_gradient)` pairs (issue #81 axis 1 item C, phase
+/// C-xiv) — shared by the occasion/group/group-chain/group-occasion `Fixed*` decomposition-
+/// capturing siblings so each doesn't re-derive the same per-record loop
+/// `weighted_jacobian_decomposition` already established for the eta-only kinds. A `predictions`
+/// entry not matching a given `subject.events` row (a record kind the family's own kernel never
+/// scores, e.g. a dose or covariate event) leaves that record's own contribution at zero rather
+/// than omitting the record — no source record disappears from the report.
+pub(crate) fn fixed_effect_subject_record_decomposition(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    p: usize,
+    predictions: &[(mantra_engine::Prediction, Vec<f64>)],
+    treatment: &str,
+) -> (Vec<Vec<f64>>, Vec<RecordInformationContribution>) {
+    let mut subject_values = zero_matrix(p);
+    let mut sub_records = Vec::with_capacity(subject.events.len());
+    for record in &subject.events {
+        let mut record_values = zero_matrix(p);
+        let (record_state, included) = classify_record_state(&record.event);
+        if let Some((prediction, gradient)) = predictions
+            .iter()
+            .find(|(prediction, _)| prediction.source_row == record.source_row)
+        {
+            if matches!(
+                prediction.record_state,
+                PredictionRecordState::Observed
+                    | PredictionRecordState::Censored
+                    | PredictionRecordState::Aggregate
+            ) {
+                let weight = fisher_weight(
+                    model.endpoint_residual(prediction.endpoint),
+                    prediction.prediction,
+                    prediction.lag,
+                    prediction.summary.as_ref(),
+                );
+                for a in 0..p {
+                    for b in 0..p {
+                        record_values[a][b] = weight * gradient[a] * gradient[b];
+                    }
+                }
+                add_matrix(&mut subject_values, &record_values);
+            }
+        }
+        sub_records.push(RecordInformationContribution {
+            subject: subject.subject.clone(),
+            source_row: record.source_row,
+            time: record.time,
+            endpoint: record.endpoint.as_ref().map(|id| id.0.clone()),
+            record_state: record_state.into(),
+            included,
+            treatment: treatment.into(),
+            values: record_values,
+        });
+    }
+    (subject_values, sub_records)
 }
 
 /// Names every fixed-effect coordinate from the compiled plan's own semantic ids, rather than
@@ -1765,6 +1858,382 @@ pub fn expected_information_residual_log_positive_cached(
     )
 }
 
+/// Dispatches [`InformationKind::FixedEffectExpectedFimAtLatentZero`]/
+/// [`InformationKind::FixedEffectConditionalGaussNewtonLatentModes`] on the compiled plan's own
+/// occasion/group shape (issue #81 axis 1 item C, phase C-xiv): occasion/period-only, a single
+/// unparented group tier, a connected `group_chain` of any depth/branching, or the group+occasion
+/// combination. A plan with neither an occasion nor a group block is rejected, pointing at
+/// `IndividualExpectedFimAtEtaZero`/`ConditionalGaussNewton` instead. Single-tier group-only plans
+/// are routed through `group_information` rather than `group_chain_information` (even though the
+/// latter's own scope guard accepts a single tier too) — bit-for-bit parity between the two
+/// modules at tier depth 1 has not been independently verified, so this dispatcher does not lean
+/// on an unverified equivalence.
+fn fixed_effect_expected_fim_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    at_conditional_modes: bool,
+) -> Result<InformationDecomposition> {
+    let has_occasion = model.occasion_block.is_some();
+    let has_group = !model.group_chain.is_empty();
+    let (values, subjects, records) = match (has_occasion, has_group) {
+        (false, false) => {
+            return Err(MantraError::Validation(
+                "FixedEffectExpectedFimAtLatentZero/FixedEffectConditionalGaussNewtonLatentModes \
+                 need an occasion-level or group-level random-effect block; use \
+                 IndividualExpectedFimAtEtaZero/ConditionalGaussNewton for a plain eta-only model"
+                    .into(),
+            ));
+        }
+        (true, false) => {
+            if at_conditional_modes {
+                occasion_information::occasion_fixed_information_at_conditional_modes_decomposition(
+                    model, population, policy, None,
+                )?
+            } else {
+                occasion_information::occasion_fixed_information_at_zero_decomposition(
+                    model, population,
+                )?
+            }
+        }
+        (false, true) => {
+            mantra_engine::group_membership::require_connected_group_tree(
+                model,
+                "fixed_effect_expected_fim_decomposition",
+            )?;
+            let single_tier =
+                model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
+            if single_tier {
+                if at_conditional_modes {
+                    group_information::group_fixed_information_at_conditional_modes_decomposition(
+                        model, population, policy, None,
+                    )?
+                } else {
+                    group_information::group_fixed_information_at_zero_decomposition(
+                        model, population,
+                    )?
+                }
+            } else if at_conditional_modes {
+                group_chain_information::group_chain_fixed_information_at_conditional_modes_decomposition(
+                    model, population, policy, None,
+                )?
+            } else {
+                group_chain_information::group_chain_fixed_information_at_zero_decomposition(
+                    model, population,
+                )?
+            }
+        }
+        (true, true) => {
+            if at_conditional_modes {
+                group_occasion_information::group_occasion_fixed_information_at_conditional_modes_decomposition(
+                    model, population, policy, None,
+                )?
+            } else {
+                group_occasion_information::group_occasion_fixed_information_at_zero_decomposition(
+                    model, population,
+                )?
+            }
+        }
+    };
+    let kind = if at_conditional_modes {
+        InformationKind::FixedEffectConditionalGaussNewtonLatentModes
+    } else {
+        InformationKind::FixedEffectExpectedFimAtLatentZero
+    };
+    let random_effect_treatment = if at_conditional_modes {
+        "fixed-effect Gauss-Newton block at each unit's own joint conditional mode (one subject \
+         for occasion-only, one group for every group-bearing family); ignores the implicit \
+         theta-dependence of the mode and the Laplace log-determinant correction"
+    } else {
+        "fixed-effect Gauss-Newton block at latent = 0 (every eta/kappa_occasion/kappa_period/\
+         kappa_group at 0); occasion/period effects are private to each subject, group-hub kappa \
+         is shared but zero at this evaluation point, so no cross-subject coupling enters the \
+         fixed block itself"
+    };
+    Ok(InformationDecomposition {
+        information: InformationMatrix {
+            kind,
+            parameters: parameter_names(model),
+            chart: model.fixed_chart_description(),
+            expectation: "continuous observation model, occasion/group-aware".into(),
+            random_effect_treatment: random_effect_treatment.into(),
+            observation_model: observation_model_label(model),
+            censoring_treatment:
+                "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
+                    .into(),
+            missing_treatment: "excluded with explicit zero contribution".into(),
+            regularization: 0.0,
+            factorization_status: factorization_status(&values),
+            values,
+        },
+        subjects,
+        records,
+        failed_subjects: Vec::new(),
+    })
+}
+
+/// Dispatches [`InformationKind::VarianceComponentExpectedInformationLogCholesky`] on the compiled
+/// plan's own occasion/group shape (issue #81 axis 1 item C, phase C-xiv), reusing each family's
+/// already-computed named/dense blocks verbatim (pure assembly, no new math) in `[omega; pi?;
+/// rho?; sigma_group?; residual]` order — deliberately excluding the fixed-effect block, which
+/// uses a different (Gauss-Newton, not sandwich) construction and has its own dedicated kinds.
+/// **Not additive per subject** once a group block couples multiple subjects through a shared
+/// `Sigma_group`/tier hub: `subjects`/`records` are left empty for every group-bearing family
+/// ("no such split exists", mirroring `MonteCarloExpectedFim`'s own empty-attribution precedent)
+/// and, for a different, stated reason (mathematically well-defined but not yet exposed by
+/// `occasion_expected_information_blocks_cached`), also for occasion-only.
+#[allow(clippy::needless_range_loop)]
+fn variance_component_expected_information_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<InformationDecomposition> {
+    let has_occasion = model.occasion_block.is_some();
+    let has_group = !model.group_chain.is_empty();
+
+    let (values, subjects, records, regularization, cross_subject) = match (has_occasion, has_group)
+    {
+        (false, false) => {
+            return Err(MantraError::Validation(
+                "VarianceComponentExpectedInformationLogCholesky needs an occasion-level or \
+                 group-level random-effect block; use OmegaExpectedInformationLogCholesky for a \
+                 plain eta-only model"
+                    .into(),
+            ));
+        }
+        (true, false) => {
+            let blocks = occasion_information::occasion_expected_information_blocks_cached(
+                model, population, policy, step, None,
+            )?;
+            let o = blocks.omega.len();
+            let k = blocks.pi.len();
+            let u = blocks.rho.len();
+            let r = blocks.residual.len();
+            let d = o + k + u + r;
+            let mut values = vec![vec![0.0; d]; d];
+            let (pi_start, rho_start, residual_start) = (o, o + k, o + k + u);
+            for i in 0..o {
+                for j in 0..o {
+                    values[i][j] = blocks.omega[i][j];
+                }
+            }
+            for i in 0..k {
+                for j in 0..k {
+                    values[pi_start + i][pi_start + j] = blocks.pi[i][j];
+                }
+            }
+            for i in 0..u {
+                for j in 0..u {
+                    values[rho_start + i][rho_start + j] = blocks.rho[i][j];
+                }
+            }
+            for i in 0..r {
+                for j in 0..r {
+                    values[residual_start + i][residual_start + j] = blocks.residual[i][j];
+                }
+            }
+            let mut set_cross =
+                |rs: usize, rn: usize, cs: usize, cn: usize, block: &[Vec<f64>]| {
+                    for i in 0..rn {
+                        for j in 0..cn {
+                            let value = block[i][j];
+                            values[rs + i][cs + j] = value;
+                            values[cs + j][rs + i] = value;
+                        }
+                    }
+                };
+            set_cross(0, o, pi_start, k, &blocks.omega_pi_cross);
+            set_cross(0, o, rho_start, u, &blocks.omega_rho_cross);
+            set_cross(0, o, residual_start, r, &blocks.omega_residual_cross);
+            set_cross(pi_start, k, rho_start, u, &blocks.pi_rho_cross);
+            set_cross(pi_start, k, residual_start, r, &blocks.pi_residual_cross);
+            set_cross(rho_start, u, residual_start, r, &blocks.residual_rho_cross);
+            // Occasion/period nesting is within-subject only, so this sandwich is mathematically
+            // well-defined per subject (unlike every group-bearing family below, where a shared
+            // group/tier hub genuinely couples members). `occasion_expected_information_blocks_
+            // cached` does not yet expose that per-subject split before summing it away, so
+            // populating `subjects`/`records` here needs that function's own decomposition-
+            // capturing sibling first — a real follow-up, not attempted this pass. Left empty with
+            // an honest reason distinct from the group-bearing "no such split exists" case.
+            (values, Vec::new(), Vec::new(), blocks.regularization, false)
+        }
+        (false, true) => {
+            mantra_engine::group_membership::require_connected_group_tree(
+                model,
+                "variance_component_expected_information_decomposition",
+            )?;
+            let single_tier =
+                model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
+            if single_tier {
+                let blocks = group_information::group_expected_information_blocks_cached(
+                    model, population, policy, step,
+                )?;
+                let o = blocks.omega.len();
+                let t = blocks.sigma_group.len();
+                let r = blocks.residual.len();
+                let d = o + t + r;
+                let mut values = vec![vec![0.0; d]; d];
+                let (sigma_start, residual_start) = (o, o + t);
+                for i in 0..o {
+                    for j in 0..o {
+                        values[i][j] = blocks.omega[i][j];
+                    }
+                }
+                for i in 0..t {
+                    for j in 0..t {
+                        values[sigma_start + i][sigma_start + j] = blocks.sigma_group[i][j];
+                    }
+                }
+                for i in 0..r {
+                    for j in 0..r {
+                        values[residual_start + i][residual_start + j] = blocks.residual[i][j];
+                    }
+                }
+                let mut set_cross =
+                    |rs: usize, rn: usize, cs: usize, cn: usize, block: &[Vec<f64>]| {
+                        for i in 0..rn {
+                            for j in 0..cn {
+                                let value = block[i][j];
+                                values[rs + i][cs + j] = value;
+                                values[cs + j][rs + i] = value;
+                            }
+                        }
+                    };
+                set_cross(0, o, sigma_start, t, &blocks.omega_sigma_group_cross);
+                set_cross(0, o, residual_start, r, &blocks.omega_residual_cross);
+                set_cross(sigma_start, t, residual_start, r, &blocks.sigma_group_residual_cross);
+                (values, Vec::new(), Vec::new(), blocks.regularization, true)
+            } else {
+                let blocks = group_chain_information::group_chain_expected_information_blocks_cached(
+                    model, population, policy, step,
+                )?;
+                (
+                    blocks.variance_component_information,
+                    Vec::new(),
+                    Vec::new(),
+                    blocks.regularization,
+                    true,
+                )
+            }
+        }
+        (true, true) => {
+            let blocks = group_occasion_information::group_occasion_expected_information_blocks_cached(
+                model, population, policy, step,
+            )?;
+            let o = blocks.omega.len();
+            let k = blocks.pi.len();
+            let u = blocks.rho.len();
+            let t = blocks.sigma_group.len();
+            let r = blocks.residual.len();
+            let d = o + k + u + t + r;
+            let mut values = vec![vec![0.0; d]; d];
+            let pi_start = o;
+            let rho_start = pi_start + k;
+            let sigma_start = rho_start + u;
+            let residual_start = sigma_start + t;
+            for i in 0..o {
+                for j in 0..o {
+                    values[i][j] = blocks.omega[i][j];
+                }
+            }
+            for i in 0..k {
+                for j in 0..k {
+                    values[pi_start + i][pi_start + j] = blocks.pi[i][j];
+                }
+            }
+            for i in 0..u {
+                for j in 0..u {
+                    values[rho_start + i][rho_start + j] = blocks.rho[i][j];
+                }
+            }
+            for i in 0..t {
+                for j in 0..t {
+                    values[sigma_start + i][sigma_start + j] = blocks.sigma_group[i][j];
+                }
+            }
+            for i in 0..r {
+                for j in 0..r {
+                    values[residual_start + i][residual_start + j] = blocks.residual[i][j];
+                }
+            }
+            let mut set_cross =
+                |rs: usize, rn: usize, cs: usize, cn: usize, block: &[Vec<f64>]| {
+                    for i in 0..rn {
+                        for j in 0..cn {
+                            let value = block[i][j];
+                            values[rs + i][cs + j] = value;
+                            values[cs + j][rs + i] = value;
+                        }
+                    }
+                };
+            set_cross(0, o, pi_start, k, &blocks.omega_pi_cross);
+            set_cross(0, o, rho_start, u, &blocks.omega_rho_cross);
+            set_cross(0, o, sigma_start, t, &blocks.omega_sigma_group_cross);
+            set_cross(0, o, residual_start, r, &blocks.omega_residual_cross);
+            set_cross(pi_start, k, rho_start, u, &blocks.pi_rho_cross);
+            set_cross(pi_start, k, sigma_start, t, &blocks.pi_sigma_group_cross);
+            set_cross(pi_start, k, residual_start, r, &blocks.pi_residual_cross);
+            set_cross(rho_start, u, sigma_start, t, &blocks.rho_sigma_group_cross);
+            set_cross(rho_start, u, residual_start, r, &blocks.rho_residual_cross);
+            set_cross(sigma_start, t, residual_start, r, &blocks.sigma_group_residual_cross);
+            (values, Vec::new(), Vec::new(), blocks.regularization, true)
+        }
+    };
+
+    // Parameter names: reuse each family's own theta-naming function (already exactly right for
+    // group-chain's tier-aware naming), reordered from `[fixed; residual; omega; pi?; rho?;
+    // sigma_group?]` into this kind's own `[omega; pi?; rho?; sigma_group?; residual]` order —
+    // the same reorder `mantra-fit`'s Monte Carlo metric assembly already applies.
+    let p = model.free_fixed_coordinate_labels().len();
+    let r = model.free_residual_coordinate_labels().len();
+    let single_tier_group = model.group_chain.len() <= 1;
+    let theta_names = if has_group && !single_tier_group {
+        group_chain_population_closure::group_chain_theta_parameter_names(model)
+    } else {
+        population_conditional_nll_closure::theta_parameter_names(model)
+    };
+    let mut parameters = theta_names[p + r..].to_vec();
+    parameters.extend(theta_names[p..p + r].iter().cloned());
+
+    let random_effect_treatment = if cross_subject {
+        "group-hub variance-component information does not decompose additively per subject or \
+         per record; its sandwich couples every member of a group (or unit) jointly through one \
+         dense Cholesky solve. This decomposition is only available at population/group \
+         granularity, which InformationDecomposition's subject-keyed schema does not represent; \
+         leaving subjects/records empty rather than fabricating a split"
+    } else {
+        "linearized (REML-style) expected information at each subject's own conditional mode; \
+         occasion/period nesting has no cross-subject coupling, so this sandwich is \
+         mathematically well-defined per subject (unlike the group-bearing families), but \
+         occasion_expected_information_blocks_cached does not yet expose that per-subject split \
+         before summing it away — subjects/records left empty pending that follow-up, not \
+         because no such split exists"
+    };
+
+    Ok(InformationDecomposition {
+        information: InformationMatrix {
+            kind: InformationKind::VarianceComponentExpectedInformationLogCholesky,
+            parameters,
+            chart: "log-cholesky".into(),
+            expectation: "linearized (REML-style) expected information, occasion/group-aware"
+                .into(),
+            random_effect_treatment: random_effect_treatment.into(),
+            observation_model: observation_model_label(model),
+            censoring_treatment:
+                "sampling time retained; LLOQ ignored under uncensored continuous-outcome design approximation"
+                    .into(),
+            missing_treatment: "excluded with explicit zero contribution".into(),
+            regularization,
+            factorization_status: factorization_status(&values),
+            values,
+        },
+        subjects,
+        records,
+        failed_subjects: Vec::new(),
+    })
+}
+
 /// Single dispatch point used by `mantra-geometry` and `mantra-cli` so callers never need to
 /// know which operator's distinct signature to call.
 pub fn information_decomposition(
@@ -1774,8 +2243,16 @@ pub fn information_decomposition(
     policy: &RuntimePolicy,
     step: f64,
 ) -> Result<InformationDecomposition> {
-    mantra_engine::reject_occasion_level_random_effects(model, "information_decomposition")?;
-    mantra_engine::reject_group_level_random_effects(model, "information_decomposition")?;
+    let occasion_group_aware = matches!(
+        kind,
+        InformationKind::FixedEffectExpectedFimAtLatentZero
+            | InformationKind::FixedEffectConditionalGaussNewtonLatentModes
+            | InformationKind::VarianceComponentExpectedInformationLogCholesky
+    );
+    if !occasion_group_aware {
+        mantra_engine::reject_occasion_level_random_effects(model, "information_decomposition")?;
+        mantra_engine::reject_group_level_random_effects(model, "information_decomposition")?;
+    }
     mantra_engine::reject_residual_effect_bindings(model, "information_decomposition")?;
     if kind != InformationKind::PopulationMixtureLaplaceNllObservedHessian {
         mantra_engine::reject_population_mixture_for_information(
@@ -1847,6 +2324,17 @@ pub fn information_decomposition(
                 )?
                 .hessian,
             )
+        }
+        InformationKind::FixedEffectExpectedFimAtLatentZero => {
+            // `step` is unused (no finite-difference step involved), accepted only to keep this
+            // dispatcher's uniform signature for `mantra-geometry`/`mantra-cli` callers.
+            fixed_effect_expected_fim_decomposition(model, population, policy, false)
+        }
+        InformationKind::FixedEffectConditionalGaussNewtonLatentModes => {
+            fixed_effect_expected_fim_decomposition(model, population, policy, true)
+        }
+        InformationKind::VarianceComponentExpectedInformationLogCholesky => {
+            variance_component_expected_information_decomposition(model, population, policy, step)
         }
     }
 }
@@ -2879,6 +3367,342 @@ mod tests {
             assert_eq!(result.information.kind, kind);
             assert_eq!(result.records.len(), population.total_records);
         }
+    }
+
+    /// Issue #81 axis 1 item C, phase C-xiv: an eta-only model (no occasion or group block) is
+    /// rejected for the two new fixed-effect kinds, pointing the caller at the eta-only siblings
+    /// instead of the family-dispatching kinds.
+    #[test]
+    fn fixed_effect_kinds_reject_an_eta_only_model() {
+        let model = iv_model(0.1);
+        let population = richly_observed_population();
+        let policy = RuntimePolicy::default();
+        for kind in [
+            InformationKind::FixedEffectExpectedFimAtLatentZero,
+            InformationKind::FixedEffectConditionalGaussNewtonLatentModes,
+        ] {
+            let error = information_decomposition(kind, &model, &population, &policy, 1e-4)
+                .unwrap_err();
+            assert!(
+                matches!(error, MantraError::Validation(ref message) if message.contains("IndividualExpectedFimAtEtaZero")),
+                "{kind:?}: {error}"
+            );
+        }
+    }
+
+    /// Issue #81 axis 1 item C, phase C-xiv: `FixedEffectExpectedFimAtLatentZero`/
+    /// `FixedEffectConditionalGaussNewtonLatentModes` correctly self-dispatch on the compiled
+    /// plan's own shape for every occasion/group family, matching the family module's own direct
+    /// function call bit for bit.
+    #[test]
+    fn fixed_effect_kinds_dispatch_correctly_by_model_shape() {
+        let policy = RuntimePolicy::default();
+
+        // Occasion-only.
+        {
+            let model = load_model_package(include_bytes!(
+                "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+            ))
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+            let document = mantra_data::load_event_document(include_bytes!(
+                "../../../fixtures/one_compartment_oral_iov.events.json"
+            ))
+            .unwrap()
+            .document;
+            let population = mantra_data::compile_event_document(&document).unwrap();
+            let direct =
+                occasion_information::occasion_fixed_information_at_zero_decomposition(
+                    &model, &population,
+                )
+                .unwrap()
+                .0;
+            let via_dispatch = information_decomposition(
+                InformationKind::FixedEffectExpectedFimAtLatentZero,
+                &model,
+                &population,
+                &policy,
+                1e-4,
+            )
+            .unwrap();
+            assert_eq!(via_dispatch.information.values, direct);
+            assert_eq!(via_dispatch.subjects.len(), population.subjects.len());
+        }
+
+        // Single-tier group-only.
+        {
+            let (model, population) = group_fixture();
+            let direct =
+                group_information::group_fixed_information_at_conditional_modes_decomposition(
+                    &model, &population, &policy, None,
+                )
+                .unwrap()
+                .0;
+            let via_dispatch = information_decomposition(
+                InformationKind::FixedEffectConditionalGaussNewtonLatentModes,
+                &model,
+                &population,
+                &policy,
+                1e-4,
+            )
+            .unwrap();
+            assert_eq!(via_dispatch.information.values, direct);
+            assert_eq!(via_dispatch.subjects.len(), population.subjects.len());
+        }
+
+        // Multi-tier group_chain (two group blocks, one parented under the other) must route
+        // through group_chain_information, not group_information.
+        {
+            let (model, population) = group_chain_fixture();
+            assert_eq!(model.group_chain.len(), 2);
+            let direct =
+                group_chain_information::group_chain_fixed_information_at_zero_decomposition(
+                    &model, &population,
+                )
+                .unwrap()
+                .0;
+            let via_dispatch = information_decomposition(
+                InformationKind::FixedEffectExpectedFimAtLatentZero,
+                &model,
+                &population,
+                &policy,
+                1e-4,
+            )
+            .unwrap();
+            assert_eq!(via_dispatch.information.values, direct);
+        }
+
+        // Group + occasion combination.
+        {
+            let (model, population) = group_occasion_fixture();
+            let direct =
+                group_occasion_information::group_occasion_fixed_information_at_zero_decomposition(
+                    &model, &population,
+                )
+                .unwrap()
+                .0;
+            let via_dispatch = information_decomposition(
+                InformationKind::FixedEffectExpectedFimAtLatentZero,
+                &model,
+                &population,
+                &policy,
+                1e-4,
+            )
+            .unwrap();
+            assert_eq!(via_dispatch.information.values, direct);
+            assert_eq!(via_dispatch.subjects.len(), population.subjects.len());
+        }
+    }
+
+    /// Issue #81 axis 1 item C, phase C-xiv: `VarianceComponentExpectedInformationLogCholesky`
+    /// produces a symmetric, correctly-dimensioned matrix for every family, and its `subjects`/
+    /// `records` attribution is empty everywhere in this pass (occasion-only for a stated, honest
+    /// "not yet built" reason; every group-bearing family for the stated "no such split exists"
+    /// mathematical reason) — never silently mismatched or fabricated.
+    #[test]
+    fn variance_component_kind_is_symmetric_and_correctly_scoped_for_every_family() {
+        let policy = RuntimePolicy::default();
+        let assert_symmetric_and_empty_attribution = |result: &InformationDecomposition| {
+            let d = result.information.values.len();
+            assert_eq!(result.information.parameters.len(), d);
+            for i in 0..d {
+                assert_eq!(result.information.values[i].len(), d);
+                for j in 0..d {
+                    assert!(
+                        (result.information.values[i][j] - result.information.values[j][i]).abs()
+                            < 1e-6
+                                * result.information.values[i][j]
+                                    .abs()
+                                    .max(result.information.values[j][i].abs())
+                                    .max(1.0),
+                        "not symmetric at ({i},{j})"
+                    );
+                }
+            }
+            assert!(result.subjects.is_empty());
+            assert!(result.records.is_empty());
+        };
+
+        let (group_model, group_population) = group_fixture();
+        let group_result = information_decomposition(
+            InformationKind::VarianceComponentExpectedInformationLogCholesky,
+            &group_model,
+            &group_population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
+        assert_symmetric_and_empty_attribution(&group_result);
+
+        let (chain_model, chain_population) = group_chain_fixture();
+        let chain_result = information_decomposition(
+            InformationKind::VarianceComponentExpectedInformationLogCholesky,
+            &chain_model,
+            &chain_population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
+        assert_symmetric_and_empty_attribution(&chain_result);
+
+        let (go_model, go_population) = group_occasion_fixture();
+        let go_result = information_decomposition(
+            InformationKind::VarianceComponentExpectedInformationLogCholesky,
+            &go_model,
+            &go_population,
+            &policy,
+            1e-4,
+        )
+        .unwrap();
+        assert_symmetric_and_empty_attribution(&go_result);
+    }
+
+    /// A two-tier `group_chain` (`SITE` parented under `STUDY`), splicing onto `group_fixture`'s
+    /// own single-tier construction.
+    fn group_chain_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {"group": {"covariate": "SITE", "parent": "STUDY"}}
+            }));
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_STUDY",
+                "effects": ["KAPPA_STUDY"],
+                "covariance": [[0.01]],
+                "level": {"group": {"covariate": "STUDY"}}
+            }));
+        let model = load_model_package(&serde_json::to_vec(&model_value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+
+        let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        events_value["covariates"] = serde_json::json!([
+            {"id": "SITE", "value": {"type": "categorical", "levels": ["S1", "S2"]},
+             "missingness": {"policy": "forbidden"}},
+            {"id": "STUDY", "value": {"type": "categorical", "levels": ["T1"]},
+             "missingness": {"policy": "forbidden"}}
+        ]);
+        let records = events_value["records"].as_array_mut().unwrap();
+        for (subject, site) in [("subject-1", "S1"), ("subject-2", "S2")] {
+            records.push(serde_json::json!({
+                "subject": subject, "time": 0.0, "order": null, "source_row": 1000,
+                "kind": "covariate_value", "covariate": "SITE", "value": site
+            }));
+            records.push(serde_json::json!({
+                "subject": subject, "time": 0.0, "order": null, "source_row": 1001,
+                "kind": "covariate_value", "covariate": "STUDY", "value": "T1"
+            }));
+        }
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
+    }
+
+    /// A group+occasion combination, splicing both an occasion and a group block onto
+    /// `group_fixture`'s own single-tier construction.
+    fn group_occasion_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {"group": {"covariate": "SITE"}}
+            }));
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOV_KA",
+                "effects": ["KAPPA_KA"],
+                "covariance": [[0.01]],
+                "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                          "before_first_boundary": "join_first"}}
+            }));
+        // Widen CL_i's expression to reference the new group effect, and Ka_i's to reference the
+        // new occasion effect, mirroring how `group_occasion_plan`-style fixtures elsewhere widen
+        // an existing individual-parameter expression rather than declaring an unused effect.
+        let individual_parameters = model_value["scientific_model"]["individual_parameters"]
+            .as_array_mut()
+            .unwrap();
+        for parameter in individual_parameters.iter_mut() {
+            let extra_effect = if parameter["id"] == "CL_i" {
+                Some("KAPPA_SITE")
+            } else if parameter["id"] == "Ka_i" {
+                Some("KAPPA_KA")
+            } else {
+                None
+            };
+            if let Some(effect_id) = extra_effect {
+                // `expression` is `{"op": "multiply", "args": [fixed, {"op": "exp", "arg":
+                // {"op": "random_effect", "id": "ETA_..."}}]}`; `exp`'s own `arg` is a single
+                // expression, not a list, so widen it to an `add` of the existing eta and the
+                // new effect rather than pushing into a nonexistent `args` array.
+                let exp_node = &mut parameter["expression"]["args"][1]["arg"];
+                let existing_eta = exp_node.clone();
+                *exp_node = serde_json::json!({
+                    "op": "add",
+                    "args": [existing_eta, {"op": "random_effect", "id": effect_id}]
+                });
+            }
+        }
+        let model = load_model_package(&serde_json::to_vec(&model_value).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap();
+        assert!(model.occasion_block.is_some());
+        assert!(!model.group_chain.is_empty());
+
+        let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        events_value["covariates"] = serde_json::json!([{
+            "id": "SITE", "value": {"type": "categorical", "levels": ["S1", "S2"]},
+            "missingness": {"policy": "forbidden"}
+        }]);
+        let records = events_value["records"].as_array_mut().unwrap();
+        records.push(serde_json::json!({
+            "subject": "subject-1", "time": 0.0, "order": null, "source_row": 1000,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        records.push(serde_json::json!({
+            "subject": "subject-2", "time": 0.0, "order": null, "source_row": 1001,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+        (model, population)
     }
 
     /// Several subjects, each a slight variant of `richly_observed_population`'s single subject

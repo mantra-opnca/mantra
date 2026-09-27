@@ -1,11 +1,15 @@
 //! Derived geometry diagnostics for explicitly declared information operators.
 
 use mantra_data::SegmentedPopulation;
-use mantra_engine::{evaluate_population, simulate_subject, Prediction};
+use mantra_engine::occasion_execution::simulate_subject_occasion_aware_with_period_and_group;
+use mantra_engine::occasions::{build_subject_schedules_with_period, SubjectPeriodSchedule};
+use mantra_engine::{evaluate_population, simulate_subject, simulate_subject_with_group, Prediction};
 use mantra_information::{
-    information_decomposition, population_laplace_nll_implicit_adjoint_gradient,
-    InformationDecomposition, InformationKind, InformationMatrix, RecordInformationContribution,
-    SubjectInformationContribution,
+    information_decomposition, population_group_chain_laplace_nll_closure,
+    population_group_laplace_nll_closure, population_group_occasion_laplace_nll_closure,
+    population_laplace_nll_implicit_adjoint_gradient, population_occasion_laplace_nll_closure,
+    InformationDecomposition, InformationKind, InformationMatrix, OccasionClosureSettings,
+    RecordInformationContribution, SubjectInformationContribution,
 };
 use mantra_model::{ExecutableModelPlan, GenericOdeSolverPolicy, ModelPackage, RuntimePolicy};
 use mantra_types::{Diagnostic, MantraError, Provenance, Result, Status, SubjectId};
@@ -429,6 +433,15 @@ fn information_kind_label(kind: InformationKind) -> &'static str {
         InformationKind::PopulationMixtureLaplaceNllObservedHessian => {
             "population_mixture_laplace_nll_observed_hessian"
         }
+        InformationKind::FixedEffectExpectedFimAtLatentZero => {
+            "fixed_effect_expected_fim_at_latent_zero"
+        }
+        InformationKind::FixedEffectConditionalGaussNewtonLatentModes => {
+            "fixed_effect_conditional_gauss_newton_latent_modes"
+        }
+        InformationKind::VarianceComponentExpectedInformationLogCholesky => {
+            "variance_component_expected_information_log_cholesky"
+        }
     }
 }
 
@@ -621,6 +634,133 @@ fn eta_zero_predictions(
     Ok(predictions)
 }
 
+/// [`eta_zero_predictions`], occasion/group-aware (issue #81 axis 1 item C, phase C-xiv, geometry
+/// for the two fixed-effect kinds only): "predictions at latent = 0" for whichever family the
+/// compiled plan declares. Occasion/period-only and group+occasion both go through
+/// `simulate_subject_occasion_aware_with_period_and_group`, whose own `group: &[f64]` parameter
+/// accepts an empty slice when `model.group_dimension() == 0` (occasion-only), so one call
+/// covers both; a group-only plan (any tier depth/branching — the deterministic kernel is
+/// tier-structure-agnostic, only the flat group vector's width matters) uses
+/// `simulate_subject_with_group`. Falls through to the pre-existing eta-only
+/// [`eta_zero_predictions`] unchanged for a plan with neither block, so every already-tested
+/// eta-only report stays bit for bit what it was.
+fn family_aware_eta_zero_predictions(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    generic_ode_solver: GenericOdeSolverPolicy,
+) -> Result<Vec<Prediction>> {
+    if model.occasion_block.is_some() {
+        let zero_group = vec![0.0; model.group_dimension()];
+        let mut predictions = Vec::new();
+        for subject in &population.subjects {
+            let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
+            let m = period_schedule
+                .as_ref()
+                .map_or(0, SubjectPeriodSchedule::group_count);
+            let latent_zero = vec![
+                0.0;
+                model.eta_dimension()
+                    + model.kappa_dimension() * schedule.group_count()
+                    + model.period_dimension() * m
+            ];
+            predictions.extend(simulate_subject_occasion_aware_with_period_and_group(
+                model,
+                subject,
+                &schedule,
+                period_schedule.as_ref(),
+                &latent_zero,
+                &zero_group,
+                generic_ode_solver,
+            )?);
+        }
+        Ok(predictions)
+    } else if !model.group_chain.is_empty() {
+        let zero_eta = vec![0.0; model.eta_dimension()];
+        let zero_group = vec![0.0; model.group_dimension()];
+        let mut predictions = Vec::new();
+        for subject in &population.subjects {
+            predictions.extend(simulate_subject_with_group(
+                model,
+                subject,
+                &zero_eta,
+                &zero_group,
+                generic_ode_solver,
+            )?);
+        }
+        Ok(predictions)
+    } else {
+        eta_zero_predictions(model, population, generic_ode_solver)
+    }
+}
+
+/// The population `LaplaceContinuous` objective, occasion/group-aware (issue #81 axis 1 item C,
+/// phase C-xiv): dispatches to each family's own already-validated population closure and
+/// extracts `.objective`, mirroring `information_decomposition`'s own dispatch. Single-tier
+/// group-only plans route through `group_population_closure` rather than `group_chain_
+/// population_closure` (even though the latter's own scope guard accepts a single tier too) —
+/// bit-for-bit parity between the two at tier depth 1 has not been independently verified here
+/// either, the same caution `fixed_effect_expected_fim_decomposition` (mantra-information)
+/// applies. `logdet_step` reuses `GeometryRequest.finite_difference_step` — no new request field
+/// needed. Falls through to the pre-existing eta-only `evaluate_population` unchanged for a plan
+/// with neither block.
+///
+/// **Known performance limitation, named rather than silently accepted**: every call cold-starts
+/// every group's/unit's own joint conditional-mode search (`warm_start: None` below) — no cache is
+/// threaded across `analyze_geometry`'s `2 * weak_direction_count * 2` probe-branch calls the way
+/// a fit loop warm-starts across optimizer *iterations*. Warm-starting across probe *branches* of
+/// one fixed model is a different usage pattern with no direct precedent to copy, and building it
+/// is a real, separate follow-up — not attempted this phase. Fine at the small/toy population
+/// scale this phase's own tests use; a group-bearing model at real population scale should expect
+/// each probe branch to cost roughly what one `fit-group`/`fit-group-occasion` mode-search pass
+/// costs, not a cached re-evaluation.
+fn family_aware_population_objective(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    logdet_step: f64,
+) -> Result<f64> {
+    let has_occasion = model.occasion_block.is_some();
+    let has_group = !model.group_chain.is_empty();
+    match (has_occasion, has_group) {
+        (true, false) => population_occasion_laplace_nll_closure(
+            model,
+            population,
+            policy,
+            &OccasionClosureSettings::default(),
+            None,
+        )?
+        .objective
+        .ok_or_else(|| {
+            MantraError::Numerical(
+                "population_occasion_laplace_nll_closure: at least one subject failed \
+                 evaluation, no population objective to report"
+                    .into(),
+            )
+        }),
+        (false, true) => {
+            mantra_engine::group_membership::require_connected_group_tree(model, "analyze_geometry")?;
+            let single_tier =
+                model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
+            if single_tier {
+                Ok(population_group_laplace_nll_closure(
+                    model, population, policy, logdet_step, None,
+                )?
+                .objective)
+            } else {
+                Ok(population_group_chain_laplace_nll_closure(
+                    model, population, policy, logdet_step, None,
+                )?
+                .objective)
+            }
+        }
+        (true, true) => Ok(population_group_occasion_laplace_nll_closure(
+            model, population, policy, logdet_step, None,
+        )?
+        .objective),
+        (false, false) => evaluate_population(model, population, policy)?.objective_value(),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn probe_branch(
     sign: i8,
@@ -632,6 +772,7 @@ fn probe_branch(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    logdet_step: f64,
 ) -> ProbeBranch {
     let chart_delta: Vec<f64> = vector
         .iter()
@@ -644,8 +785,9 @@ fn probe_branch(
         .collect();
     let evaluated = (|| -> Result<(ExecutableModelPlan, f64, Vec<Prediction>)> {
         let updated = model_at_coordinates(model, &coordinates)?;
-        let objective = evaluate_population(&updated, population, policy)?.objective_value()?;
-        let predictions = eta_zero_predictions(&updated, population, policy.generic_ode_solver)?;
+        let objective = family_aware_population_objective(&updated, population, policy, logdet_step)?;
+        let predictions =
+            family_aware_eta_zero_predictions(&updated, population, policy.generic_ode_solver)?;
         if predictions.len() != baseline_predictions.len()
             || predictions
                 .iter()
@@ -714,6 +856,7 @@ fn build_probe(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
     policy: &RuntimePolicy,
+    logdet_step: f64,
 ) -> WeakDirectionProbe {
     WeakDirectionProbe {
         direction_index,
@@ -736,6 +879,7 @@ fn build_probe(
                     model,
                     population,
                     policy,
+                    logdet_step,
                 )
             })
             .collect(),
@@ -751,8 +895,24 @@ pub fn analyze_geometry(
     package.validate()?;
     request.validate()?;
     let model = package.compile()?;
-    mantra_engine::reject_occasion_level_random_effects(&model, "analyze_geometry")?;
-    mantra_engine::reject_group_level_random_effects(&model, "analyze_geometry")?;
+    // Issue #81 axis 1 item C, phase C-xiv: real geometry support for the two fixed-effect
+    // kinds (occasion/group-aware Gauss-Newton blocks, whose `parameters`/dimension are exactly
+    // `model.free_fixed_coordinate_labels()`/`p` — the same chart `model_at_coordinates`/
+    // `baseline_coordinates` already assume, so the probe/perturbation machinery below needs no
+    // change for them). `VarianceComponentExpectedInformationLogCholesky` is deliberately *not*
+    // included: its own chart is the variance-component coordinates, not the fixed-effect chart,
+    // and a variance-component perturbation leaves the `latent = 0` prediction diagnostic exactly
+    // unchanged by construction (only the objective moves) — a real, separate design problem for
+    // the per-branch diagnostic, not attempted here.
+    let occasion_group_aware = matches!(
+        request.information_kind,
+        InformationKind::FixedEffectExpectedFimAtLatentZero
+            | InformationKind::FixedEffectConditionalGaussNewtonLatentModes
+    );
+    if !occasion_group_aware {
+        mantra_engine::reject_occasion_level_random_effects(&model, "analyze_geometry")?;
+        mantra_engine::reject_group_level_random_effects(&model, "analyze_geometry")?;
+    }
     mantra_engine::reject_residual_effect_bindings(&model, "analyze_geometry")?;
     let InformationDecomposition {
         information,
@@ -815,12 +975,17 @@ pub fn analyze_geometry(
         });
     }
     // Only the Fisher-weighted-Jacobian operators (eta=0 expected FIM and conditional
-    // Gauss-Newton) approximate censored records by ignoring LLOQ; the observed-Hessian and
+    // Gauss-Newton, and their occasion/group-aware generalizations — `accumulate_fixed_
+    // information`'s own per-record sum is the same Gauss-Newton/LLOQ-blind approximation as
+    // the eta-only kinds) approximate censored records by ignoring LLOQ; the observed-Hessian and
     // score-OPG operators differentiate the true BLQ/M3 conditional likelihood, so warning
     // about an "ignored" approximation there would be false.
     let ignores_censoring_curvature = matches!(
         request.information_kind,
-        InformationKind::IndividualExpectedFimAtEtaZero | InformationKind::ConditionalGaussNewton
+        InformationKind::IndividualExpectedFimAtEtaZero
+            | InformationKind::ConditionalGaussNewton
+            | InformationKind::FixedEffectExpectedFimAtLatentZero
+            | InformationKind::FixedEffectConditionalGaussNewtonLatentModes
     );
     if ignores_censoring_curvature
         && records
@@ -864,8 +1029,14 @@ pub fn analyze_geometry(
     }
     // Issue #199: matches `model_at_coordinates`'s own free-coordinate switch above.
     let baseline_coordinates = model.free_fixed_coordinates();
-    let baseline_predictions = eta_zero_predictions(&model, population, policy.generic_ode_solver)?;
-    let baseline_objective = evaluate_population(&model, population, policy)?.objective_value()?;
+    let baseline_predictions =
+        family_aware_eta_zero_predictions(&model, population, policy.generic_ode_solver)?;
+    let baseline_objective = family_aware_population_objective(
+        &model,
+        population,
+        policy,
+        request.finite_difference_step,
+    )?;
     let mut weak_direction_probes = Vec::new();
     for index in &weak_indices {
         let eigenvalue = eigensystem.values[*index];
@@ -883,6 +1054,7 @@ pub fn analyze_geometry(
             &model,
             population,
             policy,
+            request.finite_difference_step,
         ));
         let ideal_radius = if eigenvalue > spectral_summary.absolute_eigenvalue_tolerance {
             request.information_distance / eigenvalue.sqrt()
@@ -920,6 +1092,7 @@ pub fn analyze_geometry(
             &model,
             population,
             policy,
+            request.finite_difference_step,
         ));
     }
     if weak_direction_probes
@@ -938,6 +1111,18 @@ pub fn analyze_geometry(
         });
     }
     let ebe_sensitivity = if request.ebe_sensitivity_diagnostic {
+        if occasion_group_aware {
+            // `population_laplace_nll_implicit_adjoint_gradient` is the eta-only STOP-gradient
+            // closure with no occasion/group-aware sibling built this phase — an explicit,
+            // named rejection here rather than letting that function's own eta-only guard
+            // produce a less specific error deeper in the call stack.
+            return Err(MantraError::Unsupported(
+                "ebe_sensitivity_diagnostic is not yet supported together with an occasion- or \
+                 group-level random-effect block (issue #81 axis 1 item C, phase C-xiv): the \
+                 STOP-gradient closure it needs has no occasion/group-aware sibling built yet"
+                    .into(),
+            ));
+        }
         let adjoint = population_laplace_nll_implicit_adjoint_gradient(&model, population, policy)?;
         let p = information.parameters.len();
         if adjoint.gradient.gradient.parameters.len() < p
@@ -1053,6 +1238,177 @@ mod tests {
             matches!(&error, MantraError::Unsupported(m) if m.starts_with("analyze_geometry")),
             "{error}"
         );
+    }
+
+    /// Issue #81 axis 1 item C, phase C-xiv: `analyze_geometry` now produces a real report for an
+    /// occasion-bearing model with either new fixed-effect kind — a finite, symmetric,
+    /// correctly-dimensioned information matrix, evaluation coordinates matching the model's own
+    /// fixed-effect values, and at least one weak-direction probe with a successful branch (not
+    /// merely "doesn't error").
+    #[test]
+    fn geometry_supports_the_two_fixed_effect_kinds_on_an_occasion_only_model() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_oral_iov_formulation.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_oral_iov.events.json"
+        ))
+        .unwrap();
+        let population = mantra_data::compile_event_document(&loaded.document).unwrap();
+        for kind in [
+            InformationKind::FixedEffectExpectedFimAtLatentZero,
+            InformationKind::FixedEffectConditionalGaussNewtonLatentModes,
+        ] {
+            let report = analyze_geometry(
+                &package,
+                &population,
+                &RuntimePolicy::default(),
+                &GeometryRequest {
+                    information_kind: kind,
+                    ..GeometryRequest::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(report.information.kind, kind);
+            let p = report.information.parameters.len();
+            assert_eq!(p, 3, "log_CL, log_V, log_Ka");
+            assert_eq!(report.evaluation_coordinates.len(), p);
+            for row in &report.information.values {
+                assert_eq!(row.len(), p);
+                for value in row {
+                    assert!(value.is_finite());
+                }
+            }
+            assert!(
+                !report.weak_direction_probes.is_empty(),
+                "{kind:?}: expected at least one weak-direction probe"
+            );
+            assert!(
+                report
+                    .weak_direction_probes
+                    .iter()
+                    .flat_map(|probe| &probe.branches)
+                    .any(|branch| branch.status == Status::Ok),
+                "{kind:?}: expected at least one successful probe branch"
+            );
+        }
+    }
+
+    /// The group+occasion combination (issue #81 axis 1 item C): `analyze_geometry` produces a
+    /// real report for the two fixed-effect kinds on the real `one_compartment_iv_bolus_group_iov`
+    /// fixture, and `VarianceComponentExpectedInformationLogCholesky` — deliberately out of scope
+    /// for geometry this phase — stays rejected exactly as before.
+    #[test]
+    fn geometry_supports_the_two_fixed_effect_kinds_on_a_group_occasion_model() {
+        let package: ModelPackage = serde_json::from_str(include_str!(
+            "../../../fixtures/one_compartment_iv_bolus_group_iov.model.json"
+        ))
+        .unwrap();
+        let loaded = load_event_document(include_bytes!(
+            "../../../fixtures/one_compartment_iv_bolus_group_iov.events.json"
+        ))
+        .unwrap();
+        let population = mantra_data::compile_event_document(&loaded.document).unwrap();
+        for kind in [
+            InformationKind::FixedEffectExpectedFimAtLatentZero,
+            InformationKind::FixedEffectConditionalGaussNewtonLatentModes,
+        ] {
+            let report = analyze_geometry(
+                &package,
+                &population,
+                &RuntimePolicy::default(),
+                &GeometryRequest {
+                    information_kind: kind,
+                    ..GeometryRequest::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(report.information.kind, kind);
+            assert_eq!(report.information.parameters.len(), 2, "log_CL, log_V");
+        }
+        let error = analyze_geometry(
+            &package,
+            &population,
+            &RuntimePolicy::default(),
+            &GeometryRequest {
+                information_kind: InformationKind::VarianceComponentExpectedInformationLogCholesky,
+                ..GeometryRequest::default()
+            },
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error, MantraError::Unsupported(m) if m.starts_with("analyze_geometry")),
+            "{error}"
+        );
+    }
+
+    /// A single-tier group-only model (no occasion block) — the third of the three occasion/group
+    /// shapes geometry now supports, splicing a `SITE` group block onto `one_compartment_oral`
+    /// exactly the way `mantra_information::tests::group_fixture` does.
+    #[test]
+    fn geometry_supports_the_two_fixed_effect_kinds_on_a_group_only_model() {
+        let mut model_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.model.json"
+        ))
+        .unwrap();
+        model_value["scientific_model"]["random_effects"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "id": "IOG_SITE",
+                "effects": ["KAPPA_SITE"],
+                "covariance": [[0.01]],
+                "level": {"group": {"covariate": "SITE"}}
+            }));
+        let package: ModelPackage =
+            serde_json::from_value(model_value).unwrap();
+
+        let mut events_value: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/one_compartment_oral.events.json"
+        ))
+        .unwrap();
+        events_value["covariates"] = serde_json::json!([{
+            "id": "SITE", "value": {"type": "categorical", "levels": ["S1", "S2"]},
+            "missingness": {"policy": "forbidden"}
+        }]);
+        let records = events_value["records"].as_array_mut().unwrap();
+        records.push(serde_json::json!({
+            "subject": "subject-1", "time": 0.0, "order": null, "source_row": 1000,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        records.push(serde_json::json!({
+            "subject": "subject-2", "time": 0.0, "order": null, "source_row": 1001,
+            "kind": "covariate_value", "covariate": "SITE", "value": "S1"
+        }));
+        let document =
+            mantra_data::load_event_document(&serde_json::to_vec(&events_value).unwrap())
+                .unwrap()
+                .document;
+        let population = mantra_data::compile_event_document(&document).unwrap();
+
+        for kind in [
+            InformationKind::FixedEffectExpectedFimAtLatentZero,
+            InformationKind::FixedEffectConditionalGaussNewtonLatentModes,
+        ] {
+            let report = analyze_geometry(
+                &package,
+                &population,
+                &RuntimePolicy::default(),
+                &GeometryRequest {
+                    information_kind: kind,
+                    ..GeometryRequest::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(report.information.kind, kind);
+            assert_eq!(report.information.parameters.len(), 3, "log_CL, log_V, log_Ka");
+            for row in &report.information.values {
+                for value in row {
+                    assert!(value.is_finite());
+                }
+            }
+        }
     }
 
     fn test_information(values: Vec<Vec<f64>>) -> InformationMatrix {

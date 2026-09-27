@@ -193,39 +193,6 @@ fn group_linearization_at_conditional_mode(
     })
 }
 
-/// Adds one subject's Gauss-Newton contraction `sum weight * d(prediction)/d(fixed_a) *
-/// d(prediction)/d(fixed_b)` into `values`, the group-hub analogue of `occasion_information`'s
-/// (private) `accumulate_fixed_information`.
-#[allow(clippy::needless_range_loop)]
-fn accumulate_fixed_information(
-    model: &ExecutableModelPlan,
-    sensitivities: &[mantra_engine::PredictionJointSecondOrderSensitivity],
-    values: &mut [Vec<f64>],
-) {
-    let p = model.fixed_parameter_ids.len();
-    for sensitivity in sensitivities {
-        if !matches!(
-            sensitivity.prediction.record_state,
-            PredictionRecordState::Observed
-                | PredictionRecordState::Censored
-                | PredictionRecordState::Aggregate
-        ) {
-            continue;
-        }
-        let weight = fisher_weight(
-            model.endpoint_residual(sensitivity.prediction.endpoint),
-            sensitivity.prediction.prediction,
-            sensitivity.prediction.lag,
-            sensitivity.prediction.summary.as_ref(),
-        );
-        for a in 0..p {
-            for b in 0..p {
-                values[a][b] += weight * sensitivity.gradient[a] * sensitivity.gradient[b];
-            }
-        }
-    }
-}
-
 /// The fixed-effect block at `latent = 0` (see the module doc): the standard Gauss-Newton
 /// contraction, evaluated at a population-typical `eta = 0`/`kappa_g = 0` point. Needs no group
 /// resolution — a plain per-subject loop, since this point doesn't depend on group membership.
@@ -233,6 +200,25 @@ pub fn group_fixed_information_at_zero(
     model: &ExecutableModelPlan,
     population: &SegmentedPopulation,
 ) -> Result<Vec<Vec<f64>>> {
+    Ok(group_fixed_information_at_zero_decomposition(model, population)?.0)
+}
+
+/// [`group_fixed_information_at_zero`], additionally capturing per-subject/per-record attribution
+/// (issue #81 axis 1 item C, phase C-xiv) — the `InformationDecomposition`-facing sibling
+/// `information_decomposition`'s `FixedEffectExpectedFimAtLatentZero` dispatch needs. Record-level
+/// attribution is well-defined here: `accumulate_fixed_information` is a pure per-record
+/// Gauss-Newton sum, so capturing each subject's own contribution before folding it into the
+/// population total is a mechanical extraction, not new math — true even though this quantity's
+/// evaluation point (`latent = 0`) is shared by a whole group, since the `latent = 0` block itself
+/// has no cross-subject coupling to begin with (the module doc's own point).
+pub(crate) fn group_fixed_information_at_zero_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> Result<(
+    Vec<Vec<f64>>,
+    Vec<crate::SubjectInformationContribution>,
+    Vec<crate::RecordInformationContribution>,
+)> {
     require_group_hub_scope(model, "group_fixed_information_at_zero")?;
     let p = model.fixed_parameter_ids.len();
     let q = model.eta_dimension();
@@ -240,6 +226,8 @@ pub fn group_fixed_information_at_zero(
     let zero_eta = vec![0.0; q];
     let zero_group = vec![0.0; r];
     let mut values = zero_matrix(p);
+    let mut subject_contributions = Vec::with_capacity(population.subjects.len());
+    let mut record_contributions = Vec::with_capacity(population.total_records);
     for subject in &population.subjects {
         let sensitivities = simulate_subject_with_joint_second_order_sensitivities_with_group(
             model,
@@ -248,9 +236,27 @@ pub fn group_fixed_information_at_zero(
             &zero_group,
             RuntimePolicy::default().generic_ode_solver,
         )?;
-        accumulate_fixed_information(model, &sensitivities, &mut values);
+        let predictions: Vec<(mantra_engine::Prediction, Vec<f64>)> = sensitivities
+            .iter()
+            .map(|s| (s.prediction.clone(), s.gradient[..p].to_vec()))
+            .collect();
+        let (subject_values, sub_records) = crate::fixed_effect_subject_record_decomposition(
+            model,
+            subject,
+            p,
+            &predictions,
+            "fixed-effect Gauss-Newton block at latent = 0 (eta = kappa_g = 0); sampling time \
+             retained, LLOQ ignored under uncensored continuous-outcome design approximation",
+        );
+        add_matrix(&mut values, &subject_values);
+        subject_contributions.push(crate::SubjectInformationContribution {
+            subject: subject.subject.clone(),
+            values: subject_values,
+            damping: 0.0,
+        });
+        record_contributions.extend(sub_records);
     }
-    Ok(values)
+    Ok((values, subject_contributions, record_contributions))
 }
 
 /// The fixed-effect block by conditional Gauss-Newton at each group's own joint `[kappa_g;
@@ -275,6 +281,34 @@ pub fn group_fixed_information_at_conditional_modes(
     policy: &RuntimePolicy,
     cache: Option<&mantra_engine::group_execution::GroupModeCache>,
 ) -> Result<Vec<Vec<f64>>> {
+    Ok(
+        group_fixed_information_at_conditional_modes_decomposition(
+            model, population, policy, cache,
+        )?
+        .0,
+    )
+}
+
+/// [`group_fixed_information_at_conditional_modes`], additionally capturing per-subject/
+/// per-record attribution (issue #81 axis 1 item C, phase C-xiv) — the `InformationDecomposition`-
+/// facing sibling `information_decomposition`'s `FixedEffectConditionalGaussNewtonLatentModes`
+/// dispatch needs. `accumulate_fixed_information`'s per-record Gauss-Newton sum stays additive
+/// even though the evaluation point (each member's own slice of the group's joint mode) came from
+/// a cross-subject joint mode search — the mode search only changes *where* the Jacobian is
+/// evaluated, not the additivity of the resulting outer-product sum — so per-member attribution is
+/// a mechanical extraction, not new math (see the crate's own `FixedEffectExpectedFimAtLatentZero`
+/// doc for the general argument).
+#[allow(clippy::needless_range_loop, clippy::type_complexity)]
+pub(crate) fn group_fixed_information_at_conditional_modes_decomposition(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&mantra_engine::group_execution::GroupModeCache>,
+) -> Result<(
+    Vec<Vec<f64>>,
+    Vec<crate::SubjectInformationContribution>,
+    Vec<crate::RecordInformationContribution>,
+)> {
     require_group_hub_scope(model, "group_fixed_information_at_conditional_modes")?;
     let p = model.fixed_parameter_ids.len();
 
@@ -293,9 +327,14 @@ pub fn group_fixed_information_at_conditional_modes(
         .collect();
 
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
-    let contributions: Vec<Vec<Vec<f64>>> = ordered
+    type MemberContribution = (
+        SubjectId,
+        Vec<Vec<f64>>,
+        Vec<crate::RecordInformationContribution>,
+    );
+    let contributions: Vec<Vec<MemberContribution>> = ordered
         .par_iter()
-        .map(|(label, subject_ids)| -> Result<Vec<Vec<f64>>> {
+        .map(|(label, subject_ids)| -> Result<Vec<MemberContribution>> {
             let members: Vec<&SubjectEvents> = subject_ids
                 .iter()
                 .map(|id| {
@@ -313,10 +352,10 @@ pub fn group_fixed_information_at_conditional_modes(
                 cache.and_then(|c| c.seed_for(label)),
             )?
             .mode;
-            let mut group_values = zero_matrix(p);
             let r = model.group_dimension();
             let q = model.eta_dimension();
             let group = &mode[..r];
+            let mut member_results = Vec::with_capacity(members.len());
             for (member_index, subject) in members.iter().enumerate() {
                 let leaf_offset = r + member_index * q;
                 let eta = &mode[leaf_offset..leaf_offset + q];
@@ -328,17 +367,41 @@ pub fn group_fixed_information_at_conditional_modes(
                         group,
                         policy.generic_ode_solver,
                     )?;
-                accumulate_fixed_information(model, &sensitivities, &mut group_values);
+                let predictions: Vec<(mantra_engine::Prediction, Vec<f64>)> = sensitivities
+                    .iter()
+                    .map(|s| (s.prediction.clone(), s.gradient[..p].to_vec()))
+                    .collect();
+                let (subject_values, sub_records) =
+                    crate::fixed_effect_subject_record_decomposition(
+                        model,
+                        subject,
+                        p,
+                        &predictions,
+                        "fixed-effect Gauss-Newton block at this group's own joint [kappa_g; \
+                         eta_1..eta_m] conditional mode; sampling time retained, LLOQ ignored \
+                         under uncensored continuous-outcome design approximation",
+                    );
+                member_results.push((subject.subject.clone(), subject_values, sub_records));
             }
-            Ok(group_values)
+            Ok(member_results)
         })
         .collect::<Result<Vec<_>>>()?;
 
     let mut values = zero_matrix(p);
-    for group_values in &contributions {
-        add_matrix(&mut values, group_values);
+    let mut subject_contributions = Vec::with_capacity(population.subjects.len());
+    let mut record_contributions = Vec::with_capacity(population.total_records);
+    for group_results in contributions {
+        for (subject_id, subject_values, sub_records) in group_results {
+            add_matrix(&mut values, &subject_values);
+            subject_contributions.push(crate::SubjectInformationContribution {
+                subject: subject_id,
+                values: subject_values,
+                damping: 0.0,
+            });
+            record_contributions.extend(sub_records);
+        }
     }
-    Ok(values)
+    Ok((values, subject_contributions, record_contributions))
 }
 
 /// Every expected-information block a group-hub uncertainty metric needs, plus every pairwise
@@ -1059,5 +1122,54 @@ mod tests {
             "conditional-mode fixed information should diverge from the latent=0 expected block \
              once data pulls a group's own joint mode away from zero"
         );
+    }
+
+    /// Issue #81 axis 1 item C, phase C-xiv: the decomposition-capturing siblings must produce
+    /// exactly the same total the pre-existing functions do, and the per-subject contributions
+    /// (each member's own, even for the conditional-modes case where the evaluation point came
+    /// from a cross-subject joint mode search) must sum back to that total.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn fixed_information_decomposition_totals_match_the_existing_functions_bitwise() {
+        let (model, population) = fixture(0.04, 4);
+        let policy = policy();
+
+        let at_zero = group_fixed_information_at_zero(&model, &population).unwrap();
+        let (at_zero_decomposed, subjects, records) =
+            group_fixed_information_at_zero_decomposition(&model, &population).unwrap();
+        assert_eq!(at_zero, at_zero_decomposed);
+        assert_eq!(subjects.len(), population.subjects.len());
+        assert!(!records.is_empty());
+        let p = at_zero.len();
+        let mut summed = vec![vec![0.0; p]; p];
+        for subject in &subjects {
+            for i in 0..p {
+                for j in 0..p {
+                    summed[i][j] += subject.values[i][j];
+                }
+            }
+        }
+        assert_eq!(summed, at_zero);
+
+        let at_modes =
+            group_fixed_information_at_conditional_modes(&model, &population, &policy, None)
+                .unwrap();
+        let (at_modes_decomposed, subjects_modes, records_modes) =
+            group_fixed_information_at_conditional_modes_decomposition(
+                &model, &population, &policy, None,
+            )
+            .unwrap();
+        assert_eq!(at_modes, at_modes_decomposed);
+        assert_eq!(subjects_modes.len(), population.subjects.len());
+        assert!(!records_modes.is_empty());
+        let mut summed_modes = vec![vec![0.0; p]; p];
+        for subject in &subjects_modes {
+            for i in 0..p {
+                for j in 0..p {
+                    summed_modes[i][j] += subject.values[i][j];
+                }
+            }
+        }
+        assert_eq!(summed_modes, at_modes);
     }
 }

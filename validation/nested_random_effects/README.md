@@ -35,12 +35,29 @@ terms (phase C-x); parameter-uncertainty and run-bundle CLI wiring (phase C-xi);
 closed-form oracle and a `just validation`-integrated multi-seed recovery run (phase C-xii); and
 named guards so `mantra diagnostics`/stochastic `mantra simulate` reject the combination
 deliberately rather than by accident (phase C-xiii) — a real, working, evidenced capability end
-to end for fitting, simulation, and uncertainty reporting. **Item C is not fully closed out**:
-real support for geometry, the generic `mantra information` command, and stochastic simulation of
-the combination (phase C-xiv), and a genuine group+occasion+period triple recovery/oracle check
-(noted as a gap in phase C-x's own module doc), remain open, undecided by the user, not merely
-deferred by convention — see "Known limitations" and the stage-table row below for the honest
-account of what each would take. Item D1 (a multi-tier
+to end for fitting, simulation, and uncertainty reporting. Following the user's explicit go-ahead
+to build out phase C-xiv in full (2026-09-27), every piece is now **complete**: real stochastic
+simulation of the combination (`simulate_subject_occasion_aware_stochastic_with_group`, wired
+into `mantra simulate --with-variability`); the group+occasion Monte Carlo-score information path
+(`monte_carlo_group_occasion_score_information`, unblocking `GroupOccasionMetricField` for a
+likelihood with no per-record Fisher weight — item A, previously landed only for the group-only
+single-tier and multi-tier cases); a genuine group+occasion+period triple recovery/oracle
+check (`exact_group_occasion_period_reference`), resolving the gap `group_occasion_information.rs`'s
+own module doc used to name; real support in the generic `mantra information` command for
+occasion-only, group-only (single-tier and multi-tier `group_chain`), and the group+occasion
+combination — three new self-dispatching `InformationKind` variants
+(`FixedEffectExpectedFimAtLatentZero`/`FixedEffectConditionalGaussNewtonLatentModes`/
+`VarianceComponentExpectedInformationLogCholesky`); and real `mantra geometry` support for the two
+fixed-effect kinds, for the same four occasion/group shapes — `analyze_geometry`'s probe/spectrum
+machinery turned out to need no change at all (the two kinds were chosen precisely because their
+chart is exactly the fixed-effect one `model_at_coordinates` already assumes), only family-aware
+baseline-prediction/objective evaluators feeding it. `VarianceComponentExpectedInformationLogCholesky`
+stays deliberately out of scope for geometry — a real, separate design problem (a variance-
+component perturbation leaves the `latent = 0` prediction diagnostic exactly unchanged by
+construction, so today's per-branch diagnostic shape doesn't apply) — and group-bearing geometry
+has a named, not silently accepted, performance limitation: no warm-start cache is threaded across
+probe branches yet, so each one cold-starts its own group-hub mode search (see "Known limitations"
+and the stage-table row below). Item D1 (a multi-tier
 depth research spike) is
 **complete** — see RQ6 — and, once checked across several seeds rather than one, found a
 tier-specific rather than uniform result: the middle (site) tier shows a consistent extra bias
@@ -130,7 +147,9 @@ support yet. See the stage table for all three axes' own sub-phases.
 | 2b item C phase C-xi | Axis 1 group + occasion/period combination, uncertainty and run-bundle CLI wiring: `group_occasion_uncertainty.rs`/`estimate_group_occasion_parameter_uncertainty`, mirroring `group_uncertainty.rs` exactly, plus `mantra fit-group-occasion --uncertainty-request`/`--uncertainty-draws`/`--uncertainty-d-ofv`/`--no-uncertainty`/`--bundle`/`--overwrite`, mirroring `fit-group`'s own flags and bundle artifact structure (`group-occasion-closures.json` alongside `estimates.json`/`configuration.json`) | **Complete** — round-trip unit test confirms a nonzero, symmetric Omega x Sigma_group cross term survives into the reported metric; confirmed end to end against a real (non-Rust-test) fixture (`fixtures/one_compartment_iv_bolus_group_iov.*`) with `mantra verify-bundle` accepting the produced bundle |
 | 2b item C phase C-xii | Axis 1 group + occasion/period combination, the deferred validation evidence from phase C-viii: an exact closed-form oracle (`support/group_occasion_hub_recovery.rs`, a `generic_ode` ramp linear in `[eta; kappa_occasion; kappa_group]` against `reference_gaussian_marginal_loglik`, the group+occasion sibling of `support/group_hub_recovery.rs`'s own exact control) and a `just validation`-integrated, multi-seed recovery run (`examples/group_occasion_recovery_evidence.rs --mode smoke` or `--mode full`, `validation/scripts/plot_group_occasion_recovery.py`) reporting CL/subject/occasion/group-variance/residual-SD recovery, not only subject variance | **Complete** — see the phase C-xii evidence section below: the exact control matches to 1.6e-12 nats (design-matrix mismatch 3.7e-13); on 6 seeds (16 groups x 6 subjects) `fit-group-occasion` recovers subject variance to -25.2% vs. the naive control's +110.7% (6/6 converged) |
 | 2b item C phase C-xiii | Axis 1 group + occasion/period combination, immediate named guards: `mantra diagnostics`'s occasion-aware path (`evaluate_population_occasion_aware_with_cache`) and stochastic `mantra simulate --with-variability`'s occasion-aware path (`simulate_population_occasion_aware_stochastic_with_replicate_models`) previously had *no* deliberate rejection of the combination at all — a group-bearing model fell through into per-record evaluation with no group-draw/group-column machinery and failed there by accident (a dimension-mismatch error), not by a named guard the way every other unsupported combination in this codebase fails. Geometry and the generic `mantra information` command needed no change: both already call the pre-existing occasion blanket guard (`reject_occasion_level_random_effects`) unconditionally, so they already rejected the combination deliberately, just without a combination-specific message | **Complete** — one regression test per guard confirms the error names the guarded function and issue #81 item C; confirmed end to end via the real CLI on `fixtures/one_compartment_iv_bolus_group_iov.*` for both `mantra diagnostics` and `mantra simulate --with-variability` |
-| 2b item C phase C-xiv | Axis 1 group + occasion/period combination, remaining open scope, **not decided by the user, only characterized here**: real diagnostics/geometry/generic-information support for the combination would each require inventing net-new capability with no precedent in *any* axis (no occasion-aware geometry path exists at all; no axis has ever wired occasion-only or group-only support into the generic `mantra information` command, only into each axis's own dedicated module feeding its own experimental fitter's uncertainty, exactly the pattern phases C-x/C-xi already follow); real stochastic-simulation support (a `simulate_subject_occasion_aware_stochastic_with_group`) has genuine, bounded, mechanical precedent (the deterministic kernel, the eta-only stochastic path's group-draw machinery, and the occasion-only stochastic path's occasion-draw machinery all already exist); a genuine group+occasion+period triple recovery/oracle check (phase C-x's own `Rho` sandwich is exercised by dimension only) is also unbuilt. Asked explicitly (2026-09-27): the user chose to leave all three open rather than build any of them now or accept this characterization as a closing decision | **Open** — tracked here as unresolved scope on issue #81, not closed or deferred by a repo convention; no phase C-xv number assigned, since assigning one would itself imply a decided follow-up plan |
+| 2b item C phase C-xiv | Axis 1 group + occasion/period combination, remaining open scope from the prior session's characterization. The user asked explicitly to proceed (2026-09-27, a later session): (1) real stochastic-simulation support — `simulate_subject_occasion_aware_stochastic_with_group` (mirrors `simulate_subject_stochastic_with_group`'s own already-resolved-group-draw contract), wired into `simulate_population_occasion_aware_stochastic_with_replicate_models` in place of phase C-xiii's rejection guard, which now only fires for a chained/parented group tier; (2) the group+occasion Monte Carlo-score information path — `monte_carlo_group_occasion_score_information` (`mantra-information/src/monte_carlo.rs`), depends on (1)'s stochastic draw, wired into `GroupOccasionMetricField::metric_at`/`fixed_block_is_conditional`/`provenance` exactly where item A is wired for the group-only/group-chain siblings; (3) a genuine group+occasion+period triple recovery/oracle check — `exact_group_occasion_period_reference` (`support/group_occasion_hub_recovery.rs`), a `generic_ode` ramp linear in all four random effects, nested `Period` inside `Occasion` (`every_nth: 2` vs. plain `trigger: dose`, `nested_period_recovery.rs`'s own convention), cross-checked against an independent exact Gaussian marginal. Real geometry and generic-`mantra information` support (net-new capability with no precedent in any axis) were characterized as open at that time; the generic-information piece (4) is now also built — see the dedicated row below | **(1)/(2)/(3) complete** — regression tests confirm shared-draw correctness and determinism for (1) (`crates/mantra-engine/tests/group_occasion_stochastic_simulation.rs`) including on the real `fixtures/one_compartment_iv_bolus_group_iov.*` fixture and via the real CLI (`mantra simulate --with-variability`); (2) is symmetric/correctly-dimensioned and correctly scoped (`monte_carlo::tests::monte_carlo_group_occasion_score_information_*`); (3)'s exact oracle matches the production closure to <1e-4 nats across 3 seeds with design-matrix agreement <1e-6 (`group_occasion_recovery.rs`'s triple test). Geometry remains open, tracked in its own row below |
+| 2b item C phase C-xiv (generic information) | Axis 1 group + occasion/period combination, real support in the generic `mantra information` command (item 4 of phase C-xiv, built following the same go-ahead): three new self-dispatching `InformationKind` variants in `mantra-information/src/lib.rs` — `FixedEffectExpectedFimAtLatentZero`/`FixedEffectConditionalGaussNewtonLatentModes` (the occasion/group generalization of `IndividualExpectedFimAtEtaZero`/`ConditionalGaussNewton`, self-dispatching on the compiled plan's own occasion/group shape: occasion-only, single-tier group, multi-tier `group_chain`, or group+occasion) and `VarianceComponentExpectedInformationLogCholesky` (the generalization of `OmegaExpectedInformationLogCholesky`, reusing each family's own `*_expected_information_blocks_cached` dense blocks verbatim). Two load-bearing findings drove the design: the fixed-effect Gauss-Newton block (`accumulate_fixed_information`) is a pure per-record sum even when its evaluation point came from a cross-subject joint mode search, so subject/record attribution is well-defined and was added to all four family modules via new `*_decomposition` siblings (a shared `fixed_effect_subject_record_decomposition` helper in `lib.rs` factors the per-record loop once); the variance-component sandwich is *not* subject-additive once a group hub couples multiple subjects, so `subjects`/`records` are left empty there with a stated reason (mirroring `MonteCarloExpectedFim`'s own empty-attribution precedent), and also (for a different, honest reason — not yet exposed by `occasion_expected_information_blocks_cached`) for occasion-only. `information_decomposition`'s blanket occasion/group rejection is now conditional on `kind`, mirroring the existing `reject_population_mixture_for_information` precedent | **Complete** — every decomposition-capturing sibling's summed total matches its pre-existing function bit for bit, with per-subject contributions summing back to that total (`*_information.rs`'s own `fixed_information_decomposition_totals_match_the_existing_functions_bitwise` tests, one per family); `information_decomposition` dispatch is verified against each family's own direct function call for occasion-only, single-tier group, 2-tier `group_chain`, and group+occasion (`lib.rs`'s `fixed_effect_kinds_dispatch_correctly_by_model_shape`); the variance-component kind is confirmed symmetric and correctly empty-attributed for all three group-bearing shapes; confirmed end to end via the real CLI (`mantra information --kind fixed_effect_expected_fim_at_latent_zero`/`fixed_effect_conditional_gauss_newton_latent_modes`/`variance_component_expected_information_log_cholesky`) on the real occasion-only and group+occasion fixtures, and rejection on a plain eta-only fixture (`crates/mantra-cli/tests/fixed_effect_and_variance_component_information_cli.rs`) |
+| 2b item C phase C-xiv (geometry) | Axis 1 group + occasion/period combination, real `mantra geometry` support (item 1 of phase C-xiv, the last piece, built following the same go-ahead) for the two new fixed-effect `InformationKind`s only — `VarianceComponentExpectedInformationLogCholesky` stays out of scope for geometry, a genuine open design problem: geometry's per-branch diagnostic reports a **prediction** change at `latent = 0`, which a variance-component perturbation leaves exactly unchanged by construction (only the objective moves), so today's diagnostic shape would be actively misleading for that kind, not merely incomplete. For the two fixed-effect kinds, `analyze_geometry`'s probe/spectrum/eigenanalysis machinery needed **no change at all** — verified directly: `model_at_coordinates`/`baseline_coordinates` are declared-model-level, entirely agnostic to `occasion_block`/`group_chain`, and the two kinds were chosen (phase C-xiv, generic information row above) specifically so their chart is exactly the fixed-effect one this machinery already assumes. Two new family-dispatching helpers in `mantra-geometry/src/lib.rs` — `family_aware_eta_zero_predictions` (predictions at `latent = 0`, dispatching to `simulate_subject_occasion_aware_with_period_and_group`/`simulate_subject_with_group`) and `family_aware_population_objective` (the real population objective at the current perturbed coordinates, dispatching to each family's own already-validated population closure and extracting `.objective`) — replace the eta-only `eta_zero_predictions`/`evaluate_population` at both the baseline-evaluation call site and inside `probe_branch`. The occasion/group blanket reject is now conditional on `request.information_kind`, mirroring `information_decomposition`'s own precedent; `ignores_censoring_curvature` and an explicit `ebe_sensitivity_diagnostic` rejection (no occasion/group-aware STOP-gradient closure built) were also updated. **Named, not silently accepted, performance limitation**: no warm-start cache is threaded across `analyze_geometry`'s `2 * weak_direction_count * 2` probe-branch calls (a genuinely new usage pattern — a fit loop warm-starts across optimizer *iterations*, not perturbation *branches* of one fixed model — with no direct precedent to copy), so each probe branch cold-starts its own group-hub mode search; fine at the toy population scale this phase's own tests use, a real follow-up at production scale | **Complete** — 10 `mantra-geometry` unit tests pass (3 new: occasion-only, group-only, and group+occasion each produce a finite, symmetric, correctly-dimensioned report with at least one successful probe branch, and `VarianceComponentExpectedInformationLogCholesky` stays rejected); confirmed end to end via the real CLI (`mantra geometry --request ...`) on the real occasion-only and group+occasion fixtures, including a full weak-direction-probe round trip with every branch succeeding (`crates/mantra-cli/tests/fixed_effect_geometry_cli.rs`) |
 | 2b item D1 | Axis 1 multi-tier depth spike (RQ6): a doubly-nested Gauss-Hermite oracle and profiled Laplace-on-Laplace-on-Laplace estimator, three latent levels (subject `eta` -> site `kappa_site` -> study `kappa_study`), extending phase 4a/4a-ii's own single-group-tier toy one level (`crates/mantra-fit/tests/support/nested_group_hub.rs`'s `SubjectData3`/`marginal_nll_3tier_sized`/`profiled_laplace_estimate_3tier_sized`). Test-only, no engine/model changes — `RandomEffectLevel::Group`'s `parent` chain already compiles at any depth; only `require_single_group_tier` blocks it from production | **Complete** — `crates/mantra-fit/tests/nested_group_hub_multi_tier_spike.rs` (`#[ignore]`d, averages 6 seeds — ~2 minutes, run on demand with `cargo test -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture`); see the RQ6 evidence section below for the finding |
 | 2b item D1 (RQ6 extension) | Axis 1 decision gate before production multi-tier support: does the middle-tier bias shrink with more studies, mirroring phase 4a-ii's `N_GROUPS` sweep one level deeper? `N_STUDIES ∈ {3,6,12,24}` x 6 repeats, same generator/oracle/profiled-Laplace triple (`crates/mantra-fit/examples/nested_group_hub_multi_tier_scaling_evidence.rs`) | **Complete** — see the RQ6 extension section below; **unfavorable**: `omega_site`'s bias vs. the oracle does not shrink (14.2% at `N_STUDIES=3`, 19.4% at `N_STUDIES=24`, no trend), unlike the single-tier case's own reliable shrinkage — does not on its own support promoting `require_single_group_tier` to production; decision on how to proceed is with the user |
 | 2b item D1, production phase 1 | Axis 1 multi-tier production support, user decision: proceed to build production support despite the RQ6-extension's unfavorable finding, shipping with an explicit documented caveat rather than holding | **Decided** — recorded here, 2026-09-27 |
@@ -707,20 +726,25 @@ plans without also rejecting this combination).
 - A group-bearing plan combined with an occasion/period block is now supported for kernel
   execution, the per-subject joint conditional NLL, the cross-subject group-hub mode search, the
   population closure, the `fit_trust_region_group_occasion_experimental` fit entry point (via the
-  `mantra fit-group-occasion` CLI subcommand), deterministic `mantra simulate`, a joint-
-  sensitivities primitive, an expected-information module/`GroupOccasionMetricField`, and
-  parameter-uncertainty/run-bundle reporting (item C, phases C-i through C-xii). It is *not*
-  supported for `mantra diagnostics`, `mantra information`, `mantra geometry`, or stochastic
-  simulation — `mantra diagnostics` and stochastic `mantra simulate` now reject the combination
-  by an explicit, named guard (phase C-xiii) rather than an accidental error; `mantra information`
-  and `mantra geometry` already rejected it safely via the pre-existing occasion blanket guard.
-  Real support for any of the three, plus a genuine group+occasion+period triple recovery/oracle
-  check (a nonzero `Rho`/period tier on top of the combination is exercised by dimension only in
-  the expected-information module — see that module's own "known gap" note), is **open scope on
-  issue #81 (phase C-xiv)** — characterized (geometry/generic-information would be net-new
-  capability with no precedent in any axis; stochastic simulation has genuine, bounded precedent),
-  but explicitly left undecided by the user rather than closed, deferred by convention, or assigned
-  a follow-up phase number. A single-tree `group_chain` of any depth/branching now reaches the
+  `mantra fit-group-occasion` CLI subcommand), deterministic `mantra simulate`, stochastic
+  `mantra simulate --with-variability` (phase C-xiv), a joint-sensitivities primitive, an
+  expected-information module/`GroupOccasionMetricField` (including its own Monte Carlo-score
+  information path, phase C-xiv), and parameter-uncertainty/run-bundle reporting (item C, phases
+  C-i through C-xiv). A genuine group+occasion+period triple is now also recovery/oracle-validated
+  (phase C-xiv), resolving the `Rho`/period-tier gap the expected-information module's own doc
+  used to name. The generic `mantra information` command now also supports occasion-only,
+  single-tier group, multi-tier `group_chain`, and the group+occasion combination for two
+  fixed-effect kinds and one variance-component kind (phase C-xiv; see the dedicated table row) —
+  it is the *combination-specific* dispatch that's new, not occasion/group support existing
+  anywhere else first, since no axis had ever wired either into this generic command before.
+  `mantra geometry` now also supports the group+occasion combination, but only for the two
+  fixed-effect kinds — `VarianceComponentExpectedInformationLogCholesky` stays genuinely
+  unsupported there (a variance-component perturbation leaves geometry's `latent = 0` prediction
+  diagnostic unchanged by construction, so today's per-branch diagnostic shape doesn't apply; a
+  real, separate design problem, not attempted). It is *not yet* supported for `mantra
+  diagnostics`, which still rejects the combination by an explicit, named guard (phase C-xiii).
+  A single-tree `group_chain` of any
+  depth/branching now reaches the
   `fit_trust_region_group_chain_experimental`/`mantra fit-group` production fit, expected
   information, and parameter uncertainty paths (`require_connected_group_tree`, item D1's
   production phases 2-6), with item D1/RQ6's own decision-gate caveat that the middle tier's own
@@ -734,10 +758,9 @@ plans without also rejecting this combination).
   group+occasion "item C" combination — a separate, not-yet-generalized scope); none of these paths
   silently ignore or drop the group block. A `hidden_markov_likelihood` endpoint combined with a
   group block is rejected (its chain-rule contribution isn't group-aware), independent of
-  occasion/period. `GroupOccasionMetricField` (the group+occasion "item C" combination) still has no
-  Monte Carlo score information path of its own — item A has landed for the group-only single-tier
-  and multi-tier chain cases, but not for the occasion combination; its own `uses_monte_carlo_
-  information()` case is explicitly rejected rather than silently misassembled.
+  occasion/period. `GroupOccasionMetricField` (the group+occasion "item C" combination) now also has
+  its own Monte Carlo score information path (`monte_carlo_group_occasion_score_information`, phase
+  C-xiv), matching the group-only single-tier and multi-tier chain cases' own item A.
 - Neither `bindings/r` nor `adapters/pharmpy` reference `RandomEffectLevel::Group`/`group_chain`
   at all — but this isn't a group-specific gap: neither has caught up to *any* post-Subject axis
   (occasion or period either), so it isn't tracked as an axis-1 completion blocker.
@@ -747,9 +770,28 @@ plans without also rejecting this combination).
 - `GroupMetricField` and `GroupChainMetricField` both now have a conditional-mode fixed-effect
   fallback (items B), a Monte Carlo score information path (item A), and `ConnectionAware` draws
   (issues #190/#191's fallback and the Riemannian connection, ported across both single-tier and
-  multi-tier modules). What remains deferred for both is only a lighter first-derivative-only
-  sensitivity/objective-only evaluator — a performance follow-up only worth doing if profiling on a
-  real fixture shows the reused heavier primitives cost real wall-clock time; not attempted here.
+  multi-tier modules). The lighter first-derivative-only/objective-only `laplace_nll_at`
+  evaluator this section used to name as a deferred, profile-first follow-up is now **built for
+  both** (2026-09-27, `just group-metric-profile`): the old implementation (the full
+  `population_group_laplace_nll_closure`/`population_group_chain_laplace_nll_closure`, paying a
+  central-finite-difference logdet-*gradient* re-solve neither field's own `dOFV`-draw use ever
+  needed) cost ~680s per call on the real MBMA trial-nested single-tier fixture — confirming the
+  cost was real, not hypothetical, at 40 draws (the existing round-trip test's own deliberately
+  small count) that would be ~7.5 hours. The new evaluator sums each group's/unit's own
+  `laplace_nll` directly off its `group_joint_mode_search`/`group_chain_joint_mode_search`
+  Newton-convergence result — the logdet *value* the Laplace objective needs is already sitting in
+  the converged Hessian's own Cholesky factor, so no gradient re-solve is needed to read it off.
+  Measured, not assumed: **2.7x faster** on the same MBMA fixture (680s to 253.9s/call, mean of 3
+  samples, min 252.9s/max 254.8s) — a real improvement, though the group-hub Newton mode search
+  itself, not only the re-solve this skips, still dominates cost at this fixture's unusually large
+  real scale (20 groups), so even at the improved rate 200 draws there would still cost ~846
+  minutes. On `GroupChainMetricField`'s own real, more typical-scale 2-tier production fixture (4
+  studies x 3 sites x 4 subjects), the same fix costs 1.9s/call — fully practical at any real draw
+  budget (1000 draws: ~32 minutes); that fixture's own smaller scale, not the evaluator, is why the
+  two numbers differ so much. `crates/mantra-fit/examples/group_metric_profile.rs` is the profiling
+  harness (`just group-metric-profile`, on-demand, not part of `just validation`); both round-trip
+  `dOFV`/`ConnectionAware` tests (`group_uncertainty.rs`/`group_chain_uncertainty.rs`) still pass
+  with the new evaluator.
 
 <!-- evidence:start -->
 ### Phase 6: recovery, independent oracle, naive 2-tier-collapsed control
@@ -833,6 +875,10 @@ The naive control has nowhere for the group-level variance to go but the subject
 ### The exact control: a model linear in eta, kappa_occasion, and kappa_group
 
 `dA/dt = RATE + ETA_RATE + KAPPA_OCC + KAPPA_GROUP` (a `generic_ode` ramp, additive error, the group+occasion sibling of `support/group_hub_recovery.rs`'s own `group_linear_ramp_plan`, one random-effect tier deeper) makes the marginal likelihood exactly Gaussian regardless of dimension, so the production group+occasion population value (`population_group_occasion_laplace_nll_closure`) must equal the independent dense Gaussian marginal (`mantra_reference::marginal_likelihood::reference_gaussian_marginal_loglik`, factored by Gaussian elimination with partial pivoting, algorithmically independent of the production Cholesky-based Laplace path). Over 3 `(omega, pi, sigma_group)` points the production value matches to 1.6e-12 nats, and the hand-built `eta`/`kappa_group` design-matrix columns match the kernel's own sensitivities to 3.7e-13.
+
+### Phase C-xiv evidence: the group+occasion+period *triple* exact control
+
+`dA/dt = RATE + ETA_RATE + KAPPA_OCC + KAPPA_PERIOD + KAPPA_GROUP` (a `generic_ode` ramp, additive error, a `Period` block nested inside the `Occasion` block, `nested_period_recovery.rs`'s own convention) extends the exact control one random-effect tier deeper still, resolving the gap `group_occasion_information.rs`'s own module doc used to name (the `Rho`/period-tier sandwich previously exercised by dimension only, never a real three-tier scenario). Over 3 `(omega, pi, rho, sigma_group)` points the production value matches to 2.3e-12 nats, and the hand-built design-matrix columns (including the new period ones) match the kernel's own sensitivities to 3.7e-13.
 
 <!-- group-occasion-evidence:end -->
 

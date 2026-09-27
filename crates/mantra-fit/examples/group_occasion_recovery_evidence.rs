@@ -100,6 +100,40 @@ fn exact_control_evidence() -> serde_json::Value {
     })
 }
 
+/// Issue #81 axis 1 item C, phase C-xiv: the genuine group+occasion+period *triple* exact
+/// control, resolving the gap `group_occasion_information.rs`'s own module doc used to name (the
+/// `Rho`/period-tier sandwich previously exercised by dimension only).
+fn exact_control_period_evidence() -> serde_json::Value {
+    let mut points = Vec::new();
+    let mut worst_absolute_difference = 0.0_f64;
+    let mut worst_design_mismatch = 0.0_f64;
+    for &(omega, pi, rho, sigma_group) in &[
+        (0.2, 0.15, 0.1, 0.1),
+        (0.1, 0.05, 0.2, 0.3),
+        (0.3, 0.2, 0.08, 0.05),
+    ] {
+        let result =
+            oracle::exact_group_occasion_period_reference(omega, pi, rho, sigma_group, 0.4, 4, 3);
+        let difference = result.laplace_nll - result.reference_nll;
+        worst_absolute_difference = worst_absolute_difference.max(difference.abs());
+        worst_design_mismatch =
+            worst_design_mismatch.max(result.design_matrix_max_abs_kernel_mismatch);
+        points.push(json!({
+            "omega": omega, "pi": pi, "rho": rho, "sigma_group": sigma_group,
+            "reference_nll": result.reference_nll,
+            "joint_laplace_nll": result.laplace_nll,
+            "difference": difference,
+            "design_matrix_max_abs_kernel_mismatch": result.design_matrix_max_abs_kernel_mismatch,
+        }));
+    }
+    json!({
+        "description": "Model linear in eta, kappa_occasion, kappa_period, and kappa_group (generic_ode ramp, additive error, Period nested inside Occasion): Laplace is exact, so the production group+occasion population value must equal the independent dense Gaussian marginal.",
+        "points": points,
+        "max_abs_difference": worst_absolute_difference,
+        "max_design_matrix_mismatch": worst_design_mismatch,
+    })
+}
+
 struct FitSummary {
     converged: bool,
     cl: f64,
@@ -269,6 +303,7 @@ fn main() {
     };
     let evidence = json!({
         "exact_control": exact_control_evidence(),
+        "exact_control_period": exact_control_period_evidence(),
         "recovery": recovery_evidence(seeds, n_groups, subjects_per_group),
     });
 
@@ -298,6 +333,15 @@ fn main() {
             .as_f64()
             .unwrap(),
         evidence["exact_control"]["max_design_matrix_mismatch"]
+            .as_f64()
+            .unwrap(),
+    );
+    println!(
+        "  exact control (triple, +period): max |difference| = {:.2e} nats (design mismatch {:.2e})",
+        evidence["exact_control_period"]["max_abs_difference"]
+            .as_f64()
+            .unwrap(),
+        evidence["exact_control_period"]["max_design_matrix_mismatch"]
             .as_f64()
             .unwrap(),
     );

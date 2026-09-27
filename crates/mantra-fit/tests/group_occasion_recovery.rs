@@ -20,7 +20,7 @@ mod fixture;
 #[path = "support/group_occasion_hub_recovery.rs"]
 mod oracle;
 
-use oracle::exact_group_occasion_reference;
+use oracle::{exact_group_occasion_period_reference, exact_group_occasion_reference};
 
 use fixture::{
     cl, generate_population, group_occasion_model, occasion_only_model, omega_variance,
@@ -184,6 +184,37 @@ fn joint_laplace_matches_the_exact_gaussian_marginal_on_a_model_linear_in_eta_ka
             difference < 1e-4,
             "joint_laplace vs the exact Gaussian marginal: {difference} nats (omega={omega}, \
 pi={pi}, sigma_group={sigma_group})"
+        );
+        assert!(
+            result.design_matrix_max_abs_kernel_mismatch < 1e-6,
+            "hand-built design matrix vs the kernel's own sensitivities: {}",
+            result.design_matrix_max_abs_kernel_mismatch
+        );
+    }
+}
+
+/// Issue #81 axis 1 item C, phase C-xiv: the genuine group+occasion+period *triple*
+/// recovery/oracle check `group_occasion_information.rs`'s own module doc names as a known gap
+/// (its `Rho`/period sandwich was previously exercised by dimension only, never a real
+/// three-tier scenario) — the group+occasion production closure matches an independent exact
+/// Gaussian marginal to machine precision on a model genuinely linear in `[eta; kappa_occasion;
+/// kappa_period; kappa_group]`, and the hand-built design-matrix columns (including the new
+/// period ones) match the kernel's own sensitivities.
+#[test]
+fn joint_laplace_matches_the_exact_gaussian_marginal_on_a_model_linear_in_eta_kappa_occasion_kappa_period_and_kappa_group(
+) {
+    for &(omega, pi, rho, sigma_group) in &[
+        (0.2, 0.15, 0.1, 0.1),
+        (0.1, 0.05, 0.2, 0.3),
+        (0.3, 0.2, 0.08, 0.05),
+    ] {
+        let result =
+            exact_group_occasion_period_reference(omega, pi, rho, sigma_group, 0.4, 4, 3);
+        let difference = (result.laplace_nll - result.reference_nll).abs();
+        assert!(
+            difference < 1e-4,
+            "joint_laplace vs the exact Gaussian marginal: {difference} nats (omega={omega}, \
+pi={pi}, rho={rho}, sigma_group={sigma_group})"
         );
         assert!(
             result.design_matrix_max_abs_kernel_mismatch < 1e-6,
