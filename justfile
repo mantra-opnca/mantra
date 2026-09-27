@@ -265,11 +265,14 @@ mbma-evidence-full:
 # of `just validation` — issue #224 found this costing ~119s inline, ~97% of it in the 9-seed
 # recovery fits alone (profiled: `fit_rtr_with_hessian_action`'s `monte_carlo_metric` step, expected
 # since `hidden_markov_likelihood` has no per-record Fisher weight and scores a Monte Carlo score
-# outer product instead). Every other section here (accuracy/derivatives/sampler/decoding/
-# censoring/gap/generality) is also exercised every commit by `crates/*/tests/hidden_markov_*.rs`
-# (part of `just check`); the 9-seed recovery claim specifically is not duplicated there, so this
-# is a real (if now on-demand-only) per-commit coverage gap, not a redundant removal like the
-# nested-period-recovery one above.
+# outer product instead). Issue #229 fixed *why* that step was so expensive (dispatch-overhead-
+# dominated fine-grained rayon parallelism, not the per-subject computation itself), cutting the
+# 9-seed recovery total by ~17% (60.2s -> 50.1s on the committed evidence) — a real but modest win,
+# not enough on its own to reconsider this recipe's on-demand-only status. Every other section here
+# (accuracy/derivatives/sampler/decoding/censoring/gap/generality) is also exercised every commit by
+# `crates/*/tests/hidden_markov_*.rs` (part of `just check`); the 9-seed recovery claim specifically
+# is not duplicated there, so this is a real (if now on-demand-only) per-commit coverage gap, not a
+# redundant removal like the nested-period-recovery one above.
 generate-hidden-markov-grid:
     python3 validation/scripts/generate_hidden_markov_grid.py .
 

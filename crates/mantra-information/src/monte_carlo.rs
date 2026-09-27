@@ -14,9 +14,9 @@ use mantra_types::{MantraError, Result};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::mixture_information::population_mixture_laplace_nll_implicit_function_theorem_closure_cached;
+use crate::mixture_information::population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached;
 use crate::population_conditional_nll_closure::{
-    population_laplace_nll_implicit_adjoint_gradient_cached,
+    population_laplace_nll_implicit_adjoint_gradient_batched_cached,
     population_laplace_nll_implicit_function_theorem_closure, PopulationGradientDecomposition,
 };
 use crate::{
@@ -326,48 +326,24 @@ pub fn monte_carlo_score_information(
         capture_subject_failures: true,
         ..policy.clone()
     };
-    for replicate in 0..samples {
-        let records: Vec<SimulatedRecord> = report
-            .records
-            .iter()
-            .filter(|r| r.replicate == replicate)
-            .cloned()
-            .collect();
-        let replicate_population = construct_replicate_population(population, &records)?;
-        // Issue #175: `population_mixture_laplace_nll_implicit_function_theorem_closure_cached`
-        // has no partial-subject-failure capture (any class evaluation failure for any subject
-        // fails the whole closure call), unlike the ordinary adjoint gradient below — so a failed
-        // replicate is skipped in its entirety (every subject counted as a failed draw) rather
-        // than the per-subject skip the non-mixture path gets from `capturing`. A replicate-level
-        // failure this coarse is rare in practice (it needs every subject captured, or the
-        // specific subject whose simulated data broke a class's conditional-mode search), and
-        // `samples` is chosen generously enough that a few skipped replicates don't starve the
-        // estimate — but this is a real, documented simplification, not full parity.
-        let gradient: PopulationGradientDecomposition = if model.population_mixture.is_some() {
-            match population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
-                model,
-                &replicate_population,
-                &capturing,
-                None,
-            ) {
-                Ok(closure) => closure.gradient,
-                Err(_) => {
-                    failed_subject_draws += replicate_population.subjects.len();
-                    continue;
-                }
-            }
-        } else {
-            // The implicit adjoint gives the same exact per-subject scores as the full closure at
-            // a fraction of the cost (no Hessian or log-determinant curvature is needed here).
-            let scores = population_laplace_nll_implicit_adjoint_gradient_cached(
-                model,
-                &replicate_population,
-                &capturing,
-                None,
-            )?;
-            failed_subject_draws += scores.failed_subjects.len();
-            scores.gradient
-        };
+    // Issue #229: build every replicate's resimulated population up front (no rayon dispatch here
+    // -- filtering and cloning already-simulated records) so the per-subject evaluations below can
+    // be issued as one dispatch across all replicates instead of `samples` separate ones. Each
+    // replicate is independent (no warm-start state carries between them), so this is a pure
+    // reordering: no replicate's evaluation depends on another's outcome.
+    let replicate_populations: Vec<SegmentedPopulation> = (0..samples)
+        .map(|replicate| {
+            let records: Vec<SimulatedRecord> = report
+                .records
+                .iter()
+                .filter(|r| r.replicate == replicate)
+                .cloned()
+                .collect();
+            construct_replicate_population(population, &records)
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let mut accumulate = |gradient: &PopulationGradientDecomposition| -> Result<()> {
         for subject in &gradient.subjects {
             if subject.values.len() != dimension {
                 return Err(MantraError::Numerical(format!(
@@ -382,6 +358,48 @@ pub fn monte_carlo_score_information(
                 }
             }
             subject_draws += 1;
+        }
+        Ok(())
+    };
+
+    if model.population_mixture.is_some() {
+        // Issue #175: `population_mixture_laplace_nll_implicit_function_theorem_closure_cached`
+        // has no partial-subject-failure capture (any class evaluation failure for any subject
+        // fails the whole closure call), unlike the ordinary adjoint gradient below — so a failed
+        // replicate is skipped in its entirety (every subject counted as a failed draw) rather
+        // than the per-subject skip the non-mixture path gets from `capturing`. A replicate-level
+        // failure this coarse is rare in practice (it needs every subject captured, or the
+        // specific subject whose simulated data broke a class's conditional-mode search), and
+        // `samples` is chosen generously enough that a few skipped replicates don't starve the
+        // estimate — but this is a real, documented simplification, not full parity.
+        let batched =
+            population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached(
+                model,
+                &replicate_populations,
+                &capturing,
+                None,
+            )?;
+        for (replicate_population, result) in replicate_populations.iter().zip(batched) {
+            match result {
+                Ok(closure) => accumulate(&closure.gradient)?,
+                Err(_) => {
+                    failed_subject_draws += replicate_population.subjects.len();
+                }
+            }
+        }
+    } else {
+        // The implicit adjoint gives the same exact per-subject scores as the full closure at a
+        // fraction of the cost (no Hessian or log-determinant curvature is needed here).
+        let batched = population_laplace_nll_implicit_adjoint_gradient_batched_cached(
+            model,
+            &replicate_populations,
+            &capturing,
+            None,
+        )?;
+        for result in batched {
+            let scores = result?;
+            failed_subject_draws += scores.failed_subjects.len();
+            accumulate(&scores.gradient)?;
         }
     }
     if subject_draws == 0 {
@@ -453,24 +471,33 @@ pub fn monte_carlo_occasion_score_information(
             subject,
         )?);
     }
-    for replicate in 0..samples {
-        let mut records: Vec<SimulatedRecord> = Vec::new();
-        for (subject, schedule) in population.subjects.iter().zip(&schedules) {
-            records.extend(
-                mantra_engine::simulate::simulate_subject_occasion_aware_stochastic(
-                    model, subject, schedule, replicate, &config,
-                )?
-                .records,
-            );
-        }
-        let replicate_population = construct_replicate_population(population, &records)?;
-        let closure = crate::occasion_population_closure::population_occasion_laplace_nll_closure(
+    // Issue #229: build every replicate's resimulated population up front so the per-subject
+    // evaluations below can be issued as one dispatch across all replicates instead of `samples`
+    // separate ones (see `monte_carlo_score_information`'s own comment for the general rationale).
+    let replicate_populations: Vec<SegmentedPopulation> = (0..samples)
+        .map(|replicate| {
+            let mut records: Vec<SimulatedRecord> = Vec::new();
+            for (subject, schedule) in population.subjects.iter().zip(&schedules) {
+                records.extend(
+                    mantra_engine::simulate::simulate_subject_occasion_aware_stochastic(
+                        model, subject, schedule, replicate, &config,
+                    )?
+                    .records,
+                );
+            }
+            construct_replicate_population(population, &records)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let batched =
+        crate::occasion_population_closure::population_occasion_laplace_nll_closure_batched(
             model,
-            &replicate_population,
+            &replicate_populations,
             &capturing,
             &crate::occasion_population_closure::OccasionClosureSettings::default(),
             None,
         )?;
+    for result in batched {
+        let closure = result?;
         failed_subject_draws += closure.conditional_hessian.failed_subjects.len();
         for subject in &closure.gradient.subjects {
             if subject.values.len() != dimension {
@@ -579,21 +606,29 @@ pub fn monte_carlo_group_score_information(
     }
     let total_groups = group_labels.len();
 
-    for replicate in 0..samples {
-        let records: Vec<SimulatedRecord> = report
-            .records
-            .iter()
-            .filter(|r| r.replicate == replicate)
-            .cloned()
-            .collect();
-        let replicate_population = construct_replicate_population(population, &records)?;
-        let closure = match crate::group_population_closure::population_group_laplace_nll_closure(
-            model,
-            &replicate_population,
-            policy,
-            1e-4,
-            None,
-        ) {
+    // Issue #229: build every replicate's resimulated population up front so the per-group
+    // evaluations below can be issued as one dispatch across all replicates instead of `samples`
+    // separate ones (see `monte_carlo_score_information`'s own comment for the general rationale).
+    let replicate_populations: Vec<SegmentedPopulation> = (0..samples)
+        .map(|replicate| {
+            let records: Vec<SimulatedRecord> = report
+                .records
+                .iter()
+                .filter(|r| r.replicate == replicate)
+                .cloned()
+                .collect();
+            construct_replicate_population(population, &records)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let batched = crate::group_population_closure::population_group_laplace_nll_closure_batched(
+        model,
+        &replicate_populations,
+        policy,
+        1e-4,
+        None,
+    )?;
+    for result in batched {
+        let closure = match result {
             Ok(closure) => closure,
             Err(_) => {
                 failed_group_draws += total_groups;
@@ -707,28 +742,36 @@ pub fn monte_carlo_group_chain_score_information(
     let membership = mantra_engine::group_membership::resolve_group_membership(model, population)?;
     let total_units = mantra_engine::group_membership::group_chain_units(model, &membership).len();
 
-    for replicate in 0..samples {
-        let records: Vec<SimulatedRecord> = report
-            .records
-            .iter()
-            .filter(|r| r.replicate == replicate)
-            .cloned()
-            .collect();
-        let replicate_population = construct_replicate_population(population, &records)?;
-        let closure =
-            match crate::group_chain_population_closure::population_group_chain_laplace_nll_closure(
-                model,
-                &replicate_population,
-                policy,
-                1e-4,
-                None,
-            ) {
-                Ok(closure) => closure,
-                Err(_) => {
-                    failed_unit_draws += total_units;
-                    continue;
-                }
-            };
+    // Issue #229: build every replicate's resimulated population up front so the per-unit
+    // evaluations below can be issued as one dispatch across all replicates instead of `samples`
+    // separate ones (see `monte_carlo_score_information`'s own comment for the general rationale).
+    let replicate_populations: Vec<SegmentedPopulation> = (0..samples)
+        .map(|replicate| {
+            let records: Vec<SimulatedRecord> = report
+                .records
+                .iter()
+                .filter(|r| r.replicate == replicate)
+                .cloned()
+                .collect();
+            construct_replicate_population(population, &records)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let batched =
+        crate::group_chain_population_closure::population_group_chain_laplace_nll_closure_batched(
+            model,
+            &replicate_populations,
+            policy,
+            1e-4,
+            None,
+        )?;
+    for result in batched {
+        let closure = match result {
+            Ok(closure) => closure,
+            Err(_) => {
+                failed_unit_draws += total_units;
+                continue;
+            }
+        };
         for unit in &closure.unit_closures {
             if unit.conditional_gradient.len() != dimension
                 || unit.logdet_gradient.len() != dimension
@@ -856,21 +899,30 @@ pub fn monte_carlo_group_occasion_score_information(
     }
     let total_groups = group_labels.len();
 
-    for replicate in 0..samples {
-        let records: Vec<SimulatedRecord> = report
-            .records
-            .iter()
-            .filter(|r| r.replicate == replicate)
-            .cloned()
-            .collect();
-        let replicate_population = construct_replicate_population(population, &records)?;
-        let closure = match crate::group_occasion_population_closure::population_group_occasion_laplace_nll_closure(
+    // Issue #229: build every replicate's resimulated population up front so the per-group
+    // evaluations below can be issued as one dispatch across all replicates instead of `samples`
+    // separate ones (see `monte_carlo_score_information`'s own comment for the general rationale).
+    let replicate_populations: Vec<SegmentedPopulation> = (0..samples)
+        .map(|replicate| {
+            let records: Vec<SimulatedRecord> = report
+                .records
+                .iter()
+                .filter(|r| r.replicate == replicate)
+                .cloned()
+                .collect();
+            construct_replicate_population(population, &records)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let batched =
+        crate::group_occasion_population_closure::population_group_occasion_laplace_nll_closure_batched(
             model,
-            &replicate_population,
+            &replicate_populations,
             policy,
             1e-4,
             None,
-        ) {
+        )?;
+    for result in batched {
+        let closure = match result {
             Ok(closure) => closure,
             Err(_) => {
                 failed_group_draws += total_groups;
@@ -1053,6 +1105,41 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Issue #229: `monte_carlo_score_information` batches every Monte Carlo replicate's subject
+    /// evaluation into one rayon dispatch instead of one dispatch per replicate. This locks in the
+    /// property the whole fix depends on: bitwise-identical output regardless of `num_threads`,
+    /// matching this crate's own `..._is_bitwise_identical_across_thread_counts` convention for
+    /// every other population closure.
+    #[test]
+    fn monte_carlo_score_information_is_bitwise_identical_across_thread_counts() {
+        let (model, population) = test_fixture();
+
+        let single_threaded = monte_carlo_score_information(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(1),
+                ..RuntimePolicy::default()
+            },
+            9,
+            7,
+        )
+        .unwrap();
+        let multi_threaded = monte_carlo_score_information(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(4),
+                ..RuntimePolicy::default()
+            },
+            9,
+            7,
+        )
+        .unwrap();
+
+        assert_eq!(single_threaded, multi_threaded);
     }
 
     /// A minimal group-bearing fixture (one fixed effect, one eta, one group tier, additive-normal
@@ -1869,10 +1956,9 @@ mod tests {
         let plan = package.compile().unwrap();
         let (_, population) = test_fixture();
         let policy = RuntimePolicy::default();
-        let error =
-            monte_carlo_group_occasion_score_information(&plan, &population, &policy, 5, 1)
-                .err()
-                .unwrap();
+        let error = monte_carlo_group_occasion_score_information(&plan, &population, &policy, 5, 1)
+            .err()
+            .unwrap();
         assert!(error.to_string().contains("group-level"), "{error}");
     }
 }

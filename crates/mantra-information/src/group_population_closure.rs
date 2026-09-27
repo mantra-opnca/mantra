@@ -305,7 +305,7 @@ pub fn population_group_laplace_nll_closure(
         OmegaPrecomputedDerivatives::new(&model.group_chain[0].sigma_group)?;
 
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
-    let group_closures: Vec<GroupLaplaceClosure> = ordered
+    let group_closures: Vec<Result<GroupLaplaceClosure>> = ordered
         .par_iter()
         .map(|(label, subject_ids)| {
             let members: Vec<&SubjectEvents> = subject_ids
@@ -327,8 +327,26 @@ pub fn population_group_laplace_nll_closure(
                 warm_start.and_then(|cache| cache.seed_for(label)),
             )
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect();
+    // Re-derives today's exact fail-fast contract (first group's own error, others discarded) from
+    // the per-group `Result`s above -- kept as a separate step so the batched sibling below can
+    // reduce each population's own group results independently instead (issue #229).
+    let group_closures: Vec<GroupLaplaceClosure> =
+        group_closures.into_iter().collect::<Result<Vec<_>>>()?;
 
+    Ok(assemble_group_population_closure(theta_dim, group_closures))
+}
+
+/// Shared post-dispatch assembly for [`population_group_laplace_nll_closure`] and its batched
+/// sibling [`population_group_laplace_nll_closure_batched`] (issue #229): identical to that
+/// function's own body, factored out so a batched multi-population dispatch cannot silently
+/// diverge from the single-population path. Infallible: every group in `group_closures` has
+/// already succeeded by the time this is called.
+#[allow(clippy::needless_range_loop)]
+fn assemble_group_population_closure(
+    theta_dim: usize,
+    group_closures: Vec<GroupLaplaceClosure>,
+) -> GroupPopulationClosure {
     let mut objective = 0.0;
     let mut gradient = vec![0.0; theta_dim];
     let mut hessian = zero_matrix(theta_dim);
@@ -342,12 +360,116 @@ pub fn population_group_laplace_nll_closure(
         }
     }
 
-    Ok(GroupPopulationClosure {
+    GroupPopulationClosure {
         objective,
         gradient,
         hessian,
         group_closures,
-    })
+    }
+}
+
+/// Same per-group computation as [`population_group_laplace_nll_closure`], but over several
+/// independent replicate populations in **one** rayon dispatch instead of one dispatch per
+/// population (issue #229 -- see
+/// [`population_laplace_nll_implicit_adjoint_gradient_batched_cached`](
+/// crate::population_conditional_nll_closure::population_laplace_nll_implicit_adjoint_gradient_batched_cached)
+/// for the general rationale). Unlike that Shape-A sibling, this production path never honors
+/// `policy.num_threads` today (a separate, pre-existing gap, not fixed here) -- the batched
+/// version preserves that: always the ambient pool. `warm_start` applies identically to every
+/// replicate; every existing caller of this pattern (`monte_carlo_group_score_information`)
+/// already passes `None`.
+pub fn population_group_laplace_nll_closure_batched(
+    model: &ExecutableModelPlan,
+    populations: &[SegmentedPopulation],
+    policy: &RuntimePolicy,
+    logdet_step: f64,
+    warm_start: Option<&GroupModeCache>,
+) -> Result<Vec<Result<GroupPopulationClosure>>> {
+    require_single_group_tier(model, "population_group_laplace_nll_closure_batched")?;
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(
+            "population_group_laplace_nll_closure_batched needs a group-level block".into(),
+        ));
+    }
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let sigma_group_precomputed =
+        OmegaPrecomputedDerivatives::new(&model.group_chain[0].sigma_group)?;
+
+    // Population-major, group-order-minor (sorted label order, same as the single-population
+    // path's `BTreeMap` iteration): the exact order a sequential loop calling the
+    // single-population function once per population, in population order, would consume.
+    struct GroupWorkItem<'a> {
+        p_idx: usize,
+        label: &'a String,
+        members: Vec<&'a SubjectEvents>,
+    }
+    let mut per_population_membership = Vec::with_capacity(populations.len());
+    for population in populations {
+        let membership = resolve_group_membership(model, population)?;
+        let mut groups: BTreeMap<String, Vec<SubjectId>> = BTreeMap::new();
+        for (subject, path) in &membership.subject_group_path {
+            groups
+                .entry(path[0].clone())
+                .or_default()
+                .push(subject.clone());
+        }
+        let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+            .subjects
+            .iter()
+            .map(|subject| (&subject.subject, subject))
+            .collect();
+        per_population_membership.push((groups, subjects_by_id));
+    }
+    let mut work: Vec<GroupWorkItem> = Vec::new();
+    for (p_idx, (groups, subjects_by_id)) in per_population_membership.iter().enumerate() {
+        for (label, subject_ids) in groups {
+            let members: Vec<&SubjectEvents> = subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            work.push(GroupWorkItem {
+                p_idx,
+                label,
+                members,
+            });
+        }
+    }
+    let group_closures: Vec<(usize, Result<GroupLaplaceClosure>)> = work
+        .par_iter()
+        .map(|item| {
+            let result = group_laplace_closure(
+                model,
+                &item.members,
+                item.label,
+                policy,
+                logdet_step,
+                &omega_precomputed,
+                &sigma_group_precomputed,
+                warm_start.and_then(|cache| cache.seed_for(item.label)),
+            );
+            (item.p_idx, result)
+        })
+        .collect();
+
+    let mut per_population: Vec<Vec<Result<GroupLaplaceClosure>>> =
+        (0..populations.len()).map(|_| Vec::new()).collect();
+    for (p_idx, result) in group_closures {
+        per_population[p_idx].push(result);
+    }
+
+    Ok(per_population
+        .into_iter()
+        .map(|results| {
+            let group_closures = results.into_iter().collect::<Result<Vec<_>>>()?;
+            Ok(assemble_group_population_closure(theta_dim, group_closures))
+        })
+        .collect())
 }
 
 /// The population-level reduction (see the module doc): `objective` is the sum of every group's
@@ -741,5 +863,31 @@ mod tests {
         assert_eq!(single_threaded.objective, multi_threaded.objective);
         assert_eq!(single_threaded.gradient, multi_threaded.gradient);
         assert_eq!(single_threaded.hessian, multi_threaded.hessian);
+    }
+
+    /// Issue #229: `population_group_laplace_nll_closure_batched` dispatches several populations'
+    /// group evaluations in one rayon call instead of one call per population. Locks in the
+    /// property the fix depends on: the batched call over N populations reproduces exactly what
+    /// calling the single-population function N times, in order, gives.
+    #[test]
+    fn batched_matches_sequential_calls() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let populations = vec![population.clone(), population.clone(), population];
+
+        let sequential: Vec<GroupPopulationClosure> = populations
+            .iter()
+            .map(|population| {
+                population_group_laplace_nll_closure(&model, population, &policy, 1e-4, None)
+                    .unwrap()
+            })
+            .collect();
+        let batched: Vec<GroupPopulationClosure> =
+            population_group_laplace_nll_closure_batched(&model, &populations, &policy, 1e-4, None)
+                .unwrap()
+                .into_iter()
+                .map(|result| result.unwrap())
+                .collect();
+        assert_eq!(sequential, batched);
     }
 }

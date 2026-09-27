@@ -7,6 +7,7 @@ use population_conditional_nll_closure::all_subjects_failed_error;
 pub use population_conditional_nll_closure::{
     population_conditional_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_adjoint_gradient,
+    population_laplace_nll_implicit_adjoint_gradient_batched_cached,
     population_laplace_nll_implicit_adjoint_gradient_cached,
     population_laplace_nll_implicit_function_theorem_closure,
     population_laplace_nll_implicit_function_theorem_closure_cached,
@@ -31,27 +32,29 @@ pub use population_conditional_nll_closure::{
 mod occasion_population_closure;
 pub use occasion_population_closure::{
     occasion_model_at_theta, occasion_theta_coordinates, population_occasion_laplace_nll_closure,
-    subject_occasion_laplace_closure, LogdetGradientCandidate, OccasionClosureSettings,
-    OccasionPopulationClosure, SubjectOccasionLaplaceClosure,
+    population_occasion_laplace_nll_closure_batched, subject_occasion_laplace_closure,
+    LogdetGradientCandidate, OccasionClosureSettings, OccasionPopulationClosure,
+    SubjectOccasionLaplaceClosure,
 };
 
 mod group_population_closure;
 pub use group_population_closure::{
     group_model_at_theta, group_theta_coordinates, population_group_laplace_nll_closure,
-    GroupLaplaceClosure, GroupPopulationClosure,
+    population_group_laplace_nll_closure_batched, GroupLaplaceClosure, GroupPopulationClosure,
 };
 
 mod group_chain_population_closure;
 pub use group_chain_population_closure::{
     group_chain_model_at_theta, group_chain_theta_coordinates, group_chain_theta_parameter_names,
-    population_group_chain_laplace_nll_closure, GroupChainLaplaceClosure,
-    GroupChainPopulationClosure,
+    population_group_chain_laplace_nll_closure, population_group_chain_laplace_nll_closure_batched,
+    GroupChainLaplaceClosure, GroupChainPopulationClosure,
 };
 
 mod group_occasion_population_closure;
 pub use group_occasion_population_closure::{
     group_occasion_model_at_theta, group_occasion_theta_coordinates,
-    population_group_occasion_laplace_nll_closure, GroupOccasionLaplaceClosure,
+    population_group_occasion_laplace_nll_closure,
+    population_group_occasion_laplace_nll_closure_batched, GroupOccasionLaplaceClosure,
     GroupOccasionPopulationClosure,
 };
 
@@ -84,6 +87,7 @@ pub use group_occasion_information::{
 mod mixture_information;
 pub use mixture_information::{
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
+    population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_cached,
     population_mixture_laplace_nll_implicit_function_theorem_closure_with_sensitivities_cached,
     PopulationMixtureAdjointGradient, PopulationMixtureAdjointWeightBlock,
@@ -1906,8 +1910,7 @@ fn fixed_effect_expected_fim_decomposition(
                 model,
                 "fixed_effect_expected_fim_decomposition",
             )?;
-            let single_tier =
-                model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
+            let single_tier = model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
             if single_tier {
                 if at_conditional_modes {
                     group_information::group_fixed_information_at_conditional_modes_decomposition(
@@ -2038,16 +2041,15 @@ fn variance_component_expected_information_decomposition(
                     values[residual_start + i][residual_start + j] = blocks.residual[i][j];
                 }
             }
-            let mut set_cross =
-                |rs: usize, rn: usize, cs: usize, cn: usize, block: &[Vec<f64>]| {
-                    for i in 0..rn {
-                        for j in 0..cn {
-                            let value = block[i][j];
-                            values[rs + i][cs + j] = value;
-                            values[cs + j][rs + i] = value;
-                        }
+            let mut set_cross = |rs: usize, rn: usize, cs: usize, cn: usize, block: &[Vec<f64>]| {
+                for i in 0..rn {
+                    for j in 0..cn {
+                        let value = block[i][j];
+                        values[rs + i][cs + j] = value;
+                        values[cs + j][rs + i] = value;
                     }
-                };
+                }
+            };
             set_cross(0, o, pi_start, k, &blocks.omega_pi_cross);
             set_cross(0, o, rho_start, u, &blocks.omega_rho_cross);
             set_cross(0, o, residual_start, r, &blocks.omega_residual_cross);
@@ -2068,8 +2070,7 @@ fn variance_component_expected_information_decomposition(
                 model,
                 "variance_component_expected_information_decomposition",
             )?;
-            let single_tier =
-                model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
+            let single_tier = model.group_chain.len() == 1 && model.group_chain[0].parent.is_none();
             if single_tier {
                 let blocks = group_information::group_expected_information_blocks_cached(
                     model, population, policy, step,
@@ -2107,12 +2108,19 @@ fn variance_component_expected_information_decomposition(
                     };
                 set_cross(0, o, sigma_start, t, &blocks.omega_sigma_group_cross);
                 set_cross(0, o, residual_start, r, &blocks.omega_residual_cross);
-                set_cross(sigma_start, t, residual_start, r, &blocks.sigma_group_residual_cross);
+                set_cross(
+                    sigma_start,
+                    t,
+                    residual_start,
+                    r,
+                    &blocks.sigma_group_residual_cross,
+                );
                 (values, Vec::new(), Vec::new(), blocks.regularization, true)
             } else {
-                let blocks = group_chain_information::group_chain_expected_information_blocks_cached(
-                    model, population, policy, step,
-                )?;
+                let blocks =
+                    group_chain_information::group_chain_expected_information_blocks_cached(
+                        model, population, policy, step,
+                    )?;
                 (
                     blocks.variance_component_information,
                     Vec::new(),
@@ -2123,9 +2131,10 @@ fn variance_component_expected_information_decomposition(
             }
         }
         (true, true) => {
-            let blocks = group_occasion_information::group_occasion_expected_information_blocks_cached(
-                model, population, policy, step,
-            )?;
+            let blocks =
+                group_occasion_information::group_occasion_expected_information_blocks_cached(
+                    model, population, policy, step,
+                )?;
             let o = blocks.omega.len();
             let k = blocks.pi.len();
             let u = blocks.rho.len();
@@ -2162,16 +2171,15 @@ fn variance_component_expected_information_decomposition(
                     values[residual_start + i][residual_start + j] = blocks.residual[i][j];
                 }
             }
-            let mut set_cross =
-                |rs: usize, rn: usize, cs: usize, cn: usize, block: &[Vec<f64>]| {
-                    for i in 0..rn {
-                        for j in 0..cn {
-                            let value = block[i][j];
-                            values[rs + i][cs + j] = value;
-                            values[cs + j][rs + i] = value;
-                        }
+            let mut set_cross = |rs: usize, rn: usize, cs: usize, cn: usize, block: &[Vec<f64>]| {
+                for i in 0..rn {
+                    for j in 0..cn {
+                        let value = block[i][j];
+                        values[rs + i][cs + j] = value;
+                        values[cs + j][rs + i] = value;
                     }
-                };
+                }
+            };
             set_cross(0, o, pi_start, k, &blocks.omega_pi_cross);
             set_cross(0, o, rho_start, u, &blocks.omega_rho_cross);
             set_cross(0, o, sigma_start, t, &blocks.omega_sigma_group_cross);
@@ -2181,7 +2189,13 @@ fn variance_component_expected_information_decomposition(
             set_cross(pi_start, k, residual_start, r, &blocks.pi_residual_cross);
             set_cross(rho_start, u, sigma_start, t, &blocks.rho_sigma_group_cross);
             set_cross(rho_start, u, residual_start, r, &blocks.rho_residual_cross);
-            set_cross(sigma_start, t, residual_start, r, &blocks.sigma_group_residual_cross);
+            set_cross(
+                sigma_start,
+                t,
+                residual_start,
+                r,
+                &blocks.sigma_group_residual_cross,
+            );
             (values, Vec::new(), Vec::new(), blocks.regularization, true)
         }
     };
@@ -3386,8 +3400,8 @@ mod tests {
             InformationKind::FixedEffectExpectedFimAtLatentZero,
             InformationKind::FixedEffectConditionalGaussNewtonLatentModes,
         ] {
-            let error = information_decomposition(kind, &model, &population, &policy, 1e-4)
-                .unwrap_err();
+            let error =
+                information_decomposition(kind, &model, &population, &policy, 1e-4).unwrap_err();
             assert!(
                 matches!(error, MantraError::Validation(ref message) if message.contains("IndividualExpectedFimAtEtaZero")),
                 "{kind:?}: {error}"
@@ -3418,12 +3432,12 @@ mod tests {
             .unwrap()
             .document;
             let population = mantra_data::compile_event_document(&document).unwrap();
-            let direct =
-                occasion_information::occasion_fixed_information_at_zero_decomposition(
-                    &model, &population,
-                )
-                .unwrap()
-                .0;
+            let direct = occasion_information::occasion_fixed_information_at_zero_decomposition(
+                &model,
+                &population,
+            )
+            .unwrap()
+            .0;
             let via_dispatch = information_decomposition(
                 InformationKind::FixedEffectExpectedFimAtLatentZero,
                 &model,
@@ -3441,7 +3455,10 @@ mod tests {
             let (model, population) = group_fixture();
             let direct =
                 group_information::group_fixed_information_at_conditional_modes_decomposition(
-                    &model, &population, &policy, None,
+                    &model,
+                    &population,
+                    &policy,
+                    None,
                 )
                 .unwrap()
                 .0;
@@ -3464,7 +3481,8 @@ mod tests {
             assert_eq!(model.group_chain.len(), 2);
             let direct =
                 group_chain_information::group_chain_fixed_information_at_zero_decomposition(
-                    &model, &population,
+                    &model,
+                    &population,
                 )
                 .unwrap()
                 .0;
@@ -3484,7 +3502,8 @@ mod tests {
             let (model, population) = group_occasion_fixture();
             let direct =
                 group_occasion_information::group_occasion_fixed_information_at_zero_decomposition(
-                    &model, &population,
+                    &model,
+                    &population,
                 )
                 .unwrap()
                 .0;

@@ -114,6 +114,8 @@ In accordance with MANTRA's scientific invariants (*"Estimator failures and fail
 For full strong scaling sweeps across thread counts (1, 2, 4, 8, 14 cores), speedup curves, parallel efficiency, and proof of bitwise numerical invariance between single-core and multi-threaded execution, see the dedicated validation layer:
 - **[validation/parallel/README.md](../parallel/README.md)**
 
+This cohort doesn't exercise a `MonteCarloScore`-tagged likelihood (no closed-form Fisher weight), so it doesn't cover issue [#229](https://github.com/jprybylski/mantra/issues/229)'s dispatch-granularity fix to `monte_carlo_score_information` and its siblings — that fix's own before/after evidence is in `validation/hidden_markov_likelihoods/README.md`, cross-referenced from `validation/parallel/README.md` §item 4.
+
 ---
 
 ## 5. Reproducibility

@@ -2144,7 +2144,23 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
     } else {
         evaluate_all()
     };
+    assemble_population_laplace_adjoint_gradient(
+        model, population, &names, theta_dim, policy, results,
+    )
+}
 
+/// Shared post-dispatch assembly for [`population_laplace_nll_implicit_adjoint_gradient_cached`]
+/// and its batched sibling [`population_laplace_nll_implicit_adjoint_gradient_batched_cached`]
+/// (issue #229): identical to that function's own body, factored out so a batched multi-population
+/// dispatch cannot silently diverge from the single-population path.
+fn assemble_population_laplace_adjoint_gradient(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    names: &[String],
+    theta_dim: usize,
+    policy: &RuntimePolicy,
+    results: Vec<(SubjectId, Result<SubjectLaplaceAdjointGradient>)>,
+) -> Result<PopulationLaplaceAdjointGradient> {
     let mut accepted = Vec::new();
     let mut failed_subjects = Vec::new();
     let mut failures = Vec::new();
@@ -2196,7 +2212,7 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
     let gradient = PopulationGradientDecomposition {
         gradient: PopulationGradientVector {
             kind: PopulationGradientKind::PopulationLaplaceNllGradientViaImplicitAdjoint,
-            parameters: names,
+            parameters: names.to_vec(),
             chart: "parameter-domain charts (fixed effects); log-positive (residual parameters); log-cholesky (Omega)".into(),
             expectation: "none - exact total derivative of the full laplace_nll objective at the realized data and current theta".into(),
             random_effect_treatment: "conditional modes differentiated exactly through one adjoint solve per subject; Laplace log-determinant included; no d(eta_hat)/d(theta) matrix or population Hessian formed".into(),
@@ -2219,6 +2235,84 @@ pub fn population_laplace_nll_implicit_adjoint_gradient_cached(
         damped_subjects,
         subjects,
     })
+}
+
+/// Same per-subject computation as [`population_laplace_nll_implicit_adjoint_gradient_cached`],
+/// but over several independent replicate populations in **one** rayon dispatch instead of one
+/// dispatch per population (issue #229: a caller looping over many replicates and calling the
+/// single-population function once per replicate pays that many separate dispatch/join overheads
+/// for what may be a small per-population subject count — the fixed cost of scheduling then
+/// dominates over the actual work). `cache` applies identically to every replicate; every existing
+/// caller of this pattern (`monte_carlo_score_information`) already passes `None`, since
+/// independent Monte Carlo replicates share no warm-start state.
+pub fn population_laplace_nll_implicit_adjoint_gradient_batched_cached(
+    model: &ExecutableModelPlan,
+    populations: &[SegmentedPopulation],
+    policy: &RuntimePolicy,
+    cache: Option<&SubjectModeCache>,
+) -> Result<Vec<Result<PopulationLaplaceAdjointGradient>>> {
+    mantra_engine::reject_population_mixture_for_information(
+        model,
+        "population_laplace_nll_implicit_adjoint_gradient_batched_cached",
+    )?;
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+
+    // Population-major, subject-minor: the exact order a sequential loop calling the
+    // single-population function once per population, in population order, would consume.
+    let mut work: Vec<(usize, usize)> = Vec::new();
+    for (p_idx, population) in populations.iter().enumerate() {
+        for s_idx in 0..population.subjects.len() {
+            work.push((p_idx, s_idx));
+        }
+    }
+    let evaluate_all = || {
+        work.par_iter()
+            .map(|&(p_idx, s_idx)| {
+                let subject = &populations[p_idx].subjects[s_idx];
+                let subject_id = subject.subject.clone();
+                let result = subject_laplace_implicit_adjoint_gradient_with_precomputed_cached(
+                    model,
+                    subject,
+                    policy,
+                    &precomputed,
+                    cache,
+                );
+                (p_idx, subject_id, result)
+            })
+            .collect::<Vec<_>>()
+    };
+    let results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)
+    } else {
+        evaluate_all()
+    };
+
+    // Rayon's indexed `collect` preserves input order, so this is a plain partition by
+    // population index, not a resort -- it reproduces exactly what calling the single-population
+    // dispatch once per population, in population order, would give.
+    let mut per_population: Vec<Vec<(SubjectId, Result<SubjectLaplaceAdjointGradient>)>> =
+        (0..populations.len()).map(|_| Vec::new()).collect();
+    for (p_idx, subject_id, result) in results {
+        per_population[p_idx].push((subject_id, result));
+    }
+
+    Ok(per_population
+        .into_iter()
+        .zip(populations)
+        .map(|(results, population)| {
+            assemble_population_laplace_adjoint_gradient(
+                model, population, &names, theta_dim, policy, results,
+            )
+        })
+        .collect())
 }
 
 /// Issue #154: `evaluate_subject_seeded`'s `converged` flag must not be silently discarded by
@@ -3342,6 +3436,45 @@ mod tests {
                     "source/replica cross-term Hessian slice must be exactly zero, ({c}, {e})"
                 );
             }
+        }
+    }
+
+    /// Issue #229: `population_laplace_nll_implicit_adjoint_gradient_batched_cached` dispatches
+    /// several populations' subject evaluations in one rayon call instead of one call per
+    /// population. Locks in the property the fix depends on: the batched call over N populations
+    /// reproduces exactly what calling the single-population function N times, in order, gives --
+    /// at `num_threads: None`, `Some(1)`, and `Some(4)`.
+    #[test]
+    fn batched_adjoint_gradient_matches_sequential_calls_across_thread_counts() {
+        let (model, population) = generic_ode_fixture();
+        let populations = vec![population.clone(), population.clone(), population];
+
+        for num_threads in [None, Some(1), Some(4)] {
+            let policy = RuntimePolicy {
+                num_threads,
+                ..RuntimePolicy::default()
+            };
+            let sequential: Vec<PopulationLaplaceAdjointGradient> = populations
+                .iter()
+                .map(|population| {
+                    population_laplace_nll_implicit_adjoint_gradient_cached(
+                        &model, population, &policy, None,
+                    )
+                    .unwrap()
+                })
+                .collect();
+            let batched: Vec<PopulationLaplaceAdjointGradient> =
+                population_laplace_nll_implicit_adjoint_gradient_batched_cached(
+                    &model,
+                    &populations,
+                    &policy,
+                    None,
+                )
+                .unwrap()
+                .into_iter()
+                .map(|result| result.unwrap())
+                .collect();
+            assert_eq!(sequential, batched, "num_threads = {num_threads:?}");
         }
     }
 }

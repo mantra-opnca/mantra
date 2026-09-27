@@ -368,7 +368,7 @@ pub fn population_group_chain_laplace_nll_closure(
 
     let mut ordered = units;
     ordered.sort_by(|a, b| a.root_label.cmp(&b.root_label));
-    let unit_closures: Vec<GroupChainLaplaceClosure> = ordered
+    let unit_closures: Vec<Result<GroupChainLaplaceClosure>> = ordered
         .par_iter()
         .map(|unit| {
             let members: Vec<&SubjectEvents> = unit
@@ -393,8 +393,29 @@ pub fn population_group_chain_laplace_nll_closure(
                 warm_start.and_then(|cache| cache.seed_for(&unit.root_label)),
             )
         })
-        .collect::<Result<Vec<_>>>()?;
+        .collect();
+    // Re-derives today's exact fail-fast contract from the per-unit `Result`s above -- kept as a
+    // separate step so the batched sibling below can reduce each population's own unit results
+    // independently instead (issue #229).
+    let unit_closures: Vec<GroupChainLaplaceClosure> =
+        unit_closures.into_iter().collect::<Result<Vec<_>>>()?;
 
+    Ok(assemble_group_chain_population_closure(
+        theta_dim,
+        unit_closures,
+    ))
+}
+
+/// Shared post-dispatch assembly for [`population_group_chain_laplace_nll_closure`] and its
+/// batched sibling [`population_group_chain_laplace_nll_closure_batched`] (issue #229): identical
+/// to that function's own body, factored out so a batched multi-population dispatch cannot
+/// silently diverge from the single-population path. Infallible: every unit in `unit_closures` has
+/// already succeeded by the time this is called.
+#[allow(clippy::needless_range_loop)]
+fn assemble_group_chain_population_closure(
+    theta_dim: usize,
+    unit_closures: Vec<GroupChainLaplaceClosure>,
+) -> GroupChainPopulationClosure {
     let mut objective = 0.0;
     let mut gradient = vec![0.0; theta_dim];
     let mut hessian = zero_matrix(theta_dim);
@@ -408,12 +429,129 @@ pub fn population_group_chain_laplace_nll_closure(
         }
     }
 
-    Ok(GroupChainPopulationClosure {
+    GroupChainPopulationClosure {
         objective,
         gradient,
         hessian,
         unit_closures,
-    })
+    }
+}
+
+/// Same per-unit computation as [`population_group_chain_laplace_nll_closure`], but over several
+/// independent replicate populations in **one** rayon dispatch instead of one dispatch per
+/// population (issue #229 -- see
+/// [`population_laplace_nll_implicit_adjoint_gradient_batched_cached`](
+/// crate::population_conditional_nll_closure::population_laplace_nll_implicit_adjoint_gradient_batched_cached)
+/// for the general rationale). Unlike that Shape-A sibling, this production path never honors
+/// `policy.num_threads` today (a separate, pre-existing gap, not fixed here) -- the batched
+/// version preserves that: always the ambient pool. `warm_start` applies identically to every
+/// replicate; every existing caller of this pattern (`monte_carlo_group_chain_score_information`)
+/// already passes `None`.
+pub fn population_group_chain_laplace_nll_closure_batched(
+    model: &ExecutableModelPlan,
+    populations: &[SegmentedPopulation],
+    policy: &RuntimePolicy,
+    logdet_step: f64,
+    warm_start: Option<&GroupChainModeCache>,
+) -> Result<Vec<Result<GroupChainPopulationClosure>>> {
+    require_connected_group_tree(model, "population_group_chain_laplace_nll_closure_batched")?;
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(
+            "population_group_chain_laplace_nll_closure_batched needs a group-level block".into(),
+        ));
+    }
+    let names = group_chain_theta_parameter_names(model);
+    let theta_dim = names.len();
+    let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let tier_precomputed: Vec<OmegaPrecomputedDerivatives> = model
+        .group_chain
+        .iter()
+        .map(|tier| OmegaPrecomputedDerivatives::new(&tier.sigma_group))
+        .collect::<Result<_>>()?;
+
+    struct UnitWorkItem<'a> {
+        p_idx: usize,
+        unit: &'a GroupChainUnit,
+        subject_paths: &'a BTreeMap<SubjectId, Vec<String>>,
+        members: Vec<&'a SubjectEvents>,
+    }
+    struct PopulationMembership {
+        units: Vec<GroupChainUnit>,
+        subject_paths: BTreeMap<SubjectId, Vec<String>>,
+    }
+    let mut per_population_membership = Vec::with_capacity(populations.len());
+    for population in populations {
+        let membership = resolve_group_membership(model, population)?;
+        let mut units = group_chain_units(model, &membership);
+        units.sort_by(|a, b| a.root_label.cmp(&b.root_label));
+        per_population_membership.push(PopulationMembership {
+            units,
+            subject_paths: membership.subject_group_path,
+        });
+    }
+    // Population-major, unit-order-minor (sorted `root_label` order, same as the
+    // single-population path): the exact order a sequential loop calling the single-population
+    // function once per population, in population order, would consume.
+    let mut work: Vec<UnitWorkItem> = Vec::new();
+    for (p_idx, population) in populations.iter().enumerate() {
+        let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+            .subjects
+            .iter()
+            .map(|subject| (&subject.subject, subject))
+            .collect();
+        for unit in &per_population_membership[p_idx].units {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            work.push(UnitWorkItem {
+                p_idx,
+                unit,
+                subject_paths: &per_population_membership[p_idx].subject_paths,
+                members,
+            });
+        }
+    }
+    let unit_closures: Vec<(usize, Result<GroupChainLaplaceClosure>)> = work
+        .par_iter()
+        .map(|item| {
+            let result = group_chain_laplace_closure(
+                model,
+                item.unit,
+                item.subject_paths,
+                &item.members,
+                policy,
+                logdet_step,
+                &omega_precomputed,
+                &tier_precomputed,
+                theta_dim,
+                warm_start.and_then(|cache| cache.seed_for(&item.unit.root_label)),
+            );
+            (item.p_idx, result)
+        })
+        .collect();
+
+    let mut per_population: Vec<Vec<Result<GroupChainLaplaceClosure>>> =
+        (0..populations.len()).map(|_| Vec::new()).collect();
+    for (p_idx, result) in unit_closures {
+        per_population[p_idx].push(result);
+    }
+
+    Ok(per_population
+        .into_iter()
+        .map(|results| {
+            let unit_closures = results.into_iter().collect::<Result<Vec<_>>>()?;
+            Ok(assemble_group_chain_population_closure(
+                theta_dim,
+                unit_closures,
+            ))
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -736,5 +874,37 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Issue #229: `population_group_chain_laplace_nll_closure_batched` dispatches several
+    /// populations' unit evaluations in one rayon call instead of one call per population. Locks
+    /// in the property the fix depends on: the batched call over N populations reproduces exactly
+    /// what calling the single-population function N times, in order, gives.
+    #[test]
+    fn batched_matches_sequential_calls() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let populations = vec![population.clone(), population.clone(), population];
+
+        let sequential: Vec<GroupChainPopulationClosure> = populations
+            .iter()
+            .map(|population| {
+                population_group_chain_laplace_nll_closure(&model, population, &policy, 1e-4, None)
+                    .unwrap()
+            })
+            .collect();
+        let batched: Vec<GroupChainPopulationClosure> =
+            population_group_chain_laplace_nll_closure_batched(
+                &model,
+                &populations,
+                &policy,
+                1e-4,
+                None,
+            )
+            .unwrap()
+            .into_iter()
+            .map(|result| result.unwrap())
+            .collect();
+        assert_eq!(sequential, batched);
     }
 }

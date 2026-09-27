@@ -297,14 +297,14 @@ fn population_mixture_closure_cached(
     let names = theta_parameter_names(model);
     let theta_dim = names.len();
 
-    let evaluate_all = || -> Result<Vec<(SubjectId, SubjectMixtureClosure)>> {
+    let evaluate_all = || -> Vec<(SubjectId, Result<SubjectMixtureClosure>)> {
         population
             .subjects
             .par_iter()
             .map(|subject| {
                 let closure =
-                    subject_mixture_closure(model, mixture, subject, policy, theta_dim, cache)?;
-                Ok((subject.subject.clone(), closure))
+                    subject_mixture_closure(model, mixture, subject, policy, theta_dim, cache);
+                (subject.subject.clone(), closure)
             })
             .collect()
     };
@@ -315,11 +315,35 @@ fn population_mixture_closure_cached(
             .map_err(|error| {
                 MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
             })?;
-        pool.install(evaluate_all)?
+        pool.install(evaluate_all)
     } else {
-        evaluate_all()?
+        evaluate_all()
     };
+    // Re-derives today's exact fail-fast contract (any subject's own error aborts the whole call)
+    // from the per-subject `Result`s above -- kept as a separate step so the batched sibling below
+    // can reduce each population's own subject results independently instead (issue #229).
+    let results: Vec<(SubjectId, SubjectMixtureClosure)> = results
+        .into_iter()
+        .map(|(id, result)| result.map(|closure| (id, closure)))
+        .collect::<Result<Vec<_>>>()?;
+    assemble_population_mixture_closure(model, mixture, population, &names, theta_dim, results)
+}
 
+/// Shared post-dispatch assembly for [`population_mixture_closure_cached`] and its batched
+/// sibling [`population_mixture_closure_batched_cached`] (issue #229): identical to that
+/// function's own body, factored out so a batched multi-population dispatch cannot silently
+/// diverge from the single-population path.
+fn assemble_population_mixture_closure(
+    model: &ExecutableModelPlan,
+    mixture: &PopulationMixture,
+    population: &SegmentedPopulation,
+    names: &[String],
+    theta_dim: usize,
+    results: Vec<(SubjectId, SubjectMixtureClosure)>,
+) -> Result<(
+    PopulationMixtureClosure,
+    Vec<(SubjectId, SubjectMixtureClosure)>,
+)> {
     let num_classes = mixture.classes.len();
     let mut gradient_values = vec![0.0; theta_dim];
     let mut hessian_values = zero_matrix(theta_dim);
@@ -398,7 +422,7 @@ conditional likelihood, per class; not separately decomposed by record for this 
     let gradient = PopulationGradientDecomposition {
         gradient: PopulationGradientVector {
             kind: PopulationGradientKind::PopulationMixtureLaplaceNllGradient,
-            parameters: names.clone(),
+            parameters: names.to_vec(),
             chart: chart.clone(),
             expectation:
                 "none - exact total derivative of the class-marginalized (population_mixture) \
@@ -419,7 +443,7 @@ Laplace NLL objective at the realized data and current theta"
     let hessian = InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::PopulationMixtureLaplaceNllObservedHessian,
-            parameters: names,
+            parameters: names.to_vec(),
             chart,
             expectation: "none - exact total derivative (observed curvature) of the \
 class-marginalized (population_mixture) Laplace NLL objective at the realized data and current \
@@ -527,6 +551,83 @@ theta"
     ))
 }
 
+/// Same per-subject computation as [`population_mixture_closure_cached`], but over several
+/// independent replicate populations in one rayon dispatch instead of one dispatch per population
+/// (issue #229). Each returned entry corresponds to one input population, in order; a population
+/// whose own subject dispatch or assembly failed is that entry's own `Err`, independent of every
+/// other population -- a failure in one replicate does not abort the batch.
+#[allow(clippy::type_complexity)]
+fn population_mixture_closure_batched_cached(
+    model: &ExecutableModelPlan,
+    populations: &[SegmentedPopulation],
+    policy: &RuntimePolicy,
+    cache: Option<&MixtureModeCache>,
+    caller: &str,
+) -> Result<
+    Vec<
+        Result<(
+            PopulationMixtureClosure,
+            Vec<(SubjectId, SubjectMixtureClosure)>,
+        )>,
+    >,
+> {
+    let mixture = model.population_mixture.as_ref().ok_or_else(|| {
+        MantraError::Unsupported(format!("{caller} needs a population_mixture-bearing plan"))
+    })?;
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+
+    // Population-major, subject-minor: the exact order a sequential loop calling the
+    // single-population function once per population, in population order, would consume.
+    let mut work: Vec<(usize, usize)> = Vec::new();
+    for (p_idx, population) in populations.iter().enumerate() {
+        for s_idx in 0..population.subjects.len() {
+            work.push((p_idx, s_idx));
+        }
+    }
+    let evaluate_all = || -> Vec<(usize, SubjectId, Result<SubjectMixtureClosure>)> {
+        work.par_iter()
+            .map(|&(p_idx, s_idx)| {
+                let subject = &populations[p_idx].subjects[s_idx];
+                let closure =
+                    subject_mixture_closure(model, mixture, subject, policy, theta_dim, cache);
+                (p_idx, subject.subject.clone(), closure)
+            })
+            .collect()
+    };
+    let results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|error| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {error}"))
+            })?;
+        pool.install(evaluate_all)
+    } else {
+        evaluate_all()
+    };
+
+    let mut per_population: Vec<Vec<(SubjectId, Result<SubjectMixtureClosure>)>> =
+        (0..populations.len()).map(|_| Vec::new()).collect();
+    for (p_idx, subject_id, result) in results {
+        per_population[p_idx].push((subject_id, result));
+    }
+
+    Ok(per_population
+        .into_iter()
+        .zip(populations)
+        .map(|(results, population)| {
+            let results: Vec<(SubjectId, SubjectMixtureClosure)> = results
+                .into_iter()
+                .map(|(id, result)| result.map(|closure| (id, closure)))
+                .collect::<Result<Vec<_>>>()?;
+            assemble_population_mixture_closure(
+                model, mixture, population, &names, theta_dim, results,
+            )
+        })
+        .collect())
+}
+
 /// Exact population-level gradient and curvature of the class-marginalized `laplace_nll`
 /// objective for a `population_mixture`-bearing plan, summed additively across subjects — the
 /// mixture analogue of `population_laplace_nll_implicit_function_theorem_closure_cached_with_unconverged`.
@@ -551,6 +652,33 @@ pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
         "population_mixture_laplace_nll_implicit_function_theorem_closure_cached",
     )?;
     Ok(closure)
+}
+
+/// Same per-subject computation as
+/// [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`], but over several
+/// independent replicate populations in **one** rayon dispatch instead of one dispatch per
+/// population (issue #229 -- see
+/// [`population_laplace_nll_implicit_adjoint_gradient_batched_cached`](
+/// crate::population_conditional_nll_closure::population_laplace_nll_implicit_adjoint_gradient_batched_cached)
+/// for the general rationale). `cache` applies identically to every replicate; every existing
+/// caller of this pattern (`monte_carlo_score_information`'s mixture branch) already passes
+/// `None`.
+pub fn population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached(
+    model: &ExecutableModelPlan,
+    populations: &[SegmentedPopulation],
+    policy: &RuntimePolicy,
+    cache: Option<&MixtureModeCache>,
+) -> Result<Vec<Result<PopulationMixtureClosure>>> {
+    Ok(population_mixture_closure_batched_cached(
+        model,
+        populations,
+        policy,
+        cache,
+        "population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached",
+    )?
+    .into_iter()
+    .map(|result| result.map(|(closure, _results)| closure))
+    .collect())
 }
 
 /// Same as [`population_mixture_laplace_nll_implicit_function_theorem_closure_cached`], but also
@@ -1710,6 +1838,57 @@ subject={subject_value}, population={population_value}"
         ) {
             Err(MantraError::Unsupported(_)) => {}
             other => panic!("expected an explicit rejection, got {other:?}"),
+        }
+    }
+
+    /// Issue #229: `population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached`
+    /// dispatches several populations' subject evaluations in one rayon call instead of one call
+    /// per population. Locks in the property the fix depends on: the batched call over N
+    /// populations reproduces exactly what calling the single-population function N times, in
+    /// order, gives -- at `num_threads: None`, `Some(1)`, and `Some(4)`.
+    #[test]
+    fn batched_matches_sequential_calls_across_thread_counts() {
+        let model = mixture_fixture();
+        let population = mixture_population();
+        let populations = vec![population.clone(), population.clone(), population];
+
+        for num_threads in [None, Some(1), Some(4)] {
+            let policy = RuntimePolicy {
+                num_threads,
+                ..RuntimePolicy::default()
+            };
+            let sequential: Vec<(Vec<f64>, Vec<Vec<f64>>)> = populations
+                .iter()
+                .map(|population| {
+                    let closure =
+                        population_mixture_laplace_nll_implicit_function_theorem_closure_cached(
+                            &model, population, &policy, None,
+                        )
+                        .unwrap();
+                    (
+                        closure.gradient.gradient.values,
+                        closure.hessian.information.values,
+                    )
+                })
+                .collect();
+            let batched: Vec<(Vec<f64>, Vec<Vec<f64>>)> =
+                population_mixture_laplace_nll_implicit_function_theorem_closure_batched_cached(
+                    &model,
+                    &populations,
+                    &policy,
+                    None,
+                )
+                .unwrap()
+                .into_iter()
+                .map(|result| {
+                    let closure = result.unwrap();
+                    (
+                        closure.gradient.gradient.values,
+                        closure.hessian.information.values,
+                    )
+                })
+                .collect();
+            assert_eq!(sequential, batched, "num_threads = {num_threads:?}");
         }
     }
 }

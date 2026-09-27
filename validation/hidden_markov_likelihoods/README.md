@@ -109,7 +109,21 @@ Every row above except "recovery through the default `Rtr`" is also exercised ev
 fit alone costing ~115s of `examples/hidden_markov_evidence.rs`'s ~119s total (profiled: almost
 entirely inside `fit_rtr_with_hessian_action`'s Monte Carlo metric assembly, expected since this
 likelihood has no per-record Fisher weight), so `just validation` no longer regenerates this file's
-evidence/plots inline — run `just hidden-markov-evidence-full` on demand instead.
+evidence/plots inline — run `just hidden-markov-evidence-full` on demand instead. Issue #229 then
+profiled *why* that assembly was expensive: `monte_carlo_score_information` ran its 16 Monte Carlo
+replicates as 16 separate, sequential rayon dispatches of only 20 subjects each, rather than one
+dispatch across all replicates — dispatch/join overhead, not the per-subject computation itself,
+dominated wall time (98.8% of profiled samples inside rayon's own worker-wait latch, not
+arithmetic). Fixing that (batching every `monte_carlo_*_score_information` variant's replicates
+into one dispatch, `crates/mantra-information/src/monte_carlo.rs`) is a pure dispatch-mechanics
+change: regenerating this file's evidence immediately before and after landing the fix reproduces
+every seed's iteration count, convergence flag and objective value to full float precision (the
+fit behavior is unchanged) while measuring `0.44s -> 0.34s` for the isolated 16-replicate/
+20-subject assembly (`theta.monte_carlo_metric.seconds_per_assembly` below), `0.83s -> 0.53s` for
+the 60-replicate/8-subject information-accuracy check, and the 9-seed recovery total from
+`60.2s -> 50.5s` (median per fit `6.0s -> 5.0s`) — a real, if more modest than the profiled 99%,
+speedup, consistent with dispatch overhead being a meaningful but not overwhelming fraction of
+wall time on this particular fixture/machine.
 
 Mutation check (run for this stage): transposing the transition matrix inside the production recursion
 (`log_transition[k][j]` for `[j][k]`) fails exactly the three all-paths-oracle tests (`objective`, `occasions`,
@@ -270,13 +284,13 @@ A hidden-Markov chain with a **state-independent** occasion-level random effect 
 | `T_CB` | -1.1 | -0.7 | -0.655 | -0.655, 2.95, -1.02 | 40% |
 | `T_BC` | -0.7 | -1 | -2.49 | -2.49, -15.2, -0.693 | 255% |
 
-None of the 3 runs met the strict `1e-5` gradient certificate within 40 iterations (a short, thin design: 2 occasions and about 6 scored records per subject), though every run's trust-region objective did not increase from its start; per-seed objectives and iteration counts are in `reports/evidence.json`. The fit's own metric is confirmed Monte Carlo in every run (`metric_is_monte_carlo: True`). Parameter uncertainty (`estimate_occasion_parameter_uncertainty`, the same Monte Carlo estimate read as a dense covariance) returns status `Warning` rather than erroring, on the first seed's fit (9.9 s). The chain-logit instability on this short, thin per-subject design (transition and initial-state parameters estimated from only ~5 transitions per subject) is noted as an open problem alongside the Laplace-approximation caveat below.
+None of the 3 runs met the strict `1e-5` gradient certificate within 40 iterations (a short, thin design: 2 occasions and about 6 scored records per subject), though every run's trust-region objective did not increase from its start; per-seed objectives and iteration counts are in `reports/evidence.json`. The fit's own metric is confirmed Monte Carlo in every run (`metric_is_monte_carlo: True`). Parameter uncertainty (`estimate_occasion_parameter_uncertainty`, the same Monte Carlo estimate read as a dense covariance) returns status `Warning` rather than erroring, on the first seed's fit (13.4 s). The chain-logit instability on this short, thin per-subject design (transition and initial-state parameters estimated from only ~5 transitions per subject) is noted as an open problem alongside the Laplace-approximation caveat below.
 
 ![Generality](assets/hidden-markov-generality.png)
 
 ### Expected information: the Monte Carlo score outer product
 
-On the seizure chain at its true parameters (8 subjects, 60 simulated replicates, 480 subject scores, 0.8 s) the per-subject score outer product `(1/S) sum s s^T` is positive semi-definite and has the same diagonal scale as the mean observed Laplace Hessian of the same replicates (ratio within `3`x; they differ because the Laplace approximation is not exact). The observed curvature is not a usable metric on its own: **95%** of the subject Hessians are not positive definite.
+On the seizure chain at its true parameters (8 subjects, 60 simulated replicates, 480 subject scores, 0.5 s) the per-subject score outer product `(1/S) sum s s^T` is positive semi-definite and has the same diagonal scale as the mean observed Laplace Hessian of the same replicates (ratio within `3`x; they differ because the Laplace approximation is not exact). The observed curvature is not a usable metric on its own: **95%** of the subject Hessians are not positive definite.
 
 | coordinate | Monte Carlo outer product | mean observed Hessian |
 |---|--:|--:|
@@ -304,7 +318,7 @@ Each of 9 datasets simulates 20 subjects for 26 weeks from the true chain (rando
 | `T_BC` | -0.6 | -0.599 | -0.711 to -0.518 | 0.2% |
 | `omega R0` (variance) | 0.09 | 0.0496 | | 45% |
 
-Of 9 fits, 7 met the strict `1e-5` gradient certificate, 2 returned without it (all below a final gradient norm of `8e-04`) and 0 raised an error (seed(s) none: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `6.0` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
+Of 9 fits, 7 met the strict `1e-5` gradient certificate, 2 returned without it (all below a final gradient norm of `8e-04`) and 0 raised an error (seed(s) none: a trial random-effect step drove the ODE baseline negative, so an identity-link Poisson rate left its support). Median wall time per fit `5.0` s. Every median is within 25% of the truth (in units of `max(|truth|, 0.5)`).
 
 
 ### The worked example: simulated data and latent states
@@ -403,17 +417,17 @@ Residual coordinate layout (the chain's `parameter_ids`, emission parameters fir
 
 #### Coordinates and the fitters' metric
 
-The Laplace closure's `theta` is `[fixed_log; residual; omega_log_cholesky; pi]`: 3 fixed, 4 residual and 1 Omega coordinate(s) here (`log_R0`, `log_K`, `log_RINF`, `log_BURST`, `PI`, `T_CB`, `T_BC`, `omega_log_cholesky_0_0`). The fitters' Fisher-type metric is block-diagonal `[fixed | omega | residual]`. With no per-record Fisher weight it is the diagonal blocks of a Monte Carlo score outer product: 16 simulated population replicates of 20 subjects give 320 subject scores and cost `0.44` s per assembly (once per accepted iterate, shared by the three blocks).
+The Laplace closure's `theta` is `[fixed_log; residual; omega_log_cholesky; pi]`: 3 fixed, 4 residual and 1 Omega coordinate(s) here (`log_R0`, `log_K`, `log_RINF`, `log_BURST`, `PI`, `T_CB`, `T_BC`, `omega_log_cholesky_0_0`). The fitters' Fisher-type metric is block-diagonal `[fixed | omega | residual]`. With no per-record Fisher weight it is the diagonal blocks of a Monte Carlo score outer product: 16 simulated population replicates of 20 subjects give 320 subject scores and cost `0.33` s per assembly (once per accepted iterate, shared by the three blocks).
 
 #### Which paths run the chain, and their cost
 
 | path | `hidden_markov_likelihood` (ms) | plain Poisson (ms) | ratio |
 |---|--:|--:|--:|
-| objective value | 0.0768 | 0.0369 | 2.1x |
-| eta gradient + Hessian | 0.227 | 0.153 | 1.5x |
-| joint gradient + Hessian | 1.05 | 0.685 | 1.5x |
-| joint orders 3+4 (dense) | 48.2 | 4.98 | 9.7x |
-| two-phase adjoint gradient | 4.93 | 2.53 | 1.9x |
+| objective value | 0.0847 | 0.0537 | 1.6x |
+| eta gradient + Hessian | 0.229 | 0.156 | 1.5x |
+| joint gradient + Hessian | 1.03 | 0.666 | 1.6x |
+| joint orders 3+4 (dense) | 47.4 | 5.15 | 9.2x |
+| two-phase adjoint gradient | 5.09 | 2.7 | 1.9x |
 
 Timings are one call on a 26-record `generic_ode` subject on the same baseline (the chain against a plain per-record Poisson); the dense third/fourth-order tensors dominate. The forward recursion itself is linear in the record count and about `K^2` in the state count.
 

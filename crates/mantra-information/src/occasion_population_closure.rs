@@ -615,7 +615,25 @@ pub fn population_occasion_laplace_nll_closure(
     } else {
         evaluate_all()
     };
+    assemble_occasion_population_closure(
+        model, population, &names, theta_dim, settings, policy, results,
+    )
+}
 
+/// Shared post-dispatch assembly for [`population_occasion_laplace_nll_closure`] and its batched
+/// sibling [`population_occasion_laplace_nll_closure_batched`] (issue #229): identical to that
+/// function's own body, factored out so a batched multi-population dispatch cannot silently
+/// diverge from the single-population path.
+#[allow(clippy::too_many_arguments)]
+fn assemble_occasion_population_closure(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    names: &[String],
+    theta_dim: usize,
+    settings: &OccasionClosureSettings,
+    policy: &RuntimePolicy,
+    results: Vec<(SubjectId, Result<SubjectOccasionLaplaceClosure>)>,
+) -> Result<OccasionPopulationClosure> {
     let mut failed_subjects = Vec::new();
     let mut failures = Vec::new();
     let mut subjects = Vec::with_capacity(results.len());
@@ -729,7 +747,7 @@ pub fn population_occasion_laplace_nll_closure(
     let gradient = PopulationGradientDecomposition {
         gradient: PopulationGradientVector {
             kind: PopulationGradientKind::PopulationOccasionLaplaceNllGradient,
-            parameters: names.clone(),
+            parameters: names.to_vec(),
             chart: chart.clone(),
             expectation: "none - total derivative of the full laplace_nll objective at the \
                 realized data and current theta, under the declared log-determinant candidate"
@@ -749,7 +767,7 @@ pub fn population_occasion_laplace_nll_closure(
     let conditional_hessian = InformationDecomposition {
         information: InformationMatrix {
             kind: InformationKind::PopulationConditionalNllObservedHessian,
-            parameters: names,
+            parameters: names.to_vec(),
             chart,
             expectation: "none - exact total derivative (observed curvature) of the \
                 conditional-mode-only term at the realized data and current theta"
@@ -774,6 +792,95 @@ pub fn population_occasion_laplace_nll_closure(
         damped_subjects,
         subjects,
     })
+}
+
+/// Same per-subject computation as [`population_occasion_laplace_nll_closure`], but over several
+/// independent replicate populations in **one** rayon dispatch instead of one dispatch per
+/// population (issue #229 -- see [`population_laplace_nll_implicit_adjoint_gradient_batched_cached`](
+/// crate::population_conditional_nll_closure::population_laplace_nll_implicit_adjoint_gradient_batched_cached)
+/// for the general rationale). `cache` applies identically to every replicate; every existing
+/// caller of this pattern (`monte_carlo_occasion_score_information`) already passes `None`.
+pub fn population_occasion_laplace_nll_closure_batched(
+    model: &ExecutableModelPlan,
+    populations: &[SegmentedPopulation],
+    policy: &RuntimePolicy,
+    settings: &OccasionClosureSettings,
+    cache: Option<&OccasionSubjectModeCache>,
+) -> Result<Vec<Result<OccasionPopulationClosure>>> {
+    let block = model.occasion_block.as_ref().ok_or_else(|| {
+        MantraError::Validation(
+            "population_occasion_laplace_nll_closure_batched needs an occasion-level block".into(),
+        )
+    })?;
+    let names = theta_parameter_names(model);
+    let theta_dim = names.len();
+    let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(model)?;
+    let pi_precomputed = OmegaPrecomputedDerivatives::new(&block.pi)?;
+    let rho_precomputed = model
+        .period_block
+        .as_ref()
+        .map(|period_block| OmegaPrecomputedDerivatives::new(&period_block.rho))
+        .transpose()?;
+
+    let evaluate_one = |subject: &SubjectEvents| -> Result<SubjectOccasionLaplaceClosure> {
+        let (schedule, period_schedule) = build_subject_schedules_with_period(model, subject)?;
+        subject_occasion_laplace_closure(
+            model,
+            subject,
+            &schedule,
+            period_schedule.as_ref(),
+            policy,
+            settings,
+            &omega_precomputed,
+            &pi_precomputed,
+            rho_precomputed.as_ref(),
+            cache.and_then(|cache| cache.seed_for(&subject.subject)),
+        )
+    };
+
+    // Population-major, subject-minor: the exact order a sequential loop calling the
+    // single-population function once per population, in population order, would consume.
+    let mut work: Vec<(usize, usize)> = Vec::new();
+    for (p_idx, population) in populations.iter().enumerate() {
+        for s_idx in 0..population.subjects.len() {
+            work.push((p_idx, s_idx));
+        }
+    }
+    let evaluate_all = || -> Vec<(usize, SubjectId, Result<SubjectOccasionLaplaceClosure>)> {
+        work.par_iter()
+            .map(|&(p_idx, s_idx)| {
+                let subject = &populations[p_idx].subjects[s_idx];
+                (p_idx, subject.subject.clone(), evaluate_one(subject))
+            })
+            .collect()
+    };
+    let results = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)
+    } else {
+        evaluate_all()
+    };
+
+    let mut per_population: Vec<Vec<(SubjectId, Result<SubjectOccasionLaplaceClosure>)>> =
+        (0..populations.len()).map(|_| Vec::new()).collect();
+    for (p_idx, subject_id, result) in results {
+        per_population[p_idx].push((subject_id, result));
+    }
+
+    Ok(per_population
+        .into_iter()
+        .zip(populations)
+        .map(|(results, population)| {
+            assemble_occasion_population_closure(
+                model, population, &names, theta_dim, settings, policy, results,
+            )
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -1149,5 +1256,49 @@ mod tests {
                 .contains("period-level random-effect block"),
             "{error}"
         );
+    }
+
+    /// Issue #229: `population_occasion_laplace_nll_closure_batched` dispatches several
+    /// populations' subject evaluations in one rayon call instead of one call per population.
+    /// Locks in the property the fix depends on: the batched call over N populations reproduces
+    /// exactly what calling the single-population function N times, in order, gives -- at
+    /// `num_threads: None`, `Some(1)`, and `Some(4)`.
+    #[test]
+    fn batched_matches_sequential_calls_across_thread_counts() {
+        let (model, population) = fixture();
+        let settings = OccasionClosureSettings::default();
+        let populations = vec![population.clone(), population.clone(), population];
+
+        for num_threads in [None, Some(1), Some(4)] {
+            let policy = RuntimePolicy {
+                num_threads,
+                ..policy()
+            };
+            let sequential: Vec<f64> = populations
+                .iter()
+                .map(|population| {
+                    population_occasion_laplace_nll_closure(
+                        &model, population, &policy, &settings, None,
+                    )
+                    .unwrap()
+                    .gradient
+                    .gradient
+                    .values
+                })
+                .collect::<Vec<_>>()
+                .concat();
+            let batched: Vec<f64> = population_occasion_laplace_nll_closure_batched(
+                &model,
+                &populations,
+                &policy,
+                &settings,
+                None,
+            )
+            .unwrap()
+            .into_iter()
+            .flat_map(|result| result.unwrap().gradient.gradient.values)
+            .collect();
+            assert_eq!(sequential, batched, "num_threads = {num_threads:?}");
+        }
     }
 }
