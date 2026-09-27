@@ -397,12 +397,14 @@ enum Command {
         overwrite: bool,
     },
     /// Fits a model combining a single, unparented group-level random-effect block with an
-    /// occasion (and optionally period) block (issue #81 axis 1 item C, phase C-vi) — the
-    /// combination `fit-group`/`fit-occasion` each reject outright. Experimental, mirroring both
-    /// siblings' own status. Identity metric (no expected-information preconditioner built for
-    /// this combination yet, see `group_occasion_fit.rs`'s own module doc) and no parameter-
-    /// uncertainty reporting or run-bundle writing yet — both deferred follow-ups, matching how
-    /// `fit-group` itself started before phase 4b-ii-D/F added them.
+    /// occasion (and optionally period) block (issue #81 axis 1 item C) — the combination
+    /// `fit-group`/`fit-occasion` each reject outright. Experimental, mirroring both siblings'
+    /// own status. Identity metric for the fit itself (no expected-information preconditioner
+    /// built for the trust-region step, see `group_occasion_fit.rs`'s own module doc — this does
+    /// not affect the fitted point, only convergence path). Parameter uncertainty is estimated
+    /// via `estimate_group_occasion_parameter_uncertainty`/`GroupOccasionMetricField` (phase
+    /// C-x/C-xi) — an expected-information metric, dense (cross-information included) among
+    /// Omega, Pi, Rho, Sigma_group, and residual.
     FitGroupOccasion {
         model: PathBuf,
         events: PathBuf,
@@ -413,7 +415,19 @@ enum Command {
         #[arg(long)]
         threads: Option<usize>,
         #[arg(long)]
+        uncertainty_request: Option<PathBuf>,
+        #[arg(long, num_args = 0..=1, default_missing_value = "1000")]
+        uncertainty_draws: Option<usize>,
+        #[arg(long)]
+        uncertainty_d_ofv: bool,
+        #[arg(long)]
+        no_uncertainty: bool,
+        #[arg(long)]
         output: Option<PathBuf>,
+        #[arg(long)]
+        bundle: Option<PathBuf>,
+        #[arg(long)]
+        overwrite: bool,
     },
     VerifyBundle {
         bundle_dir: PathBuf,
@@ -483,6 +497,25 @@ fn parameter_group_uncertainty_request(
     enable_d_ofv: bool,
 ) -> Result<fit::GroupParameterUncertaintyRequest> {
     let mut request: fit::GroupParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn parameter_group_occasion_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::GroupOccasionParameterUncertaintyRequest> {
+    let mut request: fit::GroupOccasionParameterUncertaintyRequest =
         path.map(read_json).transpose()?.unwrap_or_default();
     if let Some(count) = draw_count {
         let draws = request.draws.get_or_insert_with(Default::default);
@@ -701,6 +734,22 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
                 fit::GROUP_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
                 "MANTRA group-hub (issue #81 axis 1) geometry-first population-parameter \
                  uncertainty report",
+            )?,
+        ),
+        (
+            "group-occasion-parameter-uncertainty-request.schema.json",
+            contract_schema::<fit::GroupOccasionParameterUncertaintyRequest>(
+                fit::GROUP_OCCASION_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+                "MANTRA group + occasion/period (issue #81 axis 1 item C) population-parameter \
+                 uncertainty request",
+            )?,
+        ),
+        (
+            "group-occasion-parameter-uncertainty-report.schema.json",
+            contract_schema::<fit::GroupOccasionParameterUncertaintyReport>(
+                fit::GROUP_OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+                "MANTRA group + occasion/period (issue #81 axis 1 item C) geometry-first \
+                 population-parameter uncertainty report",
             )?,
         ),
         (
@@ -2428,7 +2477,13 @@ fn run(cli: Cli) -> Result<()> {
             max_iterations,
             logdet_finite_difference_step,
             threads,
+            uncertainty_request,
+            uncertainty_draws,
+            uncertainty_d_ofv,
+            no_uncertainty,
             output,
+            bundle,
+            overwrite,
         } => {
             let (package, population) = load(&source, &events)?;
             let plan = compile_checked(&package, &population)?;
@@ -2455,14 +2510,125 @@ fn run(cli: Cli) -> Result<()> {
                 },
                 logdet_step: logdet_finite_difference_step,
             };
-            let result = fit::group_occasion_fit::fit_trust_region_group_occasion_experimental(
+            let mut result = fit::group_occasion_fit::fit_trust_region_group_occasion_experimental(
                 &plan,
                 &population,
                 &policy,
                 &config,
             )
             .map_err(anyhow::Error::msg)?;
-            write_json(&result, output.as_deref())?;
+
+            anyhow::ensure!(
+                !no_uncertainty
+                    || (uncertainty_request.is_none()
+                        && uncertainty_draws.is_none()
+                        && !uncertainty_d_ofv),
+                "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+            );
+            let uncertainty_request_document = (!no_uncertainty)
+                .then(|| {
+                    parameter_group_occasion_uncertainty_request(
+                        uncertainty_request.as_deref(),
+                        uncertainty_draws,
+                        uncertainty_d_ofv,
+                    )
+                })
+                .transpose()?;
+            if let Some(ref request_document) = uncertainty_request_document {
+                let uncertainty = fit::estimate_group_occasion_parameter_uncertainty(
+                    &package,
+                    &result,
+                    &population,
+                    &policy,
+                    request_document,
+                )
+                .map_err(anyhow::Error::msg)?;
+                result.uncertainty = Some(uncertainty);
+            }
+
+            if let Some(ref bundle_dir) = bundle {
+                let model_bytes = fs::read(&source)
+                    .with_context(|| format!("read model package from {}", source.display()))?;
+                let events_bytes = fs::read(&events)
+                    .with_context(|| format!("read events from {}", events.display()))?;
+                let policy_bytes =
+                    serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                let non_converged_groups = result
+                    .group_closures
+                    .iter()
+                    .filter(|c| !c.converged)
+                    .count();
+                let uncertainty_qualified = result
+                    .uncertainty
+                    .as_ref()
+                    .is_none_or(|report| report.qualification.qualified);
+                let status = if result.converged && uncertainty_qualified {
+                    bundle::RunBundleStatus::Success
+                } else {
+                    bundle::RunBundleStatus::Partial
+                };
+                let env = bundle::BundleEnvironment::capture(std::env::args().collect());
+                let bundle_id = format!(
+                    "run-{}",
+                    bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                        .replace(['-', ':', 'T', 'Z'], "")
+                );
+                let mut builder = bundle::RunBundleBuilder::new(
+                    bundle_id,
+                    "fit-group-occasion",
+                    status,
+                    env,
+                    model_bytes,
+                    events_bytes,
+                    policy_bytes,
+                )
+                .with_artifact(
+                    "estimates",
+                    "estimates.json",
+                    "fit_estimates",
+                    serde_json::to_vec_pretty(&result).context("serialize estimates")?,
+                )
+                .with_artifact(
+                    "configuration",
+                    "configuration.json",
+                    "fit_configuration",
+                    serde_json::to_vec_pretty(&config).context("serialize configuration")?,
+                )
+                .with_artifact(
+                    "group-occasion-closures",
+                    "group-occasion-closures.json",
+                    "group_occasion_laplace_closures",
+                    serde_json::to_vec_pretty(&result.group_closures)
+                        .context("serialize group closures")?,
+                )
+                .with_counts(non_converged_groups, 0);
+                if let (Some(request_document), Some(uncertainty)) =
+                    (&uncertainty_request_document, &result.uncertainty)
+                {
+                    builder = builder
+                        .with_artifact(
+                            "uncertainty-request",
+                            "uncertainty-request.json",
+                            "group_occasion_parameter_uncertainty_request",
+                            serde_json::to_vec_pretty(request_document)?,
+                        )
+                        .with_artifact(
+                            "parameter-uncertainty",
+                            "parameter-uncertainty.json",
+                            "group_occasion_parameter_uncertainty_report",
+                            serde_json::to_vec_pretty(uncertainty)?,
+                        );
+                }
+                let manifest = builder
+                    .write_atomically(bundle_dir, overwrite)
+                    .map_err(anyhow::Error::msg)?;
+                if output.is_none() {
+                    println!("{}", serde_json::to_string_pretty(&manifest)?);
+                }
+            }
+            if output.is_some() || bundle.is_none() {
+                write_json(&result, output.as_deref())?;
+            }
         }
         Command::VerifyBundle { bundle_dir, output } => {
             let report = bundle::verify_run_bundle(&bundle_dir).map_err(anyhow::Error::msg)?;

@@ -63,6 +63,16 @@ pub struct GroupOccasionFitResult {
     /// variance at the final accepted point — computed as part of the fit's own objective/
     /// gradient loop, so surfacing it here is free, mirroring `GroupFitResult::group_closures`.
     pub group_closures: Vec<mantra_information::GroupOccasionLaplaceClosure>,
+    /// Populated by an uncertainty orchestration layer, mirroring
+    /// `GroupFitResult::uncertainty` (issue #81 axis 1 item C, phase C-xi) — `mantra
+    /// fit-group-occasion` adds this by calling
+    /// [`crate::group_occasion_uncertainty::estimate_group_occasion_parameter_uncertainty`]
+    /// unless `--no-uncertainty` is passed. `None` on a fit result that has not yet had
+    /// uncertainty estimated against it (`#[serde(default)]` keeps older bundled
+    /// `GroupOccasionFitResult` JSON deserializing).
+    #[serde(default)]
+    pub uncertainty:
+        Option<crate::group_occasion_uncertainty::GroupOccasionParameterUncertaintyReport>,
 }
 
 /// `[fixed(p); residual(r); omega(o); pi(k); rho(u); sigma_group(t)]` (`theta` order) index of
@@ -332,5 +342,6 @@ built this phase, see module doc)"
         boundary_diagnostics,
         group_count: current_closure.group_closures.len(),
         group_closures: current_closure.group_closures,
+        uncertainty: None,
     })
 }

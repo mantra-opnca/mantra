@@ -14,6 +14,7 @@ pub mod geometric_uncertainty_occasion;
 #[doc(hidden)]
 pub mod group_fit;
 pub mod group_occasion_fit;
+pub mod group_occasion_uncertainty;
 pub mod group_uncertainty;
 #[doc(hidden)]
 pub mod intrinsic_hessian;
@@ -28,6 +29,13 @@ mod simulate_uncertainty;
 pub mod uncertainty;
 
 pub use bfgs::{fit_bfgs, fit_lbfgs};
+pub use group_occasion_uncertainty::{
+    estimate_group_occasion_parameter_uncertainty, GroupOccasionFitQualification,
+    GroupOccasionParameterSummary, GroupOccasionParameterUncertaintyReport,
+    GroupOccasionParameterUncertaintyRequest, GroupOccasionUncertaintyProvenance,
+    GroupOccasionUncertaintyQualification, GROUP_OCCASION_PARAMETER_UNCERTAINTY_REPORT_SCHEMA,
+    GROUP_OCCASION_PARAMETER_UNCERTAINTY_REQUEST_SCHEMA,
+};
 pub use group_uncertainty::{
     estimate_group_parameter_uncertainty, GroupFitQualification, GroupParameterSummary,
     GroupParameterUncertaintyReport, GroupParameterUncertaintyRequest, GroupUncertaintyProvenance,
