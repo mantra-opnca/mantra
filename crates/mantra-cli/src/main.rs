@@ -396,6 +396,25 @@ enum Command {
         #[arg(long)]
         overwrite: bool,
     },
+    /// Fits a model combining a single, unparented group-level random-effect block with an
+    /// occasion (and optionally period) block (issue #81 axis 1 item C, phase C-vi) — the
+    /// combination `fit-group`/`fit-occasion` each reject outright. Experimental, mirroring both
+    /// siblings' own status. Identity metric (no expected-information preconditioner built for
+    /// this combination yet, see `group_occasion_fit.rs`'s own module doc) and no parameter-
+    /// uncertainty reporting or run-bundle writing yet — both deferred follow-ups, matching how
+    /// `fit-group` itself started before phase 4b-ii-D/F added them.
+    FitGroupOccasion {
+        model: PathBuf,
+        events: PathBuf,
+        #[arg(long, default_value_t = 30)]
+        max_iterations: usize,
+        #[arg(long, default_value_t = 1e-4)]
+        logdet_finite_difference_step: f64,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     VerifyBundle {
         bundle_dir: PathBuf,
         #[arg(long)]
@@ -2381,6 +2400,48 @@ fn run(cli: Cli) -> Result<()> {
             if output.is_some() || bundle.is_none() {
                 write_json(&result, output.as_deref())?;
             }
+        }
+        Command::FitGroupOccasion {
+            model: source,
+            events,
+            max_iterations,
+            logdet_finite_difference_step,
+            threads,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let plan = compile_checked(&package, &population)?;
+            anyhow::ensure!(
+                plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none(),
+                "mantra fit-group-occasion requires a compiled plan with exactly one, \
+                 unparented group-level random-effect block; use `mantra fit-occasion` for an \
+                 occasion-only model"
+            );
+            anyhow::ensure!(
+                plan.occasion_block.is_some(),
+                "mantra fit-group-occasion requires an occasion-level random-effect block; use \
+                 `mantra fit-group` for a group-only model"
+            );
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let config = fit::group_occasion_fit::GroupOccasionFitConfig {
+                fit: fit::FitConfig {
+                    max_iterations,
+                    ..fit::FitConfig::default()
+                },
+                logdet_step: logdet_finite_difference_step,
+            };
+            let result = fit::group_occasion_fit::fit_trust_region_group_occasion_experimental(
+                &plan,
+                &population,
+                &policy,
+                &config,
+            )
+            .map_err(anyhow::Error::msg)?;
+            write_json(&result, output.as_deref())?;
         }
         Command::VerifyBundle { bundle_dir, output } => {
             let report = bundle::verify_run_bundle(&bundle_dir).map_err(anyhow::Error::msg)?;
