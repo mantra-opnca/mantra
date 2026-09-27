@@ -680,7 +680,9 @@ group-hub-mbma-recovery-full:
 
 # Issue #81 axis 1 item C, phase C-xii: the larger-scale, multi-seed group+occasion recovery run
 # (16 groups x 6 subjects, 6 seeds) -- costs on the order of a couple minutes even release-built, so
-# it stays on demand rather than in `just validation`'s own smoke-scale (2-seed) slice.
+# it stays on demand rather than in `just validation`'s own smoke-scale (2-seed) slice. Phase C-xvi
+# extended the same example/plot script with the group+occasion+period triple's own recovery run
+# (12 groups x 6 subjects, 4 seeds), so this one recipe covers both.
 group-occasion-recovery-full:
     cargo run -q --release -p mantra-fit --example group_occasion_recovery_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_group_occasion_recovery.py . --mode full

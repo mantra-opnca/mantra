@@ -105,5 +105,42 @@
       "residual_sd": 0.3,
       "subject_variance": 0.04
     }
+  },
+  "recovery_period": {
+    "converged": 2,
+    "description": "N independently-seeded group+occasion+period cohorts: fit_trust_region_group_occasion_experimental against two naive controls (no group block; no period block) on the *same* data.",
+    "fit_group_occasion_period": {
+      "cl_median": 4.943638448483081,
+      "cl_relative_error": -0.011272310303383826,
+      "group_variance_median": 0.08285753794708908,
+      "group_variance_relative_error": -0.07936068947678794,
+      "occasion_variance_median": 0.027265266863639746,
+      "occasion_variance_relative_error": -0.09115777121200842,
+      "period_variance_median": 0.020298920191235387,
+      "period_variance_relative_error": 0.014946009561769315,
+      "residual_sd_median": 0.3012140236250248,
+      "residual_sd_relative_error": 0.004046745416749395,
+      "subject_variance_median": 0.040644089455531746,
+      "subject_variance_relative_error": 0.01610223638829362
+    },
+    "fits": 2,
+    "n_groups": 12,
+    "naive_group_occasion_control": {
+      "occasion_variance_median": 0.03952965600606313,
+      "occasion_variance_relative_error": 0.31765520020210447
+    },
+    "naive_occasion_period_control": {
+      "subject_variance_median": 0.12327311327923082,
+      "subject_variance_relative_error": 2.08182783198077
+    },
+    "subjects_per_group": 6,
+    "truth": {
+      "cl": 5.0,
+      "group_variance": 0.09,
+      "occasion_variance": 0.03,
+      "period_variance": 0.02,
+      "residual_sd": 0.3,
+      "subject_variance": 0.04
+    }
   }
 }

@@ -27,9 +27,10 @@ mod fixture;
 mod oracle;
 
 use fixture::{
-    cl, generate_population, group_occasion_model, median, occasion_only_model, omega_variance,
-    pi_variance, sigma_add, sigma_group_variance, TRUE_CL, TRUE_OMEGA_VAR, TRUE_PI_VAR,
-    TRUE_SIGMA_ADD, TRUE_SIGMA_GROUP_VAR, TRUE_V,
+    cl, generate_population, generate_population_with_period, group_occasion_model,
+    group_occasion_period_model, median, occasion_only_model, occasion_period_only_model,
+    omega_variance, pi_variance, rho_variance, sigma_add, sigma_group_variance, TRUE_CL,
+    TRUE_OMEGA_VAR, TRUE_PI_VAR, TRUE_RHO_VAR, TRUE_SIGMA_ADD, TRUE_SIGMA_GROUP_VAR, TRUE_V,
 };
 use mantra_fit::group_occasion_fit::{
     fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
@@ -284,6 +285,195 @@ fn recovery_evidence(
     })
 }
 
+struct TripleFitSummary {
+    converged: bool,
+    cl: f64,
+    omega: f64,
+    pi: f64,
+    rho: Option<f64>,
+    sigma_group: Option<f64>,
+    sigma: f64,
+}
+
+fn fit_group_occasion_period_summary(
+    population: &mantra_data::SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> TripleFitSummary {
+    let start = group_occasion_period_model(3.0, TRUE_V, 0.6, 0.16, 0.12, 0.10, 0.25);
+    let config = GroupOccasionFitConfig {
+        fit: FitConfig {
+            max_iterations: 400,
+            gradient_tolerance: 1e-4,
+            ..FitConfig::default()
+        },
+        logdet_step: 1e-4,
+    };
+    let result = fit_trust_region_group_occasion_experimental(&start, population, policy, &config)
+        .expect("the group+occasion+period fit runs to completion");
+    TripleFitSummary {
+        converged: result.converged,
+        cl: cl(&result.model),
+        omega: omega_variance(&result.model.random_effects),
+        pi: pi_variance(&result.model.random_effects),
+        rho: rho_variance(&result.model.random_effects),
+        sigma_group: sigma_group_variance(&result.model.random_effects),
+        sigma: sigma_add(&result.model),
+    }
+}
+
+/// Naive #1: occasion+period only, no group block (fit via the sole production occasion+period
+/// fitter, already period-capable per axis-2 phase 4).
+fn fit_naive_occasion_period_summary(
+    population: &mantra_data::SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> TripleFitSummary {
+    let start = occasion_period_only_model(3.0, TRUE_V, 0.6, 0.16, 0.12, 0.10);
+    let config = OccasionFitConfig {
+        fit: FitConfig {
+            max_iterations: 200,
+            gradient_tolerance: 1e-4,
+            ..FitConfig::default()
+        },
+        inner: OccasionInnerTreatment::WarmStartWithPredictor,
+        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+    };
+    let result = fit_trust_region_occasion_experimental(&start, population, policy, &config)
+        .expect("the naive occasion+period-only fit runs to completion");
+    TripleFitSummary {
+        converged: result.converged,
+        cl: cl(&result.model),
+        omega: omega_variance(&result.model.random_effects),
+        pi: pi_variance(&result.model.random_effects),
+        rho: rho_variance(&result.model.random_effects),
+        sigma_group: None,
+        sigma: sigma_add(&result.model),
+    }
+}
+
+/// Naive #2: group+occasion only, no period block (reuses the pair's own truth model/fitter).
+fn fit_naive_group_occasion_summary(
+    population: &mantra_data::SegmentedPopulation,
+    policy: &RuntimePolicy,
+) -> TripleFitSummary {
+    let start = group_occasion_model(3.0, TRUE_V, 0.6, 0.16, 0.12, 0.25);
+    let config = GroupOccasionFitConfig {
+        fit: FitConfig {
+            max_iterations: 400,
+            gradient_tolerance: 1e-4,
+            ..FitConfig::default()
+        },
+        logdet_step: 1e-4,
+    };
+    let result = fit_trust_region_group_occasion_experimental(&start, population, policy, &config)
+        .expect("the naive group+occasion-only fit runs to completion");
+    TripleFitSummary {
+        converged: result.converged,
+        cl: cl(&result.model),
+        omega: omega_variance(&result.model.random_effects),
+        pi: pi_variance(&result.model.random_effects),
+        rho: rho_variance(&result.model.random_effects),
+        sigma_group: sigma_group_variance(&result.model.random_effects),
+        sigma: sigma_add(&result.model),
+    }
+}
+
+/// Issue #81 axis 1, phase C-xvi: the deferred recovery evidence from phase C-xiv item (3) — the
+/// group+occasion+period *triple*'s own naive-control comparison, beyond the closed-form
+/// value-agreement oracle in [`exact_control_period_evidence`]. Two naive controls on the same
+/// cohort: dropping the group block (naive #1) or the period block (naive #2), mirroring
+/// [`recovery_evidence`]'s own pattern one random-effect tier deeper.
+fn recovery_period_evidence(
+    seeds: &[u64],
+    n_groups: usize,
+    subjects_per_group: usize,
+) -> serde_json::Value {
+    let policy = RuntimePolicy {
+        eta_tolerance: 1e-9,
+        eta_max_iterations: 100,
+        ..RuntimePolicy::default()
+    };
+    let (mut t_cl, mut t_omega, mut t_pi, mut t_rho, mut t_sigma_group, mut t_sigma) = (
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    );
+    let (mut n1_omega, mut n2_pi) = (Vec::new(), Vec::new());
+    let mut converged = 0;
+    for &seed in seeds {
+        let population = generate_population_with_period(seed, n_groups, subjects_per_group);
+        let truth = fit_group_occasion_period_summary(&population, &policy);
+        let naive1 = fit_naive_occasion_period_summary(&population, &policy);
+        let naive2 = fit_naive_group_occasion_summary(&population, &policy);
+        converged += usize::from(truth.converged && naive1.converged && naive2.converged);
+        t_cl.push(truth.cl);
+        t_omega.push(truth.omega);
+        t_pi.push(truth.pi);
+        t_rho.push(
+            truth
+                .rho
+                .expect("the truth fit declares a Period-level block"),
+        );
+        t_sigma_group.push(
+            truth
+                .sigma_group
+                .expect("the truth fit declares a Group-level block"),
+        );
+        t_sigma.push(truth.sigma);
+        n1_omega.push(naive1.omega);
+        n2_pi.push(naive2.pi);
+    }
+    let (cl_m, omega_m, pi_m, rho_m, sigma_group_m, sigma_m) = (
+        median(t_cl),
+        median(t_omega),
+        median(t_pi),
+        median(t_rho),
+        median(t_sigma_group),
+        median(t_sigma),
+    );
+    let (naive1_omega_m, naive2_pi_m) = (median(n1_omega), median(n2_pi));
+    json!({
+        "description": "N independently-seeded group+occasion+period cohorts: fit_trust_region_group_occasion_experimental against two naive controls (no group block; no period block) on the *same* data.",
+        "n_groups": n_groups,
+        "subjects_per_group": subjects_per_group,
+        "fits": seeds.len(),
+        "converged": converged,
+        "truth": {
+            "cl": TRUE_CL,
+            "subject_variance": TRUE_OMEGA_VAR,
+            "occasion_variance": TRUE_PI_VAR,
+            "period_variance": TRUE_RHO_VAR,
+            "group_variance": TRUE_SIGMA_GROUP_VAR,
+            "residual_sd": TRUE_SIGMA_ADD,
+        },
+        "fit_group_occasion_period": {
+            "cl_median": cl_m,
+            "cl_relative_error": (cl_m - TRUE_CL) / TRUE_CL,
+            "subject_variance_median": omega_m,
+            "subject_variance_relative_error": (omega_m - TRUE_OMEGA_VAR) / TRUE_OMEGA_VAR,
+            "occasion_variance_median": pi_m,
+            "occasion_variance_relative_error": (pi_m - TRUE_PI_VAR) / TRUE_PI_VAR,
+            "period_variance_median": rho_m,
+            "period_variance_relative_error": (rho_m - TRUE_RHO_VAR) / TRUE_RHO_VAR,
+            "group_variance_median": sigma_group_m,
+            "group_variance_relative_error":
+                (sigma_group_m - TRUE_SIGMA_GROUP_VAR) / TRUE_SIGMA_GROUP_VAR,
+            "residual_sd_median": sigma_m,
+            "residual_sd_relative_error": (sigma_m - TRUE_SIGMA_ADD) / TRUE_SIGMA_ADD,
+        },
+        "naive_occasion_period_control": {
+            "subject_variance_median": naive1_omega_m,
+            "subject_variance_relative_error": (naive1_omega_m - TRUE_OMEGA_VAR) / TRUE_OMEGA_VAR,
+        },
+        "naive_group_occasion_control": {
+            "occasion_variance_median": naive2_pi_m,
+            "occasion_variance_relative_error": (naive2_pi_m - TRUE_PI_VAR) / TRUE_PI_VAR,
+        },
+    })
+}
+
 fn main() {
     let (mode, output) = args();
     let (seeds, n_groups, subjects_per_group): (&[u64], usize, usize) = match mode {
@@ -301,10 +491,33 @@ fn main() {
             6,
         ),
     };
+    // The triple's own cohort is larger than the pair's above at every mode: a fourth
+    // simultaneously-estimated random-effect tier is harder to identify per subject than the
+    // pair's three (`tests/group_occasion_recovery.rs`'s own `naive_controls_misattribute_the_
+    // group_and_period_variance` test found the pair's smoke-scale cohort insufficient).
+    let (period_seeds, period_n_groups, period_subjects_per_group): (&[u64], usize, usize) =
+        match mode {
+            Mode::Smoke => (&[0x81_0C0D_E081_0C16, 0x1234_5678_9ABC_DEF0], 12, 6),
+            Mode::Full => (
+                &[
+                    0x81_0C0D_E081_0C16,
+                    0x1234_5678_9ABC_DEF0,
+                    0xC0FF_EE00_ABCD_EF01,
+                    0x9E37_79B9_7F4A_7C15,
+                ],
+                12,
+                6,
+            ),
+        };
     let evidence = json!({
         "exact_control": exact_control_evidence(),
         "exact_control_period": exact_control_period_evidence(),
         "recovery": recovery_evidence(seeds, n_groups, subjects_per_group),
+        "recovery_period": recovery_period_evidence(
+            period_seeds,
+            period_n_groups,
+            period_subjects_per_group,
+        ),
     });
 
     let default_relative = match mode {
@@ -372,5 +585,31 @@ fn main() {
                 .unwrap(),
         recovery["converged"].as_u64().unwrap(),
         recovery["fits"].as_u64().unwrap(),
+    );
+    let recovery_period = &evidence["recovery_period"];
+    println!(
+        "  recovery (triple): fit-group-occasion-period subject variance {:.4}, occasion \
+         variance {:.4}, period variance {:.4}, group variance {:.4}; naive (no group) subject \
+         variance {:.4}; naive (no period) occasion variance {:.4}; {}/{} converged",
+        recovery_period["fit_group_occasion_period"]["subject_variance_median"]
+            .as_f64()
+            .unwrap(),
+        recovery_period["fit_group_occasion_period"]["occasion_variance_median"]
+            .as_f64()
+            .unwrap(),
+        recovery_period["fit_group_occasion_period"]["period_variance_median"]
+            .as_f64()
+            .unwrap(),
+        recovery_period["fit_group_occasion_period"]["group_variance_median"]
+            .as_f64()
+            .unwrap(),
+        recovery_period["naive_occasion_period_control"]["subject_variance_median"]
+            .as_f64()
+            .unwrap(),
+        recovery_period["naive_group_occasion_control"]["occasion_variance_median"]
+            .as_f64()
+            .unwrap(),
+        recovery_period["converged"].as_u64().unwrap(),
+        recovery_period["fits"].as_u64().unwrap(),
     );
 }

@@ -20,7 +20,16 @@ pub const TRUE_SIGMA_ADD: f64 = 0.3;
 pub const TRUE_OMEGA_VAR: f64 = 0.04;
 pub const TRUE_PI_VAR: f64 = 0.03;
 pub const TRUE_SIGMA_GROUP_VAR: f64 = 0.09;
+/// Issue #81 axis 1, phase C-xvi: the group+occasion+period triple's own period-tier variance —
+/// distinct in scale from `TRUE_PI_VAR`/`TRUE_SIGMA_GROUP_VAR` so a misattribution between tiers
+/// is visible rather than accidentally masked by two tiers sharing one true value.
+pub const TRUE_RHO_VAR: f64 = 0.02;
 pub const N_OCCASIONS: usize = 2;
+/// Issue #81 axis 1, phase C-xvi: periods nested inside each occasion instance for the triple
+/// fixture, exactly `group_occasion_hub_recovery.rs`'s own `DOSES = 4, every_nth: 2` convention
+/// (2 occasions of 2 doses each; a plain `dose`-trigger period boundary opens once per dose within
+/// its own occasion instance, so `PERIODS_PER_OCCASION` periods per occasion).
+pub const PERIODS_PER_OCCASION: usize = 2;
 const SAMPLE_TIMES: [f64; 2] = [0.5, 4.0];
 
 pub struct Rng {
@@ -153,6 +162,135 @@ pub fn occasion_only_model(
         .unwrap()
 }
 
+/// The group+occasion+period triple's truth model (issue #81 axis 1, phase C-xvi): subject
+/// `ETA_CL`, occasion `KAPPA_CL` (`every_nth: 2` — 2 doses per occasion instance), period
+/// `KAPPA_PERIOD` nested inside it (plain `dose` trigger, so one period per dose within its own
+/// occasion instance), group `KAPPA_SITE`. Extends [`group_occasion_model`] with exactly the
+/// period block `group_occasion_hub_recovery.rs`'s own `group_occasion_period_linear_ramp_plan`
+/// already uses for its closed-form oracle, so the two fixtures' schedules line up.
+pub fn group_occasion_period_model(
+    cl: f64,
+    v: f64,
+    sigma_add: f64,
+    omega_var: f64,
+    pi_var: f64,
+    rho_var: f64,
+    sigma_group_var: f64,
+) -> ExecutableModelPlan {
+    let package = serde_json::json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "group-occasion-period-recovery-truth",
+            "parameters": [
+                {"id": "CL", "value": cl, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": v, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "SIGMA", "value": sigma_add, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+            ],
+            "random_effects": [
+                {"id": "IIV_CL", "effects": ["ETA_CL"], "covariance": [[omega_var]]},
+                {"id": "IOV_CL", "effects": ["KAPPA_CL"], "covariance": [[pi_var]],
+                 "level": {"occasion": {
+                     "trigger": {"kind": "dose", "every_nth": 2},
+                     "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"}}},
+                {"id": "IOP_CL", "effects": ["KAPPA_PERIOD"], "covariance": [[rho_var]],
+                 "level": {"period": {
+                     "trigger": {"kind": "dose"},
+                     "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"}}},
+                {"id": "IOG_SITE", "effects": ["KAPPA_SITE"], "covariance": [[sigma_group_var]],
+                 "level": {"group": {"covariate": "SITE"}}}
+            ],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "add", "args": [
+                            {"op": "add", "args": [
+                                {"op": "random_effect", "id": "ETA_CL"},
+                                {"op": "random_effect", "id": "KAPPA_CL"}]},
+                            {"op": "random_effect", "id": "KAPPA_PERIOD"}]},
+                        {"op": "random_effect", "id": "KAPPA_SITE"}]}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+            ],
+            "components": [{"kind": "one_compartment_linear", "id": "PK",
+                "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+            "endpoints": [
+                {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}
+            ]
+        },
+        "data_bindings": [], "capability_requirements": [], "extensions": {}
+    });
+    mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
+/// Naive control #1 for the triple (issue #81 axis 1, phase C-xvi): identical to
+/// [`group_occasion_period_model`] except the group-level block is never declared —
+/// `CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD)`. Fit via the sole production occasion+
+/// period fitter, `fit_trust_region_occasion_experimental` (already period-capable, axis-2 phase
+/// 4), so the missing group-level variance has nowhere to go but the subject tier, exactly
+/// mirroring [`occasion_only_model`]'s own role for the pair.
+pub fn occasion_period_only_model(
+    cl: f64,
+    v: f64,
+    sigma_add: f64,
+    omega_var: f64,
+    pi_var: f64,
+    rho_var: f64,
+) -> ExecutableModelPlan {
+    let package = serde_json::json!({
+        "schema_version": "mantra.model-package/v1alpha5",
+        "scientific_model": {
+            "id": "group-occasion-period-recovery-naive-occasion-period",
+            "parameters": [
+                {"id": "CL", "value": cl, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                {"id": "V", "value": v, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                {"id": "SIGMA", "value": sigma_add, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+            ],
+            "random_effects": [
+                {"id": "IIV_CL", "effects": ["ETA_CL"], "covariance": [[omega_var]]},
+                {"id": "IOV_CL", "effects": ["KAPPA_CL"], "covariance": [[pi_var]],
+                 "level": {"occasion": {
+                     "trigger": {"kind": "dose", "every_nth": 2},
+                     "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"}}},
+                {"id": "IOP_CL", "effects": ["KAPPA_PERIOD"], "covariance": [[rho_var]],
+                 "level": {"period": {
+                     "trigger": {"kind": "dose"},
+                     "sharing": {"mode": "independent"},
+                     "before_first_boundary": "own_occasion"}}}
+            ],
+            "individual_parameters": [
+                {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                    {"op": "fixed", "id": "CL"},
+                    {"op": "exp", "arg": {"op": "add", "args": [
+                        {"op": "add", "args": [
+                            {"op": "random_effect", "id": "ETA_CL"},
+                            {"op": "random_effect", "id": "KAPPA_CL"}]},
+                        {"op": "random_effect", "id": "KAPPA_PERIOD"}]}}]}},
+                {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+            ],
+            "components": [{"kind": "one_compartment_linear", "id": "PK",
+                "administration": "iv_bolus", "clearance": "CL_i", "volume": "V_i"}],
+            "endpoints": [
+                {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                 "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA"}}
+            ]
+        },
+        "data_bindings": [], "capability_requirements": [], "extensions": {}
+    });
+    mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+        .unwrap()
+        .package
+        .compile()
+        .unwrap()
+}
+
 fn subject_events(id: &str, site: &str, observations_by_occasion: &[Vec<f64>]) -> SubjectEvents {
     let covariate = EventRecord {
         endpoint: None,
@@ -253,6 +391,64 @@ pub fn generate_population(
     }
 }
 
+/// `n_groups` groups of `subjects_per_group` subjects each, `N_OCCASIONS` occasions of
+/// `PERIODS_PER_OCCASION` periods each (`N_OCCASIONS * PERIODS_PER_OCCASION` doses total, one per
+/// period instance — issue #81 axis 1, phase C-xvi), simulated under the triple truth model's own
+/// kernel with the same plain, MANTRA-independent RNG [`generate_population`] uses. `kappa_period`
+/// is drawn once per period instance, nested inside its own occasion's `kappa_occasion` draw,
+/// exactly mirroring how [`generate_population`] nests `kappa_group` outside `kappa_occasion`.
+pub fn generate_population_with_period(
+    seed: u64,
+    n_groups: usize,
+    subjects_per_group: usize,
+) -> SegmentedPopulation {
+    let mut rng = Rng::new(seed);
+    let mut subjects = Vec::with_capacity(n_groups * subjects_per_group);
+    for group in 0..n_groups {
+        let site = format!("S{group}");
+        let kappa_group = TRUE_SIGMA_GROUP_VAR.sqrt() * rng.normal();
+        for member in 0..subjects_per_group {
+            let eta_i = TRUE_OMEGA_VAR.sqrt() * rng.normal();
+            let mut observations_by_dose: Vec<Vec<f64>> =
+                Vec::with_capacity(N_OCCASIONS * PERIODS_PER_OCCASION);
+            for _occasion in 0..N_OCCASIONS {
+                let kappa_occasion = TRUE_PI_VAR.sqrt() * rng.normal();
+                for _period in 0..PERIODS_PER_OCCASION {
+                    let kappa_period = TRUE_RHO_VAR.sqrt() * rng.normal();
+                    let cl_i =
+                        TRUE_CL * (eta_i + kappa_occasion + kappa_period + kappa_group).exp();
+                    observations_by_dose.push(
+                        SAMPLE_TIMES
+                            .iter()
+                            .map(|&t| {
+                                let pred = one_compartment_bolus(cl_i, TRUE_V, 100.0, t);
+                                (pred + TRUE_SIGMA_ADD * rng.normal()).max(0.01)
+                            })
+                            .collect(),
+                    );
+                }
+            }
+            let id = format!("g{group}s{member}");
+            subjects.push(subject_events(&id, &site, &observations_by_dose));
+        }
+    }
+    let total_records = subjects.iter().map(|s| s.events.len()).sum();
+    SegmentedPopulation {
+        subjects,
+        total_records,
+        declarations: EventDeclarations {
+            covariates: vec![CovariateDeclaration {
+                id: "SITE".into(),
+                value: DeclaredValueType::Categorical {
+                    levels: (0..n_groups).map(|g| format!("S{g}")).collect(),
+                },
+                missingness: MissingnessDeclaration::Forbidden,
+            }],
+            ..EventDeclarations::default()
+        },
+    }
+}
+
 pub fn omega_variance(random_effects: &[mantra_model::RandomEffectBlock]) -> f64 {
     random_effects
         .iter()
@@ -267,6 +463,13 @@ pub fn pi_variance(random_effects: &[mantra_model::RandomEffectBlock]) -> f64 {
         .find(|b| matches!(b.level, RandomEffectLevel::Occasion(_)))
         .unwrap()
         .covariance[0][0]
+}
+
+pub fn rho_variance(random_effects: &[mantra_model::RandomEffectBlock]) -> Option<f64> {
+    random_effects
+        .iter()
+        .find(|b| matches!(b.level, RandomEffectLevel::Period(_)))
+        .map(|b| b.covariance[0][0])
 }
 
 pub fn sigma_group_variance(random_effects: &[mantra_model::RandomEffectBlock]) -> Option<f64> {

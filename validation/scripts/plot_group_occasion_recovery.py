@@ -93,11 +93,35 @@ assert group_subject_error < naive_subject_error, (
     "on the same data"
 )
 
+# Issue #81 axis 1, phase C-xvi: the deferred recovery evidence for the group+occasion+period
+# triple, beyond phase C-xiv's own value-agreement-only exact control above.
+recovery_period = EVIDENCE["recovery_period"]
+assert recovery_period["converged"] == recovery_period["fits"], (
+    "group+occasion+period recovery: only "
+    f"{recovery_period['converged']}/{recovery_period['fits']} fits converged"
+)
+# Naive #1 (no group block) has nowhere for the group-level variance to go but the subject tier;
+# naive #2 (no period block) has nowhere for the period-level variance to go but the occasion tier.
+truth_subject_var = recovery_period["fit_group_occasion_period"]["subject_variance_median"]
+naive1_subject_var = recovery_period["naive_occasion_period_control"]["subject_variance_median"]
+assert naive1_subject_var > truth_subject_var, (
+    f"naive #1's subject variance ({naive1_subject_var}) should exceed the truth fit's own "
+    f"({truth_subject_var}) -- the group-level variance has nowhere else to go"
+)
+truth_occasion_var = recovery_period["fit_group_occasion_period"]["occasion_variance_median"]
+naive2_occasion_var = recovery_period["naive_group_occasion_control"]["occasion_variance_median"]
+assert naive2_occasion_var > truth_occasion_var, (
+    f"naive #2's occasion variance ({naive2_occasion_var}) should exceed the truth fit's own "
+    f"({truth_occasion_var}) -- the period-level variance has nowhere else to go"
+)
+
 if args.mode != "full":
     print(
         f"smoke slice sane (exact-control {sci(exact['max_abs_difference'])} nats; recovery "
         f"subject variance error {pct(recovery['fit_group_occasion']['subject_variance_relative_error'])} "
-        f"vs. naive {pct(recovery['naive_control']['subject_variance_relative_error'])}); "
+        f"vs. naive {pct(recovery['naive_control']['subject_variance_relative_error'])}; triple "
+        f"recovery subject variance {truth_subject_var:.4f} vs. naive #1 {naive1_subject_var:.4f}, "
+        f"occasion variance {truth_occasion_var:.4f} vs. naive #2 {naive2_occasion_var:.4f}); "
         "figure and README untouched (run --mode full to render those)"
     )
     raise SystemExit(0)
@@ -151,6 +175,54 @@ fig.tight_layout()
 for ext in ("png", "svg"):
     fig.savefig(ASSETS / f"group-occasion-recovery.{ext}", dpi=140)
 plt.close(fig)
+
+# ---- figure: the triple's own recovery vs. its two naive controls -----------------------------
+
+fig2, ax2 = plt.subplots(figsize=(8.0, 4.2))
+
+triple = recovery_period["fit_group_occasion_period"]
+groups2 = [
+    "subject variance\n(truth fit)",
+    "subject variance\n(naive #1, no group)",
+    "occasion variance\n(truth fit)",
+    "occasion variance\n(naive #2, no period)",
+    "period variance\n(truth fit)",
+    "group variance\n(truth fit)",
+]
+values2 = [
+    triple["subject_variance_median"],
+    recovery_period["naive_occasion_period_control"]["subject_variance_median"],
+    triple["occasion_variance_median"],
+    recovery_period["naive_group_occasion_control"]["occasion_variance_median"],
+    triple["period_variance_median"],
+    triple["group_variance_median"],
+]
+truths2 = [
+    recovery_period["truth"]["subject_variance"],
+    recovery_period["truth"]["subject_variance"],
+    recovery_period["truth"]["occasion_variance"],
+    recovery_period["truth"]["occasion_variance"],
+    recovery_period["truth"]["period_variance"],
+    recovery_period["truth"]["group_variance"],
+]
+colours2 = [ds.TEAL, ds.PINK, ds.TEAL, ds.PINK, ds.TEAL, ds.TEAL]
+ax2.bar(range(len(values2)), values2, color=colours2, width=0.55, zorder=3)
+for index, truth_value in enumerate(truths2):
+    ax2.hlines(truth_value, index - 0.3, index + 0.3, color=ds.ORANGE, lw=2.0, zorder=4)
+ax2.set_xticks(range(len(values2)))
+ax2.set_xticklabels(groups2, fontsize=8)
+ax2.set_title(
+    "Group+occasion+period recovery vs. two naive controls\n"
+    f"({recovery_period['n_groups']} groups x {recovery_period['subjects_per_group']} subjects, "
+    f"{recovery_period['fits']} seeds)",
+    fontsize=10,
+)
+ax2.grid(True, axis="y", alpha=0.3)
+
+fig2.tight_layout()
+for ext in ("png", "svg"):
+    fig2.savefig(ASSETS / f"group-occasion-period-recovery.{ext}", dpi=140)
+plt.close(fig2)
 
 # ---- the README block --------------------------------------------------------------------------
 
@@ -249,6 +321,74 @@ lines.append(
     f"{sci(exact_period['max_abs_difference'])} nats, and the hand-built design-matrix columns "
     f"(including the new period ones) match the kernel's own sensitivities to "
     f"{sci(exact_period['max_design_matrix_mismatch'])}."
+)
+lines.append("")
+lines.append(
+    "### Phase C-xvi evidence: the group+occasion+period triple's own recovery, beyond the exact control"
+)
+lines.append("")
+lines.append(
+    "Phase C-xiv's own triple exact control above checks value agreement only, on a model "
+    "genuinely linear in every random effect; it is not a recovery check. On "
+    f"{recovery_period['fits']} independently-seeded cohorts ({recovery_period['n_groups']} "
+    f"groups x {recovery_period['subjects_per_group']} subjects, 2 occasions of 2 periods each "
+    "per subject, closed-form one-compartment kernel), `fit_trust_region_group_occasion_"
+    "experimental` (now fit to a period-bearing model) is compared against two naive controls on "
+    "the *same* data: naive #1 drops the group block (fit via `fit_trust_region_occasion_"
+    "experimental`, already period-capable per axis-2 phase 4); naive #2 drops the period block "
+    "(fit via the same group+occasion fitter, just given a period-less start model)."
+)
+lines.append("")
+lines.append(
+    "| | subject var. (truth {:g}) | occasion var. (truth {:g}) | period var. (truth {:g}) | "
+    "group var. (truth {:g}) | converged |".format(
+        recovery_period["truth"]["subject_variance"],
+        recovery_period["truth"]["occasion_variance"],
+        recovery_period["truth"]["period_variance"],
+        recovery_period["truth"]["group_variance"],
+    )
+)
+lines.append("|---|--:|--:|--:|--:|:-:|")
+lines.append(
+    "| **truth fit (group+occasion+period)** | {:.4f} ({}) | {:.4f} ({}) | {:.4f} ({}) | {:.4f} ({}) | {}/{} |".format(
+        recovery_period["fit_group_occasion_period"]["subject_variance_median"],
+        pct(recovery_period["fit_group_occasion_period"]["subject_variance_relative_error"]),
+        recovery_period["fit_group_occasion_period"]["occasion_variance_median"],
+        pct(recovery_period["fit_group_occasion_period"]["occasion_variance_relative_error"]),
+        recovery_period["fit_group_occasion_period"]["period_variance_median"],
+        pct(recovery_period["fit_group_occasion_period"]["period_variance_relative_error"]),
+        recovery_period["fit_group_occasion_period"]["group_variance_median"],
+        pct(recovery_period["fit_group_occasion_period"]["group_variance_relative_error"]),
+        recovery_period["converged"],
+        recovery_period["fits"],
+    )
+)
+lines.append(
+    "| naive #1 (occasion+period only, no group) | {:.4f} ({}) | n/a | n/a | n/a (no group block) | {}/{} |".format(
+        recovery_period["naive_occasion_period_control"]["subject_variance_median"],
+        pct(recovery_period["naive_occasion_period_control"]["subject_variance_relative_error"]),
+        recovery_period["converged"],
+        recovery_period["fits"],
+    )
+)
+lines.append(
+    "| naive #2 (group+occasion only, no period) | n/a | {:.4f} ({}) | n/a (no period block) | n/a | {}/{} |".format(
+        recovery_period["naive_group_occasion_control"]["occasion_variance_median"],
+        pct(recovery_period["naive_group_occasion_control"]["occasion_variance_relative_error"]),
+        recovery_period["converged"],
+        recovery_period["fits"],
+    )
+)
+lines.append("")
+lines.append(
+    "Each naive control's missing tier has nowhere else to go: naive #1's subject variance and "
+    "naive #2's occasion variance are both measurably more biased than the truth fit's own, on "
+    "*exactly the same simulated cohorts* — the same operational point phase C-xii's pair "
+    "evidence makes, one random-effect tier deeper."
+)
+lines.append("")
+lines.append(
+    "![Group+occasion+period recovery vs. two naive controls](assets/group-occasion-period-recovery.png)"
 )
 lines.append("")
 

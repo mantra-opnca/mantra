@@ -23,9 +23,10 @@ mod oracle;
 use oracle::{exact_group_occasion_period_reference, exact_group_occasion_reference};
 
 use fixture::{
-    cl, generate_population, group_occasion_model, occasion_only_model, omega_variance,
-    pi_variance, sigma_add, sigma_group_variance, TRUE_CL, TRUE_OMEGA_VAR, TRUE_PI_VAR,
-    TRUE_SIGMA_ADD, TRUE_SIGMA_GROUP_VAR, TRUE_V,
+    cl, generate_population, generate_population_with_period, group_occasion_model,
+    group_occasion_period_model, occasion_only_model, occasion_period_only_model, omega_variance,
+    pi_variance, rho_variance, sigma_add, sigma_group_variance, TRUE_CL, TRUE_OMEGA_VAR,
+    TRUE_PI_VAR, TRUE_RHO_VAR, TRUE_SIGMA_ADD, TRUE_SIGMA_GROUP_VAR, TRUE_V,
 };
 use mantra_fit::group_occasion_fit::{
     fit_trust_region_group_occasion_experimental, GroupOccasionFitConfig,
@@ -221,4 +222,144 @@ pi={pi}, rho={rho}, sigma_group={sigma_group})"
             result.design_matrix_max_abs_kernel_mismatch
         );
     }
+}
+
+/// Issue #81 axis 1, phase C-xvi: the deferred recovery evidence from phase C-xiv item (3) — a
+/// genuine simulated-cohort recovery + naive-control check for the group+occasion+period triple,
+/// beyond the closed-form value-agreement oracle above. Mirrors
+/// `naive_occasion_only_control_misattributes_the_group_variance_to_the_subject_tier`'s own
+/// pattern one random-effect tier deeper, with two naive controls on the *same* simulated cohort:
+/// naive #1 drops the group block entirely (fit via `fit_trust_region_occasion_experimental`,
+/// already period-capable per axis-2 phase 4), showing the missing group-level variance
+/// misattributes to the subject tier exactly as the pair test's own naive control does; naive #2
+/// drops the period block entirely (fit via the same `fit_trust_region_group_occasion_experimental`
+/// used for the truth fit, just given a period-less start model), showing the missing period-level
+/// variance misattributes to the occasion tier.
+#[test]
+fn naive_controls_misattribute_the_group_and_period_variance() {
+    // A fourth simultaneously-estimated random-effect tier is harder to identify per subject than
+    // the pair's three, so this cohort is larger than `N_GROUPS`/`SUBJECTS_PER_GROUP` above.
+    const TRIPLE_N_GROUPS: usize = 12;
+    const TRIPLE_SUBJECTS_PER_GROUP: usize = 6;
+    let population = generate_population_with_period(
+        0x81_0C0D_E081_0C16,
+        TRIPLE_N_GROUPS,
+        TRIPLE_SUBJECTS_PER_GROUP,
+    );
+
+    // The truth fit: group+occasion+period, deliberately perturbed start in every block.
+    let truth_start = group_occasion_period_model(3.0, TRUE_V, 0.6, 0.16, 0.12, 0.10, 0.25);
+    let truth_config = GroupOccasionFitConfig {
+        fit: FitConfig {
+            max_iterations: 400,
+            gradient_tolerance: 1e-4,
+            ..FitConfig::default()
+        },
+        logdet_step: 1e-4,
+    };
+    let policy = RuntimePolicy {
+        eta_tolerance: 1e-9,
+        eta_max_iterations: 100,
+        ..RuntimePolicy::default()
+    };
+    let truth_result = fit_trust_region_group_occasion_experimental(
+        &truth_start,
+        &population,
+        &policy,
+        &truth_config,
+    )
+    .expect("the group+occasion+period fit runs to completion");
+    assert!(truth_result.converged);
+    let truth_omega = omega_variance(&truth_result.model.random_effects);
+    let truth_pi = pi_variance(&truth_result.model.random_effects);
+    let truth_rho = rho_variance(&truth_result.model.random_effects)
+        .expect("the truth fit's own model declares a period-level block");
+    let truth_sigma_group = sigma_group_variance(&truth_result.model.random_effects)
+        .expect("the truth fit's own model declares a group-level block");
+    let truth_cl = cl(&truth_result.model);
+    let truth_sigma = sigma_add(&truth_result.model);
+
+    // Naive #1: occasion+period only, no group block.
+    let naive_group_start = occasion_period_only_model(3.0, TRUE_V, 0.6, 0.16, 0.12, 0.10);
+    let naive_group_config = OccasionFitConfig {
+        fit: FitConfig {
+            max_iterations: 200,
+            gradient_tolerance: 1e-4,
+            ..FitConfig::default()
+        },
+        inner: OccasionInnerTreatment::WarmStartWithPredictor,
+        logdet_gradient: LogdetGradientCandidate::CentralFiniteDifference { step: 1e-4 },
+    };
+    let naive_group_result = fit_trust_region_occasion_experimental(
+        &naive_group_start,
+        &population,
+        &policy,
+        &naive_group_config,
+    )
+    .expect("the naive occasion+period-only fit runs to completion");
+    assert!(naive_group_result.converged);
+    let naive_group_omega = omega_variance(&naive_group_result.model.random_effects);
+
+    // Naive #2: group+occasion only, no period block (reuses the pair's own truth model builder).
+    let naive_period_start = group_occasion_model(3.0, TRUE_V, 0.6, 0.16, 0.12, 0.25);
+    let naive_period_result = fit_trust_region_group_occasion_experimental(
+        &naive_period_start,
+        &population,
+        &policy,
+        &truth_config,
+    )
+    .expect("the naive group+occasion-only fit runs to completion");
+    assert!(naive_period_result.converged);
+    let naive_period_pi = pi_variance(&naive_period_result.model.random_effects);
+    assert!(
+        rho_variance(&naive_period_result.model.random_effects).is_none(),
+        "naive #2's own model declares no period-level block"
+    );
+
+    println!(
+        "true CL: {TRUE_CL:.4}, true subject variance: {TRUE_OMEGA_VAR:.4}, true occasion \
+         variance: {TRUE_PI_VAR:.4}, true period variance: {TRUE_RHO_VAR:.4}, true group \
+         variance: {TRUE_SIGMA_GROUP_VAR:.4}, true residual SD: {TRUE_SIGMA_ADD:.4}"
+    );
+    println!(
+        "truth fit: CL {truth_cl:.4}, subject variance {truth_omega:.4}, occasion variance \
+         {truth_pi:.4}, period variance {truth_rho:.4}, group variance {truth_sigma_group:.4}, \
+         residual SD {truth_sigma:.4}"
+    );
+    println!(
+        "naive #1 (no group) subject variance: {naive_group_omega:.4} -- has no group variance \
+         of its own to report"
+    );
+    println!(
+        "naive #2 (no period) occasion variance: {naive_period_pi:.4} -- has no period variance \
+         of its own to report"
+    );
+
+    assert!(
+        (truth_cl - TRUE_CL).abs() / TRUE_CL < 0.15,
+        "truth fit CL {truth_cl} should be within 15% of the truth {TRUE_CL}"
+    );
+    assert!(
+        (truth_sigma - TRUE_SIGMA_ADD).abs() / TRUE_SIGMA_ADD < 0.25,
+        "truth fit residual SD {truth_sigma} should be within 25% of the truth {TRUE_SIGMA_ADD}"
+    );
+
+    // Naive #1's missing group-level variance has nowhere to go but the subject tier, exactly
+    // mirroring the pair test's own finding. (Unlike the pair test, this triple's truth fit
+    // jointly estimates a fourth simultaneous variance tier, so its own subject-variance estimate
+    // carries more single-seed sampling noise than the pair's three-tier fit does; the directional
+    // misattribution below is the robust, always-true claim this test asserts, mirroring exactly
+    // what phase C-xiv's own deferred-evidence note committed to reporting.)
+    assert!(
+        naive_group_omega > truth_omega,
+        "expected naive #1's subject variance ({naive_group_omega}) to exceed the truth fit's \
+         own ({truth_omega}) -- the group-level variance has nowhere else to go"
+    );
+
+    // Naive #2's missing period-level variance has nowhere to go but the occasion tier.
+    assert!(
+        naive_period_pi > truth_pi,
+        "expected naive #2's occasion variance ({naive_period_pi}) to exceed the truth fit's \
+         own ({truth_pi}) -- the period-level variance has nowhere else to go"
+    );
 }
