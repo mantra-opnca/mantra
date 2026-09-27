@@ -288,6 +288,288 @@
       ],
       "type": "object"
     },
+    "GroupInformativeness": {
+      "description": "Whether any member of a group has an included (observed or censored) record at all — the\ngroup-tier's narrower, two-state analogue of `crate::occasions::OccasionInformativeness` (see\nthe module doc comment for why the three-state version does not translate).",
+      "oneOf": [
+        {
+          "const": "structurally_non_informative",
+          "description": "No member subject has any included observation.",
+          "type": "string"
+        },
+        {
+          "const": "directly_observed",
+          "description": "At least one member has an included observation.",
+          "type": "string"
+        }
+      ]
+    },
+    "GroupKappaShrinkage": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The posterior-variance candidate's rollup for one `kappa_g` dimension `l`.\n`mean_shrinkage_percent` is `(1 - mean(posterior_variance)/Σ_group_ll) * 100` over every group —\nthe exact group-tier analogue of\n`crate::occasion_diagnostics::PosteriorVarianceKappaShrinkage::mean_individual_shrinkage_percent`,\nsimplified by dropping its `Pinned`/`Marginalized` splits (never populated at the group tier).",
+          "properties": {
+            "candidate": {
+              "const": "posterior_variance",
+              "type": "string"
+            },
+            "group_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mean_shrinkage_percent": {
+              "format": "double",
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "population_variance": {
+              "description": "`Σ_group_ll`, the group-level population variance for this dimension.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidate",
+            "name",
+            "population_variance",
+            "group_count",
+            "mean_shrinkage_percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The pooled candidate's rollup for one `kappa_g` dimension `l` — the group-tier analogue of\n`crate::occasion_diagnostics::PooledKappaShrinkage`: `sd_shrinkage_percent = (1 -\nSD{κ̂_g}/σ_group_l) * 100` and `var_shrinkage_percent = (1 - Var{κ̂_g}/Σ_group_ll) * 100`, over\nevery group's own `kappa_g` draw, pooled across the whole population.",
+          "properties": {
+            "candidate": {
+              "const": "pooled",
+              "type": "string"
+            },
+            "empirical_mean": {
+              "description": "Sample mean of `{κ̂_g,l}`. `0.0` when `group_count == 0`.",
+              "format": "double",
+              "type": "number"
+            },
+            "empirical_sd": {
+              "description": "Sample SD (ddof = 1) of the same set. `0.0` when `group_count < 2`.",
+              "format": "double",
+              "type": "number"
+            },
+            "group_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "population_sd": {
+              "format": "double",
+              "type": "number"
+            },
+            "population_variance": {
+              "format": "double",
+              "type": "number"
+            },
+            "sd_shrinkage_percent": {
+              "format": "double",
+              "type": "number"
+            },
+            "var_shrinkage_percent": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidate",
+            "name",
+            "population_variance",
+            "population_sd",
+            "group_count",
+            "empirical_mean",
+            "empirical_sd",
+            "sd_shrinkage_percent",
+            "var_shrinkage_percent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "candidate": {
+              "const": "stratified",
+              "type": "string"
+            },
+            "cells": {
+              "description": "Sorted ascending by [`GroupInformativeness`]'s own declared order.",
+              "items": {
+                "$ref": "#/$defs/StratumCell2"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "population_sd": {
+              "format": "double",
+              "type": "number"
+            },
+            "population_variance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "candidate",
+            "name",
+            "population_variance",
+            "population_sd",
+            "cells"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The geometry-first candidate's population-level rollup: a distribution summary of\n`κ̂_g^T I_g(κ̂_g) κ̂_g` over every group. Unlike every other [`GroupKappaShrinkage`] variant, this\nis **not** per dimension — `d_info²_g` is a joint quadratic form over a group's whole `kappa_g`\nvector, mirroring `crate::occasion_diagnostics::GeometryFirstKappaShrinkage`'s own contract\n(exactly one entry regardless of `group_dimension()`). Median/p90 rather than mean/SD, matching\nthat same variant's own reasoning (no natural population scale to normalize a mean by).",
+          "properties": {
+            "candidate": {
+              "const": "geometry_first",
+              "type": "string"
+            },
+            "group_count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "median_information_distance": {
+              "description": "`None` when `group_count == 0`.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "p90_information_distance": {
+              "description": "`None` when `group_count == 0`.",
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "candidate",
+            "group_count"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "GroupKappaShrinkageCandidate": {
+      "description": "Which of the group-tier's candidates a report was computed under, mirroring\n`crate::occasion_diagnostics::KappaShrinkageCandidate`'s own enum shape and reasoning (a report\nalways states this explicitly). [`Self::PerIndex`] exists for API symmetry with the occasion-\ntier enum only — see the module doc comment — and is rejected, not computed, if requested.",
+      "enum": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified",
+        "geometry_first"
+      ],
+      "type": "string"
+    },
+    "GroupPopulationDiagnostics": {
+      "additionalProperties": false,
+      "description": "The full group-level shrinkage/EBE report for one or more candidates (issue #81 axis 1 item C,\nphase C-xv), the group-tier sibling of `crate::occasion_diagnostics::OccasionPopulationDiagnostics`.",
+      "properties": {
+        "candidates": {
+          "description": "Exactly the slice [`compute_group_population_diagnostics`] was called with, in the same\norder (duplicates preserved, not deduplicated — mirrors\n`OccasionPopulationDiagnostics::candidates`'s own reasoning).",
+          "items": {
+            "$ref": "#/$defs/GroupKappaShrinkageCandidate"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "description": "One entry per group.",
+          "items": {
+            "$ref": "#/$defs/GroupSubjectKappaDiagnostic"
+          },
+          "type": "array"
+        },
+        "kappa_group_shrinkage": {
+          "description": "One entry per (`kappa_g` dimension, requested candidate) pair, in `candidates` order within\neach dimension (`GeometryFirst` contributes exactly one entry total instead, appended last).",
+          "items": {
+            "$ref": "#/$defs/GroupKappaShrinkage"
+          },
+          "type": "array"
+        },
+        "model_hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_hash",
+        "candidates",
+        "kappa_group_shrinkage",
+        "groups"
+      ],
+      "type": "object"
+    },
+    "GroupSubjectKappaDiagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "group_label": {
+          "type": "string"
+        },
+        "information_distance": {
+          "description": "`κ̂_g^T I_g(κ̂_g) κ̂_g`, [`GroupKappaShrinkageCandidate::GeometryFirst`]'s information-\nweighted distance over this group's *whole* `kappa_g` vector jointly (not per dimension —\nmirroring `crate::occasion_diagnostics::OccasionSubjectKappaDiagnostic::information_distance`\nand its own `GeometryFirstKappaShrinkage`). `None` unless `GeometryFirst` was requested.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "informativeness": {
+          "$ref": "#/$defs/GroupInformativeness"
+        },
+        "kappa_group": {
+          "description": "`model.group_dimension()` values, in model order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "kappa_group_posterior_variance": {
+          "description": "Same length and order as `kappa_group`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "member_subjects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "group_label",
+        "member_subjects",
+        "informativeness",
+        "kappa_group",
+        "kappa_group_posterior_variance",
+        "converged"
+      ],
+      "type": "object"
+    },
     "IovLumpedGroupDiagnostic": {
       "additionalProperties": false,
       "description": "One `iov_lumped` declaration's group etas, in occasion-group order, for `PopulationDiagnostics\n::iov_lumped_groups` (issue #183 round 3). Purely a cross-reference into the ordinary\n`eta_shrinkage`/per-subject eta entries this declaration's etas already appear in.",
@@ -1665,6 +1947,49 @@
         }
       ]
     },
+    "StratumCell2": {
+      "additionalProperties": false,
+      "description": "One [`GroupInformativeness`] stratum's rollup for one `kappa_g` dimension `l` —\n`crate::occasion_diagnostics::StratifiedKappaShrinkage`'s group-tier analogue, minus its own\nprovenance cross-tab (never populated at the group tier).",
+      "properties": {
+        "empirical_mean": {
+          "description": "`None` when `group_count == 0`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "group_count": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "informativeness": {
+          "$ref": "#/$defs/GroupInformativeness"
+        },
+        "sd_shrinkage_percent": {
+          "description": "`None` when `group_count < 2`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "var_shrinkage_percent": {
+          "description": "`None` when `group_count < 2`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "informativeness",
+        "group_count"
+      ],
+      "type": "object"
+    },
     "SubjectDiagnostic": {
       "additionalProperties": false,
       "description": "Subject-level empirical Bayes estimates and geometry diagnostics.",
@@ -1853,6 +2178,17 @@
         "$ref": "#/$defs/IovLumpedGroupDiagnostic"
       },
       "type": "array"
+    },
+    "kappa_group_shrinkage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GroupPopulationDiagnostics"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Group-level kappa shrinkage/EBE diagnostics (issue #81 axis 1 item C, phase C-xv). `None`\nmeans the model has no group-level block at all — structurally inapplicable, the same\ncontract `kappa_shrinkage` documents for the occasion tier. Populated alongside\n`kappa_shrinkage` (both `Some`) for a group+occasion model — the two tiers' shrinkage\nreports are independent sibling sections, not merged into one shape."
     },
     "kappa_shrinkage": {
       "anyOf": [

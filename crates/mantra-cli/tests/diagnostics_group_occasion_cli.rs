@@ -1,0 +1,222 @@
+//! `mantra diagnostics` for group-only and group+occasion(+period) models (issue #81 axis 1 item
+//! C, phase C-xv): both were previously rejected outright — group+occasion by a named guard in
+//! `evaluate_population_occasion_aware_with_cache` (phase C-xiii), group-only by the older, blanket
+//! `reject_group_level_random_effects` — and now have real, dedicated support.
+
+use serde_json::Value;
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+const GROUP_OCCASION_MODEL: &str = "fixtures/one_compartment_iv_bolus_group_iov.model.json";
+const GROUP_OCCASION_EVENTS: &str = "fixtures/one_compartment_iv_bolus_group_iov.events.json";
+const GROUP_ONLY_MODEL: &str = "fixtures/one_compartment_iv_bolus_group_only.model.json";
+
+fn write_request(name: &str, contents: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!(
+        "mantra-diagnostics-group-cli-{name}-{}.json",
+        std::process::id()
+    ));
+    fs::write(&path, contents).unwrap();
+    path
+}
+
+/// Fails under: the group-only branch is wired up but produces no `kappa_group_shrinkage` (or
+/// still routes through the eta-only/occasion-only path, which would silently ignore the group
+/// block's own contribution to every prediction).
+#[test]
+fn diagnostics_runs_end_to_end_on_a_group_only_model() {
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["diagnostics", GROUP_ONLY_MODEL, GROUP_OCCASION_EVENTS])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(result["kappa_shrinkage"].is_null());
+    let group = &result["kappa_group_shrinkage"];
+    assert!(!group.is_null(), "{result}");
+    assert_eq!(result["eta_level_diagnostics_computed"], false);
+    let candidates: Vec<&str> = group["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .collect();
+    assert_eq!(candidates, ["posterior_variance", "pooled", "stratified"]);
+    let entries = group["kappa_group_shrinkage"].as_array().unwrap();
+    assert_eq!(entries.len(), 3);
+    assert!(entries
+        .iter()
+        .any(|e| e["candidate"] == "posterior_variance" && e["group_count"] == 2));
+}
+
+/// Fails under: the group+occasion branch produces only one tier's report (either silently
+/// dropping the occasion tier's `kappa_shrinkage`, or the group tier's `kappa_group_shrinkage`),
+/// or still hits the old rejection guard.
+#[test]
+fn diagnostics_runs_end_to_end_on_a_group_occasion_model_with_both_tiers() {
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["diagnostics", GROUP_OCCASION_MODEL, GROUP_OCCASION_EVENTS])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let occasion = &result["kappa_shrinkage"];
+    assert!(!occasion.is_null(), "{result}");
+    assert!(
+        !occasion["kappa_shrinkage"].as_array().unwrap().is_empty(),
+        "{result}"
+    );
+    let group = &result["kappa_group_shrinkage"];
+    assert!(!group.is_null(), "{result}");
+    assert!(
+        group["kappa_group_shrinkage"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["candidate"] == "posterior_variance" && e["name"] == "KAPPA_SITE"),
+        "{result}"
+    );
+    assert_eq!(result["eta_level_diagnostics_computed"], false);
+}
+
+/// Fails under: `GroupKappaShrinkageCandidate::PerIndex` is silently accepted (fabricating a
+/// per-subject-ordinal bucketing that has no group-tier meaning) instead of rejected explicitly.
+#[test]
+fn diagnostics_rejects_per_index_for_the_group_tier() {
+    let request = write_request(
+        "per-index",
+        r#"{"schema_version": "mantra.group-diagnostics-request/v1alpha1", "candidates": ["per_index"]}"#,
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["diagnostics", GROUP_ONLY_MODEL, GROUP_OCCASION_EVENTS])
+        .arg("--group-diagnostics-request")
+        .arg(&request)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("PerIndex"), "{stderr}");
+    let _ = fs::remove_file(&request);
+}
+
+/// Fails under: `KappaShrinkageCandidate::GeometryFirst` is silently accepted on the occasion tier
+/// of a group+occasion request, which would call the group-oblivious data Fisher-information pass
+/// and produce a wrong (group-blind) number rather than an explicit rejection.
+#[test]
+fn diagnostics_rejects_occasion_geometry_first_for_a_group_occasion_model() {
+    let request = write_request(
+        "geometry-first",
+        r#"{"schema_version": "mantra.group-occasion-diagnostics-request/v1alpha1", "occasion_candidates": ["geometry_first"], "group_candidates": ["pooled"]}"#,
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["diagnostics", GROUP_OCCASION_MODEL, GROUP_OCCASION_EVENTS])
+        .arg("--group-occasion-diagnostics-request")
+        .arg(&request)
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("GeometryFirst"), "{stderr}");
+    let _ = fs::remove_file(&request);
+}
+
+/// Fails under: `GroupKappaShrinkageCandidate::GeometryFirst` is wired up but produces no
+/// `information_distance`, or errors, when explicitly requested on a group-only model.
+#[test]
+fn diagnostics_computes_geometry_first_for_the_group_tier_when_requested() {
+    let request = write_request(
+        "geometry-first-group",
+        r#"{"schema_version": "mantra.group-diagnostics-request/v1alpha1", "candidates": ["posterior_variance", "geometry_first"], "include_group_detail": true}"#,
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["diagnostics", GROUP_ONLY_MODEL, GROUP_OCCASION_EVENTS])
+        .arg("--group-diagnostics-request")
+        .arg(&request)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let group = &result["kappa_group_shrinkage"];
+    let geometry_entry = group["kappa_group_shrinkage"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["candidate"] == "geometry_first")
+        .expect("geometry_first entry present");
+    assert_eq!(geometry_entry["group_count"], 2);
+    assert!(
+        geometry_entry["median_information_distance"]
+            .as_f64()
+            .unwrap()
+            > 0.0
+    );
+    let groups = group["groups"].as_array().unwrap();
+    assert_eq!(groups.len(), 2);
+    assert!(groups
+        .iter()
+        .all(|g| g["information_distance"].as_f64().unwrap() > 0.0));
+    let _ = fs::remove_file(&request);
+}
+
+/// Fails under: a multi-tier (chained/parented) group hierarchy is silently accepted by the new
+/// group-aware diagnostics paths instead of staying explicitly out of scope, matching every other
+/// item-C module's own `require_single_group_tier` boundary.
+#[test]
+fn diagnostics_still_rejects_a_chained_group_hierarchy() {
+    let model: Value =
+        serde_json::from_slice(&fs::read(root().join(GROUP_ONLY_MODEL)).unwrap()).unwrap();
+    let mut model = model;
+    let random_effects = model["scientific_model"]["random_effects"]
+        .as_array_mut()
+        .unwrap();
+    random_effects.push(serde_json::json!({
+        "id": "IOG_CHAIN",
+        "effects": ["KAPPA_REGION"],
+        "covariance": [[0.02]],
+        "level": {"group": {"covariate": "REGION", "parent": "SITE"}}
+    }));
+    let chained_path = std::env::temp_dir().join(format!(
+        "mantra-diagnostics-group-cli-chained-{}.json",
+        std::process::id()
+    ));
+    fs::write(&chained_path, serde_json::to_vec_pretty(&model).unwrap()).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_mantra"))
+        .current_dir(root())
+        .args(["diagnostics"])
+        .arg(&chained_path)
+        .arg(GROUP_OCCASION_EVENTS)
+        .output()
+        .unwrap();
+    // A chained group tier may also fail at compile time (no REGION covariate declared) --
+    // either way this must not silently succeed through the new group-aware diagnostics path.
+    if output.status.success() {
+        panic!(
+            "expected a chained group hierarchy to be rejected: {}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+    }
+    let _ = fs::remove_file(&chained_path);
+}

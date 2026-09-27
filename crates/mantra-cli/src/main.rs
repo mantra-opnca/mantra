@@ -172,6 +172,17 @@ enum Command {
         /// expensive `geometry_first`) with no per-subject detail when omitted.
         #[arg(long)]
         occasion_diagnostics_request: Option<PathBuf>,
+        /// Group-level kappa shrinkage diagnostics request (issue #81 axis 1 item C, phase
+        /// C-xv). Only consulted when the model declares a group-level block and no occasion-
+        /// level block; ignored otherwise. Defaults to
+        /// `GroupKappaShrinkageCandidate::default_candidates()` with no per-group detail.
+        #[arg(long)]
+        group_diagnostics_request: Option<PathBuf>,
+        /// Group+occasion(+period) kappa shrinkage diagnostics request (issue #81 axis 1 item C,
+        /// phase C-xv). Only consulted when the model declares both a group-level and an
+        /// occasion-level block; ignored otherwise.
+        #[arg(long)]
+        group_occasion_diagnostics_request: Option<PathBuf>,
         /// Issue #199: see `Command::Simulate`'s own doc comment.
         #[arg(long)]
         held_request: Option<PathBuf>,
@@ -727,6 +738,22 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             contract_schema::<engine::OccasionDiagnosticsRequest>(
                 engine::OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
                 "MANTRA occasion-level kappa shrinkage diagnostics request",
+            )?,
+        ),
+        (
+            "group-diagnostics-request.schema.json",
+            contract_schema::<engine::GroupDiagnosticsRequest>(
+                engine::GROUP_DIAGNOSTICS_REQUEST_SCHEMA,
+                "MANTRA group-level kappa shrinkage diagnostics request (issue #81 axis 1 item C, \
+                 phase C-xv)",
+            )?,
+        ),
+        (
+            "group-occasion-diagnostics-request.schema.json",
+            contract_schema::<engine::GroupOccasionDiagnosticsRequest>(
+                engine::GROUP_OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
+                "MANTRA group+occasion(+period) kappa shrinkage diagnostics request (issue #81 \
+                 axis 1 item C, phase C-xv)",
             )?,
         ),
         (
@@ -1494,6 +1521,8 @@ fn run(cli: Cli) -> Result<()> {
             enable_shash,
             disable_shash,
             occasion_diagnostics_request,
+            group_diagnostics_request,
+            group_occasion_diagnostics_request,
             held_request,
             output,
             bundle,
@@ -1511,26 +1540,35 @@ fn run(cli: Cli) -> Result<()> {
             };
             let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
 
-            let (result, occasion_request, occasion_evaluation) = if plan.occasion_block.is_some() {
-                if capture_failures {
-                    anyhow::bail!(
+            // Issue #81 axis 1 item C, phase C-xv: dispatches on shape exactly like
+            // `mantra-information`'s `fixed_effect_expected_fim_decomposition` does — only the
+            // `(false, false)` eta-only arm and the `(true, false)` occasion-only arm existed
+            // before this phase; a group-bearing model now gets its own group-aware evaluation
+            // path instead of falling through to (or being rejected by) the occasion-only one.
+            let (result, occasion_request, occasion_evaluation) = match (
+                plan.occasion_block.is_some(),
+                !plan.group_chain.is_empty(),
+            ) {
+                (true, false) => {
+                    if capture_failures {
+                        anyhow::bail!(
                         "--capture-failures is not yet supported for occasion-level diagnostics \
                          (no OccasionPopulationSettings equivalent exists); rerun without it"
                     );
-                }
-                let mut request: engine::OccasionDiagnosticsRequest =
-                    match occasion_diagnostics_request {
-                        Some(ref path) => read_json(path)?,
-                        None => engine::OccasionDiagnosticsRequest::default(),
-                    };
-                // `--enable-shash`/`--disable-shash` also govern the kappa SHASH diagnostic
-                // (issue #191); a flag overrides the request document's `enable_shash`.
-                if disable_shash {
-                    request.enable_shash = Some(false);
-                } else if enable_shash {
-                    request.enable_shash = Some(true);
-                }
-                let settings = engine::occasion_population::OccasionPopulationSettings {
+                    }
+                    let mut request: engine::OccasionDiagnosticsRequest =
+                        match occasion_diagnostics_request {
+                            Some(ref path) => read_json(path)?,
+                            None => engine::OccasionDiagnosticsRequest::default(),
+                        };
+                    // `--enable-shash`/`--disable-shash` also govern the kappa SHASH diagnostic
+                    // (issue #191); a flag overrides the request document's `enable_shash`.
+                    if disable_shash {
+                        request.enable_shash = Some(false);
+                    } else if enable_shash {
+                        request.enable_shash = Some(true);
+                    }
+                    let settings = engine::occasion_population::OccasionPopulationSettings {
                     treatment: match policy.occasion_latent_treatment {
                         model::OccasionLatentTreatmentMode::Production => {
                             engine::occasion_population::OccasionPopulationTreatment::Composed(
@@ -1552,47 +1590,125 @@ fn run(cli: Cli) -> Result<()> {
                         engine::occasion_population::PRODUCTION_POPULATION_CARRY_OVER_BUDGET_NATS,
                     ),
                 };
-                let evaluation = engine::occasion_population::evaluate_population_occasion_aware(
-                    &plan,
-                    &population,
-                    &settings,
-                )
-                .map_err(anyhow::Error::msg)?;
-                let result = engine::compute_population_diagnostics_for_occasion_block(
-                    &plan,
-                    &population,
-                    &model_hash,
-                    &evaluation,
-                    &request,
-                    generic_ode_solver,
-                )
-                .map_err(anyhow::Error::msg)?;
-                (result, Some(request), Some(evaluation))
-            } else {
-                let eval = engine::evaluate_population(&plan, &population, &policy)
+                    let evaluation =
+                        engine::occasion_population::evaluate_population_occasion_aware(
+                            &plan,
+                            &population,
+                            &settings,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                    let result = engine::compute_population_diagnostics_for_occasion_block(
+                        &plan,
+                        &population,
+                        &model_hash,
+                        &evaluation,
+                        &request,
+                        generic_ode_solver,
+                    )
                     .map_err(anyhow::Error::msg)?;
-                let shash_toggle = if disable_shash {
-                    Some(false)
-                } else if enable_shash {
-                    Some(true)
-                } else {
-                    None
-                };
-                let config = engine::DiagnosticsConfig {
-                    npde_replicates,
-                    npde_seed: seed,
-                    enable_shash: shash_toggle,
-                };
-                let result = engine::compute_population_diagnostics(
-                    &plan,
-                    &population,
-                    &model_hash,
-                    &policy,
-                    &eval,
-                    &config,
-                )
-                .map_err(anyhow::Error::msg)?;
-                (result, None, None)
+                    (result, Some(request), Some(evaluation))
+                }
+                (false, true) => {
+                    if capture_failures {
+                        anyhow::bail!(
+                            "--capture-failures is not yet supported for group-level \
+                                 diagnostics; rerun without it"
+                        );
+                    }
+                    let request: engine::group_diagnostics::GroupDiagnosticsRequest =
+                        match group_diagnostics_request {
+                            Some(ref path) => read_json(path)?,
+                            None => engine::group_diagnostics::GroupDiagnosticsRequest::default(),
+                        };
+                    let settings =
+                        engine::group_occasion_population::GroupOccasionPopulationSettings {
+                            tolerance: policy.eta_tolerance,
+                            max_iterations: policy.eta_max_iterations,
+                            generic_ode_solver: policy.generic_ode_solver,
+                        };
+                    let evaluation =
+                        engine::group_occasion_population::evaluate_population_group_aware(
+                            &plan,
+                            &population,
+                            &settings,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                    let result = engine::compute_population_diagnostics_for_group_block(
+                        &plan,
+                        &model_hash,
+                        &evaluation,
+                        &request,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (result, None, None)
+                }
+                (true, true) => {
+                    if capture_failures {
+                        anyhow::bail!(
+                            "--capture-failures is not yet supported for group+occasion \
+                                 diagnostics; rerun without it"
+                        );
+                    }
+                    let mut request: engine::group_diagnostics::GroupOccasionDiagnosticsRequest =
+                        match group_occasion_diagnostics_request {
+                            Some(ref path) => read_json(path)?,
+                            None => {
+                                engine::group_diagnostics::GroupOccasionDiagnosticsRequest::default(
+                                )
+                            }
+                        };
+                    if disable_shash {
+                        request.enable_shash = Some(false);
+                    } else if enable_shash {
+                        request.enable_shash = Some(true);
+                    }
+                    request.validate().map_err(anyhow::Error::msg)?;
+                    let settings =
+                        engine::group_occasion_population::GroupOccasionPopulationSettings {
+                            tolerance: policy.eta_tolerance,
+                            max_iterations: policy.eta_max_iterations,
+                            generic_ode_solver: policy.generic_ode_solver,
+                        };
+                    let evaluation = engine::group_occasion_population::evaluate_population_group_occasion_aware(
+                            &plan, &population, &settings,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                    let result = engine::compute_population_diagnostics_for_group_occasion_block(
+                        &plan,
+                        &model_hash,
+                        &evaluation,
+                        &request,
+                        generic_ode_solver,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (result, None, None)
+                }
+                (false, false) => {
+                    let eval = engine::evaluate_population(&plan, &population, &policy)
+                        .map_err(anyhow::Error::msg)?;
+                    let shash_toggle = if disable_shash {
+                        Some(false)
+                    } else if enable_shash {
+                        Some(true)
+                    } else {
+                        None
+                    };
+                    let config = engine::DiagnosticsConfig {
+                        npde_replicates,
+                        npde_seed: seed,
+                        enable_shash: shash_toggle,
+                    };
+                    let result = engine::compute_population_diagnostics(
+                        &plan,
+                        &population,
+                        &model_hash,
+                        &policy,
+                        &eval,
+                        &config,
+                    )
+                    .map_err(anyhow::Error::msg)?;
+                    (result, None, None)
+                }
             };
 
             if let Some(ref bundle_dir) = bundle {

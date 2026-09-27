@@ -42,7 +42,7 @@ pub type MemberSchedule = (SubjectOccasionSchedule, Option<SubjectPeriodSchedule
 /// A member's own latent width `q + r·K_i + s·M_i` — [`mantra_engine::occasions::
 /// subject_period_latent_width`]'s own formula, restated here since that function takes a
 /// `fixed_dim` this call site never has.
-fn member_latent_width(model: &ExecutableModelPlan, schedule: &MemberSchedule) -> usize {
+pub(crate) fn member_latent_width(model: &ExecutableModelPlan, schedule: &MemberSchedule) -> usize {
     let (occasion_schedule, period_schedule) = schedule;
     model.eta_dimension()
         + model.kappa_dimension() * occasion_schedule.group_count()

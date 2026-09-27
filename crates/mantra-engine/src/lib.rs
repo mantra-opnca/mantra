@@ -6,9 +6,11 @@ pub mod distribution_sampler;
 mod dose_events;
 pub use dose_events::EventScopedValues;
 pub mod group_chain_execution;
+pub mod group_diagnostics;
 pub mod group_execution;
 pub mod group_membership;
 pub mod group_occasion_execution;
+pub mod group_occasion_population;
 mod held_zero_eta;
 mod initial_state;
 pub mod iov_lumped;
@@ -47,10 +49,19 @@ pub use matrix_exponential::{
 };
 
 pub use diagnostics::{
-    compute_population_diagnostics, compute_population_diagnostics_for_occasion_block,
-    DiagnosticsConfig, DiagnosticsProvenance, EpsilonShrinkage, EtaShrinkage,
-    PopulationDiagnostics, ResidualRecord, SubjectDiagnostic, SubjectIndividualParameter,
-    DIAGNOSTICS_REPORT_SCHEMA,
+    compute_population_diagnostics, compute_population_diagnostics_for_group_block,
+    compute_population_diagnostics_for_group_occasion_block,
+    compute_population_diagnostics_for_occasion_block, DiagnosticsConfig, DiagnosticsProvenance,
+    EpsilonShrinkage, EtaShrinkage, PopulationDiagnostics, ResidualRecord, SubjectDiagnostic,
+    SubjectIndividualParameter, DIAGNOSTICS_REPORT_SCHEMA,
+};
+pub use group_diagnostics::{
+    GeometryFirstGroupKappaShrinkage, GroupDiagnosticsRequest, GroupInformativeness,
+    GroupKappaShrinkage, GroupKappaShrinkageCandidate, GroupModeInput,
+    GroupOccasionDiagnosticsRequest, GroupPopulationDiagnostics, GroupSubjectKappaDiagnostic,
+    PooledGroupKappaShrinkage, PosteriorVarianceGroupKappaShrinkage, StratifiedGroupKappaShrinkage,
+    StratumCell as GroupStratumCell, GROUP_DIAGNOSTICS_REQUEST_SCHEMA,
+    GROUP_OCCASION_DIAGNOSTICS_REQUEST_SCHEMA,
 };
 pub use occasion_diagnostics::{
     compute_occasion_population_diagnostics, compute_occasion_population_diagnostics_with_shape,
@@ -610,11 +621,17 @@ pub fn reject_occasion_level_random_effects(
 /// fit paths all currently assume subjects are independent given only `(theta, Omega)`, which a
 /// shared group draw breaks. Real support for a single, unparented group tier now exists at a
 /// small set of entry points, which perform their own narrower checks instead of calling this
-/// blanket guard: `mantra_engine::simulate_subject_with_group`/stochastic simulation (phase 4b-i)
-/// and `mantra_information::group_population_closure`/`mantra fit-group` (phase 4b-ii onward).
-/// Every other entry point in `mantra-engine`/`mantra-information`/`mantra-fit`/`mantra-geometry`
-/// still assumes plain subject independence and calls this blanket guard; mirrors
-/// `reject_occasion_level_random_effects`'s own template exactly.
+/// blanket guard: `mantra_engine::simulate_subject_with_group`/stochastic simulation (phase 4b-i),
+/// `mantra_information::group_population_closure`/`mantra fit-group` (phase 4b-ii onward),
+/// `mantra_information::group_occasion_population_closure`/`mantra fit-group-occasion` (issue #81
+/// axis 1 item C), and — issue #81 axis 1 item C, phase C-xv — `mantra_engine::
+/// group_occasion_population::{evaluate_population_group_aware, evaluate_population_group_occasion_
+/// aware}`/`mantra diagnostics`, the first entry point to give group-only diagnostics real support
+/// of any kind (it was previously rejected here just like every other group-only path, not merely
+/// missing the group+occasion combination). Every other entry point in
+/// `mantra-engine`/`mantra-information`/`mantra-fit`/`mantra-geometry` still assumes plain subject
+/// independence and calls this blanket guard; mirrors `reject_occasion_level_random_effects`'s own
+/// template exactly.
 pub fn reject_group_level_random_effects(
     model: &ExecutableModelPlan,
     entry_point: &str,

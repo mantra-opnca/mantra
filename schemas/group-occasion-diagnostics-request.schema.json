@@ -1,0 +1,76 @@
+{
+  "$defs": {
+    "GroupKappaShrinkageCandidate": {
+      "description": "Which of the group-tier's candidates a report was computed under, mirroring\n`crate::occasion_diagnostics::KappaShrinkageCandidate`'s own enum shape and reasoning (a report\nalways states this explicitly). [`Self::PerIndex`] exists for API symmetry with the occasion-\ntier enum only — see the module doc comment — and is rejected, not computed, if requested.",
+      "enum": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified",
+        "geometry_first"
+      ],
+      "type": "string"
+    },
+    "KappaShrinkageCandidate": {
+      "description": "Which of Stage 3's five named candidates ([`validation/iov/SHRINKAGE.md`]) a report was\ncomputed under. A report always states this explicitly rather than letting a caller assume\n\"the\" shrinkage number — the same \"state the expectation/treatment explicitly\" requirement this\nrepo already applies to any FIM-adjacent quantity. All five are implemented; each was added to\nthis enum only once implemented (an unimplemented variant that silently no-ops or panics would\nbe worse than not having the variant at all).",
+      "enum": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified",
+        "geometry_first"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.group-occasion-diagnostics-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A caller's request for group+occasion(+period) diagnostics (issue #81 axis 1 item C, phase\nC-xv): both tiers' own candidate lists, since a combined model has both an occasion-tier\n(`kappa_shrinkage`) and a group-tier (`kappa_group_shrinkage`) report. Kept as a sibling of\n[`GroupDiagnosticsRequest`]/`crate::occasion_diagnostics::OccasionDiagnosticsRequest` rather than\noverloading either — the occasion-only request's own schema stays stable regardless of whether a\ncaller ever asks for the group-bearing combination.",
+  "properties": {
+    "enable_shash": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "group_candidates": {
+      "default": [
+        "posterior_variance",
+        "pooled",
+        "stratified"
+      ],
+      "description": "The group tier's own candidates.",
+      "items": {
+        "$ref": "#/$defs/GroupKappaShrinkageCandidate"
+      },
+      "type": "array"
+    },
+    "include_subject_detail": {
+      "default": false,
+      "description": "Whether per-(subject, occasion-group) and per-group detail arrays are kept.",
+      "type": "boolean"
+    },
+    "occasion_candidates": {
+      "default": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified"
+      ],
+      "description": "The occasion tier's own candidates (`crate::occasion_diagnostics::KappaShrinkageCandidate`).\n[`crate::occasion_diagnostics::KappaShrinkageCandidate::GeometryFirst`] is rejected here if\nincluded: its re-derivation\n(`crate::occasion_execution::subject_occasion_aware_data_fisher_information`) calls the\ngroup-oblivious kernel path, which would silently omit a group-bearing model's own\n`kappa_group` contribution to each prediction rather than compute a wrong number honestly —\nbuilding a group-aware version of that Fisher-information pass is unscoped follow-up work\n(mirroring `mantra-geometry`'s own precedent of excluding a diagnostic kind that does not\nyet have a shape-aware implementation, rather than force-fitting one).",
+      "items": {
+        "$ref": "#/$defs/KappaShrinkageCandidate"
+      },
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "mantra.group-occasion-diagnostics-request/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "MANTRA group+occasion(+period) kappa shrinkage diagnostics request (issue #81 axis 1 item C, phase C-xv)",
+  "type": "object"
+}

@@ -20520,7 +20520,10 @@ mod tests {
         for entry in std::fs::read_dir(root).unwrap() {
             let path = entry.unwrap().path();
             let name = path.file_name().unwrap().to_string_lossy().into_owned();
-            if !name.ends_with(".model.json") || name.contains("iov") {
+            // Issue #81 axis 1: a `group`-named fixture declares a group-level block, exactly
+            // like an `iov`-named one declares an occasion-level block -- both are expected to
+            // carry a `level` key and are excluded here for the same reason.
+            if !name.ends_with(".model.json") || name.contains("iov") || name.contains("group") {
                 continue;
             }
             let bytes = std::fs::read(&path).unwrap();

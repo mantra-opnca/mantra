@@ -1,0 +1,46 @@
+{
+  "$defs": {
+    "GroupKappaShrinkageCandidate": {
+      "description": "Which of the group-tier's candidates a report was computed under, mirroring\n`crate::occasion_diagnostics::KappaShrinkageCandidate`'s own enum shape and reasoning (a report\nalways states this explicitly). [`Self::PerIndex`] exists for API symmetry with the occasion-\ntier enum only — see the module doc comment — and is rejected, not computed, if requested.",
+      "enum": [
+        "posterior_variance",
+        "pooled",
+        "per_index",
+        "stratified",
+        "geometry_first"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "mantra.group-diagnostics-request/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A caller's request for group-only kappa shrinkage diagnostics (issue #81 axis 1 item C, phase\nC-xv), mirroring `crate::occasion_diagnostics::OccasionDiagnosticsRequest`'s own shape.",
+  "properties": {
+    "candidates": {
+      "default": [
+        "posterior_variance",
+        "pooled",
+        "stratified"
+      ],
+      "description": "Which of [`GroupKappaShrinkageCandidate`]'s candidates to compute — see the module doc\ncomment for why [`GroupKappaShrinkageCandidate::PerIndex`] is rejected if included.",
+      "items": {
+        "$ref": "#/$defs/GroupKappaShrinkageCandidate"
+      },
+      "type": "array"
+    },
+    "include_group_detail": {
+      "default": false,
+      "description": "Whether the returned [`GroupPopulationDiagnostics::groups`] detail array is kept.",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "mantra.group-diagnostics-request/v1alpha1"
+    }
+  },
+  "required": [
+    "schema_version"
+  ],
+  "title": "MANTRA group-level kappa shrinkage diagnostics request (issue #81 axis 1 item C, phase C-xv)",
+  "type": "object"
+}
