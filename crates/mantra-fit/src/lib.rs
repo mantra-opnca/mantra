@@ -8,6 +8,8 @@ pub mod geometric_uncertainty;
 #[doc(hidden)]
 pub mod geometric_uncertainty_group;
 #[doc(hidden)]
+pub mod geometric_uncertainty_group_occasion;
+#[doc(hidden)]
 pub mod geometric_uncertainty_occasion;
 #[doc(hidden)]
 pub mod group_fit;

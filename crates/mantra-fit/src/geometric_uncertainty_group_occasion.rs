@@ -1,0 +1,1002 @@
+//! Group + occasion/period (issue #81 axis 1 item C, phase C-x) metric-field primitives: the
+//! group-hub sibling of `geometric_uncertainty_group.rs`, crossed with `geometric_uncertainty_
+//! occasion.rs`, for a model whose group hub's own members are themselves occasion/period-block
+//! subjects.
+//!
+//! **Not an extension of either sibling** — a fresh combination, the same precedent every prior
+//! axis-1/Stage-4 module follows (see `geometric_uncertainty_group.rs`'s own doc comment for why).
+//!
+//! **Chart.** `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?;
+//! sigma_group_log_cholesky; residual_log]` — already exactly what the general
+//! `crate::JointCoordinates`/`crate::read_coordinates` flattening produces for a group+occasion(
+//! +period) plan, so no new coordinate plumbing is needed here at all (the same "reuse the general
+//! flattening" precedent `GroupMetricField`/`OccasionMetricField` each already rely on).
+//!
+//! **Metric kind.** Only one is in scope: a blockwise expected-information assembly built on
+//! `mantra_information::group_occasion_expected_information_blocks_cached`, dense (cross-
+//! information included) among Omega, Pi, Rho, Sigma_group, and residual.
+//!
+//! **Monte Carlo score path is out of scope here.** Unlike `GroupMetricField`/`OccasionMetricField`
+//! (issue #81 axis 1 item A), there is no `monte_carlo_group_occasion_score_information` primitive
+//! yet — `GroupOccasionMetricField::new` rejects a model whose likelihood needs one
+//! (`ExecutableModelPlan::uses_monte_carlo_information`) rather than silently falling through to a
+//! wrong dense assembly.
+//!
+//! **Conditional-mode fixed-effect fallback** (issue #81 axis 1 items A/B, mirroring both
+//! siblings' issues #190/#191 handling): the fixed block is the `latent = 0` expected block unless
+//! that block is numerically rank-deficient (`crate::fixed_effect_metric_is_degenerate`), in which
+//! case it switches to conditional Gauss-Newton at each group's own joint `[kappa_g; latent_1;
+//! ...; latent_m]` conditional mode
+//! (`mantra_information::group_occasion_fixed_information_at_conditional_modes`).
+
+#![allow(clippy::needless_range_loop)]
+
+use mantra_data::SegmentedPopulation;
+use mantra_information::{
+    group_occasion_expected_information_blocks_cached,
+    group_occasion_fixed_information_at_conditional_modes, GroupOccasionExpectedInformationBlocks,
+};
+use mantra_manifolds::{
+    finite_difference_metric_jet, levi_civita_connection, LeviCivitaConnection, MetricJet,
+    MetricTensor, SpdPoint,
+};
+use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+use serde::{Deserialize, Serialize};
+
+use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GroupOccasionExperimentalMetricKind {
+    /// A blockwise expected-information assembly reusing
+    /// `mantra_information::group_occasion_expected_information_blocks_cached`, dense
+    /// (cross-information included) among Omega, Pi, Rho, Sigma_group, and residual — see
+    /// `GroupOccasionMetricField::metric_at`.
+    ExpectedBlockProductWithVarianceComponentCrossTerms,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GroupOccasionNaturalParameterKind {
+    FixedReal,
+    FixedPositive,
+    FixedBounded,
+    FixedGreaterThan,
+    FixedNonnegative,
+    ResidualScale,
+    OmegaVariance,
+    OmegaCovariance,
+    PiVariance,
+    PiCovariance,
+    RhoVariance,
+    RhoCovariance,
+    SigmaGroupVariance,
+    SigmaGroupCovariance,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupOccasionNaturalParameterDescriptor {
+    pub parameter: String,
+    pub coordinate_parameter: String,
+    pub kind: GroupOccasionNaturalParameterKind,
+    pub chart: String,
+    pub lower_bound: Option<f64>,
+    pub upper_bound: Option<f64>,
+    pub percent_rse_meaningful: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupOccasionMetricProvenance {
+    pub kind: GroupOccasionExperimentalMetricKind,
+    pub objective: String,
+    pub expectation: String,
+    pub chart: String,
+    pub random_effect_treatment: String,
+    pub block_treatment: String,
+    pub ridge: f64,
+}
+
+pub struct GroupOccasionMetricField<'a> {
+    model: &'a ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    kind: GroupOccasionExperimentalMetricKind,
+    finite_difference_step: f64,
+    /// The population closure's own logdet-gradient finite-difference step — only its
+    /// `laplace_nll_at` consumer needs this.
+    logdet_step: f64,
+    ridge: f64,
+    /// Whether the fixed-effect block is conditional Gauss-Newton at each group's own joint mode
+    /// rather than the `latent = 0` expected block (issue #81 axis 1 items A/B), resolved once at
+    /// the field's base point on first use and held for every `metric_at` call.
+    conditional_fixed_block: std::sync::OnceLock<bool>,
+}
+
+impl<'a> GroupOccasionMetricField<'a> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        model: &'a ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        kind: GroupOccasionExperimentalMetricKind,
+        finite_difference_step: f64,
+        logdet_step: f64,
+        ridge: f64,
+    ) -> Result<Self> {
+        if model.group_chain.is_empty() {
+            return Err(MantraError::Validation(
+                "GroupOccasionMetricField needs a group-level random-effect block; use \
+                 OccasionMetricField for an occasion-only model"
+                    .into(),
+            ));
+        }
+        if model.group_chain.len() != 1 || model.group_chain[0].parent.is_some() {
+            return Err(MantraError::Unsupported(
+                "GroupOccasionMetricField supports only a single, unparented group-level \
+                 random-effect block (issue #81 axis 1 scope)"
+                    .into(),
+            ));
+        }
+        if model.occasion_block.is_none() {
+            return Err(MantraError::Validation(
+                "GroupOccasionMetricField needs an occasion-level random-effect block; use \
+                 GroupMetricField for a group-only model"
+                    .into(),
+            ));
+        }
+        if !model.omega_replicas.is_empty() {
+            // Issues #98/#186: mirrors `GroupMetricField::new`/`OccasionMetricField::new`'s
+            // identical check — this combination's coordinate/Jacobian bookkeeping still assumes
+            // every Omega entry has its own free coordinate.
+            return Err(MantraError::Unsupported(
+                "covariance replication ('same', issues #98/#186) on the subject-level Omega \
+                 block is not yet supported together with a group-level random-effect block"
+                    .into(),
+            ));
+        }
+        if model.uses_monte_carlo_information() {
+            // No `monte_carlo_group_occasion_score_information` primitive exists yet (unlike the
+            // group-only and occasion-only siblings, issue #81 axis 1 item A) — an explicit
+            // rejection rather than a silent, wrong dense assembly.
+            return Err(MantraError::Unsupported(
+                "GroupOccasionMetricField does not yet support a Monte Carlo-score likelihood \
+                 (e.g. a hidden_markov_likelihood endpoint) combined with a group-level \
+                 random-effect block: no group+occasion Monte Carlo score information primitive \
+                 has been built yet"
+                    .into(),
+            ));
+        }
+        if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
+            return Err(MantraError::Validation(
+                "metric finite-difference step must be finite and positive".into(),
+            ));
+        }
+        if !ridge.is_finite() || ridge < 0.0 {
+            return Err(MantraError::Validation(
+                "metric ridge must be finite and nonnegative".into(),
+            ));
+        }
+        Ok(Self {
+            model,
+            population,
+            policy,
+            kind,
+            finite_difference_step,
+            logdet_step,
+            ridge,
+            conditional_fixed_block: std::sync::OnceLock::new(),
+        })
+    }
+
+    /// Whether the fixed-effect block is conditional Gauss-Newton (see the field's doc comment).
+    pub fn fixed_block_is_conditional(&self) -> Result<bool> {
+        if let Some(resolved) = self.conditional_fixed_block.get() {
+            return Ok(*resolved);
+        }
+        let at_zero = group_occasion_expected_information_blocks_cached(
+            self.model,
+            self.population,
+            self.policy,
+            self.finite_difference_step,
+        )?
+        .fixed;
+        let resolved = crate::fixed_effect_metric_is_degenerate(&at_zero);
+        Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
+    }
+
+    /// `[fixed_log; omega_log_cholesky; pi_log_cholesky; rho_log_cholesky?;
+    /// sigma_group_log_cholesky; residual_log]` (this module's doc) — already exactly
+    /// `crate::read_coordinates`'s general flattening for a group+occasion(+period) plan.
+    pub fn coordinates(&self) -> Result<Vec<f64>> {
+        Ok(crate::read_coordinates(self.model)?.to_vec())
+    }
+
+    /// In the same `[fixed; omega; pi; rho; sigma_group; residual]` order as `coordinates()`/
+    /// `natural_parameter_descriptors()`.
+    pub fn parameter_names(&self) -> Vec<String> {
+        let occasion = self
+            .model
+            .occasion_block
+            .as_ref()
+            .expect("occasion block validated in GroupOccasionMetricField::new");
+        let group = &self.model.group_chain[0];
+        let mut names: Vec<String> = self
+            .model
+            .fixed_parameter_ids
+            .iter()
+            .map(|id| id.0.clone())
+            .collect();
+        for i in 0..self.model.eta_dimension() {
+            for j in 0..=i {
+                names.push(if i == j {
+                    format!("omega_variance[{}]", self.model.eta_ids[i].0)
+                } else {
+                    format!(
+                        "omega_covariance[{},{}]",
+                        self.model.eta_ids[i].0, self.model.eta_ids[j].0
+                    )
+                });
+            }
+        }
+        for i in 0..occasion.kappa_ids.len() {
+            for j in 0..=i {
+                names.push(if i == j {
+                    format!("pi_variance[{}]", occasion.kappa_ids[i].0)
+                } else {
+                    format!(
+                        "pi_covariance[{},{}]",
+                        occasion.kappa_ids[i].0, occasion.kappa_ids[j].0
+                    )
+                });
+            }
+        }
+        if let Some(period) = &self.model.period_block {
+            for i in 0..period.kappa_ids.len() {
+                for j in 0..=i {
+                    names.push(if i == j {
+                        format!("rho_variance[{}]", period.kappa_ids[i].0)
+                    } else {
+                        format!(
+                            "rho_covariance[{},{}]",
+                            period.kappa_ids[i].0, period.kappa_ids[j].0
+                        )
+                    });
+                }
+            }
+        }
+        for i in 0..group.group_effect_ids.len() {
+            for j in 0..=i {
+                names.push(if i == j {
+                    format!("sigma_group_variance[{}]", group.group_effect_ids[i].0)
+                } else {
+                    format!(
+                        "sigma_group_covariance[{},{}]",
+                        group.group_effect_ids[i].0, group.group_effect_ids[j].0
+                    )
+                });
+            }
+        }
+        names.extend(
+            self.model
+                .residual_parameter_ids()
+                .iter()
+                .map(|id| id.0.clone()),
+        );
+        names
+    }
+
+    pub fn provenance(&self) -> Result<GroupOccasionMetricProvenance> {
+        Ok(GroupOccasionMetricProvenance {
+            kind: self.kind,
+            objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
+                        group+occasion joint-Laplace fit"
+                .into(),
+            expectation: if self.fixed_block_is_conditional()? {
+                "blockwise information: fixed effects by conditional Gauss-Newton at each \
+                 group's own joint [kappa_g; latent_1..latent_m] conditional mode, because the \
+                 latent=0 expected fixed block is numerically rank-deficient at the base point \
+                 (mirroring issues #190/#191); Omega/Pi/Rho at each group's own joint \
+                 conditional mode, block-diagonal by member; Sigma_group at each group's own \
+                 joint conditional mode, dense across every member pair; residual at each \
+                 group's own joint conditional mode"
+                    .into()
+            } else {
+                "blockwise expected information: fixed effects at latent=0 (every eta/\
+                 kappa_occasion/kappa_period/kappa_group at 0); Omega/Pi/Rho at each group's own \
+                 joint conditional mode, block-diagonal by member; Sigma_group at each group's \
+                 own joint conditional mode, dense across every member pair; residual at each \
+                 group's own joint conditional mode"
+                    .into()
+            },
+            chart: "declared fixed-effect domain charts; residual log-positive; Omega/Pi/Rho/\
+                    Sigma_group log-Cholesky"
+                .into(),
+            random_effect_treatment: "heterogeneous by declared block provider; no claim of a \
+                                      single exact marginal Fisher metric; Sigma_group is a \
+                                      single hub shared by the whole group, Pi/Rho are private \
+                                      to each member (mantra_information::group_occasion_\
+                                      information's module doc)"
+                .into(),
+            block_treatment: "block diagonal between fixed and {omega, pi, rho, sigma_group, \
+                               residual}; dense (every pairwise cross term among omega, pi, rho, \
+                               sigma_group, and residual included) among those five"
+                .into(),
+            ridge: self.ridge,
+        })
+    }
+
+    pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        let base = crate::read_coordinates(self.model)?;
+        let expected = base.to_vec().len();
+        if coordinates.len() != expected {
+            return Err(MantraError::Validation(format!(
+                "group+occasion metric coordinate dimension mismatch: expected {expected}, got \
+                 {}",
+                coordinates.len()
+            )));
+        }
+        crate::apply_coordinates(self.model, &base.with_vec(coordinates))
+    }
+
+    pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let mut blocks = group_occasion_expected_information_blocks_cached(
+            &candidate,
+            self.population,
+            self.policy,
+            self.finite_difference_step,
+        )?;
+        if self.fixed_block_is_conditional()? {
+            blocks.fixed = group_occasion_fixed_information_at_conditional_modes(
+                &candidate,
+                self.population,
+                self.policy,
+                None,
+            )?;
+        }
+        let mut values = assemble_group_occasion_metric_dense(&blocks);
+        apply_relative_ridge(&mut values, self.ridge);
+        MetricTensor::new(values)
+    }
+
+    pub fn metric_jet(&self, derivative_step: f64) -> Result<MetricJet> {
+        finite_difference_metric_jet(&self.coordinates()?, derivative_step, &|coordinates| {
+            self.metric_at(coordinates)
+        })
+    }
+
+    pub fn connection(&self, derivative_step: f64) -> Result<LeviCivitaConnection> {
+        levi_civita_connection(&self.metric_jet(derivative_step)?)
+    }
+
+    /// Mirrors `GroupMetricField::laplace_nll_at`'s own doc comment: there is no lighter
+    /// group+occasion population objective evaluator yet, so this calls the full
+    /// `population_group_occasion_laplace_nll_closure` and discards the gradient/Hessian.
+    pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let closure = mantra_information::population_group_occasion_laplace_nll_closure(
+            &candidate,
+            self.population,
+            self.policy,
+            self.logdet_step,
+            None,
+        )?;
+        Ok(closure.objective)
+    }
+
+    pub fn natural_parameter_descriptors(
+        &self,
+    ) -> Result<Vec<GroupOccasionNaturalParameterDescriptor>> {
+        let occasion = self
+            .model
+            .occasion_block
+            .as_ref()
+            .expect("occasion block validated in GroupOccasionMetricField::new");
+        let group = &self.model.group_chain[0];
+        let mut descriptors = Vec::new();
+        for id in &self.model.fixed_parameter_ids {
+            let parameter = self
+                .model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled fixed parameter");
+            let (kind, chart, lower_bound, upper_bound, percent_rse_meaningful) =
+                match parameter.domain {
+                    ParameterDomain::Real => (
+                        GroupOccasionNaturalParameterKind::FixedReal,
+                        "identity_euclidean".into(),
+                        None,
+                        None,
+                        false,
+                    ),
+                    ParameterDomain::Positive => (
+                        GroupOccasionNaturalParameterKind::FixedPositive,
+                        "log_positive".into(),
+                        Some(0.0),
+                        None,
+                        true,
+                    ),
+                    ParameterDomain::Bounded { lower, upper } => (
+                        GroupOccasionNaturalParameterKind::FixedBounded,
+                        "scaled_logit_bounded".into(),
+                        Some(lower),
+                        Some(upper),
+                        false,
+                    ),
+                    ParameterDomain::GreaterThan { lower } => (
+                        GroupOccasionNaturalParameterKind::FixedGreaterThan,
+                        "shifted_log_greater_than".into(),
+                        Some(lower),
+                        None,
+                        false,
+                    ),
+                    ParameterDomain::Nonnegative => (
+                        GroupOccasionNaturalParameterKind::FixedNonnegative,
+                        "square_nonnegative".into(),
+                        Some(0.0),
+                        None,
+                        false,
+                    ),
+                };
+            descriptors.push(GroupOccasionNaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: format!("coordinate_{}", id.0),
+                kind,
+                chart,
+                lower_bound,
+                upper_bound,
+                percent_rse_meaningful,
+            });
+        }
+        for i in 0..self.model.eta_dimension() {
+            for j in 0..=i {
+                let (parameter, kind, meaningful) = if i == j {
+                    (
+                        format!("omega_variance[{}]", self.model.eta_ids[i].0),
+                        GroupOccasionNaturalParameterKind::OmegaVariance,
+                        true,
+                    )
+                } else {
+                    (
+                        format!(
+                            "omega_covariance[{},{}]",
+                            self.model.eta_ids[i].0, self.model.eta_ids[j].0
+                        ),
+                        GroupOccasionNaturalParameterKind::OmegaCovariance,
+                        false,
+                    )
+                };
+                descriptors.push(GroupOccasionNaturalParameterDescriptor {
+                    parameter,
+                    coordinate_parameter: format!("omega_log_cholesky_{i}_{j}"),
+                    kind,
+                    chart: "row_major_log_cholesky_to_omega_lower_triangle".into(),
+                    lower_bound: (i == j).then_some(0.0),
+                    upper_bound: None,
+                    percent_rse_meaningful: meaningful,
+                });
+            }
+        }
+        for i in 0..occasion.kappa_ids.len() {
+            for j in 0..=i {
+                let (parameter, kind, meaningful) = if i == j {
+                    (
+                        format!("pi_variance[{}]", occasion.kappa_ids[i].0),
+                        GroupOccasionNaturalParameterKind::PiVariance,
+                        true,
+                    )
+                } else {
+                    (
+                        format!(
+                            "pi_covariance[{},{}]",
+                            occasion.kappa_ids[i].0, occasion.kappa_ids[j].0
+                        ),
+                        GroupOccasionNaturalParameterKind::PiCovariance,
+                        false,
+                    )
+                };
+                descriptors.push(GroupOccasionNaturalParameterDescriptor {
+                    parameter,
+                    coordinate_parameter: format!("pi_log_cholesky_{i}_{j}"),
+                    kind,
+                    chart: "row_major_log_cholesky_to_pi_lower_triangle".into(),
+                    lower_bound: (i == j).then_some(0.0),
+                    upper_bound: None,
+                    percent_rse_meaningful: meaningful,
+                });
+            }
+        }
+        if let Some(period) = &self.model.period_block {
+            for i in 0..period.kappa_ids.len() {
+                for j in 0..=i {
+                    let (parameter, kind, meaningful) = if i == j {
+                        (
+                            format!("rho_variance[{}]", period.kappa_ids[i].0),
+                            GroupOccasionNaturalParameterKind::RhoVariance,
+                            true,
+                        )
+                    } else {
+                        (
+                            format!(
+                                "rho_covariance[{},{}]",
+                                period.kappa_ids[i].0, period.kappa_ids[j].0
+                            ),
+                            GroupOccasionNaturalParameterKind::RhoCovariance,
+                            false,
+                        )
+                    };
+                    descriptors.push(GroupOccasionNaturalParameterDescriptor {
+                        parameter,
+                        coordinate_parameter: format!("rho_log_cholesky_{i}_{j}"),
+                        kind,
+                        chart: "row_major_log_cholesky_to_rho_lower_triangle".into(),
+                        lower_bound: (i == j).then_some(0.0),
+                        upper_bound: None,
+                        percent_rse_meaningful: meaningful,
+                    });
+                }
+            }
+        }
+        for i in 0..group.group_effect_ids.len() {
+            for j in 0..=i {
+                let (parameter, kind, meaningful) = if i == j {
+                    (
+                        format!("sigma_group_variance[{}]", group.group_effect_ids[i].0),
+                        GroupOccasionNaturalParameterKind::SigmaGroupVariance,
+                        true,
+                    )
+                } else {
+                    (
+                        format!(
+                            "sigma_group_covariance[{},{}]",
+                            group.group_effect_ids[i].0, group.group_effect_ids[j].0
+                        ),
+                        GroupOccasionNaturalParameterKind::SigmaGroupCovariance,
+                        false,
+                    )
+                };
+                descriptors.push(GroupOccasionNaturalParameterDescriptor {
+                    parameter,
+                    coordinate_parameter: format!("sigma_group_log_cholesky_{i}_{j}"),
+                    kind,
+                    chart: "row_major_log_cholesky_to_sigma_group_lower_triangle".into(),
+                    lower_bound: (i == j).then_some(0.0),
+                    upper_bound: None,
+                    percent_rse_meaningful: meaningful,
+                });
+            }
+        }
+        for id in self.model.residual_parameter_ids() {
+            let parameter = self
+                .model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == id)
+                .expect("compiled residual parameter");
+            let (chart, lower_bound, upper_bound) = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => {
+                    ("log_positive".into(), Some(0.0), None)
+                }
+                ParameterDomain::Bounded { lower, upper } => {
+                    ("scaled_logit_bounded".into(), Some(lower), Some(upper))
+                }
+                ParameterDomain::Real => ("identity_euclidean".into(), None, None),
+                ParameterDomain::GreaterThan { lower } => {
+                    ("shifted_log_greater_than".into(), Some(lower), None)
+                }
+            };
+            descriptors.push(GroupOccasionNaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: format!("coordinate_{}", id.0),
+                kind: GroupOccasionNaturalParameterKind::ResidualScale,
+                chart,
+                lower_bound,
+                upper_bound,
+                percent_rse_meaningful: matches!(
+                    parameter.domain,
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative
+                ),
+            });
+        }
+        Ok(descriptors)
+    }
+
+    pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let p = candidate.fixed_parameter_ids.len();
+        let o = candidate.omega_coordinate_dimension();
+        let k_dim = candidate.kappa_dimension();
+        let k = k_dim * (k_dim + 1) / 2;
+        let u_dim = candidate.period_dimension();
+        let u = u_dim * (u_dim + 1) / 2;
+        let t_dim = candidate.group_dimension();
+        let t = t_dim * (t_dim + 1) / 2;
+        let mut natural_values = Vec::with_capacity(coordinates.len());
+        let mut jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+
+        for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
+            let parameter = candidate
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled fixed parameter");
+            natural_values.push(parameter.value);
+            jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
+        }
+
+        let omega = SpdPoint::new(candidate.omega.clone())?;
+        let (omega_values, omega_jacobian) =
+            omega.natural_lower_triangle_and_coordinate_jacobian()?;
+        natural_values.extend(omega_values);
+        for (i, row) in omega_jacobian.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                jacobian[p + i][p + j] = *value;
+            }
+        }
+
+        let occasion = candidate
+            .occasion_block
+            .as_ref()
+            .expect("occasion block validated in GroupOccasionMetricField::new");
+        let pi = SpdPoint::new(occasion.pi.clone())?;
+        let (pi_values, pi_jacobian) = pi.natural_lower_triangle_and_coordinate_jacobian()?;
+        natural_values.extend(pi_values);
+        for (i, row) in pi_jacobian.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                jacobian[p + o + i][p + o + j] = *value;
+            }
+        }
+
+        if let Some(period) = &candidate.period_block {
+            let rho = SpdPoint::new(period.rho.clone())?;
+            let (rho_values, rho_jacobian) =
+                rho.natural_lower_triangle_and_coordinate_jacobian()?;
+            natural_values.extend(rho_values);
+            for (i, row) in rho_jacobian.iter().enumerate() {
+                for (j, value) in row.iter().enumerate() {
+                    jacobian[p + o + k + i][p + o + k + j] = *value;
+                }
+            }
+        }
+
+        let sigma_group = SpdPoint::new(candidate.group_chain[0].sigma_group.clone())?;
+        let (sigma_group_values, sigma_group_jacobian) =
+            sigma_group.natural_lower_triangle_and_coordinate_jacobian()?;
+        natural_values.extend(sigma_group_values);
+        for (i, row) in sigma_group_jacobian.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                jacobian[p + o + k + u + i][p + o + k + u + j] = *value;
+            }
+        }
+
+        for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
+            let parameter = candidate
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled residual parameter");
+            let index = p + o + k + u + t + offset;
+            natural_values.push(parameter.value);
+            jacobian[index][index] = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
+                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+            };
+        }
+
+        let determinant = determinant(&jacobian);
+        if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
+            return Err(MantraError::Numerical(
+                "coordinate-to-natural Jacobian is singular or non-finite".into(),
+            ));
+        }
+        Ok(ParameterPoint {
+            coordinates: coordinates.to_vec(),
+            natural_values,
+            natural_jacobian: jacobian,
+            log_abs_natural_jacobian_determinant: determinant.abs().ln(),
+        })
+    }
+}
+
+/// Places `blocks.{fixed,omega,pi,rho,sigma_group,residual}` on the diagonal in that order, plus
+/// writes every pairwise cross block (and its transpose) among `{omega, pi, rho, sigma_group,
+/// residual}` into the off-diagonal cells that would otherwise be left at zero — `fixed` stays
+/// block-diagonal against every other block, matching every prior axis's `ExpectedBlockProduct`
+/// metric's own precedent (`group_occasion_expected_information_blocks_cached` never computes a
+/// fixed-cross term).
+fn assemble_group_occasion_metric_dense(
+    blocks: &GroupOccasionExpectedInformationBlocks,
+) -> Vec<Vec<f64>> {
+    let p = blocks.fixed.len();
+    let o = blocks.omega.len();
+    let k = blocks.pi.len();
+    let u = blocks.rho.len();
+    let t = blocks.sigma_group.len();
+    let r = blocks.residual.len();
+    let d = p + o + k + u + t + r;
+    let mut values = vec![vec![0.0; d]; d];
+    let omega_start = p;
+    let pi_start = omega_start + o;
+    let rho_start = pi_start + k;
+    let sigma_group_start = rho_start + u;
+    let residual_start = sigma_group_start + t;
+
+    for i in 0..p {
+        for j in 0..p {
+            values[i][j] = blocks.fixed[i][j];
+        }
+    }
+    for i in 0..o {
+        for j in 0..o {
+            values[omega_start + i][omega_start + j] = blocks.omega[i][j];
+        }
+    }
+    for i in 0..k {
+        for j in 0..k {
+            values[pi_start + i][pi_start + j] = blocks.pi[i][j];
+        }
+    }
+    for i in 0..u {
+        for j in 0..u {
+            values[rho_start + i][rho_start + j] = blocks.rho[i][j];
+        }
+    }
+    for i in 0..t {
+        for j in 0..t {
+            values[sigma_group_start + i][sigma_group_start + j] = blocks.sigma_group[i][j];
+        }
+    }
+    for i in 0..r {
+        for j in 0..r {
+            values[residual_start + i][residual_start + j] = blocks.residual[i][j];
+        }
+    }
+
+    let mut set_cross =
+        |row_start: usize, rows: usize, col_start: usize, cols: usize, block: &[Vec<f64>]| {
+            for i in 0..rows {
+                for j in 0..cols {
+                    let value = block[i][j];
+                    values[row_start + i][col_start + j] = value;
+                    values[col_start + j][row_start + i] = value;
+                }
+            }
+        };
+    set_cross(omega_start, o, pi_start, k, &blocks.omega_pi_cross);
+    set_cross(omega_start, o, rho_start, u, &blocks.omega_rho_cross);
+    set_cross(
+        omega_start,
+        o,
+        sigma_group_start,
+        t,
+        &blocks.omega_sigma_group_cross,
+    );
+    set_cross(
+        omega_start,
+        o,
+        residual_start,
+        r,
+        &blocks.omega_residual_cross,
+    );
+    set_cross(pi_start, k, rho_start, u, &blocks.pi_rho_cross);
+    set_cross(
+        pi_start,
+        k,
+        sigma_group_start,
+        t,
+        &blocks.pi_sigma_group_cross,
+    );
+    set_cross(pi_start, k, residual_start, r, &blocks.pi_residual_cross);
+    set_cross(
+        rho_start,
+        u,
+        sigma_group_start,
+        t,
+        &blocks.rho_sigma_group_cross,
+    );
+    set_cross(rho_start, u, residual_start, r, &blocks.rho_residual_cross);
+    set_cross(
+        sigma_group_start,
+        t,
+        residual_start,
+        r,
+        &blocks.sigma_group_residual_cross,
+    );
+
+    values
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{
+        CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
+        EventRecord, MissingnessDeclaration, SeriesValue, SubjectEvents,
+    };
+    use mantra_model::load_model_package;
+    use mantra_types::SubjectId;
+    use serde_json::json;
+
+    fn group_occasion_plan() -> ExecutableModelPlan {
+        let package = json!({
+            "schema_version": "mantra.model-package/v1alpha5",
+            "scientific_model": {
+                "id": "group-occasion-metric-field-test",
+                "parameters": [
+                    {"id": "CL", "value": 4.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                    {"id": "V", "value": 20.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                    {"id": "SIGMA_ADD", "value": 0.2, "unit": {"symbol": "mg/L"}, "domain": "nonnegative", "role": "residual"}
+                ],
+                "random_effects": [
+                    {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[0.09]]},
+                    {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[0.04]],
+                     "level": {"occasion": {"trigger": {"kind": "dose"}, "sharing": {"mode": "independent"},
+                               "before_first_boundary": "own_occasion"}}},
+                    {"id": "IOG", "effects": ["KAPPA_SITE"], "covariance": [[0.04]],
+                     "level": {"group": {"covariate": "SITE"}}}
+                ],
+                "individual_parameters": [
+                    {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                        {"op": "fixed", "id": "CL"},
+                        {"op": "exp", "arg": {"op": "add", "args": [
+                            {"op": "add", "args": [
+                                {"op": "random_effect", "id": "ETA_CL"},
+                                {"op": "random_effect", "id": "KAPPA_CL"}]},
+                            {"op": "random_effect", "id": "KAPPA_SITE"}]}}]}},
+                    {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                ],
+                "components": [
+                    {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                     "clearance": "CL_i", "volume": "V_i"}
+                ],
+                "endpoints": [
+                    {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                     "likelihood": {"kind": "additive_normal", "sigma_add": "SIGMA_ADD"}}
+                ]
+            },
+            "data_bindings": [], "capability_requirements": [], "extensions": {}
+        });
+        load_model_package(&serde_json::to_vec(&package).unwrap())
+            .unwrap()
+            .package
+            .compile()
+            .unwrap()
+    }
+
+    fn subject(id: &str, site: &str, dv: [f64; 4]) -> SubjectEvents {
+        let covariate = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(-1),
+            source_row: 0,
+            event: EventKind::CovariateValue {
+                covariate: "SITE".into(),
+                value: Some(SeriesValue::Level(site.into())),
+                missing: None,
+            },
+        };
+        let dose_at = |time: f64, row: usize| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time,
+            order: None,
+            source_row: row,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        };
+        let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time,
+            order: None,
+            source_row: row,
+            event: EventKind::Observation { value },
+        };
+        SubjectEvents {
+            subject: SubjectId(id.into()),
+            events: vec![
+                covariate,
+                dose_at(0.0, 1),
+                observation_at(1.0, 2, dv[0]),
+                observation_at(4.0, 3, dv[1]),
+                dose_at(12.0, 4),
+                observation_at(13.0, 5, dv[2]),
+                observation_at(16.0, 6, dv[3]),
+            ],
+        }
+    }
+
+    fn fixture() -> SegmentedPopulation {
+        let mut subjects = Vec::new();
+        let mut levels = Vec::new();
+        for g in 0..4 {
+            let site = format!("S{g}");
+            levels.push(site.clone());
+            for s in 0..2 {
+                let jitter = 0.05 * (g as f64) + 0.02 * (s as f64);
+                subjects.push(subject(
+                    &format!("g{g}s{s}"),
+                    &site,
+                    [2.4 + jitter, 0.9 + jitter, 2.2 + jitter, 0.8 + jitter],
+                ));
+            }
+        }
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![CovariateDeclaration {
+                    id: "SITE".into(),
+                    value: DeclaredValueType::Categorical { levels },
+                    missingness: MissingnessDeclaration::Forbidden,
+                }],
+                ..EventDeclarations::default()
+            },
+        }
+    }
+
+    fn policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_tolerance: 1e-10,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        }
+    }
+
+    /// The metric is symmetric, finite, and well-conditioned (a positive-definite `MetricTensor`
+    /// is returned at all) at the model's own base point — the group+occasion smoke test C-x's
+    /// own plan calls for before layering uncertainty estimation on top in C-xi.
+    #[test]
+    fn metric_at_base_point_is_symmetric_and_positive_definite() {
+        let model = group_occasion_plan();
+        let population = fixture();
+        let policy = policy();
+        let field = GroupOccasionMetricField::new(
+            &model,
+            &population,
+            &policy,
+            GroupOccasionExperimentalMetricKind::ExpectedBlockProductWithVarianceComponentCrossTerms,
+            1e-4,
+            1e-4,
+            1e-6,
+        )
+        .unwrap();
+        let coordinates = field.coordinates().unwrap();
+        let names = field.parameter_names();
+        assert_eq!(names.len(), coordinates.len());
+        let metric = field.metric_at(&coordinates).unwrap();
+        let values = metric.values();
+        let d = values.len();
+        assert_eq!(d, coordinates.len());
+        for i in 0..d {
+            for j in 0..d {
+                assert!(
+                    (values[i][j] - values[j][i]).abs() < 1e-8,
+                    "metric should be symmetric: [{i}][{j}]={} vs [{j}][{i}]={}",
+                    values[i][j],
+                    values[j][i]
+                );
+                assert!(values[i][j].is_finite());
+            }
+        }
+        // `MetricTensor::new` itself already asserts positive definiteness (Cholesky-backed) —
+        // reaching this point without an error is the check.
+    }
+}

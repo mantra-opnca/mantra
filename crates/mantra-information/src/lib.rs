@@ -60,6 +60,13 @@ pub use group_information::{
     group_fixed_information_at_zero, GroupExpectedInformationBlocks,
 };
 
+mod group_occasion_information;
+pub use group_occasion_information::{
+    group_occasion_expected_information_blocks_cached,
+    group_occasion_fixed_information_at_conditional_modes,
+    group_occasion_fixed_information_at_zero, GroupOccasionExpectedInformationBlocks,
+};
+
 mod mixture_information;
 pub use mixture_information::{
     population_mixture_laplace_nll_implicit_adjoint_gradient_cached,
