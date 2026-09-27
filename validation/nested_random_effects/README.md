@@ -238,8 +238,20 @@ surfaced along the way: `geometric_uncertainty_occasion.rs`'s `OccasionMetricFie
 transitively on `occasion_information.rs`'s now-removed blanket rejection and had none of its own;
 it gained a small defense-in-depth rejection instead of a silent Rho-less uncertainty metric.
 `crates/mantra-engine/src/simulate.rs`'s stochastic-simulation latent-draw rejection (issue #81
-Stage 2a, flagged already in the phase 3b-v note) is untouched and remains open — drawing from Rho
-was never phase-4-scoped work, a distinct concern from fitting/information.
+Stage 2a, flagged already in the phase 3b-v note) was untouched here — drawing from Rho was never
+phase-4-scoped work, a distinct concern from fitting/information — and has since been closed in a
+later session (2026-09-27): `simulate_subject_occasion_aware_stochastic_with_period` (the
+`simulate_subject_occasion_aware_stochastic` sibling, now a thin wrapper over it) and the
+group-aware `simulate_subject_occasion_aware_stochastic_with_group` both draw
+`period ~ N(0, Ρ)` per global period group on its own keyed RNG stream
+(`"period_random_effects:{global_index}:{label}"`, mirroring the existing occasion-kappa
+convention), and `simulate_population_occasion_aware_stochastic_with_replicate_models`'s own
+`model.period_block.is_some()` rejection is removed — nothing broader; `require_single_group_tier`
+and every other check in that function are unchanged. Verified by
+`crates/mantra-engine/src/simulate.rs`'s `period_aware` test module: same-seed determinism,
+empirical period-group variance matching Rho and independence from eta/kappa over 4000 draws, the
+group-aware entry point reproducing the non-group one bit-for-bit when `group` is empty, and the
+population entry point no longer rejecting a period-block model.
 
 **Phase 5 completion note.** All five sub-phases landed, each its own commit:
 `ArrowSchur` generalized from contiguous per-group ranges to explicit `block_indices` per leaf

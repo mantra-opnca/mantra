@@ -647,17 +647,35 @@ pub struct OccasionAwareSimulatedSubject {
     pub records: Vec<SimulatedRecord>,
 }
 
-/// Occasion-aware counterpart of [`simulate_subject_stochastic`] (issue #52 Stage 2): draws
-/// `eta ~ N(0, Ω)` on the same `"random_effects"` stream the eta-only simulator uses, then each
-/// occasion group's `kappa ~ N(0, Π)` independently on its own stream keyed by the group's index
-/// and label, runs `simulate_subject_occasion_aware`, and adds residual noise exactly as the
-/// eta-only simulator does. Sharing the eta and residual streams means an IOV model and the same
-/// model without its occasion block draw identical eta and noise for a given seed, so the two
-/// differ only through kappa.
+/// [`simulate_subject_occasion_aware_stochastic_with_period`] with no period schedule — every
+/// existing caller is unaffected by a model gaining a period-level block until it opts in,
+/// mirroring `occasion_execution::simulate_subject_occasion_aware`'s own thin-wrapper contract.
 pub fn simulate_subject_occasion_aware_stochastic(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &crate::occasions::SubjectOccasionSchedule,
+    replicate: usize,
+    config: &SimulationConfig,
+) -> Result<OccasionAwareSimulatedSubject> {
+    simulate_subject_occasion_aware_stochastic_with_period(
+        model, subject, schedule, None, replicate, config,
+    )
+}
+
+/// [`simulate_subject_occasion_aware_stochastic`], threading a period schedule (issue #81 Stage
+/// 2a): draws `eta ~ N(0, Ω)` on the same `"random_effects"` stream the eta-only simulator uses,
+/// then each occasion group's `kappa ~ N(0, Π)` independently on its own stream keyed by the
+/// group's index and label, then — when `period_schedule` is `Some` — each *global* period
+/// group's `period ~ N(0, Ρ)` independently on its own stream keyed by the period group's global
+/// index and label, runs `simulate_subject_occasion_aware_with_period`, and adds residual noise
+/// exactly as the eta-only simulator does. Sharing the eta and residual streams means an IOV
+/// model and the same model without its occasion block draw identical eta and noise for a given
+/// seed, so the two differ only through kappa/period.
+pub fn simulate_subject_occasion_aware_stochastic_with_period(
+    model: &ExecutableModelPlan,
+    subject: &SubjectEvents,
+    schedule: &crate::occasions::SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
     replicate: usize,
     config: &SimulationConfig,
 ) -> Result<OccasionAwareSimulatedSubject> {
@@ -668,7 +686,9 @@ pub fn simulate_subject_occasion_aware_stochastic(
     })?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let mut latent = Vec::with_capacity(q + r * schedule.group_count());
+    let s = model.period_dimension();
+    let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
+    let mut latent = Vec::with_capacity(q + r * schedule.group_count() + s * m);
     if config.with_random_effects && q > 0 {
         let mut eta_rng = KeyedRng::new(
             config.seed,
@@ -702,10 +722,48 @@ pub fn simulate_subject_occasion_aware_stochastic(
             None => latent.extend(std::iter::repeat_n(0.0, r)),
         }
     }
-    let predictions = crate::occasion_execution::simulate_subject_occasion_aware(
+    if let Some(period_schedule) = period_schedule {
+        let period_block = model.period_block.as_ref().ok_or_else(|| {
+            MantraError::Validation(
+                "simulate_subject_occasion_aware_stochastic was given a period schedule but the \
+model has no period-level block"
+                    .into(),
+            )
+        })?;
+        let rho_lower = if config.with_random_effects && s > 0 {
+            Some(cholesky(&period_block.rho)?)
+        } else {
+            None
+        };
+        let mut global_index = 0usize;
+        for occasion_local_schedule in &period_schedule.by_occasion {
+            for period_group in &occasion_local_schedule.groups {
+                match &rho_lower {
+                    Some(lower) => {
+                        let purpose = format!(
+                            "period_random_effects:{global_index}:{}",
+                            period_group.label
+                        );
+                        let mut period_rng = KeyedRng::new(
+                            config.seed,
+                            config.run_id.as_deref(),
+                            replicate,
+                            &subject.subject.0,
+                            &purpose,
+                        );
+                        latent.extend(sample_eta(lower, &mut period_rng));
+                    }
+                    None => latent.extend(std::iter::repeat_n(0.0, s)),
+                }
+                global_index += 1;
+            }
+        }
+    }
+    let predictions = crate::occasion_execution::simulate_subject_occasion_aware_with_period(
         model,
         subject,
         schedule,
+        period_schedule,
         &latent,
         config.generic_ode_solver,
     )?;
@@ -723,21 +781,20 @@ pub fn simulate_subject_occasion_aware_stochastic(
     Ok(OccasionAwareSimulatedSubject { latent, records })
 }
 
-/// Group-aware sibling of [`simulate_subject_occasion_aware_stochastic`] (issue #81 axis 1 item C,
-/// phase C-xiv): `group` is this subject's already-resolved, already-drawn flat group vector (see
+/// Group-aware sibling of [`simulate_subject_occasion_aware_stochastic_with_period`] (issue #81
+/// axis 1 item C, phase C-xiv; period support added phase C-xv): `group` is this subject's
+/// already-resolved, already-drawn flat group vector (see
 /// `draw_group_values`/`group_vector_for_subject`) — drawn once per distinct group label at the
 /// population level, not here, exactly mirroring `simulate_subject_stochastic_with_group`'s own
 /// contract for the eta-only+group case. Otherwise identical to
-/// `simulate_subject_occasion_aware_stochastic`: same eta/kappa_occasion draw on the same streams,
-/// same residual-noise handling; only the deterministic kernel called differs
-/// (`occasion_execution::simulate_subject_occasion_aware_with_period_and_group` instead of
-/// `simulate_subject_occasion_aware`), with `period_schedule` always `None` since a period-level
-/// block is rejected on every occasion-aware stochastic path regardless of group (issue #81 Stage
-/// 2a — a separate, pre-existing limitation, not part of this item).
+/// `simulate_subject_occasion_aware_stochastic_with_period`: same eta/kappa_occasion/period draw
+/// on the same streams, same residual-noise handling; only the deterministic kernel called
+/// threads `group` alongside `period_schedule`.
 pub fn simulate_subject_occasion_aware_stochastic_with_group(
     model: &ExecutableModelPlan,
     subject: &SubjectEvents,
     schedule: &crate::occasions::SubjectOccasionSchedule,
+    period_schedule: Option<&crate::occasions::SubjectPeriodSchedule>,
     replicate: usize,
     config: &SimulationConfig,
     group: &[f64],
@@ -750,7 +807,9 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
     })?;
     let q = model.eta_dimension();
     let r = model.kappa_dimension();
-    let mut latent = Vec::with_capacity(q + r * schedule.group_count());
+    let s = model.period_dimension();
+    let m = period_schedule.map_or(0, crate::occasions::SubjectPeriodSchedule::group_count);
+    let mut latent = Vec::with_capacity(q + r * schedule.group_count() + s * m);
     if config.with_random_effects && q > 0 {
         let mut eta_rng = KeyedRng::new(
             config.seed,
@@ -787,6 +846,43 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
             None => latent.extend(std::iter::repeat_n(0.0, r)),
         }
     }
+    if let Some(period_schedule) = period_schedule {
+        let period_block = model.period_block.as_ref().ok_or_else(|| {
+            MantraError::Validation(
+                "simulate_subject_occasion_aware_stochastic_with_group was given a period \
+schedule but the model has no period-level block"
+                    .into(),
+            )
+        })?;
+        let rho_lower = if config.with_random_effects && s > 0 {
+            Some(cholesky(&period_block.rho)?)
+        } else {
+            None
+        };
+        let mut global_index = 0usize;
+        for occasion_local_schedule in &period_schedule.by_occasion {
+            for period_group in &occasion_local_schedule.groups {
+                match &rho_lower {
+                    Some(lower) => {
+                        let purpose = format!(
+                            "period_random_effects:{global_index}:{}",
+                            period_group.label
+                        );
+                        let mut period_rng = KeyedRng::new(
+                            config.seed,
+                            config.run_id.as_deref(),
+                            replicate,
+                            &subject.subject.0,
+                            &purpose,
+                        );
+                        latent.extend(sample_eta(lower, &mut period_rng));
+                    }
+                    None => latent.extend(std::iter::repeat_n(0.0, s)),
+                }
+                global_index += 1;
+            }
+        }
+    }
     let group: Vec<f64> = if config.with_random_effects {
         group.to_vec()
     } else {
@@ -797,7 +893,7 @@ pub fn simulate_subject_occasion_aware_stochastic_with_group(
             model,
             subject,
             schedule,
-            None,
+            period_schedule,
             &latent,
             &group,
             config.generic_ode_solver,
@@ -1042,12 +1138,15 @@ pub fn simulate_population_stochastic_with_replicate_models(
 
 /// Occasion-aware counterpart of [`simulate_population_stochastic_with_replicate_models`] (issue
 /// #184): every replicate model must declare an occasion-level random-effect block, and each
-/// subject's latent draw is `[eta; kappa_group_0; ...; kappa_group_{K-1}]` via
-/// [`simulate_subject_occasion_aware_stochastic`] instead of `simulate_subject_stochastic`.
-/// `replicate_models` follows the same broadcast-or-one-per-replicate contract. Every subject's
-/// `SubjectOccasionSchedule` is built once, from `replicate_models[0]`'s occasion rule — the rule
-/// itself never varies across an uncertainty draw's replicate models, only `Pi`/fixed/omega/
-/// residual do (`apply_coordinates` only ever retracts the `Pi` matrix, never the rule).
+/// subject's latent draw is `[eta; kappa_group_0; ...; kappa_group_{K-1}; period_group_0; ...]`
+/// via [`simulate_subject_occasion_aware_stochastic_with_period`] instead of
+/// `simulate_subject_stochastic` (period groups present only when the model also declares a
+/// period-level block, issue #81 Stage 2a). `replicate_models` follows the same
+/// broadcast-or-one-per-replicate contract. Every subject's `SubjectOccasionSchedule` (and, when
+/// applicable, `SubjectPeriodSchedule`) is built once, from `replicate_models[0]`'s occasion/
+/// period rule — the rule itself never varies across an uncertainty draw's replicate models, only
+/// `Pi`/`Rho`/fixed/omega/residual do (`apply_coordinates` only ever retracts those matrices,
+/// never the rule).
 pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
     replicate_models: &[ExecutableModelPlan],
     population: &SegmentedPopulation,
@@ -1061,19 +1160,6 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                 "simulate_population_occasion_aware_stochastic needs an occasion-level \
                  random-effect block on every replicate model; use simulate_population_stochastic \
                  for an eta-only model"
-                    .into(),
-            ));
-        }
-        // Issue #81 Stage 2a: `simulate_subject_occasion_aware_stochastic`'s own latent draw is
-        // `[eta; kappa_group_0; ...]` only — it does not yet draw a period-level Rho block at
-        // all, so a period-block model here would have its period-level random effect silently
-        // contribute nothing to every draw. Reject explicitly instead; drawing from Rho is
-        // unscoped work, not part of phase 3b's kernel-execution threading.
-        if model.period_block.is_some() {
-            return Err(MantraError::Unsupported(
-                "simulate_population_occasion_aware_stochastic does not yet draw a period-level \
-                 random effect (issue #81 Stage 2a): a model with a period-level random-effect \
-                 block cannot yet be stochastically simulated"
                     .into(),
             ));
         }
@@ -1132,16 +1218,39 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
         schedules.push(crate::occasions::build_subject_schedule(rule, subject)?);
     }
 
+    // Issue #81 Stage 2a: built once per subject, reusing the occasion schedule just resolved
+    // above, exactly mirroring `schedules`' own once-per-subject construction — only when
+    // `replicate_models[0]` declares a period-level block; `None` for every other model, so a
+    // model with no period block draws exactly as it did before this block existed.
+    let period_schedules: Vec<Option<crate::occasions::SubjectPeriodSchedule>> =
+        match &replicate_models[0].period_block {
+            Some(period_block) => ordered_subjects
+                .iter()
+                .zip(schedules.iter())
+                .map(|(subject, schedule)| {
+                    crate::occasions::build_subject_period_schedule(
+                        schedule,
+                        &period_block.rule,
+                        subject,
+                    )
+                    .map(Some)
+                })
+                .collect::<Result<_>>()?,
+            None => vec![None; ordered_subjects.len()],
+        };
+
     let simulate_one = |replicate: usize,
                         subj_idx: usize,
                         subject: &SubjectEvents|
      -> Result<Vec<SimulatedRecord>> {
         let model = model_for(replicate);
+        let period_schedule = period_schedules[subj_idx].as_ref();
         if model.group_chain.is_empty() {
-            simulate_subject_occasion_aware_stochastic(
+            simulate_subject_occasion_aware_stochastic_with_period(
                 model,
                 subject,
                 &schedules[subj_idx],
+                period_schedule,
                 replicate,
                 config,
             )
@@ -1156,6 +1265,7 @@ pub fn simulate_population_occasion_aware_stochastic_with_replicate_models(
                 model,
                 subject,
                 &schedules[subj_idx],
+                period_schedule,
                 replicate,
                 config,
                 &group,
@@ -1298,7 +1408,7 @@ pub fn simulate_population_occasion_aware_stochastic(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mantra_data::{compile_events, EventKind, EventRecord};
+    use mantra_data::{compile_events, DoseAdministration, EventKind, EventRecord};
     use mantra_model::{
         AdministrationRoute, Endpoint, IndividualParameter, ObservationLikelihood, ParameterDomain,
         ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock, ScientificModel,
@@ -2479,6 +2589,325 @@ mod tests {
             assert!(
                 message.contains("chained"),
                 "must name the still-rejected multi-tier/parented case: {message}"
+            );
+        }
+    }
+
+    /// Issue #81 Stage 2a: stochastic simulation now draws a period-level random effect, closing
+    /// the gap `simulate_population_occasion_aware_stochastic_with_replicate_models` used to
+    /// reject explicitly.
+    mod period_aware {
+        use super::*;
+        use crate::occasions::build_subject_period_schedule;
+
+        const OMEGA: f64 = 0.09;
+        const PI_VAR: f64 = 0.04;
+        const RHO_VAR: f64 = 0.05;
+
+        /// `CL_i = CL * exp(ETA_CL + KAPPA_CL + KAPPA_PERIOD)`, one-compartment IV bolus: `every_nth:
+        /// 2` occasion boundaries (doses 0/2 start occasions 0/1) nested with a plain `dose`-trigger
+        /// period boundary inside each occasion instance, so each occasion instance has 2 period
+        /// groups (4 doses -> 2 occasions x 2 periods each), mirroring
+        /// `occasion_execution::tests::period_iov_plan`'s own nesting shape.
+        fn period_iov_plan() -> ExecutableModelPlan {
+            let package = serde_json::json!({
+                "schema_version": "mantra.model-package/v1alpha5",
+                "scientific_model": {
+                    "id": "simulate-period-iov",
+                    "parameters": [
+                        {"id": "CL", "value": 1.0, "unit": {"symbol": "L/h"}, "domain": "positive", "role": "structural"},
+                        {"id": "V", "value": 10.0, "unit": {"symbol": "L"}, "domain": "positive", "role": "structural"},
+                        {"id": "SIGMA", "value": 0.1, "unit": {"symbol": "1"}, "domain": "nonnegative", "role": "residual"}
+                    ],
+                    "random_effects": [
+                        {"id": "IIV", "effects": ["ETA_CL"], "covariance": [[OMEGA]]},
+                        {"id": "IOV", "effects": ["KAPPA_CL"], "covariance": [[PI_VAR]],
+                         "level": {"occasion": {
+                             "trigger": {"kind": "dose", "every_nth": 2},
+                             "sharing": {"mode": "independent"},
+                             "before_first_boundary": "own_occasion"}}},
+                        {"id": "IOP", "effects": ["KAPPA_PERIOD"], "covariance": [[RHO_VAR]],
+                         "level": {"period": {
+                             "trigger": {"kind": "dose"},
+                             "sharing": {"mode": "independent"},
+                             "before_first_boundary": "own_occasion"}}}
+                    ],
+                    "individual_parameters": [
+                        {"id": "CL_i", "unit": {"symbol": "L/h"}, "expression": {"op": "multiply", "args": [
+                            {"op": "fixed", "id": "CL"},
+                            {"op": "exp", "arg": {"op": "add", "args": [
+                                {"op": "add", "args": [
+                                    {"op": "random_effect", "id": "ETA_CL"},
+                                    {"op": "random_effect", "id": "KAPPA_CL"}]},
+                                {"op": "random_effect", "id": "KAPPA_PERIOD"}]}}]}},
+                        {"id": "V_i", "unit": {"symbol": "L"}, "expression": {"op": "fixed", "id": "V"}}
+                    ],
+                    "components": [
+                        {"kind": "one_compartment_linear", "id": "PK", "administration": "iv_bolus",
+                         "clearance": "CL_i", "volume": "V_i"}
+                    ],
+                    "endpoints": [
+                        {"id": "DV", "component": "PK", "prediction": "central_concentration",
+                         "likelihood": {"kind": "proportional_normal", "sigma_prop": "SIGMA"}}
+                    ]
+                },
+                "data_bindings": [], "capability_requirements": [], "extensions": {}
+            });
+            mantra_model::load_model_package(&serde_json::to_vec(&package).unwrap())
+                .unwrap()
+                .package
+                .compile()
+                .unwrap()
+        }
+
+        /// 4 IV bolus doses at 0, 12, 24, 36 with a trailing sample per dose, one subject.
+        fn period_iov_subject(subject_id: &str) -> SubjectEvents {
+            let mut events = Vec::new();
+            for (row, dose_time) in [0.0, 12.0, 24.0, 36.0].into_iter().enumerate() {
+                events.push(EventRecord {
+                    endpoint: None,
+                    subject: SubjectId(subject_id.into()),
+                    time: dose_time,
+                    order: None,
+                    source_row: events.len(),
+                    event: EventKind::Dose {
+                        administration: DoseAdministration::Iv,
+                        amount: Some(100.0),
+                        rate: None,
+                        duration: None,
+                        lag: None,
+                        bioavailability: None,
+                        tags: BTreeMap::new(),
+                    },
+                });
+                let _ = row;
+                events.push(EventRecord {
+                    endpoint: None,
+                    subject: SubjectId(subject_id.into()),
+                    time: dose_time + 6.0,
+                    order: None,
+                    source_row: events.len(),
+                    event: EventKind::Observation { value: 1.0 },
+                });
+            }
+            SubjectEvents {
+                subject: SubjectId(subject_id.into()),
+                events,
+            }
+        }
+
+        fn design() -> (
+            ExecutableModelPlan,
+            SubjectEvents,
+            crate::occasions::SubjectOccasionSchedule,
+            crate::occasions::SubjectPeriodSchedule,
+        ) {
+            let plan = period_iov_plan();
+            let subject = period_iov_subject("s1");
+            let rule = &plan.occasion_block.as_ref().unwrap().rule;
+            let occasion_schedule =
+                crate::occasions::build_subject_schedule(rule, &subject).unwrap();
+            assert_eq!(occasion_schedule.group_count(), 2);
+            let period_rule = &plan.period_block.as_ref().unwrap().rule;
+            let period_schedule =
+                build_subject_period_schedule(&occasion_schedule, period_rule, &subject).unwrap();
+            assert_eq!(period_schedule.group_count(), 4);
+            (plan, subject, occasion_schedule, period_schedule)
+        }
+
+        fn covariance(samples: &[Vec<f64>], i: usize, j: usize) -> f64 {
+            let n = samples.len() as f64;
+            let mean = |k: usize| samples.iter().map(|s| s[k]).sum::<f64>() / n;
+            let (mi, mj) = (mean(i), mean(j));
+            samples
+                .iter()
+                .map(|s| (s[i] - mi) * (s[j] - mj))
+                .sum::<f64>()
+                / (n - 1.0)
+        }
+
+        /// Same seed draws the same period latent twice; a different seed draws a different one.
+        /// Targets a period draw accidentally reusing another stream's RNG state (always producing
+        /// the same value regardless of seed) or not being seeded at all.
+        #[test]
+        fn period_draw_is_seeded_and_deterministic() {
+            let (plan, subject, schedule, period_schedule) = design();
+            let config = SimulationConfig {
+                seed: 11,
+                with_residual_noise: false,
+                ..SimulationConfig::default()
+            };
+            let first = simulate_subject_occasion_aware_stochastic_with_period(
+                &plan,
+                &subject,
+                &schedule,
+                Some(&period_schedule),
+                0,
+                &config,
+            )
+            .unwrap();
+            let again = simulate_subject_occasion_aware_stochastic_with_period(
+                &plan,
+                &subject,
+                &schedule,
+                Some(&period_schedule),
+                0,
+                &config,
+            )
+            .unwrap();
+            assert_eq!(first.latent, again.latent);
+
+            let other_seed = SimulationConfig { seed: 12, ..config };
+            let different = simulate_subject_occasion_aware_stochastic_with_period(
+                &plan,
+                &subject,
+                &schedule,
+                Some(&period_schedule),
+                0,
+                &other_seed,
+            )
+            .unwrap();
+            assert_ne!(first.latent, different.latent);
+        }
+
+        /// The drawn latent follows `Ω ⊕ (I_K ⊗ Π) ⊕ (I_M ⊗ Ρ)`: each period group's variance
+        /// matches `Ρ`, and period draws are uncorrelated with eta, kappa, and each other. Wrong
+        /// implementations this targets: period never drawn (all zeros / no contribution), one
+        /// period draw reused across groups (correlation 1), or period drawn on the kappa/eta
+        /// stream (correlated with them).
+        #[test]
+        fn period_draws_match_rho_and_are_independent_of_eta_and_kappa() {
+            let (plan, subject, schedule, period_schedule) = design();
+            let config = SimulationConfig {
+                with_residual_noise: false,
+                ..SimulationConfig::default()
+            };
+            let n = 4000;
+            let samples: Vec<Vec<f64>> = (0..n)
+                .map(|replicate| {
+                    simulate_subject_occasion_aware_stochastic_with_period(
+                        &plan,
+                        &subject,
+                        &schedule,
+                        Some(&period_schedule),
+                        replicate,
+                        &config,
+                    )
+                    .unwrap()
+                    .latent
+                })
+                .collect();
+            // [eta(1); kappa_occasion(2); kappa_period(4)]
+            assert_eq!(samples[0].len(), 1 + 2 + 4);
+            let relative = covariance(&samples, 0, 0) / OMEGA - 1.0;
+            assert!(relative.abs() < 0.12, "omega off by {relative}");
+            for occasion_slot in 1..3 {
+                let relative = covariance(&samples, occasion_slot, occasion_slot) / PI_VAR - 1.0;
+                assert!(
+                    relative.abs() < 0.12,
+                    "occasion slot {occasion_slot} off by {relative}"
+                );
+            }
+            for period_slot in 3..7 {
+                let relative = covariance(&samples, period_slot, period_slot) / RHO_VAR - 1.0;
+                assert!(
+                    relative.abs() < 0.15,
+                    "period slot {period_slot} off by {relative}"
+                );
+                for other in 0..period_slot {
+                    let correlation = covariance(&samples, period_slot, other)
+                        / (covariance(&samples, period_slot, period_slot)
+                            * covariance(&samples, other, other))
+                        .sqrt();
+                    assert!(
+                        correlation.abs() < 0.08,
+                        "slot {period_slot} vs {other}: {correlation}"
+                    );
+                }
+            }
+        }
+
+        /// The group-aware stochastic draw function threads period exactly the same way as its
+        /// non-group sibling when `group` is empty (no group block on this plan).
+        #[test]
+        fn group_aware_entry_point_also_draws_period() {
+            let (plan, subject, schedule, period_schedule) = design();
+            let config = SimulationConfig {
+                seed: 5,
+                with_residual_noise: false,
+                ..SimulationConfig::default()
+            };
+            let without_group = simulate_subject_occasion_aware_stochastic_with_period(
+                &plan,
+                &subject,
+                &schedule,
+                Some(&period_schedule),
+                0,
+                &config,
+            )
+            .unwrap();
+            let with_group = simulate_subject_occasion_aware_stochastic_with_group(
+                &plan,
+                &subject,
+                &schedule,
+                Some(&period_schedule),
+                0,
+                &config,
+                &[],
+            )
+            .unwrap();
+            assert_eq!(without_group.latent, with_group.latent);
+            assert_eq!(without_group.records, with_group.records);
+        }
+
+        /// The population entry point no longer rejects a period-block model (issue #81 Stage 2a):
+        /// it used to return `MantraError::Unsupported` here unconditionally.
+        #[test]
+        fn population_entry_point_no_longer_rejects_a_period_block() {
+            let plan = period_iov_plan();
+            let subjects: Vec<SubjectEvents> =
+                ["s1", "s2"].into_iter().map(period_iov_subject).collect();
+            let pop = SegmentedPopulation {
+                subjects,
+                total_records: 0,
+                declarations: Default::default(),
+            };
+            let config = SimulationConfig {
+                seed: 3,
+                ..SimulationConfig::default()
+            };
+            let report = simulate_population_occasion_aware_stochastic(
+                &plan,
+                &pop,
+                &config,
+                &RuntimePolicy::default(),
+                "hash",
+            )
+            .unwrap();
+            assert!(!report.records.is_empty());
+            assert!(report.failures.is_empty());
+
+            let other_seed = SimulationConfig { seed: 4, ..config };
+            let other_report = simulate_population_occasion_aware_stochastic(
+                &plan,
+                &pop,
+                &other_seed,
+                &RuntimePolicy::default(),
+                "hash",
+            )
+            .unwrap();
+            assert_ne!(
+                report
+                    .records
+                    .iter()
+                    .map(|r| r.prediction)
+                    .collect::<Vec<_>>(),
+                other_report
+                    .records
+                    .iter()
+                    .map(|r| r.prediction)
+                    .collect::<Vec<_>>(),
+                "a different seed must draw a different period latent, changing predictions"
             );
         }
     }
