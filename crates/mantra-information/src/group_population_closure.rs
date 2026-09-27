@@ -305,29 +305,42 @@ pub fn population_group_laplace_nll_closure(
         OmegaPrecomputedDerivatives::new(&model.group_chain[0].sigma_group)?;
 
     let ordered: Vec<(&String, &Vec<SubjectId>)> = groups.iter().collect();
-    let group_closures: Vec<Result<GroupLaplaceClosure>> = ordered
-        .par_iter()
-        .map(|(label, subject_ids)| {
-            let members: Vec<&SubjectEvents> = subject_ids
-                .iter()
-                .map(|id| {
-                    *subjects_by_id.get(id).expect(
-                        "resolve_group_membership only names subjects present in the population",
-                    )
-                })
-                .collect();
-            group_laplace_closure(
-                model,
-                &members,
-                label,
-                policy,
-                logdet_step,
-                &omega_precomputed,
-                &sigma_group_precomputed,
-                warm_start.and_then(|cache| cache.seed_for(label)),
-            )
-        })
-        .collect();
+    let evaluate_all = || {
+        ordered
+            .par_iter()
+            .map(|(label, subject_ids)| {
+                let members: Vec<&SubjectEvents> = subject_ids
+                    .iter()
+                    .map(|id| {
+                        *subjects_by_id.get(id).expect(
+                            "resolve_group_membership only names subjects present in the population",
+                        )
+                    })
+                    .collect();
+                group_laplace_closure(
+                    model,
+                    &members,
+                    label,
+                    policy,
+                    logdet_step,
+                    &omega_precomputed,
+                    &sigma_group_precomputed,
+                    warm_start.and_then(|cache| cache.seed_for(label)),
+                )
+            })
+            .collect::<Vec<Result<GroupLaplaceClosure>>>()
+    };
+    let group_closures = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)
+    } else {
+        evaluate_all()
+    };
     // Re-derives today's exact fail-fast contract (first group's own error, others discarded) from
     // the per-group `Result`s above -- kept as a separate step so the batched sibling below can
     // reduce each population's own group results independently instead (issue #229).
@@ -373,11 +386,9 @@ fn assemble_group_population_closure(
 /// population (issue #229 -- see
 /// [`population_laplace_nll_implicit_adjoint_gradient_batched_cached`](
 /// crate::population_conditional_nll_closure::population_laplace_nll_implicit_adjoint_gradient_batched_cached)
-/// for the general rationale). Unlike that Shape-A sibling, this production path never honors
-/// `policy.num_threads` today (a separate, pre-existing gap, not fixed here) -- the batched
-/// version preserves that: always the ambient pool. `warm_start` applies identically to every
-/// replicate; every existing caller of this pattern (`monte_carlo_group_score_information`)
-/// already passes `None`.
+/// for the general rationale), honoring `policy.num_threads` the same way that Shape-A sibling
+/// does. `warm_start` applies identically to every replicate; every existing caller of this
+/// pattern (`monte_carlo_group_score_information`) already passes `None`.
 pub fn population_group_laplace_nll_closure_batched(
     model: &ExecutableModelPlan,
     populations: &[SegmentedPopulation],
@@ -440,22 +451,34 @@ pub fn population_group_laplace_nll_closure_batched(
             });
         }
     }
-    let group_closures: Vec<(usize, Result<GroupLaplaceClosure>)> = work
-        .par_iter()
-        .map(|item| {
-            let result = group_laplace_closure(
-                model,
-                &item.members,
-                item.label,
-                policy,
-                logdet_step,
-                &omega_precomputed,
-                &sigma_group_precomputed,
-                warm_start.and_then(|cache| cache.seed_for(item.label)),
-            );
-            (item.p_idx, result)
-        })
-        .collect();
+    let evaluate_all = || {
+        work.par_iter()
+            .map(|item| {
+                let result = group_laplace_closure(
+                    model,
+                    &item.members,
+                    item.label,
+                    policy,
+                    logdet_step,
+                    &omega_precomputed,
+                    &sigma_group_precomputed,
+                    warm_start.and_then(|cache| cache.seed_for(item.label)),
+                );
+                (item.p_idx, result)
+            })
+            .collect::<Vec<(usize, Result<GroupLaplaceClosure>)>>()
+    };
+    let group_closures = if let Some(threads) = policy.num_threads {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| {
+                MantraError::Numerical(format!("failed to initialize thread pool: {e}"))
+            })?;
+        pool.install(evaluate_all)
+    } else {
+        evaluate_all()
+    };
 
     let mut per_population: Vec<Vec<Result<GroupLaplaceClosure>>> =
         (0..populations.len()).map(|_| Vec::new()).collect();
@@ -846,23 +869,31 @@ mod tests {
     #[test]
     fn closure_is_bitwise_identical_across_thread_counts() {
         let (model, population) = fixture();
-        let policy = policy();
-        let run = || {
-            population_group_laplace_nll_closure(&model, &population, &policy, 1e-4, None).unwrap()
-        };
-        let single_threaded = rayon::ThreadPoolBuilder::new()
-            .num_threads(1)
-            .build()
-            .unwrap()
-            .install(run);
-        let multi_threaded = rayon::ThreadPoolBuilder::new()
-            .num_threads(4)
-            .build()
-            .unwrap()
-            .install(run);
-        assert_eq!(single_threaded.objective, multi_threaded.objective);
-        assert_eq!(single_threaded.gradient, multi_threaded.gradient);
-        assert_eq!(single_threaded.hessian, multi_threaded.hessian);
+        let one = population_group_laplace_nll_closure(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(1),
+                ..policy()
+            },
+            1e-4,
+            None,
+        )
+        .unwrap();
+        let four = population_group_laplace_nll_closure(
+            &model,
+            &population,
+            &RuntimePolicy {
+                num_threads: Some(4),
+                ..policy()
+            },
+            1e-4,
+            None,
+        )
+        .unwrap();
+        assert_eq!(one.objective, four.objective);
+        assert_eq!(one.gradient, four.gradient);
+        assert_eq!(one.hessian, four.hessian);
     }
 
     /// Issue #229: `population_group_laplace_nll_closure_batched` dispatches several populations'
@@ -872,22 +903,33 @@ mod tests {
     #[test]
     fn batched_matches_sequential_calls() {
         let (model, population) = fixture();
-        let policy = policy();
         let populations = vec![population.clone(), population.clone(), population];
 
-        let sequential: Vec<GroupPopulationClosure> = populations
-            .iter()
-            .map(|population| {
-                population_group_laplace_nll_closure(&model, population, &policy, 1e-4, None)
-                    .unwrap()
-            })
-            .collect();
-        let batched: Vec<GroupPopulationClosure> =
-            population_group_laplace_nll_closure_batched(&model, &populations, &policy, 1e-4, None)
+        for num_threads in [None, Some(1), Some(4)] {
+            let policy = RuntimePolicy {
+                num_threads,
+                ..policy()
+            };
+            let sequential: Vec<GroupPopulationClosure> = populations
+                .iter()
+                .map(|population| {
+                    population_group_laplace_nll_closure(&model, population, &policy, 1e-4, None)
+                        .unwrap()
+                })
+                .collect();
+            let batched: Vec<GroupPopulationClosure> =
+                population_group_laplace_nll_closure_batched(
+                    &model,
+                    &populations,
+                    &policy,
+                    1e-4,
+                    None,
+                )
                 .unwrap()
                 .into_iter()
                 .map(|result| result.unwrap())
                 .collect();
-        assert_eq!(sequential, batched);
+            assert_eq!(sequential, batched, "num_threads = {num_threads:?}");
+        }
     }
 }
