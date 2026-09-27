@@ -1,0 +1,1100 @@
+//! Expected-information for a genuine multi-tier `group_chain` (issue #81 axis 1 item D1),
+//! generalizing `group_information.rs`'s single-tier sandwich to a wide hub spanning every
+//! distinct tier instance in one top-level unit's subtree (`group_membership::GroupChainUnit`,
+//! `group_chain_execution`'s own hub layout — see that module's doc for why no recursive Schur
+//! elimination is needed here either).
+//!
+//! **`Sigma_latent` for one top-level unit**: `blockdiag(Sigma_tier_0 (once per distinct tier-0
+//! instance in this unit), ..., Sigma_tier_k (once per distinct instance), Omega, ..., Omega (once
+//! per member subject))`. Every instance of a given tier shares that tier's own hyperparameter
+//! exactly the way `Omega` is already shared by every member — cross-information between two
+//! *different* tiers (or a tier and `Omega`/residual) is not presumed zero, the same reasoning
+//! `group_information.rs`'s own module doc gives for `Omega` x `Sigma_group`.
+//!
+//! **No named per-tier struct fields.** `group_information.rs`'s `GroupExpectedInformationBlocks`
+//! has one named field per block plus one per pairwise cross term (3 fields, C(2,2)+2 crosses,
+//! fixed at compile time for exactly one group tier); for an arbitrary tier count that combinatoric
+//! naming doesn't scale, and its own downstream consumer (`assemble_group_metric_dense`) discards
+//! the named split and reassembles one dense matrix anyway. This module returns the already-dense
+//! sandwich directly (`variance_component_information`, in `[omega; sigma_tier_0; ...;
+//! sigma_tier_k; residual]` order, matching `group_chain_theta_parameter_names`' own listing minus
+//! its `[fixed; residual_log]` prefix) rather than re-deriving named sub-blocks.
+//!
+//! **Scope.** A single-tree `group_chain` of any depth/branching
+//! (`group_membership::require_connected_group_tree`), no occasion/period block combined with a
+//! group block (procedural, mirroring `group_information.rs`'s own re-check). Carries item
+//! D1/RQ6's own decision-gate caveat (`validation/nested_random_effects/README.md`): a chain
+//! deeper than one tier has no bias-free guarantee.
+
+use std::collections::BTreeMap;
+
+use mantra_data::{SegmentedPopulation, SubjectEvents};
+use mantra_engine::group_chain_execution::{
+    gather_subject_group_vector, group_coordinate_tier_and_local,
+};
+use mantra_engine::group_membership::{
+    group_chain_units, require_connected_group_tree, resolve_group_membership, GroupChainUnit,
+};
+use mantra_engine::{
+    simulate_subject_with_joint_second_order_sensitivities_with_group, PredictionRecordState,
+};
+use mantra_manifolds::SpdPoint;
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::{MantraError, ObservedLag, Result, SemanticId, SubjectId};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::{add_matrix, fisher_weight, variance_component_information_contribution, zero_matrix};
+
+fn require_group_chain_hub_scope(model: &ExecutableModelPlan, entry_point: &str) -> Result<()> {
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(format!(
+            "{entry_point} needs a group-level random-effect block; use the eta-only expected \
+             information path for a plan with no group block"
+        )));
+    }
+    require_connected_group_tree(model, entry_point)?;
+    if model.occasion_block.is_some() || model.period_block.is_some() {
+        return Err(MantraError::Unsupported(format!(
+            "{entry_point} does not support a group-level random-effect block combined with an \
+             occasion/period block"
+        )));
+    }
+    model.require_expected_information(entry_point)?;
+    Ok(())
+}
+
+struct GroupChainLinearization {
+    included_predictions: Vec<f64>,
+    included_endpoints: Vec<usize>,
+    included_lags: Vec<Option<ObservedLag>>,
+    included_summaries: Vec<Option<BTreeMap<SemanticId, f64>>>,
+    /// records x `(hub_dim + m*q)`, `[hub; eta_1; ...; eta_m]` order.
+    latent_jacobian: Vec<Vec<f64>>,
+    covariance: Vec<Vec<f64>>,
+    member_of_row: Vec<usize>,
+}
+
+#[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
+fn group_chain_linearization_at_conditional_mode(
+    model: &ExecutableModelPlan,
+    unit: &GroupChainUnit,
+    subject_paths: &BTreeMap<SubjectId, Vec<String>>,
+    members: &[&SubjectEvents],
+    mode: &[f64],
+    generic_ode_solver: mantra_model::GenericOdeSolverPolicy,
+) -> Result<GroupChainLinearization> {
+    let hub_dim = unit.hub_dimension;
+    let group_dim = model.group_dimension();
+    let q = model.eta_dimension();
+    let hub = &mode[..hub_dim];
+
+    let mut included_predictions = Vec::new();
+    let mut included_endpoints = Vec::new();
+    let mut included_lags = Vec::new();
+    let mut included_summaries = Vec::new();
+    let mut member_of_row = Vec::new();
+    let mut hub_columns: Vec<Vec<f64>> = Vec::new();
+    let mut eta_columns: Vec<Vec<f64>> = Vec::new();
+
+    for (member_index, subject) in members.iter().enumerate() {
+        let leaf_offset = hub_dim + member_index * q;
+        let eta = &mode[leaf_offset..leaf_offset + q];
+        let path = subject_paths
+            .get(&subject.subject)
+            .expect("every member subject resolves a group path for its own unit");
+        let group = gather_subject_group_vector(model, unit, path, hub);
+        let sensitivities = simulate_subject_with_joint_second_order_sensitivities_with_group(
+            model,
+            subject,
+            eta,
+            &group,
+            generic_ode_solver,
+        )?;
+        for sensitivity in &sensitivities {
+            if !matches!(
+                sensitivity.prediction.record_state,
+                PredictionRecordState::Observed
+                    | PredictionRecordState::Censored
+                    | PredictionRecordState::Aggregate
+            ) {
+                continue;
+            }
+            included_predictions.push(sensitivity.prediction.prediction);
+            included_endpoints.push(sensitivity.prediction.endpoint);
+            included_lags.push(sensitivity.prediction.lag);
+            included_summaries.push(sensitivity.prediction.summary.clone());
+            member_of_row.push(member_index);
+            let p = model.fixed_parameter_ids.len();
+            let group_gradient = &sensitivity.gradient[p + q..p + q + group_dim];
+            let mut hub_row = vec![0.0; hub_dim];
+            for c in 0..group_dim {
+                let (tier_index, local) = group_coordinate_tier_and_local(model, c);
+                let offset = unit
+                    .offset(tier_index, &path[tier_index])
+                    .expect("validated above via subject_paths lookup");
+                hub_row[offset + local] += group_gradient[c];
+            }
+            hub_columns.push(hub_row);
+            eta_columns.push(sensitivity.gradient[p..p + q].to_vec());
+        }
+    }
+
+    let n = included_predictions.len();
+    let width = hub_dim + members.len() * q;
+    let mut latent_jacobian = vec![vec![0.0; width]; n];
+    for row in 0..n {
+        latent_jacobian[row][..hub_dim].copy_from_slice(&hub_columns[row]);
+        let base = hub_dim + member_of_row[row] * q;
+        latent_jacobian[row][base..base + q].copy_from_slice(&eta_columns[row]);
+    }
+
+    let mut covariance = vec![vec![0.0; n]; n];
+    for row in 0..n {
+        for col in 0..n {
+            let mut value = 0.0;
+            for (&(tier_index, ref _label), &offset) in &unit.offsets {
+                let tier = &model.group_chain[tier_index];
+                let dim = tier.group_effect_ids.len();
+                for k in 0..dim {
+                    for l in 0..dim {
+                        value += hub_columns[row][offset + k]
+                            * tier.sigma_group[k][l]
+                            * hub_columns[col][offset + l];
+                    }
+                }
+            }
+            if member_of_row[row] == member_of_row[col] {
+                for k in 0..q {
+                    for l in 0..q {
+                        value += eta_columns[row][k] * model.omega[k][l] * eta_columns[col][l];
+                    }
+                }
+            }
+            if row == col {
+                value += 1.0
+                    / fisher_weight(
+                        model.endpoint_residual(included_endpoints[row]),
+                        included_predictions[row],
+                        included_lags[row],
+                        included_summaries[row].as_ref(),
+                    );
+            }
+            covariance[row][col] = value;
+        }
+    }
+
+    Ok(GroupChainLinearization {
+        included_predictions,
+        included_endpoints,
+        included_lags,
+        included_summaries,
+        latent_jacobian,
+        covariance,
+        member_of_row,
+    })
+}
+
+#[allow(clippy::needless_range_loop)]
+fn accumulate_fixed_information(
+    model: &ExecutableModelPlan,
+    sensitivities: &[mantra_engine::PredictionJointSecondOrderSensitivity],
+    values: &mut [Vec<f64>],
+) {
+    let p = model.fixed_parameter_ids.len();
+    for sensitivity in sensitivities {
+        if !matches!(
+            sensitivity.prediction.record_state,
+            PredictionRecordState::Observed
+                | PredictionRecordState::Censored
+                | PredictionRecordState::Aggregate
+        ) {
+            continue;
+        }
+        let weight = fisher_weight(
+            model.endpoint_residual(sensitivity.prediction.endpoint),
+            sensitivity.prediction.prediction,
+            sensitivity.prediction.lag,
+            sensitivity.prediction.summary.as_ref(),
+        );
+        for a in 0..p {
+            for b in 0..p {
+                values[a][b] += weight * sensitivity.gradient[a] * sensitivity.gradient[b];
+            }
+        }
+    }
+}
+
+/// The fixed-effect block at a population-typical `eta = 0`/every hub coordinate `= 0` point —
+/// the multi-tier sibling of `group_information::group_fixed_information_at_zero`.
+pub fn group_chain_fixed_information_at_zero(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+) -> Result<Vec<Vec<f64>>> {
+    require_group_chain_hub_scope(model, "group_chain_fixed_information_at_zero")?;
+    let p = model.fixed_parameter_ids.len();
+    let q = model.eta_dimension();
+    let group_dim = model.group_dimension();
+    let zero_eta = vec![0.0; q];
+    let zero_group = vec![0.0; group_dim];
+    let mut values = zero_matrix(p);
+    for subject in &population.subjects {
+        let sensitivities = simulate_subject_with_joint_second_order_sensitivities_with_group(
+            model,
+            subject,
+            &zero_eta,
+            &zero_group,
+            RuntimePolicy::default().generic_ode_solver,
+        )?;
+        accumulate_fixed_information(model, &sensitivities, &mut values);
+    }
+    Ok(values)
+}
+
+/// Every expected-information block a group-chain uncertainty metric needs (see the module doc for
+/// why cross terms among the sandwich-derived coordinates are always computed, never presumed
+/// zero, and why they aren't split into named per-tier fields).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GroupChainExpectedInformationBlocks {
+    pub fixed: Vec<Vec<f64>>,
+    /// Dense sandwich over `[omega_log_cholesky; sigma_tier_0_log_cholesky; ...;
+    /// sigma_tier_{k-1}_log_cholesky; residual_log]` coordinates, in that order.
+    pub variance_component_information: Vec<Vec<f64>>,
+    /// The largest Cholesky damping any unit's linearized covariance needed (`0.0` when every
+    /// unit's `V` was exactly positive definite).
+    pub regularization: f64,
+}
+
+/// Computes [`GroupChainExpectedInformationBlocks`], one top-level unit at a time (evaluated in
+/// parallel, summed serially in root-label order for bitwise thread-count invariance). `step` is
+/// the finite-difference step the residual-error block's derivative uses.
+#[allow(clippy::needless_range_loop)]
+pub fn group_chain_expected_information_blocks_cached(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    step: f64,
+) -> Result<GroupChainExpectedInformationBlocks> {
+    require_group_chain_hub_scope(model, "group_chain_expected_information_blocks_cached")?;
+
+    let free_q = model.omega_free_dimension();
+    let m_omega = model.omega_coordinate_dimension();
+    let residual_coordinates = model.residual_log_coordinates();
+    let residual_dim = residual_coordinates.len();
+    let tier_dims: Vec<usize> = model
+        .group_chain
+        .iter()
+        .map(|tier| tier.group_effect_ids.len())
+        .collect();
+    let m_tiers: Vec<usize> = tier_dims.iter().map(|d| d * (d + 1) / 2).collect();
+    let m_tiers_total: usize = m_tiers.iter().sum();
+    let dimension = m_omega + m_tiers_total + residual_dim;
+
+    let omega_point = SpdPoint::new(model.free_omega_matrix())?;
+    let (_, omega_natural_jacobian) =
+        omega_point.natural_lower_triangle_and_coordinate_jacobian()?;
+    let mut omega_derivatives_natural = Vec::with_capacity(m_omega);
+    for a in 0..m_omega {
+        let mut derivative = vec![vec![0.0; free_q]; free_q];
+        let mut row = 0;
+        for i in 0..free_q {
+            for j in 0..=i {
+                derivative[i][j] = omega_natural_jacobian[row][a];
+                derivative[j][i] = omega_natural_jacobian[row][a];
+                row += 1;
+            }
+        }
+        omega_derivatives_natural.push(model.expand_omega_derivative_like(&derivative));
+    }
+
+    // Per-tier natural-chart derivatives of that tier's own Sigma_tier, in group_chain order.
+    let mut tier_derivatives_natural: Vec<Vec<Vec<Vec<f64>>>> =
+        Vec::with_capacity(model.group_chain.len());
+    for tier in &model.group_chain {
+        let dim = tier.group_effect_ids.len();
+        let point = SpdPoint::new(tier.sigma_group.clone())?;
+        let (_, natural_jacobian) = point.natural_lower_triangle_and_coordinate_jacobian()?;
+        let m = dim * (dim + 1) / 2;
+        let mut derivatives = Vec::with_capacity(m);
+        for a in 0..m {
+            let mut derivative = vec![vec![0.0; dim]; dim];
+            let mut row = 0;
+            for i in 0..dim {
+                for j in 0..=i {
+                    derivative[i][j] = natural_jacobian[row][a];
+                    derivative[j][i] = natural_jacobian[row][a];
+                    row += 1;
+                }
+            }
+            derivatives.push(derivative);
+        }
+        tier_derivatives_natural.push(derivatives);
+    }
+
+    let membership = resolve_group_membership(model, population)?;
+    let units = group_chain_units(model, &membership);
+    let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+        .subjects
+        .iter()
+        .map(|subject| (&subject.subject, subject))
+        .collect();
+
+    let mut ordered = units;
+    ordered.sort_by(|a, b| a.root_label.cmp(&b.root_label));
+    let contributions: Vec<(Vec<Vec<f64>>, f64)> = ordered
+        .par_iter()
+        .map(|unit| -> Result<(Vec<Vec<f64>>, f64)> {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            let mode = mantra_engine::group_chain_execution::group_chain_joint_mode_search(
+                model,
+                unit,
+                &membership.subject_group_path,
+                &members,
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+                policy.generic_ode_solver,
+                None,
+            )?
+            .mode;
+            let linearization = group_chain_linearization_at_conditional_mode(
+                model,
+                unit,
+                &membership.subject_group_path,
+                &members,
+                &mode,
+                policy.generic_ode_solver,
+            )?;
+            let n = linearization.included_predictions.len();
+            let q = model.eta_dimension();
+            let hub_dim = unit.hub_dimension;
+            let mut derivatives = Vec::with_capacity(dimension);
+            for domega in &omega_derivatives_natural {
+                let mut derivative = vec![vec![0.0; n]; n];
+                for row in 0..n {
+                    for col in 0..n {
+                        if linearization.member_of_row[row] != linearization.member_of_row[col] {
+                            continue;
+                        }
+                        let base = hub_dim + linearization.member_of_row[row] * q;
+                        let mut value = 0.0;
+                        for k in 0..q {
+                            for l in 0..q {
+                                value += linearization.latent_jacobian[row][base + k]
+                                    * domega[k][l]
+                                    * linearization.latent_jacobian[col][base + l];
+                            }
+                        }
+                        derivative[row][col] = value;
+                    }
+                }
+                derivatives.push(derivative);
+            }
+            for (tier_index, tier_derivatives) in tier_derivatives_natural.iter().enumerate() {
+                let dim = tier_dims[tier_index];
+                let instance_offsets: Vec<usize> = unit
+                    .offsets
+                    .iter()
+                    .filter(|((t, _), _)| *t == tier_index)
+                    .map(|(_, &offset)| offset)
+                    .collect();
+                for dsigma in tier_derivatives {
+                    let mut derivative = vec![vec![0.0; n]; n];
+                    for row in 0..n {
+                        for col in 0..n {
+                            let mut value = 0.0;
+                            for &offset in &instance_offsets {
+                                for k in 0..dim {
+                                    for l in 0..dim {
+                                        value += linearization.latent_jacobian[row][offset + k]
+                                            * dsigma[k][l]
+                                            * linearization.latent_jacobian[col][offset + l];
+                                    }
+                                }
+                            }
+                            derivative[row][col] = value;
+                        }
+                    }
+                    derivatives.push(derivative);
+                }
+            }
+            for b in 0..residual_dim {
+                let mut plus = residual_coordinates.clone();
+                let mut minus = residual_coordinates.clone();
+                plus[b] += step;
+                minus[b] -= step;
+                let model_plus = model.with_residual_log_coordinates(&plus)?;
+                let model_minus = model.with_residual_log_coordinates(&minus)?;
+                let mut derivative = vec![vec![0.0; n]; n];
+                for (row, &prediction) in linearization.included_predictions.iter().enumerate() {
+                    let endpoint = linearization.included_endpoints[row];
+                    let lag = linearization.included_lags[row];
+                    let summary = linearization.included_summaries[row].as_ref();
+                    let r_plus = 1.0
+                        / fisher_weight(
+                            model_plus.endpoint_residual(endpoint),
+                            prediction,
+                            lag,
+                            summary,
+                        );
+                    let r_minus = 1.0
+                        / fisher_weight(
+                            model_minus.endpoint_residual(endpoint),
+                            prediction,
+                            lag,
+                            summary,
+                        );
+                    derivative[row][row] = (r_plus - r_minus) / (2.0 * step);
+                }
+                derivatives.push(derivative);
+            }
+            let (unit_values, damping) = variance_component_information_contribution(
+                &linearization.covariance,
+                &derivatives,
+            )?;
+            Ok((unit_values, damping))
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let mut values = zero_matrix(dimension);
+    let mut regularization = 0.0_f64;
+    for (unit_values, damping) in &contributions {
+        add_matrix(&mut values, unit_values);
+        regularization = regularization.max(*damping);
+    }
+
+    let fixed = group_chain_fixed_information_at_zero(model, population)?;
+
+    Ok(GroupChainExpectedInformationBlocks {
+        fixed,
+        variance_component_information: values,
+        regularization,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::group_information::group_expected_information_blocks_cached;
+    use mantra_data::{
+        CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
+        EventRecord, MissingnessDeclaration,
+    };
+    use mantra_model::{
+        AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+        ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+        RandomEffectLevel, ScientificModel, SemanticId as ModelSemanticId, StructuralComponent,
+        Unit,
+    };
+
+    fn single_tier_model(sigma_group_variance: f64) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: ModelSemanticId("group-chain-information-test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: ModelSemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: ModelSemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: ModelSemanticId("SIGMA".into()),
+                    value: 0.2,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Nonnegative,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![
+                RandomEffectBlock {
+                    id: ModelSemanticId("IIV_CL".into()),
+                    effects: vec![ModelSemanticId("ETA_CL".into())],
+                    covariance: vec![vec![0.09]],
+                    level: RandomEffectLevel::Subject,
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: ModelSemanticId("IOG_SITE".into()),
+                    effects: vec![ModelSemanticId("KAPPA_SITE".into())],
+                    covariance: vec![vec![sigma_group_variance]],
+                    level: RandomEffectLevel::Group {
+                        covariate: ModelSemanticId("SITE".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                },
+            ],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: ModelSemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: ModelSemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: ModelSemanticId("ETA_CL".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: ModelSemanticId("KAPPA_SITE".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: ModelSemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: ModelSemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: ModelSemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: ModelSemanticId("CL_i".into()),
+                volume: ModelSemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: ModelSemanticId("DV".into()),
+                component: ModelSemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: ModelSemanticId("SIGMA".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        };
+        model.compile().expect("a group-bearing model compiles")
+    }
+
+    fn subject(id: &str, site: &str, dv: [f64; 2]) -> SubjectEvents {
+        let covariate = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(-1),
+            source_row: 0,
+            event: EventKind::CovariateValue {
+                covariate: "SITE".into(),
+                value: Some(mantra_data::SeriesValue::Level(site.into())),
+                missing: None,
+            },
+        };
+        let dose = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: None,
+            source_row: 1,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        };
+        let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time,
+            order: None,
+            source_row: row,
+            event: EventKind::Observation { value },
+        };
+        SubjectEvents {
+            subject: SubjectId(id.into()),
+            events: vec![
+                covariate,
+                dose,
+                observation_at(1.0, 2, dv[0]),
+                observation_at(4.0, 3, dv[1]),
+            ],
+        }
+    }
+
+    fn fixture(
+        sigma_group_variance: f64,
+        n_groups: usize,
+    ) -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model = single_tier_model(sigma_group_variance);
+        let mut subjects = Vec::new();
+        let mut levels = Vec::new();
+        for g in 0..n_groups {
+            let site = format!("S{g}");
+            levels.push(site.clone());
+            for s in 0..2 {
+                let jitter = 0.05 * (g as f64) + 0.02 * (s as f64);
+                subjects.push(subject(
+                    &format!("g{g}s{s}"),
+                    &site,
+                    [2.4 + jitter, 0.9 + jitter],
+                ));
+            }
+        }
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        let population = SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![CovariateDeclaration {
+                    id: "SITE".into(),
+                    value: DeclaredValueType::Categorical { levels },
+                    missingness: MissingnessDeclaration::Forbidden,
+                }],
+                ..EventDeclarations::default()
+            },
+        };
+        (model, population)
+    }
+
+    fn policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_tolerance: 1e-10,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn single_unparented_tier_matches_group_information_within_tolerance() {
+        let (model, population) = fixture(0.04, 3);
+        let policy = policy();
+        let old =
+            group_expected_information_blocks_cached(&model, &population, &policy, 1e-4).unwrap();
+        let new =
+            group_chain_expected_information_blocks_cached(&model, &population, &policy, 1e-4)
+                .unwrap();
+
+        for (row_a, row_b) in old.fixed.iter().zip(new.fixed.iter()) {
+            for (a, b) in row_a.iter().zip(row_b.iter()) {
+                assert!((a - b).abs() < 1e-9, "fixed: {a} vs {b}");
+            }
+        }
+        // [omega; sigma_group; residual] order at depth 1 -- assemble old's own named blocks into
+        // the same dense layout new returns directly.
+        let m_omega = old.omega.len();
+        let m_sigma = old.sigma_group.len();
+        let m_residual = old.residual.len();
+        let dim = m_omega + m_sigma + m_residual;
+        assert_eq!(new.variance_component_information.len(), dim);
+        let mut expected = vec![vec![0.0; dim]; dim];
+        for i in 0..m_omega {
+            for j in 0..m_omega {
+                expected[i][j] = old.omega[i][j];
+            }
+        }
+        for i in 0..m_sigma {
+            for j in 0..m_sigma {
+                expected[m_omega + i][m_omega + j] = old.sigma_group[i][j];
+            }
+        }
+        for i in 0..m_residual {
+            for j in 0..m_residual {
+                expected[m_omega + m_sigma + i][m_omega + m_sigma + j] = old.residual[i][j];
+            }
+        }
+        for i in 0..m_omega {
+            for j in 0..m_sigma {
+                expected[i][m_omega + j] = old.omega_sigma_group_cross[i][j];
+                expected[m_omega + j][i] = old.omega_sigma_group_cross[i][j];
+            }
+        }
+        for i in 0..m_omega {
+            for j in 0..m_residual {
+                expected[i][m_omega + m_sigma + j] = old.omega_residual_cross[i][j];
+                expected[m_omega + m_sigma + j][i] = old.omega_residual_cross[i][j];
+            }
+        }
+        for i in 0..m_sigma {
+            for j in 0..m_residual {
+                expected[m_omega + i][m_omega + m_sigma + j] = old.sigma_group_residual_cross[i][j];
+                expected[m_omega + m_sigma + j][m_omega + i] = old.sigma_group_residual_cross[i][j];
+            }
+        }
+        for i in 0..dim {
+            for j in 0..dim {
+                assert!(
+                    (new.variance_component_information[i][j] - expected[i][j]).abs() < 1e-6,
+                    "[{i}][{j}]: {} vs {}",
+                    new.variance_component_information[i][j],
+                    expected[i][j]
+                );
+            }
+        }
+    }
+
+    fn eta_only_model() -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: ModelSemanticId("group-chain-information-eta-only-oracle".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: ModelSemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: ModelSemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: ModelSemanticId("SIGMA".into()),
+                    value: 0.2,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Nonnegative,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![RandomEffectBlock {
+                id: ModelSemanticId("IIV_CL".into()),
+                effects: vec![ModelSemanticId("ETA_CL".into())],
+                covariance: vec![vec![0.09]],
+                level: RandomEffectLevel::Subject,
+                same: Vec::new(),
+            }],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: ModelSemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: ModelSemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::RandomEffect {
+                                    id: ModelSemanticId("ETA_CL".into()),
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: ModelSemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: ModelSemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: ModelSemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: ModelSemanticId("CL_i".into()),
+                volume: ModelSemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: ModelSemanticId("DV".into()),
+                component: ModelSemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: ModelSemanticId("SIGMA".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        };
+        model.compile().expect("an eta-only model compiles")
+    }
+
+    fn two_tier_model(sigma_site_variance: f64, sigma_study_variance: f64) -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: ModelSemanticId("group-chain-information-two-tier-test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: ModelSemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: ModelSemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: ModelSemanticId("SIGMA".into()),
+                    value: 0.2,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Nonnegative,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![
+                RandomEffectBlock {
+                    id: ModelSemanticId("IIV_CL".into()),
+                    effects: vec![ModelSemanticId("ETA_CL".into())],
+                    covariance: vec![vec![0.09]],
+                    level: RandomEffectLevel::Subject,
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: ModelSemanticId("IOG_SITE".into()),
+                    effects: vec![ModelSemanticId("KAPPA_SITE".into())],
+                    covariance: vec![vec![sigma_site_variance]],
+                    level: RandomEffectLevel::Group {
+                        covariate: ModelSemanticId("SITE".into()),
+                        parent: Some(ModelSemanticId("STUDY".into())),
+                    },
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: ModelSemanticId("IOG_STUDY".into()),
+                    effects: vec![ModelSemanticId("KAPPA_STUDY".into())],
+                    covariance: vec![vec![sigma_study_variance]],
+                    level: RandomEffectLevel::Group {
+                        covariate: ModelSemanticId("STUDY".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                },
+            ],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: ModelSemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: ModelSemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: ModelSemanticId("ETA_CL".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: ModelSemanticId("KAPPA_SITE".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: ModelSemanticId("KAPPA_STUDY".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: ModelSemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: ModelSemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: ModelSemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: ModelSemanticId("CL_i".into()),
+                volume: ModelSemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: ModelSemanticId("DV".into()),
+                component: ModelSemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: ModelSemanticId("SIGMA".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        };
+        model
+            .compile()
+            .expect("a two-tier group-bearing model compiles")
+    }
+
+    fn two_tier_subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
+        let site_covariate = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(-2),
+            source_row: 0,
+            event: EventKind::CovariateValue {
+                covariate: "SITE".into(),
+                value: Some(mantra_data::SeriesValue::Level(site.into())),
+                missing: None,
+            },
+        };
+        let study_covariate = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(-1),
+            source_row: 1,
+            event: EventKind::CovariateValue {
+                covariate: "STUDY".into(),
+                value: Some(mantra_data::SeriesValue::Level(study.into())),
+                missing: None,
+            },
+        };
+        let dose = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: None,
+            source_row: 2,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        };
+        let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time,
+            order: None,
+            source_row: row,
+            event: EventKind::Observation { value },
+        };
+        SubjectEvents {
+            subject: SubjectId(id.into()),
+            events: vec![
+                site_covariate,
+                study_covariate,
+                dose,
+                observation_at(1.0, 3, dv[0]),
+                observation_at(4.0, 4, dv[1]),
+            ],
+        }
+    }
+
+    /// As both tier variances shrink toward zero, the group-chain expected-information blocks'
+    /// fixed and omega sub-blocks should converge to what the eta-only path computes on the same
+    /// cohort -- the two-tier sibling of `group_information`'s own
+    /// `fixed_omega_blocks_match_the_eta_only_oracle_when_sigma_group_variance_is_negligible`.
+    #[test]
+    fn fixed_omega_blocks_match_the_eta_only_oracle_when_both_tier_variances_are_negligible() {
+        let model = two_tier_model(1e-9, 1e-9);
+        let subjects = vec![
+            two_tier_subject("a1", "S1", "T1", [2.4, 0.9]),
+            two_tier_subject("a2", "S1", "T1", [2.0, 0.7]),
+            two_tier_subject("b1", "S2", "T1", [3.3, 1.6]),
+        ];
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        let population = SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![
+                    CovariateDeclaration {
+                        id: "SITE".into(),
+                        value: DeclaredValueType::Categorical {
+                            levels: vec!["S1".into(), "S2".into()],
+                        },
+                        missingness: MissingnessDeclaration::Forbidden,
+                    },
+                    CovariateDeclaration {
+                        id: "STUDY".into(),
+                        value: DeclaredValueType::Categorical {
+                            levels: vec!["T1".into()],
+                        },
+                        missingness: MissingnessDeclaration::Forbidden,
+                    },
+                ],
+                ..EventDeclarations::default()
+            },
+        };
+        let policy = policy();
+        let blocks =
+            group_chain_expected_information_blocks_cached(&model, &population, &policy, 1e-4)
+                .unwrap();
+
+        let oracle = eta_only_model();
+        let eta_only_fixed =
+            crate::expected_fim_eta_zero(&oracle, &population, 1e-4, policy.generic_ode_solver)
+                .unwrap();
+        for (row_a, row_b) in blocks.fixed.iter().zip(eta_only_fixed.values.iter()) {
+            for (a, b) in row_a.iter().zip(row_b.iter()) {
+                assert!(
+                    (a - b).abs() < 1e-3 * b.abs().max(1.0),
+                    "fixed block: {a} vs eta-only {b}"
+                );
+            }
+        }
+
+        let eta_only_omega = crate::expected_information_omega_log_cholesky_cached(
+            &oracle,
+            &population,
+            &policy,
+            1e-4,
+            None,
+        )
+        .unwrap();
+        let m_omega = eta_only_omega.values.len();
+        for i in 0..m_omega {
+            for j in 0..m_omega {
+                let a = blocks.variance_component_information[i][j];
+                let b = eta_only_omega.values[i][j];
+                assert!(
+                    (a - b).abs() < 5e-2 * b.abs().max(1.0),
+                    "omega block: {a} vs eta-only {b}"
+                );
+            }
+        }
+    }
+}

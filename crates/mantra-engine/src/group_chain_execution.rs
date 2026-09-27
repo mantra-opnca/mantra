@@ -96,7 +96,10 @@ pub struct GroupChainJointModeResult {
 
 /// Which `(tier_index, local_offset_within_tier)` a global group-coordinate `c` (`0 ..
 /// model.group_dimension()`, `seed_joint_second_order`'s own flattened tier order) belongs to.
-fn group_coordinate_tier_and_local(model: &ExecutableModelPlan, c: usize) -> (usize, usize) {
+/// `pub`, not `pub(crate)`: `mantra_information::group_chain_information` needs this same mapping
+/// to scatter a per-subject `group`-block sensitivity into a unit's wide hub, exactly as this
+/// module's own assembly does.
+pub fn group_coordinate_tier_and_local(model: &ExecutableModelPlan, c: usize) -> (usize, usize) {
     let mut running = 0;
     for (tier_index, tier) in model.group_chain.iter().enumerate() {
         let dim = tier.group_effect_ids.len();
@@ -110,7 +113,8 @@ fn group_coordinate_tier_and_local(model: &ExecutableModelPlan, c: usize) -> (us
 
 /// This subject's own `group_dimension()`-wide vector, gathered from the unit's wide hub at
 /// `hub` — one slice per tier, taken from that tier's own instance this subject resolves to.
-fn gather_subject_group_vector(
+/// `pub` for the same cross-crate reuse reason as [`group_coordinate_tier_and_local`].
+pub fn gather_subject_group_vector(
     model: &ExecutableModelPlan,
     unit: &GroupChainUnit,
     path: &[String],

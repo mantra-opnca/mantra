@@ -67,6 +67,12 @@ pub use group_information::{
     group_fixed_information_at_zero, GroupExpectedInformationBlocks,
 };
 
+mod group_chain_information;
+pub use group_chain_information::{
+    group_chain_expected_information_blocks_cached, group_chain_fixed_information_at_zero,
+    GroupChainExpectedInformationBlocks,
+};
+
 mod group_occasion_information;
 pub use group_occasion_information::{
     group_occasion_expected_information_blocks_cached,
