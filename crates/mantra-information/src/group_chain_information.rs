@@ -251,6 +251,94 @@ pub fn group_chain_fixed_information_at_zero(
     Ok(values)
 }
 
+/// The fixed-effect block by conditional Gauss-Newton at each top-level unit's own joint `[hub;
+/// eta_1..eta_m]` conditional mode, rather than the population-typical `latent = 0` point
+/// [`group_chain_fixed_information_at_zero`] uses — the multi-tier sibling of
+/// `group_information::group_fixed_information_at_conditional_modes` (issue #81 axis 1 item B,
+/// itself mirroring issues #190/#191).
+///
+/// Units are evaluated in parallel and summed serially in root-label order for bitwise
+/// thread-count invariance, mirroring `group_chain_expected_information_blocks_cached`'s own
+/// convention. A unit's own mode is re-solved here independently of any mode
+/// `group_chain_expected_information_blocks_cached` computed in the same caller's `metric_at`
+/// call — the single-tier module accepts the identical duplication for the same reason (each
+/// builder warm starts, at best, from its own separate cache; no cross-call mode-sharing plumbing
+/// exists at the metric-field layer for either sibling).
+#[allow(clippy::needless_range_loop)]
+pub fn group_chain_fixed_information_at_conditional_modes(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    cache: Option<&mantra_engine::group_chain_execution::GroupChainModeCache>,
+) -> Result<Vec<Vec<f64>>> {
+    require_group_chain_hub_scope(model, "group_chain_fixed_information_at_conditional_modes")?;
+    let p = model.fixed_parameter_ids.len();
+    let q = model.eta_dimension();
+
+    let membership = resolve_group_membership(model, population)?;
+    let units = group_chain_units(model, &membership);
+    let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+        .subjects
+        .iter()
+        .map(|subject| (&subject.subject, subject))
+        .collect();
+
+    let mut ordered = units;
+    ordered.sort_by(|a, b| a.root_label.cmp(&b.root_label));
+    let contributions: Vec<Vec<Vec<f64>>> = ordered
+        .par_iter()
+        .map(|unit| -> Result<Vec<Vec<f64>>> {
+            let members: Vec<&SubjectEvents> = unit
+                .subject_ids
+                .iter()
+                .map(|id| {
+                    *subjects_by_id.get(id).expect(
+                        "resolve_group_membership only names subjects present in the population",
+                    )
+                })
+                .collect();
+            let mode = mantra_engine::group_chain_execution::group_chain_joint_mode_search(
+                model,
+                unit,
+                &membership.subject_group_path,
+                &members,
+                policy.eta_tolerance,
+                policy.eta_max_iterations,
+                policy.generic_ode_solver,
+                cache.and_then(|c| c.seed_for(&unit.root_label)),
+            )?
+            .mode;
+            let hub_dim = unit.hub_dimension;
+            let mut unit_values = zero_matrix(p);
+            for (member_index, subject) in members.iter().enumerate() {
+                let leaf_offset = hub_dim + member_index * q;
+                let eta = &mode[leaf_offset..leaf_offset + q];
+                let path = membership
+                    .subject_group_path
+                    .get(&subject.subject)
+                    .expect("every member subject resolves a group path for its own unit");
+                let group = gather_subject_group_vector(model, unit, path, &mode[..hub_dim]);
+                let sensitivities =
+                    simulate_subject_with_joint_second_order_sensitivities_with_group(
+                        model,
+                        subject,
+                        eta,
+                        &group,
+                        policy.generic_ode_solver,
+                    )?;
+                accumulate_fixed_information(model, &sensitivities, &mut unit_values);
+            }
+            Ok(unit_values)
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let mut values = zero_matrix(p);
+    for unit_values in &contributions {
+        add_matrix(&mut values, unit_values);
+    }
+    Ok(values)
+}
+
 /// Every expected-information block a group-chain uncertainty metric needs (see the module doc for
 /// why cross terms among the sandwich-derived coordinates are always computed, never presumed
 /// zero, and why they aren't split into named per-tier fields).
@@ -1096,5 +1184,93 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Issue #81 axis 1 item B, ported to the multi-tier chain: the fixed-effect block by
+    /// conditional Gauss-Newton at each unit's own joint mode should diverge from the `latent = 0`
+    /// block once informative data pulls a genuine 2-tier unit's own mode away from zero — the
+    /// multi-tier sibling of `group_information`'s own
+    /// `fixed_information_at_conditional_modes_differs_from_at_zero_for_informative_data`, run at
+    /// depth 2 to actually exercise the new multi-tier mode-search path rather than re-confirming
+    /// the single-tier function.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn fixed_information_at_conditional_modes_differs_from_at_zero_for_a_two_tier_chain() {
+        let model = two_tier_model(0.04, 0.04);
+        let mut subjects = Vec::new();
+        let mut site_levels = Vec::new();
+        let mut study_levels = Vec::new();
+        for t in 0..2 {
+            let study = format!("T{t}");
+            study_levels.push(study.clone());
+            for s in 0..2 {
+                let site = format!("S{t}_{s}");
+                site_levels.push(site.clone());
+                for i in 0..2 {
+                    let jitter = 0.05 * (t as f64) + 0.03 * (s as f64) + 0.01 * (i as f64);
+                    subjects.push(two_tier_subject(
+                        &format!("t{t}s{s}i{i}"),
+                        &site,
+                        &study,
+                        [2.4 + jitter, 0.9 + jitter],
+                    ));
+                }
+            }
+        }
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        let population = SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![
+                    CovariateDeclaration {
+                        id: "SITE".into(),
+                        value: DeclaredValueType::Categorical {
+                            levels: site_levels,
+                        },
+                        missingness: MissingnessDeclaration::Forbidden,
+                    },
+                    CovariateDeclaration {
+                        id: "STUDY".into(),
+                        value: DeclaredValueType::Categorical {
+                            levels: study_levels,
+                        },
+                        missingness: MissingnessDeclaration::Forbidden,
+                    },
+                ],
+                ..EventDeclarations::default()
+            },
+        };
+        let policy = policy();
+        let at_zero = group_chain_fixed_information_at_zero(&model, &population).unwrap();
+        let at_modes =
+            group_chain_fixed_information_at_conditional_modes(&model, &population, &policy, None)
+                .unwrap();
+        let p = model.fixed_parameter_ids.len();
+        assert_eq!(at_zero.len(), p);
+        assert_eq!(at_modes.len(), p);
+        for i in 0..p {
+            for j in 0..p {
+                assert!(
+                    (at_modes[i][j] - at_modes[j][i]).abs() < 1e-8,
+                    "conditional-mode fixed block should be symmetric: [{i}][{j}]={} vs [{j}][{i}]={}",
+                    at_modes[i][j],
+                    at_modes[j][i]
+                );
+            }
+        }
+        let mut differs = false;
+        for i in 0..p {
+            for j in 0..p {
+                if (at_modes[i][j] - at_zero[i][j]).abs() > 1e-6 {
+                    differs = true;
+                }
+            }
+        }
+        assert!(
+            differs,
+            "conditional-mode fixed information should diverge from the latent=0 expected block \
+             once data pulls a two-tier chain's own joint mode away from zero"
+        );
     }
 }

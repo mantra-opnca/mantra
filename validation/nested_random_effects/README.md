@@ -64,9 +64,11 @@ subject), `mantra_information::group_chain_population_closure` (theta gains one 
 tier), `mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`,
 `mantra_information::group_chain_information` (the `Sigma_latent` sandwich generalized to one
 `Sigma_tier` block per declared tier), and `mantra_fit::geometric_uncertainty_group_chain`/
-`group_chain_uncertainty` (deliberately MVP-scoped: one metric kind, `latent=0` fixed block only,
-no `ConnectionAware` draws — each a legitimate, separately-tracked follow-up, mirroring how the
-single-tier module's own items A/B and connection support were themselves later additions). All of
+`group_chain_uncertainty`, which now also carry items A (Monte Carlo score information,
+`monte_carlo_group_chain_score_information`), B (a conditional-mode fixed-effect fallback,
+`group_chain_fixed_information_at_conditional_modes`), and `ConnectionAware`
+(Riemannian-connection-corrected uncertainty draws, `GroupChainMetricField::connection`), ported
+from the single-tier module exactly as items A/B and connection support landed there. All of
 it is wired into `mantra fit-group` itself (not a separate subcommand, same
 `--uncertainty-request`/`--bundle` flags the single-tier path already has) and verified end to end
 via the real CLI, including a produced run bundle that `mantra verify-bundle` accepts. A real
@@ -136,7 +138,8 @@ support yet. See the stage table for all three axes' own sub-phases.
 | 2b item D1, production phase 3 | Axis 1 multi-tier population closure: `mantra_information::group_chain_population_closure`, generalizing `group_population_closure.rs`'s envelope-theorem/implicit-function-theorem gradient/Hessian to `theta = [fixed_log; residual_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...]` — one SPD block **per declared tier**, not one combined block spanning every tier. Adds `mantra_model::with_sigma_group_tier` (targets a tier by covariate, the multi-tier sibling of `with_sigma_group`) | **Complete** — gradient matches finite differences of the closure's own objective for a genuine 2-tier chain, the Hessian matches finite differences of the conditional gradient, and both match `group_population_closure.rs` within tolerance at depth 1 (`crates/mantra-information/tests/group_chain_population_closure.rs`, plus an internal Hessian check in the module's own test module) |
 | 2b item D1, production phase 4 | Axis 1 multi-tier fit entry point: `mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental`, same identity-metric MVP scope decision as `group_fit.rs`'s own phase 4b-ii-E. `mantra fit-group` itself routes a chain deeper than one tier here instead of requiring a separate subcommand | **Complete** — a real 2-tier synthetic recovery test (4 studies x 3 sites x 4 subjects) recovers `CL`/residual SD/subject variance/**combined** site+study variance from a perturbed start; the *individual* site-vs-study split does not reliably recover, consistent with (and further evidence for) the RQ6-extension's own finding that this quantity is poorly identified — not a defect in the fit. A naive single-tier control (SITE only) is confirmed more biased in its site variance than the chain fit on the same cohort. Verified end to end via the real CLI binary on a genuine SITE-parent-STUDY fixture (`inspect-model`/`simulate`/`fit-group` all run correctly; `fit-group` correctly identifies one top-level unit per study) |
 | 2b item D1, production phase 5 | Axis 1 multi-tier expected information: `mantra_information::group_chain_information` generalizes `group_information.rs`'s `Sigma_latent` sandwich (`blockdiag(Sigma_group, Omega, ..., Omega)`) to `blockdiag(Sigma_tier_0 (once per distinct instance), ..., Sigma_tier_k, Omega (once per member))`, built on the same wide hub as phases 2-4. Returns the dense sandwich directly (`variance_component_information`) rather than named per-tier struct fields with combinatorial cross terms, since the single-tier module's own downstream consumer already discards its named split and reassembles one dense matrix anyway | **Complete** — bit-tolerant equal to `group_information.rs` at depth 1, and matches the eta-only oracle for a genuine 2-tier chain when both tier variances are negligible |
-| 2b item D1, production phase 6 | Axis 1 multi-tier parameter uncertainty: `GroupChainMetricField`/`estimate_group_chain_parameter_uncertainty` (the sibling of `geometric_uncertainty_group.rs`/`group_uncertainty.rs`), built on phase 5. Deliberately MVP-scoped, mirroring the single-tier module's own original shape before items A/B were added later: one metric kind, the `latent=0` fixed block unconditionally (no conditional-mode fallback), no Monte Carlo score path, and `ConnectionAware` draws explicitly rejected (no Riemannian connection built for a multi-tier chain yet) — each a legitimate, separately-tracked follow-up. `mantra fit-group --uncertainty-request`/`--bundle` now work for a chain deeper than one tier via the same flags the single-tier path already has | **Complete** — a real fit-then-estimate-uncertainty round trip confirms a nonzero, symmetric `omega x sigma_tier_0` cross term survives into the reported metric; `ConnectionAware` is rejected by name. Verified end to end via the real CLI binary: `fit-group --uncertainty-draws` produces a populated report, `--bundle` writes a complete, `verify-bundle`-accepted bundle (including `group-chain-closures.json`/`uncertainty-request.json`/`parameter-uncertainty.json`) |
+| 2b item D1, production phase 6 | Axis 1 multi-tier parameter uncertainty: `GroupChainMetricField`/`estimate_group_chain_parameter_uncertainty` (the sibling of `geometric_uncertainty_group.rs`/`group_uncertainty.rs`), built on phase 5 | **Complete** — a real fit-then-estimate-uncertainty round trip confirms a nonzero, symmetric `omega x sigma_tier_0` cross term survives into the reported metric. Verified end to end via the real CLI binary: `fit-group --uncertainty-draws` produces a populated report, `--bundle` writes a complete, `verify-bundle`-accepted bundle (including `group-chain-closures.json`/`uncertainty-request.json`/`parameter-uncertainty.json`) |
+| 2b item D1, production phase 7 | Axis 1 multi-tier items A/B/`ConnectionAware`, ported from the single-tier module: `group_chain_fixed_information_at_conditional_modes` (item B, a conditional-mode fixed-effect fallback mirroring issues #190/#191/the single-tier item B), `monte_carlo_group_chain_score_information` (item A, scoring top-level units for a likelihood with no per-record Fisher weight), and `GroupChainMetricField::metric_jet`/`connection` (Riemannian-connection-corrected `ConnectionAware` uncertainty draws, built purely by finite-differencing `metric_at` — no analytic curvature/third-derivative code needed, same as every other metric field in `mantra-fit`) | **Complete** — item B verified to diverge from the `latent=0` block on a genuine 2-tier chain (not just re-confirming the single-tier function at depth 1); item A verified symmetric/correctly-dimensioned on a genuine 2-tier chain; `ConnectionAware` verified via a real fit-then-estimate-uncertainty round trip producing a populated, finite report — replacing the prior explicit-rejection test. No full 200-replicate Monte Carlo calibration cross-check was attempted for the chain (mirroring `validation/group_uncertainty/README.md`'s own on-demand recipe, added well after the single-tier items A/B first landed); left as a follow-up given the chain's own known per-fit cost (phase 4b-ii-F's minutes-per-fit finding) |
 | 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
 | 2c phase 2 | Axis 3 compiled-plan structure: `CompiledResidualEffectBinding`/`ExecutableModelPlan::residual_effect_bindings`, resolving each binding's `scale` (`endpoint`/`scale_index`, in `likelihood_residual_parameter_ids` order) and `effect` (a new `ResidualEffectLevel::{Subject,Occasion,Period,Group(tier)}`/`effect_index`, searching `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier in turn — a superset search, unlike `RandomEffectTransformLevel`/#110's fixed Subject-then-Occasion branch). `residual_effect_bindings()` now returns `Ok` once structural validation passes, mirroring exactly how `group_blocks()`'s own return started reaching a real `CompiledGroupTier` at axis 1 phase 2. The new `mantra_engine::reject_residual_effect_bindings` is wired into every one of the same ~39 entry points `reject_group_level_random_effects` already is — required at every one (not reusable via an existing occasion/group tripwire) because a binding's `effect` may be plain `Subject`-level, exactly axis 1's own reasoning for needing its own guard rather than piggybacking on occasion's | **Complete** |
 | 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 2 |
@@ -721,11 +724,9 @@ plans without also rejecting this combination).
   `fit_trust_region_group_chain_experimental`/`mantra fit-group` production fit, expected
   information, and parameter uncertainty paths (`require_connected_group_tree`, item D1's
   production phases 2-6), with item D1/RQ6's own decision-gate caveat that the middle tier's own
-  variance does not reliably shrink in bias with more studies. The multi-tier uncertainty module is
-  itself deliberately MVP-scoped: no conditional-mode fixed-effect fallback, no Monte Carlo score
-  path, and no `ConnectionAware` draws (each explicitly rejected by name, not silently
-  misassembled) — legitimate, separately-tracked follow-ups mirroring how the single-tier module's
-  own items A/B and connection support were themselves later additions. A **forest** of
+  variance does not reliably shrink in bias with more studies. The multi-tier uncertainty module
+  now also carries items A/B and `ConnectionAware` draws, ported from the single-tier module (see
+  the top summary and the phase 6 table row below). A **forest** of
   unrelated root tiers (a crossed, not nested, design) is rejected everywhere
   (`require_connected_group_tree`). Every entry point that isn't one of the specific group-aware
   paths listed in the top summary explicitly rejects a group-bearing plan by name
@@ -733,23 +734,22 @@ plans without also rejecting this combination).
   group+occasion "item C" combination — a separate, not-yet-generalized scope); none of these paths
   silently ignore or drop the group block. A `hidden_markov_likelihood` endpoint combined with a
   group block is rejected (its chain-rule contribution isn't group-aware), independent of
-  occasion/period. Neither `GroupOccasionMetricField` nor `GroupMetricField`/`GroupChainMetricField`
-  has a group+occasion/group-only Monte Carlo
-  score information path (item A is group-only-scoped; the combination's own `uses_monte_carlo_
-  information()` case is explicitly rejected rather than silently misassembled).
+  occasion/period. `GroupOccasionMetricField` (the group+occasion "item C" combination) still has no
+  Monte Carlo score information path of its own — item A has landed for the group-only single-tier
+  and multi-tier chain cases, but not for the occasion combination; its own `uses_monte_carlo_
+  information()` case is explicitly rejected rather than silently misassembled.
 - Neither `bindings/r` nor `adapters/pharmpy` reference `RandomEffectLevel::Group`/`group_chain`
   at all — but this isn't a group-specific gap: neither has caught up to *any* post-Subject axis
   (occasion or period either), so it isn't tracked as an axis-1 completion blocker.
 - Stochastic simulation's own `sample_eta`/`cholesky` path cannot draw from a held-zero-variance
   random-effect block at all — a pre-existing gap, unrelated to groups, that phase 4b-i's own test
   worked around rather than fixed.
-- `GroupMetricField` has no conditional-mode fixed-effect fallback (unlike `OccasionMetricField`'s
-  issues #190/#191 handling) — the fixed block is always the `latent = 0` expected block, a
-  deferred follow-up if that proves inadequate in practice (`CL`'s own known SD-ratio inflation in
-  `validation/group_uncertainty/README.md` is the `..._at_zero` convention's existing limitation,
-  not evidence this fallback is needed). There is also no group-hub Monte Carlo score information
-  path and no lighter first-derivative-only sensitivity/objective-only evaluator (both deferred,
-  performance/robustness follow-ups only if profiling shows they matter).
+- `GroupMetricField` and `GroupChainMetricField` both now have a conditional-mode fixed-effect
+  fallback (items B), a Monte Carlo score information path (item A), and `ConnectionAware` draws
+  (issues #190/#191's fallback and the Riemannian connection, ported across both single-tier and
+  multi-tier modules). What remains deferred for both is only a lighter first-derivative-only
+  sensitivity/objective-only evaluator — a performance follow-up only worth doing if profiling on a
+  real fixture shows the reused heavier primitives cost real wall-clock time; not attempted here.
 
 <!-- evidence:start -->
 ### Phase 6: recovery, independent oracle, naive 2-tier-collapsed control

@@ -646,6 +646,135 @@ pub fn monte_carlo_group_score_information(
     })
 }
 
+/// [`monte_carlo_group_score_information`] generalized to a genuine multi-tier `group_chain`
+/// (issue #81 axis 1 item D1): each top-level **unit** (a whole tree instance, not a single group)
+/// is the scored unit, scored by the group-chain Laplace closure
+/// (`population_group_chain_laplace_nll_closure`) at its own joint `[hub; eta_1; ...; eta_m]`
+/// conditional mode. `theta = [fixed_log; residual_log; omega_log_cholesky;
+/// sigma_tier_0_log_cholesky; ...]` (`group_chain_theta_coordinates`'s own layout, the multi-tier
+/// generalization of `group_theta_coordinates`). Unlike the single-tier function, membership is
+/// resolved via `require_connected_group_tree` (a chain of any depth is in scope; a forest of
+/// unrelated root tiers is still rejected).
+///
+/// Same documented simplification as [`monte_carlo_group_score_information`]: a failed replicate
+/// aborts the whole replicate, with every unit in it counted as a failed draw.
+#[allow(clippy::needless_range_loop)]
+pub fn monte_carlo_group_chain_score_information(
+    model: &ExecutableModelPlan,
+    population: &SegmentedPopulation,
+    policy: &RuntimePolicy,
+    samples: usize,
+    seed: u64,
+) -> Result<MonteCarloScoreInformation> {
+    if model.group_chain.is_empty() {
+        return Err(MantraError::Validation(
+            "monte_carlo_group_chain_score_information needs a group-level random-effect block"
+                .into(),
+        ));
+    }
+    mantra_engine::group_membership::require_connected_group_tree(
+        model,
+        "monte_carlo_group_chain_score_information",
+    )?;
+    if samples == 0 {
+        return Err(MantraError::Validation(
+            "Monte Carlo score information requires at least 1 sample".into(),
+        ));
+    }
+    let sim_config = SimulationConfig {
+        seed,
+        replicates: samples,
+        with_random_effects: true,
+        with_residual_noise: true,
+        run_id: None,
+        capture_failures: false,
+        generic_ode_solver: policy.generic_ode_solver,
+    };
+    let report = simulate_population_stochastic(
+        model,
+        population,
+        &sim_config,
+        policy,
+        "monte_carlo_group_chain_score_information",
+    )?;
+    let parameters =
+        crate::group_chain_population_closure::group_chain_theta_parameter_names(model);
+    let dimension = parameters.len();
+    let mut values = zero_matrix(dimension);
+    let mut unit_draws = 0usize;
+    let mut failed_unit_draws = 0usize;
+
+    let membership = mantra_engine::group_membership::resolve_group_membership(model, population)?;
+    let total_units = mantra_engine::group_membership::group_chain_units(model, &membership).len();
+
+    for replicate in 0..samples {
+        let records: Vec<SimulatedRecord> = report
+            .records
+            .iter()
+            .filter(|r| r.replicate == replicate)
+            .cloned()
+            .collect();
+        let replicate_population = construct_replicate_population(population, &records)?;
+        let closure =
+            match crate::group_chain_population_closure::population_group_chain_laplace_nll_closure(
+                model,
+                &replicate_population,
+                policy,
+                1e-4,
+                None,
+            ) {
+                Ok(closure) => closure,
+                Err(_) => {
+                    failed_unit_draws += total_units;
+                    continue;
+                }
+            };
+        for unit in &closure.unit_closures {
+            if unit.conditional_gradient.len() != dimension
+                || unit.logdet_gradient.len() != dimension
+            {
+                return Err(MantraError::Numerical(format!(
+                    "unit {} score has {}/{} coordinates, expected {dimension}",
+                    unit.root_label,
+                    unit.conditional_gradient.len(),
+                    unit.logdet_gradient.len()
+                )));
+            }
+            for i in 0..dimension {
+                let score_i = unit.conditional_gradient[i] + unit.logdet_gradient[i];
+                for j in 0..dimension {
+                    let score_j = unit.conditional_gradient[j] + unit.logdet_gradient[j];
+                    values[i][j] += score_i * score_j;
+                }
+            }
+            unit_draws += 1;
+        }
+    }
+    if unit_draws == 0 {
+        return Err(MantraError::Numerical(format!(
+            "every simulated unit evaluation failed ({failed_unit_draws}); no score to average"
+        )));
+    }
+    // The population information is the per-unit mean outer product times the unit count, so a
+    // failed draw shrinks the denominator instead of a unit's contribution.
+    let scale = total_units as f64 / unit_draws as f64;
+    for row in &mut values {
+        for cell in row {
+            *cell *= scale;
+        }
+    }
+    Ok(MonteCarloScoreInformation {
+        parameters,
+        values,
+        samples,
+        seed,
+        // Each "subject" draw here is a top-level unit's own draw, not a single subject's -- see
+        // this function's own doc comment.
+        subject_draws: unit_draws,
+        failed_subject_draws: failed_unit_draws,
+    })
+}
+
 /// The fixed-effect, Omega and residual diagonal blocks of a [`MonteCarloScoreInformation`], in
 /// the order and shape the fitters' block-diagonal metric uses (`fixed`, `omega`, `residual`;
 /// cross-block information is dropped, as the closed-form metric drops it).
@@ -970,6 +1099,297 @@ mod tests {
             },
         };
         (plan, population)
+    }
+
+    /// The multi-tier (`SITE` parented by `STUDY`) sibling of `group_fixture`, used for
+    /// `monte_carlo_group_chain_score_information`'s own tests.
+    fn group_chain_fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        use mantra_data::{
+            CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations,
+            EventKind, EventRecord, MissingnessDeclaration,
+        };
+        use mantra_model::{
+            AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+            ParameterDomain, ParameterRole, PopulationParameter, PredictionSource,
+            RandomEffectBlock, RandomEffectLevel, ScientificModel, SemanticId, StructuralComponent,
+            Unit,
+        };
+        use mantra_types::SubjectId;
+
+        let model = ScientificModel {
+            id: SemanticId("monte-carlo-group-chain-test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA".into()),
+                    value: 0.2,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Nonnegative,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![
+                RandomEffectBlock {
+                    id: SemanticId("IIV_CL".into()),
+                    effects: vec![SemanticId("ETA_CL".into())],
+                    covariance: vec![vec![0.09]],
+                    level: RandomEffectLevel::Subject,
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: SemanticId("IOG_SITE".into()),
+                    effects: vec![SemanticId("KAPPA_SITE".into())],
+                    covariance: vec![vec![0.04]],
+                    level: RandomEffectLevel::Group {
+                        covariate: SemanticId("SITE".into()),
+                        parent: Some(SemanticId("STUDY".into())),
+                    },
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: SemanticId("IOG_STUDY".into()),
+                    effects: vec![SemanticId("KAPPA_STUDY".into())],
+                    covariance: vec![vec![0.04]],
+                    level: RandomEffectLevel::Group {
+                        covariate: SemanticId("STUDY".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                },
+            ],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("KAPPA_SITE".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("KAPPA_STUDY".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        };
+        let plan = model
+            .compile()
+            .expect("a two-tier group-bearing model compiles");
+
+        let subject = |id: &str, site: &str, study: &str, dv: [f64; 2]| -> SubjectEvents {
+            let site_covariate = EventRecord {
+                endpoint: None,
+                subject: SubjectId(id.into()),
+                time: 0.0,
+                order: Some(-2),
+                source_row: 0,
+                event: EventKind::CovariateValue {
+                    covariate: "SITE".into(),
+                    value: Some(mantra_data::SeriesValue::Level(site.into())),
+                    missing: None,
+                },
+            };
+            let study_covariate = EventRecord {
+                endpoint: None,
+                subject: SubjectId(id.into()),
+                time: 0.0,
+                order: Some(-1),
+                source_row: 1,
+                event: EventKind::CovariateValue {
+                    covariate: "STUDY".into(),
+                    value: Some(mantra_data::SeriesValue::Level(study.into())),
+                    missing: None,
+                },
+            };
+            let dose = EventRecord {
+                endpoint: None,
+                subject: SubjectId(id.into()),
+                time: 0.0,
+                order: None,
+                source_row: 2,
+                event: EventKind::Dose {
+                    administration: DoseAdministration::Iv,
+                    amount: Some(100.0),
+                    rate: None,
+                    duration: None,
+                    lag: None,
+                    bioavailability: None,
+                    tags: Default::default(),
+                },
+            };
+            let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+                endpoint: None,
+                subject: SubjectId(id.into()),
+                time,
+                order: None,
+                source_row: row,
+                event: EventKind::Observation { value },
+            };
+            SubjectEvents {
+                subject: SubjectId(id.into()),
+                events: vec![
+                    site_covariate,
+                    study_covariate,
+                    dose,
+                    observation_at(1.0, 3, dv[0]),
+                    observation_at(4.0, 4, dv[1]),
+                ],
+            }
+        };
+        let mut subjects = Vec::new();
+        let mut site_levels = Vec::new();
+        let mut study_levels = Vec::new();
+        for t in 0..2 {
+            let study = format!("T{t}");
+            study_levels.push(study.clone());
+            for s in 0..2 {
+                let site = format!("S{t}_{s}");
+                site_levels.push(site.clone());
+                for i in 0..2 {
+                    let jitter = 0.05 * (t as f64) + 0.03 * (s as f64) + 0.01 * (i as f64);
+                    subjects.push(subject(
+                        &format!("t{t}s{s}i{i}"),
+                        &site,
+                        &study,
+                        [2.4 + jitter, 0.9 + jitter],
+                    ));
+                }
+            }
+        }
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        let population = SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![
+                    CovariateDeclaration {
+                        id: "SITE".into(),
+                        value: DeclaredValueType::Categorical {
+                            levels: site_levels,
+                        },
+                        missingness: MissingnessDeclaration::Forbidden,
+                    },
+                    CovariateDeclaration {
+                        id: "STUDY".into(),
+                        value: DeclaredValueType::Categorical {
+                            levels: study_levels,
+                        },
+                        missingness: MissingnessDeclaration::Forbidden,
+                    },
+                ],
+                ..EventDeclarations::default()
+            },
+        };
+        (plan, population)
+    }
+
+    /// Issue #81 axis 1 item A, ported to the multi-tier chain: `monte_carlo_group_chain_score_information`
+    /// scores top-level units (whole tree instances), not subjects or single groups — the estimate
+    /// must still be a symmetric, correctly-dimensioned matrix in `group_chain_theta_coordinates`'s
+    /// own `theta` order, with every simulated unit's draw accounted for (converged or explicitly
+    /// failed, never silently dropped). Run on a genuine 2-tier chain, not depth 1, to actually
+    /// exercise the new generalization.
+    #[test]
+    fn monte_carlo_group_chain_score_information_is_symmetric_and_correctly_dimensioned() {
+        let (model, population) = group_chain_fixture();
+        let policy = RuntimePolicy {
+            eta_tolerance: 1e-8,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        };
+        let result =
+            monte_carlo_group_chain_score_information(&model, &population, &policy, 20, 7).unwrap();
+        let dimension =
+            crate::group_chain_population_closure::group_chain_theta_parameter_names(&model).len();
+        assert_eq!(result.values.len(), dimension);
+        assert_eq!(result.parameters.len(), dimension);
+        // 2 studies x 2 sites x 2 subjects share exactly 2 top-level units (one per study).
+        assert_eq!(result.subject_draws + result.failed_subject_draws, 2 * 20);
+        for row in &result.values {
+            assert_eq!(row.len(), dimension);
+        }
+        for i in 0..dimension {
+            for j in 0..dimension {
+                assert!(
+                    (result.values[i][j] - result.values[j][i]).abs()
+                        < 1e-6 * result.values[i][j].abs().max(1.0),
+                    "score outer product should be symmetric at ({i},{j})"
+                );
+            }
+        }
+        assert!(result.values[0][0] > 0.0, "CL should carry information");
+    }
+
+    /// A group-bearing model without a group-level block is rejected explicitly, never silently
+    /// treated as an eta-only model.
+    #[test]
+    fn monte_carlo_group_chain_score_information_rejects_a_non_group_model() {
+        let bytes = include_bytes!("../../../fixtures/one_compartment_oral.model.v1alpha1.json");
+        let package = mantra_model::load_model_package(bytes).unwrap().package;
+        let plan = package.compile().unwrap();
+        let (_, population) = test_fixture();
+        let policy = RuntimePolicy::default();
+        let error = monte_carlo_group_chain_score_information(&plan, &population, &policy, 5, 1)
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("group-level"), "{error}");
     }
 
     /// Issue #81 axis 1 item A: `monte_carlo_group_score_information` scores groups, not

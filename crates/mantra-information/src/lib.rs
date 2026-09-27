@@ -69,7 +69,8 @@ pub use group_information::{
 
 mod group_chain_information;
 pub use group_chain_information::{
-    group_chain_expected_information_blocks_cached, group_chain_fixed_information_at_zero,
+    group_chain_expected_information_blocks_cached,
+    group_chain_fixed_information_at_conditional_modes, group_chain_fixed_information_at_zero,
     GroupChainExpectedInformationBlocks,
 };
 
@@ -112,7 +113,8 @@ pub use laplace_hessian_vector::{
 
 pub mod monte_carlo;
 pub use monte_carlo::{
-    construct_replicate_population, monte_carlo_expected_fim, monte_carlo_group_score_information,
+    construct_replicate_population, monte_carlo_expected_fim,
+    monte_carlo_group_chain_score_information, monte_carlo_group_score_information,
     monte_carlo_metric_blocks, monte_carlo_occasion_score_information,
     monte_carlo_score_information, MonteCarloInformationConfig, MonteCarloInformationResult,
     MonteCarloMetricBlocks, MonteCarloScoreInformation,

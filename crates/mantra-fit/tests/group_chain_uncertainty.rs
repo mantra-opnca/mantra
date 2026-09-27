@@ -98,8 +98,33 @@ fn round_trip_reports_uncertainty_with_a_nonzero_cross_term() {
     );
 }
 
+/// The multi-tier sibling of `group_uncertainty.rs`'s own `ConnectionAware` round trip (issue #81
+/// axis 1 items A/B/`ConnectionAware` port): a real fit followed by a `ConnectionAware` uncertainty
+/// request produces a populated, well-formed report rather than the `Unsupported` rejection this
+/// path used to return by name.
 #[test]
-fn connection_aware_draws_are_rejected_by_name() {
+fn connection_aware_draws_produce_a_populated_report() {
+    let population = chain_fit::generate_population(0x81_0081_0081_0D51);
+    let start = chain_fit::group_chain_model(
+        chain_fit::TRUE_CL,
+        chain_fit::TRUE_V,
+        chain_fit::TRUE_SIGMA_ADD,
+        chain_fit::TRUE_OMEGA_VAR,
+        chain_fit::TRUE_SIGMA_SITE_VAR,
+        Some(chain_fit::TRUE_SIGMA_STUDY_VAR),
+    )
+    .compile()
+    .unwrap();
+    let package = package_for(&start);
+    let policy = chain_fit::eta_policy();
+    let fit_result = fit_trust_region_group_chain_experimental(
+        &start,
+        &population,
+        &policy,
+        &chain_fit::fit_config(),
+    )
+    .expect("chain fit runs");
+
     let request = GroupChainParameterUncertaintyRequest {
         draws: Some(UncertaintyDrawRequest {
             construction: DrawConstruction::ConnectionAware,
@@ -107,12 +132,27 @@ fn connection_aware_draws_are_rejected_by_name() {
             count: 5,
             metric_derivative_step: 1e-3,
             maximum_failure_fraction: 0.2,
-            quantile_probabilities: vec![],
+            quantile_probabilities: vec![0.025, 0.975],
         }),
         ..GroupChainParameterUncertaintyRequest::default()
     };
-    let error = request
-        .validate()
-        .expect_err("ConnectionAware must be rejected");
-    assert!(error.to_string().contains("ConnectionAware"), "{error}");
+    let report = estimate_group_chain_parameter_uncertainty(
+        &package,
+        &fit_result,
+        &population,
+        &policy,
+        &request,
+    )
+    .expect("ConnectionAware uncertainty estimation now runs for a multi-tier chain");
+
+    assert_eq!(report.counts.requested, 5);
+    assert!(
+        report.counts.successful > 0,
+        "at least some ConnectionAware draws should succeed"
+    );
+    for row in &report.metric.values {
+        for value in row {
+            assert!(value.is_finite());
+        }
+    }
 }

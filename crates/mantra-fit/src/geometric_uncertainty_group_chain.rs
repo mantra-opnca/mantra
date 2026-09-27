@@ -9,14 +9,15 @@
 //! function is needed the way `group_fit.rs`'s `chart_to_theta` is for the closure's own
 //! `[fixed; residual; omega; sigma_tiers]` order — this module simply never uses that order.
 //!
-//! **MVP scope, mirroring the single-tier module's own original (phase 4b-ii-D-iii) shape before
-//! items A/B were added in a later pass**: exactly one metric kind (blockwise expected
-//! information, dense cross-information among Omega, every `Sigma_tier`, and residual), the
-//! `latent = 0` fixed block unconditionally (no conditional-mode fallback yet), and no Monte Carlo
-//! score path or Riemannian connection (`ConnectionAware` draws) support. Each is a legitimate,
-//! separately-tracked follow-up — mirroring exactly how items A/B and the connection-aware draw
-//! path were themselves later additions to the single-tier module, not part of its own first
-//! landing.
+//! **Items A/B and `ConnectionAware`, ported from the single-tier module.** Mirroring
+//! `GroupMetricField` exactly: the fixed-effect block switches to conditional Gauss-Newton at each
+//! unit's own joint mode (`mantra_information::group_chain_fixed_information_at_conditional_modes`)
+//! whenever the `latent = 0` block is rank-deficient (item B); a likelihood with no usable
+//! per-record Fisher weight is scored via `mantra_information::monte_carlo_group_chain_score_information`
+//! instead (item A); and `metric_jet`/`connection` support a Riemannian-connection-corrected
+//! (`ConnectionAware`) uncertainty draw, built purely by finite-differencing `metric_at` the same
+//! way every other metric field in this crate does — no analytic curvature/third-derivative code
+//! needed.
 //!
 //! **Carries item D1/RQ6's own decision-gate caveat** (`validation/nested_random_effects/
 //! README.md`): a chain deeper than one tier has no bias-free guarantee.
@@ -90,6 +91,11 @@ pub struct GroupChainMetricField<'a> {
     finite_difference_step: f64,
     logdet_step: f64,
     ridge: f64,
+    /// Whether the fixed-effect block is conditional Gauss-Newton at each unit's own joint mode
+    /// rather than the `latent = 0` expected block (issue #81 axis 1 item B, mirroring
+    /// `GroupMetricField`'s field of the same name), resolved once at the field's base point on
+    /// first use and held for every `metric_at` call.
+    conditional_fixed_block: std::sync::OnceLock<bool>,
 }
 
 impl<'a> GroupChainMetricField<'a> {
@@ -127,15 +133,6 @@ impl<'a> GroupChainMetricField<'a> {
                     .into(),
             ));
         }
-        if model.uses_monte_carlo_information() {
-            return Err(MantraError::Unsupported(
-                "GroupChainMetricField does not yet support a likelihood with no usable \
-                 per-record Fisher weight for a multi-tier group_chain (issue #81 axis 1 item \
-                 D1; the single-tier module's own Monte Carlo score path, item A, has not been \
-                 generalized to a chain deeper than one tier)"
-                    .into(),
-            ));
-        }
         if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
             return Err(MantraError::Validation(
                 "metric finite-difference step must be finite and positive".into(),
@@ -154,7 +151,29 @@ impl<'a> GroupChainMetricField<'a> {
             finite_difference_step,
             logdet_step,
             ridge,
+            conditional_fixed_block: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Whether the fixed-effect block is conditional Gauss-Newton (see the field's doc comment),
+    /// mirroring `GroupMetricField::fixed_block_is_conditional` verbatim.
+    pub fn fixed_block_is_conditional(&self) -> Result<bool> {
+        if let Some(resolved) = self.conditional_fixed_block.get() {
+            return Ok(*resolved);
+        }
+        if self.model.uses_monte_carlo_information() {
+            // The Monte Carlo metric is one dense estimate with no separate fixed block to switch.
+            return Ok(false);
+        }
+        let at_zero = group_chain_expected_information_blocks_cached(
+            self.model,
+            self.population,
+            self.policy,
+            self.finite_difference_step,
+        )?
+        .fixed;
+        let resolved = crate::fixed_effect_metric_is_degenerate(&at_zero);
+        Ok(*self.conditional_fixed_block.get_or_init(|| resolved))
     }
 
     /// `[fixed_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...; residual_log]` (this
@@ -277,15 +296,72 @@ impl<'a> GroupChainMetricField<'a> {
 
     pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
         let candidate = self.apply_coordinates(coordinates)?;
-        let blocks = group_chain_expected_information_blocks_cached(
+        if candidate.uses_monte_carlo_information() {
+            return self.monte_carlo_group_chain_metric_at(&candidate);
+        }
+        let mut blocks = group_chain_expected_information_blocks_cached(
             &candidate,
             self.population,
             self.policy,
             self.finite_difference_step,
         )?;
+        if self.fixed_block_is_conditional()? {
+            blocks.fixed = mantra_information::group_chain_fixed_information_at_conditional_modes(
+                &candidate,
+                self.population,
+                self.policy,
+                None,
+            )?;
+        }
         let mut values = assemble_group_chain_metric_dense(&blocks);
         apply_relative_ridge(&mut values, self.ridge);
         MetricTensor::new(values)
+    }
+
+    /// The dense Monte Carlo score information in `[fixed; omega; sigma_tiers; residual]` order
+    /// (the closure's own layout is `[fixed; residual; omega; sigma_tiers]`,
+    /// `group_chain_theta_coordinates`'s order), mirroring
+    /// `GroupMetricField::monte_carlo_group_metric_at`.
+    fn monte_carlo_group_chain_metric_at(
+        &self,
+        candidate: &ExecutableModelPlan,
+    ) -> Result<MetricTensor> {
+        let information = mantra_information::monte_carlo_group_chain_score_information(
+            candidate,
+            self.population,
+            self.policy,
+            crate::geometric_uncertainty_occasion::MONTE_CARLO_UNCERTAINTY_SAMPLES,
+            crate::MONTE_CARLO_METRIC_SEED,
+        )?;
+        let p = candidate.fixed_parameter_ids.len();
+        let r = candidate.residual_parameter_ids().len();
+        let dimension = information.values.len();
+        // theta index of each output coordinate: fixed, then omega and every sigma_tier (theta
+        // order after the residual block), then residual.
+        let mut order: Vec<usize> = (0..p).collect();
+        order.extend(p + r..dimension);
+        order.extend(p..p + r);
+        let mut values: Vec<Vec<f64>> = order
+            .iter()
+            .map(|&a| order.iter().map(|&b| information.values[a][b]).collect())
+            .collect();
+        apply_relative_ridge(&mut values, self.ridge);
+        MetricTensor::new(values)
+    }
+
+    pub fn metric_jet(&self, derivative_step: f64) -> Result<mantra_manifolds::MetricJet> {
+        mantra_manifolds::finite_difference_metric_jet(
+            &self.coordinates()?,
+            derivative_step,
+            &|coordinates| self.metric_at(coordinates),
+        )
+    }
+
+    pub fn connection(
+        &self,
+        derivative_step: f64,
+    ) -> Result<mantra_manifolds::LeviCivitaConnection> {
+        mantra_manifolds::levi_civita_connection(&self.metric_jet(derivative_step)?)
     }
 
     pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {

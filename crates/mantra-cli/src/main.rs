@@ -375,13 +375,13 @@ enum Command {
     /// expected-information metric, dense (cross-information included) among Omega, Sigma_group,
     /// and residual — and supports `--bundle`. A genuine chain deeper than one tier (item D1
     /// production support) fits and estimates uncertainty via the same command and flags, backed
-    /// by `estimate_group_chain_parameter_uncertainty`/`GroupChainMetricField` — an MVP scope
-    /// (one metric kind, `latent=0` fixed block only, no `ConnectionAware` draws yet, mirroring
-    /// the single-tier module's own original shape before later additions) — and carries item
-    /// D1/RQ6's own decision-gate caveat: the middle tier's own variance estimate does not
-    /// reliably shrink in bias with more studies the way the single-tier case's does
-    /// (`validation/nested_random_effects/README.md`). A forest of unrelated root tiers is
-    /// rejected by name — only a single tree is supported at any depth.
+    /// by `estimate_group_chain_parameter_uncertainty`/`GroupChainMetricField`, which now supports
+    /// the same conditional-mode fixed-effect fallback, Monte Carlo score path, and
+    /// `ConnectionAware` draws the single-tier module has (items A/B and the Riemannian
+    /// connection, ported to the chain) — and carries item D1/RQ6's own decision-gate caveat: the
+    /// middle tier's own variance estimate does not reliably shrink in bias with more studies the
+    /// way the single-tier case's does (`validation/nested_random_effects/README.md`). A forest of
+    /// unrelated root tiers is rejected by name — only a single tree is supported at any depth.
     FitGroup {
         model: PathBuf,
         events: PathBuf,

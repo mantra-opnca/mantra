@@ -1,11 +1,12 @@
 //! Multi-tier group-hub (issue #81 axis 1 item D1) parameter-uncertainty reporting — the sibling
 //! of `group_uncertainty.rs` for a `group_chain` forming a single tree of any depth/branching,
 //! built on [`crate::geometric_uncertainty_group_chain::GroupChainMetricField`]. See that module's
-//! doc comment for the MVP scope this reuses (no conditional-mode fixed-effect fallback, no Monte
-//! Carlo score path, no `ConnectionAware` draws yet — each a separately-tracked follow-up).
+//! doc comment: items A/B and `ConnectionAware` draws are ported from the single-tier module.
 //! Every purely numeric helper this needs is reused verbatim from `uncertainty.rs`, not duplicated.
 
-use crate::geometric_uncertainty::{affine_draw, standard_normal_draws, ParameterPoint};
+use crate::geometric_uncertainty::{
+    affine_draw, connection_corrected_draw, standard_normal_draws, ParameterPoint,
+};
 use crate::geometric_uncertainty_group_chain::{
     GroupChainExperimentalMetricKind, GroupChainMetricField, GroupChainMetricProvenance,
     GroupChainNaturalParameterDescriptor,
@@ -40,9 +41,7 @@ fn group_chain_default_logdet_finite_difference_step() -> f64 {
 }
 
 /// The multi-tier sibling of [`crate::group_uncertainty::GroupParameterUncertaintyRequest`]. No
-/// `metric_operator` field, same reason: only one metric kind is in scope this round. `draws` must
-/// not request `DrawConstruction::ConnectionAware` (`validate` rejects it by name) — no Riemannian
-/// connection is built for this MVP scope yet.
+/// `metric_operator` field, same reason: only one metric kind is in scope this round.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GroupChainParameterUncertaintyRequest {
@@ -92,16 +91,6 @@ impl GroupChainParameterUncertaintyRequest {
             return Err(MantraError::Validation(
                 "logdet_finite_difference_step must be finite and positive".into(),
             ));
-        }
-        if let Some(draws) = &self.draws {
-            if draws.construction == DrawConstruction::ConnectionAware {
-                return Err(MantraError::Unsupported(
-                    "group-chain parameter uncertainty does not yet support ConnectionAware \
-                     draws (issue #81 axis 1 item D1: no Riemannian connection built for a \
-                     multi-tier group_chain yet); use Affine construction"
-                        .into(),
-                ));
-            }
         }
         validate_regularization_and_draws(
             self.finite_difference_step,
@@ -251,7 +240,12 @@ pub fn estimate_group_chain_parameter_uncertainty(
         .as_ref()
         .map(|_| field.laplace_nll_at(&coordinates))
         .transpose()?;
-    // `request.validate()` already rejected `ConnectionAware`, so only `Affine` reaches here.
+    let connection = match request.draws.as_ref().map(|draws| draws.construction) {
+        Some(DrawConstruction::ConnectionAware) => {
+            Some(field.connection(request.draws.as_ref().unwrap().metric_derivative_step)?)
+        }
+        _ => None,
+    };
     let normals = request.draws.as_ref().map_or_else(Vec::new, |draws| {
         standard_normal_draws(draws.seed, draws.count, coordinates.len())
     });
@@ -260,16 +254,23 @@ pub fn estimate_group_chain_parameter_uncertainty(
     let mut d_ofv_values = Vec::new();
     let mut below_fitted_objective = 0;
     for (index, normal) in normals.into_iter().enumerate() {
-        let outcome =
-            affine_draw(&coordinates, &metric, &normal, 1.0).and_then(|draw_coordinates| {
-                let point = field.parameter_point_at(&draw_coordinates)?;
-                let objective = request
-                    .d_ofv
-                    .as_ref()
-                    .map(|_| field.laplace_nll_at(&draw_coordinates))
-                    .transpose()?;
-                Ok((point, objective))
-            });
+        let construction = request.draws.as_ref().unwrap().construction;
+        let outcome = match (construction, &connection) {
+            (DrawConstruction::Affine, _) => affine_draw(&coordinates, &metric, &normal, 1.0),
+            (DrawConstruction::ConnectionAware, Some(connection)) => {
+                connection_corrected_draw(&coordinates, &metric, connection, &normal, 1.0)
+            }
+            (DrawConstruction::ConnectionAware, None) => unreachable!(),
+        }
+        .and_then(|draw_coordinates| {
+            let point = field.parameter_point_at(&draw_coordinates)?;
+            let objective = request
+                .d_ofv
+                .as_ref()
+                .map(|_| field.laplace_nll_at(&draw_coordinates))
+                .transpose()?;
+            Ok((point, objective))
+        });
         match outcome {
             Ok((point, objective)) => {
                 let delta = objective
