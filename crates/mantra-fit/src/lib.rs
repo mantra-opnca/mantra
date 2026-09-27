@@ -12,6 +12,7 @@ pub mod geometric_uncertainty_group_occasion;
 #[doc(hidden)]
 pub mod geometric_uncertainty_occasion;
 #[doc(hidden)]
+pub mod group_chain_fit;
 pub mod group_fit;
 pub mod group_occasion_fit;
 pub mod group_occasion_uncertainty;

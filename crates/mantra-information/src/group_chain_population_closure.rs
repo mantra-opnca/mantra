@@ -415,3 +415,326 @@ pub fn population_group_chain_laplace_nll_closure(
         unit_closures,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mantra_data::{
+        CovariateDeclaration, DeclaredValueType, DoseAdministration, EventDeclarations, EventKind,
+        EventRecord, MissingnessDeclaration,
+    };
+    use mantra_model::{
+        AdministrationRoute, Endpoint, Expression, IndividualParameter, ObservationLikelihood,
+        ParameterDomain, ParameterRole, PopulationParameter, PredictionSource, RandomEffectBlock,
+        RandomEffectLevel, ScientificModel, SemanticId, StructuralComponent, Unit,
+    };
+
+    fn two_tier_model() -> ExecutableModelPlan {
+        let model = ScientificModel {
+            id: SemanticId("group-chain-population-closure-hessian-test".into()),
+            parameters: vec![
+                PopulationParameter {
+                    id: SemanticId("CL".into()),
+                    value: 4.0,
+                    unit: Unit::new("L/h").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("V".into()),
+                    value: 20.0,
+                    unit: Unit::new("L").unwrap(),
+                    domain: ParameterDomain::Positive,
+                    role: ParameterRole::Structural,
+                },
+                PopulationParameter {
+                    id: SemanticId("SIGMA".into()),
+                    value: 0.2,
+                    unit: Unit::new("mg/L").unwrap(),
+                    domain: ParameterDomain::Nonnegative,
+                    role: ParameterRole::Residual,
+                },
+            ],
+            random_effects: vec![
+                RandomEffectBlock {
+                    id: SemanticId("IIV_CL".into()),
+                    effects: vec![SemanticId("ETA_CL".into())],
+                    covariance: vec![vec![0.09]],
+                    level: RandomEffectLevel::Subject,
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: SemanticId("IOG_SITE".into()),
+                    effects: vec![SemanticId("KAPPA_SITE".into())],
+                    covariance: vec![vec![0.04]],
+                    level: RandomEffectLevel::Group {
+                        covariate: SemanticId("SITE".into()),
+                        parent: Some(SemanticId("STUDY".into())),
+                    },
+                    same: Vec::new(),
+                },
+                RandomEffectBlock {
+                    id: SemanticId("IOG_STUDY".into()),
+                    effects: vec![SemanticId("KAPPA_STUDY".into())],
+                    covariance: vec![vec![0.02]],
+                    level: RandomEffectLevel::Group {
+                        covariate: SemanticId("STUDY".into()),
+                        parent: None,
+                    },
+                    same: Vec::new(),
+                },
+            ],
+            individual_parameters: vec![
+                IndividualParameter {
+                    id: SemanticId("CL_i".into()),
+                    unit: Unit::new("L/h").unwrap(),
+                    expression: Expression::Multiply {
+                        args: vec![
+                            Expression::Fixed {
+                                id: SemanticId("CL".into()),
+                            },
+                            Expression::Exp {
+                                arg: Box::new(Expression::Add {
+                                    args: vec![
+                                        Expression::RandomEffect {
+                                            id: SemanticId("ETA_CL".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("KAPPA_SITE".into()),
+                                        },
+                                        Expression::RandomEffect {
+                                            id: SemanticId("KAPPA_STUDY".into()),
+                                        },
+                                    ],
+                                }),
+                            },
+                        ],
+                    },
+                },
+                IndividualParameter {
+                    id: SemanticId("V_i".into()),
+                    unit: Unit::new("L").unwrap(),
+                    expression: Expression::Fixed {
+                        id: SemanticId("V".into()),
+                    },
+                },
+            ],
+            components: vec![StructuralComponent::OneCompartmentLinear {
+                id: SemanticId("PK".into()),
+                administration: AdministrationRoute::IvBolus,
+                clearance: SemanticId("CL_i".into()),
+                volume: SemanticId("V_i".into()),
+                absorption_rate: None,
+                initial_state: std::collections::BTreeMap::new(),
+            }],
+            endpoints: vec![Endpoint {
+                id: SemanticId("DV".into()),
+                component: SemanticId("PK".into()),
+                prediction: PredictionSource::CentralConcentration,
+                likelihood: ObservationLikelihood::AdditiveNormal {
+                    sigma_add: SemanticId("SIGMA".into()),
+                },
+            }],
+            covariates: Vec::new(),
+            iov_lumped: Vec::new(),
+            random_effect_transforms: Vec::new(),
+            residual_effects: Vec::new(),
+            dose_values: None,
+            population_mixture: None,
+            gauss_hermite_cohort: None,
+        };
+        model
+            .compile()
+            .expect("a group-chain-bearing model compiles")
+    }
+
+    fn subject(id: &str, site: &str, study: &str, dv: [f64; 2]) -> SubjectEvents {
+        let site_covariate = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(-2),
+            source_row: 0,
+            event: EventKind::CovariateValue {
+                covariate: "SITE".into(),
+                value: Some(mantra_data::SeriesValue::Level(site.into())),
+                missing: None,
+            },
+        };
+        let study_covariate = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: Some(-1),
+            source_row: 1,
+            event: EventKind::CovariateValue {
+                covariate: "STUDY".into(),
+                value: Some(mantra_data::SeriesValue::Level(study.into())),
+                missing: None,
+            },
+        };
+        let dose = EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time: 0.0,
+            order: None,
+            source_row: 2,
+            event: EventKind::Dose {
+                administration: DoseAdministration::Iv,
+                amount: Some(100.0),
+                rate: None,
+                duration: None,
+                lag: None,
+                bioavailability: None,
+                tags: Default::default(),
+            },
+        };
+        let observation_at = |time: f64, row: usize, value: f64| EventRecord {
+            endpoint: None,
+            subject: SubjectId(id.into()),
+            time,
+            order: None,
+            source_row: row,
+            event: EventKind::Observation { value },
+        };
+        SubjectEvents {
+            subject: SubjectId(id.into()),
+            events: vec![
+                site_covariate,
+                study_covariate,
+                dose,
+                observation_at(1.0, 3, dv[0]),
+                observation_at(4.0, 4, dv[1]),
+            ],
+        }
+    }
+
+    fn fixture() -> (ExecutableModelPlan, SegmentedPopulation) {
+        let model = two_tier_model();
+        let subjects = vec![
+            subject("a1", "S1", "T1", [2.4, 0.9]),
+            subject("a2", "S1", "T1", [2.0, 0.7]),
+            subject("b1", "S2", "T1", [3.3, 1.6]),
+            subject("b2", "S2", "T1", [3.1, 1.5]),
+        ];
+        let total_records = subjects.iter().map(|s| s.events.len()).sum();
+        let population = SegmentedPopulation {
+            subjects,
+            total_records,
+            declarations: EventDeclarations {
+                covariates: vec![
+                    CovariateDeclaration {
+                        id: "SITE".into(),
+                        value: DeclaredValueType::Categorical {
+                            levels: vec!["S1".into(), "S2".into()],
+                        },
+                        missingness: MissingnessDeclaration::Forbidden,
+                    },
+                    CovariateDeclaration {
+                        id: "STUDY".into(),
+                        value: DeclaredValueType::Categorical {
+                            levels: vec!["T1".into()],
+                        },
+                        missingness: MissingnessDeclaration::Forbidden,
+                    },
+                ],
+                ..EventDeclarations::default()
+            },
+        };
+        (model, population)
+    }
+
+    fn policy() -> RuntimePolicy {
+        RuntimePolicy {
+            eta_tolerance: 1e-10,
+            eta_max_iterations: 200,
+            ..RuntimePolicy::default()
+        }
+    }
+
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn conditional_hessian_matches_finite_differences_of_the_conditional_gradient() {
+        let (model, population) = fixture();
+        let policy = policy();
+        let membership = resolve_group_membership(&model, &population).unwrap();
+        let units = group_chain_units(&model, &membership);
+        assert_eq!(units.len(), 1);
+        let unit = &units[0];
+        let subjects_by_id: BTreeMap<&SubjectId, &SubjectEvents> = population
+            .subjects
+            .iter()
+            .map(|subject| (&subject.subject, subject))
+            .collect();
+        let members: Vec<&SubjectEvents> = unit
+            .subject_ids
+            .iter()
+            .map(|id| *subjects_by_id.get(id).unwrap())
+            .collect();
+        let theta_dim = group_chain_theta_parameter_names(&model).len();
+
+        let conditional_gradient_at = |point: &[f64]| -> Vec<f64> {
+            let perturbed = group_chain_model_at_theta(&model, point).unwrap();
+            let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(&perturbed).unwrap();
+            let tier_precomputed: Vec<OmegaPrecomputedDerivatives> = perturbed
+                .group_chain
+                .iter()
+                .map(|tier| OmegaPrecomputedDerivatives::new(&tier.sigma_group).unwrap())
+                .collect();
+            group_chain_laplace_closure(
+                &perturbed,
+                unit,
+                &membership.subject_group_path,
+                &members,
+                &policy,
+                1e-4,
+                &omega_precomputed,
+                &tier_precomputed,
+                theta_dim,
+                None,
+            )
+            .unwrap()
+            .conditional_gradient
+        };
+        let theta = group_chain_theta_coordinates(&model).unwrap();
+        let omega_precomputed = OmegaPrecomputedDerivatives::for_omega(&model).unwrap();
+        let tier_precomputed: Vec<OmegaPrecomputedDerivatives> = model
+            .group_chain
+            .iter()
+            .map(|tier| OmegaPrecomputedDerivatives::new(&tier.sigma_group).unwrap())
+            .collect();
+        let closure = group_chain_laplace_closure(
+            &model,
+            unit,
+            &membership.subject_group_path,
+            &members,
+            &policy,
+            1e-4,
+            &omega_precomputed,
+            &tier_precomputed,
+            theta_dim,
+            None,
+        )
+        .unwrap();
+        let step = 1e-4;
+        for c in 0..theta.len() {
+            let mut plus = theta.clone();
+            plus[c] += step;
+            let mut minus = theta.clone();
+            minus[c] -= step;
+            let (g_plus, g_minus) = (
+                conditional_gradient_at(&plus),
+                conditional_gradient_at(&minus),
+            );
+            for e in 0..theta.len() {
+                let fd = (g_plus[e] - g_minus[e]) / (2.0 * step);
+                assert!(
+                    (closure.conditional_hessian[c][e] - fd).abs()
+                        < 1e-3 * closure.conditional_hessian[c][e].abs().max(1.0),
+                    "hessian[{c}][{e}] = {} vs fd {fd}",
+                    closure.conditional_hessian[c][e]
+                );
+            }
+        }
+    }
+}
