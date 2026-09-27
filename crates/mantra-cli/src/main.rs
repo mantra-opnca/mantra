@@ -374,10 +374,12 @@ enum Command {
     /// `estimate_group_parameter_uncertainty`/`GroupMetricField` (phase 4b-ii-D) — an
     /// expected-information metric, dense (cross-information included) among Omega, Sigma_group,
     /// and residual — and supports `--bundle`. A genuine chain deeper than one tier (item D1
-    /// production support) fits via the same command but does **not** yet support
-    /// `--uncertainty-request`/`--bundle` (no expected-information module built for it yet); and
-    /// carries item D1/RQ6's own decision-gate caveat: the middle tier's own variance estimate
-    /// does not reliably shrink in bias with more studies the way the single-tier case's does
+    /// production support) fits and estimates uncertainty via the same command and flags, backed
+    /// by `estimate_group_chain_parameter_uncertainty`/`GroupChainMetricField` — an MVP scope
+    /// (one metric kind, `latent=0` fixed block only, no `ConnectionAware` draws yet, mirroring
+    /// the single-tier module's own original shape before later additions) — and carries item
+    /// D1/RQ6's own decision-gate caveat: the middle tier's own variance estimate does not
+    /// reliably shrink in bias with more studies the way the single-tier case's does
     /// (`validation/nested_random_effects/README.md`). A forest of unrelated root tiers is
     /// rejected by name — only a single tree is supported at any depth.
     FitGroup {
@@ -505,6 +507,25 @@ fn parameter_group_uncertainty_request(
     enable_d_ofv: bool,
 ) -> Result<fit::GroupParameterUncertaintyRequest> {
     let mut request: fit::GroupParameterUncertaintyRequest =
+        path.map(read_json).transpose()?.unwrap_or_default();
+    if let Some(count) = draw_count {
+        let draws = request.draws.get_or_insert_with(Default::default);
+        draws.count = count;
+    }
+    if enable_d_ofv {
+        request.draws.get_or_insert_with(Default::default);
+        request.d_ofv.get_or_insert_with(Default::default);
+    }
+    request.validate().map_err(anyhow::Error::msg)?;
+    Ok(request)
+}
+
+fn parameter_group_chain_uncertainty_request(
+    path: Option<&Path>,
+    draw_count: Option<usize>,
+    enable_d_ofv: bool,
+) -> Result<fit::group_chain_uncertainty::GroupChainParameterUncertaintyRequest> {
+    let mut request: fit::group_chain_uncertainty::GroupChainParameterUncertaintyRequest =
         path.map(read_json).transpose()?.unwrap_or_default();
     if let Some(count) = draw_count {
         let draws = request.draws.get_or_insert_with(Default::default);
@@ -2351,20 +2372,9 @@ fn run(cli: Cli) -> Result<()> {
                 plan.group_chain.len() == 1 && plan.group_chain[0].parent.is_none();
             if !is_single_unparented_tier {
                 // Issue #81 axis 1 item D1: a genuine chain deeper than one tier fits through the
-                // same command, but has no expected-information module yet -- no
-                // uncertainty/bundle support, mirroring group_fit.rs's own pre-phase-4b-ii-D/F
-                // state.
+                // same command as a single, unparented tier.
                 engine::group_membership::require_connected_group_tree(&plan, "mantra fit-group")
                     .map_err(anyhow::Error::msg)?;
-                anyhow::ensure!(
-                    uncertainty_request.is_none()
-                        && uncertainty_draws.is_none()
-                        && !uncertainty_d_ofv
-                        && bundle.is_none(),
-                    "mantra fit-group does not yet support --uncertainty-request/--bundle for a \
-                     group_chain deeper than one tier (issue #81 axis 1 item D1: no \
-                     expected-information module built for it yet)"
-                );
                 let policy = model::RuntimePolicy {
                     num_threads: threads,
                     generic_ode_solver,
@@ -2377,14 +2387,123 @@ fn run(cli: Cli) -> Result<()> {
                     },
                     logdet_step: logdet_finite_difference_step,
                 };
-                let result = fit::group_chain_fit::fit_trust_region_group_chain_experimental(
+                let mut result = fit::group_chain_fit::fit_trust_region_group_chain_experimental(
                     &plan,
                     &population,
                     &policy,
                     &config,
                 )
                 .map_err(anyhow::Error::msg)?;
-                write_json(&result, output.as_deref())?;
+
+                anyhow::ensure!(
+                    !no_uncertainty
+                        || (uncertainty_request.is_none()
+                            && uncertainty_draws.is_none()
+                            && !uncertainty_d_ofv),
+                    "--no-uncertainty cannot be combined with uncertainty request, draw, or dOFV options"
+                );
+                let uncertainty_request_document = (!no_uncertainty)
+                    .then(|| {
+                        parameter_group_chain_uncertainty_request(
+                            uncertainty_request.as_deref(),
+                            uncertainty_draws,
+                            uncertainty_d_ofv,
+                        )
+                    })
+                    .transpose()?;
+                if let Some(ref request_document) = uncertainty_request_document {
+                    let uncertainty =
+                        fit::group_chain_uncertainty::estimate_group_chain_parameter_uncertainty(
+                            &package,
+                            &result,
+                            &population,
+                            &policy,
+                            request_document,
+                        )
+                        .map_err(anyhow::Error::msg)?;
+                    result.uncertainty = Some(uncertainty);
+                }
+
+                if let Some(ref bundle_dir) = bundle {
+                    let model_bytes = fs::read(&source)
+                        .with_context(|| format!("read model package from {}", source.display()))?;
+                    let events_bytes = fs::read(&events)
+                        .with_context(|| format!("read events from {}", events.display()))?;
+                    let policy_bytes =
+                        serde_json::to_vec_pretty(&policy).context("serialize runtime policy")?;
+                    let non_converged_units =
+                        result.unit_closures.iter().filter(|c| !c.converged).count();
+                    let uncertainty_qualified = result
+                        .uncertainty
+                        .as_ref()
+                        .is_none_or(|report| report.qualification.qualified);
+                    let status = if result.converged && uncertainty_qualified {
+                        bundle::RunBundleStatus::Success
+                    } else {
+                        bundle::RunBundleStatus::Partial
+                    };
+                    let env = bundle::BundleEnvironment::capture(std::env::args().collect());
+                    let bundle_id = format!(
+                        "run-{}",
+                        bundle::format_utc_rfc3339(std::time::SystemTime::now())
+                            .replace(['-', ':', 'T', 'Z'], "")
+                    );
+                    let mut builder = bundle::RunBundleBuilder::new(
+                        bundle_id,
+                        "fit-group",
+                        status,
+                        env,
+                        model_bytes,
+                        events_bytes,
+                        policy_bytes,
+                    )
+                    .with_artifact(
+                        "estimates",
+                        "estimates.json",
+                        "fit_estimates",
+                        serde_json::to_vec_pretty(&result).context("serialize estimates")?,
+                    )
+                    .with_artifact(
+                        "configuration",
+                        "configuration.json",
+                        "fit_configuration",
+                        serde_json::to_vec_pretty(&config).context("serialize configuration")?,
+                    )
+                    .with_artifact(
+                        "group-chain-closures",
+                        "group-chain-closures.json",
+                        "group_chain_laplace_closures",
+                        serde_json::to_vec_pretty(&result.unit_closures)
+                            .context("serialize group-chain closures")?,
+                    )
+                    .with_counts(non_converged_units, 0);
+                    if let (Some(request_document), Some(uncertainty)) =
+                        (&uncertainty_request_document, &result.uncertainty)
+                    {
+                        builder = builder
+                            .with_artifact(
+                                "uncertainty-request",
+                                "uncertainty-request.json",
+                                "group_chain_parameter_uncertainty_request",
+                                serde_json::to_vec_pretty(request_document)?,
+                            )
+                            .with_artifact(
+                                "parameter-uncertainty",
+                                "parameter-uncertainty.json",
+                                "group_chain_parameter_uncertainty_report",
+                                serde_json::to_vec_pretty(uncertainty)?,
+                            );
+                    }
+                    let manifest = builder
+                        .write_atomically(bundle_dir, overwrite)
+                        .map_err(anyhow::Error::msg)?;
+                    if output.is_none() {
+                        println!("{}", serde_json::to_string_pretty(&manifest)?);
+                    }
+                }
+                if output.is_some() || bundle.is_none() {
+                    write_json(&result, output.as_deref())?;
+                }
                 return Ok(());
             }
             let policy = model::RuntimePolicy {

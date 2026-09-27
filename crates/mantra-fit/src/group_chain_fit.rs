@@ -12,8 +12,9 @@
 //!
 //! **Metric: identity**, same reasoning as `group_fit.rs` — acceptance always uses the exact
 //! closure objective, so an absent preconditioner changes the convergence path, never the fitted
-//! point. A declared expected-information metric (mirroring `group_information.rs`'s single-tier
-//! module) is a legitimate follow-up, not attempted here.
+//! point. A separate declared expected-information module now backs parameter uncertainty
+//! (`group_chain_information.rs`/`geometric_uncertainty_group_chain.rs`), but the fit's own
+//! trust-region step still never uses it as a preconditioner, exactly like `group_fit.rs`.
 //!
 //! **Warm-start caching** via `mantra_engine::group_chain_execution::GroupChainModeCache`, keyed
 //! by root label, mirroring `group_fit.rs`'s own `GroupModeCache` usage exactly.
@@ -62,6 +63,13 @@ pub struct GroupChainFitResult {
     /// Every top-level unit's own joint mode, Laplace NLL, convergence status, and arrow-derived
     /// posterior variance at the final accepted point.
     pub unit_closures: Vec<mantra_information::GroupChainLaplaceClosure>,
+    /// Populated by an uncertainty orchestration layer, mirroring
+    /// [`crate::group_fit::GroupFitResult::uncertainty`] — `mantra fit-group` adds this by calling
+    /// [`crate::group_chain_uncertainty::estimate_group_chain_parameter_uncertainty`] unless
+    /// `--no-uncertainty` is passed. `None` on a fit result that has not yet had uncertainty
+    /// estimated against it.
+    #[serde(default)]
+    pub uncertainty: Option<crate::group_chain_uncertainty::GroupChainParameterUncertaintyReport>,
 }
 
 /// Fits a model with a `group_chain` forming a single tree of any depth/branching (see the module
@@ -265,9 +273,11 @@ point",
 
     Ok(GroupChainFitResult {
         optimizer: "group_chain_trust_region_experimental".into(),
-        metric: "identity (issue #81 axis 1 item D1: no expected-information metric built yet, \
-see module doc; the decision-gate sweep found the middle-tier bias does not shrink with more \
-studies, unlike the single-tier case -- see validation/nested_random_effects/README.md)"
+        metric: "identity (issue #81 axis 1 item D1: the fit itself always uses the identity \
+metric, see module doc -- a separate expected-information module now backs parameter uncertainty, \
+see group_chain_uncertainty.rs; the decision-gate sweep found the middle-tier bias does not \
+shrink with more studies, unlike the single-tier case -- see \
+validation/nested_random_effects/README.md)"
             .into(),
         model: model.model.clone(),
         objective: current_obj,
@@ -276,5 +286,6 @@ studies, unlike the single-tier case -- see validation/nested_random_effects/REA
         boundary_diagnostics,
         unit_count: current_closure.unit_closures.len(),
         unit_closures: current_closure.unit_closures,
+        uncertainty: None,
     })
 }
