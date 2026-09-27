@@ -47,7 +47,14 @@ tier-specific rather than uniform result: the middle (site) tier shows a consist
 relative to phase 4a's own single-tier finding, but the innermost (subject) tier phase 4a found
 reliable shows no consistent extra bias at 6 seeds — a single-seed draft of this evidence
 initially over-read that innermost-tier gap as a new failure mode before the multi-seed check
-showed it was oracle sampling noise. Axis 3 (residual-error nesting/sharing) has
+showed it was oracle sampling noise. **A follow-up `N_STUDIES ∈ {3,6,12,24}` sweep (RQ6 extension,
+below), run as the decision gate before promoting `require_single_group_tier` to real multi-tier
+production support, found this middle-tier bias does *not* shrink with more studies over that
+range** (mean relative error vs. the oracle: 14.2% at `N_STUDIES=3`, still 19.4% at `N_STUDIES=24`,
+no monotonic trend) — unlike the single-group-tier case, where the analogous bias reliably shrank
+with more groups (phase 4a-ii). This is a materially less favorable finding than the single-tier
+precedent and does not, on its own, support production multi-tier support the way phase 4a-ii's
+sweep supported the single-tier build-out. Axis 3 (residual-error nesting/sharing) has
 landed grammar and compiled-plan structure (phases 1-2) — no execution/derivative/information/fit
 support yet. See the stage table for all three axes' own sub-phases.
 
@@ -104,6 +111,7 @@ support yet. See the stage table for all three axes' own sub-phases.
 | 2b item C phase C-xiii | Axis 1 group + occasion/period combination, immediate named guards: `mantra diagnostics`'s occasion-aware path (`evaluate_population_occasion_aware_with_cache`) and stochastic `mantra simulate --with-variability`'s occasion-aware path (`simulate_population_occasion_aware_stochastic_with_replicate_models`) previously had *no* deliberate rejection of the combination at all — a group-bearing model fell through into per-record evaluation with no group-draw/group-column machinery and failed there by accident (a dimension-mismatch error), not by a named guard the way every other unsupported combination in this codebase fails. Geometry and the generic `mantra information` command needed no change: both already call the pre-existing occasion blanket guard (`reject_occasion_level_random_effects`) unconditionally, so they already rejected the combination deliberately, just without a combination-specific message | **Complete** — one regression test per guard confirms the error names the guarded function and issue #81 item C; confirmed end to end via the real CLI on `fixtures/one_compartment_iv_bolus_group_iov.*` for both `mantra diagnostics` and `mantra simulate --with-variability` |
 | 2b item C phase C-xiv | Axis 1 group + occasion/period combination, remaining open scope, **not decided by the user, only characterized here**: real diagnostics/geometry/generic-information support for the combination would each require inventing net-new capability with no precedent in *any* axis (no occasion-aware geometry path exists at all; no axis has ever wired occasion-only or group-only support into the generic `mantra information` command, only into each axis's own dedicated module feeding its own experimental fitter's uncertainty, exactly the pattern phases C-x/C-xi already follow); real stochastic-simulation support (a `simulate_subject_occasion_aware_stochastic_with_group`) has genuine, bounded, mechanical precedent (the deterministic kernel, the eta-only stochastic path's group-draw machinery, and the occasion-only stochastic path's occasion-draw machinery all already exist); a genuine group+occasion+period triple recovery/oracle check (phase C-x's own `Rho` sandwich is exercised by dimension only) is also unbuilt. Asked explicitly (2026-09-27): the user chose to leave all three open rather than build any of them now or accept this characterization as a closing decision | **Open** — tracked here as unresolved scope on issue #81, not closed or deferred by a repo convention; no phase C-xv number assigned, since assigning one would itself imply a decided follow-up plan |
 | 2b item D1 | Axis 1 multi-tier depth spike (RQ6): a doubly-nested Gauss-Hermite oracle and profiled Laplace-on-Laplace-on-Laplace estimator, three latent levels (subject `eta` -> site `kappa_site` -> study `kappa_study`), extending phase 4a/4a-ii's own single-group-tier toy one level (`crates/mantra-fit/tests/support/nested_group_hub.rs`'s `SubjectData3`/`marginal_nll_3tier_sized`/`profiled_laplace_estimate_3tier_sized`). Test-only, no engine/model changes — `RandomEffectLevel::Group`'s `parent` chain already compiles at any depth; only `require_single_group_tier` blocks it from production | **Complete** — `crates/mantra-fit/tests/nested_group_hub_multi_tier_spike.rs` (`#[ignore]`d, averages 6 seeds — ~2 minutes, run on demand with `cargo test -p mantra-fit --test nested_group_hub_multi_tier_spike -- --ignored --nocapture`); see the RQ6 evidence section below for the finding |
+| 2b item D1 (RQ6 extension) | Axis 1 decision gate before production multi-tier support: does the middle-tier bias shrink with more studies, mirroring phase 4a-ii's `N_GROUPS` sweep one level deeper? `N_STUDIES ∈ {3,6,12,24}` x 6 repeats, same generator/oracle/profiled-Laplace triple (`crates/mantra-fit/examples/nested_group_hub_multi_tier_scaling_evidence.rs`) | **Complete** — see the RQ6 extension section below; **unfavorable**: `omega_site`'s bias vs. the oracle does not shrink (14.2% at `N_STUDIES=3`, 19.4% at `N_STUDIES=24`, no trend), unlike the single-tier case's own reliable shrinkage — does not on its own support promoting `require_single_group_tier` to production; decision on how to proceed is with the user |
 | 2c phase 1 | Axis 3 grammar: `ScientificModel.residual_effects: Vec<ResidualEffectBinding>` binding a closed-form scalar endpoint's own residual scale (`scale`) to a declared random effect (`effect`) at any `RandomEffectLevel` — the minimal grammar RQ4 asked for, reusing axis 1/2's random-effect substrate rather than a new "fixed value per covariate label" mechanism. `residual_effect_bindings()` validates scale/effect resolution and one-binding-per-scale/effect uniqueness, then unconditionally rejects every binding-bearing model at the single `compile()`/`validate()` choke point — no engine-level reject function needed, mirroring exactly how axis 1/2's own phase 1 commits shipped (no `ExecutableModelPlan` is ever produced for a binding-bearing model, so no downstream entry point ever sees one) | **Complete** — `c6ebfba` |
 | 2c phase 2 | Axis 3 compiled-plan structure: `CompiledResidualEffectBinding`/`ExecutableModelPlan::residual_effect_bindings`, resolving each binding's `scale` (`endpoint`/`scale_index`, in `likelihood_residual_parameter_ids` order) and `effect` (a new `ResidualEffectLevel::{Subject,Occasion,Period,Group(tier)}`/`effect_index`, searching `eta_ids`, then the occasion/period blocks' `kappa_ids`, then each `group_chain` tier in turn — a superset search, unlike `RandomEffectTransformLevel`/#110's fixed Subject-then-Occasion branch). `residual_effect_bindings()` now returns `Ok` once structural validation passes, mirroring exactly how `group_blocks()`'s own return started reaching a real `CompiledGroupTier` at axis 1 phase 2. The new `mantra_engine::reject_residual_effect_bindings` is wired into every one of the same ~39 entry points `reject_group_level_random_effects` already is — required at every one (not reusable via an existing occasion/group tripwire) because a binding's `effect` may be plain `Subject`-level, exactly axis 1's own reasoning for needing its own guard rather than piggybacking on occasion's | **Complete** |
 | 2c | Axis 3: residual-error nesting prerequisite | In progress — see 2c phase 2 |
@@ -862,3 +870,51 @@ spike.
 --ignored --nocapture`, ~2 minutes for the 6-seed average) — a third nested profiling level is
 markedly more expensive than phase 4a's own 2-tier spike (~2s), and averaging over several seeds
 multiplies that further, so it is excluded from `just check`'s default `cargo test --workspace`.
+
+### RQ6 extension: does the middle-tier bias shrink with more studies?
+
+Before promoting `require_single_group_tier` to real multi-tier production support, this extends
+RQ6 with the `N_STUDIES` sweep phase 4a-ii ran for the single-group-tier case (`omega_g` bias
+shrinking from +28.9% at `N_GROUPS=4` to +8.1% at `N_GROUPS=64`, crossing the ~10-15%-acceptable
+band by `N_GROUPS=32`) — the same generator/exact-oracle/profiled-Laplace triple, `N_STUDIES ∈ {3,
+6, 12, 24}` at fixed `N_SITES_PER_STUDY=4`/`N_SUBJECTS_PER_SITE=4`, 6 independently-seeded repeats
+per point (`N_STUDIES=3`'s first repeat reusing RQ6's own first seed as a direct cross-check).
+Reported both against the oracle (isolating Laplace approximation error, phase 4a-ii's own
+comparison) and against the true generating value (RQ6's own comparison, needed here too since the
+oracle carries real finite-sample noise of its own, especially at the outer tiers).
+
+| `N_STUDIES` | `omega_study` vs-oracle (mean, min-max) | `omega_site` vs-oracle (mean, min-max) | `omega_subject` vs-oracle (mean, min-max) | `cl_pop` vs-oracle (mean, min-max) |
+|---|--:|--:|--:|--:|
+| 3  | 69.9% (20.4-186.7%) | 14.2% (0.9-30.1%) | 10.6% (4.6-27.2%) | 22.7% (7.1-79.9%) |
+| 6  | 24.5% (0.8-48.7%)   | 18.2% (2.0-40.7%) | 11.0% (0.2-19.5%) | 26.3% (0.7-44.5%) |
+| 12 | 19.3% (1.3-43.5%)   | 22.4% (3.9-39.1%) | 13.5% (3.1-46.0%) | 14.6% (0.4-34.6%) |
+| 24 | 25.0% (3.7-75.6%)   | 19.4% (1.4-45.5%) | 10.7% (0.2-22.2%) | 29.1% (8.2-75.8%) |
+
+**Finding: unlike the single-group-tier case, the middle tier's bias does not shrink with more
+studies at this scale.** `omega_site`'s mean relative error against the oracle sits at 14.2% at
+`N_STUDIES=3` and is still 19.4% at `N_STUDIES=24` — flat-to-slightly-increasing across an 8x
+increase in study count, never approaching the ~10-15% band the way `omega_g` did in phase 4a-ii,
+and with no monotonic trend at all. `omega_subject` (innermost) stays consistently low (10.6-13.5%)
+across every point, consistent with RQ6's own finding that the innermost tier is undamaged by the
+extra nesting level. `omega_study` (outermost) and `cl_pop` are both large and noisy at every point
+(driven by the outermost tier's own small effective sample — at `N_STUDIES=3` the oracle itself is
+estimating a variance from only 3 draws), with no clean trend either direction; six repeats is not
+enough to separate a genuine outermost-tier bias from pure estimation noise at this depth, unlike
+the omega_site finding, whose min-max range stays well clear of zero at every point.
+
+This is a materially different, less favorable finding than phase 4a-ii's own single-group-tier
+sweep: there, more groups reliably shrank the bias into an acceptable band; here, more studies do
+not detectably shrink the profiled Laplace-on-Laplace-on-Laplace estimator's own middle-tier
+approximation error over the range tested. Whether this reflects a genuine, scale-invariant
+property of compounding two nested Laplace approximations (plausible, since the log-determinant
+correction issue #21 Q1/phase 4a's own finding implicates is a per-level approximation, not a
+finite-sample effect that more data should wash out), or would eventually shrink at a much larger
+`N_STUDIES` than tested here, or would look different under `N_SITES_PER_STUDY` scaling instead of
+`N_STUDIES` scaling, is **not answered by this evidence** — recorded as open, not resolved either
+way.
+
+Reproduce with `cargo run --release -p mantra-fit --example
+nested_group_hub_multi_tier_scaling_evidence -- --mode full` (~27 minutes; `--mode smoke` for a
+~3-minute, 2-repeat check), writing
+`validation/nested_random_effects/reports/group_hub_multi_tier_scaling_evidence_{smoke,full}.json`.
+Hand-written like RQ6 itself, not regenerated by `just validation`.

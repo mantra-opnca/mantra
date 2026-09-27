@@ -595,6 +595,14 @@ nested-group-hub-scaling-full:
     cargo run -q --release -p mantra-fit --example nested_group_hub_scaling_evidence -- --mode full
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_nested_group_hub_scaling.py . --mode full
 
+# Issue #81 axis 1 item D1 (RQ6 extension): sweeps N_STUDIES ∈ {3,6,12,24} at 6 independently-seeded
+# repeats each (~27 minutes) to check whether the 3-tier spike's middle-tier variance-component bias
+# shrinks toward realistic meta-analysis study counts, mirroring nested-group-hub-scaling-full one
+# nesting level deeper. Hand-written evidence, not wired into `just validation`'s inline smoke path
+# (see validation/nested_random_effects/README.md's own cost note).
+nested-group-hub-multi-tier-scaling-full:
+    cargo run -q --release -p mantra-fit --example nested_group_hub_multi_tier_scaling_evidence -- --mode full
+
 # Issue #81 axis 1 phase 4b-ii-G: the real MBMA trial-nested recovery run (fit-group vs. the naive
 # collapsed-trial control) -- secondary evidence, a genuinely harder identifiability case than the
 # individual-level scenario `just validation` already checks inline. Costs on the order of minutes
