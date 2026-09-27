@@ -1,0 +1,558 @@
+//! Multi-tier group-hub (issue #81 axis 1 item D1) metric-field primitives, the sibling of
+//! `geometric_uncertainty_group.rs` for a `group_chain` forming a single tree of any
+//! depth/branching, built on `mantra_information::group_chain_expected_information_blocks_cached`.
+//!
+//! **Chart.** `[fixed_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...;
+//! sigma_tier_{k-1}_log_cholesky; residual_log]` — matches
+//! `group_chain_expected_information_blocks_cached`'s own `variance_component_information` layout
+//! (`[omega; sigma_tiers; residual]`) with `fixed` prepended, so no separate chart-reordering
+//! function is needed the way `group_fit.rs`'s `chart_to_theta` is for the closure's own
+//! `[fixed; residual; omega; sigma_tiers]` order — this module simply never uses that order.
+//!
+//! **MVP scope, mirroring the single-tier module's own original (phase 4b-ii-D-iii) shape before
+//! items A/B were added in a later pass**: exactly one metric kind (blockwise expected
+//! information, dense cross-information among Omega, every `Sigma_tier`, and residual), the
+//! `latent = 0` fixed block unconditionally (no conditional-mode fallback yet), and no Monte Carlo
+//! score path or Riemannian connection (`ConnectionAware` draws) support. Each is a legitimate,
+//! separately-tracked follow-up — mirroring exactly how items A/B and the connection-aware draw
+//! path were themselves later additions to the single-tier module, not part of its own first
+//! landing.
+//!
+//! **Carries item D1/RQ6's own decision-gate caveat** (`validation/nested_random_effects/
+//! README.md`): a chain deeper than one tier has no bias-free guarantee.
+
+#![allow(clippy::needless_range_loop)]
+
+use mantra_data::SegmentedPopulation;
+use mantra_information::{
+    group_chain_expected_information_blocks_cached, GroupChainExpectedInformationBlocks,
+};
+use mantra_manifolds::{MetricTensor, SpdPoint};
+use mantra_model::{ExecutableModelPlan, ParameterDomain, RuntimePolicy};
+use mantra_types::{MantraError, Result};
+use serde::{Deserialize, Serialize};
+
+use crate::geometric_uncertainty::{apply_relative_ridge, determinant, ParameterPoint};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GroupChainExperimentalMetricKind {
+    /// A blockwise expected-information assembly reusing
+    /// `mantra_information::group_chain_expected_information_blocks_cached`, dense
+    /// (cross-information included) among Omega, every `Sigma_tier`, and residual.
+    ExpectedBlockProductWithVarianceComponentCrossTerms,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GroupChainNaturalParameterKind {
+    FixedReal,
+    FixedPositive,
+    FixedBounded,
+    FixedGreaterThan,
+    FixedNonnegative,
+    ResidualScale,
+    OmegaVariance,
+    OmegaCovariance,
+    SigmaTierVariance,
+    SigmaTierCovariance,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupChainNaturalParameterDescriptor {
+    pub parameter: String,
+    pub coordinate_parameter: String,
+    pub kind: GroupChainNaturalParameterKind,
+    pub chart: String,
+    pub lower_bound: Option<f64>,
+    pub upper_bound: Option<f64>,
+    pub percent_rse_meaningful: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GroupChainMetricProvenance {
+    pub kind: GroupChainExperimentalMetricKind,
+    pub objective: String,
+    pub expectation: String,
+    pub chart: String,
+    pub random_effect_treatment: String,
+    pub block_treatment: String,
+    pub ridge: f64,
+}
+
+pub struct GroupChainMetricField<'a> {
+    model: &'a ExecutableModelPlan,
+    population: &'a SegmentedPopulation,
+    policy: &'a RuntimePolicy,
+    kind: GroupChainExperimentalMetricKind,
+    finite_difference_step: f64,
+    logdet_step: f64,
+    ridge: f64,
+}
+
+impl<'a> GroupChainMetricField<'a> {
+    pub fn new(
+        model: &'a ExecutableModelPlan,
+        population: &'a SegmentedPopulation,
+        policy: &'a RuntimePolicy,
+        kind: GroupChainExperimentalMetricKind,
+        finite_difference_step: f64,
+        logdet_step: f64,
+        ridge: f64,
+    ) -> Result<Self> {
+        if model.group_chain.is_empty() {
+            return Err(MantraError::Validation(
+                "GroupChainMetricField needs a group-level random-effect block; use \
+                 PopulationMetricField for an eta-only model"
+                    .into(),
+            ));
+        }
+        mantra_engine::group_membership::require_connected_group_tree(
+            model,
+            "GroupChainMetricField",
+        )?;
+        if model.occasion_block.is_some() || model.period_block.is_some() {
+            return Err(MantraError::Unsupported(
+                "GroupChainMetricField does not support a group-level random-effect block \
+                 combined with an occasion/period block"
+                    .into(),
+            ));
+        }
+        if !model.omega_replicas.is_empty() {
+            return Err(MantraError::Unsupported(
+                "covariance replication ('same', issues #98/#186) on the subject-level Omega \
+                 block is not yet supported together with a group-level random-effect block"
+                    .into(),
+            ));
+        }
+        if model.uses_monte_carlo_information() {
+            return Err(MantraError::Unsupported(
+                "GroupChainMetricField does not yet support a likelihood with no usable \
+                 per-record Fisher weight for a multi-tier group_chain (issue #81 axis 1 item \
+                 D1; the single-tier module's own Monte Carlo score path, item A, has not been \
+                 generalized to a chain deeper than one tier)"
+                    .into(),
+            ));
+        }
+        if !finite_difference_step.is_finite() || finite_difference_step <= 0.0 {
+            return Err(MantraError::Validation(
+                "metric finite-difference step must be finite and positive".into(),
+            ));
+        }
+        if !ridge.is_finite() || ridge < 0.0 {
+            return Err(MantraError::Validation(
+                "metric ridge must be finite and nonnegative".into(),
+            ));
+        }
+        Ok(Self {
+            model,
+            population,
+            policy,
+            kind,
+            finite_difference_step,
+            logdet_step,
+            ridge,
+        })
+    }
+
+    /// `[fixed_log; omega_log_cholesky; sigma_tier_0_log_cholesky; ...; residual_log]` (this
+    /// module's own doc) — deliberately not `crate::read_coordinates`'s general flattening, which
+    /// has no per-tier-count-generic `sigma_group` slot.
+    pub fn coordinates(&self) -> Result<Vec<f64>> {
+        let mut coordinates = self.model.fixed_log_coordinates();
+        coordinates.extend(SpdPoint::new(self.model.free_omega_matrix())?.coordinates()?);
+        for tier in &self.model.group_chain {
+            coordinates.extend(SpdPoint::new(tier.sigma_group.clone())?.coordinates()?);
+        }
+        coordinates.extend(self.model.residual_log_coordinates());
+        Ok(coordinates)
+    }
+
+    pub fn parameter_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .model
+            .fixed_parameter_ids
+            .iter()
+            .map(|id| id.0.clone())
+            .collect();
+        for i in 0..self.model.eta_dimension() {
+            for j in 0..=i {
+                names.push(if i == j {
+                    format!("omega_variance[{}]", self.model.eta_ids[i].0)
+                } else {
+                    format!(
+                        "omega_covariance[{},{}]",
+                        self.model.eta_ids[i].0, self.model.eta_ids[j].0
+                    )
+                });
+            }
+        }
+        for tier in &self.model.group_chain {
+            for i in 0..tier.group_effect_ids.len() {
+                for j in 0..=i {
+                    names.push(if i == j {
+                        format!("sigma_tier_variance[{}]", tier.group_effect_ids[i].0)
+                    } else {
+                        format!(
+                            "sigma_tier_covariance[{},{}]",
+                            tier.group_effect_ids[i].0, tier.group_effect_ids[j].0
+                        )
+                    });
+                }
+            }
+        }
+        names.extend(
+            self.model
+                .residual_parameter_ids()
+                .iter()
+                .map(|id| id.0.clone()),
+        );
+        names
+    }
+
+    pub fn provenance(&self) -> Result<GroupChainMetricProvenance> {
+        Ok(GroupChainMetricProvenance {
+            kind: self.kind,
+            objective: "none: optimization-style metric evaluated around a LaplaceContinuous \
+                        group-chain joint-Laplace fit"
+                .into(),
+            expectation: "blockwise expected information: fixed effects at latent=0 (eta = \
+                          every hub coordinate = 0); Omega at each unit's own joint conditional \
+                          mode, block-diagonal by member; each Sigma_tier at each unit's own \
+                          joint conditional mode, dense across every instance of that tier; \
+                          residual at each unit's own joint conditional mode"
+                .into(),
+            chart: "declared fixed-effect domain charts; residual log-positive; Omega \
+                    log-Cholesky; one Sigma_tier log-Cholesky block per declared tier"
+                .into(),
+            random_effect_treatment: "heterogeneous by declared block provider; no claim of a \
+                                      single exact marginal Fisher metric; each Sigma_tier is \
+                                      shared by every instance of that tier within one unit, \
+                                      unlike Omega's own per-member repetition \
+                                      (mantra_information::group_chain_information's module doc)"
+                .into(),
+            block_treatment: "block diagonal between fixed and {omega, sigma_tiers, residual}; \
+                               dense (every pairwise cross term among omega, every sigma_tier, \
+                               and residual included) otherwise"
+                .into(),
+            ridge: self.ridge,
+        })
+    }
+
+    pub fn apply_coordinates(&self, coordinates: &[f64]) -> Result<ExecutableModelPlan> {
+        let expected = self.coordinates()?.len();
+        if coordinates.len() != expected {
+            return Err(MantraError::Validation(format!(
+                "group-chain metric coordinate dimension mismatch: expected {expected}, got {}",
+                coordinates.len()
+            )));
+        }
+        let p = self.model.fixed_parameter_ids.len();
+        let o = self.model.omega_coordinate_dimension();
+        let mut candidate = self
+            .model
+            .with_fixed_log_coordinates(&coordinates[..p])?
+            .with_omega(
+                &self.model.expand_omega_like(
+                    &SpdPoint::from_coordinates(
+                        self.model.omega_free_dimension(),
+                        &coordinates[p..p + o],
+                    )?
+                    .matrix,
+                ),
+            )?;
+        let mut running = p + o;
+        for (tier_index, tier) in self.model.group_chain.iter().enumerate() {
+            let dim = tier.group_effect_ids.len();
+            let block_len = dim * (dim + 1) / 2;
+            let sigma =
+                SpdPoint::from_coordinates(dim, &coordinates[running..running + block_len])?;
+            candidate = candidate.with_sigma_group_tier(tier_index, &sigma.matrix)?;
+            running += block_len;
+        }
+        candidate.with_residual_log_coordinates(&coordinates[running..])
+    }
+
+    pub fn metric_at(&self, coordinates: &[f64]) -> Result<MetricTensor> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let blocks = group_chain_expected_information_blocks_cached(
+            &candidate,
+            self.population,
+            self.policy,
+            self.finite_difference_step,
+        )?;
+        let mut values = assemble_group_chain_metric_dense(&blocks);
+        apply_relative_ridge(&mut values, self.ridge);
+        MetricTensor::new(values)
+    }
+
+    pub fn laplace_nll_at(&self, coordinates: &[f64]) -> Result<f64> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let closure = mantra_information::population_group_chain_laplace_nll_closure(
+            &candidate,
+            self.population,
+            self.policy,
+            self.logdet_step,
+            None,
+        )?;
+        Ok(closure.objective)
+    }
+
+    pub fn natural_parameter_descriptors(
+        &self,
+    ) -> Result<Vec<GroupChainNaturalParameterDescriptor>> {
+        let mut descriptors = Vec::new();
+        for id in &self.model.fixed_parameter_ids {
+            let parameter = self
+                .model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled fixed parameter");
+            let (kind, chart, lower_bound, upper_bound, percent_rse_meaningful) =
+                match parameter.domain {
+                    ParameterDomain::Real => (
+                        GroupChainNaturalParameterKind::FixedReal,
+                        "identity_euclidean".to_string(),
+                        None,
+                        None,
+                        false,
+                    ),
+                    ParameterDomain::Positive => (
+                        GroupChainNaturalParameterKind::FixedPositive,
+                        "log_positive".to_string(),
+                        Some(0.0),
+                        None,
+                        true,
+                    ),
+                    ParameterDomain::Nonnegative => (
+                        GroupChainNaturalParameterKind::FixedNonnegative,
+                        "log_nonnegative".to_string(),
+                        Some(0.0),
+                        None,
+                        true,
+                    ),
+                    ParameterDomain::Bounded { lower, upper } => (
+                        GroupChainNaturalParameterKind::FixedBounded,
+                        "scaled_logit_bounded".to_string(),
+                        Some(lower),
+                        Some(upper),
+                        false,
+                    ),
+                    ParameterDomain::GreaterThan { lower } => (
+                        GroupChainNaturalParameterKind::FixedGreaterThan,
+                        "shifted_log_greater_than".to_string(),
+                        Some(lower),
+                        None,
+                        true,
+                    ),
+                };
+            descriptors.push(GroupChainNaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: format!("coordinate_{}", id.0),
+                kind,
+                chart,
+                lower_bound,
+                upper_bound,
+                percent_rse_meaningful,
+            });
+        }
+        for i in 0..self.model.eta_dimension() {
+            for j in 0..=i {
+                let (parameter, kind, meaningful) = if i == j {
+                    (
+                        format!("omega_variance[{}]", self.model.eta_ids[i].0),
+                        GroupChainNaturalParameterKind::OmegaVariance,
+                        true,
+                    )
+                } else {
+                    (
+                        format!(
+                            "omega_covariance[{},{}]",
+                            self.model.eta_ids[i].0, self.model.eta_ids[j].0
+                        ),
+                        GroupChainNaturalParameterKind::OmegaCovariance,
+                        false,
+                    )
+                };
+                descriptors.push(GroupChainNaturalParameterDescriptor {
+                    parameter,
+                    coordinate_parameter: format!("omega_log_cholesky_{i}_{j}"),
+                    kind,
+                    chart: "row_major_log_cholesky_to_omega_lower_triangle".into(),
+                    lower_bound: (i == j).then_some(0.0),
+                    upper_bound: None,
+                    percent_rse_meaningful: meaningful,
+                });
+            }
+        }
+        for (tier_index, tier) in self.model.group_chain.iter().enumerate() {
+            for i in 0..tier.group_effect_ids.len() {
+                for j in 0..=i {
+                    let (parameter, kind, meaningful) = if i == j {
+                        (
+                            format!("sigma_tier_variance[{}]", tier.group_effect_ids[i].0),
+                            GroupChainNaturalParameterKind::SigmaTierVariance,
+                            true,
+                        )
+                    } else {
+                        (
+                            format!(
+                                "sigma_tier_covariance[{},{}]",
+                                tier.group_effect_ids[i].0, tier.group_effect_ids[j].0
+                            ),
+                            GroupChainNaturalParameterKind::SigmaTierCovariance,
+                            false,
+                        )
+                    };
+                    descriptors.push(GroupChainNaturalParameterDescriptor {
+                        parameter,
+                        coordinate_parameter: format!(
+                            "sigma_tier{tier_index}_log_cholesky_{i}_{j}"
+                        ),
+                        kind,
+                        chart: "row_major_log_cholesky_to_sigma_tier_lower_triangle".into(),
+                        lower_bound: (i == j).then_some(0.0),
+                        upper_bound: None,
+                        percent_rse_meaningful: meaningful,
+                    });
+                }
+            }
+        }
+        for id in self.model.residual_parameter_ids() {
+            let parameter = self
+                .model
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == id)
+                .expect("compiled residual parameter");
+            let (chart, lower_bound, upper_bound) = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => {
+                    ("log_positive".into(), Some(0.0), None)
+                }
+                ParameterDomain::Bounded { lower, upper } => {
+                    ("scaled_logit_bounded".into(), Some(lower), Some(upper))
+                }
+                ParameterDomain::Real => ("identity_euclidean".into(), None, None),
+                ParameterDomain::GreaterThan { lower } => {
+                    ("shifted_log_greater_than".into(), Some(lower), None)
+                }
+            };
+            descriptors.push(GroupChainNaturalParameterDescriptor {
+                parameter: id.0.clone(),
+                coordinate_parameter: format!("coordinate_{}", id.0),
+                kind: GroupChainNaturalParameterKind::ResidualScale,
+                chart,
+                lower_bound,
+                upper_bound,
+                percent_rse_meaningful: matches!(
+                    parameter.domain,
+                    ParameterDomain::Positive | ParameterDomain::Nonnegative
+                ),
+            });
+        }
+        Ok(descriptors)
+    }
+
+    pub fn parameter_point_at(&self, coordinates: &[f64]) -> Result<ParameterPoint> {
+        let candidate = self.apply_coordinates(coordinates)?;
+        let p = candidate.fixed_parameter_ids.len();
+        let o = candidate.omega_coordinate_dimension();
+        let tier_dims: Vec<usize> = candidate
+            .group_chain
+            .iter()
+            .map(|tier| tier.group_effect_ids.len())
+            .collect();
+        let tier_blocks: Vec<usize> = tier_dims.iter().map(|d| d * (d + 1) / 2).collect();
+        let tiers_total: usize = tier_blocks.iter().sum();
+        let mut natural_values = Vec::with_capacity(coordinates.len());
+        let mut jacobian = vec![vec![0.0; coordinates.len()]; coordinates.len()];
+
+        for (index, id) in candidate.fixed_parameter_ids.iter().enumerate() {
+            let parameter = candidate
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled fixed parameter");
+            natural_values.push(parameter.value);
+            jacobian[index][index] = parameter.domain.coordinate_derivatives(parameter.value).0;
+        }
+
+        let omega = SpdPoint::new(candidate.omega.clone())?;
+        let (omega_values, omega_jacobian) =
+            omega.natural_lower_triangle_and_coordinate_jacobian()?;
+        natural_values.extend(omega_values);
+        for (i, row) in omega_jacobian.iter().enumerate() {
+            for (j, value) in row.iter().enumerate() {
+                jacobian[p + i][p + j] = *value;
+            }
+        }
+
+        let mut running = p + o;
+        for (tier, &dim) in candidate.group_chain.iter().zip(&tier_dims) {
+            let sigma = SpdPoint::new(tier.sigma_group.clone())?;
+            let (sigma_values, sigma_jacobian) =
+                sigma.natural_lower_triangle_and_coordinate_jacobian()?;
+            natural_values.extend(sigma_values);
+            for (i, row) in sigma_jacobian.iter().enumerate() {
+                for (j, value) in row.iter().enumerate() {
+                    jacobian[running + i][running + j] = *value;
+                }
+            }
+            running += dim * (dim + 1) / 2;
+        }
+
+        for (offset, id) in candidate.residual_parameter_ids().iter().enumerate() {
+            let parameter = candidate
+                .model
+                .parameters
+                .iter()
+                .find(|parameter| parameter.id == *id)
+                .expect("compiled residual parameter");
+            let index = p + o + tiers_total + offset;
+            natural_values.push(parameter.value);
+            jacobian[index][index] = match parameter.domain {
+                ParameterDomain::Positive | ParameterDomain::Nonnegative => parameter.value,
+                _ => parameter.domain.coordinate_derivatives(parameter.value).0,
+            };
+        }
+
+        let determinant = determinant(&jacobian);
+        if !determinant.is_finite() || determinant.abs() <= f64::MIN_POSITIVE {
+            return Err(MantraError::Numerical(
+                "coordinate-to-natural Jacobian is singular or non-finite".into(),
+            ));
+        }
+        Ok(ParameterPoint {
+            coordinates: coordinates.to_vec(),
+            natural_values,
+            natural_jacobian: jacobian,
+            log_abs_natural_jacobian_determinant: determinant.abs().ln(),
+        })
+    }
+}
+
+fn assemble_group_chain_metric_dense(
+    blocks: &GroupChainExpectedInformationBlocks,
+) -> Vec<Vec<f64>> {
+    let p = blocks.fixed.len();
+    let v = blocks.variance_component_information.len();
+    let d = p + v;
+    let mut values = vec![vec![0.0; d]; d];
+    for i in 0..p {
+        for j in 0..p {
+            values[i][j] = blocks.fixed[i][j];
+        }
+    }
+    for i in 0..v {
+        for j in 0..v {
+            values[p + i][p + j] = blocks.variance_component_information[i][j];
+        }
+    }
+    values
+}

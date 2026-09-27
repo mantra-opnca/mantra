@@ -27,12 +27,12 @@ use mantra_model::{
 };
 use mantra_types::SubjectId;
 
-const TRUE_CL: f64 = 5.0;
-const TRUE_V: f64 = 20.0;
-const TRUE_SIGMA_ADD: f64 = 0.3;
-const TRUE_OMEGA_VAR: f64 = 0.04;
-const TRUE_SIGMA_SITE_VAR: f64 = 0.03;
-const TRUE_SIGMA_STUDY_VAR: f64 = 0.09;
+pub const TRUE_CL: f64 = 5.0;
+pub const TRUE_V: f64 = 20.0;
+pub const TRUE_SIGMA_ADD: f64 = 0.3;
+pub const TRUE_OMEGA_VAR: f64 = 0.04;
+pub const TRUE_SIGMA_SITE_VAR: f64 = 0.03;
+pub const TRUE_SIGMA_STUDY_VAR: f64 = 0.09;
 const N_STUDIES: usize = 4;
 const N_SITES_PER_STUDY: usize = 3;
 const N_SUBJECTS_PER_SITE: usize = 4;
@@ -68,7 +68,7 @@ fn one_compartment_bolus(cl: f64, v: f64, dose: f64, t: f64) -> f64 {
 /// `with_study = false` declares SITE only (the naive control) -- same individual-parameter
 /// expression otherwise, so the two models differ only in whether STUDY's own variance has
 /// anywhere to go but SITE's.
-fn group_chain_model(
+pub fn group_chain_model(
     cl: f64,
     v: f64,
     sigma_add: f64,
@@ -251,7 +251,7 @@ fn subject_events(id: &str, site: &str, study: &str, observations: &[f64]) -> Su
     }
 }
 
-fn generate_population(seed: u64) -> SegmentedPopulation {
+pub fn generate_population(seed: u64) -> SegmentedPopulation {
     let mut rng = Rng::new(seed);
     let mut subjects = Vec::with_capacity(N_STUDIES * N_SITES_PER_STUDY * N_SUBJECTS_PER_SITE);
     let mut site_labels = Vec::new();
@@ -308,7 +308,7 @@ fn generate_population(seed: u64) -> SegmentedPopulation {
     }
 }
 
-fn fit_config() -> GroupChainFitConfig {
+pub fn fit_config() -> GroupChainFitConfig {
     GroupChainFitConfig {
         fit: FitConfig {
             max_iterations: 200,
@@ -319,7 +319,7 @@ fn fit_config() -> GroupChainFitConfig {
     }
 }
 
-fn eta_policy() -> RuntimePolicy {
+pub fn eta_policy() -> RuntimePolicy {
     RuntimePolicy {
         eta_tolerance: 1e-9,
         eta_max_iterations: 100,
