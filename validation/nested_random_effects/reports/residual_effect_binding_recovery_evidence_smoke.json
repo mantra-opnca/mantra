@@ -1,0 +1,114 @@
+{
+  "variant_a": {
+    "binding_aware": {
+      "converged": 5,
+      "rows": [
+        {
+          "bias_pct": -1.7653957091195458,
+          "mean_estimate": 3.929384171635218,
+          "parameter": "CL",
+          "rmse": 0.14971643456667766,
+          "truth": 4.0
+        },
+        {
+          "bias_pct": 0.2480606150900578,
+          "mean_estimate": 20.04961212301801,
+          "parameter": "V",
+          "rmse": 0.2811732572499914,
+          "truth": 20.0
+        },
+        {
+          "bias_pct": -4.804582312816305,
+          "mean_estimate": 0.14279312653077555,
+          "parameter": "SIGMA_PROP",
+          "rmse": 0.010809253748595603,
+          "truth": 0.15
+        },
+        {
+          "bias_pct": -4.8314421105979415,
+          "mean_estimate": 0.23792139472350518,
+          "parameter": "OMEGA_CL",
+          "rmse": 0.028008139011336336,
+          "truth": 0.25
+        }
+      ]
+    },
+    "n_replicates": 5,
+    "n_subjects": 40,
+    "naive_control": {
+      "converged": 5,
+      "rows": [
+        {
+          "bias_pct": 18.902810661102052,
+          "mean_estimate": 0.17835421599165308,
+          "parameter": "SIGMA_PROP",
+          "rmse": 0.030664816845963012,
+          "truth": 0.15
+        },
+        {
+          "bias_pct": -12.422673730120627,
+          "mean_estimate": 0.2189433156746984,
+          "parameter": "OMEGA_CL",
+          "rmse": 0.04062025459187061,
+          "truth": 0.25
+        }
+      ]
+    }
+  },
+  "variant_b": {
+    "binding_aware": {
+      "converged": 5,
+      "rows": [
+        {
+          "bias_pct": 2.516990003171886,
+          "mean_estimate": 4.100679600126876,
+          "parameter": "CL",
+          "rmse": 0.20208452501814383,
+          "truth": 4.0
+        },
+        {
+          "bias_pct": 0.14152733387259175,
+          "mean_estimate": 20.028305466774516,
+          "parameter": "V",
+          "rmse": 0.20886344261179374,
+          "truth": 20.0
+        },
+        {
+          "bias_pct": 5.230683961456215,
+          "mean_estimate": 0.1578460259421843,
+          "parameter": "SIGMA_PROP",
+          "rmse": 0.010689637828569704,
+          "truth": 0.15
+        },
+        {
+          "bias_pct": -46.694841186023375,
+          "mean_estimate": 0.10661031762795325,
+          "parameter": "OMEGA_SIGMA",
+          "rmse": 0.09853077916539305,
+          "truth": 0.2
+        }
+      ]
+    },
+    "n_replicates": 5,
+    "n_subjects": 150,
+    "naive_control": {
+      "converged": 4,
+      "rows": [
+        {
+          "bias_pct": 19.943317086997073,
+          "mean_estimate": 0.1799149756304956,
+          "parameter": "SIGMA_PROP",
+          "rmse": 0.0306235811205605,
+          "truth": 0.15
+        },
+        {
+          "bias_pct": -0.8640506057045777,
+          "mean_estimate": 0.24783987348573855,
+          "parameter": "OMEGA_CL",
+          "rmse": 0.015457055298660996,
+          "truth": 0.25
+        }
+      ]
+    }
+  }
+}
