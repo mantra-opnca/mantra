@@ -73,6 +73,10 @@ struct GroupChainLinearization {
     latent_jacobian: Vec<Vec<f64>>,
     covariance: Vec<Vec<f64>>,
     member_of_row: Vec<usize>,
+    /// Each member's own resolved group vector (issue #81 axis 3 phase 9c) — see
+    /// `group_chain_linearization_at_conditional_mode`'s own doc comment for why this cannot be
+    /// re-derived from `hub` alone outside this function.
+    member_group: Vec<Vec<f64>>,
 }
 
 #[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
@@ -96,6 +100,11 @@ fn group_chain_linearization_at_conditional_mode(
     let mut member_of_row = Vec::new();
     let mut hub_columns: Vec<Vec<f64>> = Vec::new();
     let mut eta_columns: Vec<Vec<f64>> = Vec::new();
+    // Issue #81 axis 3 phase 9c: each member's own resolved group vector, kept for the covariance
+    // diagonal's residual-effect-binding resolution below — unlike the single-tier group hub,
+    // different members of the *same* unit can resolve different leaf-tier values (only the
+    // shared root tier is guaranteed common), so `group` cannot be read from `hub` alone there.
+    let mut member_group: Vec<Vec<f64>> = Vec::with_capacity(members.len());
 
     for (member_index, subject) in members.iter().enumerate() {
         let leaf_offset = hub_dim + member_index * q;
@@ -104,6 +113,7 @@ fn group_chain_linearization_at_conditional_mode(
             .get(&subject.subject)
             .expect("every member subject resolves a group path for its own unit");
         let group = gather_subject_group_vector(model, unit, path, hub);
+        member_group.push(group.clone());
         let sensitivities = simulate_subject_with_joint_second_order_sensitivities_with_group(
             model,
             subject,
@@ -172,9 +182,20 @@ fn group_chain_linearization_at_conditional_mode(
                 }
             }
             if row == col {
+                // Issue #81 axis 3 phase 9c: resolves a Subject- or Group-level residual-effect
+                // binding at this record's own member's eta and that member's own resolved group
+                // vector (a no-op when no binding is declared) — mirrors `group_information`'s
+                // identical phase 9c fix one tier deeper.
+                let member = member_of_row[row];
+                let member_base = hub_dim + member * q;
+                let resolved = model.resolved_endpoint_residual(
+                    included_endpoints[row],
+                    &mode[member_base..member_base + q],
+                    &member_group[member],
+                )?;
                 value += 1.0
                     / fisher_weight(
-                        model.endpoint_residual(included_endpoints[row]),
+                        &resolved,
                         included_predictions[row],
                         included_lags[row],
                         included_summaries[row].as_ref(),
@@ -192,6 +213,7 @@ fn group_chain_linearization_at_conditional_mode(
         latent_jacobian,
         covariance,
         member_of_row,
+        member_group,
     })
 }
 
@@ -300,6 +322,18 @@ pub(crate) fn group_chain_fixed_information_at_conditional_modes_decomposition(
     Vec<crate::RecordInformationContribution>,
 )> {
     require_group_chain_hub_scope(model, "group_chain_fixed_information_at_conditional_modes")?;
+    // Issue #81 axis 3 phase 9c: mirrors `group_fixed_information_at_conditional_modes`'s identical
+    // guard one tier deeper — `fixed_effect_subject_record_decomposition` has no per-record latent
+    // context to resolve a binding against, and this function evaluates at each unit's own nonzero
+    // conditional mode.
+    if !model.residual_effect_bindings.is_empty() {
+        return Err(MantraError::Unsupported(
+            "group_chain_fixed_information_at_conditional_modes does not yet support a \
+residual-effect binding (issue #81 axis 3 phase 9c); use the default Auto/EtaZeroExpected \
+fixed-effect metric instead"
+                .into(),
+        ));
+    }
     let p = model.fixed_parameter_ids.len();
     let q = model.eta_dimension();
 
@@ -582,16 +616,31 @@ pub fn group_chain_expected_information_blocks_cached(
                     let endpoint = linearization.included_endpoints[row];
                     let lag = linearization.included_lags[row];
                     let summary = linearization.included_summaries[row].as_ref();
+                    // Issue #81 axis 3 phase 9c: resolved at this record's own member eta and that
+                    // member's own resolved group vector, mirroring the covariance diagonal's
+                    // identical fix above.
+                    let member = linearization.member_of_row[row];
+                    let member_base = hub_dim + member * q;
+                    let member_eta = &mode[member_base..member_base + q];
+                    let member_group = &linearization.member_group[member];
                     let r_plus = 1.0
                         / fisher_weight(
-                            model_plus.endpoint_residual(endpoint),
+                            &model_plus.resolved_endpoint_residual(
+                                endpoint,
+                                member_eta,
+                                member_group,
+                            )?,
                             prediction,
                             lag,
                             summary,
                         );
                     let r_minus = 1.0
                         / fisher_weight(
-                            model_minus.endpoint_residual(endpoint),
+                            &model_minus.resolved_endpoint_residual(
+                                endpoint,
+                                member_eta,
+                                member_group,
+                            )?,
                             prediction,
                             lag,
                             summary,
@@ -852,6 +901,89 @@ mod tests {
         }
         // [omega; sigma_group; residual] order at depth 1 -- assemble old's own named blocks into
         // the same dense layout new returns directly.
+        let m_omega = old.omega.len();
+        let m_sigma = old.sigma_group.len();
+        let m_residual = old.residual.len();
+        let dim = m_omega + m_sigma + m_residual;
+        assert_eq!(new.variance_component_information.len(), dim);
+        let mut expected = vec![vec![0.0; dim]; dim];
+        for i in 0..m_omega {
+            for j in 0..m_omega {
+                expected[i][j] = old.omega[i][j];
+            }
+        }
+        for i in 0..m_sigma {
+            for j in 0..m_sigma {
+                expected[m_omega + i][m_omega + j] = old.sigma_group[i][j];
+            }
+        }
+        for i in 0..m_residual {
+            for j in 0..m_residual {
+                expected[m_omega + m_sigma + i][m_omega + m_sigma + j] = old.residual[i][j];
+            }
+        }
+        for i in 0..m_omega {
+            for j in 0..m_sigma {
+                expected[i][m_omega + j] = old.omega_sigma_group_cross[i][j];
+                expected[m_omega + j][i] = old.omega_sigma_group_cross[i][j];
+            }
+        }
+        for i in 0..m_omega {
+            for j in 0..m_residual {
+                expected[i][m_omega + m_sigma + j] = old.omega_residual_cross[i][j];
+                expected[m_omega + m_sigma + j][i] = old.omega_residual_cross[i][j];
+            }
+        }
+        for i in 0..m_sigma {
+            for j in 0..m_residual {
+                expected[m_omega + i][m_omega + m_sigma + j] = old.sigma_group_residual_cross[i][j];
+                expected[m_omega + m_sigma + j][m_omega + i] = old.sigma_group_residual_cross[i][j];
+            }
+        }
+        for i in 0..dim {
+            for j in 0..dim {
+                assert!(
+                    (new.variance_component_information[i][j] - expected[i][j]).abs() < 1e-6,
+                    "[{i}][{j}]: {} vs {}",
+                    new.variance_component_information[i][j],
+                    expected[i][j]
+                );
+            }
+        }
+    }
+
+    /// Issue #81 axis 3 phase 9c: [`single_unparented_tier_matches_group_information_within_
+    /// tolerance`]'s identical cross-check, on a model with a Group-level residual-effect binding
+    /// — proves `group_chain_expected_information_blocks_cached`'s newly-fixed residual resolution
+    /// agrees with `group_information`'s own (already-verified) single-tier fix, not just that
+    /// both compile.
+    #[test]
+    #[allow(clippy::needless_range_loop)]
+    fn single_unparented_tier_matches_group_information_within_tolerance_with_a_residual_effect_binding(
+    ) {
+        let mut value = serde_json::to_value(&single_tier_model(0.04).model).unwrap();
+        value["residual_effects"] = serde_json::json!([{
+            "id": "ROG_SIGMA", "scale": "SIGMA", "effect": "KAPPA_SITE"
+        }]);
+        let model: mantra_model::ScientificModel = serde_json::from_value(value).unwrap();
+        let model = model.compile().unwrap();
+        assert_eq!(
+            model.residual_effect_bindings[0].level,
+            mantra_model::ResidualEffectLevel::Group(0)
+        );
+        let (_, population) = fixture(0.04, 3);
+        let policy = policy();
+        let old =
+            group_expected_information_blocks_cached(&model, &population, &policy, 1e-4).unwrap();
+        let new =
+            group_chain_expected_information_blocks_cached(&model, &population, &policy, 1e-4)
+                .unwrap();
+
+        for (row_a, row_b) in old.fixed.iter().zip(new.fixed.iter()) {
+            for (a, b) in row_a.iter().zip(row_b.iter()) {
+                assert!((a - b).abs() < 1e-9, "fixed: {a} vs {b}");
+            }
+        }
         let m_omega = old.omega.len();
         let m_sigma = old.sigma_group.len();
         let m_residual = old.residual.len();

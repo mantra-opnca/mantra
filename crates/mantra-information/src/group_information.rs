@@ -170,9 +170,21 @@ fn group_linearization_at_conditional_mode(
                 }
             }
             if row == col {
+                // Issue #81 axis 3 phase 9c: resolves a Subject- or Group-level residual-effect
+                // binding at this record's own member's eta and the group's shared kappa (a no-op
+                // when no binding is declared) — mirrors `subject_linearization`'s phase 6 fix one
+                // hub over. `group` is already the resolved group vector directly (no per-record
+                // lookup needed, unlike occasion/period — a group value is constant for the whole
+                // linearization unit).
+                let member_base = r + member_of_row[row] * q;
+                let resolved = model.resolved_endpoint_residual(
+                    included_endpoints[row],
+                    &mode[member_base..member_base + q],
+                    group,
+                )?;
                 value += 1.0
                     / fisher_weight(
-                        model.endpoint_residual(included_endpoints[row]),
+                        &resolved,
                         included_predictions[row],
                         included_lags[row],
                         included_summaries[row].as_ref(),
@@ -308,6 +320,22 @@ pub(crate) fn group_fixed_information_at_conditional_modes_decomposition(
     Vec<crate::RecordInformationContribution>,
 )> {
     require_group_hub_scope(model, "group_fixed_information_at_conditional_modes")?;
+    // Issue #81 axis 3 phase 9c: `fixed_effect_subject_record_decomposition` (shared with the
+    // occasion/group-occasion modules) reads the declared base residual scale — it has no
+    // per-record latent context to resolve a binding against, unlike `group_linearization_at_
+    // conditional_mode`'s phase 9c fix. Evaluated at each group's own nonzero conditional mode
+    // (unlike `group_fixed_information_at_zero`, where a binding resolves to a no-op at
+    // `latent = 0`), so a declared binding here would be silently scored against the wrong Fisher
+    // weight. Reject explicitly, mirroring `occasion_fixed_information_at_conditional_modes`'s
+    // identical phase 8d guard.
+    if !model.residual_effect_bindings.is_empty() {
+        return Err(MantraError::Unsupported(
+            "group_fixed_information_at_conditional_modes does not yet support a residual-effect \
+binding (issue #81 axis 3 phase 9c); use the default Auto/EtaZeroExpected fixed-effect metric \
+instead"
+                .into(),
+        ));
+    }
     let p = model.fixed_parameter_ids.len();
 
     let membership = resolve_group_membership(model, population)?;
@@ -580,16 +608,21 @@ pub fn group_expected_information_blocks_cached(
                     let endpoint = linearization.included_endpoints[row];
                     let lag = linearization.included_lags[row];
                     let summary = linearization.included_summaries[row].as_ref();
+                    // Issue #81 axis 3 phase 9c: resolved at this record's own member eta and the
+                    // group's shared kappa, mirroring the covariance diagonal's identical fix above.
+                    let member_base = r + linearization.member_of_row[row] * model.eta_dimension();
+                    let member_eta = &mode[member_base..member_base + model.eta_dimension()];
+                    let group = &mode[..r];
                     let r_plus = 1.0
                         / fisher_weight(
-                            model_plus.endpoint_residual(endpoint),
+                            &model_plus.resolved_endpoint_residual(endpoint, member_eta, group)?,
                             prediction,
                             lag,
                             summary,
                         );
                     let r_minus = 1.0
                         / fisher_weight(
-                            model_minus.endpoint_residual(endpoint),
+                            &model_minus.resolved_endpoint_residual(endpoint, member_eta, group)?,
                             prediction,
                             lag,
                             summary,
@@ -949,6 +982,103 @@ mod tests {
             },
         };
         (model, population)
+    }
+
+    /// [`group_model`] with `SIGMA` bound to `effect` (issue #81 axis 3 phase 9c): `"ETA_CL"`
+    /// gives a `Subject`-level binding, `"KAPPA_SITE"` a `Group`-level one.
+    fn group_model_with_residual_binding(
+        sigma_group_variance: f64,
+        effect: &str,
+    ) -> ExecutableModelPlan {
+        let mut model = group_model(sigma_group_variance).model;
+        model
+            .residual_effects
+            .push(mantra_model::ResidualEffectBinding {
+                id: ModelSemanticId("ROG_SIGMA".into()),
+                scale: ModelSemanticId("SIGMA".into()),
+                effect: ModelSemanticId(effect.into()),
+            });
+        model.compile().unwrap()
+    }
+
+    /// Issue #81 axis 3 phase 9c: `group_linearization_at_conditional_mode`'s returned covariance
+    /// diagonal must equal `resolved_endpoint_residual` applied at that record's own member's eta
+    /// and the group's shared kappa — not the unbound base residual scale. Uses a real,
+    /// multi-member group (mode search finds a genuinely nonzero conditional mode), not a
+    /// hand-supplied point.
+    #[test]
+    fn group_linearization_resolves_a_group_level_residual_effect_binding() {
+        let model = group_model_with_residual_binding(0.04, "KAPPA_SITE");
+        assert_eq!(
+            model.residual_effect_bindings[0].level,
+            mantra_model::ResidualEffectLevel::Group(0)
+        );
+        let (_, population) = fixture(0.04, 1);
+        let members: Vec<&SubjectEvents> = population.subjects.iter().collect();
+        assert_eq!(members.len(), 2, "need a genuinely multi-member group");
+        let policy = policy();
+        let mode = mantra_engine::group_execution::group_joint_mode_search(
+            &model,
+            &members,
+            policy.eta_tolerance,
+            policy.eta_max_iterations,
+            policy.generic_ode_solver,
+            None,
+        )
+        .unwrap()
+        .mode;
+        let linearization = group_linearization_at_conditional_mode(
+            &model,
+            &members,
+            &mode,
+            policy.generic_ode_solver,
+        )
+        .unwrap();
+
+        let r = model.group_dimension();
+        let q = model.eta_dimension();
+        let group = &mode[..r];
+        for row in 0..linearization.included_predictions.len() {
+            let member_base = r + linearization.member_of_row[row] * q;
+            let member_eta = &mode[member_base..member_base + q];
+            let expected = model
+                .resolved_endpoint_residual(
+                    linearization.included_endpoints[row],
+                    member_eta,
+                    group,
+                )
+                .unwrap();
+            let expected_r = 1.0
+                / fisher_weight(
+                    &expected,
+                    linearization.included_predictions[row],
+                    linearization.included_lags[row],
+                    linearization.included_summaries[row].as_ref(),
+                );
+            // Isolate the residual contribution: re-derive the Omega/Sigma_group structural
+            // sandwich directly from the same jacobian the linearization used.
+            let mut structural_only = 0.0;
+            for k in 0..r {
+                for l in 0..r {
+                    structural_only += linearization.latent_jacobian[row][k]
+                        * model.group_chain[0].sigma_group[k][l]
+                        * linearization.latent_jacobian[row][l];
+                }
+            }
+            for k in 0..q {
+                for l in 0..q {
+                    structural_only += linearization.latent_jacobian[row][member_base + k]
+                        * model.omega[k][l]
+                        * linearization.latent_jacobian[row][member_base + l];
+                }
+            }
+            assert!(
+                (linearization.covariance[row][row] - (structural_only + expected_r)).abs() < 1e-9,
+                "row {row}: covariance diagonal {} should equal the structural term \
+{structural_only} plus the *resolved* residual variance {expected_r}",
+                linearization.covariance[row][row]
+            );
+        }
     }
 
     fn policy() -> RuntimePolicy {
