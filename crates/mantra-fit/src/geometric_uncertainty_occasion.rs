@@ -172,10 +172,11 @@ impl<'a> OccasionMetricField<'a> {
                 "metric ridge must be finite and nonnegative".into(),
             ));
         }
-        // Issue #81 axis 3 phase 5: no engine-level closure/information-module support for a
-        // residual-effect binding at any level yet (phase 8 adds Occasion/Period). Without this
-        // guard a declared binding was silently unapplied rather than rejected.
-        mantra_engine::reject_residual_effect_bindings(model, "OccasionMetricField::new")?;
+        // Issue #81 axis 3 phase 8e: `occasion_expected_information_blocks_cached` now resolves a
+        // Subject-/Occasion-level binding correctly (phase 8d); a `Period`-level binding can never
+        // actually reach here (it would require a period block, already rejected above), and
+        // `Group` still needs phase 9's own structure.
+        mantra_engine::reject_group_residual_effect_bindings(model, "OccasionMetricField::new")?;
         Ok(Self {
             model,
             population,
@@ -868,11 +869,11 @@ mod tests {
     /// than erroring, since no engine-level closure/information-module support exists for it here
     /// yet.
     #[test]
-    fn new_rejects_a_residual_effect_binding() {
+    fn new_supports_a_subject_level_residual_effect_binding() {
         let model = iov_plan_with_residual_binding(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
-        let population = synthetic_cohort(&model, 4);
+        let population = synthetic_cohort(&model, 8);
         let policy = policy();
-        let error = OccasionMetricField::new(
+        let field = OccasionMetricField::new(
             &model,
             &population,
             &policy,
@@ -880,9 +881,14 @@ mod tests {
             1e-4,
             1e-6,
         )
-        .err()
-        .unwrap();
-        assert!(error.to_string().contains("residual-effect"), "{error}");
+        .expect("a Subject-level residual-effect binding should be supported (issue #81 phase 8e)");
+        let coordinates = field.coordinates().unwrap();
+        let metric = field.metric_at(&coordinates).unwrap();
+        for row in metric.values() {
+            for value in row {
+                assert!(value.is_finite());
+            }
+        }
     }
 
     #[test]

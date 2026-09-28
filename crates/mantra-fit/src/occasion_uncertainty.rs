@@ -225,11 +225,11 @@ pub fn estimate_occasion_parameter_uncertainty(
                 .into(),
         ));
     }
-    // Issue #81 axis 3 phase 5: defense in depth alongside `OccasionMetricField::new`'s own guard
+    // Issue #81 axis 3 phase 8e: defense in depth alongside `OccasionMetricField::new`'s own guard
     // (mirroring this module's existing pattern of re-checking invariants at more than one layer)
-    // — no engine-level closure/information-module support for a residual-effect binding at any
-    // level yet (phase 8 adds Occasion/Period).
-    mantra_engine::reject_residual_effect_bindings(
+    // — phase 8b/8d extended the underlying engine/expected-information machinery to resolve a
+    // Subject-/Occasion-level binding correctly; `Group` still needs phase 9's own structure.
+    mantra_engine::reject_group_residual_effect_bindings(
         &model,
         "estimate_occasion_parameter_uncertainty",
     )?;
@@ -612,6 +612,46 @@ mod tests {
             report.metric.values[pi_index][omega_index]
         );
 
+        let coordinate_covariance = report.coordinate_matrix_summary.covariance.unwrap();
+        for (i, row) in coordinate_covariance.iter().enumerate() {
+            assert!(
+                row[i].is_finite() && row[i] > 0.0,
+                "diagonal {i} not positive finite"
+            );
+        }
+    }
+
+    /// Issue #81 axis 3 phase 8e: `estimate_occasion_parameter_uncertainty` now supports a
+    /// Subject-level residual-effect binding end to end (`OccasionMetricField::new`'s guard was
+    /// narrowed in phase 8e, resting on phase 8d's `occasion_expected_information_blocks_cached`
+    /// fix) — a real fit-then-estimate-uncertainty round trip, not just a unit-level check.
+    #[test]
+    fn estimates_uncertainty_for_a_subject_level_residual_effect_binding() {
+        use crate::occasion_fit::tests::iov_plan_with_residual_binding;
+
+        let plan = iov_plan_with_residual_binding(TRUTH.0, TRUTH.1, TRUTH.2, TRUTH.3, TRUTH.4);
+        let population = synthetic_cohort(&plan, 8);
+        let policy = policy();
+        let config = crate::occasion_fit::OccasionFitConfig {
+            fit: crate::FitConfig {
+                max_iterations: 100,
+                ..fit_config(OccasionInnerTreatment::WarmStartWithPredictor).fit
+            },
+            ..fit_config(OccasionInnerTreatment::WarmStartWithPredictor)
+        };
+        let fit =
+            fit_trust_region_occasion_experimental(&plan, &population, &policy, &config).unwrap();
+        assert!(fit.converged, "{:?}", fit.iterations.last());
+        let package = package_for(&plan);
+        let report = estimate_occasion_parameter_uncertainty(
+            &package,
+            &fit,
+            &population,
+            &policy,
+            &OccasionParameterUncertaintyRequest::default(),
+        )
+        .unwrap();
+        assert_eq!(report.status, Status::Ok, "{:?}", report.diagnostics);
         let coordinate_covariance = report.coordinate_matrix_summary.covariance.unwrap();
         for (i, row) in coordinate_covariance.iter().enumerate() {
             assert!(
