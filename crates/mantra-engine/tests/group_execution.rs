@@ -270,6 +270,85 @@ fn group_full_nll_at(base: &ExecutableModelPlan, members: &[&SubjectEvents], the
     nll
 }
 
+/// [`group_model`] with `SIGMA` bound to `effect` (issue #81 axis 3 phase 9): `"ETA_CL"` gives a
+/// `Subject`-level binding, `"KAPPA_SITE"` a `Group`-level one.
+fn group_model_with_residual_binding(effect: &str) -> ExecutableModelPlan {
+    let mut model = group_model().model;
+    model
+        .residual_effects
+        .push(mantra_model::ResidualEffectBinding {
+            id: SemanticId("ROG_SIGMA".into()),
+            scale: SemanticId("SIGMA".into()),
+            effect: SemanticId(effect.into()),
+        });
+    model.compile().unwrap()
+}
+
+/// Issue #81 axis 3 phase 9: `group_full_joint_gradient_hessian`'s cross-member reassembly is
+/// pure index bookkeeping around each member's own (now binding-aware)
+/// `conditional_nll_with_group_joint_gradient_hessian` — this checks that reassembly stays correct
+/// with a Group-level binding live, not just that the per-member function does.
+#[test]
+#[allow(clippy::needless_range_loop)]
+fn group_full_joint_gradient_and_hessian_match_finite_differences_with_a_group_level_residual_effect_binding(
+) {
+    let plan = group_model_with_residual_binding("KAPPA_SITE");
+    assert_eq!(
+        plan.residual_effect_bindings[0].level,
+        mantra_model::ResidualEffectLevel::Group(0)
+    );
+    let s1 = subject("s1", [2.4, 0.9]);
+    let s2 = subject("s2", [2.0, 0.7]);
+    let members: Vec<&SubjectEvents> = vec![&s1, &s2];
+    let mut center: Vec<f64> = plan.fixed_log_coordinates();
+    center.extend(plan.residual_log_coordinates());
+    center.extend([0.1, 0.05, -0.08]);
+    let n = center.len();
+    assert_eq!(n, 6);
+
+    let point_x = &center[3..];
+    let (nll, gradient, hessian) =
+        group_full_joint_gradient_hessian(&plan, &members, point_x, solver()).unwrap();
+    assert_eq!(gradient.len(), n);
+    assert!((nll - group_full_nll_at(&plan, &members, &center)).abs() < 1e-9);
+
+    let value_at = |theta: &[f64]| -> f64 { group_full_nll_at(&plan, &members, theta) };
+    let step = 1e-5;
+    for i in 0..n {
+        let mut plus = center.clone();
+        plus[i] += step;
+        let mut minus = center.clone();
+        minus[i] -= step;
+        let fd = (value_at(&plus) - value_at(&minus)) / (2.0 * step);
+        assert!(
+            (gradient[i] - fd).abs() < 1e-5 * (1.0 + fd.abs()),
+            "gradient[{i}] = {} vs finite difference {fd}",
+            gradient[i]
+        );
+    }
+    let step2 = 1e-4;
+    for i in 0..n {
+        for j in 0..n {
+            let mut values = [0.0; 4];
+            for (slot, (di, dj)) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)]
+                .into_iter()
+                .enumerate()
+            {
+                let mut theta = center.clone();
+                theta[i] += di * step2;
+                theta[j] += dj * step2;
+                values[slot] = value_at(&theta);
+            }
+            let fd = (values[0] - values[1] - values[2] + values[3]) / (4.0 * step2 * step2);
+            assert!(
+                (hessian[i][j] - fd).abs() < 2e-3 * (1.0 + fd.abs()),
+                "hessian[{i}][{j}] = {} vs finite difference {fd}",
+                hessian[i][j]
+            );
+        }
+    }
+}
+
 #[test]
 #[allow(clippy::needless_range_loop)]
 fn group_full_joint_gradient_and_hessian_match_finite_differences_including_fixed_and_residual() {
