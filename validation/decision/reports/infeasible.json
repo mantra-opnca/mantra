@@ -1,0 +1,719 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "ed53c3b4cb522cea5ab9e3a955707ba14bd37e40898cc8242ba02e8a46bb2f2f",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            5.0,
+            10.0,
+            20.0,
+            40.0,
+            80.0,
+            120.0
+          ]
+        },
+        "unit": "mg"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "maximize_cmax",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "metric_summary",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "maximum"
+            }
+          },
+          "summary": "mean"
+        },
+        "direction": "maximize"
+      },
+      {
+        "id": "minimum_auc",
+        "role": "hard_constraint",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "metric_summary",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "summary": "minimum"
+        },
+        "relation": ">=",
+        "bound": 20.0
+      },
+      {
+        "id": "maximum_trough",
+        "role": "hard_constraint",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "metric_summary",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "before"
+            },
+            "metric": {
+              "kind": "value_at_time",
+              "time": 12.0,
+              "event_side": "before"
+            }
+          },
+          "summary": "maximum"
+        },
+        "relation": "<=",
+        "bound": 0.5
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "enumerate",
+      "max_candidates": 100000,
+      "separable": false
+    }
+  },
+  "provenance": {
+    "strategy": "enumerate",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 6,
+    "candidates_failed": 0,
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          5.0
+        ]
+      },
+      "fingerprint": "d253144d05c1031bb987288c033266c2d8afba17add852941ddb8aec5b758b6a",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "maximize_cmax",
+          "role": "objective",
+          "value": 0.5733981019542754,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "minimum_auc",
+          "role": "hard_constraint",
+          "value": 1.1139232071766105,
+          "relation": ">=",
+          "bound": 20.0,
+          "margin": -18.88607679282339,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "maximum_trough",
+          "role": "hard_constraint",
+          "value": 0.04993888053308967,
+          "relation": "<=",
+          "bound": 0.5,
+          "margin": 0.45006111946691035,
+          "satisfied": true,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -0.5733981019542754,
+      "relative_violation": 0.9443038396411694
+    },
+    {
+      "index": 1,
+      "assignment": {
+        "dose": [
+          10.0
+        ]
+      },
+      "fingerprint": "99ff0c30c917cd72746fcb51468f3c4a5ff9c0987f4fcb8e2aa532a0839b5540",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "maximize_cmax",
+          "role": "objective",
+          "value": 1.1467962039085509,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "minimum_auc",
+          "role": "hard_constraint",
+          "value": 2.227846414353221,
+          "relation": ">=",
+          "bound": 20.0,
+          "margin": -17.77215358564678,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "maximum_trough",
+          "role": "hard_constraint",
+          "value": 0.09987776106617934,
+          "relation": "<=",
+          "bound": 0.5,
+          "margin": 0.40012223893382065,
+          "satisfied": true,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -1.1467962039085509,
+      "relative_violation": 0.888607679282339
+    },
+    {
+      "index": 2,
+      "assignment": {
+        "dose": [
+          20.0
+        ]
+      },
+      "fingerprint": "2da7eb81a4d385250d6551095112148c914745fbe9f5cebb78f9c8a2ca2f8c3d",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "maximize_cmax",
+          "role": "objective",
+          "value": 2.2935924078171017,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "minimum_auc",
+          "role": "hard_constraint",
+          "value": 4.455692828706442,
+          "relation": ">=",
+          "bound": 20.0,
+          "margin": -15.544307171293557,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "maximum_trough",
+          "role": "hard_constraint",
+          "value": 0.19975552213235867,
+          "relation": "<=",
+          "bound": 0.5,
+          "margin": 0.3002444778676413,
+          "satisfied": true,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -2.2935924078171017,
+      "relative_violation": 0.7772153585646778
+    },
+    {
+      "index": 3,
+      "assignment": {
+        "dose": [
+          40.0
+        ]
+      },
+      "fingerprint": "5232d29d6f47ce6579cac9405d52fab244354549ae8fbcfa5faae19d10fcf5bd",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "maximize_cmax",
+          "role": "objective",
+          "value": 4.587184815634203,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "minimum_auc",
+          "role": "hard_constraint",
+          "value": 8.911385657412884,
+          "relation": ">=",
+          "bound": 20.0,
+          "margin": -11.088614342587116,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "maximum_trough",
+          "role": "hard_constraint",
+          "value": 0.39951104426471734,
+          "relation": "<=",
+          "bound": 0.5,
+          "margin": 0.10048895573528266,
+          "satisfied": true,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -4.587184815634203,
+      "relative_violation": 0.5544307171293558
+    },
+    {
+      "index": 4,
+      "assignment": {
+        "dose": [
+          80.0
+        ]
+      },
+      "fingerprint": "593aaa0f8fca44e6234e0f22ab3afa97a4ebb7c005e1feb2532aae3c009b8fc1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "maximize_cmax",
+          "role": "objective",
+          "value": 9.174369631268407,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "minimum_auc",
+          "role": "hard_constraint",
+          "value": 17.82277131482577,
+          "relation": ">=",
+          "bound": 20.0,
+          "margin": -2.1772286851742315,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "maximum_trough",
+          "role": "hard_constraint",
+          "value": 0.7990220885294347,
+          "relation": "<=",
+          "bound": 0.5,
+          "margin": -0.2990220885294347,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -9.174369631268407,
+      "relative_violation": 0.7069056113175809
+    },
+    {
+      "index": 5,
+      "assignment": {
+        "dose": [
+          120.0
+        ]
+      },
+      "fingerprint": "954d8e65f2aa7a543b49b865966d374ea138e9ab29e21d695faf3ea908aea171",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "maximize_cmax",
+          "role": "objective",
+          "value": 13.761554446902608,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "minimum_auc",
+          "role": "hard_constraint",
+          "value": 26.73415697223864,
+          "relation": ">=",
+          "bound": 20.0,
+          "margin": 6.73415697223864,
+          "satisfied": true,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        },
+        {
+          "id": "maximum_trough",
+          "role": "hard_constraint",
+          "value": 1.198533132794152,
+          "relation": "<=",
+          "bound": 0.5,
+          "margin": -0.698533132794152,
+          "satisfied": false,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": false,
+      "cost": -13.761554446902608,
+      "relative_violation": 1.397066265588304
+    }
+  ],
+  "selection": {
+    "status": "infeasible",
+    "least_infeasible": [
+      3,
+      4,
+      2,
+      1,
+      0
+    ],
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  }
+}

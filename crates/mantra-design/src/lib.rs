@@ -1,0 +1,107 @@
+//! Decision analysis over a fitted model (issue #66): choose an intervention (dose amount,
+//! interval, lag, a banded dosing policy) that meets declared exposure/response targets.
+//!
+//! A decision is *applied to an event scenario*; it is not a model parameter and not a random
+//! effect, so the scientific model's hash is unchanged by any decision request. Candidates are
+//! materialised into ordinary event documents, scored with the #64 derived-metric layer, and
+//! reported with their own fingerprints, every criterion value, its margin, and structured
+//! failures.
+
+mod bind;
+mod evaluate;
+mod factor;
+pub mod report;
+pub mod request;
+
+pub use report::{
+    Assignment, BandDpResult, BindingSummary, CandidateResult, CandidateStatus, CriterionResult,
+    DecisionProvenance, DecisionReport, Denominators, GroupTable, Selection, SelectionStatus,
+    DECISION_REPORT_SCHEMA,
+};
+pub use request::{
+    BandDpSpec, Combination, Condition, Criterion, DecisionDomain, DecisionKind, DecisionRequest,
+    DecisionVariable, Direction, DoseSelector, ErrorKind, ErrorReduction, MetricRef, OrderedBands,
+    ParameterTreatment, Relation, Role, Scope, Statistic, Strategy, Summary,
+    DECISION_REQUEST_SCHEMA,
+};
+
+use evaluate::{enumerate_assignments, select, Context};
+use mantra_data::{
+    canonical_hash, compile_event_document, scenario_fingerprint, CanonicalEventDocument,
+};
+use mantra_model::{ExecutableModelPlan, RuntimePolicy};
+use mantra_types::Result;
+
+/// Runs a decision request against a compiled plan and a template event scenario.
+///
+/// `model_hash` is the package's semantic hash; it is echoed, never recomputed from the request.
+pub fn run_decision(
+    plan: &ExecutableModelPlan,
+    template: &CanonicalEventDocument,
+    request: &DecisionRequest,
+    policy: &RuntimePolicy,
+    model_hash: &str,
+) -> Result<DecisionReport> {
+    let ctx = Context::build(plan, template, request, policy, model_hash)?;
+    let template_fingerprint = scenario_fingerprint(&compile_event_document(template)?)?;
+
+    let mut group_tables = Vec::new();
+    let mut band_dp = None;
+    let (candidates, selection, strategy_name) = match &request.strategy {
+        Strategy::Enumerate {
+            max_candidates,
+            separable,
+        } => {
+            if *separable {
+                let (candidates, selection, tables) = factor::separable_enumeration(&ctx)?;
+                group_tables = tables;
+                (candidates, selection, "enumerate_separable")
+            } else {
+                let assignments =
+                    enumerate_assignments(&ctx.assignment_arities(), *max_candidates)?;
+                let candidates: Vec<CandidateResult> = assignments
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, assignment)| ctx.evaluate_candidate(index, assignment))
+                    .collect();
+                let selection = select(&ctx, &candidates);
+                (candidates, selection, "enumerate")
+            }
+        }
+        Strategy::OrderedBandDp(spec) => {
+            let (candidates, selection, result) = factor::ordered_band_dp(&ctx, spec)?;
+            band_dp = Some(result);
+            (candidates, selection, "ordered_band_dp")
+        }
+        Strategy::Optimize | Strategy::Scan => unreachable!("rejected by Context::build"),
+    };
+
+    let failed = candidates
+        .iter()
+        .filter(|c| c.status == CandidateStatus::Failed)
+        .count();
+    Ok(DecisionReport {
+        schema_version: DECISION_REPORT_SCHEMA.to_string(),
+        model_id: plan.model.id.clone(),
+        model_hash: model_hash.to_string(),
+        template_fingerprint,
+        request_hash: canonical_hash(request)?,
+        request: request.clone(),
+        provenance: DecisionProvenance {
+            strategy: strategy_name.to_string(),
+            parameter_treatment: "conditional_point_estimate".into(),
+            combination: format!("{:?}", request.combination),
+            population: format!("{:?}", request.population),
+            candidates_attempted: candidates.len(),
+            candidates_failed: failed,
+            threads: policy.num_threads.unwrap_or(0),
+            note: "Model-informed decision evidence conditional on the fitted point estimate, the \
+declared scenario and the declared population treatment; not a prescribing recommendation."
+                .into(),
+        },
+        candidates,
+        selection,
+        group_tables,
+        band_dp,
+    })
+}

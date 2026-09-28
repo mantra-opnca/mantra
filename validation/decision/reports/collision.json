@@ -1,0 +1,117 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "6c5eac87972b56073f7e518e919397e8884ab57be8d0f5cd2f86ba7ad0264346",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "second_dose_time",
+        "kind": "event_time",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            0.0,
+            6.0
+          ]
+        },
+        "unit": "h"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "auc_target",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 12.0,
+          "reduction": "rmse"
+        }
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "enumerate",
+      "max_candidates": 100000,
+      "separable": false
+    }
+  },
+  "provenance": {
+    "strategy": "enumerate",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 2,
+    "candidates_failed": 2,
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "second_dose_time": [
+          0.0
+        ]
+      },
+      "status": "failed",
+      "failure": "materialisation: validation error: subject child-01 has duplicate explicit event order at time 0",
+      "bindings": [],
+      "criteria": [],
+      "feasible": false
+    },
+    {
+      "index": 1,
+      "assignment": {
+        "second_dose_time": [
+          6.0
+        ]
+      },
+      "status": "failed",
+      "failure": "materialisation: validation error: subject child-01 has duplicate explicit event order at time 6",
+      "bindings": [],
+      "criteria": [],
+      "feasible": false
+    }
+  ],
+  "selection": {
+    "status": "no_evaluable_candidate",
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  }
+}

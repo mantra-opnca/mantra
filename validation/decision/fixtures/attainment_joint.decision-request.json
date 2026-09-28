@@ -1,0 +1,142 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "dose",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "discrete",
+        "values": [
+          20.0,
+          30.0,
+          40.0,
+          60.0,
+          80.0,
+          120.0
+        ]
+      },
+      "unit": "mg"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "joint_attainment",
+      "role": "objective",
+      "direction": "maximize",
+      "statistic": {
+        "kind": "attainment",
+        "conditions": [
+          {
+            "metric": {
+              "target": {
+                "endpoint": "DV"
+              },
+              "trajectory": {
+                "kind": "continuous_prediction",
+                "window": {
+                  "start": 0.0,
+                  "end": 12.0
+                },
+                "event_side": "after"
+              },
+              "metric": {
+                "kind": "integral"
+              }
+            },
+            "relation": ">=",
+            "value": 12.0
+          },
+          {
+            "metric": {
+              "target": {
+                "endpoint": "DV"
+              },
+              "trajectory": {
+                "kind": "continuous_prediction",
+                "window": {
+                  "start": 0.0,
+                  "end": 12.0
+                },
+                "event_side": "after"
+              },
+              "metric": {
+                "kind": "maximum"
+              }
+            },
+            "relation": "<=",
+            "value": 3.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "auc_marginal",
+      "role": "report",
+      "statistic": {
+        "kind": "attainment",
+        "conditions": [
+          {
+            "metric": {
+              "target": {
+                "endpoint": "DV"
+              },
+              "trajectory": {
+                "kind": "continuous_prediction",
+                "window": {
+                  "start": 0.0,
+                  "end": 12.0
+                },
+                "event_side": "after"
+              },
+              "metric": {
+                "kind": "integral"
+              }
+            },
+            "relation": ">=",
+            "value": 12.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "cmax_marginal",
+      "role": "report",
+      "statistic": {
+        "kind": "attainment",
+        "conditions": [
+          {
+            "metric": {
+              "target": {
+                "endpoint": "DV"
+              },
+              "trajectory": {
+                "kind": "continuous_prediction",
+                "window": {
+                  "start": 0.0,
+                  "end": 12.0
+                },
+                "event_side": "after"
+              },
+              "metric": {
+                "kind": "maximum"
+              }
+            },
+            "relation": "<=",
+            "value": 3.0
+          }
+        ]
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "enumerate"
+  },
+  "population": {
+    "kind": "population",
+    "draws": 300,
+    "seed": 20260928
+  }
+}

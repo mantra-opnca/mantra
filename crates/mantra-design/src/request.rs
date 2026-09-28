@@ -1,0 +1,390 @@
+//! The `mantra.decision-request/v1alpha1` request contract (issue #66): decision variables and
+//! how they bind into event fields, the criteria a candidate is scored against, and the search
+//! strategy. A decision request is a detachable analysis artifact — it never edits the scientific
+//! model (its hash is unchanged) and a decision is never a model parameter.
+
+use mantra_engine::derived_metrics::{
+    EndpointTarget, MetricKind, NumericsPolicy, PeriodicRegimen, PopulationSpec, TrajectorySpec,
+};
+use mantra_types::SubjectId;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+pub const DECISION_REQUEST_SCHEMA: &str = "mantra.decision-request/v1alpha1";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionRequest {
+    pub schema_version: String,
+    pub decisions: Vec<DecisionVariable>,
+    pub criteria: Vec<Criterion>,
+    /// How the per-subject realisations that criteria reduce are produced (#64's population
+    /// layer). One choice for the whole request: every criterion of a candidate reads the same
+    /// declared subjects and draws.
+    #[serde(default)]
+    pub population: PopulationSpec,
+    #[serde(default)]
+    pub numerics: NumericsPolicy,
+    #[serde(default)]
+    pub parameter_treatment: ParameterTreatment,
+    #[serde(default)]
+    pub combination: Combination,
+    pub strategy: Strategy,
+}
+
+/// Which epistemic treatment of the fitted parameters the criteria use. Only the conditional
+/// point estimate is implemented; the others are an explicit `Unsupported` rather than a silent
+/// fallback (issue #66, stage 5).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ParameterTreatment {
+    #[default]
+    ConditionalPointEstimate,
+    ExpectedOverParameterDraws,
+    WorstCaseOverDraws,
+    ScenarioSet,
+}
+
+/// One chosen quantity applied to an event scenario. Not a model parameter and not a random
+/// effect: it is *chosen*, not inferred.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionVariable {
+    pub id: String,
+    pub kind: DecisionKind,
+    pub selector: DoseSelector,
+    pub domain: DecisionDomain,
+    pub unit: String,
+    /// When present the variable is a deployable `ordered_bands` policy: one value of the domain
+    /// per covariate band, instead of one shared value. The band of a subject is the number of
+    /// cutpoints that are `<=` its covariate value (band `k` is `[cutpoint[k-1], cutpoint[k])`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bands: Option<OrderedBands>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DecisionKind {
+    /// The `amount` of each matched dose record.
+    EventAmount,
+    /// The `time` of each matched dose record.
+    EventTime,
+    /// The `lag` of each matched dose record.
+    EventLag,
+    /// The dosing interval: the k-th matched dose of a subject (in execution order) is placed at
+    /// `time_0 + k * interval`, `time_0` being the subject's first matched dose.
+    DoseInterval,
+    /// Continuous-only kinds (rate/duration consistency rules, fractions, policy coefficients)
+    /// belong to the decision-sensitivity stage and are rejected explicitly.
+    InfusionRate,
+    InfusionDuration,
+}
+
+/// Stable selection semantics — dose tags, subject ids — never an array position. A selector
+/// that matches nothing is an error.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DoseSelector {
+    /// Every dose record of every subject; must be asked for explicitly.
+    AllDoses,
+    /// Every dose record carrying `tag = level`.
+    DoseTag { tag: String, level: String },
+    /// Every dose record of the listed subjects.
+    Subjects { subjects: Vec<SubjectId> },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DecisionDomain {
+    /// An explicit set of admissible values (tablet strengths, intervals, ...). A discrete
+    /// choice is never relaxed to a continuous value and rounded.
+    Discrete { values: Vec<f64> },
+    /// Accepted by the schema, rejected at run time until decision sensitivities and the
+    /// geometry-aware optimizer exist (issue #66, stages 3-4).
+    Continuous {
+        lower: f64,
+        upper: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        initial: Option<f64>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OrderedBands {
+    /// A declared numeric, time-invariant covariate.
+    pub covariate: String,
+    /// Strictly increasing, finite.
+    pub cutpoints: Vec<f64>,
+}
+
+impl OrderedBands {
+    pub fn band_count(&self) -> usize {
+        self.cutpoints.len() + 1
+    }
+
+    pub fn band_of(&self, value: f64) -> usize {
+        self.cutpoints.iter().filter(|cut| **cut <= value).count()
+    }
+}
+
+/// Which realisations a criterion reduces over.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Scope {
+    #[default]
+    All,
+    Subjects {
+        subjects: Vec<SubjectId>,
+    },
+    /// The subjects a banded decision assigns to band `index`.
+    Band {
+        decision: String,
+        index: usize,
+    },
+    /// The subjects with at least one dose record carrying `tag = level`.
+    DoseTag {
+        tag: String,
+        level: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// Ranked by the declared combination rule.
+    Objective,
+    /// Must hold for a candidate to be feasible.
+    HardConstraint,
+    /// Adds `penalty_weight * violation / scale` to the objective; never silently discarded.
+    SoftConstraint,
+    /// Evaluated and reported for every candidate — value, denominators — but never ranks,
+    /// penalises or excludes one. For marginal rates reported beside a joint attainment, say.
+    Report,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    Minimize,
+    Maximize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Relation {
+    #[serde(rename = ">=")]
+    GreaterEqual,
+    #[serde(rename = "<=")]
+    LessEqual,
+}
+
+impl Relation {
+    pub fn holds(self, value: f64, bound: f64) -> bool {
+        match self {
+            Self::GreaterEqual => value >= bound,
+            Self::LessEqual => value <= bound,
+        }
+    }
+
+    /// Non-negative violation (0 when satisfied).
+    pub fn violation(self, value: f64, bound: f64) -> f64 {
+        match self {
+            Self::GreaterEqual => (bound - value).max(0.0),
+            Self::LessEqual => (value - bound).max(0.0),
+        }
+    }
+
+    /// Signed margin: positive when satisfied.
+    pub fn margin(self, value: f64, bound: f64) -> f64 {
+        match self {
+            Self::GreaterEqual => value - bound,
+            Self::LessEqual => bound - value,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Criterion {
+    pub id: String,
+    pub role: Role,
+    #[serde(default)]
+    pub scope: Scope,
+    pub statistic: Statistic,
+    /// Objectives only. Defaults to `minimize` for `target_loss`; required for the others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<Direction>,
+    /// Constraints only: the constraint is `statistic <relation> bound`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relation: Option<Relation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bound: Option<f64>,
+    /// Weighted combination (objectives) or soft-constraint penalty weight. Recorded either way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f64>,
+    /// Scale that makes heterogeneous criteria commensurable in a weighted combination or a soft
+    /// penalty; recorded, never inferred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
+    /// Lexicographic combination: lower numbers rank first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<u32>,
+    /// Lexicographic combination: values within this tolerance of the best tie, so the next
+    /// priority decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tie_tolerance: Option<f64>,
+}
+
+/// A metric definition: the primitive #64 metric plus the endpoint/trajectory it is read from.
+/// Each criterion carries its own, so criteria may use different endpoints and windows; criteria
+/// sharing an identical trajectory share one #64 evaluation of the same candidate scenario.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MetricRef {
+    pub target: EndpointTarget,
+    pub trajectory: TrajectorySpec,
+    pub metric: MetricKind,
+    /// Repeated-dosing steady-state cycle (#64 stage 3). It *replaces* the scenario's dosing, so
+    /// no decision can bind into it in this stage; accepted only when the request has no
+    /// decisions binding to dose records.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regimen: Option<PeriodicRegimen>,
+}
+
+/// The per-realisation error of a metric against a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorKind {
+    /// `m - target`.
+    Absolute,
+    /// `(m - target) / target`.
+    Relative,
+    /// `ln(m / target)`; needs `m > 0`.
+    LogRatio,
+}
+
+/// Population reduction of the per-realisation errors. Applied to *each* realisation's error
+/// before summarising: `E[loss(metric_i)]`, never `loss(metric(mean curve))`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorReduction {
+    /// `sqrt(mean(error^2))`.
+    Rmse,
+    /// `mean(error^2)`.
+    MeanSquaredError,
+    /// `mean(|error|)`.
+    MeanAbsoluteError,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Summary {
+    Mean,
+    Median,
+    Minimum,
+    Maximum,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Condition {
+    pub metric: MetricRef,
+    pub relation: Relation,
+    pub value: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+/// The scalar a criterion reduces its scope's realisations to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Statistic {
+    TargetLoss {
+        metric: MetricRef,
+        error: ErrorKind,
+        target: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<String>,
+        reduction: ErrorReduction,
+    },
+    MetricSummary {
+        metric: MetricRef,
+        summary: Summary,
+    },
+    /// The fraction of scope realisations for which *every* condition holds — evaluated per
+    /// realisation before the fraction is taken, so a joint attainment (several conditions) is
+    /// not inferable from the marginal rates (one condition each). A failed or non-evaluable
+    /// realisation stays in the denominator as not attaining.
+    Attainment {
+        conditions: Vec<Condition>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Combination {
+    /// Exactly one objective, subject to every hard constraint (soft penalties are added to it).
+    #[default]
+    ConstrainedObjective,
+    /// `sum(weight_i * cost_i / scale_i)` over objectives, plus soft penalties.
+    Weighted,
+    /// Objectives ranked by `priority`, ties within `tie_tolerance`.
+    Lexicographic,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Strategy {
+    /// Exact enumeration of every discrete assignment.
+    Enumerate {
+        /// Guard on the size of the Cartesian product; exceeding it is an error, not a
+        /// truncation.
+        #[serde(default = "default_max_candidates")]
+        max_candidates: usize,
+        /// Evaluate every value of one banded decision on every subject once and select each
+        /// band's value independently. Valid only for an additive per-subject loss; anything
+        /// else is rejected with the reason.
+        #[serde(default)]
+        separable: bool,
+    },
+    /// Exact dynamic programming over contiguous covariate bands for one banded decision (not
+    /// the published fixed-band method): chooses the cutpoints and the per-band values.
+    OrderedBandDp(BandDpSpec),
+    /// Not implemented in this stage.
+    Optimize,
+    Scan,
+}
+
+fn default_max_candidates() -> usize {
+    100_000
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BandDpSpec {
+    /// The banded decision whose cutpoints are chosen; its `bands.cutpoints` are ignored except
+    /// for the number of bands (`cutpoints.len() + 1`, an upper bound if `allow_fewer_bands`).
+    pub decision: String,
+    /// Minimum subjects per band.
+    #[serde(default = "default_min_group_size")]
+    pub min_group_size: usize,
+    /// Require non-decreasing values across ascending bands.
+    #[serde(default)]
+    pub monotone_nondecreasing: bool,
+    #[serde(default)]
+    pub allow_fewer_bands: bool,
+    /// Covariate values a band may start at (a cutpoint is one of them). Empty means every
+    /// distinct covariate value except the smallest. A coarse grid keeps the O(K U^2 D) DP small
+    /// for large populations.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cutpoint_candidates: Vec<f64>,
+    /// Applies when the criteria are not an additive per-subject loss (so segment costs would be
+    /// invalid): brute-force search over cutpoint subsets x values with the full candidate
+    /// evaluator, allowed up to this many candidates. Absent means such a request is rejected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_max_candidates: Option<usize>,
+}
+
+fn default_min_group_size() -> usize {
+    1
+}

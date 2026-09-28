@@ -1,0 +1,2280 @@
+{
+  "$defs": {
+    "BandDpResult": {
+      "additionalProperties": false,
+      "properties": {
+        "additive_total": {
+          "format": "double",
+          "type": "number"
+        },
+        "assembled_candidate": {
+          "description": "Index into `candidates` of the assembled candidate, fully re-evaluated by the ordinary\ncandidate evaluator (an independent check of the DP's own arithmetic).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "band_sizes": {
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "bands": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cutpoint_candidates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cutpoints": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "reduced_loss": {
+          "description": "The additive objective the DP minimised: the sum over all realisations of the per-\nrealisation loss (squared error, or absolute error), then reduced as the criterion says.",
+          "format": "double",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "decision",
+        "bands",
+        "cutpoints",
+        "values",
+        "band_sizes",
+        "reduced_loss",
+        "additive_total",
+        "assembled_candidate",
+        "cutpoint_candidates",
+        "note"
+      ],
+      "type": "object"
+    },
+    "BindingSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "type": "string"
+        },
+        "records_rewritten": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source_rows": {
+          "description": "Original source rows of the rewritten records (lineage); capped, see `truncated`.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "decision",
+        "records_rewritten",
+        "subjects",
+        "source_rows",
+        "truncated"
+      ],
+      "type": "object"
+    },
+    "BoundaryConvention": {
+      "description": "Whether an exact-equality boundary counts as \"above\"/\"below\" a threshold: `Strict` requires\n`value > threshold` (resp. `<`); `NonStrict` accepts `value >= threshold` (resp. `<=`).",
+      "enum": [
+        "strict",
+        "non_strict"
+      ],
+      "type": "string"
+    },
+    "BurnInPolicy": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A finite repeated-dose simulation, reported as such and never called converged steady\nstate.",
+          "properties": {
+            "count": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "fixed_cycles",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Compares the complete component state at the same phase of successive cycles under a\ndeclared scaled norm; endpoint equality alone is insufficient because hidden compartments\ncan differ.",
+          "properties": {
+            "absolute_tolerance": {
+              "format": "double",
+              "type": "number"
+            },
+            "consecutive_cycles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "periodic_convergence",
+              "type": "string"
+            },
+            "maximum_cycles": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "relative_tolerance": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "absolute_tolerance",
+            "relative_tolerance",
+            "consecutive_cycles",
+            "maximum_cycles"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CandidateResult": {
+      "additionalProperties": false,
+      "properties": {
+        "assignment": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "bindings": {
+          "items": {
+            "$ref": "#/$defs/BindingSummary"
+          },
+          "type": "array"
+        },
+        "cost": {
+          "description": "Combined objective cost (lower is better): `constrained_objective`/`weighted`, including\nsoft penalties. Absent when not evaluable.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cost_vector": {
+          "description": "Lexicographic combination: the cost of each objective in priority order.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/CriterionResult"
+          },
+          "type": "array"
+        },
+        "failure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "feasible": {
+          "description": "Every hard constraint holds (and every criterion was evaluable).",
+          "type": "boolean"
+        },
+        "fingerprint": {
+          "description": "`scenario_fingerprint` of the materialized candidate scenario.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "index": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relative_violation": {
+          "description": "Sum over hard constraints of `violation / max(|bound|, 1e-12)`; 0 when feasible. Ranks\ninfeasible candidates.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/CandidateStatus"
+        }
+      },
+      "required": [
+        "index",
+        "assignment",
+        "status",
+        "bindings",
+        "criteria",
+        "feasible"
+      ],
+      "type": "object"
+    },
+    "CandidateStatus": {
+      "oneOf": [
+        {
+          "const": "evaluated",
+          "description": "Every criterion could be evaluated.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "The candidate could not be materialized or run, or some criterion was not evaluable\n(`failure` says which). It stays in the report and in the attempted count.",
+          "type": "string"
+        }
+      ]
+    },
+    "CensoringPolicy": {
+      "oneOf": [
+        {
+          "const": "keep_value",
+          "description": "Use the drawn value as if uncensored; the count is still reported.",
+          "type": "string"
+        },
+        {
+          "const": "fail_realisation",
+          "description": "Any censored sample makes the realisation's metrics `censored_realisation` (no value).",
+          "type": "string"
+        },
+        {
+          "const": "drop_flagged",
+          "description": "Remove censored samples from the schedule before reducing; the count is reported.",
+          "type": "string"
+        }
+      ]
+    },
+    "Combination": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Exactly one objective, subject to every hard constraint (soft penalties are added to it).",
+          "properties": {
+            "kind": {
+              "const": "constrained_objective",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`sum(weight_i * cost_i / scale_i)` over objectives, plus soft penalties.",
+          "properties": {
+            "kind": {
+              "const": "weighted",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objectives ranked by `priority`, ties within `tie_tolerance`.",
+          "properties": {
+            "kind": {
+              "const": "lexicographic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "$ref": "#/$defs/MetricRef"
+        },
+        "relation": {
+          "$ref": "#/$defs/Relation"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "metric",
+        "relation",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Criterion": {
+      "additionalProperties": false,
+      "properties": {
+        "bound": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Direction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Objectives only. Defaults to `minimize` for `target_loss`; required for the others."
+        },
+        "id": {
+          "type": "string"
+        },
+        "priority": {
+          "description": "Lexicographic combination: lower numbers rank first.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Relation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Constraints only: the constraint is `statistic <relation> bound`."
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "scale": {
+          "description": "Scale that makes heterogeneous criteria commensurable in a weighted combination or a soft\npenalty; recorded, never inferred.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope",
+          "default": {
+            "kind": "all"
+          }
+        },
+        "statistic": {
+          "$ref": "#/$defs/Statistic"
+        },
+        "tie_tolerance": {
+          "description": "Lexicographic combination: values within this tolerance of the best tie, so the next\npriority decides.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight": {
+          "description": "Weighted combination (objectives) or soft-constraint penalty weight. Recorded either way.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "statistic"
+      ],
+      "type": "object"
+    },
+    "CriterionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "bound": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "denominators": {
+          "$ref": "#/$defs/Denominators"
+        },
+        "id": {
+          "type": "string"
+        },
+        "margin": {
+          "description": "Signed distance to the bound; positive when satisfied.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "not_evaluable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "penalty": {
+          "description": "Soft constraints: the penalty added to the objective.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Relation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "satisfied": {
+          "description": "Constraints only.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "denominators"
+      ],
+      "type": "object"
+    },
+    "CrossingDirection": {
+      "enum": [
+        "rising",
+        "falling",
+        "either"
+      ],
+      "type": "string"
+    },
+    "DecisionDomain": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An explicit set of admissible values (tablet strengths, intervals, ...). A discrete\nchoice is never relaxed to a continuous value and rounded.",
+          "properties": {
+            "kind": {
+              "const": "discrete",
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Accepted by the schema, rejected at run time until decision sensitivities and the\ngeometry-aware optimizer exist (issue #66, stages 3-4).",
+          "properties": {
+            "initial": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "continuous",
+              "type": "string"
+            },
+            "lower": {
+              "format": "double",
+              "type": "number"
+            },
+            "upper": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "lower",
+            "upper"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DecisionKind": {
+      "oneOf": [
+        {
+          "enum": [
+            "infusion_duration"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "event_amount",
+          "description": "The `amount` of each matched dose record.",
+          "type": "string"
+        },
+        {
+          "const": "event_time",
+          "description": "The `time` of each matched dose record.",
+          "type": "string"
+        },
+        {
+          "const": "event_lag",
+          "description": "The `lag` of each matched dose record.",
+          "type": "string"
+        },
+        {
+          "const": "dose_interval",
+          "description": "The dosing interval: the k-th matched dose of a subject (in execution order) is placed at\n`time_0 + k * interval`, `time_0` being the subject's first matched dose.",
+          "type": "string"
+        },
+        {
+          "const": "infusion_rate",
+          "description": "Continuous-only kinds (rate/duration consistency rules, fractions, policy coefficients)\nbelong to the decision-sensitivity stage and are rejected explicitly.",
+          "type": "string"
+        }
+      ]
+    },
+    "DecisionProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "candidates_attempted": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "candidates_failed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "combination": {
+          "type": "string"
+        },
+        "note": {
+          "description": "Plain statement of what this run is and is not.",
+          "type": "string"
+        },
+        "parameter_treatment": {
+          "type": "string"
+        },
+        "population": {
+          "description": "The #64 population layer every criterion read.",
+          "type": "string"
+        },
+        "strategy": {
+          "type": "string"
+        },
+        "threads": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "strategy",
+        "parameter_treatment",
+        "combination",
+        "population",
+        "candidates_attempted",
+        "candidates_failed",
+        "threads",
+        "note"
+      ],
+      "type": "object"
+    },
+    "DecisionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "combination": {
+          "$ref": "#/$defs/Combination",
+          "default": {
+            "kind": "constrained_objective"
+          }
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/Criterion"
+          },
+          "type": "array"
+        },
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/DecisionVariable"
+          },
+          "type": "array"
+        },
+        "numerics": {
+          "$ref": "#/$defs/NumericsPolicy",
+          "default": {
+            "absolute_tolerance": 1e-8,
+            "maximum_refinements": 20,
+            "relative_tolerance": 1e-6
+          }
+        },
+        "parameter_treatment": {
+          "$ref": "#/$defs/ParameterTreatment",
+          "default": "conditional_point_estimate"
+        },
+        "population": {
+          "$ref": "#/$defs/PopulationSpec",
+          "default": {
+            "kind": "typical"
+          },
+          "description": "How the per-subject realisations that criteria reduce are produced (#64's population\nlayer). One choice for the whole request: every criterion of a candidate reads the same\ndeclared subjects and draws."
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "strategy": {
+          "$ref": "#/$defs/Strategy"
+        }
+      },
+      "required": [
+        "schema_version",
+        "decisions",
+        "criteria",
+        "strategy"
+      ],
+      "type": "object"
+    },
+    "DecisionVariable": {
+      "additionalProperties": false,
+      "description": "One chosen quantity applied to an event scenario. Not a model parameter and not a random\neffect: it is *chosen*, not inferred.",
+      "properties": {
+        "bands": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OrderedBands"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When present the variable is a deployable `ordered_bands` policy: one value of the domain\nper covariate band, instead of one shared value. The band of a subject is the number of\ncutpoints that are `<=` its covariate value (band `k` is `[cutpoint[k-1], cutpoint[k])`)."
+        },
+        "domain": {
+          "$ref": "#/$defs/DecisionDomain"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/DecisionKind"
+        },
+        "selector": {
+          "$ref": "#/$defs/DoseSelector"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "selector",
+        "domain",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "Denominators": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluated": {
+          "description": "Realisations that produced a typed result.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "description": "Realisations whose evaluation errored.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "not_ok": {
+          "description": "Evaluated realisations whose metric status was not `ok` (no value).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requested": {
+          "description": "Every planned realisation in the criterion's scope.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "summarised": {
+          "description": "Realisations that entered the statistic (`requested` for an attainment fraction).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "requested",
+        "evaluated",
+        "failed",
+        "not_ok",
+        "summarised"
+      ],
+      "type": "object"
+    },
+    "Direction": {
+      "enum": [
+        "minimize",
+        "maximize"
+      ],
+      "type": "string"
+    },
+    "DoseAdministration": {
+      "description": "The scientific administration route of a canonical dose. Whether an IV dose is\ninstantaneous or finite-duration is determined by its common amount/rate/duration\nfields, not by a different event kind.",
+      "enum": [
+        "iv",
+        "extravascular"
+      ],
+      "type": "string"
+    },
+    "DoseSelector": {
+      "description": "Stable selection semantics — dose tags, subject ids — never an array position. A selector\nthat matches nothing is an error.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every dose record of every subject; must be asked for explicitly.",
+          "properties": {
+            "kind": {
+              "const": "all_doses",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every dose record carrying `tag = level`.",
+          "properties": {
+            "kind": {
+              "const": "dose_tag",
+              "type": "string"
+            },
+            "level": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "tag",
+            "level"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every dose record of the listed subjects.",
+          "properties": {
+            "kind": {
+              "const": "subjects",
+              "type": "string"
+            },
+            "subjects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "subjects"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EndpointTarget": {
+      "additionalProperties": false,
+      "description": "A declared compiled endpoint id, generic across PK and PD: a PD response must be declared as\nan endpoint before it can be analysed. No PK-specific concentration accessor exists anywhere\nin this module.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Scale"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "endpoint"
+      ],
+      "type": "object"
+    },
+    "ErrorKind": {
+      "description": "The per-realisation error of a metric against a target.",
+      "oneOf": [
+        {
+          "const": "absolute",
+          "description": "`m - target`.",
+          "type": "string"
+        },
+        {
+          "const": "relative",
+          "description": "`(m - target) / target`.",
+          "type": "string"
+        },
+        {
+          "const": "log_ratio",
+          "description": "`ln(m / target)`; needs `m > 0`.",
+          "type": "string"
+        }
+      ]
+    },
+    "ErrorReduction": {
+      "description": "Population reduction of the per-realisation errors. Applied to *each* realisation's error\nbefore summarising: `E[loss(metric_i)]`, never `loss(metric(mean curve))`.",
+      "oneOf": [
+        {
+          "const": "rmse",
+          "description": "`sqrt(mean(error^2))`.",
+          "type": "string"
+        },
+        {
+          "const": "mean_squared_error",
+          "description": "`mean(error^2)`.",
+          "type": "string"
+        },
+        {
+          "const": "mean_absolute_error",
+          "description": "`mean(|error|)`.",
+          "type": "string"
+        }
+      ]
+    },
+    "EventSide": {
+      "enum": [
+        "before",
+        "after"
+      ],
+      "type": "string"
+    },
+    "GroupTable": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "loss": {
+          "description": "The objective's reduction over the band's realisations for each value; `None` when some\nrealisation of the band was not evaluable at that value.",
+          "items": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "selected_value": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "subjects": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "values": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "decision",
+        "band",
+        "subjects",
+        "values",
+        "loss"
+      ],
+      "type": "object"
+    },
+    "IndividualEffectSource": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Stage 1: supported.",
+          "properties": {
+            "eta": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "explicit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "eta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stage 1: type exists; rejected as `MantraError::Unsupported` at compute time until a later\nstage wires an EBE lookup.",
+          "properties": {
+            "diagnostics_report": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "ebe",
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "diagnostics_report",
+            "subject"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IntegrationMethod": {
+      "description": "The quadrature behind a continuous-trajectory integral.",
+      "oneOf": [
+        {
+          "const": "adaptive_probe",
+          "description": "Adaptive Simpson refinement over batched trajectory probes, for every kernel. The\nreference definition: the other method must agree with it.",
+          "type": "string"
+        },
+        {
+          "const": "ode_output_integral",
+          "description": "diffsol's own error-controlled output integration (`integrate_out`, `out_atol` =\n`absolute_tolerance`, `out_rtol` = `relative_tolerance`) of the endpoint compartment,\nper segment between event boundaries. `generic_ode` with a diffsol-backed solver only;\nany other kernel, solver or metric is an explicit `Unsupported`. Not available for the\nnoisy `observed_outcome` trajectory (no continuous trajectory to integrate).",
+          "type": "string"
+        }
+      ]
+    },
+    "MetricKind": {
+      "description": "The eight v1 primitive metric kinds (issue #64). Convenience aliases (`auc`, `cmax`, `tmax`,\n`cmin`, `trough`, `nadir`, ...) belong in a CLI/R layer above this type; the report retains\nonly the primitive definition. `AUC(0-inf)`/terminal-slope extrapolation is intentionally\nabsent from v1.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "integral",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "maximum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "minimum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "time_of_maximum",
+              "type": "string"
+            },
+            "tie": {
+              "$ref": "#/$defs/TiePolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "tie"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "time_of_minimum",
+              "type": "string"
+            },
+            "tie": {
+              "$ref": "#/$defs/TiePolicy"
+            }
+          },
+          "required": [
+            "kind",
+            "tie"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "value_at_time",
+              "type": "string"
+            },
+            "time": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "time"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "direction": {
+              "$ref": "#/$defs/CrossingDirection"
+            },
+            "kind": {
+              "const": "first_crossing",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "direction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/BoundaryConvention"
+            },
+            "kind": {
+              "const": "duration_above",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/BoundaryConvention"
+            },
+            "kind": {
+              "const": "duration_below",
+              "type": "string"
+            },
+            "threshold": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`integral / (window.end - window.start)`.",
+          "properties": {
+            "kind": {
+              "const": "time_weighted_average",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MetricRef": {
+      "additionalProperties": false,
+      "description": "A metric definition: the primitive #64 metric plus the endpoint/trajectory it is read from.\nEach criterion carries its own, so criteria may use different endpoints and windows; criteria\nsharing an identical trajectory share one #64 evaluation of the same candidate scenario.",
+      "properties": {
+        "metric": {
+          "$ref": "#/$defs/MetricKind"
+        },
+        "regimen": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PeriodicRegimen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Repeated-dosing steady-state cycle (#64 stage 3). It *replaces* the scenario's dosing, so\nno decision can bind into it in this stage; accepted only when the request has no\ndecisions binding to dose records."
+        },
+        "target": {
+          "$ref": "#/$defs/EndpointTarget"
+        },
+        "trajectory": {
+          "$ref": "#/$defs/TrajectorySpec"
+        }
+      },
+      "required": [
+        "target",
+        "trajectory",
+        "metric"
+      ],
+      "type": "object"
+    },
+    "NumericsPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "absolute_tolerance": {
+          "default": 1e-8,
+          "format": "double",
+          "type": "number"
+        },
+        "integration_method": {
+          "$ref": "#/$defs/IntegrationMethod",
+          "description": "How a continuous-trajectory `integral` / `time_weighted_average` is quadratured (issue #64\nstage 4). It changes the numerical method only, never the estimand; the report echoes it."
+        },
+        "maximum_refinements": {
+          "default": 20,
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "relative_tolerance": {
+          "default": 1e-6,
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "ObservationCensoring": {
+      "additionalProperties": false,
+      "description": "Reporting limits applied to simulated observations, in the endpoint's own (unscaled) units. A\nsimulated value below `lloq` or above `uloq` is a distinct censored state, counted in every\ncertificate; `policy` declares what the metric does with it. Absent limits mean no censoring.",
+      "properties": {
+        "lloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/CensoringPolicy"
+        },
+        "uloq": {
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "policy"
+      ],
+      "type": "object"
+    },
+    "OrderedBands": {
+      "additionalProperties": false,
+      "properties": {
+        "covariate": {
+          "description": "A declared numeric, time-invariant covariate.",
+          "type": "string"
+        },
+        "cutpoints": {
+          "description": "Strictly increasing, finite.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "covariate",
+        "cutpoints"
+      ],
+      "type": "object"
+    },
+    "ParameterTreatment": {
+      "description": "Which epistemic treatment of the fitted parameters the criteria use. Only the conditional\npoint estimate is implemented; the others are an explicit `Unsupported` rather than a silent\nfallback (issue #66, stage 5).",
+      "enum": [
+        "conditional_point_estimate",
+        "expected_over_parameter_draws",
+        "worst_case_over_draws",
+        "scenario_set"
+      ],
+      "type": "string"
+    },
+    "PeriodicRegimen": {
+      "additionalProperties": false,
+      "description": "Stage 3 (issue #64): an analysis-only periodic-regimen specification that repeats one\ncanonical event cycle with period `tau`, lowered to ordinary `Dose`/`Reset` events so dose\nroutes, lags, infusions (a finite-duration `Dose` carries `rate`/`duration`, exactly like any\nother canonical dose — see `EventKind::Dose`'s own doc comment), and event order are not\nreimplemented.\n\nThe regimen *replaces* the scenario's own dosing: an event document that also carries dose or\nreset records is rejected rather than merged, so which doses ran is never ambiguous. Every time\nin the trajectory window, `value_at_time` and a sampled schedule is then **relative to the start\nof the final cycle** (the steady-state cycle for `periodic_convergence`), and every reported\ntime (`time_of_maximum`, `first_crossing`, ...) is relative to it too.",
+      "properties": {
+        "burn_in": {
+          "$ref": "#/$defs/BurnInPolicy"
+        },
+        "cycle": {
+          "items": {
+            "$ref": "#/$defs/RegimenAction"
+          },
+          "type": "array"
+        },
+        "period": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cycle",
+        "period",
+        "burn_in"
+      ],
+      "type": "object"
+    },
+    "PopulationSpec": {
+      "description": "Stage 1 implements `Typical`/`Individual`; `Population`/`ParameterUncertainty` are accepted by\nthe schema now and rejected as `MantraError::Unsupported` at compute time until Stage 2 lands.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Fixed population parameters at their supplied/fit values, all random effects exactly zero,\nno residual noise.",
+          "properties": {
+            "kind": {
+              "const": "typical",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicit typed latent-effect vector or a referenced EBE/mode result; the report states\nits source.",
+          "properties": {
+            "kind": {
+              "const": "individual",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/IndividualEffectSource"
+            }
+          },
+          "required": [
+            "kind",
+            "source"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Draws the supported subject/group/occasion/period effects, computes the metric separately\nfor every draw, then summarizes the *distribution of metrics* — never a metric of the mean\ncurve.",
+          "properties": {
+            "draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "population",
+              "type": "string"
+            },
+            "quantiles": {
+              "default": [],
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "draws"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Uses per-replicate `ExecutableModelPlan`s (issue #24) as an outer draw axis, with the inner\nvariability axis kept separate: the report states `parameter_draw` and `variability_draw`\nids so epistemic parameter uncertainty is never conflated with population variability.",
+          "properties": {
+            "kind": {
+              "const": "parameter_uncertainty",
+              "type": "string"
+            },
+            "quantiles": {
+              "default": [],
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "seed": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "variability_draws": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "variability_draws"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RegimenAction": {
+      "description": "The narrow subset of `mantra_data::EventKind` a regimen cycle may declare: dose administration\nand a full-or-partial reset, mirroring `EventKind::Dose`/`EventKind::Reset`'s own fields\nexactly, plus where in the cycle it happens. Deliberately not a raw `EventKind` reuse:\n`EventKind`'s own `#[derive(Deserialize)]` carries no allow-list (only `EventRecord`'s custom\n`Deserialize` impl restricts which `kind` strings a *document* may name), so embedding it here\nwould let a request author an `occasion_switch` or `analysis_probe` record — exactly the\nauthoring hole those variants are designed never to have.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "administration": {
+              "$ref": "#/$defs/DoseAdministration"
+            },
+            "amount": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "bioavailability": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "duration": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "dose",
+              "type": "string"
+            },
+            "lag": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "offset": {
+              "description": "Time from the start of the cycle, in `[0, period)`.",
+              "format": "double",
+              "type": "number"
+            },
+            "order": {
+              "description": "Explicit order among records at the same instant (see `EventRecord::order`).",
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "rate": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "offset",
+            "administration"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "compartments": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "reset",
+              "type": "string"
+            },
+            "offset": {
+              "format": "double",
+              "type": "number"
+            },
+            "order": {
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "offset"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Relation": {
+      "enum": [
+        ">=",
+        "<="
+      ],
+      "type": "string"
+    },
+    "Role": {
+      "oneOf": [
+        {
+          "const": "objective",
+          "description": "Ranked by the declared combination rule.",
+          "type": "string"
+        },
+        {
+          "const": "hard_constraint",
+          "description": "Must hold for a candidate to be feasible.",
+          "type": "string"
+        },
+        {
+          "const": "soft_constraint",
+          "description": "Adds `penalty_weight * violation / scale` to the objective; never silently discarded.",
+          "type": "string"
+        },
+        {
+          "const": "report",
+          "description": "Evaluated and reported for every candidate — value, denominators — but never ranks,\npenalises or excludes one. For marginal rates reported beside a joint attainment, say.",
+          "type": "string"
+        }
+      ]
+    },
+    "SampleInterpolation": {
+      "oneOf": [
+        {
+          "enum": [
+            "linear_trapezoid"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "linear_up_log_down",
+          "description": "Linear trapezoid on rising or flat segments and the log-trapezoid on falling ones (the NCA\nconvention). It applies to `integral` and `time_weighted_average` only; a falling segment\nwith a non-positive endpoint has no logarithm, so the metric takes the typed `non_finite`\nstatus rather than a substituted value. Crossings and durations are defined on the\nlinear interpolant and a request combining them with this rule is rejected; sample extrema\nand `value_at_time` do not depend on the rule.",
+          "type": "string"
+        }
+      ]
+    },
+    "Scale": {
+      "additionalProperties": false,
+      "description": "An explicit multiplicative factor plus resulting unit label, recorded verbatim in the report's\nprovenance and never inferred or silently converted (the current `Unit` type validates a\nnon-empty symbol but performs no dimensional algebra).",
+      "properties": {
+        "factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "output_unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "factor",
+        "output_unit"
+      ],
+      "type": "object"
+    },
+    "Scope": {
+      "description": "Which realisations a criterion reduces over.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "all",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "subjects",
+              "type": "string"
+            },
+            "subjects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "subjects"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The subjects a banded decision assigns to band `index`.",
+          "properties": {
+            "decision": {
+              "type": "string"
+            },
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "band",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "decision",
+            "index"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The subjects with at least one dose record carrying `tag = level`.",
+          "properties": {
+            "kind": {
+              "const": "dose_tag",
+              "type": "string"
+            },
+            "level": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "tag",
+            "level"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Selection": {
+      "additionalProperties": false,
+      "properties": {
+        "active_constraints": {
+          "description": "Constraints of the selected candidate whose margin is within 1e-6 (relative) of zero.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "least_infeasible": {
+          "description": "Infeasible only: candidates ordered by increasing `relative_violation`, at most 5.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "selected": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/SelectionStatus"
+        },
+        "ties": {
+          "description": "Other feasible candidates with exactly the selected cost (the first in enumeration order\nis selected).",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "tightest_constraint": {
+          "description": "The constraint with the smallest relative margin at the selected candidate, whether or not\nit is active in the sense above (a discrete grid rarely lands exactly on a bound).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "rule"
+      ],
+      "type": "object"
+    },
+    "SelectionStatus": {
+      "oneOf": [
+        {
+          "enum": [
+            "selected"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "infeasible",
+          "description": "No candidate satisfies every hard constraint. Nothing is silently relaxed: the\nleast-infeasible candidates and every constraint's violation are reported.",
+          "type": "string"
+        },
+        {
+          "const": "no_evaluable_candidate",
+          "description": "No candidate could be evaluated.",
+          "type": "string"
+        }
+      ]
+    },
+    "Statistic": {
+      "description": "The scalar a criterion reduces its scope's realisations to.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/ErrorKind"
+            },
+            "kind": {
+              "const": "target_loss",
+              "type": "string"
+            },
+            "metric": {
+              "$ref": "#/$defs/MetricRef"
+            },
+            "reduction": {
+              "$ref": "#/$defs/ErrorReduction"
+            },
+            "target": {
+              "format": "double",
+              "type": "number"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "metric",
+            "error",
+            "target",
+            "reduction"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "metric_summary",
+              "type": "string"
+            },
+            "metric": {
+              "$ref": "#/$defs/MetricRef"
+            },
+            "summary": {
+              "$ref": "#/$defs/Summary"
+            }
+          },
+          "required": [
+            "kind",
+            "metric",
+            "summary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The fraction of scope realisations for which *every* condition holds — evaluated per\nrealisation before the fraction is taken, so a joint attainment (several conditions) is\nnot inferable from the marginal rates (one condition each). A failed or non-evaluable\nrealisation stays in the denominator as not attaining.",
+          "properties": {
+            "conditions": {
+              "items": {
+                "$ref": "#/$defs/Condition"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "attainment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "conditions"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Strategy": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Exact enumeration of every discrete assignment.",
+          "properties": {
+            "kind": {
+              "const": "enumerate",
+              "type": "string"
+            },
+            "max_candidates": {
+              "default": 100000,
+              "description": "Guard on the size of the Cartesian product; exceeding it is an error, not a\ntruncation.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "separable": {
+              "default": false,
+              "description": "Evaluate every value of one banded decision on every subject once and select each\nband's value independently. Valid only for an additive per-subject loss; anything\nelse is rejected with the reason.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Exact dynamic programming over contiguous covariate bands for one banded decision (not\nthe published fixed-band method): chooses the cutpoints and the per-band values.",
+          "properties": {
+            "allow_fewer_bands": {
+              "default": false,
+              "type": "boolean"
+            },
+            "cutpoint_candidates": {
+              "description": "Covariate values a band may start at (a cutpoint is one of them). Empty means every\ndistinct covariate value except the smallest. A coarse grid keeps the O(K U^2 D) DP small\nfor large populations.",
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "decision": {
+              "description": "The banded decision whose cutpoints are chosen; its `bands.cutpoints` are ignored except\nfor the number of bands (`cutpoints.len() + 1`, an upper bound if `allow_fewer_bands`).",
+              "type": "string"
+            },
+            "fallback_max_candidates": {
+              "description": "Applies when the criteria are not an additive per-subject loss (so segment costs would be\ninvalid): brute-force search over cutpoint subsets x values with the full candidate\nevaluator, allowed up to this many candidates. Absent means such a request is rejected.",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "kind": {
+              "const": "ordered_band_dp",
+              "type": "string"
+            },
+            "min_group_size": {
+              "default": 1,
+              "description": "Minimum subjects per band.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "monotone_nondecreasing": {
+              "default": false,
+              "description": "Require non-decreasing values across ascending bands.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "decision"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Not implemented in this stage.",
+          "properties": {
+            "kind": {
+              "const": "optimize",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "scan",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Summary": {
+      "enum": [
+        "mean",
+        "median",
+        "minimum",
+        "maximum"
+      ],
+      "type": "string"
+    },
+    "TiePolicy": {
+      "enum": [
+        "first",
+        "last"
+      ],
+      "type": "string"
+    },
+    "TrajectorySpec": {
+      "description": "Every finite window is closed and explicit. At a dose/reset/infusion boundary, `event_side` is\nrequired by validation when the answer can differ; existing source-record ordering remains\nauthoritative — no simultaneous record is dropped or reordered.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Reduces the underlying residual-free endpoint trajectory using adaptive evaluation between\nevent boundaries.",
+          "properties": {
+            "end_event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which side of a coincident boundary the window *end* reads, when it differs from the\nstart: the usual steady-state window reads `after` the dose at its start and `before`\nthe next dose at its end."
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which side of a coincident boundary the window *start* (and, unless\n`end_event_side` is given, the end) reads."
+            },
+            "kind": {
+              "const": "continuous_prediction",
+              "type": "string"
+            },
+            "window": {
+              "$ref": "#/$defs/Window"
+            }
+          },
+          "required": [
+            "kind",
+            "window"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Evaluates only an explicit set of sample times. Extrema are sample extrema; an integral\nmust name its interpolation rule. Never labeled as the continuous-trajectory metric.",
+          "properties": {
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interpolation": {
+              "$ref": "#/$defs/SampleInterpolation"
+            },
+            "kind": {
+              "const": "sampled_prediction",
+              "type": "string"
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times",
+            "interpolation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The *observable* estimand (issue #64, residual unexplained variability): at the explicit\nschedule each value is drawn through the target endpoint's own compiled error model — the\nsampler `mantra simulate` uses — and the sampled reducers then run on the noisy samples.\nA distinct estimand from the residual-free `sampled_prediction` of the same schedule. Needs\na `seed`; noise uses its own keyed stream, so enabling it never shifts latent draws.",
+          "properties": {
+            "censoring": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ObservationCensoring"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "event_side": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EventSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "interpolation": {
+              "$ref": "#/$defs/SampleInterpolation"
+            },
+            "kind": {
+              "const": "observed_outcome",
+              "type": "string"
+            },
+            "noise_draws": {
+              "description": "Residual-noise draws per (parameter draw, subject, variability draw).",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "seed": {
+              "description": "Required: the stream key of the noise draws.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "times": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "times",
+            "interpolation",
+            "noise_draws"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "mantra.decision-report/v1alpha1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "band_dp": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BandDpResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "`ordered_band_dp` only."
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/CandidateResult"
+      },
+      "type": "array"
+    },
+    "group_tables": {
+      "description": "`enumerate` with `separable`: per-band value tables.",
+      "items": {
+        "$ref": "#/$defs/GroupTable"
+      },
+      "type": "array"
+    },
+    "model_hash": {
+      "description": "Unchanged by any decision request: a decision is never a model edit.",
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/DecisionProvenance"
+    },
+    "request": {
+      "$ref": "#/$defs/DecisionRequest"
+    },
+    "request_hash": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mantra.decision-report/v1alpha1"
+    },
+    "selection": {
+      "$ref": "#/$defs/Selection"
+    },
+    "template_fingerprint": {
+      "description": "`mantra_data::scenario_fingerprint` of the *template* scenario, before any decision binds\ninto it. Each candidate carries its own.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "model_id",
+    "model_hash",
+    "template_fingerprint",
+    "request_hash",
+    "request",
+    "provenance",
+    "candidates",
+    "selection"
+  ],
+  "title": "MANTRA decision-analysis report with candidates, criteria and selection",
+  "type": "object"
+}

@@ -1,0 +1,117 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "dose_light",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "LIGHT"
+      },
+      "domain": {
+        "kind": "discrete",
+        "values": [
+          5.0,
+          10.0,
+          20.0,
+          40.0
+        ]
+      },
+      "unit": "mg"
+    },
+    {
+      "id": "dose_heavy",
+      "kind": "event_amount",
+      "selector": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "HEAVY"
+      },
+      "domain": {
+        "kind": "discrete",
+        "values": [
+          20.0,
+          40.0,
+          80.0,
+          160.0
+        ]
+      },
+      "unit": "mg"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "auc_light",
+      "role": "objective",
+      "scope": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "LIGHT"
+      },
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        },
+        "error": "log_ratio",
+        "target": 12.0,
+        "reduction": "rmse"
+      },
+      "weight": 1.0,
+      "scale": 1.0
+    },
+    {
+      "id": "auc_heavy",
+      "role": "objective",
+      "scope": {
+        "kind": "dose_tag",
+        "tag": "GROUP",
+        "level": "HEAVY"
+      },
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 12.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "integral"
+          }
+        },
+        "error": "log_ratio",
+        "target": 12.0,
+        "reduction": "rmse"
+      },
+      "weight": 1.0,
+      "scale": 1.0
+    }
+  ],
+  "strategy": {
+    "kind": "enumerate"
+  },
+  "combination": {
+    "kind": "weighted"
+  }
+}

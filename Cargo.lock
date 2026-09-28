@@ -1240,6 +1240,7 @@ name = "mantra-api"
 version = "0.1.0"
 dependencies = [
  "mantra-data",
+ "mantra-design",
  "mantra-engine",
  "mantra-fit",
  "mantra-geometry",
@@ -1275,6 +1276,19 @@ dependencies = [
  "serde_json",
  "serde_json_canonicalizer",
  "sha2",
+]
+
+[[package]]
+name = "mantra-design"
+version = "0.1.0"
+dependencies = [
+ "mantra-data",
+ "mantra-engine",
+ "mantra-model",
+ "mantra-types",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

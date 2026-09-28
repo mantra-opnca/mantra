@@ -1,0 +1,46 @@
+{
+  "shared_auc_target": {
+    "oracle_grid_best": 20.0,
+    "selected": 20.0,
+    "continuous_optimum": 24.8,
+    "continuous_loss": 0.6178191851336688,
+    "grid_loss": 0.6544740720938192,
+    "ok": true
+  },
+  "multi_target": {
+    "oracle_best_feasible": 80.0,
+    "selected": 80.0,
+    "tightest": "maximum_trough",
+    "ok": true
+  },
+  "banded_separable": {
+    "ok": true
+  },
+  "band_dp": {
+    "engine_total": 0.3844795200336728,
+    "oracle_total": 0.38447951852728485,
+    "engine_cutpoints": [
+      16.0,
+      28.0,
+      42.0
+    ],
+    "oracle_cutpoints": [
+      16.0,
+      28.0,
+      42.0
+    ],
+    "engine_values": [
+      10.0,
+      20.0,
+      30.0,
+      40.0
+    ],
+    "oracle_values": [
+      10.0,
+      20.0,
+      30.0,
+      40.0
+    ],
+    "ok": true
+  }
+}

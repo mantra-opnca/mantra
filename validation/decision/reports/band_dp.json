@@ -1,0 +1,200 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "c75ebdf500a0f0edc0bbd89921aed9de0a03d54af7d302b965a426a5f1c8ebd9",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            5.0,
+            10.0,
+            15.0,
+            20.0,
+            30.0,
+            40.0,
+            60.0,
+            80.0,
+            120.0,
+            160.0
+          ]
+        },
+        "unit": "mg",
+        "bands": {
+          "covariate": "WT",
+          "cutpoints": [
+            10.0,
+            30.0,
+            55.0
+          ]
+        }
+      }
+    ],
+    "criteria": [
+      {
+        "id": "auc_target",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "target_loss",
+          "metric": {
+            "target": {
+              "endpoint": "DV"
+            },
+            "trajectory": {
+              "kind": "continuous_prediction",
+              "window": {
+                "start": 0.0,
+                "end": 12.0
+              },
+              "event_side": "after"
+            },
+            "metric": {
+              "kind": "integral"
+            }
+          },
+          "error": "log_ratio",
+          "target": 12.0,
+          "reduction": "rmse"
+        }
+      }
+    ],
+    "population": {
+      "kind": "typical"
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "ordered_band_dp",
+      "decision": "dose",
+      "min_group_size": 2,
+      "monotone_nondecreasing": false,
+      "allow_fewer_bands": false
+    }
+  },
+  "provenance": {
+    "strategy": "ordered_band_dp",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Typical",
+    "candidates_attempted": 1,
+    "candidates_failed": 0,
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          10.0,
+          20.0,
+          30.0,
+          40.0
+        ]
+      },
+      "fingerprint": "88956dfcf2cc8da4741ab7dae7464c2673038f868960067f44c2204f501227a4",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "auc_target",
+          "role": "objective",
+          "value": 0.17899709495633181,
+          "denominators": {
+            "requested": 12,
+            "evaluated": 12,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 12
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": 0.17899709495633181,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 0,
+    "rule": "exact dynamic programming over contiguous covariate bands: minimises the additive per-subject loss over cutpoints (from the candidate edges) and per-band values"
+  },
+  "band_dp": {
+    "decision": "dose",
+    "bands": 4,
+    "cutpoints": [
+      16.0,
+      28.0,
+      42.0
+    ],
+    "values": [
+      10.0,
+      20.0,
+      30.0,
+      40.0
+    ],
+    "band_sizes": [
+      3,
+      2,
+      2,
+      5
+    ],
+    "reduced_loss": 0.17899709495633181,
+    "additive_total": 0.3844795200336728,
+    "assembled_candidate": 0,
+    "cutpoint_candidates": 11,
+    "note": "Ordered-band cutpoint fitting is an extension beyond the published fixed-band method: the cutpoints are chosen from the data. Selected bands are conditional on this virtual population."
+  }
+}

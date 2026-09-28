@@ -222,3 +222,10 @@ occasion-kappa/masked seeding already lived in kernel-agnostic, covariate-aware 
 (`joint_higher_order_seeds`/`joint_higher_order_seeds_masked`/`joint_higher_order_seeds_with_kappa`)
 and was left as is rather than folded into `seeding.rs`'s bare (covariate-unaware) seeders, which
 exist only to match `generic_ode`'s own covariate-handling convention.
+
+## Decision analysis (issue #66)
+
+`mantra-design` sits downstream of the derived-metrics layer in `mantra-engine`: a decision request
+resolves against typed dose tags, subject ids and declared covariates, materialises an ordinary
+candidate event document per choice, and scores it with `compute_derived_metrics`. Decisions never
+enter the model package or its hash; see [`decision-analysis.md`](decision-analysis.md).

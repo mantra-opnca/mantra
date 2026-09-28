@@ -5,6 +5,7 @@ members = [
   "crates/mantra-data",
   "crates/mantra-model",
   "crates/mantra-engine",
+  "crates/mantra-design",
   "crates/mantra-information",
   "crates/mantra-geometry",
   "crates/mantra-manifolds",

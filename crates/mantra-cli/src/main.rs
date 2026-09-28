@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use mantra_api::information::MatrixFreeOperator;
-use mantra_api::{bundle, data, engine, fit, geometry, information, model};
+use mantra_api::{bundle, data, design, engine, fit, geometry, information, model};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -163,6 +163,22 @@ enum Command {
         /// Issue #199: see `Command::Simulate`'s own doc comment.
         #[arg(long)]
         held_request: Option<PathBuf>,
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Choose an intervention (dose amount/interval/lag, a banded dosing policy) against declared
+    /// exposure/response criteria (issue #66). The decision request is a separate artifact from
+    /// the model — it never changes the model hash — and EVENTS is the scenario template the
+    /// decisions bind into. Decisions are chosen, not fitted: no model parameter or random effect
+    /// is involved.
+    Design {
+        model: PathBuf,
+        events: PathBuf,
+        request: PathBuf,
+        #[arg(long)]
+        threads: Option<usize>,
+        #[arg(long)]
+        capture_failures: bool,
         #[arg(long)]
         output: Option<PathBuf>,
     },
@@ -746,6 +762,20 @@ fn generated_schemas() -> Result<Vec<(&'static str, Value)>> {
             )?,
         ),
         (
+            "decision-request.schema.json",
+            contract_schema::<design::DecisionRequest>(
+                design::DECISION_REQUEST_SCHEMA,
+                "MANTRA decision-analysis request (issue #66)",
+            )?,
+        ),
+        (
+            "decision-report.schema.json",
+            contract_schema::<design::DecisionReport>(
+                design::DECISION_REPORT_SCHEMA,
+                "MANTRA decision-analysis report with candidates, criteria and selection",
+            )?,
+        ),
+        (
             "simulation-report.schema.json",
             contract_schema::<engine::SimulationReport>(
                 engine::SIMULATION_REPORT_SCHEMA,
@@ -928,7 +958,7 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
     }
     if check && output_dir == Path::new("schemas") {
         let root = Path::new(".");
-        let cases: [(&str, &[&str]); 18] = [
+        let cases: [(&str, &[&str]); 20] = [
             (
                 "model-package.schema.json",
                 &[
@@ -997,6 +1027,30 @@ fn write_or_check_schemas(output_dir: &Path, check: bool) -> Result<()> {
                     "validation/derived_metrics/fixtures/oral_observed.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/oral_observed_drop_flagged.derived-metric-request.json",
                     "validation/derived_metrics/fixtures/oral_sampled_log_down.derived-metric-request.json",
+                ],
+            ),
+            (
+                "decision-request.schema.json",
+                &[
+                    "validation/decision/fixtures/shared_auc_target.decision-request.json",
+                    "validation/decision/fixtures/multi_target.decision-request.json",
+                    "validation/decision/fixtures/group_dose.decision-request.json",
+                    "validation/decision/fixtures/attainment_joint.decision-request.json",
+                    "validation/decision/fixtures/interval.decision-request.json",
+                    "validation/decision/fixtures/banded_separable.decision-request.json",
+                    "validation/decision/fixtures/band_dp.decision-request.json",
+                ],
+            ),
+            (
+                "decision-report.schema.json",
+                &[
+                    "validation/decision/reports/shared_auc_target.json",
+                    "validation/decision/reports/multi_target.json",
+                    "validation/decision/reports/infeasible.json",
+                    "validation/decision/reports/attainment_joint.json",
+                    "validation/decision/reports/banded_separable.json",
+                    "validation/decision/reports/band_dp.json",
+                    "validation/decision/reports/collision.json",
                 ],
             ),
             (
@@ -1611,6 +1665,30 @@ fn run(cli: Cli) -> Result<()> {
                 )
             }
             .map_err(anyhow::Error::msg)?;
+            write_json(&report, output.as_deref())?;
+        }
+        Command::Design {
+            model: source,
+            events,
+            request,
+            threads,
+            capture_failures,
+            output,
+        } => {
+            let (package, population) = load(&source, &events)?;
+            let plan = compile_checked(&package, &population)?;
+            let template = load_events(&events)?.document;
+            let model_hash = package.semantic_hash().map_err(anyhow::Error::msg)?;
+            let decision_request: design::DecisionRequest = read_json(&request)?;
+            let policy = model::RuntimePolicy {
+                num_threads: threads,
+                capture_subject_failures: capture_failures,
+                generic_ode_solver,
+                ..model::RuntimePolicy::default()
+            };
+            let report =
+                design::run_decision(&plan, &template, &decision_request, &policy, &model_hash)
+                    .map_err(anyhow::Error::msg)?;
             write_json(&report, output.as_deref())?;
         }
         Command::EvaluatePopulation {

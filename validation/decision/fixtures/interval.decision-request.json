@@ -1,0 +1,53 @@
+{
+  "schema_version": "mantra.decision-request/v1alpha1",
+  "decisions": [
+    {
+      "id": "interval",
+      "kind": "dose_interval",
+      "selector": {
+        "kind": "all_doses"
+      },
+      "domain": {
+        "kind": "discrete",
+        "values": [
+          6.0,
+          8.0,
+          12.0,
+          24.0
+        ]
+      },
+      "unit": "h"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "cmax_target",
+      "role": "objective",
+      "statistic": {
+        "kind": "target_loss",
+        "metric": {
+          "target": {
+            "endpoint": "DV"
+          },
+          "trajectory": {
+            "kind": "continuous_prediction",
+            "window": {
+              "start": 0.0,
+              "end": 24.0
+            },
+            "event_side": "after"
+          },
+          "metric": {
+            "kind": "maximum"
+          }
+        },
+        "error": "relative",
+        "target": 8.0,
+        "reduction": "rmse"
+      }
+    }
+  ],
+  "strategy": {
+    "kind": "enumerate"
+  }
+}

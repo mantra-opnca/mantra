@@ -1,0 +1,697 @@
+{
+  "schema_version": "mantra.decision-report/v1alpha1",
+  "model_id": "decision-oral-allometric",
+  "model_hash": "d8389ffee826e991cf435759c36e9e94cc5ade9aa9fe782eb4cf576283e30431",
+  "template_fingerprint": "a45691eb0b4f3a6314d449539fcf15445eb74f563eaac25b0ba7043c695ad06c",
+  "request_hash": "f64a8695ce9f057269d729b41c68397898c5eb16e916e91ade3bcf3bae6303a1",
+  "request": {
+    "schema_version": "mantra.decision-request/v1alpha1",
+    "decisions": [
+      {
+        "id": "dose",
+        "kind": "event_amount",
+        "selector": {
+          "kind": "all_doses"
+        },
+        "domain": {
+          "kind": "discrete",
+          "values": [
+            20.0,
+            30.0,
+            40.0,
+            60.0,
+            80.0,
+            120.0
+          ]
+        },
+        "unit": "mg"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "joint_attainment",
+        "role": "objective",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "attainment",
+          "conditions": [
+            {
+              "metric": {
+                "target": {
+                  "endpoint": "DV"
+                },
+                "trajectory": {
+                  "kind": "continuous_prediction",
+                  "window": {
+                    "start": 0.0,
+                    "end": 12.0
+                  },
+                  "event_side": "after"
+                },
+                "metric": {
+                  "kind": "integral"
+                }
+              },
+              "relation": ">=",
+              "value": 12.0
+            },
+            {
+              "metric": {
+                "target": {
+                  "endpoint": "DV"
+                },
+                "trajectory": {
+                  "kind": "continuous_prediction",
+                  "window": {
+                    "start": 0.0,
+                    "end": 12.0
+                  },
+                  "event_side": "after"
+                },
+                "metric": {
+                  "kind": "maximum"
+                }
+              },
+              "relation": "<=",
+              "value": 3.0
+            }
+          ]
+        },
+        "direction": "maximize"
+      },
+      {
+        "id": "auc_marginal",
+        "role": "report",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "attainment",
+          "conditions": [
+            {
+              "metric": {
+                "target": {
+                  "endpoint": "DV"
+                },
+                "trajectory": {
+                  "kind": "continuous_prediction",
+                  "window": {
+                    "start": 0.0,
+                    "end": 12.0
+                  },
+                  "event_side": "after"
+                },
+                "metric": {
+                  "kind": "integral"
+                }
+              },
+              "relation": ">=",
+              "value": 12.0
+            }
+          ]
+        }
+      },
+      {
+        "id": "cmax_marginal",
+        "role": "report",
+        "scope": {
+          "kind": "all"
+        },
+        "statistic": {
+          "kind": "attainment",
+          "conditions": [
+            {
+              "metric": {
+                "target": {
+                  "endpoint": "DV"
+                },
+                "trajectory": {
+                  "kind": "continuous_prediction",
+                  "window": {
+                    "start": 0.0,
+                    "end": 12.0
+                  },
+                  "event_side": "after"
+                },
+                "metric": {
+                  "kind": "maximum"
+                }
+              },
+              "relation": "<=",
+              "value": 3.0
+            }
+          ]
+        }
+      }
+    ],
+    "population": {
+      "kind": "population",
+      "draws": 300,
+      "quantiles": [],
+      "seed": 20260928
+    },
+    "numerics": {
+      "absolute_tolerance": 1e-8,
+      "relative_tolerance": 1e-6,
+      "maximum_refinements": 20
+    },
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": {
+      "kind": "constrained_objective"
+    },
+    "strategy": {
+      "kind": "enumerate",
+      "max_candidates": 100000,
+      "separable": false
+    }
+  },
+  "provenance": {
+    "strategy": "enumerate",
+    "parameter_treatment": "conditional_point_estimate",
+    "combination": "ConstrainedObjective",
+    "population": "Population { draws: 300, quantiles: [], seed: Some(20260928) }",
+    "candidates_attempted": 6,
+    "candidates_failed": 0,
+    "threads": 0,
+    "note": "Model-informed decision evidence conditional on the fitted point estimate, the declared scenario and the declared population treatment; not a prescribing recommendation."
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "assignment": {
+        "dose": [
+          20.0
+        ]
+      },
+      "fingerprint": "2da7eb81a4d385250d6551095112148c914745fbe9f5cebb78f9c8a2ca2f8c3d",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "joint_attainment",
+          "role": "objective",
+          "value": 0.10027777777777777,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "auc_marginal",
+          "role": "report",
+          "value": 0.3561111111111111,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "cmax_marginal",
+          "role": "report",
+          "value": 0.7369444444444444,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": -0.10027777777777777,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 1,
+      "assignment": {
+        "dose": [
+          30.0
+        ]
+      },
+      "fingerprint": "9a23d0210c2d9e9e2ac67c6a20ec39ab4c45997e4feaf987541b00b79a03e985",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "joint_attainment",
+          "role": "objective",
+          "value": 0.13777777777777778,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "auc_marginal",
+          "role": "report",
+          "value": 0.5241666666666667,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "cmax_marginal",
+          "role": "report",
+          "value": 0.6083333333333333,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": -0.13777777777777778,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 2,
+      "assignment": {
+        "dose": [
+          40.0
+        ]
+      },
+      "fingerprint": "5232d29d6f47ce6579cac9405d52fab244354549ae8fbcfa5faae19d10fcf5bd",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "joint_attainment",
+          "role": "objective",
+          "value": 0.1963888888888889,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "auc_marginal",
+          "role": "report",
+          "value": 0.6916666666666667,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "cmax_marginal",
+          "role": "report",
+          "value": 0.5016666666666667,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": -0.1963888888888889,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 3,
+      "assignment": {
+        "dose": [
+          60.0
+        ]
+      },
+      "fingerprint": "aba015d67515c8c6493b8ea1984b4ec220fa9f6ab7620bc30eb99745706d22d9",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "joint_attainment",
+          "role": "objective",
+          "value": 0.23222222222222222,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "auc_marginal",
+          "role": "report",
+          "value": 0.9255555555555556,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "cmax_marginal",
+          "role": "report",
+          "value": 0.30444444444444446,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": -0.23222222222222222,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 4,
+      "assignment": {
+        "dose": [
+          80.0
+        ]
+      },
+      "fingerprint": "593aaa0f8fca44e6234e0f22ab3afa97a4ebb7c005e1feb2532aae3c009b8fc1",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "joint_attainment",
+          "role": "objective",
+          "value": 0.13361111111111112,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "auc_marginal",
+          "role": "report",
+          "value": 0.9863888888888889,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "cmax_marginal",
+          "role": "report",
+          "value": 0.145,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": -0.13361111111111112,
+      "relative_violation": 0.0
+    },
+    {
+      "index": 5,
+      "assignment": {
+        "dose": [
+          120.0
+        ]
+      },
+      "fingerprint": "954d8e65f2aa7a543b49b865966d374ea138e9ab29e21d695faf3ea908aea171",
+      "status": "evaluated",
+      "bindings": [
+        {
+          "decision": "dose",
+          "records_rewritten": 24,
+          "subjects": 12,
+          "source_rows": [
+            0,
+            1,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13,
+            15,
+            16,
+            18,
+            19,
+            21,
+            22,
+            24,
+            25,
+            27,
+            28,
+            30,
+            31,
+            33,
+            34
+          ],
+          "truncated": false
+        }
+      ],
+      "criteria": [
+        {
+          "id": "joint_attainment",
+          "role": "objective",
+          "value": 0.01,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "auc_marginal",
+          "role": "report",
+          "value": 0.9997222222222222,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        },
+        {
+          "id": "cmax_marginal",
+          "role": "report",
+          "value": 0.010277777777777778,
+          "denominators": {
+            "requested": 3600,
+            "evaluated": 3600,
+            "failed": 0,
+            "not_ok": 0,
+            "summarised": 3600
+          }
+        }
+      ],
+      "feasible": true,
+      "cost": -0.01,
+      "relative_violation": 0.0
+    }
+  ],
+  "selection": {
+    "status": "selected",
+    "selected": 3,
+    "rule": "lowest objective cost (maximised objectives negated) among candidates satisfying every hard constraint; first in enumeration order on an exact tie"
+  }
+}

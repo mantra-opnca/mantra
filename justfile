@@ -28,6 +28,16 @@ derived-metrics:
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/derived_metrics_observed.py .
     MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_derived_metrics.py .
 
+# Decision-analysis evidence (issue #66): authors the fixtures, runs every case through the real
+# `mantra design` CLI, checks the results against an independent closed-form reference and
+# regenerates the figures and validation/decision/README.md. A few seconds; needs the release
+# binary (`just validation` builds it first).
+decision:
+    python3 validation/scripts/generate_decision_fixtures.py .
+    python3 validation/scripts/run_decision_cases.py .
+    python3 validation/scripts/decision_oracle.py .
+    MPLBACKEND=Agg MPLCONFIGDIR=/tmp/mantra-matplotlib python3 validation/scripts/plot_decision.py .
+
 validation:
     cargo build --release --workspace --bins --examples
     python3 validation/scripts/generate_simple_population.py .
@@ -129,6 +139,7 @@ validation:
     ./target/release/mantra evaluate-population validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.model.json validation/mbma/fixtures/one_compartment_mbma_order_statistic_summary.events.json --output validation/mbma/reports/mbma_order_statistic_summary_laplace_objective.json
     python3 validation/scripts/generate_mbma_clt_grid.py .
     just derived-metrics
+    just decision
     ./target/release/mantra simulate validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_predictions.json
     ./target/release/mantra evaluate-population validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_laplace_objective.json
     ./target/release/mantra information validation/custom_likelihood/fixtures/one_compartment_poisson.model.json validation/custom_likelihood/fixtures/one_compartment_poisson.events.json --output validation/custom_likelihood/reports/poisson_expected_information.json
