@@ -736,16 +736,26 @@ number arithmetic (`conditional_nll_joint_derivatives_through_order`'s `sigma_du
 sigma_duals[a].multiply_owned(&effect_dual.exp_owned())`). `mantra_fit::fit_with_optimizer`/
 `fit_rtr` relax their guard for exactly this case, so `mantra fit` (default optimizer) fits a
 Subject-level-binding model end to end; every other optimizer keeps its own independent guard.
-`Occasion`/`Period`/`Group`-level bindings in any non-simulation path, and every `mantra-fit`
-backend other than `Rtr`'s default `FullImplicitClosure`, still explicitly reject a binding-bearing
-plan — `mantra_engine::reject_residual_effect_bindings` (blanket),
-`reject_occasion_or_period_residual_effect_bindings` (permits `Subject`/`Group`, stochastic
-simulation only), and `reject_non_subject_residual_effect_bindings` (permits `Subject` only,
-phases 4a/4b's own entry points) are the three guards, layered exactly like
-`reject_group_level_random_effects` guarded every entry point before axis 1's own execution
-support existed. See `validation/nested_random_effects/README.md`'s stage table for phase
-history and its parameter-recovery evidence (with a naive-control comparison) for the fit-capable
-Subject-level case.
+As of axis 3 phases 5-10, a residual-effect binding at **any** `ResidualEffectLevel` —
+`Subject`, `Occasion`, `Period`, or `Group(tier)` — alone or in the `Group`+`Occasion`
+combination, is understood end to end: every `mantra-fit` `OptimizerKind` (`Rtr`/`Lbfgs`/
+`Bfgs`/`Euclidean`/`NaturalGradient`/`Fisher`/`Rbfgs`/`JointSimultaneous`, including combined
+with a fitted `population_mixture`), `mantra-information::information_decomposition` and
+`mantra-geometry::analyze_geometry`'s two fixed-effect `InformationKind` variants, the
+occasion-aware and group-aware (single-tier and multi-tier `group_chain`) experimental
+fitters/uncertainty modules, and the group+occasion combination's own fitter/expected-
+information/uncertainty modules (`fit_trust_region_group_occasion_experimental`/
+`GroupOccasionMetricField`) all resolve the binding via `resolved_endpoint_residual`/
+`resolved_endpoint_residual_occasion_aware` at each record's own active latent draw, rather
+than rejecting it. No entry point silently drops a binding: a residual-effect binding combined
+with a `hidden_markov_likelihood` endpoint is still an explicit rejection (that chain's own
+contribution is not binding-aware), and the conditional-mode fixed-effect fallback
+(`*_fixed_information_at_conditional_modes`) rejects a binding by name in every module, since
+the shared per-record decomposition it uses has no per-record latent context to resolve one
+against. Phase 11 adds a second, independent-effect recovery variant (the bound effect drives
+only the residual scale, never the mean) alongside the original dual-purpose case, each with a
+naive-control comparison. See `validation/nested_random_effects/README.md`'s stage table for
+full phase history and evidence.
 
 **Population mixtures (issue #175).** `population_mixture` is a second population-level
 declaration, structurally independent of the occasion block above (a `population_mixture` and an
