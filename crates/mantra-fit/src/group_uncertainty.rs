@@ -235,10 +235,8 @@ pub fn estimate_group_parameter_uncertainty(
                 .into(),
         ));
     }
-    // Issue #81 axis 3 phase 5: defense in depth alongside `GroupMetricField::new`'s own guard —
-    // no engine-level closure/information-module support for a residual-effect binding at any
-    // level yet (phase 9 adds Group).
-    mantra_engine::reject_residual_effect_bindings(&model, "estimate_group_parameter_uncertainty")?;
+    // Issue #81 axis 3 phase 9e: no guard needed any more, mirroring `GroupMetricField::new`'s
+    // identical phase 9e change.
     let (field, metric, effective_ridge) =
         regularized_group_field_and_metric(&model, population, policy, request)?;
     let coordinates = field.coordinates()?;
@@ -853,6 +851,59 @@ mod tests {
             report.metric.values[sigma_group_index][omega_index]
         );
 
+        let coordinate_covariance = report.coordinate_matrix_summary.covariance.unwrap();
+        for (i, row) in coordinate_covariance.iter().enumerate() {
+            assert!(
+                row[i].is_finite() && row[i] > 0.0,
+                "diagonal {i} not positive finite"
+            );
+        }
+    }
+
+    /// Issue #81 axis 3 phase 9e: `estimate_group_parameter_uncertainty` now supports a Group-level
+    /// residual-effect binding end to end — a real fit-then-estimate-uncertainty round trip, not
+    /// just a unit-level check.
+    #[test]
+    fn estimates_uncertainty_for_a_group_level_residual_effect_binding() {
+        let (mut model, population) = fixture();
+        model
+            .model
+            .residual_effects
+            .push(mantra_model::ResidualEffectBinding {
+                id: SemanticId("ROG_SIGMA".into()),
+                scale: SemanticId("SIGMA".into()),
+                effect: SemanticId("KAPPA_SITE".into()),
+            });
+        let model = model.model.compile().unwrap();
+        assert_eq!(
+            model.residual_effect_bindings[0].level,
+            mantra_model::ResidualEffectLevel::Group(0)
+        );
+        let policy = policy();
+        let fit = fit_trust_region_group_experimental(
+            &model,
+            &population,
+            &policy,
+            &GroupFitConfig {
+                fit: FitConfig {
+                    max_iterations: 100,
+                    ..FitConfig::default()
+                },
+                logdet_step: 1e-4,
+            },
+        )
+        .unwrap();
+        assert!(fit.converged, "{:?}", fit.iterations.last());
+        let package = package_for(&model);
+        let report = estimate_group_parameter_uncertainty(
+            &package,
+            &fit,
+            &population,
+            &policy,
+            &GroupParameterUncertaintyRequest::default(),
+        )
+        .unwrap();
+        assert_eq!(report.status, Status::Ok, "{:?}", report.diagnostics);
         let coordinate_covariance = report.coordinate_matrix_summary.covariance.unwrap();
         for (i, row) in coordinate_covariance.iter().enumerate() {
             assert!(

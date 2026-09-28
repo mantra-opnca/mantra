@@ -152,10 +152,11 @@ impl<'a> GroupChainMetricField<'a> {
                 "metric ridge must be finite and nonnegative".into(),
             ));
         }
-        // Issue #81 axis 3 phase 5: no engine-level closure/information-module support for a
-        // residual-effect binding at any level yet (phase 9 adds Group). Without this guard a
-        // declared binding was silently unapplied rather than rejected.
-        mantra_engine::reject_residual_effect_bindings(model, "GroupChainMetricField::new")?;
+        // Issue #81 axis 3 phase 9e: no guard needed any more, mirroring `GroupMetricField::new`'s
+        // identical phase 9e change — `group_chain_expected_information_blocks_cached` resolves a
+        // Subject- or Group-level residual-effect binding correctly (phase 9c); the conditional-
+        // mode fixed-effect fallback stays protected by `group_chain_fixed_information_at_
+        // conditional_modes`'s own explicit guard.
         Ok(Self {
             model,
             population,

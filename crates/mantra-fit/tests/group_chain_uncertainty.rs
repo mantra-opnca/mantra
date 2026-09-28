@@ -11,18 +11,21 @@ use mantra_fit::geometric_uncertainty_group_chain::{
     GroupChainExperimentalMetricKind, GroupChainMetricField,
 };
 use mantra_fit::group_chain_fit::fit_trust_region_group_chain_experimental;
+use mantra_fit::group_chain_fit::GroupChainFitConfig;
 use mantra_fit::group_chain_uncertainty::{
     estimate_group_chain_parameter_uncertainty, GroupChainParameterUncertaintyRequest,
 };
 use mantra_fit::uncertainty::{DofvQualificationPolicy, DrawConstruction, UncertaintyDrawRequest};
+use mantra_fit::FitConfig;
 use mantra_model::{load_model_package, ExecutableModelPlan, ResidualEffectBinding, SemanticId};
+use mantra_types::Status;
 use serde_json::json;
 
-/// Issue #81 axis 3 phase 5: before this guard, a declared residual-effect binding (even a
-/// Subject-level one) passed through this uncertainty metric field silently unapplied rather than
-/// erroring, since no engine-level closure/information-module support exists for it here yet.
+/// Issue #81 axis 3 phase 9e: a Subject-level residual-effect binding is now supported end to end
+/// (phase 5 only proved it was rejected rather than silently unapplied; phase 9c built the real
+/// support).
 #[test]
-fn new_rejects_a_residual_effect_binding() {
+fn new_supports_a_subject_level_residual_effect_binding() {
     let mut model = chain_fit::group_chain_model(
         chain_fit::TRUE_CL,
         chain_fit::TRUE_V,
@@ -39,7 +42,7 @@ fn new_rejects_a_residual_effect_binding() {
     let plan: ExecutableModelPlan = model.compile().unwrap();
     let population = chain_fit::generate_population(1);
     let policy = chain_fit::eta_policy();
-    let error = GroupChainMetricField::new(
+    let field = GroupChainMetricField::new(
         &plan,
         &population,
         &policy,
@@ -48,9 +51,14 @@ fn new_rejects_a_residual_effect_binding() {
         1e-4,
         1e-6,
     )
-    .err()
-    .unwrap();
-    assert!(error.to_string().contains("residual-effect"), "{error}");
+    .expect("a Subject-level residual-effect binding should be supported (issue #81 phase 9e)");
+    let coordinates = field.coordinates().unwrap();
+    let metric = field.metric_at(&coordinates).unwrap();
+    for row in metric.values() {
+        for value in row {
+            assert!(value.is_finite());
+        }
+    }
 }
 
 fn package_for(model: &mantra_model::ExecutableModelPlan) -> mantra_model::ModelPackage {
@@ -134,6 +142,73 @@ fn round_trip_reports_uncertainty_with_a_nonzero_cross_term() {
         report.counts.successful > 0,
         "at least some draws should succeed"
     );
+}
+
+/// Issue #81 axis 3 phase 9e: `estimate_group_chain_parameter_uncertainty` now supports a
+/// Group-level (second-tier, `KAPPA_STUDY`) residual-effect binding end to end -- the multi-tier
+/// sibling of `group_uncertainty.rs`'s own round-trip test, and the harder of the two cases since
+/// it exercises the flat cross-tier offset rather than the single-tier one.
+#[test]
+fn estimates_uncertainty_for_a_group_level_residual_effect_binding_on_the_second_tier() {
+    let population = chain_fit::generate_population(1);
+    let mut model = chain_fit::group_chain_model(
+        chain_fit::TRUE_CL,
+        chain_fit::TRUE_V,
+        chain_fit::TRUE_SIGMA_ADD,
+        chain_fit::TRUE_OMEGA_VAR,
+        chain_fit::TRUE_SIGMA_SITE_VAR,
+        Some(chain_fit::TRUE_SIGMA_STUDY_VAR),
+    );
+    model.residual_effects.push(ResidualEffectBinding {
+        id: SemanticId("ROG_SIGMA".into()),
+        scale: SemanticId("SIGMA".into()),
+        effect: SemanticId("KAPPA_STUDY".into()),
+    });
+    let model: ExecutableModelPlan = model.compile().unwrap();
+    assert_eq!(
+        model.residual_effect_bindings[0].level,
+        mantra_model::ResidualEffectLevel::Group(1)
+    );
+    let package = package_for(&model);
+    let policy = chain_fit::eta_policy();
+    // This identity-metric MVP fitter is documented as needing many iterations on some cohorts
+    // (mirrors `group_chain_fit.rs`'s own `fits_a_group_level_residual_effect_binding_on_the_second_tier`).
+    let config = GroupChainFitConfig {
+        fit: FitConfig {
+            max_iterations: 400,
+            ..chain_fit::fit_config().fit
+        },
+        ..chain_fit::fit_config()
+    };
+    let fit_result =
+        fit_trust_region_group_chain_experimental(&model, &population, &policy, &config)
+            .expect("a Group-level residual-effect binding should fit end to end");
+
+    let report = estimate_group_chain_parameter_uncertainty(
+        &package,
+        &fit_result,
+        &population,
+        &policy,
+        &GroupChainParameterUncertaintyRequest::default(),
+    )
+    .unwrap();
+    // Mirrors `group_chain_fit.rs`'s own "converged or shrank by an order of magnitude"
+    // tolerance: an unconverged identity-metric MVP fit still produces a `Warning`-qualified
+    // report (the metric/covariance are computed regardless, per `qualified`'s own definition in
+    // `group_uncertainty.rs`) rather than an error, so both statuses confirm the report machinery
+    // ran end to end for this binding.
+    assert!(
+        matches!(report.status, Status::Ok | Status::Warning),
+        "{:?}",
+        report.diagnostics
+    );
+    let coordinate_covariance = report.coordinate_matrix_summary.covariance.unwrap();
+    for (i, row) in coordinate_covariance.iter().enumerate() {
+        assert!(
+            row[i].is_finite() && row[i] > 0.0,
+            "diagonal {i} not positive finite"
+        );
+    }
 }
 
 /// The multi-tier sibling of `group_uncertainty.rs`'s own `ConnectionAware` round trip (issue #81

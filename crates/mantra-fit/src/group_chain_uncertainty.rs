@@ -223,13 +223,8 @@ pub fn estimate_group_chain_parameter_uncertainty(
                 .into(),
         ));
     }
-    // Issue #81 axis 3 phase 5: defense in depth alongside `GroupChainMetricField::new`'s own
-    // guard — no engine-level closure/information-module support for a residual-effect binding at
-    // any level yet (phase 9 adds Group).
-    mantra_engine::reject_residual_effect_bindings(
-        &model,
-        "estimate_group_chain_parameter_uncertainty",
-    )?;
+    // Issue #81 axis 3 phase 9e: no guard needed any more, mirroring `GroupChainMetricField::new`'s
+    // identical phase 9e change.
     let (field, metric, effective_ridge) =
         regularized_group_chain_field_and_metric(&model, population, policy, request)?;
     let coordinates = field.coordinates()?;
